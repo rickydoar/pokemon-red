@@ -1,0 +1,177 @@
+import * as THREE from 'three';
+import { GEO } from '../../geo.js';
+import { V, TAU, seg, rdir, ease, clamp, lerp, rand, SH, PAL } from '../../stage.js';
+import { snd, faceCam, ring, groundRing, flare, glowAt, sparks, glints, dust, gather, slash, streak } from '../../kit.js';
+import { ICON } from './mats.js';
+import { G } from './geo.js';
+import { P, prop, icon, view, side, lift, orient, scaleOf, closeUp, tilt, squash, spring, spot, reach, dash, retreat, jolt, burst, lines, thrust, cleave, fissure, crater, debris, dustWave, shockSkirt, spikes, impact, surgeOn, surgeHit } from './kit.js';
+
+const PI = Math.PI;
+const _m = new THREE.Matrix4(), _p = V(), _q = new THREE.Quaternion(), _s = V();
+
+// A limb swung about a pivot in the view plane. `tip` is how far along local +X the striking point lies.
+function limb(C, geo, p, s, pal, o = {}) {
+  const S = C.S, sd = o.sd ?? side(C), [q, sc] = lift(S, p, o.lift ?? 0.9), v = view(S), size = s * sc;
+  const arm = (o.arm ?? 1.6) * size, end = o.end ?? 0;
+  const along = (a, out = V()) => out.copy(v.r).multiplyScalar(sd * Math.cos(a)).addScaledVector(v.u, Math.sin(a));
+  const pivot = q.clone().addScaledVector(along(end), -arm);
+  const st = { a: o.start ?? 1.5, g: 0, ext: 1 };
+  const f = prop(S, geo, { pal, acc: 0xfff4e0, glow: 0.9, order: 26 });
+  const place = () => { f.mesh.position.copy(pivot).addScaledVector(along(st.a, _p), arm * st.ext); orient(S, f.mesh, st.a + (o.cock || 0), size * st.g, { flip: sd < 0, yaw: o.yaw ?? -0.3, pitch: o.pitch || 0 }); };
+  f.fn = place; place();
+  const start = st.a;
+  return {
+    f, st, q,
+    async swing(wind, hitT) {
+      await C.tw(wind, (k) => { st.g = ease.back(k); st.a = start + (start - end) * 0.15 * k; }, ease.lin);
+      snd('whoosh');
+      const a0 = start + (start - end) * 0.15, mid = pivot.clone().addScaledVector(along((a0 + end) / 2), arm * 1.5);
+      streak(S, pivot.clone().addScaledVector(along(a0), arm), pivot.clone().addScaledVector(along(end), arm), { c1: mid, pal, r: 0.4 * size, life: hitT + 0.25, len: 1, ease: ease.in, order: 24 });
+      await C.tw(hitT, (k) => { st.a = lerp(a0, end, k); }, (t) => t * t);
+    },
+    done(d = 0.35, follow = 0.3) { f.release(d, (f, k) => { st.a = end + Math.sign(end - start) * follow * ease.out(k); f.flash = 0.6 * (1 - seg(f.t, 0, 0.1)); place(); f.ero = seg(k, 0.3, 1); }); },
+  };
+}
+
+// ---------- Karate Chop: one clean vertical cut ----------
+export async function karatechop(C) {
+  const S = C.S, A = C.A, D = C.D, sg = C.surge, pal = sg ? P.ki : P.chop, K = scaleOf(D) * (sg ? 1.7 : 1.15);
+  surgeOn(C, pal);
+  const to = spot(C, 0.8, 1.0).setY(reach(C, 0.6));
+  await dash(C, to, { w: 0.2, d: 0.22, hop: 0.5, pal });
+  closeUp(C, { room: sg ? 3.8 : 2.9, up: 0.35, ang: 70 });
+  const p = C.target(), sd = side(C);
+  if (sg) for (let i = 0; i < 2; i++) {
+    const h = limb(C, G.hand(), p, 1.3 * scaleOf(D), pal, { sd: i ? -sd : sd, start: 1.3, end: -0.5 });
+    await h.swing(0.08, 0.07); h.done(0.25); snd('hit'); jolt(C);
+    cleave(S, p, 3.5, 0.2, i ? 1.0 : 2.1, { pal }); burst(S, p, 1.4, { pal, life: 0.2 });
+  }
+  const h = limb(C, G.hand(), p.clone().add(V(0, 0.1, 0)), 1.15 * K, pal, { start: 1.35, end: -0.35, arm: 1.5 });
+  S.after(0.1, () => flare(S, h.f.mesh.position.clone().add(V(0, 0.8 * K, 0)), 1 * K, { pal, life: 0.25 }));
+  const body = C.tw(0.3, (k, t) => { C.o.position.copy(to); C.o.position.y += Math.sin(t * PI) * 0.6; tilt(C, A, lerp(-0.25, 0.4, ease.in(t))); }, ease.lin);
+  await h.swing(sg ? 0.3 : 0.21, 0.08); await body;
+  C.hit(); h.done(0.4, 0.35);
+  const ang = -PI / 2 + sd * 0.18;
+  cleave(S, h.q, 3 * K, 0.28 * K, ang, { pal, life: 0.5, glow: 1.2 });
+  cleave(S, h.q, 3.6 * K, 0.08 * K, ang + 0.08, { pal: PAL.gold, life: 0.4 });
+  impact(C, p, K, pal, { sx: 0.7, sy: 1.4, roll: 0, post: 1.3 });
+  sparks(S, p, 16, 16, { pal, dir: V(0, -1, 0), spread: 0.6 });
+  const g0 = C.dh.clone().addScaledVector(C.dir, -1.5 * K), g1 = C.dh.clone().addScaledVector(C.dir, (sg ? 9 : 3) * (sg ? 1 : K));
+  fissure(S, g0, g1, 0.7 * K, { pal, heat: 1.2 });
+  debris(S, C.dh.clone().setY(0.2), 8, { s: 0.13 * K, sp: 3, up: 7 });
+  dust(S, C.dh, 8, { sp: 4, s: 0.5 * K });
+  surgeHit(C, pal, p, { crater: false });
+  if (sg) {
+    // the cut runs on through the arena
+    S.band('energy', { a: g0.clone().setY(0), b: g0.clone().setY(12), pal, life: 0.8, r: 1.2, taper: 0.1, cap: 0.5, round: 0, glow: 1.3, mask: [1, 0.1, 0.6, 0.6], fn: (f, k) => { const c = g0.clone().lerp(g1, ease.out(seg(k, 0, 0.4))); f.path(c, c.clone().setY(12)); f.rad(1.4 * (1 - k) + 0.05); f.ero = seg(k, 0.3, 1); } });
+    for (let i = 0; i < 5; i++) S.after(i * 0.05, () => { const c = g0.clone().lerp(g1, i / 5); spikes(S, c, 3, 3, { pal, w: 0.35, up: 2 }); debris(S, c.clone().setY(0.2), 4, { s: 0.22, up: 9 }); });
+  }
+  await C.tw(sg ? 0.6 : 0.3, (k) => { C.o.position.copy(to); tilt(C, A, 0.4 * (1 - k)); });
+  await retreat(C, 0.34, 0.5);
+}
+
+// ---------- Double Kick: a low sweep, then a rising high kick ----------
+function stamp(S, p, s, pal, roll, flip) {
+  icon(S, ICON.print, { pal, life: 0.6, glow: 0.8, order: 25, ext: [flip], fn: (f, k) => {
+    f.mesh.position.copy(p); faceCam(S, f.mesh, roll); f.mesh.scale.setScalar(s * (1.5 - 0.5 * ease.out(seg(k, 0, 0.15)))); f.ero = seg(k, 0.45, 1);
+  } });
+}
+async function kick(C, p, K, pal, high, to) {
+  const S = C.S, sd = side(C);
+  const L = limb(C, G.foot(), p, 1.05 * K, pal, high ? { start: -0.7, end: 0.45, arm: 1.7, cock: -0.5, yaw: -0.35 } : { start: 0.5, end: -0.25, arm: 1.7, cock: 0.1, yaw: -0.5 });
+  const body = C.tw(0.2, (k, t) => { C.o.position.copy(to).addScaledVector(C.dir, Math.sin(t * PI) * 0.4); C.o.position.y += Math.sin(t * PI) * (high ? 0.7 : 0.2); tilt(C, C.A, -0.3 * Math.sin(t * PI), 0, (high ? -1 : 1) * t * TAU * (C.A.c.hd ? 0 : 1)); }, ease.lin);
+  await L.swing(0.1, 0.08);
+  L.done(0.3, 0.25);
+  const roll = (sd > 0 ? 0 : PI) + (high ? 0.6 * sd : -0.2 * sd);
+  slash(S, p, 2.1 * K, { pal, roll, w: 0.4, span: 2.4, flip: high ? sd < 0 : sd > 0, life: 0.35 });
+  stamp(S, L.q, 0.75 * K, pal, -sd * (high ? 0.5 : 1.2), high ? 1 : -1);
+  return { body };
+}
+export async function doublekick(C) {
+  const S = C.S, D = C.D, sg = C.surge, pal = sg ? P.fangG : P.kick, K = scaleOf(D) * (sg ? 1.5 : 1.05);
+  surgeOn(C, pal);
+  const to = spot(C, 0.9, 0.9).setY(reach(C, 0.6));
+  await dash(C, to, { w: 0.2, d: 0.22, hop: 0.6, pal });
+  closeUp(C, { room: sg ? 3.5 : 2.7, ang: 70, up: 0.15 });
+  const low = C.target().setY(Math.max(0.5, D.cy * 0.7)), high = C.target().setY(D.cy + D.h * 0.22);
+  for (let i = 0; i < (sg ? 3 : 1); i++) {
+    const hi = i % 2 === 1, at = hi ? high : low;
+    const { body } = await kick(C, at, K, pal, hi, to);
+    snd('hit'); jolt(C, 1); burst(S, at, 1.1 * K, { pal, life: 0.25 }); sparks(S, at, 14, 13, { pal });
+    dust(S, C.dh, 6, { sp: 4, s: 0.45 * K, dir: C.dir }); S.post({ ab: 0.2, at });
+    await body; await C.wait(0.06);
+  }
+  const { body } = await kick(C, high, 1.15 * K, sg ? PAL.gold : pal, true, to);
+  const landed = C.hit();
+  impact(C, high, 1.15 * K, pal, { post: 1.3 });
+  thrust(S, high, 2.2 * K, side(C) > 0 ? 0.6 : PI - 0.6, { pal, n: 7 });
+  surgeHit(C, pal, high, { beam: true });
+  if (sg) for (let i = 0; i < 6; i++) S.after(i * 0.05, () => { const v = view(S), a = (i / 6) * TAU, o = C.target().addScaledVector(v.r, Math.cos(a) * 2.6).addScaledVector(v.u, Math.abs(Math.sin(a)) * 2.2 + 0.3); stamp(S, o, 0.9, pal, a - PI / 2, i % 2 ? 1 : -1); burst(S, o, 1.2, { pal, life: 0.2 }); });
+  await body;
+  await C.tw(sg ? 0.6 : 0.34, (k, t) => { if (landed) D.c.obj.position.y = Math.sin(t * PI) * (sg ? 2.5 : 0.6); }, ease.lin);
+  D.c.obj.position.y = 0;
+  await retreat(C, 0.34, 0.5);
+}
+
+// ---------- Brick Break: smash straight through a wall ----------
+export async function brickbreak(C) {
+  const S = C.S, A = C.A, D = C.D, sg = C.surge, pal = sg ? P.ki : P.brk, kd = scaleOf(D), K = kd * (sg ? 1.6 : 1.1);
+  surgeOn(C, pal);
+  const to = spot(C, 1.5 * kd, 0.6).setY(reach(C, 0.6));
+  await dash(C, to, { w: 0.2, d: 0.22, hop: 0.4, pal });
+  closeUp(C, { room: sg ? 4 : 3, ang: 58, lead: 0.6, up: 0.2 });
+  // The wall stands between the fighters, turned a little toward the camera so its courses read.
+  const nrm = C.dir.clone().negate().add(V(0.55, 0, 0)).normalize(), across = V(-nrm.z, 0, nrm.x);
+  const bs = 0.62 * kd * (sg ? 1.5 : 1), rows = sg ? 8 : 6, cols = sg ? 5 : 3;
+  const base = C.dh.clone().addScaledVector(C.dir, -(Math.min(D.r, 2.4) * 0.8 + 0.35));
+  const wq = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(V(), nrm.clone().negate(), V(0, 1, 0)));
+  const cells = [];
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    const x = (c - (cols - 1) / 2 + (r % 2 ? 0.25 : -0.25)) * bs * 1.04;
+    cells.push({ p: base.clone().addScaledVector(across, x).setY((r + 0.5) * bs * 0.53), d: r * 0.025 + c * 0.01 });
+  }
+  const build = 0.28;
+  const wall = prop(S, G.brick(), { n: cells.length, pal: P.clay, style: 'matte', glow: 0.5, order: 14, ink: 0.012, fn: (f) => {
+    cells.forEach((b, i) => { const k = seg(f.t, b.d * 0.6, b.d * 0.6 + 0.14); _p.copy(b.p); _p.y += (1 - ease.out(k)) * 1.2 * bs; f.mesh.setMatrixAt(i, _m.compose(_p, wq, _s.setScalar(Math.max(0.001, bs * ease.back(k))))); });
+    f.mesh.instanceMatrix.needsUpdate = true; f.flash = 0.5 * (1 - seg(f.t, 0, build));
+  } });
+  snd('rock'); dust(S, base, 6, { s: 0.45 * kd });
+  const hitP = base.clone().setY(clamp(D.cy, bs * 1.2, rows * bs * 0.4));
+  // fist cocks back, then drives through
+  const sd = side(C), v = view(S), [q, sc] = lift(S, hitP, 1.1), size = 1.15 * K * sc;
+  const fwd = v.r.clone().multiplyScalar(sd).addScaledVector(v.f, -0.35).normalize();
+  const st = { x: -2, g: 0 };
+  const fist = prop(S, G.fist(), { pal, acc: 0xfff4e0, glow: 1, order: 26 });
+  const place = () => { fist.mesh.position.copy(q).addScaledVector(fwd, st.x * size); orient(S, fist.mesh, 0, size * st.g, { flip: sd < 0, yaw: 0.45, pitch: 0.25 }); };
+  fist.fn = place; place();
+  gather(S, () => fist.mesh.position, 20, 1.8 * K, { pal, over: 0.15, life: 0.22 });
+  await C.tw(sg ? 0.45 : build, (k) => { st.g = ease.back(seg(k, 0, 0.6)); st.x = lerp(-1.4, -2.1, k); C.o.position.copy(to).addScaledVector(C.dir, -0.4 * k); tilt(C, A, -0.2 * k); }, ease.out);
+  snd('whoosh');
+  streak(S, fist.mesh.position.clone().addScaledVector(fwd, -2), q, { pal, r: 0.5 * size, life: 0.3, len: 1, ease: ease.in });
+  await C.tw(0.07, (k) => { st.x = lerp(-2.1, -0.4, k); C.o.position.copy(to).addScaledVector(C.dir, lerp(-0.4, 0.6, k)); tilt(C, A, 0.35); }, (t) => t * t);
+  wall.kill();
+  C.hit();
+  const through = C.dir.clone().add(V(0.25, 0, 0)).normalize();
+  debris(S, hitP, cells.length, { exact: true, geo: G.brick(), pal: P.clay, glow: 0.3, flash: 0.8, life: 1.4, floor: 0.25, init: (i) => {
+    const b = cells[i], off = b.p.clone().sub(hitP), near = 1 / (0.6 + off.length() / kd);
+    return { p: b.p.clone(), q: wq.clone(), s: V(1, 1, 1).multiplyScalar(bs * rand(0.75, 1)), v: off.multiplyScalar(3).addScaledVector(through, (3 + 7 * near) * (sg ? 1.5 : 1)).add(V(rand(-1, 2), rand(2, 6), rand(-1, 1))) };
+  } });
+  debris(S, hitP, 14, { pal: P.clay, dir: through, sp: 7, up: 5, s: 0.12 * kd });
+  for (let i = 0; i < 6; i++) S.P.add(SH.puff, hitP.clone().add(rdir(0.6 * kd)), rdir(3).addScaledVector(through, 3), { c: 0xe8b090, s: 0.3 * K, s1: 0.7 * K, grow: 1, life: 0.7, drag: 3, a: 0.6 });
+  fist.release(0.4, (f, k) => { st.x = lerp(-0.4, 0.9, ease.out(seg(k, 0, 0.4))); f.flash = 0.7 * (1 - seg(f.t, 0, 0.12)); place(); f.ero = seg(k, 0.35, 1); });
+  impact(C, hitP, 1.25 * K, pal, { post: 1.5, n: 12 });
+  thrust(S, hitP, 2.6 * K, sd > 0 ? 0 : PI, { pal, n: 8, spread: 0.5, life: 0.4 });
+  ring(S, hitP, 2.6 * K, { pal, face: nrm, life: 0.4, w: 0.25 });
+  // a guard shattering behind the bricks
+  S.shape('energy', GEO.dome(), { pal: PAL.guard, life: 0.4, glow: 1, order: 15, flow: [2, 1, 0, 0], ext: [0, 0.5, 0, 1], fn: (f, k) => { f.mesh.position.copy(C.dh); f.mesh.scale.setScalar((Math.max(D.h, Math.min(D.r, 2.4) * 1.3) + 0.3) * (1 + k * 0.3)); f.ero = 0.2 + k * 0.8; } });
+  for (let i = 0; i < 14; i++) S.P.add(SH.shard, C.target().add(rdir(0.8 * kd)), rdir(6).addScaledVector(through, 4), { c: PAL.guard[1 + (i % 2)], s: 0.16 * kd, s1: 0.05, life: 0.6, g: 10, drag: 2, spin: 10, I: 0.8 });
+  S.shake(0.9);
+  surgeHit(C, pal, C.target());
+  if (sg) {
+    const end = hitP.clone().addScaledVector(C.dir, 12);
+    S.tube('fire', { a: hitP, b: end, pal, life: 0.7, r0: 1, r1: 2.6, cap: 0.2, flow: [2, 0.2, 0.3, -3], mask: [0, 0.2, 0.5, 0], ext: [0.1, 0.3, 0, 0], wob: [0.3, 2, 14, 0.8], fn: (f, k) => { f.win(seg(k, 0.3, 1), ease.out(seg(k, 0, 0.25))); f.ero = seg(k, 0.3, 1); } });
+    shockSkirt(S, C.dh, 8, 1.5, pal, 0.6);
+  }
+  await C.wait(sg ? 0.65 : 0.4);
+  await retreat(C, 0.36, 0.5);
+}
