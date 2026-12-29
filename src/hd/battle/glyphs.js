@@ -72,6 +72,8 @@ void main(){
 }`;
 
 const _c = new THREE.Color();
+// Materials outlive each battle so their compiled programs stay warm.
+const mats = {};
 class Glyphs {
   constructor(S, back = false, max = 160) {
     this.S = S; this.max = max; this.list = [];
@@ -79,9 +81,9 @@ class Glyphs {
     g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
     this.buf = ['iP', 'iC', 'iD', 'iE'].map((n) => { const b = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4); b.setUsage(THREE.DynamicDrawUsage); g.setAttribute(n, b); return b; });
     g.instanceCount = 0;
-    this.mesh = new THREE.Mesh(g, shader({ ...PREMUL, side: THREE.DoubleSide, depthTest: back, vertexShader: VS, fragmentShader: FS, uniforms: { uTex: { value: vfxTex() } } }));
+    this.mesh = new THREE.Mesh(g, (mats['g' + back] ||= shader({ ...PREMUL, side: THREE.DoubleSide, depthTest: back, vertexShader: VS, fragmentShader: FS, uniforms: { uTex: { value: vfxTex() } } })));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = back ? 8 : 29;
-    S.prop(this.mesh, { life: 1e9, fn: (f, k, dt) => this.update(dt), end: () => { g.dispose(); this.mesh.material.dispose(); if (back) S.glyphsBack = null; else S.glyphs = null; } });
+    S.prop(this.mesh, { life: 1e9, fn: (f, k, dt) => this.update(dt), end: () => { g.dispose(); if (back) S.glyphsBack = null; else S.glyphs = null; } });
   }
   update(dt) {
     const [P, C, D, E] = this.buf.map((b) => b.array); let n = 0, m = 0;
@@ -154,13 +156,13 @@ class Bolts {
     g.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
     this.buf = ['iA', 'iB', 'iC'].map((n) => { const b = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4); b.setUsage(THREE.DynamicDrawUsage); g.setAttribute(n, b); return b; });
     g.instanceCount = 0;
-    this.mesh = new THREE.Mesh(g, shader({ ...PREMUL, side: THREE.DoubleSide, depthTest: false,
+    this.mesh = new THREE.Mesh(g, (mats.bolt ||= shader({ ...PREMUL, side: THREE.DoubleSide, depthTest: false,
       vertexShader: `attribute vec4 iA; attribute vec4 iB; attribute vec4 iC; varying vec2 vQ; varying vec4 vC;
         void main(){ vec3 a = (viewMatrix*vec4(iA.xyz,1.)).xyz, b = (viewMatrix*vec4(iB.xyz,1.)).xyz; vec2 d = b.xy-a.xy; float l = length(d); d = l>1e-4 ? d/l : vec2(0.,1.);
           vec3 p = mix(a,b,position.y); p.xy += vec2(-d.y,d.x)*position.x*iA.w + d*(position.y*2.-1.)*iA.w*.5; vQ = position.xy; vC = vec4(iC.rgb, iB.w); gl_Position = projectionMatrix*vec4(p,1.); }`,
-      fragmentShader: COMMON + `varying vec2 vQ; varying vec4 vC; void main(){ float x = abs(vQ.x); float core = 1.-smoothstep(.15,.4,x); float halo = (1.-x)*(1.-x); gl_FragColor = outc(mix(vC.rgb,vec3(1.),core*.8), core*vC.a, vC.rgb*halo*1.4*vC.a); }` }));
+      fragmentShader: COMMON + `varying vec2 vQ; varying vec4 vC; void main(){ float x = abs(vQ.x); float core = 1.-smoothstep(.15,.4,x); float halo = (1.-x)*(1.-x); gl_FragColor = outc(mix(vC.rgb,vec3(1.),core*.8), core*vC.a, vC.rgb*halo*1.4*vC.a); }` })));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 27;
-    S.prop(this.mesh, { life: 1e9, fn: (f, k, dt) => this.update(dt), end: () => { g.dispose(); this.mesh.material.dispose(); S.bolts = null; } });
+    S.prop(this.mesh, { life: 1e9, fn: (f, k, dt) => this.update(dt), end: () => { g.dispose(); S.bolts = null; } });
   }
   update(dt) {
     const [A, B, C] = this.buf.map((b) => b.array); let m = 0;
