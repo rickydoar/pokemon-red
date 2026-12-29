@@ -87,7 +87,7 @@ export function buildVest(b, body, L) {
   const open = prof1([[0.83, ow], [0.95, ow], [1.08, ow + 0.06], [1.19, ow + 0.45]]);
   const puff = O.vestPuff ?? 0.016;
   shell(b, body, y0, y1, (y, th, t) => (puff + 0.01 * ss(1.0, 0.85, y) + 0.004 * Math.sin(t * Math.PI)) * (1 - 0.5 * ss(1.08, 1.15, y) * Math.abs(Math.sin(th))), {
-    c, c2: trim, k: K.torso, e: O.vestPat ?? 1, open: (y) => open(y), lip: 0.012, f: y0,
+    c, c2: trim, k: O.vestK ?? K.torso, e: O.vestPat ?? 1, open: (y) => open(y), lip: 0.012, f: y0,
     fn: (q, y, th) => { q.g = Math.min(th, TAU - th) - open(y); },
   });
   if (O.collar !== false) buildCollar(b, body, O.collarC2 ?? trim, { h: 0.045, open: 0.7, flare: 0.016, y: 1.178, off: 0.0 });
@@ -110,7 +110,7 @@ export function buildCollar(b, body, c, o = {}) {
   }, { c, k: K.cloth, w: B.chest, wrap: !a0, line: 0.7, in: (p) => { const th = Math.atan2(p[0], p[2]); const base = body.at(y0, th, (o.off ?? 0.004)); return mad([base[0], y0 + h * 0.3, base[2]], norm([base[0], 0, base[2]]), 0.006); } });
 }
 
-function hemW(p, top, len2) {
+export function hemW(p, top, len2) {
   const f = ss(top, top - len2, p[1]);
   const a = Math.atan2(p[0], p[2]);
   const wf = Math.max(0, Math.cos(a)) ** 2, wb = Math.max(0, -Math.cos(a)) ** 2, wl = Math.max(0, Math.sin(a)) ** 2, wr = Math.max(0, -Math.sin(a)) ** 2;
@@ -136,12 +136,13 @@ export function buildSkirt(b, body, L) {
     o.u = th; o.v = t;
     o.w = hemW(o.p, top - 0.04, top - bot);
     if (inner) { o.c = tint(c, 0.5); o.ao = 0.5; o.k = K.cloth; } else o.ao = 0.85 + 0.15 * ((i % 4) / 3);
-  }, { c, c2: O.skirt2 ?? c, k: K.stripe, e: 1, wrap: true, in: (p) => [0, p[1], 0] });
+  }, { c, c2: O.skirt2 ?? c, k: K.stripe, e: O.skirtPat ?? 1, wrap: true, in: (p) => [0, p[1], 0] });
 }
 
 export function buildCoat(b, body, L) {
   const O = L.outfit, c = O.coat, bot = O.coatHem ?? 0.50, top = 1.19;
-  const open = prof1([[0.5, 0.42], [0.85, 0.30], [1.0, 0.30], [1.19, 0.8]]);
+  const co = O.coatOpen ?? 0.3;
+  const open = prof1([[Math.min(0.5, bot), co + 0.12], [0.85, co], [1.0, co], [1.19, 0.8]]);
   const nu = b.seg(40, 24), nv = b.seg(30, 16);
   const fake = { at: (y, th, off) => {
     if (y >= 0.84) return body.at(y, th, off);
@@ -150,7 +151,7 @@ export function buildCoat(b, body, L) {
     const g = 1 + 0.4 * t + 0.02 * Math.sin(th * 9) * t;
     return [p0[0] * g, y, p0[2] * (g + 0.25 * t)];
   } };
-  shell(b, fake, bot, top, 0.014, { c, c2: O.coat2 ?? tint(c, 0.8), k: K.torso, e: 3, f: bot, open: (y) => open(y), nu, nv, lip: 0.01,
+  shell(b, fake, bot, top, 0.014, { c, c2: O.coat2 ?? tint(c, 0.8), k: O.coatK ?? K.torso, e: O.coatPat ?? 3, f: bot, open: (y) => open(y), nu, nv, lip: 0.01,
     wfn: (p) => {
       if (p[1] > 0.84) return torsoW(p[1]);
       const w = hemW(p, 0.82, 0.82 - bot), f = ss(0.82, 0.66, p[1]) * ss(-0.06, 0.06, p[2]) * 0.85;
@@ -158,13 +159,13 @@ export function buildCoat(b, body, L) {
     },
     fn: (q, y, th) => { q.g = Math.min(th, TAU - th) - open(y); } });
   // lapels
-  b.grid(4, 10, (u, v, o) => {
+  if (O.lapels !== false) b.grid(4, 10, (u, v, o) => {
     const y = lerp(1.0, 1.18, v), a = open(y);
     const wdt = 0.32 * Math.sin(Math.min(1, v * 1.1) * Math.PI * 0.75) ;
     o.p = body.at(y, a + u * wdt - 0.01, 0.02 + 0.006 * (1 - u));
     o.w = torsoW(y);
-  }, { c: tint(c, 0.93), k: K.cloth, mirror: MIR, in: (p) => [0, p[1], 0] });
-  buildCollar(b, body, c, { h: 0.035 });
+  }, { c: O.lapelC ?? tint(c, 0.93), k: K.cloth, mirror: MIR, in: (p) => [0, p[1], 0] });
+  buildCollar(b, body, O.coatCollar ?? c, { h: 0.035, open: L.cast ? 0.6 : 0 });
 }
 
 export function buildBelt(b, body, c, buckle = 0xd8b050, y = 0.875) {
@@ -224,6 +225,7 @@ export function buildPack(b, body, L) {
   const flapC = L.flap ?? c2, trim = L.flapTrim ?? 0xf6ecd2;
   const back = body.dims(1.0)[2] + (L.outfit.vest ? 0.02 : 0.01);
   const C = [0, 0.975, -back - 0.062];
+  body.packC = C;
   const wfn = (p) => { const f = 0.15 + 0.85 * ss(C[1] + 0.16, C[1] - 0.05, p[1]); return [[B.chest, 1 - f], [B.pack, f]]; };
   const S = sackFn(C, [[0, -0.165, 0, 0, 0], [0.04, -0.162, 0.09, 0.05, 0.04], [0.12, -0.145, 0.132, 0.078, 0.058], [0.3, -0.08, 0.142, 0.088, 0.062], [0.55, 0.01, 0.136, 0.084, 0.062], [0.75, 0.085, 0.126, 0.076, 0.06], [0.88, 0.135, 0.108, 0.062, 0.05], [0.96, 0.162, 0.07, 0.038, 0.03], [1, 0.168, 0, 0, 0]], 0.72);
   sackMesh(b, S, C, { c, c2, e: 0, wfn, nu: b.seg(36, 20), nv: b.seg(20, 12) });

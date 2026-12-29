@@ -17,8 +17,10 @@ uniform vec3 uIris; uniform vec3 uIris2; uniform vec3 uBrow; uniform vec3 uLash;
 uniform vec4 uMouth;  // y, w, smile, asym
 uniform vec4 uMisc;   // blush, browThick, browY, fringe shade
 uniform vec3 uAcc;
+uniform vec4 uFace3;  // smile delta, wide eyes, squeeze, gloom
+uniform vec4 uFace4;  // freckles, age lines, stubble, bandage
 
-float gGlow = 0.; float gShade = 0.; float gSpec = 0.; float gFlat = 0.; float gStrand = 0.;
+float gEmit = 0.; float gGlow = 0.; float gShade = 0.; float gSpec = 0.; float gFlat = 0.; float gStrand = 0.;
 
 float aa(float d){ float w = max(fwidth(d), 1e-5); return 1.-smoothstep(-w, w, d); }
 float aaw(float d, float w){ return 1.-smoothstep(-w, w, d); }
@@ -34,6 +36,8 @@ float sdR(vec2 p){
   d = min(d, sdSeg(p, vec2(0.,0.), vec2(.5,-.75))-.2);
   return d;
 }
+float star5(vec2 p, float r){ float a = atan(p.x,p.y); float k = abs(mod(a+.6283,1.2566)-.6283)/.6283; return length(p) - r*mix(1.,.48,k); }
+float sdCross(vec2 p, float r){ vec2 q=abs(p); return min(max(q.x-r*.34,q.y-r), max(q.x-r,q.y-r*.34)); }
 vec3 face(vec3 skin, vec3 l){
   vec2 p = l.xy;
   float front = smoothstep(.03,.07,l.z);
@@ -49,6 +53,32 @@ vec3 face(vec3 skin, vec3 l){
   float bl = exp(-dot(bq/vec2(.022,.011), bq/vec2(.022,.011)));
   c = mix(c, c*vec3(1.02,.66,.64), bl*uMisc.x);
 
+  if (uFace4.z > 0.) {
+    float sb = smoothstep(-.075,-.1,p.y - max(q.x-.03,0.)*.75) * (1.-.6*exp(-dot((p-vec2(0.,uMouth.x))/vec2(.03,.012),(p-vec2(0.,uMouth.x))/vec2(.03,.012))));
+    c = mix(c, mix(c*.7, uBrow, .35), sb*uFace4.z);
+  }
+  if (uFace4.x > 0.) {
+    float fr = 0.;
+    for (int i=0;i<4;i++){ float fi=float(i); vec2 o = vec2(uEye.z-.012+fi*.008 + .003*sin(fi*3.), uEye.w-.03-.006*mod(fi,2.)); fr = max(fr, aaw(length(p*vec2(sx,1.)-o)-.0016,w)); }
+    c = mix(c, c*vec3(.75,.5,.42), fr*uFace4.x);
+  }
+  if (uFace4.y > 0.) {
+    float ag = sdSeg(q, vec2(.024,-.082), vec2(.03,-.106))-.0007;
+    ag = min(ag, sdSeg(q, vec2(uEye.z-.01,uEye.w-.03), vec2(uEye.z+.012,uEye.w-.028))-.0006);
+    ag = min(ag, sdSeg(q, vec2(uEye.z+uEye.x+.006,uEye.w), vec2(uEye.z+uEye.x+.014,uEye.w-.006))-.0006);
+    c = mix(c, c*vec3(.72,.48,.45), aaw(ag,w*1.5)*uFace4.y);
+  }
+  if (uFace4.w > 0.) {
+    vec2 bd = rot(.35)*(p-vec2(-uEye.z-.012,uEye.w-.04));
+    float d1 = sdBox(bd, vec2(.013,.005), .003);
+    c = mix(c, vec3(.95,.85,.7), aaw(d1,w));
+    c = mix(c, vec3(.8,.62,.48), aaw(sdBox(bd, vec2(.005,.005), .001),w));
+  }
+  if (uFace3.w > 0.) {
+    float gl = smoothstep(-.03,.03,p.y)*uFace3.w;
+    float ln = smoothstep(.3,.8,sin(p.x*420.))*.5+.5;
+    c = mix(c, c*vec3(.55,.55,.85), gl*ln*.7);
+  }
   // soft shade cast by fringe or brim
   gShade = uMisc.w*smoothstep(.0,.03,p.y - .012*cos(p.x*60.) + abs(p.x)*.1);
   // nose shade
@@ -59,7 +89,7 @@ vec3 face(vec3 skin, vec3 l){
   // ---- eye ----
   vec2 e = q - uEye.zw;
   e = rot(uEye2.x)*e;
-  float ew = uEye.x, eh = uEye.y;
+  float ew = uEye.x, eh = uEye.y*(1.+.18*uFace3.y);
   float blink = uFace.x, happy = uFace.z;
   float ex = e.x/ew;
   float exc = clamp(ex,-1.,1.);
@@ -67,11 +97,11 @@ vec3 face(vec3 skin, vec3 l){
   float arch = sqrt(max(1.-exc*exc,0.));
   float tq = clamp((exc+.05)/1.05,-1.,1.);
   float topO = eh*(mix(-.1,.25,tq*.5+.5) + .95*pow(max(1.-pow(abs(tq), 2.6),0.),.55));
-  topO -= eh*uEye2.w*(1.-.3*exc);
+  topO -= eh*uEye2.w*(1.-uFace3.y)*(1.-.3*exc);
   float botO = mix(eh*mix(-.1,.25,tq*.5+.5)*.6, -eh*.95, pow(max(1.-exc*exc,0.),.55));
   float closedY = -eh*.25 - eh*.25*(1.-exc*exc);
   float happyY = -eh*.3 + eh*.75*(1.-exc*exc);
-  float shut = max(blink, happy);
+  float shut = max(max(blink, happy), uFace3.z);
   float cy = mix(closedY, happyY, happy);
   float top = mix(topO, cy, shut);
   float bot = mix(botO, cy, shut*.95);
@@ -86,7 +116,7 @@ vec3 face(vec3 skin, vec3 l){
     float ls = smoothstep(eh*.75, eh*.15, top-e.y);
     ec = mix(ec, vec3(.55,.55,.72), ls*.75);
     vec2 ic = e - vec2(sx*uFace2.x*ew*.25 - ew*.06, uFace2.y*eh*.2 - eh*.02);
-    vec2 ir = vec2(ew*.6, eh*1.02)*uEye2.z;
+    vec2 ir = vec2(ew*.6, uEye.y*1.02)*uEye2.z*(1.-.3*uFace3.y);
     float di = sdEll(ic, ir);
     float mi = aaw(di, w);
     float gy = ic.y/ir.y;
@@ -112,7 +142,7 @@ vec3 face(vec3 skin, vec3 l){
   float lx = clamp(ex,-1.15,1.2);
   float lashT = (.0018 + .0036*smoothstep(-1.,.5,exc))*uEye2.y;
   float lashY = top + lashT*.4;
-  if (style > 2.5) { lashY = eh*.1*(1.-exc*exc) - eh*.1; lashT = .0028*arch+.0006; }
+  if (style > 2.5) { lashY = eh*.1*(1.-exc*exc) - eh*.1 + happy*eh*.6*(.6-exc*exc); lashT = .0028*arch+.0006; }
   float ext = ex > 0. ? 1.12 : 1.02;
   float taper = smoothstep(ext, ext-.25, abs(ex));
   float wing = ex > .8 ? (ex-.8)*eh*.5*(1.-shut)*uEye2.y*.6 : 0.;
@@ -123,10 +153,14 @@ vec3 face(vec3 skin, vec3 l){
   // crease
   float dc = max(abs(e.y-(topO+.0075))-.0006, abs(ex+.05)*ew-ew*.6);
   c = mix(c, skin*vec3(.7,.45,.42), aaw(dc,w)*.45*open);
+  if (uFace3.z > .01) {
+    float sqz = min(sdSeg(e, vec2(-ew*.7,0.), vec2(ew*.6,uEye.y*.55)), sdSeg(e, vec2(-ew*.7,0.), vec2(ew*.6,-uEye.y*.5)))-.0026;
+    dl = mix(dl, sqz, step(.5,uFace3.z));
+  }
   c = mix(c, uLash, aaw(dl, w));
 
   // brow
-  vec2 b = q - vec2(uEye.z+.002, uEye.w+uMisc.z);
+  vec2 b = q - vec2(uEye.z+.002, uEye.w+uMisc.z+.008*uFace3.y);
   b = rot(uEye2.x*1.3 + uFace.w)*b;
   float bx = b.x/(ew*1.15);
   float by = .004*(1.-bx*bx) ;
@@ -139,12 +173,17 @@ vec3 face(vec3 skin, vec3 l){
   float mw = uMouth.y;
   float mo = uFace.y;
   float mx = m.x/mw;
-  float curve = uMouth.z*(mx*mx) + uMouth.w*mx;
+  float sm = uMouth.z+uFace3.x;
+  float curve = sm*(mx*mx) + uMouth.w*mx;
   vec3 mc = vec3(.22,.05,.05);
-  if (mo > .02) {
+  if (mo > .02 && uFace3.y > .5) {
+    float dm = sdEll(m-vec2(0.,-.002), vec2(mw*.55, .006+.008*mo));
+    c = mix(c, mc, aaw(dm-.0012, w));
+    c = mix(c, vec3(.35,.06,.07), aaw(dm+.0004, w));
+  } else if (mo > .02) {
     float mw2 = mw*(.8+.3*mo);
     float nx = m.x/mw2;
-    float mt = .004 + curve*.6;
+    float mt = .004 + curve*.6 + max(-uFace3.x,0.)*-.6;
     float mb = mt - (.004+.016*mo)*sqrt(max(1.-nx*nx,0.));
     float dm = max(max(m.y-mt, mb-m.y), (abs(nx)-1.)*mw2);
     vec3 inner = mix(vec3(.30,.05,.06), vec3(.75,.25,.25), smoothstep(mb+.006, mb+.003, m.y));
@@ -228,6 +267,14 @@ else if (kind == 6) {
       float cut = max(-lp.x+.006, abs(lp.y)-lp.x*.75);
       float em = max(ring, -cut);
       alb = mix(alb, uAcc, aa(em)*panel);
+    } else if (pat > 2.5 && pat < 3.5) {
+      vec2 lp = vec2(vExt.w, vExt.z-.062)/.03;
+      alb = mix(alb, uAcc, aa(sdR(lp))*step(a,1.));
+      alb = mix(alb, vCol2, aa((t-.1)*.2));
+    } else if (pat > 3.5) {
+      vec2 lp = vec2(vExt.w, vExt.z-.065);
+      alb = mix(alb, vCol2, aa((a-(1.0-.3*t))*.15));
+      alb = mix(alb, uAcc, aa(star5(lp,.03))*step(a,1.));
     } else if (pat > 1.5) {
       vec2 lp = vec2(vExt.w, vExt.z-.065);
       alb = mix(alb, uAcc, aa(length(lp)-.022)*step(a,1.));
@@ -276,6 +323,21 @@ else if (kind == 8) {
   } else if (vExt.z < 1.5) {
     alb = mix(alb, vCol2, aa(abs(y-(vExt.w-.025))-.01));
     alb *= mix(1.,.8,aa(.12-z));
+  } else if (vExt.z > 2.5 && vExt.z < 3.5) {
+    float strap = min(abs(z-.105)-.022, abs(z-.01-(y-.05)*.8)-.012);
+    strap = min(strap, z+.05);
+    float m = aa(strap);
+    alb = mix(alb, vCol2, m);
+    if (m < .5) kind = 1;
+  } else if (vExt.z > 3.5 && vExt.z < 4.5) {
+    alb = mix(alb, vCol2, aa(max(abs(z-.07)-.012, a-.9)));
+    alb *= mix(1., .85, aa(abs(sdEll(vec2(a*.04,z-.12),vec2(.035,.045)))-.002));
+    gSpec = .5;
+  } else if (vExt.z > 4.5) {
+    float open = sdEll(vec2(a*.04, z-.045), vec2(.04,.05));
+    float m = aa(open)*(1.-aa(abs(z-.04)-.008));
+    alb = mix(alb, vCol2, m);
+    gSpec = .5*(1.-m);
   }
 }
 else if (kind == 18) { alb = mix(vCol2, alb, aa(.3-st.y)); }
@@ -293,6 +355,39 @@ else if (kind == 13) {
   } else if (pat < 2.5) {
     vec2 q = abs(st);
     alb = mix(alb, vCol2, aa(min(max(q.x-.006,q.y-.018), max(q.x-.018,q.y-.006))));
+  } else {
+    // emblem plate: st in -1..1
+    float r = length(st);
+    if (pat < 3.5) { alb = mix(alb, vCol2, aa(star5(st,.8))); gSpec = 2.; }
+    else if (pat < 4.5) { alb = mix(vCol2, alb, aa(-st.y)); alb = mix(alb, vec3(.04), aa(min(abs(st.y)-.1, abs(r-.32)-.08))); alb = mix(alb, vCol2, aa(r-.26)); alb = mix(alb, vec3(.04), aa(.9-r)); gSpec = 1.; }
+    else if (pat < 5.5) { alb = mix(alb, vCol2, aa(sdR(st*1.25))); }
+    else if (pat < 6.5) { alb = mix(alb, vCol2, aa(sdCross(st,.7))); }
+    else if (pat < 7.5) { // clipboard
+      float pg = aa(sdBox(st-vec2(0.,-.06), vec2(.8,.78), .03));
+      alb = mix(alb, vCol2, pg);
+      float ln = aa(abs(fract(st.y*4.)-.5)-.08)*step(abs(st.x),.6)*step(abs(st.y+.1),.55);
+      alb = mix(alb, vec3(.35,.4,.5), ln*pg*.7);
+      alb = mix(alb, vec3(.7,.72,.78), aa(sdBox(st-vec2(0.,.78), vec2(.35,.14), .05)));
+    }
+    else if (pat < 8.5) { // lens glint
+      alb = mix(alb, vCol2, smoothstep(.6,-.8,st.y));
+      alb = mix(alb, vec3(1.), aa(abs(st.x+st.y*.8-.25)-.13)*.7);
+      gSpec = 1.;
+    }
+    else if (pat < 9.5) { // hexagon / gem
+      vec2 q = abs(st); float hx = max(q.x*.866+q.y*.5, q.y);
+      alb = mix(alb, vCol2, aa(hx-.55)); alb *= mix(1.15,.8,step(0.,st.x-st.y)); gSpec = 1.;
+    }
+    else if (pat < 10.5) { // spiral shell
+      float an = atan(st.y,st.x)/6.2831; float sp = fract(r*2.6-an);
+      alb = mix(alb, vCol2, aa(abs(sp-.5)-.12)); alb *= 1.-.2*step(.5,fract(an*14.));
+    }
+    else if (pat < 11.5) { // screen
+      alb = mix(alb, vCol2, aa(sdBox(st, vec2(.8,.62), .08))); gEmit = .5*aa(sdBox(st, vec2(.8,.62), .08));
+    }
+    else { // ring badge
+      alb = mix(alb, vCol2, aa(abs(r-.6)-.14)); alb = mix(alb, vCol2, aa(r-.25));
+    }
   }
 }
 else if (kind == 14) {
@@ -302,7 +397,197 @@ else if (kind == 14) {
 else if (kind == 16) {
   if (pat < 1.5) alb = mix(alb, vCol2, aa(abs(st.y-.86)-.035));
   else if (pat < 2.5) alb = mix(alb, vCol2, aa(abs(fract(st.y*18.)-.5)-.2));
-  else alb = mix(alb, vCol2, aa(abs(abs(st.y-.5)-.28)-.03));
+  else if (pat < 3.5) alb = mix(alb, vCol2, aa(abs(abs(st.y-.5)-.28)-.03));
+  else if (pat < 4.5) { alb = mix(alb, vCol2, aa(.9-st.y)); alb = mix(alb, vCol2, aa(abs(st.y-.82)-.015)); }
+  else if (pat < 5.5) { // gingham
+    vec2 g = vec2(st.x*6., st.y*9.); float cx = step(.5,fract(g.x)), cy = step(.5,fract(g.y));
+    alb = mix(alb, vCol2, (cx+cy)*.4);
+  }
+  else if (pat < 6.5) { // polka
+    vec2 g = vec2(st.x*4., st.y*6.); g.x += .5*mod(floor(g.y),2.);
+    alb = mix(alb, vCol2, aa(length(fract(g)-.5)-.16));
+  }
+  else if (pat < 7.5) { // petals / scallop hem
+    float sc = .86+.05*abs(sin(st.x*8.));
+    alb = mix(alb, vCol2, aa(sc-st.y));
+  }
+  else { // towel
+    alb = mix(alb, vCol2, aa(abs(abs(st.y-.5)-.4)-.025));
+  }
+}
+else if (kind == 19) {
+  float a = st.x, y = st.y, f = vExt.z;
+  bool pel = pat > 9.5; float pt = pel ? pat-10. : pat;
+  if (pt < 1.5) { // side stripe
+    alb = mix(alb, vCol2, aa(abs(abs(a)-1.57)*.06-.009));
+    if (!pel) alb = mix(alb, alb*.85, aa(y-(f+.018)));
+  } else if (pt < 2.5) { // hem band
+    if (!pel) { alb = mix(alb, vCol2, aa(y-(f+.03))); }
+  } else if (pt < 3.5) { // cargo
+    if (!pel) {
+      vec2 pq = vec2((a-1.35)*.07, y-.57);
+      float pd = sdBox(pq, vec2(.035,.045), .006);
+      alb = mix(alb, vCol2, aa(pd));
+      alb = mix(alb, alb*.6, aa(abs(pd)-.002));
+      alb = mix(alb, alb*.65, aa(abs(pq.y-.022)-.002)*step(pd,0.));
+      alb = mix(alb, alb*.85, aa(y-(f+.025)));
+      alb *= 1.-.15*aa(abs(y-.42-.01*a)-.003)*step(abs(a),.8);
+    } else alb = mix(alb, alb*.7, aa(abs(a)-.02)*step(.72,y));
+  } else if (pt < 4.5) { // double track stripes
+    float d = abs(abs(a)-1.57)*.06;
+    alb = mix(alb, vCol2, aa(abs(d-.009)-.0045));
+  } else if (pt < 5.5) { // hoops
+    if (!pel) alb = mix(alb, vCol2, aa(abs(fract(y*14.)-.5)-.22));
+  } else if (pt < 6.5) { // boot / gauntlet cuff
+    alb = mix(alb, vCol2, aa((f-.035)-y));
+    alb = mix(alb, alb*.6, aa(abs(y-(f-.035))-.002));
+    gSpec = .35;
+  } else if (pt < 7.5) { // pressed crease
+    if (!pel) { alb = mix(alb, alb*1.12, aa(abs(a)-.05)*.6); alb = mix(alb, alb*.85, aa(y-(f+.02))); }
+    else alb = mix(alb, alb*.7, aa(abs(a)-.02)*step(.72,y));
+  } else if (pt < 8.5) { // swim panel
+    float d = (abs(a)-1.57)*.06 + .012*sin(y*30.);
+    alb = mix(alb, vCol2, aa(abs(d)-.014));
+    if (!pel) alb = mix(alb, vCol2, aa(y-(f+.015)));
+  } else { // two-tone upper
+    if (!pel) { alb = mix(alb, vCol2, aa((f+.09)-y)); alb = mix(alb, vec3(.9), aa(abs(y-(f+.09))-.005)); }
+  }
+}
+else if (kind == 20) { gEmit = 1.; }
+else if (kind == 22) {
+  vec2 g = vec2(st.x+st.y, st.x-st.y)*vExt.z;
+  vec2 d = abs(fract(g)-.5);
+  if (max(d.x,d.y) < .4) discard;
+  gFlat = .3;
+}
+else if (kind == 21) {
+  float a = min(abs(st.x), 3.14159), y = st.y, x = a*.13, sx = st.x*.13, f = vExt.z;
+  float fr = step(a, 1.5);
+  if (pat < 1.5) { // polo
+    alb = mix(alb, alb*.8, aa(abs(sdBox(vec2(x,y-1.13), vec2(.013,.06), .003))-.0015)*fr);
+    alb = mix(alb, vCol2, aa(length(vec2(x,(fract(y*22.)-.5)/22.))-.0045)*fr*step(1.08,y));
+    alb = mix(alb, vCol2, aa(sdBox(vec2(sx-.065,y-1.08), vec2(.022,.022), .004))*.9);
+    alb = mix(alb, alb*.85, aa(y-(f+.022)));
+  } else if (pat < 2.5) { // zip track jacket
+    alb = mix(alb, vCol2, aa(1.1-.02*cos(a*2.)-y));
+    alb = mix(alb, vCol2, aa(y-(f+.035)));
+    alb = mix(alb, vec3(.85), aa(x-.004)*fr);
+    alb = mix(alb, alb*.6, aa(sdSeg(vec2(x,y), vec2(.06,f+.07), vec2(.1,f+.13))-.003)*fr);
+  } else if (pat < 3.5) { // uniform tunic
+    alb = mix(alb, vCol2, aa(x-.004)*fr);
+    alb = mix(alb, uAcc, aa(length(vec2(sx-.016,(fract(y*12.)-.5)/12.))-.007)*fr);
+    vec2 pq = vec2(x-.075, y-1.07);
+    float pd = sdBox(pq, vec2(.03,.03), .004);
+    alb = mix(alb, alb*.85, aa(pd)*fr);
+    alb = mix(alb, alb*.6, aa(abs(pd)-.0015)*fr);
+    alb = mix(alb, vCol2, aa(sdBox(pq-vec2(0.,.024), vec2(.032,.01), .003))*fr);
+    alb = mix(alb, vCol2, aa(y-(f+.02)));
+    alb = mix(alb, alb*.7, aa(abs(y-1.1)-.002)*(1.-fr));
+  } else if (pat < 4.5) { // cycling jersey
+    alb = mix(alb, vCol2, aa(abs(y-1.04+x*.5)-.03));
+    alb = mix(alb, uAcc, aa(abs(y-.99+x*.5)-.012));
+    alb = mix(alb, vCol2, aa(abs(a-1.57)*.13-.025));
+    alb = mix(alb, alb*.6, aa(x-.002)*fr);
+  } else if (pat < 5.5) { // rash guard
+    float rg = (1.2-y)*1.1+.03;
+    alb = mix(alb, vCol2, aa(max(rg-x, 0.))*step(x,.3)*step(.9,y));
+    alb = mix(alb, vCol2, aa(abs(a-1.57)*.13-.02));
+    alb = mix(alb, uAcc, aa(abs(y-.97-.012*sin(st.x*6.))-.01));
+  } else if (pat < 6.5) { // one-piece swimsuit: skin above the neckline
+    float neck = mix(1.1, 1.06, smoothstep(1.,2.2,a)) - .07*exp(-sq((a-1.57)/.45));
+    float strap = abs(x-.065)-.014;
+    float sk = aa(-max(neck-y, -strap)) ;
+    alb = mix(alb, uAcc, aa(abs(a-1.57)*.13-.03+.02*sin(y*12.)));
+    alb = mix(alb, uAcc, aa(abs(y-neck+.008)-.008));
+    alb = mix(alb, vCol2, sk);
+    if (sk > .5) kind = 1;
+  } else if (pat < 7.5) { // tank top with skin shoulders
+    float neck = 1.13 - .1*exp(-sq((a-1.57)/.5)) - .02*exp(-sq(a/.3));
+    float sk = aa(neck-y);
+    alb = mix(alb, uAcc, aa(abs(y-neck+.008)-.008));
+    alb = mix(alb, vCol2, sk);
+    if (sk > .5) kind = 1;
+  } else if (pat < 8.5) { // plaid
+    float cx = step(.6,fract(sx*14.)), cy = step(.6,fract(y*14.));
+    alb = mix(alb, vCol2, (cx+cy)*.35);
+    alb = mix(alb, alb*.7, aa(abs(x-.012)-.0015)*fr);
+    alb = mix(alb, vec3(.9,.85,.75), aa(length(vec2(x,(fract(y*14.)-.5)/14.))-.004)*fr);
+  } else if (pat < 9.5) { // sweater with diamond band
+    vec2 g = vec2(fract(sx*16.)-.5, (y-1.06)*16.);
+    alb = mix(alb, vCol2, aa(abs(g.x)+abs(g.y)-.42));
+    alb = mix(alb, vCol2, aa(abs(abs(y-1.06)-.04)-.005));
+    alb = mix(alb*(.96+.04*sin(st.x*90.)), alb*.82, aa(y-(f+.035)));
+  } else if (pat < 10.5) { // tee with emblem
+    float r = length(vec2(sx,y-1.05));
+    alb = mix(alb, vCol2, aa(r-.04)*fr);
+    alb = mix(alb, uAcc, aa(star5(vec2(sx,y-1.05),.026))*fr);
+    alb = mix(alb, alb*.85, aa(y-(f+.022)));
+  } else if (pat < 11.5) { // rocket uniform
+    vec2 rp = vec2(st.x*.13, y-1.055)/.062;
+    alb = mix(alb, vCol2, aa(sdR(rp))*step(a,1.2));
+    alb = mix(alb, alb*1.6, aa(abs(a-1.57)*.13-.012));
+    alb = mix(alb, alb*1.5, aa(abs(y-1.13+.0)-.003)*(1.-fr));
+  } else if (pat < 12.5) { // hoodie
+    vec2 pq = vec2(x, y-(f+.08));
+    float pd = max(abs(pq.y)-.045, pq.x-.09+max(pq.y,0.)*.8);
+    alb = mix(alb, alb*.9, aa(pd)*fr); alb = mix(alb, alb*.65, aa(abs(pd)-.002)*fr);
+    alb = mix(alb, vCol2, aa(sdSeg(vec2(x,y), vec2(.025,1.17), vec2(.028,1.08))-.004)*fr);
+    alb = mix(alb, vCol2, aa(y-(f+.035)));
+  } else if (pat < 13.5) { // bib overalls
+    float wdt = y > .95 ? .075 : .3;
+    float ap = min(max(x-wdt, y-1.1), abs(x-.06)-.014);
+    if (a > 1.57) ap = min(y-.98, abs(sx*.9 + (y-1.08)*.8*(sx>0.?1.:-1.))-.016);
+    alb = mix(alb, vCol2, aa(ap));
+    alb = mix(alb, vCol2*.7, aa(abs(sdBox(vec2(x,y-1.03), vec2(.035,.025), .005))-.002)*fr);
+    alb = mix(alb, vec3(.9,.7,.3), aa(length(vec2(x-.06,y-1.09))-.008)*fr);
+  } else if (pat < 14.5) { // vest with big pockets (open shell)
+    float g = vExt.w*.13;
+    alb = mix(alb, vCol2, aa(g-.01));
+    alb = mix(alb, alb*.6, aa(abs(g-.01)-.0015));
+    vec2 pq = vec2(g-.06, y-(f+.08));
+    float pd = sdBox(pq, vec2(.034,.042), .006);
+    alb = mix(alb, vCol2, aa(pd));
+    alb = mix(alb, vCol2*.75, aa(sdBox(pq-vec2(0.,.03), vec2(.036,.014), .004)));
+    alb = mix(alb, alb*.5, aa(abs(pd)-.0015)*.7);
+    vec2 cq = vec2(g-.05, y-1.07);
+    alb = mix(alb, vCol2, aa(sdBox(cq, vec2(.022,.024), .004)));
+    alb = mix(alb, vCol2, aa(1.1+.015*cos(a*2.)-y)*step(1.7,a));
+    alb = mix(alb, alb*.8, aa(y-(f+.025)));
+  } else if (pat < 15.5) { // waistcoat
+    float g = vExt.w*.13;
+    alb = mix(alb, vCol2, aa(g-.006));
+    alb = mix(alb, uAcc, aa(length(vec2(g-.016,(fract(y*16.)-.5)/16.))-.006)*step(y,1.06));
+    alb = mix(alb, vCol2, aa(sdSeg(vec2(g,y), vec2(.04,f+.07), vec2(.09,f+.08))-.004));
+    alb = mix(alb, alb*.8, step(1.7,a));
+  } else if (pat < 16.5) { // cardigan
+    float g = vExt.w*.13;
+    alb *= .95+.05*sin(st.x*110.);
+    alb = mix(alb, vCol2, aa(g-.014));
+    alb = mix(alb, vCol2, aa(y-(f+.03)));
+    alb = mix(alb, alb*.75, aa(abs(sdBox(vec2(g-.06,y-(f+.08)), vec2(.028,.028), .01))-.002));
+  } else if (pat < 17.5) { // dress bodice
+    alb = mix(alb, vCol2, aa(abs(y-.93)-.014));
+    alb = mix(alb, vCol2, aa(1.15-y));
+    alb = mix(alb, alb*.85, aa(abs(x-.06+.0)-.0015)*step(y,1.1));
+  } else if (pat < 18.5) { // happi / open robe
+    float g = vExt.w*.13;
+    alb = mix(alb, vCol2, aa(g-.03));
+    float wv = f+.05+.012*sin(st.x*14.);
+    alb = mix(alb, vCol2, aa(y-wv));
+    vec2 bp = vec2((3.1416-a)*.13, y-1.02);
+    alb = mix(alb, vCol2, aa(abs(length(bp)-.05)-.008));
+    alb = mix(alb, vCol2, aa(length(bp)-.02));
+  } else if (pat < 19.5) { // bare chest shading
+    float pc = abs(length((vec2(x,y)-vec2(.06,1.09))*vec2(1.,1.3))-.06)-.002;
+    alb *= 1.-.12*aaw(pc,.004)*step(y,1.07)*fr;
+    alb *= 1.-.1*aaw(sdSeg(vec2(x,y),vec2(0.,.92),vec2(0.,1.05))-.002,.005)*fr;
+    kind = 1;
+  } else { // suit jacket
+    float g = vExt.w*.13;
+    alb = mix(alb, vCol2, aa(g-.005));
+    alb = mix(alb, alb*.6, aa(sdSeg(vec2(g,y), vec2(.04,f+.08), vec2(.1,f+.08))-.003));
+    alb = mix(alb, uAcc, aa(length(vec2(g-.014,f+.1))-.007));
+  }
 }
 else if (kind == 17) {
   float a = min(abs(st.x), 3.14159), y = st.y, x = a*.13;
@@ -393,6 +678,16 @@ const OUTC = /* glsl */`
     Ld = directionalLights[0].direction; Lc = directionalLights[0].color*RECIPROCAL_PI;
   #endif
   vec3 extra = max(direct - Lc*hdLit, vec3(0.));
+  // Enclosed scenes: no cloud shadows and little wind. Keep faces readable there.
+  float indoor = 1.;
+  #if NUM_SUN_LIGHTS > 0
+    indoor = (1.-step(.001,uCloudShadow))*(1.-smoothstep(.3,.6,uWind.z));
+  #endif
+  if (indoor > 0.) {
+    vec3 fillD = normalize(vec3(-.45,.45,.8));
+    Ld = normalize(mix(Ld, fillD, .45*indoor));
+    hdShadow = mix(hdShadow, 1., .6*indoor);
+  }
   float nl = dot(N, Ld);
   bool skin = kind==1 || kind==2;
   float sh = mix(.3, 1., smoothstep(0.,1.,hdShadow));
@@ -405,6 +700,12 @@ const OUTC = /* glsl */`
   vec3 ambC = max(mix(vec3(al), amb, .55), vec3(.30,.30,.34));
   ambC = min(ambC, vec3(.62));
   vec3 key = Lc / max(1., max(Lc.r,max(Lc.g,Lc.b))/0.95);
+  if (indoor > 0.) {
+    float kl = max(dot(key, vec3(.333)), 1e-3);
+    vec3 k2 = mix(vec3(kl), key, .6) * (clamp(kl, .5, .68)/kl);
+    key = mix(key, k2, indoor);
+    ambC = mix(ambC, clamp(ambC, vec3(.36,.36,.4), vec3(.5)) + min(uCharFill, vec3(.5))*.25, indoor);
+  }
   vec3 wn = transformDirectionByInverseViewMatrix(N, viewMatrix);
   float hemi = .9 + .14*wn.y;
   // coloured shadow: cooler and a little more saturated
@@ -421,6 +722,7 @@ const OUTC = /* glsl */`
   colr += alb*min(extra, vec3(.8))*.45;
   if (gFlat > 0.) colr = mix(colr, alb*(ambC*.8+key*.5+vec3(.15)), gFlat*.75);
   colr += gGlow*.3;
+  if (gEmit > 0.) colr = mix(colr, alb*2.2, gEmit);
   vec3 H = normalize(Ld+V+vec3(0.,1e-4,0.));
   if (kind==3) {
     vec3 Hh = normalize(V + vec3(0.,.9,0.) + Ld*.4);
@@ -436,6 +738,7 @@ const OUTC = /* glsl */`
   rimK *= smoothstep(.55,.95,ao);
   colr += (alb*.6+.3)*key*rim*uHdA.z*rimK*sh;
   colr += ambC*(alb+.15)*smoothstep(.65,.9,fr)*.22*rimK;
+  if (indoor > 0.) colr = mix(colr, min(colr, vec3(1.))+max(colr-1.,0.)*.4, indoor*(1.-gEmit));
   outgoingLight = max(colr, vec3(0.));
 }
 `;
@@ -445,15 +748,16 @@ export function makeMaterial(L) {
   const C = (c) => ({ value: new THREE.Color(c) });
   const V4 = (...a) => ({ value: new THREE.Vector4(...a) });
   const m = toon({
-    character: true, rim: 0.45, vertexColors: true, key: 'human1',
+    character: true, rim: 0.45, vertexColors: true, key: 'humans2',
     uniforms: {
       uFace: V4(0, F.open ?? 0, 0, F.brow ?? 0), uFace2: V4(0, 0, F.style ?? 0, 0),
       uEye: V4(F.ew ?? 0.026, F.eh ?? 0.023, F.ex ?? 0.055, F.ey ?? -0.04),
       uEye2: V4(F.tilt ?? 0.05, F.lash ?? 1, F.iris ?? 1, F.lid ?? 0),
       uIris: C(F.c1 ?? 0x3a2018), uIris2: C(F.c2 ?? 0xa86a40), uBrow: C(F.browC ?? L.hair), uLash: C(F.lashC ?? 0x2a1614),
       uMouth: V4(F.my ?? -0.106, F.mw ?? 0.016, F.smile ?? 0.004, F.asym ?? 0),
-      uMisc: V4(F.blush ?? 0.35, F.bt ?? 0.003, F.by ?? 0.04, L.hairStyle === 'old' || L.hairStyle === 'brock' ? 0 : L.hatStyle && L.hatStyle !== 'nurse' ? 0.8 : 0.5),
+      uMisc: V4(F.blush ?? 0.35, F.bt ?? 0.003, F.by ?? 0.04, L.fringe ?? (L.hairStyle === 'old' || L.hairStyle === 'brock' ? 0 : L.hatStyle && L.hatStyle !== 'nurse' ? 0.8 : 0.5)),
       uAcc: C(L.acc ?? 0xffffff),
+      uFace3: V4(0, 0, 0, 0), uFace4: V4(F.freckles ?? 0, F.age ?? 0, F.stubble ?? 0, F.bandage ?? 0),
     },
     vhead: VHEAD, vert: VERT, fhead: FHEAD, frag: FRAG, outc: OUTC,
   });

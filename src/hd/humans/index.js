@@ -6,7 +6,10 @@ import { buildBody } from './body.js';
 import { buildHead } from './head.js';
 import { buildHair } from './hair.js';
 import * as G from './gear.js';
+import { buildHat } from './hats.js';
+import { buildKit } from './kit.js';
 import { resolveLook } from './looks.js';
+import { castLook } from './cast.js';
 import { makeMaterial, outlineMaterial } from './material.js';
 import { makeAnimator } from './anim.js';
 
@@ -20,31 +23,38 @@ export function buildGeometry(L, q) {
   buildHead(b, L);
   buildHair(b, L);
   if (L.hatStyle === 'redcap' || L.hatStyle === 'cap') G.buildCap(b, L);
-  if (L.hatStyle === 'straw') G.buildStraw(b, L);
-  if (L.hatStyle === 'nurse') G.buildNurseHat(b, L);
+  if (L.cast) buildHat(b, L);
+  else if (L.hatStyle === 'straw') G.buildStraw(b, L);
+  else if (L.hatStyle === 'nurse') G.buildNurseHat(b, L);
   if (O.vest) G.buildVest(b, body, L);
   if (O.coat) G.buildCoat(b, body, L);
   if (O.skirt) G.buildSkirt(b, body, L);
-  if (O.belt) G.buildBelt(b, body, O.belt);
+  if (O.belt) G.buildBelt(b, body, O.belt, O.buckle);
   if (O.crew) G.buildCollar(b, body, O.crew);
   if (L.pack) G.buildPack(b, body, L);
   G.buildExtras(b, body, L);
+  if (L.cast) buildKit(b, body, L);
   b.warp((p, i) => { let hk = 0; for (let k = 0; k < 4; k++) if (isHeadBone(b.I[i * 4 + k])) hk += b.W[i * 4 + k]; return mapP(p, hk); });
   return b.build();
 }
 
-export function createHuman(look, def) {
-  if (!def) return null;
-  const name = typeof look === 'string' ? look : '';
+const detail = (L) => (L.hero ? 1 : L.cast ? 0.75 : 0.7) * (QUALITY.low ? 0.7 : QUALITY.k < 1 && L.cast ? 0.85 : 1);
+
+function entryFor(name, def) {
   const key = name + JSON.stringify(def);
   let entry = cache.get(key);
   if (!entry) {
     const L = resolveLook(name, def);
-    const q = (L.hero ? 1 : 0.7) * (QUALITY.low ? 0.7 : 1);
-    entry = { L, geo: buildGeometry(L, q) };
+    entry = { L, geo: buildGeometry(L, detail(L)) };
     cache.set(key, entry);
   }
-  const { L, geo } = entry;
+  return entry;
+}
+
+export function createHuman(look, def) {
+  const name = typeof look === 'string' ? look : '';
+  if (!def && !(name && castLook(name))) return null;
+  const { L, geo } = entryFor(name, def);
   const obj = new THREE.Group(); obj.name = 'human:' + name;
   const inner = new THREE.Group(); inner.scale.setScalar(L.scale); obj.add(inner);
   const bones = BONES.map((d) => { const bn = new THREE.Bone(); bn.name = d.n; return bn; });
