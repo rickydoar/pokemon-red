@@ -1,16 +1,18 @@
 import { setGroundSource } from '../../terrain/ground.js';
 import { setWaterSource } from '../../water/bake.js';
 import { BOUNDS } from '../geo.js';
+import * as SL from '../../layout.js';
 import { unpack, fieldHash } from './pack.js';
+import { unpackSlice, checkSlice } from './slice-bake.js';
 
 // Derived ground and water data for the overworld, baked by tools/bake/env.mjs.
 // Anything missing or stale is computed at runtime instead.
 
-async function load() {
+async function load(name, read) {
   try {
-    const r = await fetch(import.meta.env.BASE_URL + 'hd/env/world.bin');
+    const r = await fetch(import.meta.env.BASE_URL + 'hd/env/' + name);
     if (!r.ok) return null;
-    return unpack(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+    return read(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
   } catch { return null; }
 }
 
@@ -44,4 +46,8 @@ export function installPrebaked(data) {
   });
 }
 
-if (typeof document !== 'undefined') installPrebaked(await load());
+if (typeof document !== 'undefined') {
+  const [world, slice] = await Promise.all([load('world.bin', unpack), load('slice.bin', unpackSlice)]);
+  installPrebaked(world);
+  if (slice) SL.setSliceSource((legacy) => checkSlice(slice, SL, legacy));
+}

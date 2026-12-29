@@ -138,7 +138,10 @@ export const blend = (x, z) => smooth(46, 60, z) * smooth(108, 90, Math.abs(x));
 // True over the feeder stream behind a waterfall lip.
 export function inFeeder(f, x, z) { const ox = x - f.x, oz = z - f.z, a = ox * f.dx + oz * f.dz, c = Math.abs(-ox * f.dz + oz * f.dx); return a < 3 && a > -40 && c < f.width * 0.8; }
 let sliceField;
-export function getSliceField(legacy) { return (sliceField ||= makeField({ ...BOUNDS, step: 0.5, waterY: WATER_Y, sample: (x, z, o) => sampleSlice(x, z, o, legacy) })); }
+let sliceSource;
+/** Supplies prebaked field data: fn(legacy) => { H, A, B, C } or null to compute it here. */
+export function setSliceSource(fn) { sliceSource = fn; }
+export function getSliceField(legacy) { return (sliceField ||= makeField({ ...BOUNDS, step: 0.5, waterY: WATER_Y, data: sliceSource?.(legacy) || null, sample: (x, z, o) => sampleSlice(x, z, o, legacy) })); }
 
 // ---------- battle arena ----------
 // Player stands at +Z, foe at -Z. The idle camera sits at +X,+Z looking toward -X,-Z.
