@@ -4,10 +4,10 @@ import { LeafGeo } from '../../nature/geo.js';
 
 // Foliage atlas for the arena set pieces. Same channel layout as the shared one:
 // R value, G per-leaf variation, B accent mask, A coverage.
-export const T = { broad: 0, broadDense: 1, tuft: 2, far: 3, maple: 4, mapleDense: 5, mapleSprig: 6, mapleFar: 7, moss: 8, vine: 9, plume: 10, fern: 11, solid: 12, blade: 13, ginkgo: 14, ivy: 15 };
+export const T = { broad: 0, broadDense: 1, tuft: 2, far: 3, maple: 4, mapleDense: 5, mapleSprig: 6, mapleFar: 7, moss: 8, vine: 9, plume: 10, fern: 11, solid: 12, ginkgo: 13 };
 const COLS = 4, PX = 256, N = COLS * PX;
 
-export function uvOf(i, u, v) {
+function uvOf(i, u, v) {
   const cx = i % COLS, cy = (i / COLS) | 0, k = 0.016;
   return [(cx + k + u * (1 - 2 * k)) / COLS, (cy + 1 - (k + v * (1 - 2 * k))) / COLS];
 }
@@ -97,10 +97,10 @@ function strands(c, R, n, leafy) {
 function plume(c, R) {
   // feathery seed head growing upward and arching over
   const at = (t) => [110 + t * t * 70, 250 - t * 225];
-  c.strokeStyle = col(0.5, 0.5); c.lineWidth = 4; c.beginPath(); c.moveTo(...at(0)); for (let t = 0; t <= 1; t += 0.05) c.lineTo(...at(t)); c.stroke();
-  for (let i = 0; i < 46; i++) {
-    const t = 0.15 + (i / 46) * 0.82, [x, y] = at(t), l = 70 * Math.sin(Math.PI * Math.min(1, (t - 0.05) * 1.05)) + 14;
-    for (const s of [-1, 1]) oval(c, x, y, -Math.PI / 2 + t * 0.6 + s * (0.45 + R() * 0.3), l * (0.8 + R() * 0.3), 6, 0.5 + t * 0.3 + (R() - 0.5) * 0.15, R());
+  c.strokeStyle = col(0.4, 0.5); c.lineWidth = 4; c.beginPath(); c.moveTo(...at(0)); for (let t = 0; t <= 1; t += 0.05) c.lineTo(...at(t)); c.stroke();
+  for (let i = 0; i < 70; i++) {
+    const t = 0.12 + (i / 70) * 0.85, [x, y] = at(t), l = 62 * Math.sin(Math.PI * Math.min(1, (t - 0.02) * 1.02)) + 16;
+    for (const s of [-1, 1]) oval(c, x, y, -Math.PI / 2 + t * 0.6 + s * (0.3 + R() * 0.55), l * (0.6 + R() * 0.6), 3.6, 0.35 + t * 0.4 + (R() - 0.5) * 0.3, R());
   }
 }
 function fern(c, R) {
@@ -110,14 +110,6 @@ function fern(c, R) {
     for (const s of [-1, 1]) oval(c, 128, 236 - t * 212, -Math.PI / 2 + s * (1.25 - t * 0.55), len, 13 - t * 4, 0.45 + t * 0.3 + (R() - 0.5) * 0.08, R());
   }
 }
-function ivy(c, R) {
-  // mat of leaves, dense at the top and trailing off below
-  for (let i = 0; i < 90; i++) {
-    const t = R() ** 1.6, x = 128 + (R() - 0.5) * 200 * (1 - t * 0.6);
-    maple(c, x, 12 + t * 200, Math.PI / 2 + (R() - 0.5) * 1.6, 34 + R() * 12, 14, 0.4 + (1 - t) * 0.25 + R() * 0.15, R(), R() < 0.3 ? 1 : 0);
-  }
-}
-
 let cached;
 export function wildAtlas() {
   if (cached) return cached;
@@ -137,9 +129,7 @@ export function wildAtlas() {
     plume: () => plume(c, R),
     fern: () => fern(c, R),
     solid: () => { c.fillStyle = col(0.5, 0.5); c.fillRect(0, 0, 256, 256); },
-    blade: () => oval(c, 128, 246, -Math.PI / 2, 236, 78, 0.6, 0.5),
     ginkgo: () => cluster(c, R, fan, { n: 34, len: 56, wid: 20, fill: 0.8 }),
-    ivy: () => ivy(c, R),
   };
   for (const [k, i] of Object.entries(T)) { c.save(); c.translate((i % COLS) * PX, ((i / COLS) | 0) * PX); c.beginPath(); c.rect(0, 0, PX, PX); c.clip(); draws[k](); c.restore(); }
   const src = c.getImageData(0, 0, N, N).data, base = new Uint8Array(src.length);

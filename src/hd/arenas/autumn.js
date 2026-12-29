@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { rng, fbm, noise, smooth, lerp } from '../../core.js';
 import { createSky, createHorizon } from '../sky.js';
-import { Leaves, SolidGeo, V, TAU, dirA, count, at, at3, toView, clearance, worn, arenaField, ground, leafMaterial, barkMaterial, mesh, planter, assemble, halos } from './wild/kit.js';
+import { Leaves, SolidGeo, V, TAU, dirA, count, at, at3, toView, VIEW, clearance, worn, arenaField, ground, leafMaterial, barkMaterial, mesh, planter, assemble, halos } from './wild/kit.js';
 import { motes, mist, fallingLeaves, litter } from './wild/fx.js';
 import { Rocks, rockMaterial } from './wild/rocks.js';
 import { AUTUMN_PALS, elderMaple, pampas, autumnStandIns, propMaterial, stoneLantern, fence } from './wild/autumnkit.js';
-import { gild, mtMoon, moonDisc, farLand, ridge } from './wild/moon.js';
+import { gild, partClouds, mtMoon, moonDisc, farLand, ridges } from './wild/moon.js';
 
 // Autumn battle arena: a golden-hour terrace on the slopes below Mt. Moon. See ./index.js for the contract.
 
@@ -30,13 +30,15 @@ function height(x, z) {
   const e = lipE(x, z, r);
   const drop = -(smooth(0, 2, e) * 7 + smooth(10, 12.5, e) * 10 + smooth(22, 60, e) * (16 + n * 12));
   const roll = (fbm(x * 0.1, z * 0.1, 2) - 0.5) * 1.0 * smooth(15.5, 22, r);
-  return (rise * smooth(0.3, 0.9, up) + drop * (1 - smooth(0.1, 0.7, up)) + roll) * smooth(15.5, 19, r);
+  // the flank ends in a sheer face toward the valley
+  const k = smooth(0.42, 0.52, up + (n - 0.5) * 0.3);
+  return (rise * smooth(0.3, 0.8, up) * k + drop * (1 - k) + roll) * smooth(15.5, 19, r);
 }
 function far(x, z) {
   const [f, s] = toView(x, z), n = fbm(x * 0.005 + 2, z * 0.005, 3), r = Math.hypot(x, z);
   // rolling foothills that climb toward Mt. Moon
   const hills = -58 + n * 20;
-  return lerp(hills, 14 + n * 40 + smooth(150, 700, r) * 50, smooth(0.2, 0.8, uphill(f, s + Math.max(r - 100, 0) * 0.3)));
+  return lerp(hills, 10 + n * 35 + smooth(200, 800, r) * 40, smooth(0, 1, uphill(f, (s + Math.max(r - 100, 0) * 0.5) * 0.35)));
 }
 const trailS = (f) => lerp(1.5, 8, smooth(3, 26, f)) + Math.sin(f * 0.28) * 1.3;
 
@@ -51,7 +53,7 @@ export function build(A) {
   const horizon = createHorizon(S, { x: 0, z: 0, radius: 900, height: 230, autumn: 1, snow: 0.4, apron: false });
   const apron = horizon.getObjectByName('horizon-ground'); if (apron) apron.visible = false;
   horizon.position.y = -30;
-  gild(sky.sky, horizon);
+  gild(sky.sky, horizon); partClouds(sky.sky, MX, MZ);
 
   const F = arenaField({ x0: -100, z0: -100, w: 200, d: 200, step: 0.8, biome: { autumn: 1, rocky: 0.5 }, height, mask: (x, z, o, sl) => {
     const r = Math.hypot(x, z), [f, s] = toView(x, z);
@@ -61,10 +63,10 @@ export function build(A) {
     o.grass = 1 - smooth(0.15, 0.6, Math.max(o.path, o.rock));
     o.tall = r > 14 && r < 55 ? smooth(0.56, 0.7, fbm(x * 0.08 + 20, z * 0.08, 2)) * smooth(14, 19, r) * o.grass : 0;
   } });
-  const { terrain, grass, legacy } = ground(F, 'autumn', 'float gv = texture2D(uNoise, vHdW.xz/40.).r; vec3 gold = mix(vec3(1.5,1.2,.4), vec3(2.2,1.2,.35), smoothstep(.35,.65,gv)); c = mix(c, L*gold*1.1, green*.85);');
+  const { terrain, grass, legacy } = ground(F, 'autumn', 'float gv = texture2D(uNoise, vHdW.xz/40.).r; vec3 gold = mix(vec3(1.7,1.2,.35), vec3(2.4,1.2,.3), smoothstep(.35,.65,gv)); c = mix(c, L*gold*1.1, green*.9);');
 
   const W = new SolidGeo(), L = new Leaves(), B = new SolidGeo(), glowList = [];
-  const K = new Rocks(rng(77), { col: 0xb2a28e, turf: 0.44, ground: F.height });
+  const K = new Rocks(rng(77), { col: 0xb8a48c, turf: 0.5, ground: F.height });
   const leaf = leafMaterial(AUTUMN_PALS, { shadeTint: [1.3, 1.1, 1.1], trans: [1.2, 0.95, 0.75], offset: 1.8, accent: 0.4 });
   const bark = barkMaterial({ moss: [0x7a7a34, 0xa89a44] });
   const stand = autumnStandIns(leaf, bark);
@@ -76,14 +78,14 @@ export function build(A) {
   });
   const faceIn = (x, z) => Math.atan2(-x, -z);
   const low = (x, z, r) => Math.min(F.height(x, z), F.height(x + r, z), F.height(x - r, z), F.height(x, z + r), F.height(x, z - r));
-  const tree = (k, x, z, s = 1, y) => P.add(k, x, z, s, { h: k === 'maple' ? 6.5 : k === 'ginkgo' ? 9 : k === 'pine' ? undefined : 8, y });
+  const tree = (k, x, z, s = 1, y) => P.add(k, x, z, s, { h: k === 'maple' ? 6.5 : k === 'ginkgo' ? 9 : 8, y });
 
   // hero maple on a crag to the left, reaching toward the view
   {
-    const [x, z] = at(27, -21), y0 = low(x, z, 5);
-    const top = K.outcrop(x, y0, z, 6, 3.2 - y0, { n: 5, taper: 0.12, tilt: 0.04, top: 0.15 });
+    const [x, z] = at(27, -18), y0 = low(x, z, 5);
+    const top = K.outcrop(x, y0, z, 6, 2.4 - y0, { n: 6, taper: 0.12, tilt: 0.04, top: 0.12, beds: 3 });
     const dir = at3(0.15, 0, 1).normalize();
-    elderMaple(W, L, R, x, top - 0.2, z, dir, 0.9, (px, pz) => (Math.hypot(px - x, pz - z) < 4 ? top : top - 3));
+    elderMaple(W, L, R, x, top - 0.2, z, dir, 0.8, (px, pz) => (Math.hypot(px - x, pz - z) < 4 ? top : top - 3));
     K.rubble(x, z, 7, 8, 0.8);
     P.take(x, z, 9);
   }
@@ -103,23 +105,26 @@ export function build(A) {
     }
   }
   // rock faces dressing the shelf edges
-  for (let i = 0; i < 60; i++) {
-    const a = (i / 60) * TAU + R() * 0.05, d = dirA(a), [e, h] = SHELVES[i % 3];
+  for (let i = 0; i < 90; i++) {
+    const a = (i / 90) * TAU + R() * 0.03, d = dirA(a), [e, h] = SHELVES[i % 3];
     let r = 15; while (r < 95 && shelfQ(d.x * r, d.z * r, r) < e + 1) r += 0.5;
     const x = d.x * r, z = d.z * r, [f, s] = toView(x, z);
-    if (uphill(f, s) < 0.8 || !F.contains(x * 1.08, z * 1.08) || !P.free(x, z, 2)) continue;
+    if (uphill(f, s) < 0.8 || !F.contains(x * 1.08, z * 1.08) || !P.free(x, z, 1.4)) continue;
     const y0 = F.height(d.x * (r - 3), d.z * (r - 3)), y1 = F.height(d.x * (r + 3), d.z * (r + 3));
     if (y1 - y0 < 1.5) continue;
-    const w = rnd(2.4, 4), extra = R() < 0.2 ? rnd(1, 2.5) : rnd(-0.4, 0.4);
-    K.column(x, y0, z, w, w * 0.7, y1 - y0 + extra, { rot: -a + Math.PI / 2, taper: 0.12, beds: h > 4 ? 2 : 1, lod: r > 60 ? 1 : 0 });
-    K.column(x - d.z * w - d.x, y0, z + d.x * w - d.z, w * 0.6, w * 0.5, (y1 - y0) * rnd(0.4, 0.7), { beds: 1, tilt: 0.3, lod: r > 60 ? 1 : 0 });
-    P.take(x, z, w);
+    const lod = r > 50 ? 1 : 0, H = y1 - y0, n = lod ? 1 : 2 + ((R() * 2) | 0), w = rnd(1.3, 2.1) * (lod ? 1.6 : 1);
+    for (let k = 0; k < n; k++) {
+      const o = (k - (n - 1) / 2) * w * 1.5, inn = rnd(-0.3, 0.5), extra = R() < 0.15 ? rnd(0.8, 2) : rnd(-0.5, 0.35);
+      K.column(x - d.z * o - d.x * inn, y0, z + d.x * o - d.z * inn, w * rnd(0.85, 1.15), w * rnd(0.8, 1), H + extra, { rot: -a + Math.PI / 2 + rnd(-0.3, 0.3), taper: 0.08, top: 0.15, tilt: 0.1, beds: h > 4 ? 3 : H > 2.4 && R() < 0.6 ? 2 : 1, lod });
+    }
+    K.column(x - d.z * w * 0.7 - d.x * 1.6, y0, z + d.x * w * 0.7 - d.z * 1.6, w * 0.7, w * 0.6, H * rnd(0.3, 0.55), { beds: 1, tilt: 0.3, lod });
+    P.take(x, z, w * n * 0.8);
   }
   // buttresses where the flank falls away into the valley
   for (let i = 0; i < 9; i++) {
-    const f = 36 + i * 7, s = -f * 0.85 - 12 + rnd(-4, 4), [x, z] = at(f, s);
+    const f = 34 + i * 7, s = -f * 0.85 - 9 + rnd(-3, 3), [x, z] = at(f, s);
     if (!F.contains(x * 1.1, z * 1.1)) continue;
-    const [ux, uz] = at(f, s - 14), y0 = low(x, z, 5), y1 = F.height(ux, uz) + rnd(-2, 5);
+    const [ux, uz] = at(f, s - 16), y0 = Math.min(low(x, z, 6), -10), y1 = F.height(ux, uz) + rnd(-3, 4);
     const top = K.outcrop(x, y0, z, rnd(5, 7.5), y1 - y0, { n: 3, taper: 0.2, beds: 4, lod: f > 70 ? 1 : 0 });
     if (i % 2 === 0) tree(i % 4 ? 'pine' : 'autumn', x, z, 1.4, top);
     P.take(x, z, 8);
@@ -132,7 +137,7 @@ export function build(A) {
   }
 
   // framing trees
-  for (const [k, f, s, sc] of [['ginkgo', 20, 27, 1.2], ['maple', 23, -13, 0.95], ['autumn', 8, -27, 1.3], ['maple', -4, -24, 1.4], ['ginkgo', -14, -27, 1.25], ['autumn', -28, -10, 1.3], ['maple', -29, 10, 1.4], ['autumn', -16, 27, 1.2], ['ginkgo', -8, 31, 1.15], ['maple', 25, 22, 1.0]]) {
+  for (const [k, f, s, sc] of [['ginkgo', 20, 27, 1.2], ['maple', 21, -12.5, 0.9], ['autumn', 8, -27, 1.3], ['maple', -4, -24, 1.4], ['ginkgo', -14, -27, 1.25], ['autumn', -28, -10, 1.3], ['maple', -29, 10, 1.4], ['autumn', -16, 27, 1.2], ['ginkgo', -8, 31, 1.15], ['maple', 25, 22, 1.0]]) {
     const [x, z] = at(f, s); P.take(x, z, 4); tree(k, x, z, sc);
   }
   const open = (x, z) => { const [f, s] = toView(x, z); return f > 10 && Math.abs(s - f * 0.08) < 12 + f * 0.35; };
@@ -145,7 +150,7 @@ export function build(A) {
     P.take(x, z, 3); n++;
     const q = R(), zone = fbm(x * 0.03 + 9, z * 0.03, 2);
     const k = (h > 12 && q < 0.45) || q < 0.12 ? 'pine' : q < 0.3 ? 'maple' : zone > 0.58 ? 'ginkgo' : 'autumn';
-    tree(k, x, z, rnd(1, 1.6) + (h < -10 ? 0.8 : 0));
+    tree(k, x, z, rnd(1, 1.6) + (h < -10 ? (open(x, z) ? 0.2 : 0.8) : 0));
   }
   for (let i = 0; i < 1000; i++) {
     const a = R() * TAU, d0 = dirA(a), e = -4 + R() * 28, d = clearance(d0.x, d0.z) + e, x = d0.x * d, z = d0.z * d, q = R();
@@ -168,9 +173,12 @@ export function build(A) {
   }
 
   const moon = mtMoon(MX, MZ, MOON_H, { y: MOON_Y });
-  const disc = moonDisc(moon.localToWorld(V(0.36 * MOON_H, 0.9 * MOON_H, -400)), 30);
-  const ridges = [[780, 100, 120, 0.4, 0.25], [560, 70, 95, 0.3, 0.3], [390, 50, 78, 0.22, 0.35], [270, 30, 64, 0.15, 0.4], [185, 20, 52, 0.1, 0.4]].map(([f, s, H, haze, dip], i) => { const [x, z] = at(f, s); return ridge(x, -52, z, H, { aspect: 7, haze, dip, seed: 0.13 + i * 0.27 }); });
-  for (const [f, s, H, i] of [[60, 400, 70, 5], [-260, 330, 70, 6], [-400, 80, 70, 7]]) { const [x, z] = at(f, s); ridges.push(ridge(x, -52, z, H, { aspect: 6, haze: 0.25, seed: i * 0.31 })); }
+  const disc = moonDisc(moon.localToWorld(V(0.95 * MOON_H, 1.08 * MOON_H, -400)), 40);
+  // wooded ridges stepping back toward Mt. Moon, dipping in front of it
+  const hills = ridges([[800, 130, 0.42, 0.8], [560, 108, 0.32, 0.75], [380, 90, 0.22, 0.7], [250, 74, 0.14, 0.65], [165, 54, 0.1, 0.75]].map(([r, H, haze, dip], i) => ({
+    r, y: -52, H, haze, seed: 0.13 + i * 0.27,
+    lift: (x, z) => { const [f, s] = toView(x, z); return lerp(dip, 1.1, smooth(0.1, 0.9, Math.abs(Math.atan2(s, f) - 0.12))); },
+  })), { seam: VIEW + Math.PI });
   const haze = [];
   for (let i = 0; i < 8; i++) { const [x, z] = at(rnd(200, 500), rnd(-250, 400)); haze.push([x, -30, z, 120, 18, 0.2]); }
   for (const [lx, ly, w] of [[-260, 50, 220], [240, 60, 200], [0, 25, 320]]) { const p = moon.localToWorld(V(lx, ly, 100)); haze.push([p.x, p.y, p.z, w, w * 0.14, 0.35]); }
@@ -180,11 +188,11 @@ export function build(A) {
     sky, F, terrain, dust: 0xb08860,
     parts: [grass, P.build()],
     objects: [mesh(W.build(), bark, { name: 'elder-maple' }), mesh(L.build(), leaf, { name: 'maple-leaves' }), mesh(K.build(), rockMaterial(), { name: 'crags' }), mesh(B.build(), propMaterial(), { name: 'lookout' }),
-      ...stand.build(), moon, disc, ...ridges, farLand(F, far),
+      ...stand.build(), moon, disc, hills, farLand(F, far),
       halos(glowList), mist(haze, [1.0, 0.8, 0.68]), motes([[0, 0.3, 0, 16, count(100)]], [1.3, 0.9, 0.45], { size: 0.04, rise: 4 }),
       litter(fallen), fallingLeaves(F, count(110), [0xd8452a, 0xec8428, 0xf0b838], { size: 0.09, span: 40, height: 11, drift: 10 })],
     focus: moon.localToWorld(V(-0.1 * MOON_H, 150, 0)),
-    intro: { pos: [v3(24, 11, 14), v3(10, 8.5, 17), v3(-4, 5, 14), [8.5, 2.8, 11]], look: [v3(80, 20, 8), v3(40, 7, 2), [-3, 1.8, -8], [-0.5, 1.3, -1.5]] },
+    intro: { pos: [v3(12, 9, 6), v3(4, 8, 11), v3(-6, 5, 12), [8.5, 2.8, 11]], look: [v3(80, 14, 8), v3(70, 7, 6), v3(40, 1, 3), [-0.5, 1.3, -1.5]] },
     floorAt: (x, z) => (Math.hypot(x, z) < 30 ? Math.max(0, F.height(x, z)) : F.height(x, z)),
   });
 }

@@ -24,6 +24,19 @@ export function gild(...roots) {
   });
 }
 
+/** Eases this scene's tall clouds aside so a landmark at (x,z) stands against open sky. */
+export function partClouds(sky, x, z, left = 0.3, right = 0.42) {
+  const C = sky?.getObjectByName('clouds')?.geometry?.attributes.aC; // azimuth, elevation, height, nearness
+  if (!C || C.itemSize !== 4) return;
+  const az = Math.atan2(x, -z);
+  for (let i = 0; i < C.count; i++) {
+    if (C.getZ(i) < 0.2 || C.getY(i) > 0.3) continue;
+    const d = Math.atan2(Math.sin(C.getX(i) - az), Math.cos(C.getX(i) - az)), need = (d < 0 ? left : right) + C.getZ(i) * 0.5;
+    if (Math.abs(d) < need) C.setX(i, az + (d < 0 ? -1 : 1) * lerp(need, need * 1.25, Math.abs(d) / need));
+  }
+  C.needsUpdate = true;
+}
+
 const AIR = /* glsl */`
 vec3 wildAir(vec3 d){
   float s = max(dot(d,uSunDir),0.);
@@ -107,49 +120,61 @@ void main(){
 }`;
 
 const RIDGE_F = AIR + NZ + /* glsl */`
-uniform vec4 uCfg; // haze, seed, aspect, dip
-uniform float uSide;
-varying vec2 vQ; varying vec3 vW;
+varying vec2 vQ; varying vec3 vW; varying vec4 vL; varying vec3 vT; // vL: haze, seed, crowns per unit, height scale
 float hgt(float X){
-  float s = uCfg.y;
-  float t = .55 + .7*(nz(vec2(X*.09+s, s))-.45) + .25*(nz2(vec2(X*.3+s*2., s+.5))-.5);
-  t -= uCfg.w*(1.-smoothstep(.2,2.2,abs(X)));
-  return t - smoothstep(uCfg.z*.7, uCfg.z, abs(X))*2.;
+  float s = vL.y;
+  // broad rounded hills with smaller shoulders
+  float w = X + (nz2(vec2(X*.05+s, s+.2))-.5)*3.;
+  float a = .5+.5*sin(w*1.9+s*40.+sin(w*.8+s*17.)*1.8), b = .5+.5*sin(w*4.3+s*23.+sin(X*1.7)*1.2);
+  return (.4 + .3*a*a*(3.-2.*a)*(.6+.8*nz(vec2(X*.04+s*.5, s+.6))) + .08*b + .3*(nz(vec2(X*.07+s, s))-.5))*vL.w;
 }
-// one row of crowns along x
-vec3 row(float X, float K, float s){
-  vec3 best = vec3(-9.,0.,0.); float u = X*K, i0 = floor(u);
-  for (int i=-1;i<=1;i++){ float id = i0+float(i), h = hdHash(vec2(id,s)); float r = .7+.4*fract(h*7.3); vec2 o = vec2(u-(id+.5+(h-.5)*.5), (fract(h*3.1)-.5)*.5)/r; float v = r-length(o)*r; if (v > best.x) best = vec3(v, o.x, o.y); }
+// Overlapping crowns in one row. Returns (coverage, local x, local y, id hash); lower crowns sit in front.
+vec4 crowns(float u, float v, float s, float below){
+  float i0 = floor(u); vec4 best = vec4(-9.,0.,0.,0.); float front = 9.;
+  for (int i=-1;i<=1;i++){
+    float id = i0+float(i), h = hdHash(vec2(mod(id,397.)*.173+s, s*3.1)), h2 = fract(h*17.31);
+    float r = .75+.35*h2;
+    vec2 o = vec2(u-(id+.5+(h-.5)*.5), v-(h2-.5)*.5)/r;
+    float c = 1.-length(vec2(o.x, o.y < 0. ? o.y*below : o.y));
+    if (c > 0. ? h2 < front : (front > 8. && c > best.x)) { best = vec4(c, o, h); if (c > 0.) front = h2; }
+  }
   return best;
 }
 void main(){
-  float X = vQ.x, Y = vQ.y, s = uCfg.y, px = max(fwidth(vQ.y), 1e-4);
-  const float K = 22.;
-  float top = hgt(X);
-  vec3 cr = row(X, K, s*50.);
-  float dy = (Y-top)*K + cr.z;
-  float edge = max(-dy - .3, abs(cr.y) < 1. ? sqrt(1.-cr.y*cr.y)*.8 - dy : -9.);
-  if (edge < 0.) discard;
+  float X = vQ.x, Y = vQ.y, s = vL.y, K = vL.z, px = max(fwidth(vQ.y), 1e-4);
+  float top = hgt(X), below = top-Y;
+  if (below < -2./K) discard;
+  float u = X*K;
+  vec4 cr = crowns(u, -below*K, s*50., .3);
+  if (cr.x < 0. && below*K < .6) discard;
   vec3 d = normalize(vW-cameraPosition);
-  // rows of canopy hanging below the crest
-  float warp = (nz(vec2(X*.8,s))-.5)*3.;
-  float ry = Y*K*1.3 + warp, ri = floor(ry);
-  vec3 a = row(X+ri*.37, K, ri+s*20.), b = row(X+(ri+1.)*.37, K, ri+1.+s*20.);
-  float ay = (fract(ry))/1.3 + a.z, by = (fract(ry)-1.)/1.3 + b.z;
-  bool inA = length(vec2(a.y, max(ay,0.))) < .85;
-  vec2 cc = inA ? vec2(a.y, ay) : vec2(b.y, by);
-  float det = 1.-smoothstep(.3,.8,px*K);
-  float pick = nz2(vec2(X*.6,Y*1.5)+s), fine = nz(vec2(X*2.5,Y*4.)+s);
-  float slope = (hgt(X+.3)-hgt(X-.3))*2.5;
-  float l = -slope*uSide*.6 + (cc.x*uSide*.25+cc.y*.35)*det*.8 + (fine-.5)*.5 + .4;
-  float lit = smoothstep(.05,.75,l);
-  vec3 hi = mix(vec3(.56,.24,.10), vec3(.68,.44,.14), smoothstep(.3,.7,pick+(fine-.5)*.4));
-  vec3 lo = mix(vec3(.20,.10,.13), vec3(.25,.16,.11), pick);
-  float pine = smoothstep(.68,.76,nz(vec2(X*.45,Y*1.2)+s*3.)+(fine-.5)*.2);
-  hi = mix(hi, vec3(.24,.37,.17), pine); lo = mix(lo, vec3(.07,.14,.16), pine);
-  vec3 c = mix(lo,hi,lit)*mix(1.08,.75,smoothstep(0.,.6,top-Y));
-  float mist = smoothstep(.15,1.,top-Y+(nz(vec2(X*.3+uTime*.003,s))-.5)*.4);
-  c = mix(c, wildAir(d), uCfg.x + (1.-uCfg.x)*mist*.6);
+  float side = clamp(dot(vT, uSunDir)*1.6, -1., 1.);
+  float slope = (hgt(X+.6)-hgt(X-.6))*2.2;
+
+  // rows of canopy hanging below the crest, the lower row in front
+  float warp = (nz(vec2(X*.4,s+.3))-.5)*5.;
+  float ry = Y*K*1.5 + warp, ri = floor(ry), fv = fract(ry);
+  vec4 a = crowns(u+ri*7.31, (fv-.3)/1.5, mod(ri,61.)*.37+s*20., .8);
+  vec4 b = crowns(u+(ri+1.)*7.31, (fv-1.3)/1.5, mod(ri+1.,61.)*.37+s*20., .8);
+  vec4 cc = a.x > 0. ? a : b;
+  if (cc.x <= 0.) cc = vec4(0.,0.,-.5,cc.w);
+  if (below*K < .9 && cr.x > 0.) cc = cr;
+  float det = 1.-smoothstep(.3,.9,px*K);
+  float shade = (cc.y*side*.4 + clamp(cc.z,-.8,1.)*.55)*det;
+
+  vec2 cp = vec2(X - cc.y/K, Y - clamp(cc.z,-1.,1.)/K);
+  float pick = nz2(cp*vec2(.6,1.2)+s) + (cc.w-.5)*.14*det;
+  float fine = nz(vec2(X*1.3,Y*2.)+s);
+  float l = -slope*side*.7 + shade*.55 + (fine-.5)*.4 + .45;
+  float lit = smoothstep(.1,.8,l);
+  vec3 hi = mix(vec3(.64,.22,.09), vec3(.72,.38,.10), smoothstep(.25,.5,pick));
+  hi = mix(hi, vec3(.76,.54,.15), smoothstep(.55,.8,pick));
+  vec3 lo = mix(vec3(.24,.10,.14), vec3(.30,.19,.12), smoothstep(.3,.7,pick));
+  float pine = smoothstep(.76,.82,nz(cp*vec2(.8,1.5)+s*3.)+(cc.w-.5)*.12*det);
+  hi = mix(hi, vec3(.30,.38,.15), pine); lo = mix(lo, vec3(.12,.16,.16), pine);
+  vec3 c = mix(lo,hi,lit)*mix(1.1,.8,smoothstep(0.,.45,below));
+  float mist = smoothstep(.1,.7,below+(nz(vec2(X*.3+uTime*.003,s))-.5)*.35);
+  c = mix(c, wildAir(d), vL.x + (1.-vL.x)*mist*.6);
   gl_FragColor = vec4(hdDim(c), 1.);
 }`;
 
@@ -166,10 +191,26 @@ export function mtMoon(x, z, H, { y = 0, side = 1 } = {}) {
   return grp;
 }
 
-/** A painted wooded ridge standing at (x,y,z), facing the origin. */
-export function ridge(x, y, z, H, { aspect = 5, haze = 0.3, seed = 0.2, dip = 0, order = 0 } = {}) {
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(aspect * 2, 3).translate(0, -0.4, 0), shader({ side: THREE.DoubleSide, uniforms: { uCfg: { value: new THREE.Vector4(haze, seed, aspect, dip) }, uSide: { value: 1 } }, vertexShader: CARD_V, fragmentShader: RIDGE_F }));
-  m.scale.setScalar(H); m.position.set(x, y, z); m.rotation.y = Math.atan2(-x, -z); m.renderOrder = order; m.name = 'ridge'; m.userData.noReflect = true;
+/**
+ * Concentric bands of painted wooded ridges around the origin, merged into one mesh.
+ * layers: [{ r, y, H, haze, seed, lift(x, z) -> height scale }]
+ */
+export function ridges(layers, { seam = 0, crown = 0.016 } = {}) {
+  const pos = [], q = [], l = [], t = [], idx = [], N = 128;
+  for (const { r, y, H, haze, seed, lift = () => 1 } of layers) {
+    const o = pos.length / 3, K = H / Math.max(4, r * crown);
+    for (let i = 0; i <= N; i++) {
+      const a = seam + (i / N) * TAU, x = Math.cos(a) * r, z = Math.sin(a) * r, k = lift(x, z), X = ((a - seam - Math.PI) * r) / H;
+      for (const v of [-1.5, 1.15 * Math.max(k, 1)]) { pos.push(x, y + v * H, z); q.push(X, v); l.push(haze, seed, K, k); t.push(-Math.sin(a), 0, Math.cos(a)); }
+      if (i) { const b = o + (i - 1) * 2; idx.push(b, b + 2, b + 1, b + 1, b + 2, b + 3); }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aQ', new THREE.Float32BufferAttribute(q, 2));
+  g.setAttribute('aL', new THREE.Float32BufferAttribute(l, 4)); g.setAttribute('aT', new THREE.Float32BufferAttribute(t, 3)); g.setIndex(idx);
+  const m = new THREE.Mesh(g, shader({ side: THREE.DoubleSide, fragmentShader: RIDGE_F,
+    vertexShader: 'attribute vec2 aQ; attribute vec4 aL; attribute vec3 aT; varying vec2 vQ; varying vec3 vW; varying vec4 vL; varying vec3 vT; void main(){ vQ = aQ; vL = aL; vT = aT; vW = position; gl_Position = projectionMatrix*viewMatrix*vec4(position,1.); }' }));
+  m.name = 'ridges'; m.userData.noReflect = true; m.frustumCulled = false;
   return m;
 }
 
@@ -183,9 +224,9 @@ export function moonDisc(pos, size = 110) {
       float disc = 1.-smoothstep(.96,1.,r);
       float mare = smoothstep(.45,.7,texture2D(uNoise,p*.35+.2).r)*.16 + smoothstep(.6,.9,texture2D(uNoise,p*.6).b)*.07;
       float shade = smoothstep(-.8,.5,dot(p, normalize(vec2(.8,-.4))));
-      vec3 c = mix(vec3(1.0,.95,1.1), vec3(1.8,1.65,1.4), shade)*(1.-mare);
+      vec3 c = mix(vec3(1.1,1.05,1.2), vec3(2.,1.85,1.55), shade)*(1.-mare*1.3);
       float glow = exp(-max(r-1.,0.)*2.4)*(1.-smoothstep(2.,3.,r))*.3;
-      gl_FragColor = vec4(hdDim(mix(vec3(1.2,1.05,.95), c, disc)), max(disc*mix(.35,.92,shade), glow));
+      gl_FragColor = vec4(hdDim(mix(vec3(1.2,1.05,.95), c, disc)), max(disc*mix(.55,.97,shade), glow));
     }`,
   }));
   m.position.copy(pos); m.lookAt(0, 0, 0); m.renderOrder = 955; m.name = 'moon';
@@ -210,13 +251,24 @@ export function farLand(F, heightFn, { reach = 1100 } = {}) {
     vertexShader: 'varying vec3 vW; varying vec3 vN; void main(){ vW = position; vN = normal; gl_Position = projectionMatrix*viewMatrix*vec4(position,1.); }',
     fragmentShader: AIR + `varying vec3 vW; varying vec3 vN; void main(){
       vec3 Vv = vW-cameraPosition; float dist = length(Vv); vec3 d = Vv/dist;
-      vec4 a = texture2D(uNoise, vW.xz/420.), b = texture2D(uNoise, vW.xz/90.), e = texture2D(uNoise, vW.xz/40.);
-      vec3 alb = mix(mix(${glc(0xa8502a)}, ${glc(0xbc8a34)}, smoothstep(.35,.65,a.r+(b.g-.5)*.5)), ${glc(0x4a6a40)}, smoothstep(.55,.7,a.g+(b.r-.5)*.2));
+      vec4 a = texture2D(uNoise, vW.xz/420.), b = texture2D(uNoise, vW.xz/110.);
+      // a carpet of crowns, each lit on its sunward side
+      vec2 cu = vW.xz/64. + (b.rg-.5)*.04, sd = normalize(uSunDir.xz+1e-4)*.035;
+      float c0 = texture2D(uNoise, cu).b, c1 = texture2D(uNoise, cu+sd).b;
+      float c2 = texture2D(uNoise, cu*2.3+.4).b;
+      float det = 1.-smoothstep(250.,700.,dist);
+      float pick = a.r+(b.g-.5)*.4+(c2-.5)*.12*det;
+      vec3 hi = mix(vec3(.64,.22,.09), vec3(.72,.38,.10), smoothstep(.25,.5,pick));
+      hi = mix(hi, vec3(.76,.54,.15), smoothstep(.55,.8,pick));
+      vec3 lo = mix(vec3(.24,.10,.14), vec3(.30,.19,.12), smoothstep(.3,.7,pick));
+      float pine = smoothstep(.74,.8,a.g+(b.r-.5)*.25);
+      hi = mix(hi, vec3(.27,.36,.15), pine); lo = mix(lo, vec3(.10,.15,.15), pine);
       vec3 N0 = normalize(vN); if (N0.y < 0.) N0 = -N0;
-      alb = mix(alb, ${glc(0xa89888)}, smoothstep(.75,.55,N0.y+(b.r-.5)*.3));
-      vec3 N = normalize(N0 + vec3(b.r-.5,0.,b.g-.5)*.7 + vec3(e.r-.5,0.,e.g-.5)*.5);
-      float lit = smoothstep(-.05,.35,dot(N,uSunDir));
-      vec3 c = alb*(uAmbSky*.85 + uSunCol*lit*1.1)*(.7+.5*smoothstep(.2,.8,e.b*.6+b.b*.4));
+      float rk = smoothstep(.75,.55,N0.y+(b.r-.5)*.3);
+      hi = mix(hi, ${glc(0xc8a888)}, rk); lo = mix(lo, ${glc(0x5a5068)}, rk);
+      vec3 N = normalize(N0 + vec3(b.r-.5,0.,b.g-.5)*.6);
+      float l = dot(N,uSunDir)*.8 + ((c0-c1)*2. + (c0-.5)*.4)*det*(1.-rk) + .1;
+      vec3 c = mix(lo,hi,smoothstep(.05,.8,l));
       float f = 1.-exp(-dist*uFogDensity*.8);
       f = clamp(f + .2*(1.-smoothstep(-55.,-15.,vW.y))*smoothstep(80.,300.,dist), 0., .9);
       gl_FragColor = vec4(hdDim(mix(c, wildAir(d), f)),1.); }`,

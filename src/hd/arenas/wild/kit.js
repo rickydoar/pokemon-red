@@ -155,7 +155,7 @@ export function leafMaterial(pals, { wind = 1, flut = 1, shadow = 0.6, offset = 
   return m;
 }
 
-export const BROAD = { tiles: [T.broad, T.broad, T.broadDense], dense: T.broadDense, far: T.far, sprig: T.tuft };
+const BROAD = { tiles: [T.broad, T.broad, T.broadDense], dense: T.broadDense, far: T.far, sprig: T.tuft };
 export const MAPLE = { tiles: [T.maple, T.maple, T.mapleDense], dense: T.mapleDense, far: T.mapleFar, sprig: T.mapleSprig };
 export const GINKGO = { tiles: [T.ginkgo], dense: T.ginkgo, far: T.far, sprig: T.tuft };
 // Fill lobes {c, r, pal} with leaf cards.
@@ -237,9 +237,10 @@ export function barkMaterial({ moss = [0x3f7a30, 0x8aa83c], veins = null, lift =
 
 /**
  * Generic parametric surface. fn(u, v) -> Vector3; attr(p, n, u, v) -> [color, aW, uv?].
- * With `inside` (a point or (u,v)->point) the winding is fixed to face away from it.
+ * The winding is fixed to face away from `inside` (a point or (u,v)->point).
  */
-export function surface(G, nu, nv, fn, attr, { wrap = false, flip = false, inside = null } = {}) {
+export function surface(G, nu, nv, fn, attr, { wrap = false, inside = null } = {}) {
+  let flip = false;
   const P = [];
   for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) P.push(fn(i / nu, j / nv));
   const W = nu + 1, base = G.count, e1 = V(), e2 = V();
@@ -279,12 +280,11 @@ export function planter(F, seed, stand) {
   const free = (x, z, d) => { for (const [a, b, r] of taken) { const dx = a - x, dz = b - z, m = d + r; if (dx * dx + dz * dz < m * m) return false; } return true; };
   const take = (x, z, r) => taken.push([x, z, r]);
   const add = (kind, x, z, s = 1, o = {}) => {
-    const { h, alt, ...rest } = o, y = o.y ?? F.height(x, z), r = o.r ?? R() * TAU;
+    const { h, ...rest } = o, y = o.y ?? F.height(x, z), r = o.r ?? R() * TAU;
     const K = EXTRA_KINDS[kind];
-    if (K) { const k = h && K.h > 0 ? clamp(h / K.h, 0.4, 2.5) : 1; items.push({ ...rest, kind, x, y, z, s: s * k, r }); return true; }
-    if (stand && stand(kind, x, y, z, s, r, R)) return true;
-    if (alt === null) return false;
-    items.push({ ...rest, kind: alt || kind, x, y, z, s, r }); return true;
+    if (K) { items.push({ ...rest, kind, x, y, z, s: s * (h && K.h > 0 ? clamp(h / K.h, 0.4, 2.5) : 1), r }); return; }
+    if (stand && stand(kind, x, y, z, s, r, R)) return;
+    items.push({ ...rest, kind, x, y, z, s, r });
   };
   return { R, items, free, take, add, build: () => createNature(items, { F, arena: true }) };
 }

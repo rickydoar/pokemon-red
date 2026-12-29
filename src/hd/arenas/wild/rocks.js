@@ -3,7 +3,7 @@ import { lerp, smooth, clamp } from '../../../core.js';
 import { toon } from '../../shared.js';
 import { SolidGeo, V, lin } from '../../nature/geo.js';
 
-// Chiseled, bevelled stone for outcrops, ledges and arches. aW: x bevel, y ao, z turf, w cap.
+// Chiseled, bevelled stone for outcrops and ledges. aW: x bevel, y ao, z turf, w cap.
 const TAU = Math.PI * 2;
 const centroid = (f) => f.reduce((a, p) => a.add(p), V()).multiplyScalar(1 / f.length);
 function fnorm(f) { const n = V(); for (let i = 0; i < f.length; i++) { const a = f[i], b = f[(i + 1) % f.length]; n.x += (a.y - b.y) * (a.z + b.z); n.y += (a.z - b.z) * (a.x + b.x); n.z += (a.x - b.x) * (a.y + b.y); } return n.normalize(); }
@@ -36,7 +36,7 @@ export class Rocks {
   constructor(R, { col = 0xb4a48c, turf = 0.45, ground = () => 0 } = {}) { this.G = new SolidGeo(); this.R = R; this.col = lin(col); this.turf = turf; this.ground = ground; }
 
   /** One block centred at (x,y,z) with half extents. */
-  block(x, y, z, rx, ry, rz, { rot = 0, taper = 0.15, tilt = 0.15, sides = 6, cuts = 4, turf = this.turf, tone = 1, lod = 0, lean = null, base = null, bevel } = {}) {
+  block(x, y, z, rx, ry, rz, { rot = 0, taper = 0.15, tilt = 0.15, sides = 6, cuts = 4, turf = this.turf, lod = 0, base = null } = {}) {
     const R = this.R, G = this.G, m = Math.max(rx, ry, rz), sx = rx / m, sy = ry / m, sz = rz / m;
     let f = cube(2.5);
     const P = (nx, ny, nz, k = 1, boxy = 0.5) => {
@@ -48,10 +48,10 @@ export class Rocks {
     for (let i = 0; i < sides; i++) { const a = a0 + (i / sides) * TAU + (R() - 0.5) * 0.5; P(Math.cos(a), taper + (R() - 0.5) * 0.3, Math.sin(a), 0.9 + R() * 0.15); }
     for (let i = 0; i < (lod ? 2 : cuts); i++) { const a = a0 + (i / cuts) * TAU + R(); P(Math.cos(a), 0.8 + R() * 0.8, Math.sin(a), 0.82 + R() * 0.12, 0.4); }
     if (!lod) for (let i = 0; i < 2; i++) { const a = R() * TAU; P(Math.cos(a), -0.7, Math.sin(a), 0.95, 0.4); }
-    const q = new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), rot); if (lean) q.premultiply(lean);
+    const q = new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), rot);
     const M = new THREE.Matrix4().compose(V(x, y, z), q, V(m, m, m));
-    const bev = (bevel ?? clamp(0.08 + 0.035 * Math.min(rx, rz), 0.06, 0.4)) / m;
-    const g0 = base ?? this.ground(x, z), col = this.col.map((c) => c * tone * (0.94 + R() * 0.12));
+    const bev = clamp(0.08 + 0.035 * Math.min(rx, rz), 0.06, 0.4) / m;
+    const g0 = base ?? this.ground(x, z), col = this.col.map((c) => c * (0.94 + R() * 0.12));
 
     const verts = [], weld = (p) => { for (let i = 0; i < verts.length; i++) if (verts[i].distanceToSquared(p) < 4e-6) return i; verts.push(p); return verts.length - 1; };
     const F = [];
@@ -59,7 +59,7 @@ export class Rocks {
     const W = verts.map((v) => v.clone().applyMatrix4(M));
     let topY = -1e9; for (const w of W) topY = Math.max(topY, w.y);
     const up = verts.map(() => V()); for (const fc of F) for (const i of fc.ids) up[i].add(fc.n);
-    const cap = W.map((w, i) => clamp(up[i].clone().applyQuaternion(q).normalize().y * 0.8 + 0.5 - ((topY - w.y) / Math.max(ry, 0.5)) * 0.7, 0, 1));
+    const cap = W.map((w, i) => clamp(up[i].clone().applyQuaternion(q).normalize().y * 0.6 + 0.6 - ((topY - w.y) / Math.max(ry, 0.5)) * 0.5, 0, 1));
     const put = (p, n, e, tint, cp) => { const w = p.clone().applyMatrix4(M), wn = n.clone().applyQuaternion(q); const ao = lerp(0.45, 1, smooth(g0 - 0.3, g0 + 2.2, w.y)) * lerp(0.7, 1, smooth(-0.8, 0.1, wn.y)); return G.v(w, wn, 0, 0, [col[0] * tint, col[1] * tint, col[2] * tint], [e, ao, turf, clamp(cp * 0.5 + wn.y * 0.5, 0, 1)]); };
     const corner = new Map(), edge = new Map();
     F.forEach((fc, fi) => {
@@ -96,13 +96,13 @@ export class Rocks {
   }
 
   /** Stack of beds from y0 up to y0+H. Returns the top height. */
-  column(x, y0, z, rx, rz, H, { beds, taper = 0.2, lean = [0, 0], rot, top = 0.25, slope = 0.12, tilt = 0.12, ...o } = {}) {
+  column(x, y0, z, rx, rz, H, { beds, taper = 0.2, rot, top = 0.25, slope = 0.12, tilt = 0.12, ...o } = {}) {
     const R = this.R, nb = beds ?? clamp(Math.round(H / Math.max(2.2, Math.min(rx, rz) * 1.1)), 1, 6), r0 = rot ?? R() * TAU;
     const hs = Array.from({ length: nb }, (_, i) => (i ? 0.75 + R() * 0.6 : 1.3)), sum = hs.reduce((a, b) => a + b);
     let y = y0 - 1, t = y0 + H;
     for (let i = 0; i < nb; i++) {
       const u = nb > 1 ? i / (nb - 1) : 0, h = (hs[i] / sum) * (H + 1), k = (1 - taper * u) * (0.95 + R() * 0.1), last = i === nb - 1;
-      t = this.block(x + lean[0] * u + (R() - 0.5) * rx * 0.14, y + h / 2, z + lean[1] * u + (R() - 0.5) * rz * 0.14, rx * k, h / 2 + (last ? 0.15 : 0.4), rz * k, { rot: r0 + (R() - 0.5) * 0.5, taper: last ? top : slope, tilt: last ? tilt : 0.12, cuts: last ? 5 : 3, base: y0, ...o });
+      t = this.block(x + (R() - 0.5) * rx * 0.14, y + h / 2, z + (R() - 0.5) * rz * 0.14, rx * k, h / 2 + (last ? 0.15 : 0.4), rz * k, { rot: r0 + (R() - 0.5) * 0.5, taper: last ? top : slope, tilt: last ? tilt : 0.12, cuts: last ? 5 : 3, base: y0, ...o });
       y += h;
     }
     return Math.min(t, y0 + H) - 0.2;
@@ -125,7 +125,7 @@ export class Rocks {
   build() { return this.G.build(); }
 }
 
-export function rockMaterial({ turf = [0x7c8a38, 0xb4a448] } = {}) {
+export function rockMaterial({ turf = [0x8a8434, 0xc0a044] } = {}) {
   return toon({
     vertexColors: true, key: 'wild-rock', ramp: 0.05, soft: 0.15, rim: 0.1, shade: 0xd8d8f4, amb: 1.2,
     uniforms: { uT0: { value: new THREE.Color(turf[0]) }, uT1: { value: new THREE.Color(turf[1]) } },
@@ -139,9 +139,10 @@ export function rockMaterial({ turf = [0x7c8a38, 0xb4a448] } = {}) {
       vec3 rc = diffuseColor.rgb*(.88+.24*t1.r);
       rc *= mix(vec3(.92,.93,1.04), vec3(1.05,1.02,.97), smoothstep(-.3,.8,N.y));
       rc *= 1.+vW.x*.16;
-      float strata = smoothstep(.4,.6,texture2D(uNoise, vec2(q.x*.04+q.z*.04, q.y*.5+t1.r*.12)).g); rc *= .94+.1*strata;
-      float mv = (vW.w - .62)*2. + (vW.z-.42)*1.6 + (t1.g-.5)*1.1 + (t2.a-.5)*.35;
-      float moss = smoothstep(.0,.08,mv)*step(.01,vW.z);
+      float strata = smoothstep(.42,.58,texture2D(uNoise, vec2(q.x*.04+q.z*.04, q.y*.45+t1.r*.1)).g); rc *= mix(.88+.2*strata, 1., smoothstep(.6,.9,N.y));
+      float drip = texture2D(uNoise, vec2((q.x+q.z)*.35, q.y*.08)).a;
+      float mv = (N.y - .62)*2.2 + (vW.w-.7)*.8 + (vW.z-.42)*1.6 + (t1.g-.5)*.9 + (drip-.5)*.5;
+      float moss = smoothstep(.0,.06,mv)*step(.01,vW.z);
       diffuseColor.rgb = mix(rc, mix(uT0, uT1, smoothstep(.3,.8,t1.r*.7+t2.r*.4)), moss)*mix(.6,1.,vW.y);`,
   });
 }

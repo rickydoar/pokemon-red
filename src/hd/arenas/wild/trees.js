@@ -46,8 +46,8 @@ export function giant(W, L, R, x, y, z, { H = 30, r = 2.2, fork = 0.5, col = lin
     }
     if (!lod) for (let i = 0; i < 4; i++) {
       const a = fl + 0.4 + i * 1.57, pts = [];
-      for (let k = 0; k <= 5; k++) { const hy = 1 + (k / 5) * (top - 2); pts.push(axis(tAt(hy)).addScaledVector(dirA(a + k * 0.35), core(hy) * 0.93)); }
-      tube(W, pts, (t) => r * 0.28 * (0.5 + 0.6 * Math.sin(Math.PI * clamp(t, 0.05, 0.95))), { seg: 14, sides: 8, col, attr, seed: R(), uvScale: 0.6 });
+      for (let k = 0; k <= 5; k++) { const hy = 1 + (k / 5) * (top - 2); pts.push(axis(tAt(hy)).addScaledVector(dirA(a + k * 0.35), core(hy) * (k === 5 ? 0.75 : 0.93))); }
+      tube(W, pts, (t) => r * 0.28 * (0.5 + 0.6 * Math.sin(Math.PI * clamp(t, 0.05, 0.95))) * lerp(1, 0.1, smooth(0.8, 1, t)), { seg: 14, sides: 8, col, attr, seed: R(), uvScale: 0.6 });
     }
   }
   const hang = [], lobes = [], f0 = axis(0.93), a0 = R() * TAU, nl = lod > 1 ? 3 : limbs;
@@ -106,7 +106,7 @@ export function log(W, R, a, b, r, col = lin(0x86705e)) {
   }
   const st = ringP(0.55, 1.2 + R() * 0.8, 0.7), out = up.clone().addScaledVector(side, 0.6).addScaledVector(dn, 0.6).normalize();
   tube(W, [st, st.clone().addScaledVector(out, r * 0.8), st.clone().addScaledVector(out, r * 1.4)], (t) => r * lerp(0.25, 0.14, t), { seg: 3, sides: 7, col, attr });
-  return { axis, rad, top: (t) => ringP(t, 1.5708, 0.95), side };
+  return { axis, top: (t) => ringP(t, 1.5708, 0.95), side };
 }
 
 /** A big arching fern. */

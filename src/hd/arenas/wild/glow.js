@@ -52,7 +52,7 @@ export function mushroom(G, R, p, { h = 1, r = 0.5, col = 0x30e0d0, col2 = 0x2a7
   const spine = (t) => p.clone().add(V(lean.x * t * t, h * t - 0.12 * (1 - t) * h, lean.z * t * t)).addScaledVector(bend, Math.sin(t * 3.14));
   const hi = seg > 16;
   surface(G, Math.max(6, seg >> 1), hi ? 8 : 4, (u, v) => { const a = u * TAU, rr = sr * (1 + 0.7 * smooth(0.35, 0, v) - 0.2 * v); return spine(v).add(V(Math.cos(a) * rr, 0, Math.sin(a) * rr)); },
-    (q, n, u, v) => [mixc(mulc(stem, lerp(0.45, 1, smooth(0, 0.6, v))), c1, v * v * 0.5), [glow * 0.4 * v * v * v + 0.05, 0, ph, sw(v)], [u, v]], { wrap: true, inside: (u, v) => spine(v) });
+    (q, n, u, v) => [mixc(mulc(stem, lerp(0.45, 1, smooth(0, 0.6, v))), c1, v * v * 0.5), [glow * 0.28 * v * v * v + 0.04, 0, ph, sw(v)], [u, v]], { wrap: true, inside: (u, v) => spine(v) });
   const ring = (u, rr, y) => { const a = u * TAU, k = rr / r, wob = 1 + 0.05 * Math.sin(a * 5 + ph * 9) * k; return top.clone().addScaledVector(u1, Math.cos(a) * rr * wob).addScaledVector(u2, Math.sin(a) * rr * wob).addScaledVector(ax, y + Math.sin(a * 4 + ph * 5) * r * 0.035 * k); };
   const capH = prof(1)[1] * r, under = top.clone().addScaledVector(ax, -r * 0.5);
   // gills, rolled lip, then the dome
@@ -91,7 +91,7 @@ function thread(G, pts, w, col, ph, sway, glow = 0.2) {
 export function lanternBud(G, R, top, len, r, col, glow = 1.7) {
   const ph = R(), c = lin(col), sway = Math.min(0.2, len * 0.08), stem = [0.07, 0.16, 0.08];
   const end = top.clone().add(V(0, -len, 0));
-  thread(G, [top, top.clone().lerp(end, 0.5).add(V(0.06, 0, 0)), end], 0.025, stem, ph, sway, 0.3);
+  thread(G, [top, top.clone().lerp(end, 0.5).add(V(0.06, 0, 0)), end], 0.018, mulc(stem, 0.6), ph, sway, 0.15);
   const ctr = end.clone().add(V(0, -r * 1.2, 0));
   surface(G, 10, 6, (u, v) => { const a = u * TAU, t = 0.03 + v * 0.94, rr = r * Math.sin(Math.PI * t ** 0.8) * (1 + 0.08 * Math.cos(a * 5)); return end.clone().add(V(Math.cos(a) * rr, -r * 2.5 * (1 - v), Math.sin(a) * rr)); },
     (q, n, u, v) => [c, [glow * lerp(1.25, 0.6, v), -2, ph, sway], [u, v]], { wrap: true, inside: ctr });

@@ -31,7 +31,7 @@ function elder(W, L, G, R, halo) {
   const Q = (a, r, y) => o.clone().addScaledVector(D(a), r).add(V(0, y, 0));
   const col = lin(0x8a7260);
   const sway = (p) => 0.3 * Math.pow(clamp((p.y - 12) / 24, 0, 1.2), 2);
-  const attr = (t, p, n, m = 1) => [sway(p), lerp(1, 0.7, smooth(13, 20, p.y)) * clamp(0.95 + (m - 1) * 0.8, 0.75, 1.05), 0.5, 1 * smooth(11, 2, p.y - y0)];
+  const attr = (t, p, n, m = 1) => [sway(p), lerp(1, 0.7, smooth(13, 20, p.y)) * clamp(0.95 + (m - 1) * 0.8, 0.75, 1.05), 0.5, smooth(11, 2, p.y - y0)];
   const opt = (seg, sides) => ({ seg, sides, col, attr, seed: R(), uvScale: 0.5, shape: (t, a) => 1 + 0.12 * Math.sin(a * 4 + t * 8) });
   const core = (y) => 4.6 + 2.0 * Math.exp(-Math.max(y, -1) / 5);
   const HH = 9.8, HW = 0.74;
@@ -42,23 +42,23 @@ function elder(W, L, G, R, halo) {
   surface(W, 96, 44, (u, v) => {
     const a = ang(u), y = lerp(-3, 30, v ** 1.3), h = hollow(a, y);
     return Q(a, core(y) * lerp(flute(a, y), 1, h) * (1 - 0.62 * h) * lerp(1, 0.55, smooth(20, 30, y)), y);
-  }, (p, n, u, v) => { const a = ang(u), y = p.y - y0, h = hollow(a, y); return [col, [0, lerp(1, 0.15, h) * lerp(1, 0.7, smooth(13, 20, y)), 0.5 * (1 - h), 1 * smooth(11, 2, y) * (1 - h)], [u * 12 + y * 0.03, y / 5]]; }, { wrap: true, inside: (u, v) => o.clone().setY(y0 + lerp(-3, 30, v ** 1.3)) });
+  }, (p, n, u, v) => { const a = ang(u), y = p.y - y0, h = hollow(a, y); return [col, [0, lerp(1, 0.15, h) * lerp(1, 0.7, smooth(13, 20, y)), 0.5 * (1 - h), smooth(11, 2, y) * (1 - h)], [u * 12 + y * 0.03, y / 5]]; }, { wrap: true, inside: (u, v) => o.clone().setY(y0 + lerp(-3, 30, v ** 1.3)) });
 
   // braided lips of the arch that run on as roots and up into the trunk
   for (const sg of [-1, 1]) for (let k = 0; k < 2; k++) {
     const pts = [], off = 0.1 + k * 0.2;
     const g = (a, r, y) => { const p = Q(a, r, 0); p.y = height(p.x, p.z) + y; return p; };
-    pts.push(g(sg * (0.95 + k * 0.35), 15 - k * 2, -1), g(sg * (0.9 + k * 0.3), 12 - k, 0.1), g(sg * (HW + off + 0.08), core(0) + 1.6, 0.8));
-    for (const y of [2.5, 4.5, 6.3, 7.6]) pts.push(Q(sg * (hw(y) + off), core(y) * 1.0, y + k * 0.5));
-    pts.push(Q(sg * (0.02 + k * 0.16), core(10.5) * 0.98, 10.4 + k * 0.9), Q(sg * (0.25 + k * 0.3) + 0.3, core(14) * 0.97, 14.5), Q(sg * (0.4 + k * 0.3) + 0.8, core(19) * 0.95, 19.5));
-    tube(W, pts, (t) => (k ? 0.75 : 1.05) * (0.3 + 0.8 * Math.sin(Math.PI * clamp(t, 0.02, 0.98)) ** 0.5), opt(40, 12));
+    pts.push(g(sg * (1.15 + k * 0.35), 14 - k * 2, -1), g(sg * (1.12 + k * 0.3), 11.5 - k, 0.0), g(sg * (0.95 + k * 0.25), 9.3 - k * 0.5, 0.5), g(sg * (HW + off + 0.1), core(0) + 1.2, 1.0));
+    for (const y of [2.5, 4.5, 6.3, 7.6]) pts.push(Q(sg * (hw(y) + off), core(y), y + k * 0.5));
+    pts.push(Q(sg * (0.02 + k * 0.16), core(10.5) * 0.98, 10.4 + k * 0.9), Q(sg * (0.25 + k * 0.3) + 0.3, core(14) * 0.97, 14.5), Q(sg * (0.4 + k * 0.3) + 0.8, core(19) * 0.8, 19.5));
+    tube(W, pts, (t) => (k ? 0.75 : 1.05) * (0.3 + 0.8 * Math.sin(Math.PI * clamp(t, 0.02, 0.98)) ** 0.5) * lerp(1, 0.1, smooth(0.85, 1, t)), opt(40, 12));
   }
   // buttresses and twisting strands around the flanks
   for (let i = 0; i < 7; i++) {
     const a = 1.55 + (i / 6) * (TAU - 3.1) + (R() - 0.5) * 0.2, d = D(a), wa = Math.atan2(d.z, d.x);
     fin(W, o, wa, 4.6, 6 + R() * 3, 6 + R() * 3, 1.2, col, attr, { wig: (R() - 0.5) * 0.4, ground: height, seg: 12, sides: 10 });
-    const pts = []; for (let k = 0; k <= 6; k++) { const y = 2 + k * 3.3; pts.push(Q(a + k * 0.28, core(y) * 0.95, y)); }
-    tube(W, pts, (t) => 1.0 * (0.4 + 0.7 * Math.sin(Math.PI * clamp(t, 0.05, 0.95))), opt(20, 10));
+    const pts = []; for (let k = 0; k <= 6; k++) { const y = 2 + k * 3.3; pts.push(Q(a + k * 0.28, core(y) * (k === 6 || k === 0 ? 0.75 : 0.95), y)); }
+    tube(W, pts, (t) => (0.4 + 0.7 * Math.sin(Math.PI * clamp(t, 0.05, 0.95))) * lerp(1, 0.1, smooth(0.8, 1, t)), opt(20, 10));
   }
   // great limbs
   const lobes = [], hang = [];
@@ -79,25 +79,23 @@ function elder(W, L, G, R, halo) {
   lobes.push({ c: P(0, 0, 30), r: V(11, 5.5, 11), pal: 2 });
   canopy(L, lobes, R, { size: 3.4, density: 0.9, sway, minY: -0.95, aoMin: 0.5 });
 
-  // inside the hollow: a dim luminous lining behind one great bloom
-  surface(G, 20, 14, (u, v) => { const y = lerp(-0.5, HH - 0.2, v), a = (u - 0.5) * 2 * Math.max(hw(y) - 0.06, 0.01); return Q(a, core(y) * 0.38 + 0.15, y); },
-    (p, n, u, v) => { const k = Math.max(0, 1 - Math.hypot((u - 0.5) * 2.1, (v - 0.32) * 2.2)); return [lin(0x28c8c0), [0.03 + 0.4 * k * k, -2, 0.2, 0], [u, v]]; }, { inside: o });
-  const heart = P(4.6, 0, 4.2);
+  // one great cap lights the hollow
   const base = P(4.0, 0, 0); base.y = height(base.x, base.z) - 0.2;
   const great = mushroom(G, R, base, { h: 4.8, r: 2.6, col: 0x40e8d8, col2: 0x1848c0, glow: 1.0, lean: face.clone().multiplyScalar(0.8), seg: 36, cap: 'dome', skirt: true, sway: 0 });
-  heart.copy(great);
-  halo(great, 6.5, 0x30e0d0, 0.3); halo(P(5, 0, 4), 13, 0x20c0c0, 0.14);
+  halo(great, 6.5, 0x30e0d0, 0.35); halo(P(3.5, 0, 4.5), 7, 0x20c0c0, 0.3); halo(P(5, 0, 4), 13, 0x20c0c0, 0.14);
   for (const [f, s, h, r, c, cap] of [[5.0, 3.0, 2.9, 1.1, 'blue', 'bell'], [4.9, -3.1, 3.3, 1.2, 'blue', 'bell'], [6.0, 1.9, 1.5, 0.85, 'violet', 'dome'], [6.1, -1.8, 1.8, 0.95, 'teal', 'dome'], [6.6, 3.6, 1.0, 0.6, 'teal', 'dome'], [6.6, -3.7, 1.2, 0.65, 'violet', 'dome'], [6.8, 0.5, 0.8, 0.5, 'blue', 'dome']]) {
     const p = P(f, s, 0); p.y = height(p.x, p.z) - 0.1;
     const top = mushroom(G, R, p, { h, r, col: CAPS[c][0], col2: CAPS[c][1], glow: 1.0, lean: D(Math.sign(s) * 1.3).multiplyScalar(h * 0.22), seg: 24, cap, skirt: h > 2.5 });
     halo(top, r * 2.6, CAPS[c][0], 0.25);
   }
+  // small caps climbing the inner walls
+  for (let i = 0; i < 10; i++) { const sg = i % 2 ? 1 : -1, y = 1.5 + (i >> 1) * 1.3 + R() * 0.5, a = sg * (hw(y) - 0.02); shelf(G, R, Q(a, core(y) * 0.72, y), D(a - sg * 1.3), 0.45 + R() * 0.3, i % 3 ? CAPS.teal[0] : CAPS.blue[0], 1.1); }
   for (let i = 0; i < 3; i++) { const a = (i - 1) * 0.28, y = 9.2 - Math.abs(i - 1) * 0.9; lanternBud(G, R, Q(a, core(y) * 0.92, y), i === 1 ? 0.5 : 0.9, 0.2, 0x80c0ff); }
   for (const [sg, c] of [[1, 'gold'], [-1, 'teal']]) for (let i = 0; i < 4; i++) {
     const y = 4 + i * 0.8 + R() * 0.3, a = sg * (1.4 + (i % 2) * 0.2);
     shelf(G, R, Q(a, core(y) * 1.05, y), D(a), 1.0 - i * 0.15, CAPS[c][0], 0.8);
   }
-  return { hang, heart, P, face };
+  return { hang, heart: great, P };
 }
 
 // Invisible canopy that only casts shade, open over the clearing and where the rays land.
@@ -163,7 +161,7 @@ export function build(A) {
     o.grass = r > 60 ? 0 : 1 - smooth(0.15, 0.6, o.path);
     o.tall = r > c - 1 && r < 45 ? smooth(0.55, 0.68, fbm(x * 0.09 + 20, z * 0.09, 2)) * smooth(c - 1, c + 3, r) * smooth(10, 16, Math.hypot(x - HX, z - HZ)) : 0;
   }, height });
-  const { terrain, grass, legacy } = ground(F, 'forest', 'c = mix(c*vec3(.6,.55,.52), c*vec3(.55,.8,.85), green);');
+  const { terrain, grass, legacy } = ground(F, 'forest', 'c = mix(c*vec3(.6,.55,.52), c*vec3(.5,.72,.8), green);');
 
   const W = new SolidGeo(), L = new Leaves(), G = new SolidGeo(), Wf = new SolidGeo(), Lf = new Leaves();
   const glowList = [], flies = [], spores = [], lightPools = [], tmp = new THREE.Color();
@@ -198,8 +196,8 @@ export function build(A) {
       vines(L, R, p, mossy ? 2.4 + R() * 1.5 : 3 + R() * 1.5, 3 + R() * 4, f, mossy ? 5 : 1 + (i % 3), mossy ? T.moss : T.vine);
     }
     for (let i = 0; i < nb; i++) {
-      const p = pts[(i * 5 + 2) % pts.length].clone().add(V((R() - 0.5) * 1.5, 0, (R() - 0.5) * 1.5)), c = i % 3 === 2 ? 0xffc860 : i % 3 ? 0xa0a0ff : 0x60f0d8;
-      for (let k = 0; k < 2; k++) { const e = lanternBud(G, R, p.clone().add(V(k * 0.9, 0, k * 0.5)), 1.2 + R() * 2.2, 0.2 + R() * 0.08, c); halo(e, 1.8, c, 0.3); }
+      const j = (i * 5 + 2) % pts.length, c = i % 3 === 2 ? 0xffc860 : i % 3 ? 0xa0a0ff : 0x60f0d8;
+      for (let k = 0; k < 2; k++) { const p = pts[(j + k) % pts.length]; const e = lanternBud(G, R, p.clone().add(V(0, 0.3, 0)), 1.1 + k * 0.7 + R() * 1.2, 0.2 + R() * 0.08, c); halo(e, 1.8, c, 0.3); }
     }
   };
   dress(E.hang.filter((p) => Math.hypot(p.x, p.z) < HF + 2 && Math.abs(toView(p.x, p.z)[1]) > 6), 14, 4);
@@ -233,6 +231,11 @@ export function build(A) {
     Lf.pal = 4;
     canopy(Lf, [{ c: V(x, y + hy, z), r: V(rr, rr * 0.65, rr) }, { c: V(x - Math.sin(a) * rr, y + hy - 1.5, z + Math.cos(a) * rr), r: V(rr * 0.8, rr * 0.55, rr * 0.8) }], R, { size: 3.4, density: 0.7, sway: () => 0.15, far: true, aoMin: 0.5, bias: -0.1 });
   }
+  // undergrowth closing the gaps on either side of the elder
+  for (const [f, s, hy, rr] of [[40, 13, 2, 4.5], [42, 19, 3, 5], [45, 11, 8, 4.5], [46, 18, 10, 5], [40, -13, 2, 4.5], [42, -19, 3, 5], [45, -11, 8, 4.5], [46, -18, 10, 5], [35, 19, 1.5, 3.5], [35, -19, 1.5, 3.5], [35, 10, 1.5, 3.6], [37, 14, 4, 4], [35, -10, 1.5, 3.6], [37, -14, 4, 4]]) {
+    const p = at3(f, 0, s); p.y = F.height(p.x, p.z) + hy; Lf.pal = hy > 5 ? 4 : 3;
+    canopy(Lf, [{ c: p, r: V(rr, rr * 0.7, rr) }, { c: p.clone().add(V(rr * 0.6, -0.6, rr * 0.5)), r: V(rr * 0.75, rr * 0.55, rr * 0.75) }], R, { size: 2.6, density: 0.9, sway: () => 0.12, aoMin: 0.45, bias: -0.15, minY: -0.9 });
+  }
   // canopy roof, leaving a gap toward the sun
   const roof = [], gap = at(8, 13);
   for (let i = 0; i < 30; i++) {
@@ -243,14 +246,14 @@ export function build(A) {
   canopy(L, roof, R, { size: 4, density: 0.6, sway: () => 0.25, minY: -1, aoMin: 0.55, sprigs: false });
 
   // hero mushroom groves
-  const groves = [[14, -15, 2.0, 'blue'], [19, 16, 1.8, 'violet'], [20, -15, 1.1, 'gold'], [6, -20, 2.2, 'blue'], [-7, -20, 1.9, 'teal'], [12, 25, 1.8, 'gold'], [-18, -15, 2.1, 'violet'], [-24, 12, 2.0, 'blue'], [-2, 27, 1.8, 'teal'], [-27, -2, 1.6, 'gold']];
+  const groves = [[14, -15, 2.0, 'blue'], [19, 16, 1.8, 'violet'], [26, 12, 1.7, 'gold'], [26, -12, 1.7, 'violet'], [20, -15, 1.1, 'gold'], [6, -20, 2.2, 'blue'], [-7, -20, 1.9, 'teal'], [12, 25, 1.8, 'gold'], [-18, -15, 2.1, 'violet'], [-24, 12, 2.0, 'blue'], [-2, 27, 1.8, 'teal'], [-27, -2, 1.6, 'gold']];
   for (const [f, s, k, c] of groves) {
     const [x, z] = at(f, s), y = F.height(x, z); cluster(x, z, k, c, 7);
     spores.push([x, y + 0.5, z, 2.5, count(14)]); flies.push([x, y + 0.4, z, 4, count(7)]);
     for (let i = 0; i < 3; i++) { const a = Math.atan2(z, x) + (i - 1) * 1.1, fx = x + Math.cos(a) * k * 1.3, fz = z + Math.sin(a) * k * 1.3; fern(L, R, fx, F.height(fx, fz), fz, 1.3 + R() * 0.6, 2); }
   }
   // a fallen giant, hollowed out
-  for (const [f0, s0, f1, s1, r] of [[-1, -24, 9, -27, 1.5], [17, 22, 25, 27, 1.3], [-25, 5, -29, -6, 1.3]]) {
+  for (const [f0, s0, f1, s1, r] of [[-1, -23, 9, -26, 1.5], [-25, 5, -29, -6, 1.3]]) {
     const [x0, z0] = at(f0, s0), [x1, z1] = at(f1, s1), a = V(x0, F.height(x0, z0) + r * 0.55, z0), b = V(x1, F.height(x1, z1) + r * 0.5, z1);
     const lg = log(W, R, a, b, r);
     for (let i = 0; i <= 6; i++) { const p = lg.axis(i / 6); P.take(p.x, p.z, r + 0.6); }
@@ -282,7 +285,7 @@ export function build(A) {
 
   // light shafts, each a main beam with a companion
   const rays = [];
-  for (const [f, s, w, k] of [[14, 12, 3.2, 1.3], [16, -13, 2.8, 1.2], [24, 20, 3, 1.2], [28, 24, 3.4, 1], [6, -17, 3, 1], [34, -26, 3.6, 1], [-10, -17, 3, 0.9], [8, 22, 3, 0.9], [-22, -6, 3, 0.9], [-20, 16, 3, 0.9], [3, -1, 4.5, 0.25]]) {
+  for (const [f, s, w, k] of [[13, 10, 3.2, 1.2], [15, -11, 2.8, 1.2], [22, 19, 3.2, 1.2], [22, -20, 3, 1.1], [28, 24, 3.4, 1], [6, -17, 3, 1], [34, -26, 3.6, 1], [-10, -17, 3, 0.9], [8, 22, 3, 0.9], [-22, -6, 3, 0.9], [-20, 16, 3, 0.9], [3, -1, 4.5, 0.25]]) {
     const [x, z] = at(f, s); rays.push({ x, y: F.height(x, z), z, w, k, len: 42 });
     if (k > 0.5) { const [x2, z2] = at(f + 1, s + w * 1.5); rays.push({ x: x2, y: F.height(x2, z2), z: z2, w: w * 0.4, k: k * 0.8, len: 42 }); pool(x, z, w * 1.8, 0xffe0a0, 0.1); }
   }
@@ -306,7 +309,7 @@ export function build(A) {
     parts: [grass, nature],
     objects: [mesh(W.build(), bark, { name: 'giants', cast: false }), mesh(L.build(), leaf, { name: 'canopy', cast: false }), mesh(Wf.build(), bark, { cast: false, name: 'deep-trunks' }), mesh(Lf.build(), leaf, { cast: false, receive: false, name: 'deep-canopy' }),
       mesh(G.build(), glowMaterial(), { cast: false, name: 'glowcaps' }), canopyShade(rays, legacy ? 12 : 17), deepWood(), heartLight,
-      godRays(rays, SUN, [0.17, 0.145, 0.07]), pools(F, lightPools), fireflies(flies), motes(spores, [0.3, 1.8, 1.6]), motes(dust, [1.6, 1.3, 0.7], { size: 0.05, rise: 7, speed: 0.6 }),
+      godRays(rays, SUN, [0.22, 0.185, 0.09]), pools(F, lightPools), fireflies(flies), motes(spores, [0.3, 1.8, 1.6]), motes(dust, [1.6, 1.3, 0.7], { size: 0.05, rise: 7, speed: 0.6 }),
       halos(glowList), mist(fogCards, [0.22, 0.42, 0.38]),
       fallingLeaves(F, count(36), [0x6aa040, 0x9ab848, 0x4a8a48], { maple: false, size: 0.09, drift: 4 })],
     focus: V(E.heart.x, 4, E.heart.z),

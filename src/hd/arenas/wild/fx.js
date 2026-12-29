@@ -22,7 +22,7 @@ export function godRays(list, dir, color = [1, 0.85, 0.5]) {
         vec3 toC = cameraPosition-c; float d = length(toC); toC /= max(d,1e-3);
         vec3 side = cross(uDir, toC); float sl = length(side); side /= max(sl,1e-3);
         float w = aP.w*mix(1.2,.75,t);
-        float fwd = .75 + .6*pow(max(dot(-toC,uDir),0.),2.);
+        float fwd = .8 + .35*pow(max(dot(-toC,uDir),0.),2.);
         vK = vec3(aB.y*fwd*smoothstep(5.,16.,d)*smoothstep(.1,.5,sl), aB.z, aB.x);
         gl_Position = projectionMatrix*viewMatrix*vec4(c + side*position.x*w, 1.);
       }`,
@@ -80,7 +80,7 @@ export function fireflies(anchors, color = [1.6, 2.6, 0.5], color2 = [2.6, 2.0, 
   }), 7);
 }
 
-/** Rising spores or drifting motes. anchors [[x,y,z,spread,n,rise]] */
+/** Rising spores or drifting motes. anchors [[x,y,z,spread,n]] */
 export function motes(anchors, color, { size = 0.06, rise = 5, speed = 1 } = {}) {
   const a = [], b = [], R = rng(91); let n = 0;
   for (const [x, y, z, sp, k] of anchors) for (let i = 0; i < k; i++) { a.push(x + (R() - 0.5) * sp * 2, y, z + (R() - 0.5) * sp * 2, R()); b.push(R(), R(), R(), R()); n++; }
@@ -156,7 +156,7 @@ export function fallingLeaves(F, n, cols, { size = 0.11, span = 44, height = 12,
         gl_FragColor = vec4(vCol.rgb*(.88+.2*vUv.x), a); }`,
   }), 5);
 }
-export const LEAF_SHAPE = (maple) => maple
+const LEAF_SHAPE = (maple) => maple
   ? `vec2 q = vUv - vec2(0.,-.15); float an = atan(q.x, q.y+1e-4); float lob = pow(abs(cos(an*2.5)),.7); float rad = (.62+.36*lob)*(1.-.3*smoothstep(.5,2.4,abs(an))); rad *= 1.-.45*smoothstep(2.3,2.9,abs(an)); float sd = length(q)-rad;`
   : `vec2 q = vUv; float sd = abs(q.x) - .6*sqrt(max(1.-q.y*q.y,0.))*(1.-.3*q.y);`;
 

@@ -120,9 +120,9 @@ export function pampas(L, R, x, y, z, s = 1) {
     const at = (t) => o.clone().addScaledVector(d, 0.1 + 0.45 * h * t * t).add(V(0, h * t, 0));
     L.col = g1; const w = sd.clone().multiplyScalar(0.014);
     L.quad(L.sv(at(0).sub(w), n, 0, ph, 0.7, 0.1), L.sv(at(0).add(w), n, 0, ph, 0.7, 0.1), L.sv(at(1).add(w), n, 0.22, ph, 1, 0.1), L.sv(at(1).sub(w), n, 0.22, ph, 1, 0.1));
-    L.col = lin(0xf6e6c4);
+    L.col = lin(0xe8d0a4);
     const top = at(0.95), len = 0.75 * s;
-    for (const ax of [d, sd]) L.strip([0, 0.5, 1].map((t) => ({ c: top.clone().addScaledVector(d, t * t * 0.3 * s - 0.02).add(V(0, t * len, 0)), s: ax.clone().multiplyScalar(0.3 * s), n, t, sw: 0.22 + t * 0.1, ao: 1, bias: 0.3 })), T.plume, ph);
+    for (const ax of [d, sd]) L.strip([0, 0.5, 1].map((t) => ({ c: top.clone().addScaledVector(d, t * t * 0.3 * s - 0.02).add(V(0, t * len, 0)), s: ax.clone().multiplyScalar(0.26 * s), n, t, sw: 0.22 + t * 0.1, ao: 0.8 + 0.2 * t, bias: -0.1 + 0.3 * t })), T.plume, ph);
   }
 }
 
