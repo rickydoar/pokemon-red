@@ -28,7 +28,7 @@ export function channels(names) {
   };
   /** A full replacement for one of the kit's additive poses. */
   const over = (base) => (o) => ({ ...Object.fromEntries(Object.keys(base).map((k) => [k, 0])), ...pose(o) });
-  const K = { ch, pose, clip, gen, get: (o, n) => o[ch[n]], battle: over(BATTLE), windup: over(WINDUP), strike: over(STRIKE) };
+  const K = { clip, gen, get: (o, n) => o[ch[n]], battle: over(BATTLE), windup: over(WINDUP), strike: over(STRIKE) };
   K.K = K; return K;
 }
 /** Scale every channel of a pose. */
@@ -36,10 +36,10 @@ export const mixPose = (o, k) => { const r = {}; for (const c in o) r[c] = o[c] 
 
 // ---------- GLSL ----------
 export const f = (v) => (+v).toFixed(5);
-export const v2 = (a, b) => (Array.isArray(a) ? `vec2(${f(a[0])},${f(a[1])})` : `vec2(${f(a)},${f(b)})`);
+const v2 = (a, b) => (Array.isArray(a) ? `vec2(${f(a[0])},${f(a[1])})` : `vec2(${f(a)},${f(b)})`);
 export const v3 = (a) => `vec3(${f(a[0] ?? a.x)},${f(a[1] ?? a.y)},${f(a[2] ?? a.z)})`;
 
-export function frame(n) {
+function frame(n) {
   const N = V(n).normalize();
   const up = Math.abs(N.y) > 0.98 ? new THREE.Vector3(0, 0, -1) : new THREE.Vector3(0, 1, 0);
   const R = new THREE.Vector3().crossVectors(up, N).normalize();
@@ -70,11 +70,11 @@ float fBow(vec2 p, float w, float h, float th){
   return max(d, abs(p.x)-w);
 }
 float fChevron(vec2 p, float r, float th){
-  return min(fCap(p, vec2(r*.8,r*.7), vec2(-r*.7,0.), th*.6, th), fCap(p, vec2(r*.8,-r*.7), vec2(-r*.7,0.), th*.6, th));
+  return min(fCap(p, vec2(r*.8,r*.7), vec2(-r*.7,0.), th*.8, th*1.05), fCap(p, vec2(r*.8,-r*.7), vec2(-r*.7,0.), th*.8, th*1.05));
 }
 vec3 fPal(int i, float y){ return mix(uPal2[i], uPal[i], smoothstep(uMat[i].z, uMat[i].w, y)); }
 // Distance to an Archimedean seam. s = (r0, pitch per turn, a0, sign); lim = turn range.
-float fSeam(vec3 d, vec3 X, vec3 Y, vec3 N, vec4 s, vec2 lim){
+float fSeam(vec3 d, vec3 X, vec3 Y, vec4 s, vec2 lim){
   vec2 q = vec2(dot(d,X), dot(d,Y)); float r = length(q);
   float a = fract((atan(q.y,q.x+1e-6)-s.z)*s.w/6.28318);
   float k = floor((s.x-r)/s.y - a + .5); float tt = a+k;
@@ -82,7 +82,6 @@ float fSeam(vec3 d, vec3 X, vec3 Y, vec3 N, vec4 s, vec2 lim){
   float ang = s.z + tc*6.28318*s.w; float rr = s.x - tc*s.y;
   return length(q - rr*vec2(cos(ang),sin(ang)));
 }
-float fSmax(float a, float b, float k){ return -cSmin(-a,-b,k); }
 `;
 
 /**
@@ -117,22 +116,22 @@ export function eyeRig({ line = 0.002, lineTop = 0.005, angryK = 1, inner, after
 }
 
 /** Mouth rig. Needs `vec2 m`. `curve` sets `curve` from t (0..1.2). */
-export function mouthRig({ w, open, line = 0.0028, curve, rest = '0.', lift = 0.12, narrow = 0.85, extra = '', post = '', fang = null, round = 0.85, lineA = 0.95 }) {
+export function mouthRig({ w, open, line = 0.0028, curve, rest = '0.', lift = 0.12, narrow = 0.85, extra = '', post = '', fang = null, round = 0.85, lineA = 0.95, lower = 'curve', hide = '0.' }) {
   return /* glsl */`{
     const float MW=${f(w)}, MO=${f(open)}, ML=${f(line)};
     float t = abs(m.x)/MW, tc = min(t, 1.2);
-    float op = clamp(max(uFace.x, ${rest}), 0., 1.3);
+    float op = clamp(max(uFace.x, ${rest}), 0., 1.3)*(1.-${hide});
     float ok = smoothstep(.03,.2,op);
-    float curve = 0.;
+    float curve = 0., base_ = 0.;
     ${curve}
-    float s = m.y-curve;
+    float s = m.y-curve, sl_ = m.y-(${lower});
     float ow_ = MW*mix(.6, ${f(narrow)}, smoothstep(0.,.7,op));
     float u_ = abs(m.x)/ow_;
     float prof = sqrt(max(1.-u_*u_, 0.));
-    float lo = -MO*op*pow(prof, ${f(round)}), hi = MO*op*${f(lift)}*prof;
+    float lo = min(-MO*op*pow(prof, ${f(round)}) + (s-sl_)*prof, 0.), hi = MO*op*${f(lift)}*prof;
     float slope = clamp(MO*op/ow_*u_/max(prof,.25), 0., 3.);
     float inD = max(max((lo-s)/sqrt(1.+slope*slope), s-hi), (u_-1.)*ow_);
-    float lw_ = mix(MW, ow_, ok*.85);
+    float lw_ = mix(MW, ow_, ok*.85)*(1.-.98*${hide});
     float lineD = max(abs(s)-ML*(1.-.6*smoothstep(.65,1.,abs(m.x)/lw_)), abs(m.x)-lw_);
     float v = clamp((s-lo)/max(hi-lo,1e-4),0.,1.);
     vec3 inner = mix(uMouth*1.3, uMouth*.55, smoothstep(.15,1.,v));
@@ -149,7 +148,7 @@ export function mouthRig({ w, open, line = 0.0028, curve, rest = '0.', lift = 0.
 
 // ---------- extra skinned geometry ----------
 /** Collects custom triangles that are merged into the baked mesh at load time. */
-export class Geo {
+class Geo {
   constructor(S) { this.S = S; this.pos = []; this.nor = []; this.si = []; this.sw = []; this.ao = []; this.face = []; this.paint = []; this.idx = []; this.range = S.def.paintRange || 0.04; }
   get n() { return this.pos.length / 3; }
   /** w: bone name or [[name, weight],...]; paint: { layer: signedDistance } */
@@ -228,7 +227,7 @@ export function tubeGeo(G, c, r, attr, { nu = 14, nv = 24, up = [0, 0, 1], flat 
   }, attr);
 }
 /** Ellipsoid in an arbitrary frame. */
-export function blob(G, c, r, attr, { X = [1, 0, 0], Y = [0, 1, 0], nu = 16, nv = 10 } = {}) {
+function blob(G, c, r, attr, { X = [1, 0, 0], Y = [0, 1, 0], nu = 16, nv = 10 } = {}) {
   const C = V(c), x = V(X).normalize(), y = V(Y); y.addScaledVector(x, -y.dot(x)).normalize(); const z = new THREE.Vector3().crossVectors(x, y), rows = [];
   for (let j = 0; j <= nv; j++) { const th = (j / nv) * Math.PI, row = []; for (let i = 0; i < nu; i++) { const a = (i / nu) * TAU; row.push(C.clone().addScaledVector(x, Math.sin(th) * Math.cos(a) * r[0]).addScaledVector(y, Math.cos(th) * r[1]).addScaledVector(z, Math.sin(th) * Math.sin(a) * r[2])); } rows.push(row); }
   return G.rings(rows, (i, j, p) => attr(p));
@@ -245,14 +244,27 @@ export function roll(G, { c, X, Y, r0, r1, a0, turns, lead = [], r, wide = 1, pu
   tubeGeo(G, cv, R, (t, a, p) => attr(t, clamp(1 - Math.abs(Math.sin(a)) * 1.6), p), { nu, nv, up: arr(N), flat: wide });
   if (core) blob(G, C.clone().addScaledVector(N, push * 0.3 - (push ? r1 * 0.4 : 0)), [r0 * core, r0 * core, R(0.5) * wide * 0.75], (p) => attr(0.6, 0.8, p), { X: x, Y: y });
 }
+/** Same roll, sculpted into the SDF so its root melts into the body. */
+export function rollSdf(S, { c, X, Y, r0, r1, a0, turns, lead = [], r, push = 0, wide = 1 }, bones, { k = 0.04, inner = 0.006, group = 'tuft' } = {}) {
+  const C = V(c), x = V(X).normalize(), y = V(Y); y.addScaledVector(x, -y.dot(x)).normalize(); const N = new THREE.Vector3().crossVectors(x, y);
+  const n = Math.ceil(Math.abs(turns) * 14), sp = spiral(C, x, y, r0, r1, a0, turns, n);
+  sp.forEach((p, i) => p.addScaledVector(N, push * (i / n)));
+  const cv = curve([...lead.map(V), ...sp]), R = ramp(r), M = 40;
+  S.with({ group }, () => {
+    for (let i = 0; i < M; i++) {
+      const t0 = i / M, t1 = (i + 1) / M, b = bones[Math.min(bones.length - 1, Math.floor(t0 * bones.length))];
+      S.limb(arr(cv.getPoint(t0)), arr(cv.getPoint(t1)), R(t0), R(t1), { bone: b, k: i < 6 ? k : inner, ...(wide !== 1 ? { flat: wide, up: arr(N) } : {}) });
+    }
+  });
+}
 /** GLSL distance to the seam of a roll built with the same parameters. */
 export function rollSeam({ c, X, Y, r0, r1, a0, turns }, from = 0.12, to = 1) {
-  const x = V(X).normalize(), y = V(Y); y.addScaledVector(x, -y.dot(x)).normalize(); const N = new THREE.Vector3().crossVectors(x, y);
+  const x = V(X).normalize(), y = V(Y); y.addScaledVector(x, -y.dot(x)).normalize();
   const T = Math.abs(turns), sg = Math.sign(turns), pitch = (r0 - r1) / T;
-  return `fSeam(p-${v3(c)}, ${v3(x)}, ${v3(y)}, ${v3(N)}, vec4(${f(r0 - pitch / 2)},${f(pitch)},${f(a0)},${f(sg)}), ${v2(from, to * T - 0.5)})`;
+  return `fSeam(p-${v3(c)}, ${v3(x)}, ${v3(y)}, vec4(${f(r0 - pitch / 2)},${f(pitch)},${f(a0)},${f(sg)}), ${v2(from, to * T - 0.5)})`;
 }
 /** Points of a spiral in the plane (X, Y) around c. */
-export function spiral(c, X, Y, r0, r1, a0, turns, n = 16) {
+function spiral(c, X, Y, r0, r1, a0, turns, n = 16) {
   const out = [], C = V(c), x = V(X), y = V(Y);
   for (let i = 0; i <= n; i++) { const t = i / n, a = a0 + turns * TAU * t, r = lerp(r0, r1, t); out.push(C.clone().addScaledVector(x, Math.cos(a) * r).addScaledVector(y, Math.sin(a) * r)); }
   return out;
@@ -273,17 +285,10 @@ export function chainW(bones, t) {
 }
 
 /** Normal of the main shell only. */
-export function bodyNormal(S, p) {
+function bodyNormal(S, p) {
   const e = 0.006, d = (x, y, z) => S.dist([p.x + x, p.y + y, p.z + z], 0);
   return new THREE.Vector3(d(e, 0, 0) - d(-e, 0, 0), d(0, e, 0) - d(0, -e, 0), d(0, 0, e) - d(0, 0, -e)).normalize();
 }
-/** Surface point on the main shell, marching inward from outside. */
-export function project(S, from, dir) {
-  const o = V(from), d = V(dir).normalize();
-  for (let i = 0; i < 200; i++) { const s = S.dist(o, 0); if (s < 2e-4) break; o.addScaledVector(d, Math.max(s * 0.8, 0.0005)); }
-  return o;
-}
-
 /** Editable per-vertex weights of the baked mesh. */
 class Skin {
   constructor(geo, S) {
@@ -296,8 +301,6 @@ class Skin {
   }
   each(fn) { const p = new THREE.Vector3(), P = this.geo.attributes.position; for (let i = 0; i < this.n; i++) { p.fromBufferAttribute(P, i); const r = fn(p, this.w[i], i); if (r) this.w[i] = new Map((typeof r === 'string' ? [[r, 1]] : r).map(([b, x]) => [typeof b === 'number' ? b : this.S.bi[b], x])); } }
   get(i, b) { return this.w[i].get(this.S.bi[b]) || 0; }
-  /** Blend vertex i toward bone b by k. */
-  toward(i, b, k) { if (k <= 0) return; const m = this.w[i], bi = this.S.bi[b]; for (const [j, x] of m) m.set(j, x * (1 - k)); m.set(bi, (m.get(bi) || 0) + k); }
   blur(iters = 4, mask = null) {
     for (let it = 0; it < iters; it++) {
       this.w = this.w.map((m, i) => {
@@ -404,13 +407,11 @@ const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _m = new THREE.
 const _X = new THREE.Vector3(), _Y = new THREE.Vector3(), _Z = new THREE.Vector3();
 
 /** Matrix of a bone in the space of the skeleton root's parent. */
-export function boneMat(b, out = _m) {
+function boneMat(b, out = _m) {
   b.updateMatrix(); out.copy(b.matrix);
   for (let p = b.parent; p && p.isBone; p = p.parent) { p.updateMatrix(); out.premultiply(p.matrix); }
   return out;
 }
-/** Position of a bind-space point carried by bone b, in root space. */
-export const carried = (b, p, out = new THREE.Vector3()) => out.copy(p).sub(b.userData.bind).applyMatrix4(boneMat(b));
 
 function basis(out, dir, pole) {
   _Y.copy(dir).normalize(); _X.crossVectors(_Y, pole); if (_X.lengthSq() < 1e-8) _X.set(1, 0, 0); _X.normalize(); _Z.crossVectors(_X, _Y);
@@ -437,7 +438,10 @@ export class Leg {
     const T = this.tgt.copy(ft.userData.bind); T.x += x * this.sg; T.y += Math.max(0, y); T.z += z;
     if (free > 0) { _e.copy(T).sub(up.parent.userData.bind).applyMatrix4(_m); T.lerp(_e, free); }
     const D = _b.subVectors(T, H); let d = D.length(); if (d < 1e-5) return; D.divideScalar(d);
-    d = clamp(d, Math.max(Math.abs(l1 - l2) + 0.01, (l1 + l2) * 0.45), (l1 + l2) * 0.995);
+    // Stubby legs: slide the hip a little rather than fold flat or leave the ground.
+    const dc = clamp(d, (l1 + l2) * 0.5, (l1 + l2) * 1.04);
+    if (dc !== d) { H.addScaledVector(D, d - dc); up.position.copy(H).applyMatrix4(_m2.copy(_m).invert()); }
+    d = Math.min(dc, (l1 + l2) * 0.995);
     const al = (l1 * l1 - l2 * l2 + d * d) / (2 * d), hg = Math.sqrt(Math.max(0, l1 * l1 - al * al));
     const P = _c.copy(this.pole).addScaledVector(D, -this.pole.dot(D)).normalize();
     const K = _d.copy(H).addScaledVector(D, al).addScaledVector(P, hg), A = _e.copy(H).addScaledVector(D, d);
@@ -482,13 +486,13 @@ export class Arm {
 export function spinAbout(pivot, cy, x, y, z, tilt, spin, roll) {
   pivot.rotation.set(tilt, spin, roll);
   _a.set(0, cy, 0).multiply(pivot.scale).applyEuler(pivot.rotation);
-  pivot.position.set(x - _a.x, y + cy - _a.y, z - _a.z);
+  pivot.position.set(x - _a.x, y + cy * pivot.scale.y - _a.y, z - _a.z);
 }
 
 // ---------- rig for round, one-piece bodies ----------
-export const PUFF_CH = ['puffK', 'toe', 'free', 'fxK', 'sing', 'wink', 'kick', 'mood', 'flut'];
+export const PUFF_CH = ['puffK', 'toe', 'free', 'fxK', 'sing', 'wink', 'flut'];
 /**
- * cfg: { cy, armTip, hop, stride, lift, earAmp, leanK, extra(c, st) }
+ * cfg: { cy, r, armTip, hop, stride, lift, earAmp, leanK, fx, extra(c, st) }
  * Bones: hips (centre of body), armL, ear0L.., pawL (child of root).
  */
 export function puffRig(ctx, K, cfg) {
@@ -497,19 +501,17 @@ export function puffRig(ctx, K, cfg) {
     s, sg, arm: new Arm(B['arm' + s], B['fore' + s] || null, [cfg.armTip[0] * sg, cfg.armTip[1], cfg.armTip[2]]),
     paw: B['paw' + s], ear: [0, 1, 2].map((i) => B[`ear${i}${s}`]).filter(Boolean),
   }));
-  const st = { sides, act: 0, mv: 0, dn: 0, vel: null, g, jelly: new Spring(170, 9, 0.25), lagX: new Spring(120, 8, 0.8), lagY: new Spring(130, 8, 0.8), lagZ: new Spring(120, 8, 0.8), hop: 0, air: 0, fx: 0 };
+  const st = { sides, act: 0, mv: 0, dn: 0, g, jelly: new Spring(170, 9, 0.25), lagX: new Spring(120, 8, 0.8), lagY: new Spring(130, 8, 0.8), lagZ: new Spring(120, 8, 0.8), air: 0, fx: 0 };
   const inertia = new Inertia(), twitch = new Twitch([3, 7], 0.4), hips = B.hips, rest = hips.userData.rest, tmp = new THREE.Vector3(), eul = new THREE.Euler(0, 0, 0, 'YXZ'), qq = new THREE.Quaternion();
   const R = cfg.r;
   return {
-    st,
     pose(c) {
       const { t, dt, gait } = c;
       st.act = damp(st.act, c.clip && c.clip !== 'fidget' ? 1 : 0, 14, dt);
       const mv = (st.mv = c.mv * (1 - st.act)), dn = (st.dn = clamp(o.down));
-      const vel = (st.vel = inertia.step(o, dt));
+      const vel = inertia.step(o, dt);
       const s = Math.sin(gait), co = Math.cos(gait);
       const hop = cfg.hop ? Math.abs(s) : 0;
-      st.hop = hop;
       const sh = o.shake * 0.005;
       pivot.scale.set(1, 1, 1);
       const lift = Math.max(o.y, 0) + hop * (cfg.hop || 0) * mv;
@@ -540,7 +542,7 @@ export function puffRig(ctx, K, cfg) {
         const el = clamp(o['up' + S.s] + flap, -0.6, 1.2), az = clamp(o['fw' + S.s] - (cfg.hop ? 0 : s * sg * 0.4 * mv), -1.2, 1.4) * (cfg.reach ?? 0.75);
         S.arm.pose(el, az, clamp(o.bend, -0.5, 1) * 0.6);
         // slide the shoulder around the body so forward reaches stay outside it
-        const ar = S.arm.up.userData.rest, sw_ = az * 0.35 * sg, lift_ = Math.max(0, el) * 0.03;
+        const ar = S.arm.up.userData.rest, sw_ = az * (cfg.slide ?? 0.35) * sg, lift_ = Math.max(0, el) * 0.03;
         S.arm.up.position.set(ar.x * Math.cos(sw_) - ar.z * Math.sin(sw_), ar.y + lift_, ar.z * Math.cos(sw_) + ar.x * Math.sin(sw_));
         // feet
         let fz = o['fz' + S.s], fy = o['fy' + S.s];
@@ -562,8 +564,8 @@ export function puffRig(ctx, K, cfg) {
           b.rotation.set((Math.min(perk, 0) * 0.5 + Math.max(perk, 0) * 0.15 - st.lagZ.x * 0.5 + st.lagY.x * 0.4) * w, 0, (sg * (perk * 0.3 - one * 0.35 + Math.sin(t * 2 + sg) * 0.02) + st.lagX.x * 0.5) * w);
         });
       }
-      st.fx = damp(st.fx, Math.max(0, g('fxK')) * (1 - dn), 10, dt);
-      u.uFx.value.set(clamp(g('sing')), clamp(g('wink')), g('mood'), st.fx);
+      { const tf = Math.max(0, g('fxK')) * (1 - dn); st.fx = damp(st.fx, tf, tf > st.fx ? 10 : 7, dt); }
+      u.uFx.value.set(clamp(g('sing')), clamp(g('wink')), 0, st.fx);
       cfg.extra?.(c, st);
     },
     flash: (col, v) => cfg.fx?.forEach((x) => x.flash(col, v)),
@@ -609,19 +611,20 @@ void main(){
     float ph = t*(7.+aSeed.x*6.)+aSeed.y*10.; life = fract(ph); float cyc = floor(ph);
     float h1 = hdHash(vec2(cyc, aSeed.z*91.)), h2 = hdHash(vec2(aSeed.w*57., cyc));
     float sg = sign(aAt.x+1e-4);
-    vec3 d = normalize(vec3(sg, (h2-.45)*1.8, (aSeed.x-.6)*.9));
+    vec3 d = normalize(vec3(sg, (h2-.4)*1.7, (aSeed.x-.75)*.8));
     sz *= (.7+.6*h1)*(.6+amt*.5);
-    c += d*(sz*.8+.05*h1*uF.w*(.5+amt*.7));
+    c += d*(sz*1.05+.02+.05*h1*uF.w*(.5+amt*.7));
     vec3 vd = mat3(viewMatrix)*mat3(modelMatrix)*d;
     rot = atan(vd.y, vd.x+1e-5)+ (h2-.5)*.5;
     vS = vec4(h1, h2, cyc, aSeed.w);
     sz *= step(aSeed.w, amt*1.1);
   } else { // rising motes
     float ph = t*(.55+aSeed.x*.35)+aSeed.y; life = fract(ph); float cyc = floor(ph);
-    float ang = aSeed.z*6.283+cyc*2.4;
-    float r = uF.w*(.75+.35*hdHash(vec2(cyc,aSeed.x*31.)));
-    c += vec3(cos(ang)*r, life*.7, sin(ang)*r*.8);
-    c.x += sin(life*7.+aSeed.y*9.)*.05;
+    float h1 = hdHash(vec2(cyc,aSeed.x*31.));
+    // keep motes to either side of the body as seen by the camera
+    vec3 rt = normalize((inverse(modelMatrix)*vec4(viewMatrix[0].x, viewMatrix[1].x, viewMatrix[2].x, 0.)).xyz*vec3(1.,0.,1.)+vec3(1e-4,0.,0.));
+    float sd = aSeed.z < .5 ? -1. : 1.;
+    c += rt*sd*(uF.w*(.85+.4*h1) + sin(life*7.+aSeed.y*9.)*.04) + vec3(0., life*.6 + (aSeed.x-.5)*.2, 0.);
     rot = sin(life*5.+aSeed.z*6.)*.35;
     sz *= (.7+.6*aSeed.x)*smoothstep(0.,.15,life)*(1.-smoothstep(.7,1.,life));
     sz *= smoothstep(aSeed.w*.8, aSeed.w*.8+.2, amt);
@@ -707,10 +710,10 @@ export function makeFx(kind, anchors, { n = 12, size = 0.08, spread = 1, c0 = [2
 
 /**
  * Wrap creature(). Extra def fields:
- *  face: { iris:[c,c2,c3], shinyIris, white, shinyLine }
+ *  face: { iris:[c,c2,c3], shinyIris, white }, outlineShiny
  *  skin(skin, S): edit baked weights
  *  extra(G, S): custom geometry
- *  rig(ctx, S): per-instance { pose(ctx), post(ctx), flash, dispose }
+ *  rig(ctx, S): per-instance { pose(ctx), flash, dispose }
  *  build(S, def) may assign def.glsl / def.glslFace.
  */
 export function mon(def) {
@@ -731,12 +734,10 @@ export function mon(def) {
     u.uFx = { value: new THREE.Vector4() };
     if (iris) { u.uIris.value.set(iris[0]); u.uIris2.value.set(iris[1]); u.uIris3.value.set(iris[2]); }
     if (F.white) u.uWhite.value.set(F.white);
-    if (ctx.shiny && F.shinyLine) u.uLine.value.set(F.shinyLine);
     const rig = (ctx.rig = def.rig ? def.rig(ctx, S0) : {});
     return {
       update(dt, c) {
-        rig.post?.(c);
-        const lo = lowest(c, geo.userData.probes), sink = def.sink ?? 0.003;
+        const lo = lowest(c, geo.userData.probes), sink = 0.003;
         const rest = smooth(0.25, 0.95, c.o.down);
         if (lo < -sink) c.pivot.position.y += -sink - lo;
         else if (rest > 0) c.pivot.position.y -= Math.max(0, lo + sink - Math.max(0, c.o.y)) * rest;

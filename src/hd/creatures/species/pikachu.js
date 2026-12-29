@@ -1,11 +1,12 @@
 import * as THREE from 'three';
-import { mon, channels, mixPose, f, v3, spot, aim, decal, eyeRig, mouthRig, V, arr, Spring, Inertia, Twitch, Leg, Arm, spinAbout, makeFx, clamp, lerp, smooth, damp, TAU } from '../families/pikachu.js';
+import { mon, mixPose, channels, f, v3, spot, aim, decal, eyeRig, mouthRig, V, arr, Spring, Inertia, Twitch, Leg, Arm, spinAbout, makeFx, clamp, lerp, smooth, damp } from '../families/pikachu.js';
 
 // ---------- tail ----------
 const TAIL_AT = [0, 0.165, -0.11];
 const TAIL_YAW = 0.5; // swung toward +X so the bolt reads from the front
 const TX = new THREE.Vector3(Math.sin(TAIL_YAW), 0, -Math.cos(TAIL_YAW)), TY = new THREE.Vector3(0, 1, 0), TZ = new THREE.Vector3().crossVectors(TX, TY);
-const tailPt = (x, y, z = 0) => V(TAIL_AT).addScaledVector(TX, x).addScaledVector(TY, y).addScaledVector(TZ, z);
+const TS = 0.92;
+const tailPt = (x, y, z = 0) => V(TAIL_AT).addScaledVector(TX, x * TS).addScaledVector(TY, y * TS).addScaledVector(TZ, z);
 // Stations across the bolt: [inner edge, outer edge], in (back, up).
 const BOLT = [
   [[-0.04, 0.024], [-0.04, -0.024]],
@@ -66,14 +67,14 @@ function build(S, def) {
       palm.addScaledVector(d, -palm.dot(d)).normalize();
       const side = new THREE.Vector3().crossVectors(d, palm).normalize();
       const hc = V(HA).addScaledVector(d, 0.006);
-      S.ball(arr(hc), [0.042, 0.035, 0.042], { bone: 'handL', k: 0.016, dir: arr(d), up: arr(palm) });
+      S.ball(arr(hc), [0.042, 0.036, 0.044], { bone: 'handL', k: 0.018, dir: arr(d), up: arr(palm) });
       for (let i = 0; i < 4; i++) {
-        const o = (i - 1.5) / 1.5, p0 = hc.clone().addScaledVector(d, 0.022).addScaledVector(side, o * 0.024);
-        const p1 = p0.clone().addScaledVector(d, 0.022 - Math.abs(o) * 0.008).addScaledVector(side, o * 0.007).addScaledVector(palm, 0.007);
-        S.limb(arr(p0), arr(p1), 0.012, 0.0105, { bone: 'handL', k: 0.007 });
+        const o = (i - 1.5) / 1.5, p0 = hc.clone().addScaledVector(d, 0.02).addScaledVector(side, o * 0.022);
+        const p1 = p0.clone().addScaledVector(d, 0.024 - Math.abs(o) * 0.009).addScaledVector(side, o * 0.006).addScaledVector(palm, 0.008);
+        S.limb(arr(p0), arr(p1), 0.013, 0.011, { bone: 'handL', k: 0.009 });
       }
-      const t0 = hc.clone().addScaledVector(side, -0.028), t1 = t0.clone().addScaledVector(side, -0.016).addScaledVector(d, 0.018).addScaledVector(palm, 0.008);
-      S.limb(arr(t0), arr(t1), 0.014, 0.011, { bone: 'handL', k: 0.009 });
+      const t0 = hc.clone().addScaledVector(side, -0.026), t1 = t0.clone().addScaledVector(side, -0.016).addScaledVector(d, 0.02).addScaledVector(palm, 0.008);
+      S.limb(arr(t0), arr(t1), 0.015, 0.0115, { bone: 'handL', k: 0.01 });
     });
     S.with({ group: 'limb' }, () => {
       const th = [0.1, 0.17, 0.0], kn = [0.115, 0.11, 0.05], an = [0.11, 0.05, 0.0];
@@ -91,7 +92,7 @@ function build(S, def) {
   const tipC = earCurve.getPoint(0.66), tipD = earCurve.getTangent(0.66), tipX = new THREE.Vector3().crossVectors(tipD, new THREE.Vector3(0, 0, 1)).normalize();
   def.glsl = /* glsl */`
     if (vP0.w < .5) {
-      vec3 r = p - ${v3(TAIL_AT)}; vec2 tp = vec2(dot(r, ${v3(TX)}), r.y);
+      vec3 r = p - ${v3(TAIL_AT)}; vec2 tp = vec2(dot(r, ${v3(TX)}), r.y)/${f(TS)};
       float zz = abs(fract(tp.y*22.+.3)-.5)*2.-.5;
       float d = dot(tp - vec2(.125, .0), normalize(vec2(1., .45))) + zz*.018;
       col = mix(col, uPal[2], cFill(d));
@@ -120,18 +121,19 @@ function build(S, def) {
       float d = cEll(ck, vec2(.053,.052));
       float k = cFill(d), zap = clamp(uFx.x,0.,1.);
       vec3 cc = uPal[1]*(1.+.12*smoothstep(-.04,.04,ck.y-ck.x*.3));
-      cc = mix(cc, mix(vec3(1.,.45,.1), vec3(1.,.9,.4), smoothstep(-.005,-.045,d)), zap*.75);
-      col = mix(col, cc, k); gGlow = max(gGlow, k*zap*.8);
+      cc = mix(cc, mix(vec3(1.,.16,.06), vec3(1.,.62,.18), smoothstep(-.015,-.05,d)), zap*.7);
+      col = mix(col, cc, k); gGlow = max(gGlow, k*zap*.45);
     }
     ${decal('nz', nose, 'p')}
     if (abs(nzD) < .05) col = mix(col, uLine*.45, cFill(cTri(nz, vec2(-.0075,.0035), vec2(.0075,.0035), vec2(0.,-.0035))-.0026));
     {
       ${decal('m', mouth, 'p')}
       if (abs(mD) < .08 && abs(m.x) < .1 && abs(m.y) < .13) ${mouthRig({
-        w: 0.056, open: 0.058, line: 0.0028, narrow: 1.0, lift: 0.08, round: 0.75,
-        curve: `float sm = 1.-uEye.y*1.6-uEye.w*1.4; float tt = min(t,1.);
+        w: 0.056, open: 0.054, line: 0.0028, narrow: 1.08, lift: 0.1, round: 0.65, lower: 'base_',
+        curve: `float sm = 1.-uEye.y*1.6-uEye.w*1.4; float tt = min(t,1.), o_ = clamp(op,0.,1.);
           float cat = .012*(1.-sin(3.14159*pow(tt,.75)));
-          curve = cat*mix(1.,.7,clamp(op,0.,1.))*(1.-.6*uEye.y) - .006 + .013*sm*tt*tt + .004*clamp(op,0.,1.);`,
+          base_ = -.004 + mix(.013*sm, .016*(1.-uEye.y*.6), o_)*tt*tt + .004*o_;
+          curve = base_ + (cat-.004)*mix(1.,.75,o_)*(1.-.7*uEye.y);`,
       })}
     }
     {
@@ -165,7 +167,7 @@ function skin(sk, S) {
   });
   sk.blur(8);
   sk.soften(4, (p, i) => (!comp[i] && p.y > 0.44 && p.y < 0.7 && Math.abs(p.x) < 0.25 ? 1 : 0));
-  sk.graft((p, i) => (comp[i] ? 0.8 * (1 - smooth(-0.005, 0.04, S.dist(p, 0))) : 0));
+  sk.graft((p, i) => (comp[i] ? 0.6 * (1 - smooth(-0.01, 0.02, S.dist(p, 0))) : 0));
   sk.ao((a, p, i) => (comp[i] ? Math.max(a, 0.72) : p.y > 0.2 && p.y < 0.45 && Math.abs(p.x) > 0.08 ? Math.max(a, 0.8) : a));
 }
 
@@ -207,19 +209,19 @@ function extra(G) {
 
 // ---------- animation ----------
 // up: raise arms, fw: swing arms forward, ear: + perked / - laid back, tLift: raise tail.
-const { clip, gen, get, K } = channels(['zap', 'swing', 'flick', 'wink', 'toe', 'free', 'slam', 'twistA']);
+const { clip, gen, get, K } = channels(['zap', 'swing', 'flick', 'wink', 'toe', 'free', 'slam']);
 
 const crouch = { hy: -0.035, lean: 0.3, hp: -0.1, sq: 0.1, up: -0.1, fw: 0.3, bend: 0.5, ear: -0.5, tLift: -0.2 };
 const shout = { lean: -0.2, hp: -0.25, sq: -0.07, up: 0.75, fw: -0.1, bend: 0.3, mouth: 1.05, angry: 0.7, ear: 0.6, tLift: 0.5, wag: 1, fx: 0.02, zap: 0.8 };
 const wind = { hz: -0.06, hy: -0.035, twist: -0.6, lean: 0.15, hyaw: 0.5, sq: 0.1, upR: 0.7, fwR: -0.7, upL: 0.4, fwL: 0.6, bend: 0.4, angry: 1, mouth: 0.3, ear: -0.6, swing: -0.8, tLift: 0.3 };
-const strike = { hz: 0.1, hy: -0.01, y: 0.05, twist: 0.6, lean: 0.4, hyaw: -0.5, hp: -0.3, sq: -0.1, upR: 0.6, fwR: 0.9, upL: 0.3, fwL: -0.8, angry: 1, mouth: 1.05, fzL: 0.07, fyL: 0.04, fzR: -0.06, fyR: 0.03, toe: 0.4, ear: -0.7, swing: 0.9, tLift: 0.2, zap: 0.5 };
+const strike = { z: 0.05, hz: 0.06, hy: -0.015, y: 0.05, twist: 0.5, lean: 0.4, hyaw: -0.5, hp: -0.3, sq: -0.1, upR: 0.6, fwR: 0.9, upL: 0.3, fwL: -0.8, angry: 1, mouth: 1.05, fzL: 0.07, fyL: 0.04, fzR: -0.03, fyR: 0.03, toe: 0.3, ear: -0.7, swing: 0.9, tLift: 0.2, zap: 0.5 };
 const gather = { hy: -0.04, hz: -0.04, lean: 0.25, hp: 0.1, sq: 0.12, up: 0.35, fw: 0.7, bend: 1, angry: 1, blink: 0.35, ear: -0.3, tLift: 0.5, zap: 0.7, glow: 0.3, fx: 0.02 };
 const release = { hz: 0.06, hy: -0.02, lean: 0.3, hp: -0.3, sq: -0.08, up: 0.55, fw: -0.75, bend: 0.1, angry: 1, mouth: 1.15, ear: 0.5, tLift: 0.7, zap: 1.2, glow: 0.5, shake: 0.6, fzL: 0.06, fzR: -0.05, fx: 0.02 };
 const hit = { z: -0.07, hz: -0.04, lean: -0.35, hp: -0.3, hr: 0.22, twist: 0.25, sq: 0.1, up: 0.8, fw: 0.2, bend: 0.3, hurt: 1, mouth: 0.8, ear: -1, tLift: -0.4, fyL: 0.05, fzL: 0.05, toe: -0.3 };
 const joy = { happy: 1, mouth: 0.9, blush: 1, wag: 1.6, tLift: 0.4 };
 const air = { ...joy, y: 0.2, sq: -0.1, lean: -0.15, hp: -0.2, up: 1.25, fw: -0.15, bend: 0.1, fy: 0.04, toe: 0.6, ear: 0.3 };
 const land = { ...joy, hy: -0.035, sq: 0.14, lean: 0.15, up: 0.5, fw: 0.2, bend: 0.4, ear: -0.5, mouth: 0.7 };
-const ko = { down: 1, tilt: 1.45, roll: 0, spin: 0.35, z: -0.05, hp: -0.6, hyaw: 0.45, hr: 0.0, up: 0.75, fw: -0.75, bend: 0.1, fz: -0.05, fy: 0.03, fx: 0.03, toe: 1.2, free: 1, blink: 1, mouth: 0.3, ear: -1.2, slam: 1 };
+const ko = { down: 1, tilt: 1.42, roll: 0, spin: 0.45, z: -0.05, hp: -0.62, hyaw: 0.0, hr: 0.12, up: 0.75, fw: -0.8, bend: 0.1, fz: -0.05, fy: 0.03, fx: 0.03, toe: 1.2, free: 1, blink: 1, mouth: 0.3, ear: -1.2, slam: 1 };
 const guard = { hy: -0.04, hz: -0.03, twist: 0.35, hyaw: -0.3, lean: 0.3, hp: 0.12, sq: 0.08, up: 0.75, fw: 0.85, bend: 1.1, angry: 1, blink: 0.3, ear: -0.9, swing: 1.1, tLift: 0.3, fx: 0.025, fzL: 0.05, fzR: -0.04 };
 const cocky = { twist: 0.5, hyaw: -0.45, lean: -0.12, hp: -0.12, hr: 0.2, side: -0.1, upL: 0.9, fwL: 0.6, upR: 0.2, fwR: -0.3, bend: 0.6, wag: 1.8, tLift: 0.5, swing: 0.6, mouth: 0.6, ear: 0.4, zap: 0.35 };
 
@@ -302,7 +304,7 @@ function rig(ctx) {
   const inertia = new Inertia(), flick = new Twitch([2.5, 6], 0.4), crackle = new Twitch([7, 14], 0.5);
   let wagPh = 0, zap = 0, act = 0;
   const hb = B.head.userData.bind, ck = V(CHEEK.at).addScaledVector(CHEEK.N, 0.01).sub(hb);
-  const fx = makeFx('spark', [arr(ck), [-ck.x - 2 * hb.x, ck.y, ck.z]], { n: 10, size: 0.06, spread: 1.0, c0: [1.6, 0.75, 0.0], c1: [3.0, 2.7, 1.2] });
+  const fx = makeFx('spark', [arr(ck), [-ck.x - 2 * hb.x, ck.y, ck.z]], { n: 10, size: 0.06, spread: 1.0, c0: [1.5, 0.62, 0.0], c1: [2.8, 2.5, 1.0] });
   B.head.add(fx.mesh);
   const qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0);
   // Fainted: the bolt lies flat behind the body, its face turned toward the back (+up when prone).
@@ -332,8 +334,8 @@ function rig(ctx) {
       const fl = flick.step(dt) * (1 - act) * (1 - dn), flk = get(o, 'flick'), toe = get(o, 'toe'), free = clamp(get(o, 'free'));
       for (const S of sides) {
         const { sg } = S, sw = -s * sg * mv;
-        const el = clamp(o['up' + S.s], -0.3, 1.3) * 0.85 + mv * 0.25, az = clamp(o['fw' + S.s], -1.1, 1.0) * 0.9 + sw * 0.25 - Math.max(0, el - 0.6) * 0.5;
-        S.arm.pose(el, az, clamp(o.bend, -0.3, 1.2) * 0.75, get(o, 'twistA'), -0.15 * clamp(o.bend));
+        const el = clamp(o['up' + S.s], -0.3, 1.3) * 0.8 + mv * 0.25, az = clamp(o['fw' + S.s], -1.1, 1.0) * 0.9 + sw * 0.25 - Math.max(0, el - 0.7) * 0.9;
+        S.arm.pose(el, az, clamp(o.bend, -0.3, 1.2) * 0.75, 0, -0.15 * clamp(o.bend));
         const fz = clamp(o['fz' + S.s], -0.08, 0.09), fy = clamp(o['fy' + S.s], 0, 0.06);
         S.leg.solve(o.fx, fy, fz, toe + fy * 5 * mv - fz * 2 * mv, 0, free);
 
@@ -345,8 +347,8 @@ function rig(ctx) {
         const idle = Math.sin(t * 2.1 + sg) * 0.025;
         S.ear.forEach((b, i) => {
           const w = [0.55, 0.3, 0.2][i];
-          b.rotation.set(((-back * 0.75 - mv * 0.35 + up * 0.12 - ep * 0.6) * (1 - dn) + dn * 0.35) * w + (i ? Math.sin(gait * 2 - i) * 0.05 * mv : 0), 0,
-            sg * ((up * 0.22 - back * 0.35 - one * 0.45 + idle) * (1 - dn) - dn * 0.75) * w + er * 0.5 * w * (1 - dn));
+          b.rotation.set(((-back * 0.6 - mv * 0.3 + up * 0.12 - ep * 0.6) * (1 - dn) + dn * 0.55) * w + (i ? Math.sin(gait * 2 - i) * 0.05 * mv : 0), 0,
+            sg * ((up * 0.22 - back * 0.45 - one * 0.45 + idle) * (1 - dn) - dn * 0.8) * w + er * 0.5 * w * (1 - dn));
         });
       }
       // tail
@@ -358,13 +360,13 @@ function rig(ctx) {
       tail.forEach((b, i) => {
         const w = [0.6, 0.25, 0.2][i], lag = Math.sin(wagPh - i * 0.8) * (0.1 + 0.22 * Math.min(o.wag, 2));
         qa.setFromAxisAngle(Y, -(wag * 0.5 + lag * 0.5 + swing * 0.7 + yaw * 0.6) * w * 1.4 * live);
-        qb.setFromAxisAngle(TZ, (clamp(o.tLift, -0.6, 0.8) * 0.35 + pit * 0.5 + mv * 0.1) * w * live);
+        qb.setFromAxisAngle(TZ, (clamp(o.tLift, -0.6, 0.8) * 0.25 + Math.min(pit, 0.15) * 0.5 + Math.min(0, o.lean + o.hp) * 0.7 - 0.06 + mv * 0.1) * w * live);
         b.quaternion.copy(qa).multiply(qb);
       });
       if (slam > 0) tail[0].quaternion.slerp(flat, slam);
       const cr = crackle.step(dt) * (c.bat > 0.5 ? 0.6 : 0.35) * (1 - act);
       zap = damp(zap, Math.max(get(o, 'zap'), cr) * (1 - dn), 18, dt);
-      u.uFx.value.set(zap * (0.8 + 0.2 * Math.sin(t * 60)), clamp(zap - 0.5) , clamp(get(o, 'wink')), 0);
+      u.uFx.value.set(zap * (0.8 + 0.2 * Math.sin(t * 60)), clamp(zap - 0.5), clamp(get(o, 'wink')), 0);
       fx.set(t, zap);
     },
     flash: (col, v) => fx.flash(col, v),

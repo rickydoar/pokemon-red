@@ -1,12 +1,11 @@
-import * as THREE from 'three';
-import { mon, channels, mixPose, PUFF_CH, puffRig, envelope, f, v3, spot, aim, decal, sphereDecal, eyeRig, mouthRig, V, arr, earFrame, roll, rollSeam, chainW, makeFx, clamp, lerp, smooth, TAU } from '../families/pikachu.js';
+import { mon, mixPose, channels, PUFF_CH, puffRig, envelope, spot, aim, decal, sphereDecal, eyeRig, mouthRig, arr, earFrame, rollSdf, rollSeam, makeFx, clamp, smooth, TAU } from '../families/pikachu.js';
 
 const C = [0, 0.43, 0], R = 0.38;
 const EAR = earFrame([0.18, 0.67, -0.01], [0.35, 0.9, -0.03], [0.3, 0.15, 1]);
-const CURL = { c: [-0.01, 0.765, 0.255], X: [0.94, 0, -0.34], Y: [0.2, 0.82, -0.54], r0: 0.1, r1: 0.035, a0: Math.PI * 0.75, turns: -1.2, push: 0.03, wide: 0.95, core: 0.85,
-  lead: [[-0.06, 0.7, -0.06], [-0.1, 0.78, 0.06], [-0.11, 0.825, 0.15]],
-  r: [[0, 0.1], [0.15, 0.1], [0.32, 0.07], [0.55, 0.05], [0.8, 0.036], [1, 0.016]] };
-const SH = [0.33, 0.38, 0.05], TIP = [0.505, 0.35, 0.12];
+const CURL = { c: [0.01, 0.76, 0.255], X: [0.96, 0, -0.28], Y: [0.18, 0.8, -0.57], r0: 0.098, r1: 0.032, a0: Math.PI * 0.62, turns: -1.25, push: 0.035,
+  lead: [[-0.02, 0.7, -0.08], [-0.04, 0.775, 0.05], [-0.05, 0.825, 0.15]],
+  r: [[0, 0.1], [0.15, 0.095], [0.32, 0.066], [0.55, 0.048], [0.8, 0.035], [1, 0.016]] };
+const SH = [0.33, 0.38, 0.05], TIP = [0.52, 0.35, 0.12];
 
 function build(S, def) {
   S.bone('hips', 'root', C);
@@ -29,7 +28,7 @@ function build(S, def) {
     });
     S.shell({ group: 'limb', res: 0.005, tris: 1200 }, () => {
       S.bone('armL', 'hips', SH);
-      S.tube([[0.28, 0.385, 0.04], [0.39, 0.372, 0.075], [0.455, 0.36, 0.1], TIP], [0.09, 0.082, 0.058, 0.022], { k: 0.01, inner: 0.01 });
+      S.tube([[0.28, 0.385, 0.04], [0.39, 0.372, 0.075], [0.46, 0.36, 0.1], TIP], [0.092, 0.084, 0.06, 0.022], { k: 0.01, inner: 0.01 });
     });
     S.shell({ group: 'limb', res: 0.005, tris: 1200, floor: 0 }, () => {
       S.bone('pawL', 'root', [0.15, 0.07, 0.02]);
@@ -37,10 +36,12 @@ function build(S, def) {
       S.ball([0.14, 0.11, 0.02], [0.085, 0.08, 0.1], { k: 0.04 });
     });
   });
-  S.chain('tuft', 'hips', [[0, 0.78, 0.02], [0.0, 0.86, 0.14], [0.02, 0.76, 0.3]], null, { kind: 'custom', bare: true });
+  S.chain('tuft', 'hips', [[0, 0.74, 0.06], [-0.02, 0.79, 0.2], [0.02, 0.76, 0.3]], null, { kind: 'custom', bare: true });
+  rollSdf(S, CURL, ['hips', 'tuft0', 'tuft1', 'tuft1']);
+  S.paint('mask', () => S.ball(CURL.c, 0.16), { only: ['tuft'] });
 
   def.glsl = /* glsl */`
-    if (vP0.w > .5 && q.y > .68) {
+    if (vP0.z > .5 && q.y > .68 && q.x > .17) {
       ${EAR.glsl}
       float tt = (ef.y-.36)/.5;
       float hw = .085*(1.-clamp(tt,0.,1.))*smoothstep(-.4,.5,tt+.1);
@@ -48,11 +49,10 @@ function build(S, def) {
       d = max(d-.006, .01-ef.z);
       col = mix(col, uPal[1], cFill(d));
     }
-    if (vP0.w < .5) {
-      col *= mix(vec3(1.), vec3(.92,.8,.9), clamp(1.-vP0.z,0.,1.));
+    if (vP0.z < .5 && p.z > .1) {
       float sd = ${rollSeam(CURL, 0.1, 1.2)};
       col *= mix(vec3(.9,.76,.88), vec3(1.), smoothstep(0.,.018,sd));
-      col = mix(col, uLine*1.6, cFill(sd-.003)*.5);
+      col = mix(col, uLine*1.8, cFill(sd-.0032)*.6);
     }`;
   def.glslFace = /* glsl */`
   if (p.z > .05) {
@@ -61,13 +61,13 @@ function build(S, def) {
     {
       ${decal('m', mouth, 'p')}
       if (abs(mD) < .1 && abs(m.x) < .14 && abs(m.y) < .16) ${mouthRig({
-        w: 0.062, open: 0.07, line: 0.0034, narrow: 0.95, lift: 0.15,
+        w: 0.062, open: 0.07, line: 0.0034, narrow: 0.95, lift: 0.15, hide: 'uFx.x',
         curve: `float sm = 1.-uEye.y*2.-uEye.w*1.6; curve = .022*sm*(tc*tc-.4)*(1.-uFx.x*.8) + .006*clamp(op,0.,1.);`,
         post: `if (uFx.x > .01) { // singing "o"
           float od = cEll(m-vec2(0.,-.012), vec2(.026,.032)*(.75+.35*clamp(op,0.,1.2)));
           col = mix(col, uLine, cFill(od-ML)*uFx.x); float im = cFill(od)*uFx.x;
           col = mix(col, mix(uTongue, uMouth*.7, smoothstep(-.03,-.01,m.y)), im); gIn = max(gIn, im); }`,
-      }).replace('float op = clamp(max(uFace.x, 0.), 0., 1.3);', 'float op = clamp(uFace.x, 0., 1.3)*(1.-uFx.x);').replace('float lw_ = mix(MW, ow_, ok*.85);', 'float lw_ = mix(MW, ow_, ok*.85)*(1.-uFx.x*.98);')}
+      })}
     }
     {
       ${sphereDecal('e', eye, C, R)}
@@ -97,12 +97,7 @@ function skin(sk, S) {
   const comp = sk.shells();
   sk.blur(6, (i) => !comp[i]);
   sk.graft((p, i) => (comp[i] && p.y > 0.2 ? 0.8 * (1 - smooth(0, 0.06, S.dist(p, 0))) : 0));
-  sk.ao((a, p, i) => Math.max(a, comp[i] ? 0.7 : p.y > 0.2 ? 0.85 : 0.6));
-}
-
-function extra(G) {
-  // The forelock sweeps up from the crown, rolls over the brow and curls inward.
-  roll(G, CURL, (t, g) => ({ w: t < 0.15 ? [['hips', 1 - t / 0.15], ['tuft0', t / 0.15]] : chainW(['tuft0', 'tuft1'], (t - 0.1) * 1.5), paint: { mask: -1, shade: lerp(0.04, -0.02, g) }, ao: (1 - g * 0.25) * lerp(0.88, 1, smooth(0, 0.2, t)) }));
+  sk.ao((a, p, i) => Math.max(a, comp[i] ? 0.7 : p.y > 0.62 && Math.abs(p.x) < 0.17 ? 0.7 : p.y > 0.2 ? 0.85 : 0.6));
 }
 
 const K = channels(PUFF_CH), { clip, gen } = K;
@@ -153,11 +148,11 @@ function rig(ctx) {
   const notes = makeFx('note', [[0, 0.4, 0.05]], { n: 7, size: 0.07, spread: 0.56, c0: [1.0, 0.25, 0.5], c1: [0.2, 0.55, 1.0] });
   ctx.bones[0].add(notes.mesh);
   return puffRig(ctx, K, {
-    cy: 0.43, r: R, armTip: TIP, hop: 0.13, inflate: 0.13, fx: [notes],
+    cy: 0.43, r: R, armTip: TIP, hop: 0.13, slide: 0.55, reach: 0.6, inflate: 0.13, fx: [notes],
     extra(c, st) {
       const b0 = Math.sin(c.t * 2.4) * 0.03;
-      B.tuft0.rotation.set(st.lagY.x * 0.35 - st.lagZ.x * 0.3 + b0, 0, st.lagX.x * 0.4);
-      B.tuft1.rotation.set(st.lagY.x * 0.3, 0, st.lagX.x * 0.4 + b0);
+      B.tuft0.rotation.set(st.lagY.x * 0.2 - st.lagZ.x * 0.15 + b0, 0, st.lagX.x * 0.2);
+      B.tuft1.rotation.set(st.lagY.x * 0.15, 0, st.lagX.x * 0.2 + b0);
       notes.set(c.t, st.fx);
     },
   });
@@ -165,14 +160,14 @@ function rig(ctx) {
 
 export default mon({
   id: 'jigglypuff', size: 1, height: 0.95, radius: 0.45, center: 0.46,
-  res: 0.0055, tris: 11000, blend: 0.04, skinSoft: 0.025,
+  res: 0.005, tris: 14000, blend: 0.04, skinSoft: 0.025,
   base: { c: 0xffc4d6, c2: 0xf7a9c4, lo: 0.1, hi: 0.8 },
-  colors: { dark: 0x3a2a3c, blush: 0xff7fa6, shade: 0xffc4d6, mask: 0xffc4d6 },
+  colors: { dark: 0x3a2a3c, blush: 0xff7fa6, mask: 0xffc4d6 },
   shiny: { base: { c: 0xffb8c4, c2: 0xf59aae }, blush: 0xff7088 },
   face: { iris: [0x1f8fc4, 0x6fe0e8, 0x123a78], shinyIris: [0x2fae5a, 0xa8f08a, 0x145a3a], white: 0xfffaff },
   line: 0x5a2038, outline: 0x8a3a5c, ao: 0xd8a0c8, glow: 0xffb0d8,
   shade: { shade: 0xffe0f0, rim: 0.45, soft: 0.24, ramp: -0.1 },
-  build, skin, extra, rig,
+  build, skin, rig,
   anim: {
     plan: 'float', fall: 'custom', cadence: 9,
     battle: K.battle({ lean: 0.1, up: 0.35, fw: 0.4, angry: 0.5, ear: 0.1 }),
