@@ -55,7 +55,7 @@ let mat;
 // aR: x ambient occlusion, y turf, z edge light, w scale (0 = boulder, 1 = mountain). Negative w darkens tunnel interiors.
 export function rockMat() {
   return (mat ||= toon({
-    vertexColors: true, key: 'pewter-rock3', ramp: 0.0, soft: 0.3, shade: 0xf4f0ff,
+    vertexColors: true, key: 'pewter-rock', ramp: 0.0, soft: 0.3, shade: 0xf4f0ff,
     uniforms: { uPCliff: { value: sharedCliff() || localCliff() } },
     vhead: 'attribute vec4 aR; varying vec4 vR; varying vec3 vRN;',
     vert: 'vR = aR; vRN = normalize(mat3(modelMatrix) * objectNormal);',

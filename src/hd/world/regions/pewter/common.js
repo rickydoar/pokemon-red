@@ -19,7 +19,7 @@ export function makeRegion(ctx) {
   const culled = [];
   const W = {
     ctx, G, F, area, site, root, R: rng(2024), D: rng(99), // R: layout (deterministic), D: decoration
-    fires: [], glows: [], mist: [], anims: [], smoke: [], skipped: [],
+    fires: [], glows: [], mist: [], anims: [], smoke: [],
     ok(x, z, m = 0.5) {
       if (!G.clear(x, z, m)) return false;
       for (const [a, b] of SPOT_LIST) if (Math.hypot(a - x, b - z) < m + 2.5) return false;
@@ -34,7 +34,7 @@ export function makeRegion(ctx) {
           if (W.ok(px, pz, m) && ctx.free(px, pz, space)) return [px, pz];
         }
       }
-      W.skipped.push([x, z, m]); return null;
+      return null;
     },
     /** Place a solid prop in a world-space chunk. ry may be a function (x,z)=>ry. */
     put(C, x, z, ry, m, fn, o = {}) {

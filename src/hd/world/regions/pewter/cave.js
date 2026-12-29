@@ -20,28 +20,63 @@ export function crystals(K, x, y, z, s = 1, n = 5, tilt = [0, 0]) {
   }
 }
 
-// Painted depth at the back of the tunnel: a receding passage with a faint moonlit glow.
-function depthPanel(w, h) {
-  const g = new THREE.PlaneGeometry(w, h).translate(0, h / 2, 0);
+// Unlit passage beyond the lit tunnel. Its rings shrink in forced perspective and bend away
+// toward a faint moonlit glow; a veil over the floor and walls eases the lit tunnel into it.
+function deepPassage(ring, z0, z1, k0, ky0, x0) {
+  const P = [], A = [], I = [], nu = QUALITY.low ? 20 : 32, nv = QUALITY.low ? 16 : 28;
+  const vert = (x, y, z, t, u, a, f) => { P.push(x, y, z); A.push(t, u, a, f); return P.length / 3 - 1; };
+  const strip = (base, cols, rows) => { for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) { const a = base + j * (cols + 1) + i; I.push(a, a + 1, a + cols + 2, a, a + cols + 2, a + cols + 1); } };
+  // ring + floor: u in 0..1 is the arch, the last column closes across the floor
+  const cols = nu + 4;
+  const section = (i, t) => {
+    const s = Math.pow(0.3, t), bend = Math.sin(t * 2.6) * 0.9 * t + t * 0.4;
+    const cx = x0 + bend, fy = 0.08 + t * t * 0.8, z = lerp(z0, z1, 1 - (1 - t) * (1 - t) * 0.6 - (1 - t) * 0.4);
+    // chambers between constrictions
+    const ch = 1 + 0.13 * Math.sin(t * 13 + 0.6) * smooth(0, 0.15, t);
+    let x, y, u;
+    if (i <= nu) {
+      u = i / nu; [x, y] = ring(u);
+      const n = (noise(u * 5 + 11, t * 4) - 0.5) * 0.36 * smooth(0, 0.15, t) + (noise(u * 13, t * 9 + 4) - 0.5) * 0.08 * smooth(0, 0.15, t);
+      x *= k0 * (ch + n); y = Math.max(0, y * ky0 * (ch + n));
+    } else { u = 1 + (i - nu) / 5; const [xr] = ring(1); x = lerp(xr, -xr, (i - nu) / 5) * k0 * ch; y = 0; }
+    return [cx + x * s, fy + y * s, z, u];
+  };
+  for (let j = nv; j >= 0; j--) for (let i = 0; i <= cols; i++) { const t = j / nv, [x, y, z, u] = section(i % cols, t); vert(x, y, z, t, u, 1, i > nu && i < cols ? 1 : 0); }
+  strip(0, cols, nv);
+  // glowing end cap
+  { const [cx, cy, cz] = section(nu + 2, 1), c = vert(cx, cy + 0.4, cz - 0.05, 1.2, 0.5, 1, 0); for (let i = 0; i < cols; i++) I.push(c, i, i + 1); }
+  // veil: drawn last, fading in over the lit tunnel
+  const base = P.length / 3, vr = 6;
+  for (let j = 0; j <= vr; j++) for (let i = 0; i <= cols; i++) {
+    const f = j / vr, [x, y, , u] = section(i % cols, 0), g = lerp(1.02, 0.96, smooth(0, 0.5, f)) + smooth(0.8, 1, f) * 0.04;
+    vert(x0 + (x - x0) * g, i > nu || y < 0.01 ? 0.08 : y * g, lerp(z0 + 3.0, z0, f), 0, u, smooth(0, 0.85, f), i > nu ? 1 : 0);
+  }
+  strip(base, cols, vr);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('aD', new THREE.Float32BufferAttribute(A, 4)); g.setIndex(I);
   const m = shader({
-    vertexShader: 'varying vec2 vU; varying vec3 vW; void main(){ vU=uv; vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }',
+    transparent: true, side: THREE.DoubleSide,
+    vertexShader: 'attribute vec4 aD; varying vec4 vD; varying vec3 vW; void main(){ vD=aD; vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }',
     fragmentShader: /* glsl */`
-      varying vec2 vU; varying vec3 vW;
+      varying vec4 vD; varying vec3 vW;
       void main(){
-        vec2 p = (vU-vec2(.55,.3))*vec2(1.2,1.);
-        float r = length(p), a = atan(p.y, p.x+1e-5);
-        float lr = log(r+.04);
-        float n = texture2D(uNoise, vec2(a*.5, lr*.4)).r;
-        float rings = smoothstep(.3, .7, .5+.5*sin(lr*11.+n*4.));
-        vec3 c = mix(vec3(.008,.01,.022), vec3(.028,.03,.05), smoothstep(.08,.7,r)*(.5+.6*rings));
-        float gl = exp(-r*16.)*(.85+.15*sin(uTime*1.3));
-        c += vec3(.1,.28,.75)*gl*.8;
-        float sp = smoothstep(.86, .95, texture2D(uNoise, vec2(a*1.5, lr*1.2)).b)*smoothstep(.45,.12,r);
-        c += vec3(.2,.45,1.)*sp*.6*(.6+.4*sin(uTime*2.+a*5.));
-        gl_FragColor = vec4(hdDim(hdFog(c, vW)), 1.);
+        float t = vD.x, u = vD.y;
+        vec3 deep = vec3(.006,.007,.014);
+        float n = texture2D(uNoise, vec2(u*1.3, t*.9)).r, n2 = texture2D(uNoise, vec2(u*3.1, t*2.3)).g;
+        // faces turned toward the far light catch it
+        float back = smoothstep(-.4, 1., cos(t*13.+.6));
+        float lit = smoothstep(.0, .95, t);
+        vec3 glow = vec3(.08,.19,.5)*(.88+.12*sin(uTime*1.3));
+        float fl = vD.w;
+        vec3 c = deep + glow*lit*(.25+.75*lit)*mix(.3+1.1*back, .55, fl)*(.6+.8*n)*(.8+.4*n2);
+        c += glow*smoothstep(.7, 1., t)*.4;
+        float sp = smoothstep(.9, .96, texture2D(uNoise, vec2(u*2.3, t*1.9)).b)*smoothstep(.25,.6,t);
+        c += vec3(.25,.5,1.)*sp*.6*(.6+.4*sin(uTime*2.+u*30.));
+        if (t > 1.05) c = deep + glow*1.3;
+        gl_FragColor = vec4(hdDim(hdFog(c, vW)), vD.z);
       }`,
   });
-  const o = new THREE.Mesh(g, m); o.userData.noReflect = true; o.name = 'pewter-cave-depth'; return o;
+  const o = new THREE.Mesh(g, m); o.userData.noReflect = true; o.name = 'pewter-cave-depth'; o.renderOrder = 1; return o;
 }
 
 export function buildCave(W) {
@@ -57,15 +92,18 @@ export function buildCave(W) {
   const tex = F.uniforms?.uFieldH?.value;
   for (let j = Math.floor((cv.z - 12 - F.z0) / F.step); j <= (cv.z + 12 - F.z0) / F.step; j++) for (let i = Math.floor((cv.x - 12 - F.x0) / F.step); i <= (cv.x + 12 - F.x0) / F.step; i++) {
     const ox = F.x0 + i * F.step - cv.x, oz = F.z0 + j * F.step - cv.z, a = ox * c - oz * s, b = ox * s + oz * c;
+    // keep falling leaves out of the tunnel
+    if (F.C && Math.abs(a) < 6 && b > -DEPTH - 3 && b < 0.5) F.C[(j * F.nx + i) * 4 + 1] = 0;
     if (Math.abs(a) > 5.2 || b < -DEPTH - 1.2 || b > 0.5) continue;
     const k = j * F.nx + i; F.H[k] = Math.min(F.H[k], y0 - 0.1); F.B[k * 4] = 0; F.A[k * 4] = 255; F.A[k * 4 + 2] = 0;
     if (tex) tex.image.data[k] = THREE.DataUtils.toHalfFloat(F.H[k]);
   }
   if (tex) tex.needsUpdate = true;
+  if (F.C && F.uniforms?.uFieldC) F.uniforms.uFieldC.value.needsUpdate = true;
   const gy = (a, b) => F.height(wx(a, b), wz(a, b)) - y0;
   const faceZ = (a, y) => { const aa = Math.abs(a) < 7.5 ? (a < 0 ? -7.5 : 7.5) : a; for (let b = 8; b > -18; b -= 0.5) if (gy(aa, b) > y) return b; return -18; };
 
-  const HW = 3.6, HH = 6.0, LIP = 1.0, BACK = -DEPTH;
+  const HW = 3.6, HH = 6.0, LIP = 1.0, BACK = -DEPTH, MID = -4.6;
   const R = new RockGeo(404, { big: 0.6 }); R.frame(cv.x, y0, cv.z, cv.ry);
 
   // Irregular arch, u in 0..1 from the left foot over the crown to the right foot.
@@ -79,9 +117,9 @@ export function buildCave(W) {
   const nu = QUALITY.low ? 22 : 34, inner = lin(0x9a8c84);
   // tunnel
   R.surface(nu, 14, (u, v) => {
-    const [x, y] = ring(u), k = lerp(1.06, 0.78, v), n = noise(u * 9, v * 6) - 0.5, n2 = noise(u * 20 + 3, v * 10) - 0.5;
-    const dk = 0.06 + 0.94 * Math.pow(1 - v, 1.8);
-    return [x * k * (1 + n * 0.16) + v * 0.4, y * lerp(1.04, 0.8, v) + n * 0.6 + n2 * 0.2, lerp(LIP, BACK - 0.3, v), 0.2 + 0.8 * (1 - v), 0, inner.map((q) => q * dk), -smooth(0.05, 0.8, v)];
+    const [x, y] = ring(u), k = lerp(1.06, 0.86, v), e = 1 - smooth(0.3, 0.7, v), n = (noise(u * 9, v * 5) - 0.5) * e, n2 = (noise(u * 20 + 3, v * 8) - 0.5) * e;
+    const dk = 0.02 + 0.98 * Math.pow(1 - v, 2.2);
+    return [x * k * (1 + n * 0.16) + v * 0.3, y * lerp(1.04, 0.88, v) + n * 0.6 + n2 * 0.2, lerp(LIP, MID - 0.1, v), 0.2 + 0.8 * (1 - v), 0, inner.map((q) => q * dk), -smooth(0.05, 0.8, v)];
   }, ROCK, (p) => [-p[0], 1.5 - p[1], 0.3]);
   // backing shell from the lip into the mountainside
   R.surface(nu, 12, (u, v) => {
@@ -143,7 +181,7 @@ export function buildCave(W) {
   for (let i = 0; i < 10; i++) { const sd = i % 2 ? 1 : -1; ch(sd * R.rnd(4.2, 8), R.rnd(1.8, 3.8) - (sd < 0 ? 1.2 : 0), R.rnd(0.15, 0.35), i % 3 ? ROCK : ROCK2); }
   W.add(R.mesh({ name: 'pewter-cave' }), 320);
 
-  const panel = depthPanel(7, 6); panel.position.set(wx(0.4, BACK - 0.1), y0 - 0.4, wz(0.4, BACK - 0.1)); panel.rotation.y = cv.ry; W.add(panel);
+  const panel = deepPassage(ring, MID, BACK - 0.6, 0.86, 0.88, 0.3); panel.position.set(cv.x, y0, cv.z); panel.rotation.y = cv.ry; W.add(panel);
 
   // collision: everything behind the mouth, plus the jambs
   area.rect(wx(0, -6.2), wz(0, -6.2), 24, 6, cv.ry, 12);
@@ -157,9 +195,9 @@ export function buildCave(W) {
     const { K } = C, fz = LIP - 0.6;
     C.mow(0, 1.5, 4, 3);
     K.mat(0xa89478, 'soil');
-    K.grid(8, 12, (u, v) => { const e = Math.abs(u - 0.5) * 2, z = lerp(LIP + 2, BACK - 0.3, v); return [(u - 0.5) * 10, lerp(-0.15, 0.04, smooth(0, 0.15, v)) - (v < 0.3 ? e * e * 0.12 : 0), z, 0.02 + 0.98 * Math.pow(1 - v, 2.2)]; }, { su: 10, sv: 11 });
+    K.grid(16, 14, (u, v) => { const e = Math.abs(u - 0.5) * 2, front = LIP + 2.2 - e * e * 2.6 + (noise(u * 6, 3.3) - 0.5) * 1.2, z = lerp(front, MID - 0.3, v), hw = lerp(4.2, 5, smooth(0, 0.4, v)); return [(u - 0.5) * 2 * hw, lerp(-0.12, 0.04, smooth(0, 0.14, v)) - smooth(0.6, 1, e) * 0.16 * (1 - smooth(0.2, 0.45, v)), z, 0.01 + 0.99 * Math.pow(1 - v, 3)]; }, { su: 10, sv: 8 });
     // old mine timbers receding into the dark
-    for (const [z, k, sh] of [[fz, 1, 1], [fz - 3.2, 0.93, 0.4], [fz - 6.2, 0.86, 0.15]]) {
+    for (const [z, k, sh] of [[fz, 1, 1], [fz - 3.0, 0.92, 0.3]]) {
       K.push((fz - z) * 0.04, 0, 0);
       K.mat(mul(0x8a5a3a, sh), 'wood');
       for (const sd of [-1, 1]) {
@@ -184,8 +222,8 @@ export function buildCave(W) {
     K.mat(0xb8a070, 'plain', FX.glow); K.extrude(cres, fz + 0.32, fz + 0.38, { b: 0.01, back: false });
     K.pop();
     const blue = [0.04, 0.08, 0.26];
-    crystals(K, -2.5, 0, -3.8, 1.1); crystals(K, 2.7, 0, -5.4, 1.3); crystals(K, -1.9, 0, -6.9, 0.9); crystals(K, 2.6, 0, -1.8, 0.6, 4);
-    W.glow(K, 0, 1.3, -5, 3.2, [0.03, 0.07, 0.22], 12);
+    crystals(K, -2.6, 0, -3.6, 1.1); crystals(K, 2.7, 0, -4.3, 1.3); crystals(K, -1.7, 0.05, -4.9, 0.8); crystals(K, 2.6, 0, -1.6, 0.6, 4);
+    W.glow(K, 0.5, 1.9, -4.6, 1.8, [0.02, 0.05, 0.15], 12);
     crystals(K, 6.3, 1.0, 2.9, 1.6, 6, [0.2, -0.2]); W.glow(K, 6.4, 2.0, 3.3, 2.0, blue, 6);
     crystals(K, -5.9, 0.8, 2.0, 1.1, 5); W.glow(K, -5.9, 1.6, 2.3, 1.5, blue, 4);
     crystals(K, 4.6, 7.6, 0.8, 1.8, 6, [0.6, -0.4]); W.glow(K, 5.0, 8.6, 2.0, 2.4, blue);

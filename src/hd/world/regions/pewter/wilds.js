@@ -62,20 +62,23 @@ export function buildRoute(W) {
     W.put(C, bx, bz, (x, z) => face(x, z, cx, cz), 1.0, (K, c) => { stoneBench(K); c.rect(0, 0, 1.1, 0.35); }, { r: 0 });
     // the lass's leaf pile: a carpet around her and a heap just behind
     const [lx, lz] = SPOTS.r32, { K } = C, hx = lx + 0.5, hz = lz + 2.0, y = F.height(hx, hz);
-    W.tread(lx, lz + 0.8, 2.8, 3.0);
-    const heap = (d) => 0.85 * Math.pow(Math.max(0, 1 - (d / 1.7) ** 2), 0.8);
+    W.tread(lx + 0.2, lz + 1.0, 2.1, 2.3);
+    const heap = (d) => 1.0 * Math.pow(Math.max(0, 1 - (d / 1.7) ** 2), 0.8);
     K.mat(0xa8502a, 'leaf', FX.leaf); K.grid(16, 6, (u, v) => { const a = u * 6.2832, d = (1 - v) * 1.75, wob = 1 + 0.1 * Math.sin(a * 5); return [hx + Math.cos(a) * d * wob, y - 0.08 + heap(d), hz + Math.sin(a) * d * wob * 0.9, 0.6 + v * 0.3]; }, { n: (p, n) => (n[1] < 0 ? [-n[0], -n[1], -n[2]] : n) });
-    for (let i = 0; i < 420 * Q; i++) {
+    for (let i = 0; i < 560 * Q; i++) {
       const a = K.R() * 6.28, d = Math.sqrt(K.R()) * 1.9, px = hx + Math.cos(a) * d, pz = hz + Math.sin(a) * d * 0.9;
-      leafBit(K, px, Math.max(F.height(px, pz) + 0.05, y - 0.04 + heap(d) + K.R() * 0.06), pz, 0.16 + K.R() * 0.08);
+      leafBit(K, px, Math.max(F.height(px, pz) + 0.05, y - 0.02 + heap(d) + K.R() * 0.1), pz, 0.15 + K.R() * 0.09);
     }
-    for (let i = 0; i < 380 * Q; i++) {
-      const a = K.R() * 6.28, d = Math.pow(K.R(), 0.7) * 3.6, px = lx + Math.cos(a) * d, pz = lz + 0.6 + Math.sin(a) * d;
+    for (let i = 0; i < 560 * Q; i++) {
+      const a = K.R() * 6.28, d = Math.pow(K.R(), 0.85) * 3.4, px = lx + 0.2 + Math.cos(a) * d, pz = lz + 0.8 + Math.sin(a) * d;
       leafBit(K, px, F.height(px, pz) + 0.04 + K.R() * 0.03, pz, 0.13 + K.R() * 0.06);
     }
-    // a rake leaning in the heap
-    K.mat(0xb88a58, 'wood'); K.rod([hx - 0.6, y + 0.5, hz + 0.2], [hx - 1.3, y + 1.9, hz + 0.5], 0.03, 0.03, 5, { bottom: true });
-    K.mat(0x6a6e78, 'plain', FX.gloss); K.rod([hx - 0.75, y + 0.62, hz - 0.1], [hx - 0.5, y + 0.62, hz + 0.5], 0.03, 0.03, 4, { bottom: true });
+    // a rake stuck handle-down in the heap
+    K.push(hx + 0.7, y + 0.5, hz + 0.3, 0.5, 0.15, -0.3);
+    K.mat(0xc09060, 'wood'); K.rod([0, -0.3, 0], [0, 1.5, 0], 0.03, 0.03, 6, { bottom: true });
+    K.mat(0x8a5a38, 'wood'); K.box(0, 1.5, 0, 0.6, 0.06, 0.06, { b: 0.01 });
+    K.mat(0x6a6e78, 'plain', FX.gloss); for (let i = -3; i <= 3; i++) K.rod([i * 0.09, 1.5, 0], [i * 0.09, 1.52, 0.16], 0.012, 0.008, 3);
+    K.pop();
     ctx.take(hx, hz, 2.5);
   }, 170);
   if (!PAINTED_GROUND) site.chunk(0, 0, 0, 0, (C) => {

@@ -93,13 +93,13 @@ export function makeFire(fires) {
 }
 
 /** Leaves tumbling around the camera wherever the autumn mask is on. */
-export function makeLeaves(F, count = 110) {
+export function makeLeaves(F, count = 110, keepOut = [0, 0, 0]) {
   const R = rng(31), n = Math.round(count * QUALITY.k), L = [];
   for (let i = 0; i < n; i++) L.push(R(), R(), R(), R(), R(), R(), R(), R());
   return mesh(quads(L, 8), shader({
-    uniforms: { ...F.uniforms }, side: THREE.DoubleSide,
+    uniforms: { ...F.uniforms, uKeep: { value: new THREE.Vector3(...keepOut) } }, side: THREE.DoubleSide,
     vertexShader: FIELD_GLSL + /* glsl */`
-      attribute vec4 aA; attribute vec4 aB; varying vec2 vQ; varying vec3 vC; varying vec3 vW;
+      uniform vec3 uKeep; attribute vec4 aA; attribute vec4 aB; varying vec2 vQ; varying vec3 vC; varying vec3 vW;
       void main(){
         float S = 36.;
         vec3 fw = -vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]);
@@ -112,7 +112,7 @@ export function makeLeaves(F, count = 110) {
         float ph = aB.x*40.;
         vec3 w = vec3(p.x + sin(uTime*1.7+ph)*.5, gy + mix(6.+aB.y*3., .05, t), p.y + cos(uTime*1.3+ph)*.5);
         float vis = smoothstep(.5, .9, aut) * (1.-smoothstep(13., 17., length(p-ctr))) * smoothstep(0., .08, t) * (1.-smoothstep(.93, 1., t));
-        vis *= smoothstep(1., 2.5, distance(w, cameraPosition));
+        vis *= smoothstep(1., 2.5, distance(w, cameraPosition)) * step(uKeep.z, distance(w.xz, uKeep.xy));
         float a = uTime*(2.+aB.z*3.)+ph, b = uTime*(1.5+aB.w*2.)+ph*2.;
         vec3 u = vec3(cos(a), sin(a)*.8, sin(b)*.6), v = normalize(cross(u, vec3(sin(b), .3, cos(a))));
         float sz = (.07 + aB.w*.06) * vis;

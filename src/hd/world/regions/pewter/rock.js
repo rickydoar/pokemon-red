@@ -3,7 +3,7 @@ import { QUALITY } from '../../../shared.js';
 import { rng, lerp, smooth, clamp, noise } from '../../../../core.js';
 import { rockMat, lin } from './rockmat.js';
 
-export { rockMat, lin };
+export { lin };
 
 // Chiseled, stratified rock for outcrops, the cave mouth and Mt. Moon.
 

@@ -72,9 +72,10 @@ export function buildMountain(W) {
   if (MASSIF) for (const [x, z, y, h, rx, rz, o] of [[168, -292, 45, 62, 22, 26, { aretes: 5, lean: [-2, 3], pw: 1.15 }], [170, -152, 40, 58, 20, 24, { aretes: 5, lean: [-2, -3], pw: 1.15 }], [150, -262, 30, 46, 14, 18, { aretes: 5, lean: [2, 0], pw: 1.1, turf: 0.5 }]])
     big.peak(x, y, z, h, rx, rz, { rxE: Math.min(rx, 196 - x), blunt: 0.3, seg: QUALITY.low ? 32 : 52, rows: QUALITY.low ? 10 : 16, ...o });
   // Buttresses rising out of the west face.
-  for (const [z, h, r, up] of [[-244, 52, 7, 24], [-174, 50, 7, 24], [-226, 46, 5.5, 14], [-186, 46, 5.5, 14]]) {
+  const face = MASSIF ? [[-246, 44, 8, 16], [-172, 42, 8, 15]] : [[-244, 52, 7, 24], [-174, 50, 7, 24], [-226, 46, 5.5, 14], [-186, 46, 5.5, 14]];
+  for (const [z, h, r, up] of face) {
     const x = slopeX(z, h); if (x === null) continue;
-    crag(big, x - r * 0.3, z, r, h + up, { beds: 3, taper: 0.6, crown: 0.6, tilt: 0.4, turf: 0.3, sz: 1.3, ry: 0, lean: [r * 0.9, rnd(-0.3, 0.3) * r] });
+    crag(big, x - r * 0.3, z, r, h + up, { beds: 3, taper: 0.6, crown: 0.6, tilt: 0.4, turf: 0.3, sz: 1.3, ry: 0, lean: [r * 0.9, rnd(-0.3, 0.3) * r], ...(MASSIF ? { slope: 0.25, sz: 1.6 } : {}) });
     crag(big, x - r * 0.8, z + r * 1.4, r * 0.75, h + up * 0.45, { beds: 2, taper: 0.7, crown: 0.45, turf: 0.5, lean: [r * 0.6, 0], lod: 1 });
   }
   // Talus along the foot.

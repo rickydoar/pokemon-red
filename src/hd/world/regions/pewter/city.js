@@ -13,7 +13,7 @@ const LEAVES = [0xe0a030, 0xd0702a, 0xc04a2a, 0xe8bc48];
 export function leafBit(K, x, y, z, s) {
   K.mat(K.vary(K.pick(LEAVES), 0.1), 'plain', FX.leaf);
   const a = K.R() * 6.28, c = Math.cos(a) * s, d = Math.sin(a) * s, tilt = K.rnd(-0.3, 0.3) * s;
-  K.quad(K.v(x - c, y, z - d, 0, 1, 0), K.v(x - d * 0.6, y + tilt, z + c * 0.6, 0, 1, 0), K.v(x + c, y + 0.02, z + d, 0, 1, 0), K.v(x + d * 0.6, y - tilt, z - c * 0.6, 0, 1, 0));
+  K.quad(K.v(x - c, y, z - d, 0, 1, 0), K.v(x - d * 0.5 - c * 0.2, y + tilt, z + c * 0.5 - d * 0.2, 0, 1, 0), K.v(x + c * 1.15, y + 0.02, z + d * 1.15, 0, 1, 0), K.v(x + d * 0.5 - c * 0.2, y - tilt, z - c * 0.5 - d * 0.2, 0, 1, 0));
 }
 
 /** Concentric rings of flush flagstones. */
@@ -76,7 +76,11 @@ function pole(C, col) {
 
 /** Lookout tower on the hills behind town. */
 function tower(W, C) {
-  const { K, W: Wc } = C;
+  const { K, W: Wc } = C, lift = 7;
+  // tall plinth so the beacon clears the rooftops
+  K.mat(ST.base, 'masonry'); K.lathe(0, -8, 0, [[5.6, 0, 0.7], [5.0, 8 + lift - 0.6], [4.6, 8 + lift]], 18);
+  K.mat(ST.trim, 'stone'); K.lathe(0, lift - 1, 0, [[4.9, 0], [5.25, 0.1], [5.25, 0.5], [4.8, 0.6]], 18);
+  K.push(0, lift, 0, 0, 0, 0, 1.15); Wc.push(0, lift, 0, 0, 0, 0, 1.15);
   K.mat(ST.base, 'masonry'); K.lathe(0, -8, 0, [[4.8, 0, 0.7], [4.3, 9], [3.6, 10], [3.2, 20]], 18);
   K.mat(ST.trim, 'stone');
   for (const [y, r] of [[2, 3.7], [7, 3.55]]) K.lathe(0, y, 0, [[r - 0.2, 0], [r + 0.15, 0.1], [r + 0.15, 0.4], [r - 0.2, 0.5]], 18);
@@ -89,6 +93,7 @@ function tower(W, C) {
   bowl(W, K, 0, 12.7, 0, 1.7);
   K.mat(PAL.timberDark, 'wood'); K.rod([2.7, 12.7, 0], [2.7, 19.5, 0], 0.12, 0.08, 6);
   Wc.push(2.7, 18.4, 0, -0.64); P.flag(Wc, 3.8, 1.9, ST.red, { amp: 0.6 }); Wc.pop();
+  K.pop(); Wc.pop();
 }
 
 /** Retaining terrace with a balustrade along an arc outside town. */
@@ -114,7 +119,7 @@ export function buildCity(W) {
   const { G, F, ctx, site } = W, pz = G.PLAZAS.pewter, cx = pz.x, cz = pz.z;
   const toC = (x, z) => face(x, z, cx, cz);
   const trees = [];
-  const tree = (kind, x, z, s = 1, reach = 3) => { const p = W.find(x, z, 1.2, reach, 2.4); if (p) { ctx.add(kind, p[0], p[1], s, { solid: 0.5, space: 2.4 }); trees.push(p); } return p; };
+  const tree = (kind, x, z, s = 1, reach = 4.5) => { const p = W.find(x, z, 1.2, reach, 2.4); if (p) { ctx.add(kind, p[0], p[1], s, { solid: 0.5, space: 2.4 }); trees.push(p); } return p; };
   const bench = (C, x, z, ry) => W.put(C, x, z, ry, 1.0, (K, c) => { stoneBench(K); c.rect(0, 0, 1.1, 0.35); }, { r: 0 });
 
   // A monument on its own paved apron, joined to the nearest path.
@@ -138,7 +143,7 @@ export function buildCity(W) {
     W.put(C, -12, -181, 1.5708, 0.9, (K) => guardianStatue(K, 0.75), { reach: 3, r: 0.9, space: 1.2 });
     // braziers at the mouths of the square
     for (const [x, z] of [[-4.6, -177.5], [13, -194.6], [-7.2, -198.5], [4.8, -165.5], [-4.8, -165.5], [4.8, -176.5]]) W.put(C, x, z, 0, 0.55, (K) => brazier(W, K, 1.5, 1.1), { reach: 2, space: 1 });
-    for (const [x, z, col] of [[-4.8, -161, ST.red], [22, -196, ST.ochre], [27.5, -186.5, ST.red]]) W.put(C, x, z, toC, 0.5, (K, c) => pole(c, col), { reach: 2, r: 0.45, space: 1 });
+    for (const [x, z, col] of [[-4.8, -161, ST.red], [22, -196, ST.ochre], [27.5, -186.5, ST.red]]) W.put(C, x, z, toC, 0.5, (K, c) => pole(c, col), { reach: 3, r: 0.45, space: 1 });
     // low walls edging the square and avenues
     wallRun(W, C, arcPts(cx, cz, 11.3, -0.8, -0.4, 3), { lamp: true, h: 0.7 });
     wallRun(W, C, arcPts(cx, cz, 11.3, -2.75, -2.25, 3), { lamp: true, h: 0.7 });
@@ -152,7 +157,7 @@ export function buildCity(W) {
     W.put(C, 25, -182.5, (x, z) => face(x, z, 20, -190), 2.0, (K, c) => masonYard(c), { r: 1.9, space: 2.8, reach: 5 });
     W.put(C, -22, -200, 0.6, 0.8, (K, c) => { obelisk(K, 4.5); rings(K, 0.9, 2.0); c.mow(0, 0, 1.8, 1.8); }, { r: 0.8, tall: 5, space: 2.4 });
     W.put(C, 10.5, -213, 0, 0.8, (K) => obelisk(K, 4), { r: 0.8, space: 1.5 });
-    const planted = (kind, x, z, s) => { const p = W.put(C, x, z, 0, 1.4, (K) => planter(K, 1.4, 0.45, AUTUMN_FLOWERS, false), { r: 1.4, space: 2.6 }); if (p) { ctx.add(kind, p[0], p[1], s, { y: F.height(p[0], p[1]) + 0.45 }); trees.push(p); } };
+    const planted = (kind, x, z, s) => { const p = W.put(C, x, z, 0, 1.4, (K) => planter(K, 1.4, 0.45, AUTUMN_FLOWERS, false), { r: 1.4, space: 2.6, reach: 5 }); if (p) { ctx.add(kind, p[0], p[1], s, { y: F.height(p[0], p[1]) + 0.45 }); trees.push(p); } };
     planted('maple', -9.5, -162.5, 1.1);
     planted('ginkgo', 12, -160, 0.95);
     planted('maple', 27, -200, 1.1);
@@ -175,7 +180,7 @@ export function buildCity(W) {
     W.put(C, 19, -161, 0, 0.5, (K) => cairn(K, 1.1));
   }, 160);
 
-  for (const [k, x, z, s] of [['maple', -27, -201, 1.25], ['autumn', -17, -211, 1.1], ['ginkgo', -29.5, -182, 1], ['autumn', 30, -204, 1.05], ['maple', -19, -177, 1.0], ['ginkgo', 21, -161.5, 0.9], ['maple', 12.5, -216, 1.1], ['ginkgo', -15, -161, 0.85], ['autumn', -22, -208, 1.0]]) tree(k, x, z, s);
+  for (const [k, x, z, s] of [['maple', -27, -201, 1.25], ['autumn', -14, -214, 1.0], ['ginkgo', -29.5, -182, 1], ['autumn', 30, -204, 1.05], ['maple', -19, -177, 1.0], ['ginkgo', 21, -161.5, 0.9], ['maple', 12.5, -216, 1.1], ['ginkgo', -15, -161, 0.85], ['autumn', -22, -208, 1.0]]) tree(k, x, z, s);
 
   // leaf litter under the town trees
   if (!PAINTED_GROUND) site.chunk(0, 0, 0, 0, (C) => {
@@ -183,17 +188,17 @@ export function buildCity(W) {
     for (const [x, z] of trees) for (let i = 0; i < 50 * QUALITY.k; i++) { const a = K.R() * 6.28, d = 1.5 + K.R() * 3, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d; leafBit(K, px, F.height(px, pz) + (G.pathDist(px, pz) < 0 ? 0.05 : 0.16), pz, 0.12); }
   }, 90);
 
+  const tx = -33, tz = -238;
   // ---- terraces stepping up the northern hillside ----
   site.chunk(0, 0, 0, 0, (C) => {
-    for (const [a0, a1, r, h] of [[4.05, 4.6, 36, 2.2], [4.68, 5.2, 36, 2.2], [5.3, 5.75, 37, 2.0], [2.75, 3.3, 36.5, 2.0]]) {
+    for (const [a0, a1, r, h] of [[4.05, 4.6, 36, 2.2], [4.68, 5.2, 36, 2.2], [5.3, 5.75, 37, 2.0]]) {
       const top = terrace(W, C, cx, cz, r, a0, a1, h);
-      for (let i = 1; i < 4; i++) { const a = a0 + ((a1 - a0) * i) / 4, x = cx + Math.cos(a) * (r + 2.4), z = cz + Math.sin(a) * (r + 2.4); ctx.add(i === 2 ? 'maple' : 'autumnbush', x, z, i === 2 ? 1.0 : 1.3, { y: Math.max(top, F.height(x, z)) }); }
+      for (let i = 1; i < 4; i++) { const a = a0 + ((a1 - a0) * i) / 4, x = cx + Math.cos(a) * (r + 2.4), z = cz + Math.sin(a) * (r + 2.4), tall = i === 2 && Math.abs(x - cx - (tx - cx) * ((z - cz) / (tz - cz))) > 8; ctx.add(tall ? 'maple' : 'autumnbush', x, z, tall ? 1.0 : 1.3, { y: Math.max(top, F.height(x, z)) }); }
     }
   }, 260);
 
-  const tx = -30, tz = -244;
   site.chunk(tx, F.height(tx, tz), tz, 0, (C) => tower(W, C), 450);
   ctx.take(tx, tz, 8);
   // keep the sightline from the plaza open
-  for (let t = 0.15; t < 0.5; t += 0.1) ctx.take(tx + (cx - tx) * t, tz + (cz - tz) * t, 4);
+  for (let t = 0.1; t < 0.5; t += 0.08) ctx.take(tx + (cx - tx) * t, tz + (cz - tz) * t, 5);
 }
