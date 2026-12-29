@@ -407,7 +407,9 @@ const PROBES = [['hips', [0, 0.27, -0.27]], ['hips', [0, 0.03, 0.02]], ['hips', 
 
 function attach(ctx) {
   const g = splice(ctx.mesh.geometry, ctx.bones);
-  for (const m of ctx.pivot.children) if (m.isSkinnedMesh) { m.geometry = g; m.boundingBox = g.boundingBox.clone(); }
+  // The bind pose holds the arms wider than the posed body.
+  const box = g.boundingBox.clone(); box.min.x = -0.38; box.max.x = 0.38;
+  for (const m of ctx.pivot.children) if (m.isSkinnedMesh) { m.geometry = g; m.boundingBox = box; }
   const B = ctx.B, fx = makeFx(); B.head.add(fx.mesh);
   if (ctx.shiny) ctx.u.uAO.value.set(0x90a8d8);
   const st = (ctx.duck = {
