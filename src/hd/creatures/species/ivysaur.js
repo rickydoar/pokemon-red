@@ -12,7 +12,7 @@ export default saur({
   },
   shiny: { skin: 0xb0dc6c, skin2: 0x84bc56, spot: 0x5c963a, spot2: 0x5c963a, ink: 0x24361a, leaf: 0x4aa83a, leaf2: 0x2a7034, leaf3: 0x9ccc48, bloom: 0xffb02a, bloom2: 0xd8601a, bloom3: 0xffe070, glow: 0xfff0a0 },
   outline: 0x1a3c50,
-  rig: { drop: 0.11, stride: 0.09, step: 0.06, cadence: 1.8, bob: 0.018, sway: 0.05, jaw: 0.22 },
+  rig: { drop: 0.11, stride: 0.09, step: 0.06, cadence: 1.8, bob: 0.018, sway: 0.05, jaw: 0.14 },
   style: { hop: 0.75, rear: 0.9, slow: 1.05 },
   build(K) {
     K.body({
@@ -31,9 +31,9 @@ export default saur({
       from: [0, 0.045, 0.03], dir: [0.66, 0, 1], w: 0.074, h: 0.064,
       shape: `vec2 a=e-vec2(.014,-.022); float shape=el(a, vec2(W*1.38,H*1.58)); shape=smx(shape, el(e-vec2(-.035,-.01), vec2(W*1.72,H*1.8)), .015); shape=smx(shape, -(e.y+H*.62)-e.x*.1, .01); shape=smx(shape, (e.y-e.x*.5-H*.6)*.9, .02);`,
       irisAt: [-0.01, -0.004], irisR: [0.034, 0.05], pupilAt: [-0.003, 0.0], pupilR: [0.012, 0.021], glintAt: [0.012, 0.012], glintR: [0.0065, 0.0065],
-      closeY: -0.35, lidTop: 1.3, angryDrop: 0.3,
+      closeY: -0.35, lidTop: 1.1, angryAt: 0.25, angrySlope: 0.6,
     });
-    K.mouth({ y: -0.058, cz: 0.04, rx: 0.32, rz: 0.23, ang: 1.08, open: 0.07, rest: 0, smile: 0.01, curl: 0.008, beak: 0.016, beakW: 0.3, teeth: [[0.7, 0.017, 0.04, false, true]], nose: [0.032, 0.04, 0.01, 0.004, 0.5] });
+    K.mouth({ y: -0.058, cz: 0.04, rx: 0.32, rz: 0.23, ang: 1.08, open: 0.07, rest: 0, smile: 0.012, curl: 0.008, beak: 0.012, beakW: 0.35, teeth: [[0.7, 0.017, 0.04, false, true]], nose: [0.032, 0.04, 0.01, 0.004, 0.5] });
 
     K.mark([0.1, 1.05, 1], [[-1, -0.2], [-0.3, -0.8], [1, -0.3], [0.6, 0.7], [-0.5, 0.7]], { r: 0.07, stretch: [1.2, 0.9], rot: -0.2 });
     K.mark([-0.1, 0.62, 1], [[-0.9, -0.6], [0.9, -0.6], [0.1, 1]], { r: 0.03, rot: 0.4 });
@@ -51,15 +51,15 @@ export default saur({
     K.sway('plant', 'chest', base, { amp: 0.5, grow: 0.03, lift: 0.06 });
     const axis = V(0, 1, -0.18).normalize();
     K.sway('bud', 'plant', base, { amp: 0.8, grow: 0.12, lift: 0.1 });
-    K.bulb({
-      base: base.clone().add(V(0, 0.03, 0)), axis, h: 0.5, r: 0.215, n: 5, mat: MAT.bud, twist: 0.45, overlap: 1.6, dome: 0.1, lap: 0.06, thick: 0.08, core: 0.93, phase: 0.3,
-      prof: curve([[0, 0.4], [0.12, 0.8], [0.36, 1], [0.62, 0.92], [0.82, 0.64], [1, 0.08]]),
-      shape: (t) => (t < 0.55 ? 0.8 + 0.36 * t : 0.08 + 0.92 * Math.pow(Math.max(0, 1 - (t - 0.55) / 0.45), 0.75)),
-      jitter: 0.06, coreTop: 0.95, w: K.rigid('bud'), nu: 8, nv: 14,
-    });
+    const bb = base.clone().add(V(0, 0.03, 0)), prof = curve([[0, 0.4], [0.12, 0.8], [0.36, 1], [0.6, 0.93], [0.8, 0.68], [0.93, 0.36], [1, 0.06]]);
+    const bw = K.rigid('bud');
+    K.bulb({ base: bb, axis, h: 0.52, r: 0.2, n: 3, mat: MAT.bud, twist: 0.5, overlap: 1.5, dome: 0.08, lap: 0.06, thick: 0.08, core: 0.94, phase: 0.3, prof,
+      shape: (t) => (t < 0.6 ? 1 : 0.1 + 0.9 * Math.pow(Math.max(0, 1 - (t - 0.6) / 0.4), 0.7)), jitter: 0.05, coreTop: 0.96, w: bw, nu: 10, nv: 14 });
+    K.bulb({ base: bb, axis, h: 0.5, r: 0.222, n: 3, mat: MAT.bud, twist: -0.35, overlap: 1.15, dome: 0.08, lap: 0.05, thick: 0.1, core: 0.5, phase: 1.3, prof, coreTop: 0.3,
+      shape: (t) => (t < 0.45 ? 0.75 + 0.55 * t : 0.06 + 0.94 * Math.pow(Math.max(0, 1 - (t - 0.45) / 0.55), 0.75)), jitter: 0.1, w: bw, nu: 10, nv: 14 });
     const L = [
-      [1.2, 0.64, [[0, 0], [0.3, 0.3], [0.65, 0.52], [1, 0.6]], [0, 0.8, 0.8]],
-      [2.2, 0.62, [[0, 0], [0.3, 0.12], [0.65, 0.1], [1, -0.08]], [0, 1, 0.6]],
+      [1.3, 0.64, [[0, 0], [0.3, 0.3], [0.65, 0.5], [1, 0.56]], [0, 0.9, 0.75]],
+      [2.25, 0.62, [[0, 0], [0.3, 0.12], [0.65, 0.1], [1, -0.06]], [0, 1, 0.55]],
     ];
     let i = 0;
     for (const [az, len, path, up] of L) for (const sg of [1, -1]) {
@@ -67,7 +67,6 @@ export default saur({
       i++;
     }
     K.occluders = [[0, 0.5, -0.17, 0.25, 0.6]];
-    K.vine(1, 'chest', [0.14, 0.44, -0.06], 0.9, 0.02);
-    K.vine(-1, 'chest', [-0.14, 0.44, -0.06], 0.9, 0.02);
+    for (const sg of [1, -1]) K.vine(sg, 'chest', [0.16 * sg, 0.42, -0.04], 0.9, 0.022, { wide: 0.45 });
   },
 });

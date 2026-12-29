@@ -370,8 +370,8 @@ class Kit {
     const pts = path.map(([r, y]) => P(r, y));
     const axis = V(dir.z, 0, -dir.x); // rotating about this by -a lifts the tip
     const mid = pts[Math.floor(pts.length / 2)];
-    this.sway(o.name, o.parent, pts[0], { axis, az: o.az, amp: o.amp ?? 1, lift: o.lift ?? 0.25, spread: (o.spread ?? 0.15) * Math.sign(dir.x || 1), stiff: o.stiff || 70, phase: o.phase });
-    this.sway(o.name + 'b', o.name, mid, { axis, az: o.az, amp: (o.amp ?? 1) * 1.2, lift: (o.lift ?? 0.25) * 0.8, stiff: (o.stiff || 70) * 0.8, phase: (o.phase ?? 0) + 1 });
+    this.sway(o.name, o.parent, pts[0], { axis, az: o.az, amp: o.amp ?? 1, lift: o.lift ?? 0.2, droopK: o.droopK, spread: (o.spread ?? 0.12) * Math.sign(dir.x || 1), stiff: o.stiff || 70, phase: o.phase });
+    this.sway(o.name + 'b', o.name, mid, { axis, az: o.az, amp: (o.amp ?? 1) * 1.2, lift: (o.lift ?? 0.2) * 0.8, droopK: o.droopK, stiff: (o.stiff || 70) * 0.8, phase: (o.phase ?? 0) + 1 });
     const up = o.up || V(0, 1, 0).addScaledVector(dir, -0.5);
     return this.frond({ ...o, pts, up, w: this.chainW([o.name, o.name + 'b'], [0.25, 0.7]) });
   }
@@ -381,7 +381,7 @@ class Kit {
     const at = V(o.at), dir = V(Math.sin(o.az), 0, Math.cos(o.az)), L = o.len;
     const pts = o.path.map(([r, y]) => at.clone().addScaledVector(dir, r * L).add(V(0, y * L, 0)));
     const axis = V(dir.z, 0, -dir.x);
-    this.sway(o.name, o.parent, pts[0], { axis, az: o.az, amp: o.amp ?? 0.6, lift: o.lift ?? 0.3, stiff: 90, phase: o.phase, grow: 0.04 });
+    this.sway(o.name, o.parent, pts[0], { axis, az: o.az, amp: o.amp ?? 0.4, lift: o.lift ?? 0.16, droopK: 0.8, stiff: 90, damp: 9, phase: o.phase, grow: 0.03 });
     const sp = spineOf(pts, [0, 1, 0]), W = o.width, seed = this.rand();
     const prof = o.prof || ((t) => 0.18 + 0.82 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.08 + t * 0.92) ), 0.6) * (t > 0.75 ? 1 : 1));
     this.G.blade(sp, (t) => W * prof(t), (t) => (o.thick || 0.012) * (0.4 + 0.6 * Math.sin(Math.PI * Math.min(0.97, t + 0.03))), {
@@ -396,18 +396,15 @@ class Kit {
     this.G.grid(o.nu || 16, o.nv || 8, (u, v) => { const [r, y] = prof(v, u); const a = u * TAU; return V(c.x + Math.sin(a) * r, c.y + y, c.z + Math.cos(a) * r); }, { wrap: true, ...o, uv: o.uv || ((u, v) => [u, v, 1, 0, o.ex || 0]) });
   }
 
-  /** Retractable vine. Built straight up from `at`, posed procedurally. */
-  vine(sg, parent, at, len, r, n = 9) {
-    const names = [], a = V(at);
+  /** Retractable vine. Built straight up from `at`; the rig lays it along a curve. */
+  vine(sg, parent, at, len, r, o = {}) {
+    const n = 10, names = [], a = V(at);
     for (let i = 0; i < n; i++) { const nm = `vine${sg > 0 ? 'L' : 'R'}${i}`; this.bone(nm, i ? names[i - 1] : parent, a.clone().add(V(0, (i / n) * len, 0))); names.push(nm); }
     const w = this.chainW(names, names.map((_, i) => (i + 0.5) / n));
     const sp = (t) => ({ c: a.clone().add(V(0, t * len, 0)), s: V(1, 0, 0), n: V(0, 0, -1) });
-    const R = (t) => r * (1 - 0.75 * t) * (t > 0.94 ? Math.sqrt(Math.max(0.02, (1 - t) / 0.06)) : 1);
+    const R = (t) => r * (1 - 0.7 * t) * (t > 0.93 ? Math.sqrt(Math.max(0.02, (1 - t) / 0.07)) : 1);
     this.G.blade(sp, R, R, { mat: MAT.vine, nu: 6, nv: n * 3, wAt: w });
-    // a small leaf at the tip
-    const tip = a.clone().add(V(0, len * 0.97, 0)), ls = spineOf([tip, tip.clone().add(V(0, len * 0.07, 0.01)), tip.clone().add(V(0, len * 0.13, 0))], [0, 0, 1]);
-    this.G.blade(ls, (t) => r * 1.7 * Math.sin(Math.PI * Math.pow(t, 0.8)) + 0.001, () => r * 0.25, { mat: MAT.vine, nu: 6, nv: 5, wAt: this.rigid(names[n - 1]), extra: () => 1 });
-    this.vines.push({ sg, names, len, seg: len / n, at: a });
+    this.vines.push({ sg, names, len, seg: len / n, at: a, ...o });
   }
 }
 
@@ -417,7 +414,7 @@ const C = (k) => `uC[${PAL_KEYS.indexOf(k)}]`;
 
 const HEAD = /* glsl */`
 uniform vec3 uC[${PAL_KEYS.length}];
-uniform vec4 uX; // plant glow, wink, mouth mood, dizzy
+uniform vec4 uX; // plant glow, wink, mouth shut, unused
 ${PAL_KEYS.map((k, i) => `#define C_${k} uC[${i}]`).join('\n')}
 float gPx = .002;
 float fl(float d){ return 1.-smoothstep(-gPx, gPx, d); }
@@ -431,7 +428,7 @@ float taper(vec2 p, vec2 a, vec2 b, float w, float bend){
 float arcS(vec2 e, float w, float h, float th){
   float s=h<0.?-1.:1.; float H=abs(h); vec2 p=vec2(abs(e.x),e.y*s);
   float R=(w*w+H*H)/(2.*H); vec2 c=vec2(0.,H-R); vec2 v=p-c;
-  float d=(v.x*H > v.y*w) ? length(p-vec2(w,0.)) : abs(length(v)-R);
+  float d=(v.x*R > v.y*w) ? length(p-vec2(w,0.)) : abs(length(v)-R);
   return d-th*(1.-.4*clamp(p.x/w,0.,1.));
 }
 float polyE(vec2 p, vec2 a, vec2 b, inout float d, inout float s){
@@ -480,14 +477,14 @@ function eyeCode(E) {
     float px0=gPx; gPx=px0/${f(k * S)};
     const float W=${f(W)}, H=${f(H)};
     vec2 bq=(e0-vec2(.012,-H-.022))/vec2(.04,.02); col=mix(col, vec3(1.,.32,.36), exp(-dot(bq,bq))*uFace.y*.45);
-    float happy=uEye.z, hurt=uEye.w, dizzy=uX.w, special=max(max(happy,hurt),dizzy);
+    float happy=uEye.z, hurt=uEye.w, special=max(happy,hurt);
     float blink=max(uEye.x, max(smoothstep(0.,.6,special), side>0.?uX.y:0.));
     float angry=uEye.y, wide=uEye2.z;
     vec2 e=cRot(${g('tilt', 0)})*e0/(1.+.08*wide);
     ${E.shape}
     float ux=clamp(e.x/W,-1.2,1.2), bow=max(1.-ux*ux,0.);
     float closeY=${g('closeY', -0.45)}*H;
-    float lidTop=mix(H*${g('lidTop', 1.25)}, closeY, blink) - angry*H*${g('angryDrop', 0.42)}*(1.-blink) + wide*H*.2;
+    float lidTop=mix(mix(H*${g('lidTop', 1.25)}, H*${g('angryAt', 0.3)}, angry), closeY, blink) + wide*H*.2;
     float lid=e.y-(lidTop + (angry*${g('angrySlope', 0.55)}+${g('lidSlope', 0)})*e.x*(1.-blink) - bow*H*mix(-.12,.14,blink));
     float low=-(e.y-mix(-H*1.3, closeY, blink*blink) - angry*H*.12*(1.-blink) + bow*H*.14*blink);
     float ap=max(shape, max(lid, low));
@@ -520,9 +517,6 @@ function eyeCode(E) {
     float R=W*.85;
     if(happy>.01) sp=max(sp, fl(arcS(e0-vec2(0.,-.016),R,.03,.0078))*smoothstep(.4,.8,happy));
     if(hurt>.01){ vec2 c=vec2(-R*.8,0.); sp=max(sp, fl(min(cSeg(e0,c,vec2(R*.85,R*.75)),cSeg(e0,c,vec2(R*.85,-R*.7)))-.0068)*smoothstep(.4,.8,hurt)); }
-    if(dizzy>.01){ vec2 s=vec2(e0.x*side,e0.y); float r=length(s), a=atan(s.y,s.x)+uFace.w*6.; float kk=r/.02-a/6.2832;
-      float on=smoothstep(.4,.8,dizzy), disc=fl(r-.05)*on; col=mix(col,vec3(.97),disc); gEye=max(gEye,disc);
-      sp=max(sp, fl(min(max(abs(fract(kk)-.5)*.02-.0042,r-.045),abs(r-.05)-.0035))*on); }
     col=mix(col,C_ink,sp); gEye=max(gEye,sp*.6);
     gPx=px0;
   }
@@ -547,10 +541,10 @@ function mouthCode(M) {
   if(t<1.25 && abs(y-${f(M.y)})<${f(M.open * 1.6 + 0.08)}){
     float angry=uEye.y, tc=min(t,1.), t2=tc*tc;
     float op=clamp(max(uFace.x, ${g('rest', 0)}*(1.-.75*uX.z)),0.,1.3);
-    float sm=${g('smile', 0.02)}*(1.-angry*${g('frown', 0.9)}+uEye.z*.4);
+    float sm=${g('smile', 0.02)}*(1.-angry*${g('frown', 0.7)}+uEye.z*.3);
     float line=${f(M.y)}+sm*t2+${g('curl', 0)}*t2*t2*t2*(1.-angry*.6)-${g('beak', 0)}*(1.-smoothstep(0.,${g('beakW', 0.25)},tc));
-    float narrow=mix(1.,${g('narrow', 0.86)},clamp(op,0.,1.)*(1.-${g('rest', 0)}));
-    float u=t/narrow, prof=pow(max(1.-u*u,0.),${g('prof', 0.6)});
+    float narrow=mix(1.,${g('narrow', 0.9)},clamp(op,0.,1.)*(1.-${g('rest', 0)}));
+    float u=t/narrow, prof=pow(max(1.-u*u,0.),${g('prof', 0.55)});
     float H=${f(M.open)}*op;
     float top=line+H*${g('rise', 0.15)}*prof, bot=line-H*prof;
     float inD=max(max(y-top,bot-y),(u-1.)*R);
@@ -565,13 +559,13 @@ function mouthCode(M) {
     vec3 tcol=mix(C_tongue, C_tongue*vec3(.82,.62,.68), smoothstep(-.03,0.,tg));
     tcol*=1.-.12*fl(max(mx-.0025, abs(y-(${f(M.y)}-H*.6))-H*.2));
     mc=mix(mc,tcol,fl(tg));
+    mc=mix(mc,C_mouth*.4,smoothstep(.7,1.,u)*.6);
     mc*=mix(.72,1.,smoothstep(0.,.018,top-y));
     ${teeth}
     col*=1.-.14*ok*(1.-smoothstep(0.,.02,inD))*step(y,line);
     float fill=fl(inD)*ok;
     col=mix(col,mc,fill); gIn=fill;
     float ln=max(fl(edge-lw)*(u<1.?1.-ok:1.), fl(abs(inD)-lw*.9)*ok);
-    ${M.corner ? `ln=max(ln, fl(taper(vec2(mx,y), vec2(R-.012,line+.012), vec2(R+.004,line-.012), lw*.9, .006)));` : ''}
     col=mix(col,C_ink*1.3+C_skin2*.04,ln*.95);
     if(ext<1.){ col=mix(col,C_ink,fl(ext-lw*.7)*(1.-fill)); col=mix(col,vec3(.96,.95,.9),fl(ext)); gIn=max(gIn,fl(ext)*.7); }
     ${M.nose ? `{ vec2 np=vec2(mx-${f(M.nose[0])}, y-${f(M.y + M.nose[1])}-op*.006); np=cRot(${f(M.nose[4] ?? 0.5)})*np; col=mix(col,C_ink,fl(el(np,${v2(M.nose[2], M.nose[3])}))*.9); }` : ''}
@@ -593,8 +587,8 @@ function plantCode(K) {
     col=mix(col,C_leaf3,smoothstep(.7,.98,x)*.45);
     col*=1.+.07*(1.-ax*ax)*smoothstep(.2,.6,t);
     col*=1.-.035*smoothstep(.5,1.,sin(x*11.+seed*9.+t*2.))*smoothstep(.2,.5,t);
-    if(ex>.5) col=C_leaf2*.85;
-    gSpec=0.; glowK=.25+smoothstep(.2,1.,t)*.5+smoothstep(.6,1.,x)*.5;
+    if(ex>.5) col=mix(C_leaf2*.9,C_leaf*.85,t);
+    gSpec=0.; glowK=.1+smoothstep(.3,1.,t)*.45+smoothstep(.75,1.,x)*.6;
   }
   else if(mat<3.5){ // frond
     col=mix(C_leaf2,C_leaf,smoothstep(0.,.45,t)); col=mix(col,C_leaf3,clamp(smoothstep(.4,1.,t)*.6+ex2*.35,0.,1.));
@@ -606,7 +600,7 @@ function plantCode(K) {
     col=mix(col,C_leaf2*.55,rib*.8);
     col=mix(col,C_leaf3*1.1,fl(abs(ax-mix(.11,.04,t))-.02)*.35*(1.-rib));
     if(fa<.5) col=mix(col,C_leaf2*1.15,.45)*vec3(.95,1.,.9);
-    gSpec=fa>.5?.06:0.; glowK=rib*.8+ex2*.3;
+    gSpec=fa>.5?.06:0.; glowK=rib*.9+ex2*.35;
   }
   else if(mat<4.5){ // petal
     col=mix(C_bloom2,C_bloom,smoothstep(.05,.5,t)); col=mix(col,C_bloom3,smoothstep(.5,1.,t)*.6+smoothstep(.6,1.,ax)*.25);
@@ -614,7 +608,7 @@ function plantCode(K) {
     col=mix(col,C_bloom2*.8,fl(ax-.03*(1.-t))*.5);
     ${P.petalSpots || ''}
     if(fa<.5) col=mix(col,C_bloom2,.35);
-    gSpec=.05; glowK=(1.-t)*.9;
+    gSpec=.05; glowK=(1.-smoothstep(0.,.7,t))*.8;
   }
   else if(mat<5.5){ // trunk
     col=C_trunk*mix(.8,1.08,smoothstep(0.,.8,t));
@@ -627,7 +621,7 @@ function plantCode(K) {
   else if(mat<6.5){ // crown
     col=mix(C_crown*vec3(.95,.7,.45),C_crown,smoothstep(0.,.7,t));
     if(ex>.5) col=mix(C_spot2, C_crown, smoothstep(.3,1.,t)*.6);
-    gSpec=.1; glowK=1.2;
+    gSpec=.1; glowK=1.;
   }
   else if(mat<7.5){ col=mix(C_leaf2,C_leaf*1.05,t); if(ex>.5) col=mix(C_leaf,C_leaf3,t); gSpec=.1; glowK=.3; }
   else { // bud petal
@@ -636,10 +630,10 @@ function plantCode(K) {
     col*=1.-.06*smoothstep(.4,1.,sin(x*13.+seed*8.))*(1.-smoothstep(.4,1.,t));
     col=mix(col,C_bloom2*.7,smoothstep(.78,1.,-x)*.7);
     col=mix(col,C_bloom3*1.1,smoothstep(.8,.97,x)*.6);
-    if(ex>.5) col=C_bloom2*.8;
-    gSpec=.08; glowK=smoothstep(.2,1.,t)*.7+smoothstep(.7,1.,ax)*.5;
+    if(ex>.5) col=mix(C_bloom2*.9,C_bloom*.9,t);
+    gSpec=.08; glowK=.1+smoothstep(.3,1.,t)*.45+smoothstep(.75,1.,x)*.5;
   }
-  if(mat>1.5){ float gk=uX.x*glowK*(.75+.25*sin(uFace.w*9.-t*8.)); col=mix(col,C_glow,clamp(gk*.6,0.,.75)); gGlow=gk*.8; }
+  if(mat>1.5 && uX.x>.01){ float gk=uX.x*glowK*(.7+.3*sin(uFace.w*8.-t*7.)); col=mix(col,C_glow,clamp(gk*.5,0.,.6)); gGlow=gk*.6; }
 `;
 }
 
@@ -675,7 +669,7 @@ function merge(geo, K, bones) {
       for (let k = 0; k < 4; k++) if (si[i * 4 + k] === hi && sw[i * 4 + k] > 0) {
         const t = mouthT(M, x, z), line = mouthLine(M, Math.min(t, 1));
         const band = M.open * (M.band ?? 0.8);
-        const jw = smooth(line + 0.004, line - band, y) * (1 - smooth(0.75, 1.35, t)) ;
+        const jw = smooth(line + 0.004, line - band, y) * (1 - smooth(0.7, 1.4, t));
         let slot = -1; for (let m = 0; m < 4; m++) if (sw[i * 4 + m] === 0) { slot = m; break; }
         if (slot >= 0 && jw > 0.01) { const tot = sw[i * 4 + k], c = Math.round(tot * jw); sw[i * 4 + k] = tot - c; si[i * 4 + slot] = ci; sw[i * 4 + slot] = c; }
         break;
@@ -712,7 +706,7 @@ function merge(geo, K, bones) {
 
 // ---------------------------------------------------------------- animation
 // Semantic channels mapped onto kit channels the runtime leaves alone.
-const MAP = { rear: 'aux2', lift: 'flap', spread: 'fold', rustle: 'fwL', bloom: 'aux', vine: 'tCurl', lash: 'puff', wink: 'fwR', shut: 'bend', dizzy: 'x', chin: 'jaw' };
+const MAP = { rear: 'aux2', lift: 'flap', spread: 'fold', rustle: 'fwL', bloom: 'aux', vine: 'tCurl', lash: 'puff', wink: 'fwR', shut: 'bend', chin: 'jaw' };
 const pose = (o) => {
   const r = {};
   for (const k in o) {
@@ -729,7 +723,7 @@ export function saurClips(s = {}) {
   const hop = s.hop ?? 1, rear = s.rear ?? 1, heavy = s.heavy ?? 0, slow = s.slow ?? 1, crouchY = s.crouch ?? 0.05;
   const c = (d, keys, x) => K_(d * slow, keys, x);
   const crouch = { hy: -crouchY, sq: 0.08, hp: 0.12, lift: -0.5, ear: -0.5, spread: -0.4 };
-  const roar = { rear: 0.32 * rear, hp: -0.28, sq: -0.05, mouth: 1.1, angry: 0.8, lift: 0.8, spread: 0.8, bloom: 1, rustle: 1, ear: 0.6, fy: 0.05 * rear, fz: 0.03 };
+  const roar = { rear: 0.24 * rear, hp: -0.25, sq: -0.05, mouth: 1.1, angry: 0.8, lift: 0.8, spread: 0.8, bloom: 1, rustle: 1, ear: 0.6, fy: 0.03 * rear, fz: 0.04 };
   const wind = { hz: -0.07, hy: -crouchY, rear: 0.08, hp: 0.18, sq: 0.08, angry: 1, mouth: 0.2, lift: -0.4, spread: -0.5, ear: -0.6, twist: -0.12 };
   const strike = { hz: 0.13, z: 0.06, hy: -0.01, rear: -0.06, hp: 0.05, sq: -0.07, angry: 1, mouth: 1, fzL: 0.1, fyL: 0.05, fzR: 0.06, bz: -0.04, lift: 0.6, spread: 0.7, ear: -0.3, twist: 0.12, rustle: 0.6 };
   const follow = { ...strike, hz: 0.1, z: 0.05, fyL: 0, hp: -0.05, mouth: 0.6, sq: 0.03, lift: 0.2 };
@@ -749,8 +743,8 @@ export function saurClips(s = {}) {
     shoot: c(1.0, [[0, {}], [0.28, inhale, 'out'], [0.4, exhale, 'snap'], [0.78, { ...exhale, hz: 0.05, shake: 0.3, bloom: -0.3 }], [1, {}]]),
     charge: c(1.1, [[0, {}], [0.25, chg, 'out'], [0.8, { ...chg, hy: -crouchY * 1.2, glow: 1, shake: 0.9, bloom: 1.3, lift: 1, spread: 1, rustle: 1, mouth: 0.4, shut: 0, hp: -0.05 }], [1, {}]]),
     hit: c(0.6, [[0, { ...hit, sq: 0.13 }], [0.2, hit, 'out'], [0.55, { hz: -0.02, hy: -0.02, hp: 0.1, angry: 0.7, blink: 0.35, lift: -0.3 }], [1, {}]], { scaled: true }),
-    faint: c(1.1, [[0, hit], [0.22, { ...hit, hurt: 0.5, dizzy: 1, rear: 0.1, side: 0.12 }, 'out'], [0.45, { down: 0.3, dizzy: 1, side: -0.14, hr: -0.2, hp: 0.15, mouth: 0.4, lift: -0.5, ear: -0.6, fx: 0.03 }],
-      [0.72, { ...ko, blink: 0.3, dizzy: 1 }, 'in'], [0.82, { ...ko, blink: 0.3, dizzy: 1, down: 0.9, sq: 0.07 }, 'out'], [1, { ...ko, blink: 0.3, dizzy: 1 }]], { hold: true }),
+    faint: c(1.1, [[0, hit], [0.22, { ...hit, hurt: 0.6, blink: 0.5, rear: 0.1, side: 0.12 }, 'out'], [0.45, { down: 0.3, blink: 0.7, side: -0.14, hr: -0.2, hp: 0.15, mouth: 0.4, lift: -0.5, ear: -0.6, fx: 0.03 }],
+      [0.72, ko, 'in'], [0.82, { ...ko, down: 0.9, sq: 0.07 }, 'out'], [1, ko]], { hold: true }),
     guard: c(0.9, [[0, {}], [0.2, { ...guard, glow: 0.3 }, 'back'], [0.75, guard], [1, {}]]),
     happy: heavy ? c(1.4, [[0, {}], [0.15, { ...land, side: 0.1 }], [0.32, { ...cheer, y: 0.05, feet: 0, by: 0, fyL: 0.09, fyR: 0, side: -0.12, hr: -0.15 }, 'out'], [0.48, { ...land, sq: 0.12, shake: 0.6 }, 'in'],
       [0.64, { ...cheer, y: 0.05, fyL: 0, fyR: 0.09, by: 0, side: 0.12, hr: 0.15 }, 'out'], [0.8, { ...land, sq: 0.12, shake: 0.6 }, 'in'], [1, {}]])
@@ -790,7 +784,7 @@ export function saurClips(s = {}) {
 class Spring { constructor(k = 90, c = 9) { this.x = 0; this.v = 0; this.k = k; this.c = c; } step(t, dt) { const n = Math.ceil(dt / 0.016), h = dt / Math.max(n, 1); for (let i = 0; i < n; i++) { this.v += ((t - this.x) * this.k - this.v * this.c) * h; this.x += this.v * h; } return this.x; } }
 const _m = new THREE.Matrix4(), _mi = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion();
 const _h = new THREE.Vector3(), _d = new THREE.Vector3(), _k = new THREE.Vector3(), _a = new THREE.Vector3(), _p = new THREE.Vector3(), _t = new THREE.Vector3(), _s = new THREE.Vector3(), _x = new THREE.Vector3(), _y = new THREE.Vector3(), _z = new THREE.Vector3();
-const _e = new THREE.Euler(0, 0, 0, 'YXZ');
+const _vp = [V(), V(), V(), V()], _vc = new THREE.CubicBezierCurve3(), _w = new THREE.Vector3();
 function frameQ(out, dir, pole) { _y.copy(dir).normalize(); _x.crossVectors(_y, pole); if (_x.lengthSq() < 1e-8) _x.set(1, 0, 0); _x.normalize(); _z.crossVectors(_x, _y); return out.setFromRotationMatrix(_mi.makeBasis(_x, _y, _z)); }
 function relM(b, out) { // matrix of b in root space
   out.identity(); const st = []; for (let n = b; n && n.parent && n.parent.isBone; n = n.parent) st.push(n);
@@ -817,7 +811,7 @@ function makeRig(K, ctx, spec) {
 
   return (dt) => {
     const t = ctx.t, mv = ctx.mv;
-    const wink = clamp(o.fwR, 0, 1), shut = clamp(o.bend, 0, 1), dizzy = clamp(o.x, 0, 1);
+    const wink = clamp(o.fwR, 0, 1), shut = clamp(o.bend, 0, 1);
     const dn = clamp(o.down, 0, 1.1);
     for (const b of ctx.bones) { b.position.copy(b.userData.rest); b.rotation.set(0, 0, 0); b.scale.set(1, 1, 1); }
 
@@ -828,7 +822,7 @@ function makeRig(K, ctx, spec) {
 
     // whole body: keep rotations from dipping through the floor
     const pv = ctx.pivot;
-    pv.position.x -= o.x; pv.rotation.x = 0;
+    pv.rotation.x = 0;
     pv.position.y = Math.max(pv.position.y, 0);
     if (pv.rotation.x || pv.rotation.z) pv.position.y += Math.abs(pv.rotation.x) * 0.45 + Math.abs(pv.rotation.z) * 0.3;
 
@@ -847,7 +841,7 @@ function makeRig(K, ctx, spec) {
     }
 
     // motion estimate for secondary springs
-    cur.set(o.hx + yaw * 0.3 + roll * 0.3, pv.position.y + hy + rear * 0.3 - o.sq * 0.3, o.z + o.hz);
+    cur.set(o.x + o.hx + yaw * 0.3 + roll * 0.3, pv.position.y + hy + rear * 0.3 - o.sq * 0.3, o.z + o.hz);
     if (first) { prev.copy(cur); first = false; }
     if (dt > 0) { vel.subVectors(cur, prev).divideScalar(dt).clampLength(0, 3); prev.copy(cur); }
 
@@ -857,7 +851,7 @@ function makeRig(K, ctx, spec) {
     const hyaw = headY.step(clamp(o.hyaw * hk, -0.6, 0.6), dt);
     head.rotation.set(clamp(o.hp * hk, -0.45, 0.35) + rear * 0.55 + headS.x * 0.6 + Math.sin(gp * 2 + 2) * 0.035 * mv, hyaw - yaw * 0.3, clamp(o.hr * hk, -0.35, 0.35) - roll * 0.5);
     if (chest) head.scale.set(1 / chest.scale.x, 1 / chest.scale.y, 1);
-    if (chin) { const op = clamp(Math.max(o.mouth, (K.M.rest || 0) * (1 - 0.75 * shut)), 0, 1.3) - (K.M.rest || 0); chin.rotation.x = (op + o.jaw) * R.jaw; }
+    if (chin) { const op = clamp(Math.max(o.mouth, (K.M.rest || 0) * (1 - 0.75 * shut)), 0, 1.3) - (K.M.rest || 0); chin.rotation.x = (Math.max(op, -0.3) + o.jaw) * R.jaw; }
 
     for (const e of ears) {
       e.s.v += (vel.y + vel.z * 0.5) * dt * 10; const s = clamp(e.s.step(0, dt), -0.4, 0.4);
@@ -878,7 +872,7 @@ function makeRig(K, ctx, spec) {
       const rus = Math.sin(t * 26 + ph * 2.1) * 0.06 * o.fwL * a;
       if (s.fn) { s.fn(s.b, { L, Sp, Bl, sx: s.sx.x, sz: s.sz.x, idle, rus, breath, st, dn }); continue; }
       if (s.axis) { // radial leaf: lift about its tangent axis
-        const ang = (L * (s.lift ?? 0.25) + idle + rus + (s.sx.x * Math.cos(s.az) + s.sz.x * Math.sin(s.az)) * 0.6 + vel.y * 0);
+        const lim = s.lift ?? 0.25, ang = clamp((L < 0 ? L * (s.droopK ?? 0.6) : L) * lim + idle + rus + (s.sx.x * Math.cos(s.az) + s.sz.x * Math.sin(s.az)) * 0.4, -lim * (s.droopK ?? 0.6) * 1.3, lim * 1.4);
         s.b.quaternion.setFromAxisAngle(s.axis, -ang);
         _q.setFromAxisAngle(_y.set(0, 1, 0), Sp * (s.spread ?? 0) + Math.sin(t * 1.3 + ph) * 0.02 * a);
         s.b.quaternion.premultiply(_q);
@@ -890,22 +884,28 @@ function makeRig(K, ctx, spec) {
       }
     }
 
-    // vines
+    // vines follow a curve in the parent's space, kept clear of the head
     for (const v of vines) {
-      const ext = clamp(o.tCurl, 0, 1.2); v.ext = ext;
-      const lash = v.lash.step(o.puff * (v.sg > 0 ? 1 : 0.85), dt);
-      const root = v.b[0];
-      if (ext < 0.02) { root.scale.setScalar(1e-4); continue; }
-      const n = v.b.length, grow = smooth(0, 0.5, ext), lenK = Math.max(0.05, ext);
-      root.scale.setScalar(Math.max(1e-3, lenK));
-      // aim outward and up, then curl forward with the lash
-      const out = R.vineOut ?? 0.9;
-      _e.set(lerp(-0.2, 0.5, lash * 0.5 + 0.5) * 0.8 + (R.vineFwd ?? 0.2), v.sg * 0.3, -v.sg * out * grow);
-      root.quaternion.setFromEuler(_e);
-      for (let i = 1; i < n; i++) {
-        const k = i / n, wave = Math.sin(t * 7 - i * 0.8 + v.sg) * 0.12;
-        const curl = lerp(-0.12, 0.2, clamp(lash * 0.5 + 0.5, 0, 1)) + (1 - grow) * 0.3;
-        v.b[i].rotation.set(curl + wave * 0.5, 0, v.sg * (0.16 + 0.1 * k) * (1 - Math.max(lash, 0) * 0.6) + wave);
+      const ext = clamp(o.tCurl, 0, 1), lash = v.lash.step(o.puff, dt), root = v.b[0];
+      if (ext < 0.03) { root.scale.setScalar(1e-4); continue; }
+      const n = v.b.length, k = clamp(lash, -1, 1) * 0.5 + 0.5, W = v.wide ?? 0.42, len = v.len;
+      const P = (i, A, Bp) => _vp[i].set(v.sg * lerp(A[0], Bp[0], k) * W, lerp(A[1], Bp[1], k) * len, lerp(A[2], Bp[2], k) * len);
+      _vp[0].set(0, 0, 0);
+      P(1, [0.7, 0.3, -0.12], [0.75, 0.12, 0.15]);
+      P(2, [0.75, 0.75, -0.1], [0.85, 0.3, 0.6]);
+      P(3, [0.45, 0.85, 0.15], [0.45, 0.05, 0.95]);
+      _vp[3].x += Math.sin(t * 6 + v.sg) * 0.05 * len; _vp[3].y += Math.cos(t * 5 + v.sg) * 0.04 * len; _vp[2].x += Math.sin(t * 4 + v.sg * 2) * 0.04 * len;
+      _vc.v0 = _vp[0]; _vc.v1 = _vp[1]; _vc.v2 = _vp[2]; _vc.v3 = _vp[3];
+      const sc = Math.max(0.05, ext);
+      root.scale.setScalar(sc);
+      _q.identity(); _vc.getPoint(0, _a);
+      for (let i = 0; i < n; i++) {
+        _vc.getPoint((i + 1) / n, _k);
+        _d.subVectors(_k, _a); const dl = _d.length(); _d.divideScalar(Math.max(dl, 1e-6));
+        _q2.setFromUnitVectors(_y.set(0, 1, 0), _d);
+        v.b[i].quaternion.copy(_q).invert().multiply(_q2); _q.copy(_q2);
+        if (i + 1 < n) v.b[i + 1].position.set(0, dl, 0);
+        _a.copy(_k);
       }
     }
 
@@ -935,15 +935,15 @@ function makeRig(K, ctx, spec) {
       const al = (L.l1 * L.l1 - L.l2 * L.l2 + d * d) / (2 * d), hg = Math.sqrt(Math.max(0, L.l1 * L.l1 - al * al));
       _p.copy(L.pole).addScaledVector(_d, -L.pole.dot(_d)).normalize();
       _k.copy(_h).addScaledVector(_d, al).addScaledVector(_p, hg); _a.copy(_h).addScaledVector(_d, d);
-      frameQ(_q2, _x.subVectors(_k, _h).clone(), L.pole).multiply(L.i1);
+      frameQ(_q2, _w.subVectors(_k, _h), L.pole).multiply(L.i1);
       L.up.quaternion.copy(_q).invert().multiply(_q2);
       frameQ(_q3, _d.subVectors(_a, _k), L.pole).multiply(L.i2);
       L.lo.quaternion.copy(_q2).invert().multiply(_q3);
       const air = Math.max(0, _a.y - L.ft.userData.bind.y);
-      pitch += clamp(air * 4, 0, 0.35) * (mv > 0.5 ? 0.3 : 1) * (L.front ? 1 : 0.6);
+      pitch += clamp(air * 2, 0, 0.2) * (mv > 0.5 ? 0.3 : 1) * (L.front ? 1 : 0.6);
       L.ft.quaternion.copy(_q3).invert().multiply(_q.setFromAxisAngle(_x.set(1, 0, 0), pitch));
     }
-    u.uX.value.set(glow, wink, shut, dizzy);
+    u.uX.value.set(glow, wink, shut, 0);
     spec.pose?.(st, ctx);
   };
 }
