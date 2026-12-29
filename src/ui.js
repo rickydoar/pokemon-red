@@ -1,4 +1,4 @@
-import { input, hit, held, clock } from './core.js';
+import { input, hit, held, clock, wait } from './core.js';
 import { sfx } from './audio.js';
 import { G } from './state.js';
 import { typeColor, STATUS, nameOf, DEX } from './data.js';
@@ -92,7 +92,7 @@ export function toast(text, cls = '') { const t = el(esc(text), 'toast panel ' +
 const layers = {};
 export function layer(id) { return (layers[id] ||= Object.assign(el('', id), { id })); }
 export function banner(title, sub = '') { const L = layer('banner'); L.innerHTML = `<div><h1>${esc(title)}</h1><p>${esc(sub)}</p></div>`; }
-export async function fade(to, color = '#000', ms = 280) { const L = layer('fade'); L.style.background = color; L.style.transitionDuration = (clock.skip ? 0 : ms) + 'ms'; L.style.opacity = to; if (!clock.skip) await new Promise((r) => setTimeout(r, ms)); }
+export async function fade(to, color = '#000', ms = 280) { const L = layer('fade'); L.style.background = color; L.style.transitionDuration = (clock.skip ? 0 : ms) + 'ms'; L.style.opacity = to; await wait(ms / 1000); }
 
 // Generic modal. build(body, close, refresh) renders content with data-i buttons; onPick(i, close, refresh)
 export function modal(title, cls, build, onPick, { closable = true, onFocus, keys, empty } = {}) {

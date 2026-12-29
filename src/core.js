@@ -40,6 +40,9 @@ const HEIGHTS = {
   brick: (u, v) => { const row = Math.floor(v * 8); const bu = (u * 4 + (row % 2) * 0.5) % 1, bv = (v * 8) % 1; const m = bu < 0.05 || bv < 0.1; return m ? 0 : 0.6 + 0.2 * hash(Math.floor(u * 4 + (row % 2) * 0.5) % 4, row) + 0.2 * tfbm(u, v, 16, 3); },
   tile: (u, v) => { const row = Math.floor(v * 6); const bu = (u * 6 + (row % 2) * 0.5) % 1, bv = (v * 6) % 1; return (1 - bv) * 0.6 + Math.sin(bu * Math.PI) * 0.3 + 0.1 * tfbm(u, v, 16, 3); },
   paving: (u, v) => { const bu = (u * 3) % 1, bv = (v * 3) % 1; return (bu < 0.03 || bv < 0.03) ? 0.2 : 0.6 + 0.15 * hash(Math.floor(u * 3), Math.floor(v * 3)) + 0.25 * tfbm(u, v, 16, 4); },
+  plaster: (u, v) => 0.62 + tfbm(u, v, 16, 4) * 0.25,
+  soil: (u, v) => noise(u * 128, v * 128, 128) * 0.5 + hash(Math.floor(u * 256), Math.floor(v * 256)) * 0.2 + tfbm(u, v, 32, 2) * 0.3,
+  beam: (u, v) => 0.55 + 0.25 * noise(u * 4, v * 64, 64) + 0.1 * tfbm(u, v, 16, 2),
   rock: (u, v) => Math.abs(tfbm(u, v, 4, 5) - 0.5) * 2 + tfbm(u, v, 16, 3) * 0.4,
   bark: (u, v) => noise(u * 16, v * 4, 16) * 0.6 + tfbm(u, v, 16, 3) * 0.4,
 };
@@ -54,7 +57,7 @@ export function surface(kind, bump = 2) {
   const H = (x, y) => h[((y + N) % N) * N + ((x + N) % N)];
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
     const i = (y * N + x) * 4, v = h[y * N + x];
-    const g = kind === 'grain' ? 170 + v * 110 : kind === 'wood' || kind === 'brick' || kind === 'tile' || kind === 'paving' ? 120 + v * 140 : 110 + v * 150;
+    const g = kind === 'grain' ? 170 + v * 110 : kind === 'soil' ? 165 + v * 100 : kind === 'beam' ? 130 + v * 140 : kind === 'wood' || kind === 'brick' || kind === 'tile' || kind === 'paving' ? 120 + v * 140 : 110 + v * 150;
     ci.data[i] = ci.data[i + 1] = ci.data[i + 2] = clamp(g, 0, 255); ci.data[i + 3] = 255;
     const dx = (H(x + 1, y) - H(x - 1, y)) * bump, dy = (H(x, y + 1) - H(x, y - 1)) * bump;
     const l = Math.hypot(dx, dy, 1);
@@ -72,12 +75,12 @@ export function glowTex(kind = 'soft') {
   const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
   if (kind === 'soft') { const r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.25, 'rgba(255,255,255,.55)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); }
   else if (kind === 'star') { const r = g.createRadialGradient(64, 64, 0, 64, 64, 40); r.addColorStop(0, '#fff'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(64, 0); g.quadraticCurveTo(68, 60, 128, 64); g.quadraticCurveTo(68, 68, 64, 128); g.quadraticCurveTo(60, 68, 0, 64); g.quadraticCurveTo(60, 60, 64, 0); g.fill(); }
-  else if (kind === 'ring') { const r = g.createRadialGradient(64, 64, 36, 64, 64, 62); r.addColorStop(0, 'rgba(255,255,255,0)'); r.addColorStop(0.7, 'rgba(255,255,255,1)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); }
+  else if (kind === 'ring') { const r = g.createRadialGradient(64, 64, 36, 64, 64, 62); r.addColorStop(0, 'rgba(255,255,255,0)'); r.addColorStop(0.8, 'rgba(255,255,255,.6)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); }
   else if (kind === 'leaf') { g.fillStyle = '#fff'; g.beginPath(); g.ellipse(64, 64, 54, 22, 0.6, 0, 7); g.fill(); }
   else if (kind === 'smoke') { const R = rng(4); for (let i = 0; i < 26; i++) { const x = 40 + R() * 48, y = 40 + R() * 48, s = 18 + R() * 20; const r = g.createRadialGradient(x, y, 0, x, y, s); r.addColorStop(0, 'rgba(255,255,255,.28)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); } }
   else if (kind === 'foliage') {
     const R = rng(9);
-    for (let i = 0; i < 90; i++) { const a = R() * 6.28, d = Math.sqrt(R()) * 50; const x = 64 + Math.cos(a) * d, y = 64 + Math.sin(a) * d; const l = 150 + R() * 105; g.fillStyle = `rgb(${l},${l},${l})`; g.beginPath(); g.ellipse(x, y, 11, 5.5, a + R(), 0, 7); g.fill(); }
+    for (let i = 0; i < 260; i++) { const a = R() * 6.28, d = Math.sqrt(R()) * 52; const x = 64 + Math.cos(a) * d, y = 64 + Math.sin(a) * d; const l = 120 + (i / 260) * 110 + R() * 25; g.fillStyle = `rgb(${l},${l},${l})`; g.beginPath(); g.ellipse(x, y, 7.5, 4, a + R() * 1.5, 0, 7); g.fill(); }
   }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; texCache.set(key, t); return t;
 }
@@ -120,12 +123,14 @@ export const G = {
   cone: new THREE.CylinderGeometry(0, 0.5, 1, 12),
   sph: new THREE.SphereGeometry(0.5, 14, 10),
   ico: new THREE.IcosahedronGeometry(0.5, 1),
+  blob: new THREE.SphereGeometry(0.5, 8, 6),
 };
 
 export class Batch {
   constructor() { this.parts = {}; this.parent = null; }
   at(x, y, z, ry, fn) { const prev = this.parent; this.parent = new THREE.Matrix4().makeRotationY(ry).setPosition(x, y, z); fn(); this.parent = prev; }
   add(mat, geo, color, x, y, z, sx, sy, sz, o = {}) {
+    if (mat === 'wood' && Math.min(sx, sy, sz) < 0.6 && [sx, sy, sz].sort((a, b) => a - b)[1] < 1.0 || (mat === 'wood' && Math.max(sx, sz) < 3 && sy > 1.2)) mat = 'beam';
     (this.parts[mat] ||= []).push(prep(geo, color, x, y, z, { sx, sy, sz, uv: mat === 'glow' || mat === 'plain' ? 0 : 2.4, parent: this.parent, ...o }));
   }
   box(mat, c, x, y, z, w, h, d, o) { this.add(mat, G.box, c, x, y, z, w, h, d, o); }
@@ -147,7 +152,7 @@ export function worldMats() {
   if (MATS) return MATS;
   const std = (k, r = 0.9, extra = {}) => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: r, ...surface(k, k === 'grain' ? 1.2 : 3), ...extra });
   MATS = {
-    plaster: std('grain', 0.95, { normalScale: new THREE.Vector2(0.5, 0.5) }), wood: std('wood', 0.8), brick: std('brick', 0.9),
+    plaster: std('plaster', 0.95, { normalScale: new THREE.Vector2(0.4, 0.4) }), beam: std('beam', 0.8), wood: std('wood', 0.8), brick: std('brick', 0.9),
     tile: std('tile', 0.6), paving: std('paving', 0.85), rock: std('rock', 0.95), bark: std('bark', 1),
     plain: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5 }),
     metal: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.7 }),

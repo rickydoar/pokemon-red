@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { Batch, worldMats, G, rng, clamp, smooth, fbm, surface } from './core.js';
 import { Area, textPlane, particles, BUILDINGS } from './world.js';
-import { indoorLight, pointLight, waterMat, vegLib, inst } from './env.js';
+import { indoorLight, pointLight, waterMat, vegLib, inst, crystalMat } from './env.js';
 
 function room(id, name, w, d, { wall = 0xd8c4a8, floor = 0x9a6a44, floorMat = 'wood', trim = 0x6a4630, light = 0xffe8cc } = {}) {
   const a = new Area(id), B = new Batch(); a.indoor = true; a.name = name; a.sub = '';
   a.inside = (x, z) => Math.abs(x) < w / 2 - 0.5 && Math.abs(z) < d / 2 - 0.5;
-  const L = indoorLight(a.scene, light, 0x5a4a40, 0.9); Object.assign(L.shadow.camera, { left: -w, right: w, top: d, bottom: -d, far: 60 }); L.shadow.camera.updateProjectionMatrix();
+  const L = indoorLight(a.scene, light, 0x5a4a40, 0.8, 0x1a1c26); Object.assign(L.shadow.camera, { left: -w, right: w, top: d, bottom: -d, far: 60 }); L.shadow.camera.updateProjectionMatrix();
   pointLight(a.scene, 0xffc890, 18, 22, 0, 4.5, 0);
   B.box(floorMat, floor, 0, -0.2, 0, w, 0.4, d);
   const h = 4.6;
@@ -18,7 +18,7 @@ function room(id, name, w, d, { wall = 0xd8c4a8, floor = 0x9a6a44, floorMat = 'w
   a.spawn = { x: 0, z: d / 2 - 1.6 }; a.exit = { x: 0, z: d / 2 - 0.6, w: 1.5 };
   a.hw = w / 2; a.hd = d / 2; a.B = B; a.R = rng(id.length * 77);
   a.solid = (mat, c, x, y, z, bw, bh, bd) => { B.box(mat, c, x, y, z, bw, bh, bd, { ao: 1 }); a.rect(x, z, bw / 2, bd / 2); };
-  a.win = (x) => { B.box('wood', 0xf0e8d8, x, 2.6, -d / 2 + 0.05, 2.2, 1.8, 0.12); B.box('glow', 0x6a7a90, x, 2.6, -d / 2 + 0.1, 1.9, 1.5, 0.06); B.box('wood', 0xf0e8d8, x, 2.6, -d / 2 + 0.15, 0.08, 1.5, 0.05); B.box('wood', 0xf0e8d8, x, 2.6, -d / 2 + 0.15, 1.9, 0.08, 0.05); for (const s of [-1, 1]) B.box('plaster', 0xc86a50, x + s * 1.25, 2.5, -d / 2 + 0.25, 0.45, 2.2, 0.12); };
+  a.win = (x) => { B.box('wood', 0xf0e8d8, x, 2.6, -d / 2 + 0.05, 2.2, 1.8, 0.12); B.box('glow', 0x3c4c60, x, 2.6, -d / 2 + 0.1, 1.9, 1.5, 0.06); B.box('wood', 0xf0e8d8, x, 2.6, -d / 2 + 0.15, 0.08, 1.5, 0.05); B.box('wood', 0xf0e8d8, x, 2.6, -d / 2 + 0.15, 1.9, 0.08, 0.05); for (const s of [-1, 1]) B.box('plaster', 0xc86a50, x + s * 1.25, 2.5, -d / 2 + 0.25, 0.45, 2.2, 0.12); };
   a.shelf = (x, z, ry = 0, goods) => { B.at(x, 0, z, ry, () => { B.box('wood', 0x6a4430, 0, 1.3, -0.25, 2.6, 2.6, 0.1, { ao: 1 }); for (const s of [-1, 1]) B.box('wood', 0x6a4430, s * 1.3, 1.3, 0, 0.1, 2.6, 0.6); for (let i = 0; i < 5; i++) { B.box('wood', 0x7a5038, 0, i * 0.62 + 0.08, 0, 2.6, 0.08, 0.6); if (i < 4) for (let k = 0; k < 10; k++) { const c = new THREE.Color().setHSL(a.R(), 0.5, 0.4).getHex(), bx = -1.1 + k * 0.245; if (goods) { if (k % 2) continue; B.sph('plain', c, bx + 0.1, i * 0.62 + 0.28, 0, 0.16); if (a.R() < 0.5) B.box('plain', c, bx + 0.2, i * 0.62 + 0.3, -0.1, 0.25, 0.35, 0.25); } else if (a.R() < 0.9) { const bh = 0.35 + a.R() * 0.15; B.box('plain', c, bx, i * 0.62 + 0.12 + bh / 2, 0, 0.18, bh, 0.4); } } } }); a.rect(x, z, 1.35, 0.3, ry); };
   a.plant = (x, z) => { B.cyl('plain', 0xb06a48, x, 0.3, z, 0.35, 0.6); for (let i = 0; i < 9; i++) { const an = i * 0.7; B.add('plain', G.sph, 0x3a7a30, x + Math.cos(an) * 0.3, 1.0 + (i % 3) * 0.2, z + Math.sin(an) * 0.3, 0.25, 0.06, 0.8, { ry: -an + 1.57, rx: -0.6 }); } a.circ(x, z, 0.45); };
   a.table = (x, z, tw = 2.4, td = 1.4, c = 0x8a5a38) => { B.box('wood', c, x, 0.9, z, tw, 0.12, td); for (const sx of [-1, 1]) for (const sz of [-1, 1]) B.box('wood', c, x + sx * (tw / 2 - 0.15), 0.45, z + sz * (td / 2 - 0.15), 0.14, 0.9, 0.14); a.rect(x, z, tw / 2, td / 2); };
@@ -83,22 +83,29 @@ function caveD(x, z) { let best = 1e9; for (let i = 0; i < CAVE_PATH.length - 1;
 function cave() {
   const a = new Area('cave'), S3 = a.scene, R = rng(21); a.indoor = true; a.cave = true; a.name = 'Mt. Moon'; a.biome = 'cave';
   a.inside = (x, z) => caveD(x, z) < -0.6; a.ends = { west: { x: 0, z: 44, spawn: { x: 0, z: 40 } }, east: { x: -4, z: -51, spawn: { x: -4, z: -47 } } }; a.caveD = caveD;
-  const L = indoorLight(S3, 0x8898d8, 0x2a2438, 1.1, 0x07060c); L.intensity = 1.3; Object.assign(L.shadow.camera, { left: -30, right: 30, top: 55, bottom: -55, far: 120 }); L.position.set(15, 50, 15); L.shadow.camera.updateProjectionMatrix();
+  const L = indoorLight(S3, 0x9098b8, 0x302a30, 0.9, 0x07060c); L.intensity = 1.5; Object.assign(L.shadow.camera, { left: -30, right: 30, top: 55, bottom: -55, far: 120 }); L.position.set(15, 50, 15); L.shadow.camera.updateProjectionMatrix();
   S3.fog = new THREE.FogExp2(0x0a0a18, 0.012);
   const W = 70, D = 130, g = new THREE.PlaneGeometry(W, D, 105, 195).rotateX(-Math.PI / 2), p = g.attributes.position, col = new Float32Array(p.count * 3), c = new THREE.Color();
-  for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), d = caveD(x, z), n = fbm(x * 0.2, z * 0.2); let h = d < 0 ? 0 : smooth(0, 4, d) * 5 * (0.7 + n * 0.8) + Math.max(0, d) * 0.1; p.setY(i, h); g.attributes.uv.setXY(i, (x + h * 0.7) / 5, (z + h * 0.7) / 5); c.set(d < -0.5 ? 0x6a6070 : 0x5c5870).multiplyScalar(0.6 + n * 0.8); if (d > 3) c.multiplyScalar(0.4); col.set([c.r, c.g, c.b], i * 3); }
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), d = caveD(x, z), n = fbm(x * 0.2, z * 0.2); let h = d < 0 ? 0 : smooth(0, 4, d) * 3.6 * (0.7 + n * 0.8) + Math.max(0, d) * 0.06; p.setY(i, h); g.attributes.uv.setXY(i, (x + h * 0.7) / 4, (z + h * 0.7) / 4); c.set(d < -0.5 ? 0x7a6e6a : 0x645e68).multiplyScalar(0.65 + n * 0.6); if (d > 3) c.multiplyScalar(0.4); col.set([c.r, c.g, c.b], i * 3); }
   g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.computeVertexNormals();
-  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, ...surface('rock', 3), roughness: 0.9 })); m.receiveShadow = true; S3.add(m);
-  const rocks = [], crys = [], mush = [];
-  for (let i = 0; i < 4000; i++) { const x = (R() - 0.5) * 60, z = (R() - 0.5) * 120, d = caveD(x, z); if (d > 0.5 && d < 3 && R() < 0.5) rocks.push({ x, z, y: 0.5 + R() * 2, s: 1 + R() * 1.5, sy: 1.6, r: R() * 6, c: 0x70688a }); if (d > -0.3 && d < 1 && R() < 0.12) for (let k = 0; k < 5; k++) crys.push({ x: x + (R() - 0.5), z: z + (R() - 0.5), y: 0, s: 0.6 + R() * 1.4, r: R() * 6, rx: (R() - 0.5) * 1.1, c: (Math.floor(z / 10) % 2) ? 0x60c8ff : 0xc080ff }); if (d > -1.2 && d < -0.6 && R() < 0.3) mush.push({ x, z, y: 0.2, s: 0.15 + R() * 0.15, sy: 0.6, c: 0x50ffb0 }); }
-  inst(S3, vegLib().rock, vegLib().rockMat, rocks);
-  inst(S3, new THREE.OctahedronGeometry(0.3).scale(1, 3, 1).translate(0, 0.6, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 2.6, 2.6) }), crys);
+  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, ...surface('soil', 4), roughness: 0.9 })); m.receiveShadow = true; S3.add(m);
+  const rocks = [], crys = [], mush = [], rubble = [];
+  for (let i = 0; i < 4000; i++) { const x = (R() - 0.5) * 60, z = (R() - 0.5) * 120, d = caveD(x, z); if (d > 0.5 && d < 3 && R() < 0.5) rocks.push({ x, z, y: 0.2 + R() * 1.2, s: 1 + R() * 1.3, sy: 1.6, r: R() * 6, c: 0x807888 }); if (d > -0.3 && d < 1 && R() < 0.14) { rubble.push({ x, z, y: 0.1, s: 1, r: R() * 6, c: 0x706878 }); for (let k = 0; k < 5; k++) crys.push({ x: x + (R() - 0.5), z: z + (R() - 0.5), y: 0, s: 0.5 + R() * 1.1, r: R() * 6, rx: (R() - 0.5) * 1.1, c: (Math.floor(z / 10) % 2) ? 0x60c8ff : 0xc080ff }); } if (d < -2 && R() < 0.12) rubble.push({ x, z, y: 0, s: 0.08 + R() * 0.22, r: R() * 6, c: 0x8a8080 }); if (d > -1.2 && d < -0.6 && R() < 0.3) mush.push({ x, z, y: 0.2, s: 0.15 + R() * 0.15, sy: 0.6, c: 0x50ffb0 }); }
+  inst(S3, vegLib().rock, vegLib().rockMat, rocks.concat(rubble));
+  inst(S3, new THREE.OctahedronGeometry(0.3).scale(1, 3, 1).translate(0, 0.6, 0), crystalMat(), crys);
   inst(S3, new THREE.SphereGeometry(1, 8, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color(2, 2, 2) }), mush);
-  CAVE_PATH.forEach(([x, z], i) => pointLight(S3, i % 2 ? 0x70b0ff : 0xc090ff, 45, 26, x, 4, z));
+  CAVE_PATH.forEach(([x, z], i) => pointLight(S3, [0x6090ff, 0xffa860, 0x60d0c0, 0xb080ff][i % 4], 22, 24, x, 4, z));
   for (const [x, z] of [[-17, 12], [16, -9]]) { const wm = waterMat(0x102060, 0x3070c0); const wp = new THREE.Mesh(new THREE.CircleGeometry(3, 32).rotateX(-Math.PI / 2), wm); wp.position.set(x, 0.05, z); S3.add(wp); a.circ(x, z, 3); a.updaters.push((dt, t) => (wm.uniforms.time.value = t)); }
-  const B = new Batch(); for (const e of Object.values(a.ends)) { B.sph('glow', 0x606870, e.x, 1.2, e.z + Math.sign(e.z) * 2.2, 2.4); B.at(e.x, 0, e.z + Math.sign(e.z) * 1.2, 0, () => { for (const s of [-1, 1]) B.box('wood', 0x6a4a30, s * 2.4, 1.8, 0, 0.4, 3.8, 0.4); B.box('wood', 0x6a4a30, 0, 3.7, 0, 5.4, 0.4, 0.4); }); }
+  const B = new Batch(); for (const e of Object.values(a.ends)) { B.box('glow', 0x4a5a68, e.x, 1.8, e.z + Math.sign(e.z) * 1.4, 4.6, 3.6, 0.2); B.at(e.x, 0, e.z + Math.sign(e.z) * 1.2, 0, () => { for (const s of [-1, 1]) B.box('wood', 0x6a4a30, s * 2.4, 1.8, 0, 0.4, 3.8, 0.4); B.box('wood', 0x6a4a30, 0, 3.7, 0, 5.4, 0.4, 0.4); }); }
   B.cyl('rock', 0x8a8098, -4, 0.4, -38, 1.6, 0.8); a.circ(-4, -38, 1.7); B.build(S3, worldMats());
-  a.follow = pointLight(S3, 0xffd0a0, 14, 16, 0, 4, 0);
+  a.follow = pointLight(S3, 0xffc890, 16, 16, 0, 5, 0);
+  // mining clutter: supports, rails and supply crates
+  const D = new Batch();
+  for (const [x, z, r] of [[-9, 6, -0.5], [10.5, -17, 0.1], [-6, -44, 0]]) D.at(x + 3, 0, z, r, () => { D.box('wood', 0x7a5a3a, 0, 0.5, 0, 1, 1, 1); D.box('wood', 0x8a6a48, 1.1, 0.4, 0.3, 0.8, 0.8, 0.8, { ry: 0.4 }); D.box('wood', 0x6a4a30, 0.2, 1.35, 0, 0.7, 0.7, 0.7, { ry: 0.3 }); });
+  for (let i = 0; i < 16; i++) D.box('wood', 0x4a3424, 0, 0.03, 42 - i * 1.1, 2.2, 0.06, 0.35); for (const s of [-1, 1]) D.box('metal', 0x777780, s * 0.8, 0.1, 33.7, 0.1, 0.12, 17);
+  D.box('metal', 0x55504c, 0, 0.7, 27, 1.7, 1, 2.2); for (let i = 0; i < 5; i++) D.add('rock', vegLib().rock, 0x8a8078, (R() - 0.5) * 0.8, 1.25, 27 + (R() - 0.5), 0.4, 0.5, 0.4); a.rect(0, 27, 0.9, 1.1);
+  for (const [x, z] of [[3.5, 34], [-3.5, 30], [-12, 20], [-9, 2], [14, -2], [13, -22], [-9, -30], [-1, -44]]) { D.cyl('wood', 0x5a3a24, x, 1, z, 0.1, 2); D.sph('glow', 0xff9040, x, 2.2, z, 0.2, 1.3); }
+  D.build(S3, worldMats());
   const sp = particles(200, 0x80a0ff, 0.15), pos = sp.geometry.attributes.position; S3.add(sp); const seeds = Array.from({ length: 200 }, () => { const q = CAVE_PATH[Math.floor(R() * 8)]; return [q[0] + (R() - 0.5) * 12, R() * 4, q[1] + (R() - 0.5) * 12]; });
   a.updaters.push((dt, t) => { seeds.forEach((s, i) => pos.setXYZ(i, s[0] + Math.sin(t * 0.5 + i) , (s[1] + t * 0.2) % 4, s[2])); pos.needsUpdate = true; });
   return a;

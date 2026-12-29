@@ -15,7 +15,7 @@ export function findPath(area, a, b) {
   const cell = (p) => [Math.min(W - 1, Math.max(0, Math.floor((p.x - x0) / s))), Math.min(H - 1, Math.max(0, Math.floor((p.z - z0) / s)))];
   const snap = ([i, j]) => { for (let r = 0; r < 8; r++) { let best = -1, bd = 1e9; for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) { const u = i + x, v = j + y; if (u >= 0 && v >= 0 && u < W && v < H && ok[v * W + u] && x * x + y * y < bd) { bd = x * x + y * y; best = v * W + u; } } if (best >= 0) return best; } return -1; };
   const S = snap(cell(a)), E = snap(cell(b)); if (S < 0 || E < 0) return [];
-  const cost = new Float32Array(W * H).fill(1e9), from = new Int32Array(W * H).fill(-1), heap = [[0, S]]; cost[S] = 0;
+  const cost = new Float64Array(W * H).fill(1e9), from = new Int32Array(W * H).fill(-1), heap = [[0, S]]; cost[S] = 0;
   const ex = E % W, ez = (E / W) | 0;
   const push = (n) => { heap.push(n); let i = heap.length - 1; while (i) { const p = (i - 1) >> 1; if (heap[p][0] <= n[0]) break; heap[i] = heap[p]; i = p; } heap[i] = n; };
   const pop = () => { const top = heap[0], n = heap.pop(); if (heap.length) { let i = 0; for (;;) { let c = i * 2 + 1; if (c >= heap.length) break; if (c + 1 < heap.length && heap[c + 1][0] < heap[c][0]) c++; if (heap[c][0] >= n[0]) break; heap[i] = heap[c]; i = c; } heap[i] = n; } return top; };

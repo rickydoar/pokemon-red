@@ -87,7 +87,7 @@ mv('nastyplot', 'Nasty Plot', 'dark', 'x', 0, 100, 20, 'buff', { stat: ['spa', 2
 mv('confusion', 'Confusion', 'psychic', 's', 50, 100, 25, 'wind', { conf: 1, ch: 0.1 });
 mv('psybeam', 'Psybeam', 'psychic', 's', 65, 100, 20, 'beam', { conf: 1, ch: 0.1 });
 mv('bite', 'Bite', 'dark', 'p', 60, 100, 25, 'bite', { flinch: 0.3 });
-mv('metalclaw', 'Metal Claw', 'steel', 'p', 50, 95, 35, 'slash');
+mv('metalclaw', 'Metal Claw', 'steel', 'p', 60, 95, 35, 'slash');
 mv('fairywind', 'Fairy Wind', 'fairy', 's', 45, 100, 30, 'wind');
 mv('moonblast', 'Moonblast', 'fairy', 's', 95, 100, 15, 'bolt');
 
@@ -167,7 +167,7 @@ export const ITEMS = {
 export const expFor = (l) => (l <= 1 ? 0 : l * l * l);
 // Generous curve: low-level members catch up fast, members far ahead gain less.
 export function expGain(foe, me, trainer, active) {
-  let g = (DEX[foe.id].exp * foe.lv) / 3.2 * (trainer ? 1.5 : 1.15);
+  let g = (DEX[foe.id].exp * foe.lv) / 3.2 * (trainer ? 1.7 : 1.3);
   g *= clamp(1 + (foe.lv + 2 - me.lv) * 0.18, 0.3, 2.2);
   if (!active) g *= me.lv < foe.lv ? 0.9 : 0.6;
   return Math.max(1, Math.round(g));

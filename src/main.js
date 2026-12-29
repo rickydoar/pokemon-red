@@ -7,7 +7,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { clamp, lerp, damp, angDiff, rand, randi, pick, clock, anim, wait, tickTweens, input, initInput, held, hit, axis, glowTex } from './core.js';
 import { G, newState, saveGame, loadGame, flag, setFlag, lead, makeMon, addMon, give } from './state.js';
 import { setRenderer } from './env.js';
-import { buildOverworld, BUILDINGS, CAVES, zoneAt, inGrass, ZONE, groundSign } from './world.js';
+import { buildOverworld, BUILDINGS, CAVES, zoneAt, inGrass, inBuilding, ZONE, groundSign } from './world.js';
 import { buildInterior, CAVE_PATH } from './interiors.js';
 import { makeCreature, makeBall, makeHuman } from './models.js';
 import { initAudio, sfx, cry, music, toggleMute, audio } from './audio.js';
@@ -72,7 +72,7 @@ function freeSpot(area, x, z, r = 0.6) {
 function place(id, x, z, yaw) {
   clearEnts(); const A = (G.area = getArea(id)); A.fx ||= id === 'world' ? wfx : new FX(A.scene); A.fx.clear();
   P.x = x; P.z = z; P.yaw = yaw ?? 0; P.vx = P.vz = 0; A.scene.add(P.h.obj); A.scene.add(beacon); align(P.h.obj);
-  C.yaw = P.yaw + Math.PI; C.pitch = A.cave ? 0.85 : A.indoor ? 0.72 : 0.28; C.dist = A.cave ? 13 : A.indoor ? 9.5 : 6.5; if (A.indoor) C.yaw = 0; C.cur = C.dist; C.look.set(x, A.ground(x, z) + 1.4, z);
+  C.yaw = P.yaw + Math.PI; C.pitch = A.cave ? 0.85 : A.indoor ? 0.72 : 0.22; C.dist = A.cave ? 13 : A.indoor ? 9.5 : 6.5; if (A.indoor) C.yaw = 0; else if (G.exitCam) { G.exitCam = false; C.yaw = P.yaw + 1.1; C.pitch = 0.35; } C.cur = C.dist; C.look.set(x, A.ground(x, z) + 1.4, z);
   safe = [{ x, z }]; doorLock = true; graceT = 3; grassD = -10; G.zone = null; navT = 0; path = [];
   if (A.out?.kind === 'center') setFlag('v_' + id);
   G.view = worldView; G.refreshNpcs(); syncFollower(true); updateZone(); updateCam(1, true);
@@ -139,9 +139,10 @@ const pose = (e) => { e.c.obj.position.set(e.x, G.area.ground(e.x, e.z), e.z); e
 function updFollower(dt) {
   const m = lead(); if ((fol?.key || null) !== (m ? m.uid + m.id : null)) syncFollower(true); if (!fol) return;
   // trail off the player's left so the camera keeps both in view
-  const off = 1.1 + fol.r, tx = P.x - Math.cos(P.yaw) * off - Math.sin(P.yaw) * 0.9, tz = P.z + Math.sin(P.yaw) * off - Math.cos(P.yaw) * 0.9;
+  const off = 1.2 + fol.r, ahead = 0.4, tx = P.x - Math.cos(C.yaw) * off - Math.sin(C.yaw) * ahead, tz = P.z + Math.sin(C.yaw) * off - Math.cos(C.yaw) * ahead;
   let want = G.area.inside(tx, tz) && !G.area.blocked(tx, tz, 0.3) ? { x: tx, z: tz } : P;
-  const d = dTo(fol, want), keep = want === P ? 1.5 + fol.r : 0.25;
+  if (Math.hypot(P.vx, P.vz) < 0.5 && dTo(fol) < off + 1.5) want = fol;
+  const d = dTo(fol, want), keep = want === P ? 1.5 + fol.r : 0.3;
   if (dTo(fol) > 18) return syncFollower(true);
   let sp = 0;
   if (d > keep) { sp = Math.min(14, d * 2.6); const a = Math.atan2(want.x - fol.x, want.z - fol.z); G.area.move(fol, Math.sin(a) * sp * dt, Math.cos(a) * sp * dt, 0.3); fol.yaw += angDiff(fol.yaw, a) * Math.min(1, dt * 10); }
@@ -193,17 +194,17 @@ function interact(t) {
 }
 const enterCave = (k) => { const s = getArea('cave').ends[k].spawn; return G.warp('cave', s.x, s.z, k === 'west' ? Math.PI : 0); };
 function leave(k) {
-  const A = G.area; if (A.cave) { const c = CAVES[k]; return G.warp('world', c.door.x + Math.sin(c.ry) * 2, c.door.z + Math.cos(c.ry) * 2, c.ry); }
-  const b = A.out; return G.warp('world', b.door.x + b.fx * 1.2, b.door.z + b.fz * 1.2, b.ry);
+  const A = G.area; if (A.cave) { const c = CAVES[k]; G.exitCam = true; return G.warp('world', c.door.x + Math.sin(c.ry) * 2, c.door.z + Math.cos(c.ry) * 2, c.ry); }
+  const b = A.out; G.exitCam = true; return G.warp('world', b.door.x + b.fx * 1.2, b.door.z + b.fz * 1.2, b.ry);
 }
 function findTarget() {
   const A = G.area; let best = null, bs = 1e9;
   const consider = (t, p, r, bias = 0) => { const d = dTo(p); if (d > r) return; const a = Math.abs(angDiff(P.yaw, Math.atan2(p.x - P.x, p.z - P.z))); const s = d + a * 0.8 + bias; if (s < bs) { bs = s; best = t; } };
   for (const n of G.npcs) consider(n, n, n.r);
   if (A.id === 'world') { for (const b of BUILDINGS) consider(b.t ||= { door: b, label: (b.to ? 'Enter ' : 'Knock · ') + bname(b) }, b.door, 2.6); for (const k in CAVES) consider(CAVES[k].t ||= { cave: k, label: 'Enter Mt. Moon' }, CAVES[k].door, 3.5); }
-  else if (A.exit) consider(A.t ||= { exit: 1, label: 'Go outside' }, A.exit, 2);
+  else if (A.exit) consider(A.t ||= { exit: 1, label: 'Go outside' }, A.exit, 1.1);
   if (A.cave) for (const k in A.ends) consider(A.ends[k].t ||= { exit: k, label: 'Leave Mt. Moon' }, A.ends[k], 3.5);
-  if (!best && fol && dTo(fol) < 2.4) best = fol;
+  if (!best && fol && dTo(fol) < 2.3 && Math.abs(angDiff(P.yaw, Math.atan2(fol.x - P.x, fol.z - P.z))) < 0.7) best = fol;
   return best;
 }
 const bname = (b) => ({ home: 'Home', lab: "Oak's Lab", p_gym: 'Pewter Gym', c_gym: 'Cerulean Gym', p_museum: 'Museum', cottage: 'Sea Cottage' }[b.id] || (b.kind === 'center' ? 'Pokémon Center' : b.kind === 'mart' ? 'Poké Mart' : 'House'));
@@ -221,7 +222,7 @@ function autoDoor(mx, mz) {
 
 // ================= movement & camera =================
 const beacon = new THREE.Group();
-{ const g = new THREE.Mesh(new THREE.OctahedronGeometry(0.35).scale(1, 1.5, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 2.6, 0.6) })); g.position.y = 3; beacon.add(g); }
+{ const g = new THREE.Mesh(new THREE.OctahedronGeometry(0.25).scale(1, 1.6, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 0.8, 0.1) })); g.position.y = 3; beacon.add(g); }
 function zoneMusic() { const A = G.area; if (A.cave) return 'cave'; const k = A.out?.kind; if (k) return k === 'center' ? 'center' : k === 'gym' ? 'gym' : k === 'mart' || k === 'museum' ? 'city' : 'town'; const z = G.zone; return z.id === 'pallet' ? 'town' : z.town ? 'city' : z.id === 'forest' ? 'forest' : 'route'; }
 function updateZone() {
   if (G.mode !== 'play') return; const A = G.area;
@@ -256,15 +257,14 @@ function updateWorld(dt) {
       if ((grass || (A.cave && P.z < 32)) && !G.noEnc && !(G.S.repel > 0) && flag('rival1')) { grassD += moving * dt * (grass ? 1 : 0.5); if (grassD > 14 && rand() < moving * dt * 0.06) { grassD = -8; const zn = A.cave ? ZONE.cave : G.zone.enc ? G.zone : Object.values(ZONE).find((q) => q.grass?.some((g) => Math.hypot(g[0] - P.x, g[1] - P.z) < g[2] + 3)); if (zn) wildFight(rollWild(zn)); } }
     }
    
-    hud.querySelector('.hint').classList.toggle('gone', G.S.time > 40);
-    if (!G.busy) autoDoor(mx, mz);
+        if (!G.busy) autoDoor(mx, mz);
     if (!G.busy) { const t = trigger(A.id, P); if (t) script(t); }
     if (!G.busy && graceT < 2.5) for (const n of G.npcs) if (alertable(n)) { const d = dTo(n); if (d < n.sight && (d < 4 || n.trigger || Math.abs(angDiff(n.yaw, Math.atan2(P.x - n.x, P.z - n.z))) < 1.6)) { let clear = true; for (let i = 1; i < 6; i++) if (A.blocked(lerp(n.x, P.x, i / 6), lerp(n.z, P.z, i / 6), 0)) clear = false; if (clear) { script(() => approach(n)); break; } } }
     G.target = G.busy ? null : findTarget();
     promptEl.classList.toggle('on', !!G.target);
     if (G.target) { const l = labelOf(G.target); if (promptEl.dataset.l !== l) { promptEl.dataset.l = l; promptEl.innerHTML = `<kbd>E</kbd> ${esc(l)}`; } if (hit('KeyE', 'Enter', 'Space'))  interact(G.target); }
   }
-  P.h.speed = moving; P.h.update(dt); align(P.h.obj);
+  $('.hint').classList.toggle('gone', G.S.time > 40 || G.busy); P.h.speed = moving; P.h.update(dt); align(P.h.obj);
   for (const n of G.npcs) {
     const d = dTo(n); if (n.obj) n.obj.visible = d < 90; if (d > 90) continue;
     if (n.h) {
@@ -284,7 +284,7 @@ function updateObjective(dt) {
     $('.ot').textContent = fmt(o.t); $('.os').textContent = [o.side ? fmt(o.side) : '', G.S.repel > 0 ? `Repel ${Math.ceil(G.S.repel)}s` : ''].filter(Boolean).join(' · ');
     path = G.wp ? findPath(G.area, P, G.wp) : []; beacon.visible = !!G.wp; if (G.wp) beacon.position.set(G.wp.x, G.area.ground(G.wp.x, G.wp.z), G.wp.z);
   }
-  beacon.children[0].position.y = 2.9 + Math.sin(clock.t * 3) * 0.15; beacon.rotation.y = clock.t * 2; beacon.visible = !!G.wp && !G.busy;
+  beacon.children[0].position.y = 2.9 + Math.sin(clock.t * 3) * 0.15; beacon.rotation.y = clock.t * 2; beacon.visible = !!G.wp && !G.busy && dTo(G.wp) > 4;
   const ar = $('.arrow'); ar.style.visibility = G.wp ? '' : 'hidden';
   if (G.wp) { const n = path[Math.min(path.length - 1, G.area.indoor && !G.area.cave ? 4 : 6)] || G.wp; const a = Math.atan2(n.x - P.x, n.z - P.z); ar.style.transform = `rotate(${angDiff(a, C.yaw + Math.PI) - Math.PI / 2}rad)`; }
   if ((G.mm = (G.mm || 0) - dt) <= 0 && !G.noRender) { G.mm = 0.1; drawMinimap(mini); }
@@ -293,7 +293,7 @@ function updateCam(dt, snap) {
   const A = G.area, y = A.ground(P.x, P.z) + 1.45, sp = Math.hypot(P.vx, P.vz), room = A.indoor && !A.cave;
   const tgt = V3(room ? P.x * 0.75 : P.x, y, P.z); if (snap) C.look.copy(tgt); else C.look.lerp(tgt, 1 - Math.exp(-10 * dt));
   let want = C.dist + (!A.indoor && sp > 8 ? 0.8 : 0); const cp = Math.cos(C.pitch), dx = Math.sin(C.yaw) * cp, dy = Math.sin(C.pitch), dz = Math.cos(C.yaw) * cp;
-  if (!A.indoor) for (let d = 1; d <= want; d += 0.4) { const x = C.look.x + dx * d, z = C.look.z + dz * d, h = C.look.y + dy * d; if (A.blocked(x, z, 0.3, true) || h < A.ground(x, z) + 0.5) { want = Math.max(1.2, d - 0.6); break; } }
+  if (!A.indoor) for (let d = 1; d <= want; d += 0.4) { const x = C.look.x + dx * d, z = C.look.z + dz * d, h = C.look.y + dy * d; if (h < A.ground(x, z) + 0.5) { want = Math.max(2, d - 0.6); break; } if (A.blocked(x, z, 0.2, true)) { want = BUILDINGS.some((b) => inBuilding(b, x, z, 1)) || Object.values(CAVES).some((c) => dTo(c, { x, z }) < 16) ? Math.max(2.5, d - 0.6)  : want; break; } }
   C.cur = snap || want < C.cur ? (snap ? want : damp(C.cur, want, 20, dt)) : damp(C.cur, want, 3, dt);
   camera.position.set(C.look.x + dx * C.cur, C.look.y + dy * C.cur, C.look.z + dz * C.cur); camera.lookAt(C.look);
   const fov = (A.indoor ? 50 : 55 + clamp((sp - 6) / 5, 0, 1) * 6) * (camera.aspect < 1 ? 1.25 : 1); camera.fov = snap ? fov : damp(camera.fov, fov, 4, dt); camera.updateProjectionMatrix();
@@ -308,10 +308,10 @@ G.toTitle = async () => {
 };
 function showTitle() {
   G.mode = 'title'; document.body.className = 'title'; music('title'); clearTitle(); P.h.obj.removeFromParent(); beacon.removeFromParent();
-  const hero = makeHuman('red'); hero.obj.position.set(0, 0, 160); hero.obj.rotation.y = 0.5; world.scene.add(hero.obj); titleEnts.push(hero);
-  [['charizard', -3.5, 157, 0.6], ['pikachu', 1.8, 162, 0.2], ['blastoise', 5, 156, -0.3], ['butterfree', 3.5, 163.5, -0.5]].forEach(([id, x, z, r]) => { const c = makeCreature(id); c.obj.position.set(x, world.ground(x, z), z); c.obj.rotation.y = r; world.scene.add(c.obj); titleEnts.push(c); });
-  let t = 0; camera.position.set(8, 3, 172); world.fol.cull(camera.position, LOW ? 0.6 : 1);
-  G.view = { scene: world.scene, fx: wfx, update(dt) { t += dt; const a = 0.55 + Math.sin(t * 0.08) * 0.3; camera.position.set(Math.sin(a) * 12, 2.4, 160 + Math.cos(a) * 12); camera.lookAt(-2.5, 2.2, 159); camera.fov = camera.aspect < 1 ? 70 : 50; camera.updateProjectionMatrix(); for (const e of titleEnts) e.update(dt); world.update(dt, clock.t, camera); } };
+  const hero = makeHuman('red'); hero.obj.position.set(1.5, world.ground(1.5, 163), 163); hero.obj.rotation.y = -0.2; world.scene.add(hero.obj); titleEnts.push(hero);
+  [['charizard', -0.6, 159.5, 0.25], ['pikachu', 2.4, 165, -0.4], ['blastoise', 4.6, 160, -0.6]].forEach(([id, x, z, r]) => { const c = makeCreature(id); c.obj.position.set(x, world.ground(x, z), z); c.obj.rotation.y = r; world.scene.add(c.obj); titleEnts.push(c); });
+  let t = 0; camera.position.set(2, 2.5, 174); world.fol.cull(camera.position, LOW ? 0.6 : 1);
+  G.view = { scene: world.scene, fx: wfx, update(dt) { t += dt; const a = 0.05 + Math.sin(t * 0.08) * 0.15; camera.position.set(1 + Math.sin(a) * 10.5, 2.4, 162 + Math.cos(a) * 10.5); camera.lookAt(camera.aspect < 1 ? 1 : -2.2, 1.9, 161); camera.fov = camera.aspect < 1 ? 70 : 50; camera.updateProjectionMatrix(); for (const e of titleEnts) e.update(dt); world.update(dt, clock.t, camera); } };
   const sv = loadGame();
   titleEl = el(`<div class="tbox"><div class="logo"><small>A 3D fan tribute</small><h1>Pokémon</h1><h2>RED · 2027</h2></div><div class="tmenu">${sv ? `<button data-i="cont">Continue<small>${esc(sv.name)} · ${sv.badges.length} badge${sv.badges.length === 1 ? '' : 's'}</small></button>` : ''}<button data-i="new">New Game</button><button data-i="help">Controls</button></div></div><div class="tfoot">Unofficial, non-commercial fan project. Not affiliated with Nintendo, Game Freak or The Pokémon Company.</div>`, 'titlescreen');
   const h = nav(titleEl.querySelector('.tmenu'), async (i) => {
@@ -348,7 +348,7 @@ function step(dt) {
   clock.t += dt; tickTweens(dt); G.view.update(dt); G.view.fx?.update(dt, camera, innerHeight * PR);
   input.pressed.clear(); input.dragX = input.dragY = input.wheel = 0;
 }
-function draw() { rpass.scene = G.view.scene; bloom.strength = G.battle ? 0.55 : 0.3; bloom.threshold = G.battle ? 2.2 : 3.0; composer.render(); }
+function draw() { rpass.scene = G.view.scene; bloom.strength = G.battle ? 0.3 : 0.25; bloom.threshold = 3.2; composer.render(); }
 let last = performance.now(), slow = 0, frames = 0;
 function frame(now) {
   requestAnimationFrame(frame);

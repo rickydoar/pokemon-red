@@ -32,9 +32,9 @@ export async function grantExp(m, amt, tell) {
 }
 
 // Fit any creature to a readable battle size.
-function fitCreature(m, boost = 1.55, maxH = 3.6) {
+function fitCreature(m, boost = 1.8, maxH = 3.8) {
   const c = makeCreature(m.id, m.shiny);
-  const k = Math.min(boost, maxH / c.height, (maxH * 0.75) / c.radius);
+  const k = Math.min(boost, (maxH / c.height) * (['onix', 'gyarados'].includes(m.id) ? 1.15 : 1), (maxH * (['onix', 'gyarados'].includes(m.id) ? 1.1 : 0.8)) / c.radius);
   return { c, s: c.scale * k, h: c.height * k, r: Math.max(0.7, c.radius * k), cy: c.center * k };
 }
 
@@ -84,14 +84,14 @@ class Battle {
     this.gap = 6;
   }
   shake(v) { this.sh = Math.max(this.sh, v); }
-  light(p, c, i) { const L = this.arena.fxLight; L.position.copy(p); L.position.y += 1; L.color.set(c); L.intensity = i; }
+  light(p, c, i) { const L = this.arena.fxLight; L.position.copy(p); L.position.x += 2; L.position.y += 2; L.color.set(c); L.intensity = Math.min(i, 160) * 0.3; }
   // ---------- camera ----------
   shot(kind, A, D, cut = true) {
     const d = D ? D.home.clone().sub(A.home).normalize() : V3(0, 0, -1), side = V3(1, 0, 0);
     const big = Math.max(A?.h || 1.5, D?.h || 1.5);
     let p, l, fov = 45;
     switch (kind) {
-      case 'idle': p = V3(Math.sin(this.orbit) * 15, 4.6 + big * 0.5, Math.cos(this.orbit) * 15); l = V3(0, 1.2 + big * 0.25, -0.5); break;
+      case 'idle': p = V3(Math.sin(this.orbit) * 15, 4.6 + big * 0.5, Math.cos(this.orbit) * 15); l = V3(-0.8, 0.9 + big * 0.2, 0.3); p.multiplyScalar(0.9); break;
       case 'attack': { // low three-quarter close-up of the attacker
         const r = 3.2 + A.h * 1.5; p = A.home.clone().addScaledVector(d, r * 0.8).addScaledVector(side, r * (rand() < 0.7 ? 0.75 : -0.75)).setY(A.cy * 0.9 + 0.3); l = A.home.clone().setY(A.cy); fov = 40; this.drift = side.clone().multiplyScalar(0.4); break; }
       case 'chase': p = A.home.clone().addScaledVector(d, -5 - A.h).addScaledVector(side, 3.5).setY(A.h + 1.2); l = D.home.clone().setY(D.cy * 0.8); fov = 50; break;
@@ -106,7 +106,7 @@ class Battle {
   }
   update(dt) {
     this.t += dt;
-    if (this.kind === 'idle') { this.orbit = 0.6 + Math.sin(this.t * 0.15) * 0.18; const big = Math.max(this.P?.h || 1.5, this.E?.h || 1.5), rr = 11 + this.gap * 0.9; this.tPos.set(Math.sin(this.orbit) * rr, 3.8 + big * 0.6, Math.cos(this.orbit) * rr); }
+    if (this.kind === 'idle') { this.orbit = 0.5 + Math.sin(this.t * 0.15) * 0.15; const big = Math.max(this.P?.h || 1.5, this.E?.h || 1.5), rr = this.gap + 7.5 + big; this.tPos.set(Math.sin(this.orbit) * rr, 2.8 + big * 0.55, Math.cos(this.orbit) * rr); this.tLook.set(-0.8, 0.9 + big * 0.2, 0.3); }
     else if (this.drift) this.tPos.addScaledVector(this.drift, dt);
     const k = 1 - Math.exp(-(this.camK || 4) * dt); this.camPos.lerp(this.tPos, k); this.camLook.lerp(this.tLook, k); this.fov = damp(this.fov, this.tFov, 5, dt);
     const c = this.camera; this.sh = Math.max(0, this.sh - dt * 1.8);
@@ -188,8 +188,8 @@ class Battle {
     document.body.classList.add('wipe'); flashScreen('#fff', 0.8); await fade(1, '#000', 450);
     document.body.className = 'battle'; this.buildHud(); this.clickH = (e) => { if (!e.target.closest('button')) this.clicked = true; }; addEventListener('pointerdown', this.clickH);
     G.view = this;
-    const biggest = Math.max(...[...G.S.party, ...this.foes].map((m) => (['onix', 'gyarados'].includes(m.id) ? 1 : 0))); this.gap = biggest ? 7 : 5.5;
-    const me = makeHuman('red'); me.obj.position.set(-2.5, 0, this.gap + 5.5); me.obj.rotation.y = Math.PI; this.humans = [me];
+    const biggest = Math.max(...[...G.S.party, ...this.foes].map((m) => (['onix', 'gyarados'].includes(m.id) ? 1 : 0))); this.gap = biggest ? 6 : 4.6;
+    const me = makeHuman('red'); me.obj.position.set(-6, 0, this.gap + 6); me.obj.rotation.y = Math.PI; this.humans = [me];
     if (this.trainer) { const f = makeHuman(this.trainer.look); f.obj.position.set(1.5, 0, -this.gap - 5); this.humans.push(f); }
     this.humans.forEach((h) => this.scene.add(h.obj));
     this.kind = 'intro'; this.camK = 20; this.camPos.set(-14, 9, -10);
@@ -341,8 +341,8 @@ class Battle {
       this.shot('attack', A, D); sfx('surge'); this.note(`${nm} unleashes a SURGE!`);
       const L = look(mv.type); this.fx.pillar(A.home, L.c, A.r + 0.8, 1.4, 30); this.fx.ring(A.home.clone().setY(0.1), 0xffc040, 9, 0.9); A.c.move = 0;
       document.body.classList.add('surging');
-      await anim(1.0, (k) => { A.c.flash(L.c, 1 + Math.sin(k * 40) * 0.6); this.light(A.home, L.c, 150); this.tFov = 32; this.shake(0.15); for (let i = 0; i < 5; i++) { const an = k * 14 + i; this.fx.glow.spawn(A.home.clone().add(V3(Math.cos(an) * (A.r + 0.6), rand(0, A.h), Math.sin(an) * (A.r + 0.6))), V3(0, 6, 0), { c: 0xffd060, c2: L.c, I: 5, size: 0.5, life: 0.6 }); } });
-      A.c.flash(); flashScreen(typeof L.c === 'string' ? L.c : '#a060ff', 0.4);
+      await anim(1.0, (k) => { A.c.flash(L.c, 0.5 + Math.sin(k * 40) * 0.3); this.light(A.home, L.c, 150); this.tFov = 32; this.shake(0.15); for (let i = 0; i < 5; i++) { const an = k * 14 + i; this.fx.glow.spawn(A.home.clone().add(V3(Math.cos(an) * (A.r + 0.6), rand(0, A.h), Math.sin(an) * (A.r + 0.6))), V3(0, 6, 0), { c: 0xffd060, c2: L.c, I: 5, size: 0.5, life: 0.6 }); } });
+      A.c.flash(); flashScreen(typeof L.c === 'string' ? L.c : '#a060ff', 0.25);
     }
     this.note(`${nm} used ${surge ? 'Surge ' : ''}${mv.name}!`);
     const immune = !mv.self && effectiveness(mv.type, DEX[d.m.id].types) === 0 && mv.id !== 'struggle';
@@ -357,15 +357,15 @@ class Battle {
       if (!mv.pow) return;
       res = calcDamage(a, d, mv, surge);
       let dmg = res.dmg;
-      if (!A.mine) dmg = Math.max(1, Math.floor(dmg * (this.trainer ? 0.85 : 0.75)));
+      if (!A.mine) dmg = Math.max(1, Math.floor(dmg * (this.trainer?.soft || (this.trainer ? 0.85 : 0.75))));
       const heavy = surge || res.crit || res.eff > 1 || dmg >= d.m.hp;
       dealt = this.hurt(D, dmg, res.eff > 1 ? 'super' : res.eff < 1 ? 'weak' : res.crit || surge ? 'crit' : '');
       sfx(heavy ? 'bighit' : res.eff < 1 ? 'weak' : 'hit');
       if (!clock.skip) clock.stop = surge ? 0.22 : heavy ? 0.13 : 0.06;
-      this.shake(surge ? 1.4 : heavy ? 0.9 : res.eff < 1 ? 0.2 : 0.45); if (heavy) { flashScreen('#fff', surge ? 0.55 : 0.25); this.fov -= 6; }
-      D.c.wobble = 1; D.c.flash(0xffffff, 2.5);
+      this.shake(surge ? 1.4 : heavy ? 0.9 : res.eff < 1 ? 0.2 : 0.45); if (heavy) { flashScreen('#fff', surge ? 0.35 : 0.12); this.fov -= 6; }
+      D.c.wobble = 1; D.c.flash(0xffffff, 0.9);
       const dir = D.home.clone().sub(A.home).normalize(), kb = (heavy ? 1.2 : 0.5);
-      anim(0.5, (k) => { D.c.flash(0xff6040, (1 - k) * 1.6); const y = D.c.obj.position.y; D.c.obj.position.copy(D.home).addScaledVector(dir, Math.sin(Math.min(1, k) * Math.PI) * kb * (1 - k * 0.5)); D.c.obj.position.y = y; if (k >= 1) D.c.flash(); }, ease.out);
+      anim(0.5, (k) => { D.c.flash(0xff6040, (1 - k) * 0.7); const y = D.c.obj.position.y; D.c.obj.position.copy(D.home).addScaledVector(dir, Math.sin(Math.min(1, k) * Math.PI) * kb * (1 - k * 0.5)); D.c.obj.position.y = y; if (k >= 1) D.c.flash(); }, ease.out);
       if (!A.mine) this.gainSurge(Math.min(30, (dealt / d.m.stats.hp) * 60)); else if (!surge) this.gainSurge(res.eff > 1 || res.crit ? 15 : 5);
     };
     await playMove(this, A, D, mv, surge, impact); if (!fired) impact();

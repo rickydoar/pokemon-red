@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { anim, wait, ease, rand, lerp } from './core.js';
+import { anim, wait, ease, rand, lerp, clock } from './core.js';
 import { V3, rv, addMat } from './fx.js';
 import { typeColor } from './data.js';
 import { sfx } from './audio.js';
@@ -22,12 +22,15 @@ export function look(type) { const t = T[type]; return { ...t, c: t.c || typeCol
 // Spawn n type-flavoured particles at p.
 export function motif(fx, type, p, n = 4, sp = 4, s = 1) {
   const L = look(type);
+  if (clock.skip) return;
+  // continuous emitters call with small counts every frame: throttle them to a frame-rate independent budget
+  if (n < 12) { fx.budget = Math.min(30, (fx.budget || 0) + Math.max(0, clock.t - (fx.bt || 0)) * 110); fx.bt = clock.t; n = Math.min(n, Math.floor(fx.budget)); fx.budget -= n; } else n = Math.min(n, 50);
   for (let i = 0; i < n; i++) {
     const q = p.clone().add(rv(0.5 * s * rand())), v = rv(sp * rand(0.4, 1));
     switch (L.style) {
-      case 'fire': v.y = Math.abs(v.y) + 2; fx.fire.spawn(q, v, { c: L.c2, c2: L.c3, I: 5, size: rand(0.8, 1.5) * s, size1: 0.3, life: rand(0.4, 0.8), drag: 3 }); fx.glow.spawn(q, v, { c: 0xffa040, I: 6, size: 0.18, life: 0.9, drag: 1, g: -2 }); if (i % 4 === 0) fx.puff(q, 0x2a2420, { a: 0.35, size: 0.8 * s, v: V3(0, 2.5, 0), life: 1.3 }); break;
-      case 'water': v.y += 3; fx.glow.spawn(q, v, { c: i % 3 ? 0x5ab0ff : 0xffffff, I: 2.2, size: rand(0.2, 0.45) * s, size1: 0.1, life: rand(0.5, 0.9), g: 14, drag: 0.5 }); if (i % 5 === 0) fx.puff(q, 0xcfeaff, { a: 0.3, size: s }); break;
-      case 'leaf': fx.leaf.spawn(q, v, { c: type === 'bug' ? 0xc8e040 : i % 2 ? 0x58c040 : 0x90e050, I: 1.6, size: rand(0.35, 0.6) * s, size1: 0.3 * s, life: rand(0.6, 1.1), drag: 2.5, g: 2 }); break;
+      case 'fire': v.y = Math.abs(v.y) + 2; for (let j = 0; j < 2; j++) fx.fire.spawn(q, v, { c: j ? 0xff8a20 : L.c2, c2: L.c3, I: 2.6, a: 1, size: rand(0.9, 1.6) * s, size1: 0.4, life: rand(0.4, 0.8), drag: 3 }); fx.glow.spawn(q, v, { c: 0xffa040, I: 6, size: 0.18, life: 0.9, drag: 1, g: -2 }); if (i % 4 === 0) fx.puff(q, 0x2a2420, { a: 0.35, size: 0.8 * s, v: V3(0, 2.5, 0), life: 1.3 }); break;
+      case 'water': v.y += 3; fx.glow.spawn(q, v, { c: i % 3 ? 0x5ab0ff : 0xffffff, I: 1.6, size: rand(0.2, 0.4) * s, size1: 0.1, life: rand(0.5, 0.9), g: 14, drag: 0.5 }); if (i % 5 === 0) fx.puff(q, 0xcfeaff, { a: 0.3, size: s }); break;
+      case 'leaf': fx.leaf.spawn(q, v, { c: type === 'bug' ? 0xc8e040 : i % 2 ? 0x58c040 : 0x90e050, I: 1.6, size: rand(0.3, 0.5) * Math.min(s, 1.4), size1: 0.25, life: rand(0.6, 1.1), drag: 2.5, g: 2 }); break;
       case 'gas': fx.puff(q, i % 2 ? 0xa040d0 : 0x7020a0, { v, a: 0.55, size: s, size1: 2.4 * s, drag: 3, life: 1.1 }); fx.glow.spawn(q, V3(rand(-1, 1), rand(1, 3), rand(-1, 1)), { c: L.c, I: 3, size: 0.3 * s, size1: 0.6 * s, life: 0.8 }); break;
       case 'earth': case 'rock': if (i % 3 === 0) fx.puff(q, L.c2, { v, a: 0.6, size: s, size1: 2.6 * s, drag: 3 }); fx.smoke.spawn(q, v.setY(Math.abs(v.y) + 3), { c: 0x6a5a48, I: 1, size: 0.5, size1: 0.4, life: 0.7, g: 18 }); break;
       case 'dark': fx.puff(q, 0x1a0a2a, { v, a: 0.7, size: 1.1 * s, size1: 2.2 * s, drag: 3, life: 0.8 }); fx.glow.spawn(q, v, { c: L.c, I: 4, size: 0.4 * s, life: 0.6, drag: 3 }); break;
@@ -53,16 +56,16 @@ function chunk(fx, pos, vel, s, color = 0x8a7a68, life = 1.2) {
 export async function playMove(B, A, D, mv, surge, impact) {
   const fx = B.fx, L = look(mv.type), type = mv.type, K = (surge ? 1.6 : 1) * (mv.pow >= 80 ? 1.25 : 1);
   const a0 = center(A), d0 = center(D), dir = d0.clone().sub(a0).setY(0).normalize(), side = V3(-dir.z, 0, dir.x);
-  const o = A.c.obj, home = o.position.clone(), groundD = d0.clone().setY(0.1), light = B.light;
+  const o = A.c.obj, home = o.position.clone(), groundD = d0.clone().setY(0.1), light = (p, c, i) => B.light(p, c, i);
   const cam = B.camera;
-  const burstHit = (p = center(D)) => { fx.sprite(p, L.c2, 5 * K, 0.3, 5, 'star'); fx.burst(p, L.c, 30 * K, 12 * K, { s: 1.2 }); motif(fx, type, p, Math.round(26 * K), 8 * K, K); fx.ring(p, L.c, 3.5 * K, 0.4, cam.position); light(p, L.c, 120 * K); impact(); };
+  const burstHit = (p = center(D)) => { fx.sprite(p, L.c2, 3 * K, 0.25, 4, 'star'); fx.burst(p, L.c, 24 * K, 12 * K); motif(fx, type, p, Math.round(24 * K), 8 * K, K); fx.ring(p, L.c, 3 * K, 0.35, cam.position); light(p, L.c, 120 * K); impact(); };
   sfx(L.snd);
   const windup = async (t = 0.3) => { await anim(t, (k) => { o.position.copy(home).addScaledVector(dir, -0.8 * k); A.c.lunge = -k; if (mv.cat === 's') for (let i = 0; i < 3; i++) { const c = a0.clone().addScaledVector(dir, A.r); const off = rv(2 * K); fx.glow.spawn(c.addScaledVector(off, 1), off.multiplyScalar(-4), { c: L.c, I: 4, size: 0.3, size1: 0.1, life: 0.25 }); } }, ease.out); };
   const back = (t = 0.35) => { const from = o.position.clone(); const l0 = A.c.lunge; return anim(t, (k) => { o.position.lerpVectors(from, home, k); A.c.lunge = l0 * (1 - k); A.c.move = (1 - k) * 0.5; }, ease.io); };
   const charge = async (stop = 1, hop = 0.4) => {
-    const tgt = home.clone().lerp(D.home, 1).addScaledVector(dir, -(A.r * 0.6 + D.r * 0.6 + stop * 0.3)); tgt.y = 0;
+    const tgt = home.clone().lerp(D.home, 1).addScaledVector(dir, -(A.r * 0.7 + D.r * 0.7 + stop * 0.3)).addScaledVector(side, -A.r * 0.8); tgt.y = 0;
     const from = o.position.clone(); A.c.move = 1; fx.dust(home, 8, B.arena.dust);
-    await anim(mv.pri ? 0.16 : 0.26, (k) => { o.position.lerpVectors(from, tgt, k); o.position.y = Math.sin(k * Math.PI) * hop * (mv.pow >= 80 ? 3 : 1); A.c.lunge = k * 1.4; const c = center(A); fx.glow.spawn(c, rv(1), { c: L.c, I: 3, size: A.h * 0.6, life: 0.25 }); if (type !== 'normal' || surge) motif(fx, type, c, 3, 3, K); }, ease.in);
+    await anim(mv.pri ? 0.16 : 0.26, (k) => { o.position.lerpVectors(from, tgt, k); o.position.y = Math.sin(k * Math.PI) * hop * (mv.pow >= 80 ? 3 : 1); A.c.lunge = k * 1.4; const c = center(A); fx.glow.spawn(c, rv(1), { c: L.c, I: 2, size: A.h * 0.4, life: 0.15, a: 0.4 }); if (type !== 'normal' || surge) motif(fx, type, c, 3, 3, K); }, ease.in);
     A.c.move = 0;
   };
   const sfxKind = mv.fx;
@@ -99,9 +102,9 @@ export async function playMove(B, A, D, mv, surge, impact) {
     case 'bite': {
       B.shot('chase', A, D); await windup(0.2); await charge(1.5, 0.6); B.shot('impact', A, D);
       const p = center(D).lerp(cam.position, 0.15), g = new THREE.Group(), jaws = [];
-      g.position.copy(p); g.lookAt(cam.position); const sz = Math.max(1, D.h * 0.55) * K; g.scale.setScalar(sz);
+      g.position.copy(p); g.lookAt(cam.position); const sz = Math.min(1.5, Math.max(0.8, D.h * 0.4)) * K; g.scale.setScalar(sz);
       for (const s of [1, -1]) {
-        const j = new THREE.Group(), arc = new THREE.Mesh(new THREE.TorusGeometry(1.3, 0.1, 6, 24, Math.PI), addMat(L.c, 4)); j.add(arc);
+        const j = new THREE.Group(), arc = new THREE.Mesh(new THREE.TorusGeometry(1.3, 0.05, 6, 24, Math.PI), addMat(L.c, 3)); j.add(arc);
         for (let i = 0; i < 7; i++) { const an = 0.3 + (i / 6) * 2.54, t = new THREE.Mesh(new THREE.ConeGeometry(0.14, i === 1 || i === 5 ? 0.9 : 0.5, 4), addMat(0xffffff, 3)); t.position.set(Math.cos(an) * 1.05, Math.sin(an) * 1.05, 0); t.rotation.z = an + Math.PI / 2; j.add(t); }
         j.scale.y = s * 0.8; g.add(j); jaws.push(j);
       }
@@ -125,11 +128,12 @@ export async function playMove(B, A, D, mv, surge, impact) {
           else if (mv.id === 'razorleaf') mesh = new THREE.Mesh(new THREE.SphereGeometry(0.5, 8, 4).scale(1, 0.12, 0.4), addMat(0x70ff50, 2.5));
           else if (mv.id === 'poisonsting') { mesh = new THREE.Mesh(new THREE.ConeGeometry(0.08, 1, 6).rotateX(Math.PI / 2), addMat(0xe080ff, 4)); }
           else if (mv.id === 'sludge') mesh = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 2), new THREE.MeshPhysicalMaterial({ color: 0x8020b0, emissive: 0x500880, emissiveIntensity: 2, clearcoat: 1, roughness: 0.1 }));
+          else if (type === 'fire') mesh = new THREE.Mesh(new THREE.SphereGeometry(0.3, 12, 8), addMat(0xff8020, 4));
           else if (mv.id === 'swift') mesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.45), addMat(0xffd060, 4));
           shots.push((async () => {
             await wait(i * 0.07 + 0.001);
             if (mesh) fx.add(mesh, 0.45);
-            await anim(0.45, (k) => { const p = cu.getPoint(k); if (mesh) { mesh.position.copy(p); if (mv.id === 'poisonsting') mesh.lookAt(cu.getPoint(Math.min(1, k + 0.05))); else { mesh.rotation.y += 0.4; mesh.rotation.x += 0.2; } } fx.glow.spawn(p, rv(0.5), { c: mv.id === 'swift' ? 0xffd060 : L.c, I: 4, size: n === 1 ? 2.5 : 0.9, life: 0.25 }); motif(fx, type, p, 2, 1.5, 0.8); light(p, L.c, 40); }, ease.lin);
+            await anim(0.45, (k) => { const p = cu.getPoint(k); if (mesh) { mesh.position.copy(p); if (mv.id === 'poisonsting') mesh.lookAt(cu.getPoint(Math.min(1, k + 0.05))); else { mesh.rotation.y += 0.4; mesh.rotation.x += 0.2; } } if (!clock.skip) fx.glow.spawn(p, rv(0.5), { c: mv.id === 'swift' ? 0xffd060 : L.c, I: 3, size: n === 1 ? 2 : 0.6, life: 0.15 }); motif(fx, type, p, 1, 1.5, 0.8); light(p, L.c, 40); }, ease.lin);
             if (i === 0) { B.shot('impact', A, D); burstHit(); } else { motif(fx, type, d0, 8, 6); fx.sprite(d0.clone().add(rv(0.8)), L.c, 2.5, 0.2); D.c.wobble = 0.8; }
           })());
         }
@@ -140,17 +144,17 @@ export async function playMove(B, A, D, mv, surge, impact) {
     case 'beam': {
       B.shot('attack', A, D); await windup(0.5); B.shot('side', A, D);
       const from = center(A).addScaledVector(dir, A.r * 0.9), w = (0.22 + mv.pow / 160) * K, life = mv.pow >= 80 || surge ? 1.1 : 0.75;
-      A.c.lunge = 1.2; fx.beam(from, d0, L.c, life, w); fx.sprite(from, L.c2, 4 * K, life, 4);
+      A.c.lunge = 1.2; fx.beam(from, d0, L.c, life, w); fx.sprite(from, L.c, 2.5 * K, life, 3);
       for (let i = 1; i < 5; i++) { const p = from.clone().lerp(d0, i / 5); setTimeoutFx(fx, i * 0.06, () => fx.ring(p, L.c, 1.8 * K + w * 2, 0.5, d0.clone().addScaledVector(dir, 10))); }
       await wait(0.15); burstHit();
       let t = 0;
-      await anim(life - 0.15, (k) => { t += 1; for (let i = 0; i < 3; i++) motif(fx, type, from.clone().lerp(d0, rand()), 1, 3, K); motif(fx, type, d0, 3, 9, K); fx.glow.spawn(d0.clone().add(rv(0.5)), rv(10), { c: L.c2, c2: L.c, I: 5, size: 0.5, life: 0.4, drag: 3 }); light(d0, L.c, 100 * K); B.shake(0.12 * K); D.c.wobble = 0.7; if (type === 'water') fx.puff(d0, 0xd0f0ff, { v: rv(5), a: 0.25 }); o.position.copy(home).addScaledVector(dir, -0.5 + Math.sin(t) * 0.05); });
+      await anim(life - 0.15, (k) => { t += 1; motif(fx, type, from.clone().lerp(d0, rand()), 2, 3, K); motif(fx, type, d0, 2, 9, K); fx.glow.spawn(d0.clone().add(rv(0.5)), rv(10), { c: L.c2, c2: L.c, I: 4, size: 0.3, life: 0.3, drag: 3 }); light(d0, L.c, 100 * K); B.shake(0.12 * K); D.c.wobble = 0.7;  o.position.copy(home).addScaledVector(dir, -0.5 + Math.sin(t) * 0.05); });
       await back(0.25); break;
     }
     case 'zap': {
       B.shot('attack', A, D);
       await anim(0.45, () => { const p = center(A).add(rv(A.r + 0.5)); fx.glow.spawn(p, rv(3), { c: L.c, I: 6, size: 0.25, life: 0.2 }); if (Math.random() < 0.3) fx.bolt(center(A), center(A).add(rv(2.5)), L.c, 0.12, 0.5); A.c.lunge = -0.6; });
-      B.shot('side', A, D); A.c.lunge = 1.2; flashScreen('#fff6c0', 0.35);
+      B.shot('side', A, D); A.c.lunge = 1.2; flashScreen("#fff6c0", 0.2);
       const n = mv.pow >= 80 || surge ? 6 : 4;
       for (let i = 0; i < n; i++) {
         if (mv.pow >= 80 || surge || i % 2) fx.bolt(d0.clone().add(V3(rand(-4, 4), 22, rand(-4, 4))), groundD, L.c, 0.25, 1.4 * K);
@@ -163,7 +167,7 @@ export async function playMove(B, A, D, mv, surge, impact) {
     case 'wind': {
       B.shot('attack', A, D); await windup(0.3); B.shot('impact', A, D); A.c.lunge = 0.8;
       const psy = type === 'psychic', h = Math.max(3.5, D.h * 1.8) * K;
-      for (let i = 0; i < 6; i++) { const tor = new THREE.Mesh(new THREE.TorusGeometry(1, 0.05, 6, 40, psy ? 6.28 : 4), addMat(i % 2 ? L.c : L.c2, 3, 0.8)); tor.position.copy(psy ? d0 : groundD);
+      for (let i = 0; i < 6; i++) { const tor = new THREE.Mesh(new THREE.TorusGeometry(1, 0.025, 6, 48, psy ? 6.28 : 4), addMat(i % 2 ? L.c : L.c2, 3, 0.7)); tor.position.copy(psy ? d0 : groundD);
         fx.add(tor, 1.1, (q, k) => { const ph = (k * 1.5 + i / 6) % 1; if (psy) { q.lookAt(cam.position); q.scale.setScalar((0.5 + ph * 3) * K); q.material.opacity = (1 - ph) * (1 - k * k); } else { q.position.y = ph * h; q.rotation.set(Math.PI / 2 + 0.1, 0, k * 20 + i); q.scale.setScalar((1 + ph * 1.8) * Math.max(1, D.r) * (K * 0.9)); q.material.opacity = Math.sin(k * Math.PI) * 0.9; } }); }
       let fired = false;
       await anim(1.0, (k, r) => { if (!fired && r > 0.25) { fired = true; burstHit(); } for (let i = 0; i < 8; i++) { const an = rand(0, 6.28), y = rand(0, h), rr = (1 + (y / h) * 1.6) * Math.max(1, D.r); const p = groundD.clone().add(V3(Math.cos(an) * rr, y, Math.sin(an) * rr)); fx[type === 'fairy' ? 'star' : 'glow'].spawn(p, V3(-Math.sin(an) * 10, 3, Math.cos(an) * 10), { c: i % 2 ? L.c : L.c2, I: 3, size: 0.45 * K, life: 0.3 }); }
