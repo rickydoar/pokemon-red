@@ -81,24 +81,24 @@ export async function superfang(C) {
   const p = C.target().setY(Math.max(D.cy, 1.3 * K)), q = p;
   twoShot(C, { ang: 65, push: 0 });
   await dash(C, to, { w: 0, d: 0.18, hop: 0.3, pal, cam: false });
-  frame(C, p.clone().add(V(0, 0.2 * K, 0)).addScaledVector(C.dir, -0.3), Math.max(5.4 * K, bulk(D) * 2.6), { ang: 55 });
+  frame(C, p.clone().add(V(0, 0.15 * K, 0)).addScaledVector(C.dir, -0.3), Math.max(5.8 * K, bulk(D) * 2.6), { ang: 55 });
   // mark the halfway line
   cleave(S, q, 2.6 * K, 0.05 * K, 0, { pal, life: 0.5 });
   const wind = sg ? 0.4 : 0.3;
   let split = -1;
   const disc = icon(S, ICON.halves, { pal, life: wind + 0.08 + 0.8, glow: 1, order: 22, fn: (f) => {
-    f.mesh.position.copy(p); faceCam(S, f.mesh); f.mesh.scale.setScalar(Math.max(0.001, 2.8 * K * ease.back(seg(f.t, 0, 0.2))));
-    f.k = split < 0 ? 0 : ease.out(seg(f.t - split, 0, 0.7)) * 0.6 + seg(f.t - split, 0, 0.7) * 0.4; f.op = split < 0 ? 0.7 : 1;
+    f.mesh.position.copy(p); faceCam(S, f.mesh); f.mesh.scale.setScalar(Math.max(0.001, 3.1 * K * ease.back(seg(f.t, 0, 0.2))));
+    f.k = split < 0 ? 0 : ease.out(seg(f.t - split, 0, 0.75)) * 0.45 + seg(f.t - split, 0, 0.75) * 0.55; f.op = split < 0 ? 0.7 : 1;
   } });
   const J = jaws(C, G.greatFangs(), p, 0.95 * K, pal, { lower: 0.85, acc: 0xf6f0ff, glow: 1, yaw: 0.25 * side(C) });
   gather(S, p, 24, 3 * K, { pal, over: 0.15 });
   await J.bite(wind, 0.08, 2.2, 1.45);
   const landed = C.hit();
   if (landed) split = disc.t; else disc.kill();
-  J.done(0.34, 0.3);
+  J.done(0.26, 0.3);
   S.post({ ab: 0.35, blur: 0.3, shock: 0.6, at: p }); S.shake(0.8);
-  cleave(S, q, 4.5 * K, 0.26 * K, 0, { pal, life: 0.55, glow: 1.1 });
-    flare(S, q, 1.0 * K, { pal, life: 0.25, sx: 2.4, glow: 1 });
+  cleave(S, q, 4.5 * K, 0.26 * K, 0, { pal, life: 0.5, glow: 1.1 });
+  flare(S, q, 1.0 * K, { pal, life: 0.25, sx: 2.4, glow: 1 });
   const v = view(S);
   for (const d of [1, -1]) sparks(S, p, 18, 20, { pal, dir: v.r.clone().multiplyScalar(d), spread: 0.25 });
   chips(S, p, 14, 8, 0.13 * kd, [pal[1], pal[2]]);
@@ -118,28 +118,31 @@ const FEATHER = [0xfff6e6, 0xe8c898, 0xc89868];
 function jab(C, p, s, pal, o = {}) {
   const S = C.S, v = view(S), sd = side(C), q = p, size = s;
   const a = o.a ?? -0.3; // screen pitch
-  const d = v.r.clone().multiplyScalar(sd * Math.cos(a)).addScaledVector(v.u, Math.sin(a)).addScaledVector(v.f, -0.25).normalize();
-  const go = o.go ?? 0.07, life = go + (o.hold || 0.16);
+  const d = v.r.clone().multiplyScalar(sd * Math.cos(a)).addScaledVector(v.u, Math.sin(a)).addScaledVector(v.f, -0.2).normalize();
+  const wind = o.wind || 0, go = wind + (o.go ?? 0.07), life = go + (o.hold || 0.16);
   const f = prop(S, G.beak(), { pal, acc: 0xffc23a, glow: 0.9, order: 26, life, over: 3, fn: (f) => {
-    const k = seg(f.t, 0, go), out = seg(f.t, go, life);
-    f.mesh.position.copy(q).addScaledVector(d, (-0.8 * (1 - k * k) + 0.35 * k - 0.3 * ease.out(out)) * size);
+    const w0 = wind ? seg(f.t, 0, wind) : 1, k = seg(f.t, wind, go), out = seg(f.t, go, life);
+    const x = -0.8 - 0.3 * ease.out(w0) + 1.4 * k * k - 0.35 * ease.out(out);
+    f.mesh.position.copy(q).addScaledVector(d, x * size);
     f.mesh.lookAt(f.mesh.position.clone().add(d));
-    const w = size * (1 - out * 0.5); f.mesh.scale.set(w, w, size * (1.3 - 0.3 * k)); f.fade(out, 0.35);
+    const g = wind ? Math.max(0.01, ease.back(w0)) : 1, w = size * g * (1 - out * 0.5);
+    f.mesh.scale.set(w, w, size * g * (1.15 - 0.15 * k)); f.fade(out, 0.4);
   } });
-  streak(S, q.clone().addScaledVector(d, -3 * size), q.clone().addScaledVector(d, -0.6 * size), { pal, r: 0.28 * size, life: 0.25, len: 0.8 });
+  const trail = () => streak(S, q.clone().addScaledVector(d, -3.2 * size), q.clone().addScaledVector(d, -0.8 * size), { pal, r: 0.3 * size, life: 0.25, len: 0.8 });
+  if (wind) S.after(wind, trail); else trail();
   return { f, go, ang: sd > 0 ? a : PI - a };
 }
 export async function peck(C) {
   const S = C.S, A = C.A, D = C.D, sg = C.surge, pal = sg ? [0x4a3ad0, 0x8a7aff, 0xd0c8ff, 0xffffff] : P.sky, K = scaleOf(D) * (sg ? 1.35 : 1.05);
   surgeOn(C, pal);
-  const to = spot(C, 1.6 * scaleOf(D), 1.1).setY(reach(C, 0.8) + 0.3);
+  const to = spot(C, 1.9 * scaleOf(D), 1.3).setY(reach(C, 0.8) + 0.3);
   await dash(C, to, { w: 0.18, d: 0.24, hop: 1.0, pal });
-  closeUp(C, { room: sg ? 3.2 : 2.6, ang: 68, lead: 0.6 });
+  closeUp(C, { room: sg ? 3.3 : 2.8, ang: 68, lead: 0.85, up: 0.15 });
   const v = view(S), n = sg ? 7 : 2;
-  const poke = (d) => C.tw(d, (k, t) => { const e = Math.sin(t * PI); C.o.position.copy(to).addScaledVector(C.dir, e * 0.6); tilt(C, A, e * 0.45); }, ease.lin);
+  const poke = (d, from = 0) => C.tw(d, (k, t) => { const e = Math.sin(t * PI), r = from * (1 - seg(t, 0, 0.3)); C.o.position.copy(to).addScaledVector(C.dir, e * 0.6 - r * 0.3); tilt(C, A, e * 0.45 - r * 0.3); }, ease.lin);
   for (let i = 0; i < n; i++) {
     const o = C.target().addScaledVector(v.u, (i % 2 ? -0.35 : 0.4) * K * rand(0.6, 1.2)).addScaledVector(v.r, rand(-0.3, 0.3) * K);
-    const j = jab(C, o, 0.8 * K, pal, { a: i % 2 ? 0.15 : -0.5 });
+    const j = jab(C, o, 0.85 * K, pal, { a: i % 2 ? 0.15 : -0.5, go: 0.08 });
     snd('whoosh');
     const mv = poke(sg ? 0.08 : 0.13); await C.wait(j.go);
     pierce(S, o, 0.9 * K, { pal }); thrust(S, o, 1.2 * K, j.ang, { pal, n: 4, spread: 0.35, life: 0.22 });
@@ -147,11 +150,14 @@ export async function peck(C) {
     leaves(S, o, 2, 3, { sh: SH.feather, cols: FEATHER, s: 0.22 });
     await mv;
   }
-  const p = C.target(), j = jab(C, p, 1.15 * K, pal, { a: -0.25, go: 0.09, hold: 0.24 });
-  const mv = poke(0.25); await C.wait(j.go);
+  const p = C.target(), wind = sg ? 0.22 : 0.13, j = jab(C, p, 1.05 * K, pal, { a: -0.4, wind, go: 0.07, hold: 0.3 });
+  if (sg) gather(S, p, 24, 3, { pal, life: 0.2 });
+  await C.tw(wind, (k) => { C.o.position.copy(to).addScaledVector(C.dir, -0.3 * k); tilt(C, A, -0.3 * k); }, ease.out);
+  snd('whoosh');
+  const mv = poke(0.25, 1); await C.wait(j.go - wind);
   C.hit();
-  impact(C, p, K, pal, { n: 8, inner: 0.25 });
-  pierce(S, p, 1.3 * K, { pal: PAL.gold, life: 0.3 });
+  impact(C, p, 0.9 * K, pal, { n: 8, inner: 0.25 });
+  pierce(S, p.clone().addScaledVector(C.dir, 0.3 * K), 1.1 * K, { pal: PAL.gold, life: 0.25 });
   thrust(S, p, 2.2 * K, j.ang, { pal, n: 6, spread: 0.35 });
   leaves(S, p, sg ? 24 : 10, 5, { sh: SH.feather, cols: FEATHER, s: 0.26 * Math.sqrt(K) });
   surgeHit(C, pal, p, { dust: false, crater: false });
@@ -163,6 +169,6 @@ export async function peck(C) {
     for (let i = 0; i < 3; i++) streak(S, a, b, { pal: i ? pal : PAL.gold, r: 0.4, life: 0.8, len: 1, hel: [1.8, 0.6, 2.5, i * 2.1] });
     for (let i = 0; i < 4; i++) S.after(i * 0.06, () => ring(S, p.clone().addScaledVector(C.dir, i * 1.5), 3 - i * 0.4, { pal, face: C.dir, life: 0.5, w: 0.3 }));
   }
-  await mv; await C.wait(sg ? 0.5 : 0.18);
+  await mv; await C.wait(sg ? 0.5 : 0.14);
   await retreat(C, 0.36, 0.8);
 }

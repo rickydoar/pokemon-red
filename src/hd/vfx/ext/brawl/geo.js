@@ -156,19 +156,28 @@ export const G = {
     b.sweep(pts, (t) => { const s = Math.sin(Math.PI * t); return [0.04 + 0.22 * s, 0.05 + 0.24 * s]; }, { nv: 28, nu: 14 });
     return b.done();
   }),
-  // Beak pointing down +Z with its tip at the origin.
+  // Beak pointing down +Z with its tip at the origin, trailing a crest of energy plumes.
   beak: () => once('beak', () => {
-    const b = new Build();
-    b.sweep([[0, 0.14, -1.4], [0, 0.17, -0.85], [0, 0.08, -0.35], [0, -0.08, 0]], (t) => { const k = (1 - t) ** 0.8; return [0.32 * k + 0.005, 0.3 * k + 0.005]; }, { ref: [0, 1, 0], cap0: 0.1, cap1: 0, nv: 20, nu: 16, info: (p, u, v) => [1, clamp01(v * 3), 0] });
-    b.sweep([[0, -0.2, -1.35], [0, -0.17, -0.8], [0, -0.1, -0.25]], (t) => { const k = (1 - t) ** 0.9; return [0.26 * k + 0.005, 0.15 * k + 0.005]; }, { ref: [0, 1, 0], cap0: 0.1, cap1: 0, nv: 14, nu: 12, info: (p, u, v) => [0.85, clamp01(v * 3), -0.5] });
+    const b = new Build(), up = [0, 1, 0];
+    const solid = (acc, shade) => (p, u, v) => [acc, clamp01(v * 4 + 0.2), shade];
+    b.sweep([[0, 0.16, -1.5], [0, 0.22, -0.95], [0, 0.12, -0.42], [0, -0.12, 0]], (t) => { const k = (1 - t) ** 0.75; return [0.36 * k + 0.006, 0.36 * k + 0.006]; }, { ref: up, cap0: 0.12, cap1: 0, nv: 22, nu: 18, info: solid(1, 0) });
+    b.sweep([[0, -0.26, -1.45], [0, -0.24, -0.9], [0, -0.14, -0.3]], (t) => { const k = (1 - t) ** 0.85; return [0.3 * k + 0.006, 0.17 * k + 0.006]; }, { ref: up, cap0: 0.12, cap1: 0, nv: 14, nu: 14, info: solid(1, -0.55) });
+    // nostrils
+    for (const s of [-1, 1]) b.blob([s * 0.27, 0.27, -1.02], [0.04, 0.045, 0.1], { seg: [8, 6], rot: [0.1, s * 0.25, 0], shade: -1.2, acc: 0.3 });
+    // plumes
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * TAU + 0.5, c = Math.cos(a), s = Math.sin(a), L = i % 2 ? 0.7 : 0.95;
+      b.sweep([[c * 0.2, s * 0.24, -1.25], [c * 0.36, s * 0.44, -1.25 - L * 0.45], [c * 0.4, s * 0.5, -1.25 - L]], (t) => { const w = Math.sin(Math.PI * Math.min(1, t * 0.9 + 0.1)); return [0.15 * w + 0.01, 0.07 * w + 0.01]; }, { ref: [c, s, 0], nv: 10, nu: 8, cap0: 0.1, cap1: 0.2, info: (p, u, v) => [0, clamp01(1.6 - v * 1.3), 0] });
+    }
     return b.done();
   }),
   // Open chopping hand. Fingers point +X, the little-finger edge faces -Y, palm faces +Z.
   hand: () => once('hand', () => {
     const b = new Build();
-    b.blob([0.02, 0, 0], [0.44, 0.39, 0.15], { e: 0.65 });
-    const L = [0.52, 0.68, 0.74, 0.66];
-    for (let i = 0; i < 4; i++) { const y = -0.285 + i * 0.19; b.sweep([[0.2, y, 0], [0.3 + L[i] * 0.5, y * 1.01, 0.01], [0.34 + L[i], y * 1.02, 0.02]], (t) => [0.097 - t * 0.015, 0.09 - t * 0.015], { nv: 14, nu: 12 }); }
+    b.blob([0.02, 0, 0], [0.46, 0.38, 0.15], { e: 0.65 });
+    b.blob([0.0, -0.24, 0.03], [0.36, 0.16, 0.14], { seg: [16, 10] }); // heel of the hand, the striking edge
+    const L = [0.5, 0.66, 0.72, 0.64];
+    for (let i = 0; i < 4; i++) { const y = -0.27 + i * 0.18; b.sweep([[0.2, y, 0], [0.3 + L[i] * 0.5, y * 0.97, 0.01], [0.34 + L[i], y * 0.9, 0.02]], (t) => [0.1 - t * 0.018, 0.09 - t * 0.015], { nv: 14, nu: 12 }); }
     b.blob([-0.08, 0.2, 0.08], [0.26, 0.17, 0.12], { seg: [14, 10] });
     b.sweep([[-0.12, 0.3, 0.08], [0.14, 0.43, 0.14], [0.44, 0.4, 0.15]], (t) => 0.12 - t * 0.03, { nv: 12 });
     b.sweep([[-0.3, 0, 0], [-0.8, 0.01, 0], [-1.5, 0.03, 0]], (t) => [0.25 * (1 - t * 0.45), 0.17 * (1 - t * 0.4)], { cap1: 0.1, info: fadeAlong('x', -0.6, -1.4) });

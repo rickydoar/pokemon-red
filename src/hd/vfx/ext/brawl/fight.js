@@ -15,21 +15,21 @@ function limb(C, geo, p, s, pal, o = {}) {
   const arm = (o.arm ?? 1.6) * size, end = o.end ?? 0;
   const along = (a, out = V()) => out.copy(v.r).multiplyScalar(sd * Math.cos(a)).addScaledVector(v.u, Math.sin(a));
   const pivot = q.clone().addScaledVector(along(end), -arm - (o.tip ?? 0.5) * size);
-  const st = { a: o.start ?? 1.5, g: 0 };
+  const st = { a: o.start ?? 1.5, g: 0, x: 0 }, push = (o.push || 0) * size;
   const f = prop(S, geo, { pal, acc: 0xfff4e0, glow: 0.9, order: 26, over: 3 + Math.min(C.D.r, 3) });
-  const place = () => { f.mesh.position.copy(pivot).addScaledVector(along(st.a, _p), arm); orient(S, f.mesh, st.a + (o.cock || 0), size * st.g, { flip: sd < 0, yaw: o.yaw ?? -0.3 }); };
+  const place = () => { f.mesh.position.copy(pivot).addScaledVector(along(st.a, _p), arm - st.x); orient(S, f.mesh, st.a + (o.cock || 0), size * st.g, { flip: sd < 0, yaw: o.yaw ?? -0.3 }); };
   f.fn = place; place();
   const start = st.a;
   return {
     f, st, q,
     async swing(wind, hitT) {
-      await C.tw(wind, (k) => { st.g = ease.back(k); st.a = start + (start - end) * 0.15 * k; }, ease.lin);
+      await C.tw(wind, (k) => { st.g = ease.back(k); st.a = start + (start - end) * 0.15 * k; st.x = push * k; }, ease.lin);
       snd('whoosh');
-      const a0 = start + (start - end) * 0.15, mid = pivot.clone().addScaledVector(along((a0 + end) / 2), arm * 1.5);
-      streak(S, pivot.clone().addScaledVector(along(a0), arm), pivot.clone().addScaledVector(along(end), arm), { c1: mid, pal, r: 0.4 * size, life: hitT + 0.25, len: 1, ease: ease.in, order: 24 });
-      await C.tw(hitT, (k) => { st.a = lerp(a0, end, k); }, (t) => t * t);
+      const a0 = start + (start - end) * 0.15, mid = pivot.clone().addScaledVector(along((a0 + end) / 2), push ? arm : arm * 1.5);
+      streak(S, pivot.clone().addScaledVector(along(a0), arm - push * 2), pivot.clone().addScaledVector(along(end), arm), { c1: mid, pal, r: 0.4 * size, life: hitT + 0.25, len: 1, ease: ease.in, order: 24 });
+      await C.tw(hitT, (k) => { st.a = lerp(a0, end, k); st.x = push * (1 - k); }, (t) => t * t);
     },
-    done(d = 0.35, follow = 0.3) { f.release(d, (f, k) => { st.a = end + Math.sign(end - start) * follow * ease.out(k); f.flash = 0.6 * (1 - seg(f.t, 0, 0.1)); place(); f.fade(k, 0.4); }); },
+    done(d = 0.35, follow = 0.3) { f.release(d, (f, k) => { st.a = end + Math.sign(end - start) * follow * ease.out(k); f.flash = 0.35 * (1 - seg(f.t, 0, 0.1)); place(); f.fade(k, 0.4); }); },
   };
 }
 
@@ -39,7 +39,7 @@ export async function karatechop(C) {
   surgeOn(C, pal);
   const to = spot(C, 1.2 * scaleOf(D), 1.0).setY(reach(C, 0.6));
   await dash(C, to, { w: 0.2, d: 0.22, hop: 0.5, pal });
-  closeUp(C, { room: sg ? 4.2 : 3.3, up: sg ? 0.9 : 0.55, ang: 70, lead: 0.6 });
+  closeUp(C, { room: sg ? 4.3 : 3.3, up: sg ? 0.85 : 0.55, ang: 70, lead: sg ? 0.3 : 0.6 });
   const p = C.target(), sd = side(C);
   if (sg) for (let i = 0; i < 2; i++) {
     const h = limb(C, G.hand(), p, 1.3 * scaleOf(D), pal, { sd: i ? -sd : sd, start: 0.9, end: -0.5, arm: 1.0 });
@@ -51,6 +51,7 @@ export async function karatechop(C) {
   const body = C.tw(0.3, (k, t) => { C.o.position.copy(to); C.o.position.y += Math.sin(t * PI) * 0.6; tilt(C, A, lerp(-0.25, 0.4, ease.in(t))); }, ease.lin);
   await h.swing(sg ? 0.3 : 0.21, 0.08); await body;
   C.hit(); h.done(0.4, 0.2);
+  if (sg) closeUp(C, { room: 4.6, up: 0.5, ang: 70, lead: -0.9 });
   const ang = -PI / 2 + sd * 0.18;
   const cutAt = h.q.clone().add(V(0, 0.6 * K, 0));
   slash(S, p, 2.4 * K, { pal, roll: sd > 0 ? 0.2 : PI - 0.2, flip: sd > 0, w: 0.4, span: 2.2, life: 0.35 });
@@ -64,9 +65,17 @@ export async function karatechop(C) {
   dust(S, C.dh, 8, { sp: 4, s: 0.5 * Math.min(K, 1.6) });
   surgeHit(C, pal, p, { crater: false });
   if (sg) {
-    // the cut runs on through the arena
-    S.band('energy', { a: g0.clone().setY(0), b: g0.clone().setY(12), pal, life: 0.8, r: 1.2, taper: 0.1, cap: 0.5, round: 0, glow: 1.3, mask: [1, 0.1, 0.6, 0.6], fn: (f, k) => { const c = g0.clone().lerp(g1, ease.out(seg(k, 0, 0.4))); f.path(c, c.clone().setY(12)); f.rad(1.4 * (1 - k) + 0.05); f.ero = seg(k, 0.3, 1); } });
-    for (let i = 0; i < 5; i++) S.after(i * 0.05, () => { const c = g0.clone().lerp(g1, i / 5); spikes(S, c, 3, 3, { pal, w: 0.35, up: 2 }); debris(S, c.clone().setY(0.2), 4, { s: 0.22, up: 9 }); });
+    // a towering crescent of force runs on through the arena
+    const wave = (dl, r, pl) => {
+      const base = new THREE.Quaternion().copy(S.cam.quaternion); base.multiply(new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), sd > 0 ? 0 : PI));
+      S.shape('energy', GEO.arc(2.2, 0.5), { pal: pl, life: 0.75 + dl, glow: 1.2, order: 25, depthTest: false, flow: [0.5, 0.8, 0, -1.6], mask: [1, 0.3, 0.3, 0.6], ext: [1, 0.85, 0, 0], fn: (f) => {
+        const k = seg(f.t, dl, 0.75 + dl); f.mesh.visible = k > 0;
+        f.mesh.position.copy(p).addScaledVector(C.dir, lerp(0, 6.5, 1 - (1 - k) ** 2)); f.mesh.position.y = Math.max(p.y, r * 0.75);
+        f.mesh.quaternion.copy(base); f.mesh.scale.set(r * 0.8, r * (0.7 + 0.5 * ease.out(k)), r); f.ero = seg(k, 0.35, 1);
+      } });
+    };
+    wave(0, 3.6, pal); wave(0.1, 2.8, PAL.gold);
+    for (let i = 0; i < 6; i++) S.after(i * 0.05, () => { const c = g0.clone().lerp(g1, i / 6); spikes(S, c, 3, 3.4, { pal, w: 0.4, up: 2.2, life: 0.5 }); debris(S, c.clone().setY(0.2), 4, { s: 0.22, up: 9 }); });
   }
   await C.tw(sg ? 0.6 : 0.3, (k) => { C.o.position.copy(to); tilt(C, A, 0.4 * (1 - k)); });
   await retreat(C, 0.34, 0.5);
@@ -80,22 +89,23 @@ function stamp(S, p, s, pal, roll, flip) {
 }
 async function kick(C, p, K, pal, high, to) {
   const S = C.S, sd = side(C);
-  const L = limb(C, G.foot(), p, 1.15 * K, pal, high ? { start: -0.6, end: 0.45, arm: 1.2, cock: -0.4, yaw: -0.3, tip: 0.6 } : { start: 0.45, end: -0.15, arm: 1.2, cock: -0.3, yaw: -0.4, tip: 0.6 });
-  const body = C.tw(0.2, (k, t) => { C.o.position.copy(to).addScaledVector(C.dir, Math.sin(t * PI) * 0.4); C.o.position.y += Math.sin(t * PI) * (high ? 0.7 : 0.2); tilt(C, C.A, -0.3 * Math.sin(t * PI), 0, (high ? -1 : 1) * t * TAU * (C.A.c.hd || bulk(C.A) > 2.6 ? 0 : 1)); }, ease.lin);
-  await L.swing(0.1, 0.08);
-  L.done(0.22, 0.2);
-  const roll = (sd > 0 ? 0 : PI) + (high ? 0.6 * sd : -0.2 * sd);
-  slash(S, p, 2.1 * K, { pal, roll, w: 0.4, span: 2.4, flip: high ? sd < 0 : sd > 0, life: 0.35 });
-  stamp(S, L.q.clone().addScaledVector(view(S).r, sd * 0.15 * K), 0.62 * K, pal, -sd * (high ? 0.5 : 1.2), high ? 1 : -1);
+  const L = limb(C, G.foot(), p, 1.15 * K, pal, high ? { start: -0.05, end: 0.4, arm: 1.3, push: 0.6, cock: -0.25, yaw: -0.3, tip: 0.6 } : { start: -0.1, end: 0.05, arm: 1.6, push: 0.9, cock: -0.15, yaw: -0.45, tip: 0.6 });
+  const body = C.tw(0.22, (k, t) => { C.o.position.copy(to).addScaledVector(C.dir, Math.sin(t * PI) * 0.4); C.o.position.y += Math.sin(t * PI) * (high ? 0.7 : 0.2); tilt(C, C.A, -0.3 * Math.sin(t * PI), 0, (high ? -1 : 1) * t * TAU * (C.A.c.hd || bulk(C.A) > 2.6 ? 0 : 1)); }, ease.lin);
+  await L.swing(0.12, 0.08);
+  L.done(0.24, high ? 0.2 : 0.05);
+  const roll = (sd > 0 ? 0 : PI) + (high ? 0.6 * sd : 0.05 * sd);
+  if (high) slash(S, p, 2.1 * K, { pal, roll, w: 0.4, span: 2.4, flip: sd < 0, life: 0.35 });
+  else { thrust(S, p, 1.7 * K, roll, { pal, n: 5, spread: 0.45, life: 0.3 }); ring(S, p, 1.6 * K, { pal, face: C.dir, life: 0.28, w: 0.3, depthTest: false, order: 25 }); }
+  stamp(S, L.q.clone().addScaledVector(view(S).r, sd * 0.15 * K), 0.7 * K, pal, -sd * (high ? 0.45 : 0.8), high ? 1 : -1);
   return { body };
 }
 export async function doublekick(C) {
   const S = C.S, D = C.D, sg = C.surge, pal = sg ? P.fangG : P.kick, K = scaleOf(D) * (sg ? 1.5 : 1.05);
   surgeOn(C, pal);
-  const to = spot(C, 1.5 * scaleOf(D), 0.9).setY(reach(C, 0.6));
+  const to = spot(C, 1.8 * scaleOf(D), 1.1).setY(reach(C, 0.6));
   await dash(C, to, { w: 0.2, d: 0.22, hop: 0.6, pal });
-  closeUp(C, { room: sg ? 3.6 : 2.9, ang: 70, up: 0.15, lead: 0.7 });
-  const low = C.target().setY(Math.max(0.7 * K, D.cy * 0.8)), high = C.target().setY(Math.max(1.1 * K, D.cy + D.h * 0.15));
+  closeUp(C, { room: sg ? 3.6 : 2.9, ang: 70, up: 0.15, lead: 0.8 });
+  const low = C.target().setY(Math.max(0.9 * K, D.cy * 0.8)), high = C.target().setY(Math.max(1.1 * K, D.cy + D.h * 0.15));
   for (let i = 0; i < (sg ? 3 : 1); i++) {
     const hi = i % 2 === 1, at = hi ? high : low;
     const { body } = await kick(C, at, K, pal, hi, to);
@@ -119,9 +129,9 @@ export async function doublekick(C) {
 export async function brickbreak(C) {
   const S = C.S, A = C.A, D = C.D, sg = C.surge, pal = sg ? P.ki : P.brk, kd = scaleOf(D), K = kd * (sg ? 1.45 : 1.1);
   surgeOn(C, pal);
-  const to = spot(C, (sg ? 3.4 : 3.0) * kd, 0.6).setY(reach(C, 0.6));
+  const to = spot(C, (sg ? 3.8 : 3.5) * kd, 0.9).setY(reach(C, 0.6));
   await dash(C, to, { w: 0.2, d: 0.22, hop: 0.4, pal });
-  closeUp(C, { room: sg ? 4 : 3, ang: 74, lead: sg ? 1.6 : 1.2, up: sg ? 0.4 : 0.15 });
+  closeUp(C, { room: sg ? 4.1 : 3.1, ang: 74, lead: sg ? 1.7 : 1.35, up: sg ? 0.4 : 0.15 });
   // The wall stands between the fighters, turned a little toward the camera so its courses read.
   const nrm = C.dir.clone().negate().add(V(0.75, 0, 0)).normalize(), across = V(-nrm.z, 0, nrm.x);
   const bs = 0.6 * kd * (sg ? 1.3 : 1), rows = sg ? 8 : 6, cols = sg ? 4 : 3;
@@ -147,10 +157,10 @@ export async function brickbreak(C) {
   const place = () => { fist.mesh.position.copy(q).addScaledVector(fwd, st.x * size); orient(S, fist.mesh, 0, size * st.g, { flip: sd < 0, yaw: 0.4, pitch: 0.2 }); };
   fist.fn = place; place();
   gather(S, () => fist.mesh.position, 20, 1.8 * K, { pal, over: 0.15, life: 0.22 });
-  await C.tw(sg ? 0.45 : build, (k) => { st.g = ease.back(seg(k, 0, 0.6)); st.x = lerp(-1.2, -1.6, k); C.o.position.copy(to).addScaledVector(C.dir, -0.4 * k); tilt(C, A, -0.2 * k); }, ease.out);
+  await C.tw(sg ? 0.45 : build, (k) => { st.g = ease.back(seg(k, 0, 0.6)); st.x = lerp(-1.0, -1.35, k); C.o.position.copy(to).addScaledVector(C.dir, -0.4 * k); tilt(C, A, -0.2 * k); }, ease.out);
   snd('whoosh');
   streak(S, fist.mesh.position.clone().addScaledVector(fwd, -1), q, { pal, r: 0.5 * size, life: 0.3, len: 1, ease: ease.in });
-  await C.tw(0.07, (k) => { st.x = lerp(-1.6, -0.4, k); C.o.position.copy(to).addScaledVector(C.dir, lerp(-0.4, 0.6, k)); tilt(C, A, 0.35); }, (t) => t * t);
+  await C.tw(0.07, (k) => { st.x = lerp(-1.35, -0.4, k); C.o.position.copy(to).addScaledVector(C.dir, lerp(-0.4, 0.6, k)); tilt(C, A, 0.35); }, (t) => t * t);
   wall.kill();
   C.hit();
   const through = C.dir.clone().add(V(0.25, 0, 0)).normalize();
@@ -160,8 +170,8 @@ export async function brickbreak(C) {
   } });
   debris(S, hitP, 14, { pal: P.clay, dir: through, sp: 7, up: 5, s: 0.12 * kd });
   for (let i = 0; i < 6; i++) S.P.add(SH.puff, hitP.clone().add(rdir(0.6 * kd)), rdir(3).addScaledVector(through, 3), { c: 0xe8b090, s: 0.3 * K, s1: 0.7 * K, grow: 1, life: 0.7, drag: 3, a: 0.6 });
-  fist.release(0.4, (f, k) => { st.x = lerp(-0.4, 0.9, ease.out(seg(k, 0, 0.4))); f.flash = 0.7 * (1 - seg(f.t, 0, 0.12)); place(); f.fade(k, 0.4); });
-  impact(C, hitP, 1.15 * K, pal, { post: 1.5, n: 12 });
+  fist.release(0.4, (f, k) => { st.x = lerp(-0.4, 0.9, ease.out(seg(k, 0, 0.4))); f.flash = 0.4 * (1 - seg(f.t, 0, 0.12)); place(); f.fade(k, 0.4); });
+  impact(C, hitP, 1.05 * K, pal, { post: 1.5, n: 12 });
   thrust(S, hitP, 2.6 * K, sd > 0 ? 0 : PI, { pal, n: 8, spread: 0.5, life: 0.4 });
   ring(S, hitP, 2.6 * K, { pal, face: nrm, life: 0.4, w: 0.25 });
   // a guard shattering behind the bricks

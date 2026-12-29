@@ -7,7 +7,7 @@ import { G, mirror } from './geo.js';
 
 export const P = {
   scuffle: [0x8a1c3a, 0xf0503c, 0xffa070, 0xfff0e0],
-  bonk: [0xc8506a, 0xff8f70, 0xffd08a, 0xfffbe8],
+  bonk: [0xb02a6a, 0xff5f96, 0xffb0c4, 0xfff4f8],
   ram: [0xc05a10, 0xffa020, 0xffe070, 0xffffff],
   slam: [0x9a3a20, 0xf07a30, 0xffc060, 0xfff6dc],
   static: [0xd89a00, 0xffd820, 0xfff27a, 0xffffff],
@@ -21,7 +21,7 @@ export const P = {
   kiG: [0xc01830, 0xff4a3a, 0xffb050, 0xfff8e0],
   sky: [0x3a6ad8, 0x78b0ff, 0xc8e4ff, 0xffffff],
   chop: [0xb0202a, 0xff5a30, 0xffb070, 0xfff6e8],
-  kick: [0xc0401a, 0xff8a1a, 0xffd860, 0xffffff],
+  kick: [0xb04a10, 0xffa41c, 0xffe070, 0xffffff],
   brk: [0xa81a3a, 0xff4a48, 0xffa860, 0xfff4e0],
   clay: [0x7a3040, 0xc85a3a, 0xe8905e, 0xffe0c0],
   earth: [0x6a5070, 0xb08868, 0xe0c098, 0xfff0d8],
@@ -165,7 +165,7 @@ export function fit(C, pts, o = {}) {
 }
 // Points bounding a fighter standing at p.
 export function bounds(s, p, pad = 0.3, top = s.h) {
-  const r = Math.min(s.r, 2.6) * 0.8 + pad;
+  const r = Math.max(Math.min(s.r, 3) * 0.9, s.h * 0.4) + pad;
   return [V(p.x - r, p.y, p.z), V(p.x + r, p.y, p.z), V(p.x, p.y, p.z - r), V(p.x, p.y, p.z + r), V(p.x - r, p.y + top, p.z), V(p.x + r, p.y + top, p.z), V(p.x, p.y + top, p.z - r), V(p.x, p.y + top, p.z + r)];
 }
 // Both fighters in frame, with `top` meters of headroom.
@@ -200,7 +200,7 @@ export const spring = (t, f = 30, d = 9) => Math.exp(-t * d) * Math.cos(t * f);
 // Where the attacker stops, a little to the far side of the camera.
 export function spot(C, gap = 0.3, off = 0.7) {
   const ra = Math.min(C.A.r, 2.4), rd = Math.min(C.D.r, 2.4);
-  return C.at(Math.max(1, C.dist - (ra * 0.75 + rd * 0.75 + gap)), -off * Math.min(ra, 1.8), 0);
+  return C.at(Math.max(1.5, C.dist - (ra * 0.75 + rd * 0.75 + gap * (1 - Math.max(0, ra - 1.2) * 0.35))), -off * Math.min(ra, 1.8), 0);
 }
 // Height that brings a small attacker's middle up toward a tall defender.
 export const reach = (C, k = 0.7) => clamp((C.D.cy - C.A.cy) * k, 0, 2.2);
@@ -218,7 +218,7 @@ export async function dash(C, to, o = {}) {
     const a = bulk(C.A), b = bulk(C.D);
     if (C.surge) heroShot(C, { ang: 60, room: 2.2 });
     // the stock chase shot crops mismatched or very large fighters
-    else if (Math.max(a, b) > 2.6 || Math.max(a, b) / Math.min(a, b) > 1.5) twoShot(C, { ang: 55, fov: 46, push: 0.1, k: 4, back: 0.5 });
+    else if (Math.max(a, b) > 2.6 || Math.max(a, b) / Math.min(a, b) > 1.5) twoShot(C, { ang: 68, fov: 46, push: 0.04, k: 4, back: 0.6, drift: 0.3 });
     else C.shot('chase');
   }
   if (w) await C.windup(w, back, (k) => { if (!C.A.c.hd) squash(C.A, 0.12 * k); });
@@ -390,7 +390,7 @@ export function surgeOn(C, pal) {
   S.setDim(0.65); S.setVig(0.45);
   gather(S, () => C.mid(), 44, 3.5 * K, { pal, over: 0.3, s: 0.06 });
   groundRing(S, C.home, 6, { pal, life: 0.6 });
-  aura(S, () => C.o.position, C.A, pal, 0.45, 0.9, { n: 4, a: 0.6 });
+  aura(S, () => C.o.position, C.A, pal, 0.4, 0.9, { a: 0.6, front: false });
 }
 export function surgeHit(C, pal, p = C.target(), o = {}) {
   if (!C.surge) return; const S = C.S;
@@ -404,29 +404,21 @@ export function surgeHit(C, pal, p = C.target(), o = {}) {
   sparks(S, p, 50, 24, { pal, s: 0.07, l: 1.5 });
   S.setDim(0, 2.5);
 }
-// Ki aura wrapped around a fighter: layered silhouettes behind it and a few rising tongues at its sides.
+// Ki aura wrapped around a fighter: layered silhouettes behind it and a few licks at its flanks.
 export function aura(S, follow, s, pal, life, K = 1, o = {}) {
-  const R = (Math.max(Math.min(s.r, 2.6) * 0.8, Math.min(s.h, 5) * 0.42) + 0.2) * K, h = (Math.min(s.h, 6) + 0.4) * (0.75 + K * 0.35);
-  const glow = o.glow ?? 0.8, a = o.a ?? 0.85;
-  const layer = (m, op, order, depth) => icon(S, ICON.aura, { pal, life, glow: glow * 0.8, order, depthTest: true, ext: [op, 0.5], fn: (f, k) => {
+  const R = Math.max(Math.min(s.r, 2.6) * 0.8, Math.min(s.h, 5) * 0.42) + 0.2, h = Math.min(s.h, 6) + 0.4;
+  const glow = o.glow ?? 0.8, a = o.a ?? 0.9;
+  // the card's core is half its width and the silhouette stands on y = -0.9
+  const W = R * 2.5 * (0.6 + 0.4 * K), H = Math.max(h * 0.85, W * 0.8) * (0.6 + 0.4 * K);
+  const layer = (m, op, order, depth, front = 0) => icon(S, ICON.aura, { pal, life, glow, order, depthTest: true, ext: [op, 0.6, front], fn: (f, k) => {
     const q = follow(), d = _off.set(q.x - S.cam.position.x, 0, q.z - S.cam.position.z).normalize(), g = ease.back(seg(f.t, 0, 0.25));
-    const H = h * 0.78 * m * g + 0.01, pulse = 1 + Math.sin(f.t * 30 + m) * 0.03;
-    f.mesh.position.set(q.x, q.y + H * 0.9, q.z).addScaledVector(d, R * depth);
+    const hh = H * m * g + 0.01, pulse = 1 + Math.sin(f.t * 30 + m) * 0.025;
+    f.mesh.position.set(q.x, q.y + hh * 0.9 - 0.05, q.z).addScaledVector(d, R * depth);
     f.mesh.rotation.set(0, Math.atan2(-d.x, -d.z), 0);
-    f.mesh.scale.set(R * 2.1 * m * pulse * (0.5 + 0.5 * g), H, 1); f.ero = seg(k, 0.7, 1);
+    f.mesh.scale.set(W * m * pulse * (0.5 + 0.5 * g), hh, 1); f.ero = seg(k, 0.7, 1);
   } });
-  const back = layer(1.2, a * 0.7, 7, 0.9);
-  layer(0.95, a, 8, 0.7);
-  // tongues stand at the sides so the fighter stays readable
-  const n = Math.max(2, cnt(o.n || 6)), q0 = follow(), away = Math.atan2(q0.z - S.cam.position.z, q0.x - S.cam.position.x);
-  for (let i = 0; i < n; i++) {
-    const sg = i % 2 ? 1 : -1, an = away + sg * rand(1.0, 1.6), ca = Math.cos(an), sa = Math.sin(an), L = h * rand(0.7, 1.2), w = Math.min(R, h * 0.6) * rand(0.16, 0.24), dl = rand(0, 0.1);
-    const A = V(), B = V(), M = V();
-    S.band('energy', { a: V(), b: V(0, 1, 0), pal, life, r0: w, r1: w * 0.3, bulge: w * 0.4, taper: 0.2, cap: 0.6, round: 0, wob: [w * 0.5, 1, 12, 0.5], flow: [0.6, 0.4, 0.1, -2.4], mask: [1, 0.15, 0.7, 0.7], ext: [0, 0.85, 0, 0], glow, order: 11, fn: (f, k) => {
-      const q = follow();
-      A.set(q.x + ca * R * 0.8, q.y, q.z + sa * R * 0.8); B.set(q.x + ca * R * 0.6, q.y + L, q.z + sa * R * 0.6); M.set(q.x + ca * R * 1.3, q.y + L * 0.4, q.z + sa * R * 1.3);
-      f.path(A, B, M); f.win(0, ease.out(seg(f.t, dl, dl + 0.22))); f.ero = seg(k, 0.65, 1);
-    } });
-  }
+  const back = layer(1.14, a * 0.4, 7, 0.95);
+  layer(1, a, 8, 0.75);
+  if (o.front !== false) layer(1.05, a * 0.9, 12, -0.5, 1);
   return back;
 }
