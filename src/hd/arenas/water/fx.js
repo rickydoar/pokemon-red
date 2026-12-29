@@ -16,6 +16,8 @@ float dance(float ph, float amt){
   return mix(1., k, amt) + uExcite*.25*amt;
 }`;
 
+const clampN = (v, a, b) => Math.max(a, Math.min(b, v));
+
 class Buf {
   constructor(attrs) { this.attrs = attrs; this.d = {}; for (const k in attrs) this.d[k] = []; this.i = []; this.n = 0; }
   v(o) { for (const k in this.attrs) this.d[k].push(...o[k]); return this.n++; }
@@ -63,7 +65,7 @@ export class WaterFX {
       const sh = Math.min(H * 0.22, 2.6 * sc) * (o.splashK ?? 1);
       this.sheets.grid(cols, 3, (u, v) => {
         const e = u * 2 - 1, a = e * w * 0.58, f = 0.5 * sc + v * 0.7 * sc + bow * (1 - e * e);
-        return { position: [lx + dx * f + cx * a, bottom - 0.05 + v * sh, lz + dz * f + cz * a], aUv: [a / sc + seed * 3, v], aI: [e, v, seed, 2] };
+        return { position: [lx + dx * f + cx * a, bottom - 0.05 + v * sh * (1 - 0.6 * e * e), lz + dz * f + cz * a], aUv: [a / sc + seed * 3, v], aI: [e, v, seed, 2] };
       });
     }
     this.churn.push({ x: lx, z: lz, dx, dz, hw: w * 0.5, r: (o.churn ?? 4) * sc });
@@ -72,6 +74,38 @@ export class WaterFX {
     const nd = this.n((o.drops ?? 30) * Math.max(0.5, Math.min(2, w / (5 * sc))));
     for (let i = 0; i < nd; i++) { const a = this.r(-0.5, 0.5) * w, s = this.r(0.5, 2.5) * sc; this.drop(lx + cx * a, bottom, lz + cz * a, [dx * s + cx * this.r(-1, 1) * sc, this.r(2, 5) * Math.sqrt(sc), dz * s + cz * this.r(-1, 1) * sc], 0.07 * sc); }
     return [lx, lz];
+  }
+
+  /** Curved falling sheet around (x,z): lip radius r, centered on angle a, spanning `arc`. Flows outward. */
+  arcFall(x, top, z, r, a, arc, bottom, o = {}) {
+    const H = top - bottom, reach = o.reach ?? H * 0.18, sc = o.scale ?? 1, seed = this.r(0, 10), w = r * arc;
+    const cols = Math.max(8, Math.min(28, Math.round(w / sc)));
+    const layer = (kind, off, wk) => this.sheets.grid(cols, 12, (u, v) => {
+      const e = u * 2 - 1, t = v * v * 0.6 + v * 0.4, an = a + e * arc * 0.5 * wk * (1 + 0.04 * t), rr = r + reach * Math.sqrt(t) + off;
+      return { position: [x + Math.cos(an) * rr, top - H * t - (t >= 1 ? 0.1 : 0), z + Math.sin(an) * rr], aUv: [(e * w) / 2 / sc + seed * 7, Math.sqrt((t * H) / sc) * 0.62], aI: [e, t, seed, kind] };
+    });
+    layer(0, 0, 1);
+    if (!QUALITY.low) {
+      layer(1, 0.18 * sc, 0.94);
+      const ns = Math.round(clampN(w / sc / 2, 2, 7));
+      for (let i = 0; i < ns; i++) {
+        const c0 = a + (((i + 0.2 + this.r(0, 0.6)) / ns) - 0.5) * arc * 0.8, hw = this.r(0.5, 1.1) * sc, off = this.r(0.3, 0.6) * sc, sd = this.r(0, 10);
+        this.sheets.grid(2, 10, (u, v) => {
+          const e = u * 2 - 1, t = v * v * 0.6 + v * 0.4, an = c0 + (e * hw * (1 + t * 0.3)) / r, rr = r + reach * Math.sqrt(t) + off * (0.3 + t);
+          return { position: [x + Math.cos(an) * rr, top - H * t, z + Math.sin(an) * rr], aUv: [(e * hw) / sc + sd * 7, Math.sqrt((t * H) / sc) * 0.62], aI: [e, t, sd, 4] };
+        });
+      }
+    }
+    const L = r + reach, sh = Math.min(H * 0.25, 2.4 * sc) * (o.splashK ?? 1);
+    this.sheets.grid(cols, 3, (u, v) => {
+      const e = u * 2 - 1, an = a + e * arc * 0.56, rr = L + (0.4 + v * 0.6) * sc;
+      return { position: [x + Math.cos(an) * rr, bottom - 0.05 + v * sh * (1 - 0.6 * e * e), z + Math.sin(an) * rr], aUv: [(e * w) / 2 / sc + seed * 3, v], aI: [e, v, seed, 2] };
+    });
+    const at = (e, rr) => [x + Math.cos(a + e * arc * 0.5) * rr, z + Math.sin(a + e * arc * 0.5) * rr];
+    const nc = Math.max(2, Math.ceil(w / (2.5 * sc)));
+    if (o.churn !== 0) for (let i = 0; i < nc; i++) { const [cx, cz] = at(((i + 0.5) / nc) * 2 - 1, L); this.churn.push({ x: cx, z: cz, r: (o.churn ?? 4) * sc }); }
+    for (let i = 0; i < this.n(o.mist ?? 12); i++) { const e = this.r(-1, 1), [cx, cz] = at(e, L + 0.5 * sc), an = a + e * arc * 0.5; this.mist(cx, bottom + 0.3 * sc, cz, [Math.cos(an) * 1.5 * sc, this.r(0.8, 2) * sc, Math.sin(an) * 1.5 * sc], this.r(1.1, 1.9) * sc); }
+    for (let i = 0; i < this.n(o.drops ?? 36); i++) { const e = this.r(-1, 1), [cx, cz] = at(e, L), an = a + e * arc * 0.5, s = this.r(0.5, 2.5) * sc; this.drop([cx, bottom, cz], [Math.cos(an) * s, this.r(2, 5) * Math.sqrt(sc), Math.sin(an) * s], 0.07 * sc); }
   }
 
   /** Round curtain spilling off a bowl rim. */
@@ -143,7 +177,7 @@ export class WaterFX {
       fragmentShader: `uniform sampler2D uStroke; uniform sampler2D uFoam; varying vec2 vU; varying vec4 vI; varying vec3 vW;
         uniform float uGain; void main(){ ${LIT}
           float e=abs(vI.x), f=vI.y, kind=vI.w, X=vU.x, Y=vU.y;
-          vec3 deep=vec3(.02,.24,.68), mid=vec3(.06,.50,.86), light=vec3(.40,.80,1.);
+          vec3 deep=vec3(.015,.17,.60), mid=vec3(.04,.42,.84), light=vec3(.32,.74,1.);
           vec3 c; float a;
           if (kind>1.5 && kind<2.5) {
             vec4 q1=texture2D(uStroke, vec2(X/5., f*.5-uTime*.6)); vec4 q2=texture2D(uFoam, vec2(X/4., f*.4-uTime*.5));
@@ -158,19 +192,23 @@ export class WaterFX {
             vec4 s3=texture2D(uStroke, vec2(X/9.+.2, Y*.36-uTime*.33));
             float grad=smoothstep(.05,1.,f);
             if (kind<.5) {
-              c=mix(deep,mid,clamp(.25+(colm.a-.5)*1.3+grad*.6,0.,1.));
-              c=mix(c,light,clamp(smoothstep(.3,.9,s1.r)*.55+grad*.2,0.,1.));
+              c=mix(deep,mid,clamp(.2+(colm.a-.5)*1.4+grad*.55,0.,1.));
+              c=mix(c,light,clamp(smoothstep(.35,.95,s1.r)*.45+grad*.15,0.,1.));
               float stream=sin(X*1.9+colm.a*2.5)*.5+.5;
-              c*=lit*mix(1.08,.82,smoothstep(.55,1.,e))*mix(.88,1.08,stream);
-              float w=max(max(smoothstep(.45,.68,s1.g*(.62+grad*.45+stream*.15))*.85, smoothstep(.55,.78,s2.g*(.55+grad*.5))*.5), smoothstep(.45,.75,s2.b)*.5);
-              w=max(w, smoothstep(.65,.9,s3.a*.4+grad*.45+s3.r*.2)*.6);
+              c*=lit*.92*mix(1.08,.8,smoothstep(.55,1.,e))*mix(.78,1.1,stream);
+              float w=max(max(smoothstep(.5,.72,s1.g*(.6+grad*.45+stream*.15))*.85, smoothstep(.55,.78,s2.g*(.55+grad*.5))*.5), smoothstep(.45,.75,s2.b)*.5);
+              w=max(w, smoothstep(.7,.95,s3.a*.4+grad*.45+s3.r*.2)*.5);
               c=mix(c,foamL,clamp(w,0.,1.));
               c=mix(c,foamL*1.15,(1.-smoothstep(0.,.03,f))*.7);
               c=mix(c,foamL,smoothstep(.84,1.04,f+(colm.a-.5)*.3+s1.g*.08));
               a=(1.-smoothstep(.9,.99,e+(colm.a-.5)*.12+(1.-s1.r)*.05*f))*.97;
+            } else if (kind>3.5) {
+              float shape=1.-e*e, m=(s1.r*.6+s2.g*.5+s1.a*.3)*shape+shape*.25;
+              a=smoothstep(.45,.62,m)*.5*smoothstep(.15,.4,f);
+              c=mix(light*lit*1.15,foamL*1.05,smoothstep(.6,.85,m+f*.15));
             } else if (kind<1.5) {
               float m=smoothstep(.3,.8,s1.r), m2=smoothstep(.45,.7,s2.g);
-              a=(m*.15+m2*.45)*smoothstep(1.,.6,e)*(.4+.6*f)*smoothstep(0.,.1,f);
+              a=(m*.1+m2*.35)*smoothstep(1.,.6,e)*(.4+.6*f)*smoothstep(0.,.1,f);
               c=mix(light*lit*1.1,foamL*1.05,m2);
             } else {
               vec4 c1=texture2D(uStroke, vec2(X/3., Y*.5-uTime*.7)); vec4 c2=texture2D(uFoam, vec2(X/4., Y*.8-uTime*1.1));
@@ -191,12 +229,21 @@ export class WaterFX {
         vec3 at(float t, float k){ vec3 p=mix(position,aB,t); if(aD.w>.5) p.y=position.y+(aB.y-position.y)*t*k; else p.y+=aC.z*4.*t*(1.-t)*k; return p; }
         void main(){
           float t=aC.x, k=dance(aD.x,aD.y);
+          if(aD.w>1.5){
+            float h=(aB.y-position.y)*k, sp=aC.w*2.+h*.16;
+            float rr=sp*sqrt(t)+aC.w*.6;
+            vec2 d=vec2(cos(aC.y),sin(aC.y));
+            vW=position+vec3(d.x*rr, h*(.97-t*t*.97), d.y*rr);
+            vN=normalize(vec3(d.x, sp/(2.*max(t,.1)*h+1e-3)*.5, d.y));
+            vI=vec4(t,aC.y/6.2832,aD.z,2.); vL=h;
+            gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); return;
+          }
           vec3 c=at(t,k), T=normalize(at(min(t+.02,1.),k)-at(max(t-.02,0.),k)+vec3(0.,1e-5,0.));
           vec3 ref=abs(T.y)>.95?vec3(1,0,0):vec3(0,1,0);
           vec3 S=normalize(cross(T,ref)), Bv=cross(T,S);
           vec3 n=S*cos(aC.y)+Bv*sin(aC.y);
           float r=aC.w;
-          if(aD.w>.5){ r*=mix(.8,2.3,pow(t,1.5))*(1.-smoothstep(.8,1.,t)*.7); c.xz+=vec2(sin(uTime*3.+t*5.+aD.z*9.),cos(uTime*2.6+t*4.))*aC.w*.25*t; }
+          if(aD.w>.5){ r*=mix(1.,2.2,pow(t,1.6))*(1.-smoothstep(.75,1.,t)*.75); c.xz+=vec2(sin(uTime*3.+t*5.+aD.z*9.),cos(uTime*2.6+t*4.))*aC.w*.25*t; }
           else r*=mix(.8,1.7,t);
           r*=1.+.12*sin(t*20.-uTime*9.+aD.z*20.);
           vW=c+n*r; vN=n; vI=vec4(t,aC.y/6.2832,aD.z,aD.w); vL=length(aB-position)+aC.z;
@@ -210,9 +257,17 @@ export class WaterFX {
           vec4 s=texture2D(uStroke, vec2(vI.y+vI.z, t*L*.5-uTime*.9));
           vec4 q=texture2D(uFoam, vec2(vI.y*.5+vI.z, t*L*.8-uTime*1.3));
           float m=s.r*.4+s.g*.5+q.b*.5;
+          if(vI.w>1.5){
+            vec4 u1=texture2D(uStroke, vec2(vI.y*2.+vI.z, t*.6-uTime*.8));
+            float mm=u1.r*.5+u1.g*.6+u1.b*.4+q.b*.3;
+            float aa=smoothstep(.35,.8,mm+ (1.-t)*.25)*smoothstep(0.,.08,t)*(1.-smoothstep(.55,1.,t))*.6*smoothstep(0.,.5,nv);
+            if(aa<.01) discard;
+            vec3 cc=mix(vec3(.35,.78,1.)*lit*1.1, foamL*1.05, smoothstep(.5,1.,mm));
+            gl_FragColor=vec4(hdDim(hdFog(cc,vW))*aa,aa); return;
+          }
           float body=smoothstep(.05,.6,nv+(m-.5)*.5);
           float a=body*mix(.8,.95,t);
-          if(vI.w>.5) a*=(1.-smoothstep(.6,1.,t+(q.r-.5)*.4))*mix(1.,.75,t);
+          if(vI.w>.5) a*=(1.-smoothstep(.55,.98,t+(q.r-.5)*.5+(s.g-.3)*.2))*.92;
           else a*=smoothstep(0.,.03,t);
           float l=.75+.35*smoothstep(-.2,.6,dot(N,uSunDir));
           vec3 c=mix(vec3(.12,.62,.95)*lit*1.15, foamL*1.08, clamp(smoothstep(.45,.95,m)*.6+t*.45+(1.-nv)*.35,0.,1.))*l;
@@ -277,9 +332,9 @@ export class WaterFX {
           float seed=floor(aI.w/10.); vI=vec3(aI.x,aI.y,seed); vK=(aI.w-seed*10.)*(1.-smoothstep(.75,.98,abs(dot(ax,V))))*smoothstep(2.,10.,length(cameraPosition-c));
           gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }`,
       fragmentShader: `uniform vec3 uCol; uniform float uK; varying vec3 vI; varying float vK;
-        void main(){ float x=1.-abs(vI.x); float prof=smoothstep(0.,.9,x);
+        void main(){ float x=1.-abs(vI.x); float prof=x*x*(3.-2.*x); prof*=prof;
           float st=texture2D(uNoise,vec2(vI.x*.35+vI.z*.37+uTime*.006, vI.z*.11)).r;
-          float along=smoothstep(0.,.12,vI.y)*(1.-smoothstep(.45,1.,vI.y));
+          float along=smoothstep(0.,.3,vI.y)*(1.-smoothstep(.5,1.,vI.y));
           float k=prof*along*(.35+1.1*st)*vK*uK*(.85+.15*sin(uTime*.5+vI.z*3.));
           gl_FragColor=vec4(uCol*k*(1.-uDim*.8),0.); }`,
     }), 7, false);
@@ -313,6 +368,23 @@ export function glassMesh(B, o = {}) {
         }
         float s=max(dot(D,uSunDir),0.);
         c+=uSunCol*(pow(s,6.)*.35+pow(s,60.)*1.5);
+        if(vG.z<0.){
+          // stained glass rose: vU in -1..1
+          float r=length(vU), an=atan(vU.y,vU.x)/6.2832+.5;
+          float ring=floor(r*4.), n=8.+ring*4.;
+          vec2 g=vec2(an*n+ring*.5, r*4.), f=fract(g);
+          float hh=hdHash(vec2(mod(floor(g.x),n),ring));
+          float alt=mod(floor(g.x),2.);
+          vec3 pal=ring<2.?(alt<.5?vec3(.1,.8,1.):vec3(.1,.5,1.)):ring<3.?(alt<.5?vec3(.08,.3,1.):vec3(1.,.65,.15)):(alt<.5?vec3(.1,.7,.9):vec3(.2,.35,1.));
+          if(ring<1.) pal=vec3(1.,.8,.4);
+          float pet=abs(f.x-.5)*2.;
+          vec3 sc2=pal*(.7+.6*(1.-abs(f.y-.5)*2.))*(.85+.25*sin(uTime*.8+hh*20.));
+          sc2+=vec3(1.,.9,.7)*pow(max(0.,1.-r),2.)*.8;
+          float w=fwidth(r)*4.+.01;
+          float lead=max(1.-smoothstep(.04,.04+w*2.,(.5-abs(f.x-.5))*max(r,.2)*2.5), 1.-smoothstep(.03,.03+w,min(f.y,1.-f.y)));
+          lead=max(lead,(1.-smoothstep(.03,.06+w,abs(length((f-.5)*vec2(1.3,1.))-.3)))*.6*step(1.5,pet+1.));
+          gl_FragColor=vec4(hdDim(hdFog(mix(sc2*(-vG.z),vec3(.25,.16,.08),lead*.85),vW)),1.); return;
+        }
         vec2 g=vU*vG.xy; vec2 id=floor(g), f=fract(g);
         float hh=hdHash(mod(id,97.));
         c*=mix(vec3(.9,1.,1.05),vec3(1.05,1.,.95),hh)*(.92+.14*hh);
@@ -329,4 +401,8 @@ export function glassMesh(B, o = {}) {
   const me = new THREE.Mesh(B.geo(), m); me.name = 'aqua-glass'; return me;
 }
 export const glassBuf = () => new Buf({ position: 3, aUv: 2, aG: 4 });
+/** Stained-glass rose window. W(x,y) maps local offsets to world. */
+export function rose(G, W, r, gain = 1.3, a0 = 0, a1 = Math.PI * 2) {
+  G.grid(32, 4, (u, v) => { const a = a0 + (a1 - a0) * u, x = Math.cos(a) * v, y = Math.sin(a) * v; return { position: W(x * r, y * r), aUv: [x, y], aG: [1, 1, -gain, 0] }; });
+}
 export { Buf, PREMUL };

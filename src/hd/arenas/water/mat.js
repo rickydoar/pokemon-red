@@ -7,14 +7,17 @@ import { foamTex } from '../../water/textures.js';
 export { Kit, FX, rgb, mix, mul };
 
 export const C = {
-  ivory: 0xf4ecdc, pearl: 0xfbf7ee, sand: 0xe9d6b4, stone: 0xcfc6bc,
+  ivory: 0xefe4d0, pearl: 0xf7f0e2, sand: 0xe9d6b4, stone: 0xcfc6bc,
   navy: 0x1d4f9c, blue: 0x2a7fd0, sky: 0x6cc0ee, aqua: 0x3cc6c8, teal: 0x1f9aa8, mint: 0xa8e6dc,
   gold: 0xf0b44a, coral: 0xff7a62, pink: 0xff9cc0, yellow: 0xffd04a, leaf: 0x3f9a50, leaf2: 0x7cc04a,
   glow: 0x7fe8ff, warm: 0xffc878,
 };
 // Surface patterns understood by aquaMat (stored in Kit.layer).
-export const S = { plain: 0, tile: 1, mosaic: 2, flute: 3, stone: 4, wave: 5, scale: 6, wood: 7 };
-export const GOLD = 7; // extra fx id
+export const S = { plain: 0, tile: 1, mosaic: 2, flute: 3, stone: 4, wave: 5, scale: 6, wood: 7, marble: 8 };
+export const GOLD = 7, PEARL = 8, GEM = 9, LAMP = 10; // extra fx ids
+export const pearl = (K, c = 0xfff2ee) => set(K, c, 0, PEARL);
+export const gem = (K, c = 0x2f9cf0) => set(K, c, 0, GEM);
+export const lamp = (K, c = C.glow) => set(K, c, 0, LAMP);
 export const set = (K, c, s = S.plain, fx = 0) => { K.mat(c, 0, fx); K.layer = s; return K; };
 export const gold = (K) => set(K, C.gold, 0, GOLD);
 export const glow = (K, c = C.glow) => set(K, c, 0, FX.glow);
@@ -35,17 +38,22 @@ float aqCaustic(vec2 p, float sc){
   return smoothstep(.12,.62,min(a,b))*1.1 + (a*a+b*b)*.12;
 }
 float aqAA(float e, float v, float w){ return smoothstep(e-w, e+w, v); }
-// distance to a water-drop outline (Cascade Badge), drop centered near origin, ~1 tall
+// distance to a water-drop outline (Cascade Badge), about 1 tall and centered on the origin
 float aqDrop(vec2 p){
-  p.y += .18;
-  float r = .32;
-  vec2 q = vec2(abs(p.x), p.y);
-  if (q.y < r*.5) return length(q)-r;
-  // tapering upper cone
-  float h = .72;
-  float t = clamp((q.y - r*.5)/(h-r*.5), 0., 1.);
-  float wdt = r*.866*(1.-t)*(1.-.25*t);
-  return max(q.x-wdt, q.y-h)*.8;
+  p.x = abs(p.x); p.y += .2;
+  const float r1 = .3, r2 = .025, h = .66;
+  const float b = (r1-r2)/h; float a = sqrt(1.-b*b);
+  float k = dot(p, vec2(-b,a));
+  if (k < 0.) return length(p)-r1;
+  if (k > a*h) return length(p-vec2(0.,h))-r2;
+  return dot(p, vec2(a,b))-r1;
+}
+// fine mosaic tesserae: returns brightness variation, x = tone, y = grout
+vec2 aqTess(vec2 p, float s, float w){
+  vec2 g = p/s, f = abs(fract(g)-.5);
+  float fade = 1.-smoothstep(s*.1, s*.4, w);
+  float e = (.5-max(f.x,f.y))*s;
+  return vec2((hdHash(mod(floor(g),263.))-.5)*fade, (1.-smoothstep(s*.03, s*.06+w, e))*fade);
 }
 `;
 
@@ -59,7 +67,7 @@ export function aquaMat(key, o = {}) {
   return toon({
     vertexColors: true, key: 'aqua-' + key, soft: o.soft ?? 0.18, ramp: 0.02, amb: o.amb ?? 1.1, rim: 0.1, shade: 0xe4ecff,
     side: o.side ?? THREE.FrontSide, trans: o.trans ?? 0,
-    uniforms: { uAqFoam: { value: foamTex() }, uCaus: { value: new THREE.Vector4(wy, reach, str, sc) }, ...(o.uniforms || {}) },
+    uniforms: { uAqFoam: { value: foamTex() }, uExcite: o.excite || { value: 0 }, uCaus: { value: new THREE.Vector4(wy, reach, str, sc) }, ...(o.uniforms || {}) },
     vhead: 'attribute vec4 aS; varying vec4 vAq; varying vec3 vAqN;',
     vert: `vAq = aS; vAqN = normal;
     if (aS.y > 0.) {
@@ -67,7 +75,7 @@ export function aquaMat(key, o = {}) {
       float fl = sin(uTime*2.3 + ph - transformed.y*1.4)*.6 + sin(uTime*3.9 + ph*1.7 + transformed.y)*.3;
       transformed += vec3(fl, .15*fl, cos(uTime*1.9+ph-transformed.y*1.2)*.7)*aS.y;
     }`,
-    fhead: `varying vec4 vAq; varying vec3 vAqN; uniform vec4 uCaus; ${AQ_GLSL} ${o.fhead || ''}`,
+    fhead: `varying vec4 vAq; varying vec3 vAqN; uniform vec4 uCaus; uniform float uExcite; ${AQ_GLSL} ${o.fhead || ''}`,
     frag: /* glsl */`
       vec3 aN = normalize(vAqN);
       vec3 aA = abs(aN);
@@ -102,13 +110,18 @@ export function aquaMat(key, o = {}) {
         alb *= mix(.85, 1.1, band);
       } else if (kind == 6.) {
         // fish-scale tiles
-        vec2 g = aP*vec2(1.6,2.4);
-        float row = floor(g.y); g.x += mod(row,2.)*.5;
-        vec2 f = vec2(fract(g.x)-.5, fract(g.y));
-        float d = length(f*vec2(1.,.62));
+        vec2 g = aP*1.5; float d = 1., hh = 0.;
+        for (int i = 1; i >= 0; i--) {
+          vec2 q = g + vec2(0., float(i)*.5); float row = floor(q.y*2.)*.5;
+          vec2 c = vec2(floor(q.x + mod(row*2.,2.)*.5)+.5 - mod(row*2.,2.)*.5, row);
+          float e = length(g-c);
+          if (e < .5) { d = e; hh = hdHash(mod(c*2.,211.)); }
+        }
         float fade = 1.-smoothstep(.05,.25,aW);
-        alb *= mix(1., mix(1.12,.82,smoothstep(.1,.5,d)) , fade);
-        alb = mix(alb, vec3(.9,.95,1.), aqAA(.47,d,aW*2.)*.25*fade);
+        alb *= mix(1., (.8+.45*smoothstep(.15,.5,d))*(.9+.2*hh), fade);
+      } else if (kind == 8.) {
+        float v = texture2D(uNoise, aP*.12).r*6. + aP.x*.7 + aP.y*.4;
+        alb *= 1. - .07*(1.-smoothstep(0.,.12,abs(fract(v)-.5)));
       } else if (kind == 7.) {
         float g = aP.y*4.; float f = fract(g);
         alb *= .9+.16*hdHash(vec2(floor(g),3.));
@@ -127,6 +140,18 @@ export function aquaMat(key, o = {}) {
       float hgt = vHdW.y - uCaus.x;
       if (fx == 3.) {
         outgoingLight = diffuseColor.rgb*(1.25+1.3*nv*nv)*(.94+.06*sin(uTime*2.+vHdW.x+vHdW.z));
+      } else if (fx == 10.) {
+        float run = .5+.5*sin(vHdW.x*.35+vHdW.z*.3-uTime*2.);
+        outgoingLight = diffuseColor.rgb*(1.3+.9*run+1.5*uExcite);
+      } else if (fx == 8.) {
+        vec3 irid = .5+.5*cos(6.2832*(nv*1.3+vHdW.y*.15+vec3(0.,.33,.67)));
+        outgoingLight = mix(outgoingLight, outgoingLight*(.75+.5*irid), .45) + vec3(.9,.95,1.)*smoothstep(.9,.97,nv)*.35;
+      } else if (fx == 9.) {
+        float fr = 1.-nv;
+        vec3 R = reflect(-Vw, Nw);
+        float gl2 = smoothstep(.55,.8,sin(R.x*6.+R.y*9.+uTime*.6)*.5+.5);
+        float cs = aqCaustic(vHdW.xy+vHdW.zy*.5, 3.);
+        outgoingLight = diffuseColor.rgb*(.55+.9*nv) + diffuseColor.rgb*fr*fr*1.6 + vec3(.6,.9,1.)*(cs*.12+gl2*.18) + uExcite*diffuseColor.rgb;
       } else if (fx == 7.) {
         vec3 R = reflect(-Vw, Nw);
         float env = smoothstep(-.3,.6,R.y)*.55 + .45*smoothstep(.2,.5,sin(R.x*5.+R.y*7.+R.z*3.)*.5+.5);

@@ -3,7 +3,7 @@ import { toon, QUALITY } from '../../shared.js';
 import { Kit, curve, archPts, sag } from '../../town/kit.js';
 import { leaf, flower, bush, FLOWERS } from '../../town/parts.js';
 import { canvasTexture } from '../../town/tex.js';
-import { C, S, FX, set, gold, glow, gloss, mix, mul, seg, AQ_GLSL } from './mat.js';
+import { C, S, FX, set, gold, glow, gloss, gem, pearl, mix, mul, seg, AQ_GLSL } from './mat.js';
 import { Buf } from './fx.js';
 
 export const BLOOM = [0xff7aa8, 0xffb0cc, 0xfff4f0, 0xffd04a];
@@ -41,19 +41,40 @@ export function shell(K, R, o = {}) {
   const f = (u, v) => {
     const a = (u - 0.5) * span, rib = Math.cos(u * ribs * Math.PI * 2);
     const rr = R * (0.08 + 0.92 * v) * (1 + 0.035 * rib * v) * (1 - 0.18 * Math.pow(Math.abs(u - 0.5) * 2, 2));
-    const z = -depth * Math.sin(v * 2.4) + rib * R * 0.035 * v + (o.lean ?? 0) * v;
-    return [Math.sin(a) * rr, Math.cos(a) * rr, z, 0.7 + 0.3 * v];
+    const z = -depth * Math.sin(v * 2.4) + rib * R * 0.05 * v + (o.lean ?? 0) * v;
+    return [Math.sin(a) * rr, Math.cos(a) * rr, z, (0.62 + 0.38 * v) * (0.86 + 0.14 * rib)];
   };
   K.grid(nu, nv, f, { two: true, col: (u, v) => mix(c2, c1, Math.min(1, v * 1.1 + 0.25 * Math.cos(u * ribs * Math.PI * 2))) });
   gold(K); const rim = []; for (let i = 0; i <= nu; i++) rim.push(f(i / nu, 1).slice(0, 3));
   K.tube(rim, R * 0.022, 5);
 }
 
-/** Glowing Cascade emblem in the XY plane. */
-export function emblem(K, h, d = h * 0.12) {
-  gold(K); K.extrude(dropPts(h * 1.18, 28), -d, d * 0.4, { b: d * 0.3 });
-  gloss(K, 0x2f9cf0); K.extrude(dropPts(h, 28), 0, d, { b: d * 0.4 });
-  glow(K, 0x58c8ff); K.push(h * 0.02, -h * 0.1, 0); K.extrude(dropPts(h * 0.55, 20), d * 0.8, d * 1.25, { b: d * 0.15 }); K.pop();
+/** Faceted, glowing Cascade emblem in the XY plane. */
+export function emblem(K, h, d = h * 0.14) {
+  gold(K); K.extrude(dropPts(h * 1.16, 32), -d, d * 0.3, { b: d * 0.3 });
+  gem(K, 0x1f7cf0);
+  const pts = dropPts(h, 32);
+  K.grid(32, 5, (u, v) => {
+    const i = Math.round(u * 32) % 32, [x, y] = pts[i], s = Math.cos(v * 1.5708);
+    return [x * s, -h * 0.15 + (y + h * 0.15) * s, d * 0.3 + Math.sin(v * 1.5708) * d * 1.6];
+  }, { n: (p) => [p[0] / h * 2.5, (p[1] + h * 0.15) / h * 2, 0.6] });
+  glow(K, 0xbfefff); K.ball(-h * 0.11, -h * 0.12, d * 1.75, h * 0.035, h * 0.07, h * 0.02, 8, 5);
+}
+
+/** Domed, five-point star with a gem core, in the XY plane. */
+export function starGem(K, r, c = 0xf2b84a, core = 0xff3050) {
+  const pts = starPts(r, 0.5, 5);
+  const sm = []; for (let i = 0; i < 10; i++) { const a = pts[i], b = pts[(i + 1) % 10]; sm.push(a, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]); }
+  gloss(K, c);
+  for (const sg of [1, -1]) K.grid(20, 3, (u, v) => { const [x, y] = sm[Math.round(u * 20) % 20], s = 1 - v * 0.98; return [x * s, y * s, sg * r * 0.28 * Math.sin(v * 1.5708), 0.8 + v * 0.3]; }, { n: (p) => [p[0] / r, p[1] / r, sg * 0.8] });
+  gold(K); K.torus(0, 0, r * 0.24, r * 0.3, r * 0.06, 16, 5);
+  gem(K, core); K.ball(0, 0, r * 0.26, r * 0.26, r * 0.26, r * 0.16, 12, 8);
+}
+
+/** Curved balustrade or wall segment helper: ring sector solid. */
+export function drum(K, x, y, z, r, h, o = {}) {
+  const b = o.b ?? Math.min(0.12, h * 0.2);
+  K.lathe(x, y, z, [[r, 0, o.k0 ?? 0.75], [r, h * 0.5, 0.95], [r, h - b], [r - b, h], [o.inner ?? 0, h]], o.seg ?? seg(32, 18), o);
 }
 
 export function palm(K, x, y, z, h, lean = 0.15) {

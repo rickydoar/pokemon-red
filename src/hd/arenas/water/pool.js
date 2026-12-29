@@ -36,6 +36,7 @@ export function createPool(o) {
     uRip: { value: rip }, uRipN: { value: 0 },
     uP: { value: new THREE.Vector4(sc, o.reflMax ?? 0.7, o.reflMin ?? 0.06, o.sparkle ?? 0.05) },
     uP2: { value: new THREE.Vector4(o.absorb ?? 0.55, o.caustic ?? 0.7, o.wave ?? 0.13, o.ripScale ?? 1) },
+    uFish: { value: Array.from({ length: 12 }, (_, i) => new THREE.Vector4(...(o.fish?.[i] || [0, 0, 0, 0]))) },
     ...(refl ? refl.uniforms : { uRefl: { value: null }, uReflMat: { value: new THREE.Matrix4() }, uReflOn: { value: 0 } }),
   };
   const mat = waterMaterial({
@@ -58,6 +59,28 @@ export function createPool(o) {
         float tw = sin(ph*3.14159); tw*=tw;
         float r = max(cell*(.03+.05*h), px*.7)*(.4+.6*tw);
         return (1.-smoothstep(r*.3,r+px*.6,length(d)))*on*tw*(.5+h2);
+      }
+      uniform vec4 uFish[12]; // orbit center x,z, radius, speed
+      // koi circling under the surface; returns coverage in a
+      vec4 koi(vec2 p, float px){
+        vec4 o=vec4(0.);
+        for(int i=0;i<12;i++){
+          vec4 F=uFish[i]; if(F.z<=0.) break;
+          float t=uT*F.w+float(i)*2.4, sg=sign(F.w);
+          vec2 c=F.xy+F.z*vec2(cos(t),sin(t)*.7);
+          vec2 q=p-c; if(dot(q,q)>1.2) continue;
+          vec2 fw=normalize(vec2(-sin(t),cos(t)*.7))*sg;
+          vec2 l=vec2(dot(q,fw), dot(q,vec2(-fw.y,fw.x)))/.75;
+          l.y+=sin(l.x*5.-uT*7.+float(i))*.08*(1.-smoothstep(-.8,.6,l.x));
+          float bw=.2*sin(clamp((l.x+.6)/1.3,0.,1.)*3.1416)*(.6+.6*smoothstep(-.6,.4,l.x));
+          float body=1.-smoothstep(bw-.02,bw+.02+px,abs(l.y)); body*=step(abs(l.x-.05),.65);
+          float tail=(1.-smoothstep(0.,.05,abs(l.y)-(-.5-l.x)*.7))*step(l.x,-.5)*step(-.95,l.x);
+          float sp=textureLod(uNoise,l*.6+float(i)*.37,0.).r;
+          vec3 kc=mod(float(i),3.)<1.?vec3(1.,.75,.1):mix(vec3(1.,.95,.9),vec3(1.,.25,.05),smoothstep(.45,.55,sp));
+          float a=max(body,tail*.7);
+          if(a>o.a) o=vec4(kc,a);
+        }
+        return o;
       }
       ${o.bed}
     `,
@@ -109,12 +132,14 @@ export function createPool(o) {
       float ck = (.35+.65*sh)*(1.-smoothstep(1.5,6.,bd)*.6)*mix(.35,1.,nearK);
       vec3 floorC = bed*light*.9 + uSunCol*vec3(.7,1.,1.)*cs*uP2.y*ck + vec3(.1,.3,.35)*cs*.4;
 
+      ${o.fish ? `vec4 fish=koi(mix(p,bp,.35),px); floorC=mix(floorC,fish.rgb*light,fish.a*.9);` : ''}
       float od = mix(depth,bd,.6)*uP2.x*(1.+.5*(1.-V.y));
+      ${o.fish ? 'od*=1.-fish.a*.6;' : ''}
       vec3 trans = exp(-od*vec3(1.5,.42,.24));
-      vec3 scat = mix(vec3(.04,.62,.66), vec3(.015,.30,.66), smoothstep(.3,1.6,od));
-      scat = mix(scat, vec3(.01,.13,.48), smoothstep(1.4,3.5,od));
+      vec3 scat = mix(vec3(.03,.60,.66), vec3(.012,.30,.70), smoothstep(.3,1.6,od));
+      scat = mix(scat, vec3(.008,.12,.50), smoothstep(1.4,3.5,od));
       scat *= .92+.16*mac.b;
-      scat = mix(scat, vec3(.25,.8,.85), churn*.6);
+      scat = mix(scat, vec3(.2,.75,.85), churn*.5);
       vec3 col = floorC*trans + scat*bodyL*(1.-trans);
       col += vec3(.25,.85,1.)*lamp*(.25+.9*cs)*(.8+.2*sin(uT*1.5+p.x));
 
@@ -136,7 +161,7 @@ export function createPool(o) {
 
       // stylized sheen strokes and glints
       float sheen = smoothstep(.66,.74,hgt);
-      col += vec3(.5,.85,1.)*sheen*.07*nearK;
+      col += vec3(.5,.85,1.)*sheen*.09*nearK;
       float crest = smoothstep(.62,.7,A.a*.5+B.a*.5);
       col += vec3(.7,.95,1.)*crest*.10*(.3+.7*nearK);
 
@@ -152,8 +177,9 @@ export function createPool(o) {
       float br = sin(uT*1.4+mac.b*8.)*.5+.5;
       float ew = (.07+.07*br)*sc;
       float foam = (1.-smoothstep(ew-aa*.5, ew+aa*.5+px*.5, sd+(fz.g-.5)*.12*sc))*.75;
+      ${o.edgeMask ? `float em = ${o.edgeMask}; foam*=em;` : 'float em=1.;'}
       float rd = (.4+.25*br)*sc;
-      foam = max(foam, (1.-smoothstep(.01,.04*sc+px*.6,abs(sd-rd+(mac.b-.5)*.4)))*smoothstep(.45,.6,fz.b)*.45);
+      foam = max(foam, (1.-smoothstep(.01,.04*sc+px*.6,abs(sd-rd+(mac.b-.5)*.4)))*smoothstep(.45,.6,fz.b)*.45*em);
       if (churn > .01) {
         float ph0 = fract(uT*.4), ph1 = fract(uT*.4+.5);
         float n0 = texture2D(uAqFoam, p/(4.5*sc)+vec2(ph0*.1,ph0*.05)).r, n1 = texture2D(uAqFoam, p/(4.5*sc)+.4-vec2(ph1*.08,ph1*.1)).g;
