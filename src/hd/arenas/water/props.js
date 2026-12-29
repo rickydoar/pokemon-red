@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { toon, QUALITY } from '../../shared.js';
-import { Kit, curve, archPts, sag } from '../../town/kit.js';
-import { leaf, flower, bush, FLOWERS } from '../../town/parts.js';
+import { curve, archPts, sag } from '../../town/kit.js';
+import { leaf, bush } from '../../town/parts.js';
 import { canvasTexture } from '../../town/tex.js';
-import { C, S, FX, set, gold, glow, gloss, gem, pearl, mix, mul, seg, AQ_GLSL } from './mat.js';
+import { C, S, FX, set, gold, glow, gloss, gem, mix, seg, AQ_GLSL } from './mat.js';
 import { Buf } from './fx.js';
 
 export const BLOOM = [0xff7aa8, 0xffb0cc, 0xfff4f0, 0xffd04a];
@@ -49,7 +49,7 @@ export function shell(K, R, o = {}) {
   K.tube(rim, R * 0.022, 5);
 }
 
-/** Faceted, glowing Cascade emblem in the XY plane. */
+/** Domed, glowing Cascade emblem in the XY plane. */
 export function emblem(K, h, d = h * 0.14) {
   gold(K); K.extrude(dropPts(h * 1.16, 32), -d, d * 0.3, { b: d * 0.3 });
   gem(K, 0x1f7cf0);
@@ -71,7 +71,7 @@ export function starGem(K, r, c = 0xf2b84a, core = 0xff3050) {
   gem(K, core); K.ball(0, 0, r * 0.26, r * 0.26, r * 0.26, r * 0.16, 12, 8);
 }
 
-/** Curved balustrade or wall segment helper: ring sector solid. */
+/** Bevelled cylinder. */
 export function drum(K, x, y, z, r, h, o = {}) {
   const b = o.b ?? Math.min(0.12, h * 0.2);
   K.lathe(x, y, z, [[r, 0, o.k0 ?? 0.75], [r, h * 0.5, 0.95], [r, h - b], [r - b, h], [o.inner ?? 0, h]], o.seg ?? seg(32, 18), o);
@@ -153,9 +153,9 @@ export function lampPost(K, x, y, z, h, s = 1) {
 /** Hanging banners with a shader-drawn emblem, plus pennant strings. */
 export class Cloth {
   constructor() { this.B = new Buf({ position: 3, normal: 3, color: 3, aC: 4 }); this.k = 0; }
-  banner(x, y, z, ry, w, h, col, amp = 0.25) {
+  banner(x, y, z, ry, w, h, col) {
     const c = Math.cos(ry), s = Math.sin(ry), cc = new THREE.Color(col).toArray(), ph = (this.k++ * 0.37) % 1;
-    this.B.grid(4, 8, (u, v) => { const lx = (u - 0.5) * w; return { position: [x + c * lx, y - v * h, z - s * lx], normal: [s, 0, c], color: cc, aC: [u, v, ph + amp * 0, w / h] }; });
+    this.B.grid(4, 8, (u, v) => { const lx = (u - 0.5) * w; return { position: [x + c * lx, y - v * h, z - s * lx], normal: [s, 0, c], color: cc, aC: [u, v, ph, w / h] }; });
   }
   bunting(K, A, B, drop, n, size) {
     set(K, 0xf4ecd8); K.tube(sag(A, B, drop, 12), size * 0.03, 3);
@@ -183,7 +183,7 @@ export class Cloth {
         vec3 g=vec3(.95,.62,.18);
         float trim=1.-smoothstep(.012,.012+aa,abs(edge-.035));
         vec2 e=(q-vec2(0.,.58))/vC.w;
-        float d=aqDrop(e*1.25);
+        float d=aqDrop(e*1.7);
         float ringm=1.-smoothstep(.02,.02+aa*3.,abs(length(e+vec2(0.,.02))-.36));
         diffuseColor.rgb*=.85+.25*(1.-vC.y)+vF*.06*vC.y;
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.95),1.-smoothstep(0.,aa*3.,d));
@@ -215,4 +215,4 @@ export function archFrame(K, w, h, t, z = 0, rise = w / 2) {
   const pts = archPts(w, h, rise, 14); const path = [pts[1], ...pts.slice(2), pts[0]].map(([x, y]) => [x, y, z]);
   K.tube(path, t, 6);
 }
-export { archPts, leaf, flower, bush, FLOWERS, Kit, curve, mul };
+export { archPts };

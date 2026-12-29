@@ -46,36 +46,6 @@ export class WaterFX {
   r(a = 0, b = 1) { return a + (b - a) * this.R(); }
   n(k) { return Math.max(1, Math.round(k * QUALITY.k)); }
 
-  /** Falling sheet. (x,top,z) lip center, (dx,dz) flow direction. */
-  fall(x, top, z, dx, dz, w, bottom, o = {}) {
-    const reach = o.reach ?? (top - bottom) * 0.16, sc = o.scale ?? 1, H = top - bottom, seed = this.r(0, 10);
-    const cx = -dz, cz = dx, spread = o.spread ?? 0.08, bow = o.bow ?? w * 0.03;
-    const rows = 14, cols = Math.max(4, Math.min(12, Math.round(w / sc)));
-    const layer = (kind, off, wk) => this.sheets.grid(cols, rows, (u, v) => {
-      const e = u * 2 - 1, t = v * v * 0.6 + v * 0.4;
-      const f = reach * Math.sqrt(t) + off + bow * (1 - e * e) * (0.3 + t);
-      const a = e * w * 0.5 * wk * (1 + spread * t);
-      return { position: [x + dx * f + cx * a, top - H * t - (t >= 1 ? 0.1 : 0), z + dz * f + cz * a], aUv: [a / sc + seed * 7, Math.sqrt(t) * Math.sqrt(H / sc) * 0.62], aI: [e, t, seed, kind] };
-    });
-    layer(0, 0, 1);
-    if (!QUALITY.low && o.veil !== false) layer(1, 0.18 * sc, 0.94);
-    const lx = x + dx * reach, lz = z + dz * reach;
-    // splash tongues
-    if (o.splash !== false) {
-      const sh = Math.min(H * 0.22, 2.6 * sc) * (o.splashK ?? 1);
-      this.sheets.grid(cols, 3, (u, v) => {
-        const e = u * 2 - 1, a = e * w * 0.58, f = 0.5 * sc + v * 0.7 * sc + bow * (1 - e * e);
-        return { position: [lx + dx * f + cx * a, bottom - 0.05 + v * sh * (1 - 0.6 * e * e), lz + dz * f + cz * a], aUv: [a / sc + seed * 3, v], aI: [e, v, seed, 2] };
-      });
-    }
-    this.churn.push({ x: lx, z: lz, dx, dz, hw: w * 0.5, r: (o.churn ?? 4) * sc });
-    const nm = this.n((o.mist ?? 10) * Math.max(0.6, Math.min(2, w / (5 * sc))));
-    for (let i = 0; i < nm; i++) { const a = this.r(-0.5, 0.5) * w; this.mist(lx + cx * a + dx * 0.6 * sc, bottom + 0.3 * sc, lz + cz * a + dz * 0.6 * sc, [dx * 1.6 * sc + cx * a * 0.1, this.r(0.8, 2.2) * sc, dz * 1.6 * sc + cz * a * 0.1], this.r(1.1, 2.0) * sc * (o.mistK ?? 1)); }
-    const nd = this.n((o.drops ?? 30) * Math.max(0.5, Math.min(2, w / (5 * sc))));
-    for (let i = 0; i < nd; i++) { const a = this.r(-0.5, 0.5) * w, s = this.r(0.5, 2.5) * sc; this.drop(lx + cx * a, bottom, lz + cz * a, [dx * s + cx * this.r(-1, 1) * sc, this.r(2, 5) * Math.sqrt(sc), dz * s + cz * this.r(-1, 1) * sc], 0.07 * sc); }
-    return [lx, lz];
-  }
-
   /** Curved falling sheet around (x,z): lip radius r, centered on angle a, spanning `arc`. Flows outward. */
   arcFall(x, top, z, r, a, arc, bottom, o = {}) {
     const H = top - bottom, reach = o.reach ?? H * 0.18, sc = o.scale ?? 1, seed = this.r(0, 10), w = r * arc;
@@ -156,9 +126,7 @@ export class WaterFX {
   churnAt(x, z) {
     let c = 0;
     for (const s of this.churn) {
-      const ox = x - s.x, oz = z - s.z; let d;
-      if (s.hw) { const a = ox * s.dx + oz * s.dz, b = Math.abs(-ox * s.dz + oz * s.dx); d = Math.hypot(a < 0 ? a * 2 : a * 0.8, Math.max(0, b - s.hw * 0.85)); }
-      else d = Math.max(0, Math.hypot(ox, oz) - (s.r0 || 0));
+      const d = Math.max(0, Math.hypot(x - s.x, z - s.z) - (s.r0 || 0));
       if (d < s.r) c = Math.max(c, 1 - d / s.r);
     }
     return c;
@@ -229,21 +197,12 @@ export class WaterFX {
         vec3 at(float t, float k){ vec3 p=mix(position,aB,t); if(aD.w>.5) p.y=position.y+(aB.y-position.y)*t*k; else p.y+=aC.z*4.*t*(1.-t)*k; return p; }
         void main(){
           float t=aC.x, k=dance(aD.x,aD.y);
-          if(aD.w>1.5){
-            float h=(aB.y-position.y)*k, sp=aC.w*2.+h*.16;
-            float rr=sp*sqrt(t)+aC.w*.6;
-            vec2 d=vec2(cos(aC.y),sin(aC.y));
-            vW=position+vec3(d.x*rr, h*(.97-t*t*.97), d.y*rr);
-            vN=normalize(vec3(d.x, sp/(2.*max(t,.1)*h+1e-3)*.5, d.y));
-            vI=vec4(t,aC.y/6.2832,aD.z,2.); vL=h;
-            gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); return;
-          }
           vec3 c=at(t,k), T=normalize(at(min(t+.02,1.),k)-at(max(t-.02,0.),k)+vec3(0.,1e-5,0.));
           vec3 ref=abs(T.y)>.95?vec3(1,0,0):vec3(0,1,0);
           vec3 S=normalize(cross(T,ref)), Bv=cross(T,S);
           vec3 n=S*cos(aC.y)+Bv*sin(aC.y);
           float r=aC.w;
-          if(aD.w>.5){ r*=mix(1.,2.2,pow(t,1.6))*(1.-smoothstep(.75,1.,t)*.75); c.xz+=vec2(sin(uTime*3.+t*5.+aD.z*9.),cos(uTime*2.6+t*4.))*aC.w*.25*t; }
+          if(aD.w>.5){ r*=mix(1.,2.2,pow(max(t,0.),1.6))*(1.-smoothstep(.75,1.,t)*.75); c.xz+=vec2(sin(uTime*3.+t*5.+aD.z*9.),cos(uTime*2.6+t*4.))*aC.w*.25*t; }
           else r*=mix(.8,1.7,t);
           r*=1.+.12*sin(t*20.-uTime*9.+aD.z*20.);
           vW=c+n*r; vN=n; vI=vec4(t,aC.y/6.2832,aD.z,aD.w); vL=length(aB-position)+aC.z;
@@ -257,14 +216,6 @@ export class WaterFX {
           vec4 s=texture2D(uStroke, vec2(vI.y+vI.z, t*L*.5-uTime*.9));
           vec4 q=texture2D(uFoam, vec2(vI.y*.5+vI.z, t*L*.8-uTime*1.3));
           float m=s.r*.4+s.g*.5+q.b*.5;
-          if(vI.w>1.5){
-            vec4 u1=texture2D(uStroke, vec2(vI.y*2.+vI.z, t*.6-uTime*.8));
-            float mm=u1.r*.5+u1.g*.6+u1.b*.4+q.b*.3;
-            float aa=smoothstep(.35,.8,mm+ (1.-t)*.25)*smoothstep(0.,.08,t)*(1.-smoothstep(.55,1.,t))*.6*smoothstep(0.,.5,nv);
-            if(aa<.01) discard;
-            vec3 cc=mix(vec3(.35,.78,1.)*lit*1.1, foamL*1.05, smoothstep(.5,1.,mm));
-            gl_FragColor=vec4(hdDim(hdFog(cc,vW))*aa,aa); return;
-          }
           float body=smoothstep(.05,.6,nv+(m-.5)*.5);
           float a=body*mix(.8,.95,t);
           if(vI.w>.5) a*=(1.-smoothstep(.55,.98,t+(q.r-.5)*.5+(s.g-.3)*.2))*.92;
@@ -342,7 +293,7 @@ export class WaterFX {
   }
 }
 
-/** Glazing that shows a painted sky with drifting clouds. uv in pane units; aG = (panes per unit x, y, brightness, 0). */
+/** Glazing that shows a painted sky with drifting clouds. uv in pane units; aG = (panes per unit x, y, brightness, bar width). */
 export function glassMesh(B, o = {}) {
   const m = shader({
     side: THREE.DoubleSide,
@@ -377,18 +328,18 @@ export function glassMesh(B, o = {}) {
           float alt=mod(floor(g.x),2.);
           vec3 pal=ring<2.?(alt<.5?vec3(.1,.8,1.):vec3(.1,.5,1.)):ring<3.?(alt<.5?vec3(.08,.3,1.):vec3(1.,.65,.15)):(alt<.5?vec3(.1,.7,.9):vec3(.2,.35,1.));
           if(ring<1.) pal=vec3(1.,.8,.4);
-          float pet=abs(f.x-.5)*2.;
           vec3 sc2=pal*(.7+.6*(1.-abs(f.y-.5)*2.))*(.85+.25*sin(uTime*.8+hh*20.));
           sc2+=vec3(1.,.9,.7)*pow(max(0.,1.-r),2.)*.8;
           float w=fwidth(r)*4.+.01;
           float lead=max(1.-smoothstep(.04,.04+w*2.,(.5-abs(f.x-.5))*max(r,.2)*2.5), 1.-smoothstep(.03,.03+w,min(f.y,1.-f.y)));
-          lead=max(lead,(1.-smoothstep(.03,.06+w,abs(length((f-.5)*vec2(1.3,1.))-.3)))*.6*step(1.5,pet+1.));
+          lead=max(lead,(1.-smoothstep(.03,.06+w,abs(length((f-.5)*vec2(1.3,1.))-.3)))*.6);
           gl_FragColor=vec4(hdDim(hdFog(mix(sc2*(-vG.z),vec3(.25,.16,.08),lead*.85),vW)),1.); return;
         }
         vec2 g=vU*vG.xy; vec2 id=floor(g), f=fract(g);
         float hh=hdHash(mod(id,97.));
         c*=mix(vec3(.9,1.,1.05),vec3(1.05,1.,.95),hh)*(.92+.14*hh);
         c+=vec3(.12,.14,.15)*smoothstep(.0,.05,fract(vU.x*.7+vU.y*.5+D.x*.3)-.5)*(1.-smoothstep(.6,.65,fract(vU.x*.7+vU.y*.5+D.x*.3)));
+        if(vG.w>.028&&vG.w<.032&&(id.y<.5||id.y>6.5)) c*=mod(id.x,2.)<.5?vec3(.6,.88,1.):vec3(1.05,.88,.65);
         c*=uGain*vG.z;
         vec2 fw=fwidth(g); vec2 e=min(f,1.-f);
         vec2 bw=vec2(vG.w);

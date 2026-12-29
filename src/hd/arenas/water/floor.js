@@ -144,7 +144,7 @@ export function arenaFloor(R, court, pads, refl, excite) {
         col=stone;
       }
       if(wet>0.){
-        float dep=mix(.15,1.5,smoothstep(0.,3.5,d));
+        float dep=mix(.25,1.7,smoothstep(0.,4.,d));
         vec2 bp=p-V.xz/(V.y+.6)*dep*.6+slope*.08;
         float br=length(bp), ba=atan(bp.y,bp.x);
         vec2 T=polarT(br,ba,.4,w*1.3);
@@ -152,9 +152,11 @@ export function arenaFloor(R, court, pads, refl, excite) {
         vec3 bed=mix(${gl(0xa8e4e4)},${gl(0x4aa0d0)},smoothstep(.28,.32,spoke)*.7)*(1.+T.x*.2-T.y*.15);
         float cs=aqCaustic(bp,4.5);
         vec3 fl=bed*(amb+sun*.8*sh)*.85+uSunCol*vec3(.7,1.,1.)*cs*.7*(.3+.7*sh);
-        vec3 tr=exp(-dep*(1.1+.7*(1.-V.y))*vec3(2.4,.62,.36));
-        vec3 water=fl*tr+mix(vec3(.02,.5,.66),vec3(.015,.3,.66),smoothstep(.3,1.5,dep))*(amb+sun*.7*sh)*(1.-tr);
-        water=mix(water,rc*vec3(.8,.95,1.08),clamp(.05+fres*.75,0.,.5));
+        float od=dep*.8*(1.+.5*(1.-V.y));
+        vec3 tr=exp(-od*vec3(1.8,.5,.28));
+        vec3 bodyL=mix(vec3(1.),(uAmbSky+uSunCol*.75*sh)/1.1,.8);
+        vec3 water=fl*tr+mix(vec3(.03,.60,.66),vec3(.012,.30,.70),smoothstep(.3,1.6,od))*bodyL*(1.-tr);
+        water=mix(water,rc*vec3(.82,.95,1.04),clamp(.07+fres*.95,0.,.55));
         vec3 H=normalize(V+uSunDir);
         water+=uSunCol*smoothstep(.6,.8,pow(max(dot(N,H),0.),400.))*1.4*sh;
         water+=vec3(.6,.9,1.)*smoothstep(.66,.75,A.b*.55+B.b*.45)*.1;
@@ -164,13 +166,12 @@ export function arenaFloor(R, court, pads, refl, excite) {
         float foam=(1.-smoothstep(lap,lap+.05+w,d))*.8;
         foam=max(foam,(1.-smoothstep(.02,.06+w,abs(d-.55-.15*sin(uTime*1.5+a*9.))))*smoothstep(.45,.6,fz.b)*.4);
         foam=max(foam,pulse*smoothstep(.3,.7,fz.r)*.85);
-        // soften the seam where the shelf meets the open lagoon
-        water=mix(water,vec3(.03,.42,.68)*(amb+sun*.7*sh),smoothstep(12.5,15.3,r)*.6);
         water=mix(water,(amb+sun*.8*mix(.3,1.,sh)),foam);
         col=mix(col,water,wet);
       }
       float run=.55+.45*sin(a*8.-uTime*1.6);
       float inl=band(d,-.15,-.08,w);
+      col+=vec3(.2,.7,1.)*pulse*.35*(1.-wet);
       col+=vec3(.2,.9,1.25)*(inl*(.45*run+pulse*2.5+uExcite)+fGlow*(.5+pulse*2.+uExcite)*(1.-wet));
       col+=wExtra*alb*.8;
       outgoingLight=max(col,vec3(0.));

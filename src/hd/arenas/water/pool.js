@@ -24,7 +24,8 @@ export function bakeField(x0, z0, w, d, n, fn) {
 
 /**
  * Opaque pool surface with an analytically refracted tiled floor.
- * o: { key, y, geo, field, bed (GLSL: vec3 bedCol(vec2 p, float depth)), scale, reflMax, reflMin, sparkle, remap(x,z) }
+ * o: { key, y, geo, field, bed (GLSL: vec3 bedCol(vec2 p, float depth, float px)), scale, reflMax, reflMin, sparkle, absorb, caustic, wave, ripScale,
+ *      fish: [[x,z,radius,speed]], edgeMask (GLSL), remap(x,z), onRipple(x,z,s) }
  */
 export function createPool(o) {
   const y = o.y, sc = o.scale ?? 1;
@@ -139,7 +140,6 @@ export function createPool(o) {
 
       ${o.fish ? `vec4 fish=koi(mix(p,bp,.25),px);` : ''}
       float od = mix(depth,bd,.6)*uP2.x*(1.+.5*(1.-V.y));
-
       vec3 trans = exp(-od*vec3(1.5,.42,.24));
       vec3 scat = mix(vec3(.03,.60,.66), vec3(.012,.30,.70), smoothstep(.3,1.6,od));
       scat = mix(scat, vec3(.008,.12,.50), smoothstep(1.4,3.5,od));

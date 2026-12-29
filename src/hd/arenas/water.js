@@ -73,7 +73,7 @@ export function build(A) {
       const r = R_STAND + 0.5 + j * ROW_D, y = Y_STAND + j * ROW_H;
       set(K, j % 2 ? 0x4a6aa0 : 0x3e5e96);
       K.lathe(0, 0, 0, [[r + ROW_D, y, 0.7], [r, y, 1], [r, y - ROW_H, 0.65]].slice(0, j ? 3 : 2), n, o);
-      const len = w * r - 2.6, cnt = Math.floor(len / (0.95 / Math.min(1, 0.45 + QUALITY.k * 0.55)));
+      const len = w * r - 2.6, cnt = Math.floor(len / (1.05 / Math.min(1, 0.45 + QUALITY.k * 0.55)));
       for (let k = 0; k < cnt; k++) {
         if (R() < 0.08) continue;
         const t = a0 + (1.3 + ((k + 0.5 + rnd(-0.15, 0.15)) / cnt) * len) / r;
@@ -300,8 +300,8 @@ export function build(A) {
   const field = bakeField(-32, -32, 64, 64, 160, (x, z, o) => {
     const r = Math.hypot(x, z); let d = Math.min(r - FLOOR - 0.5, R_STAND - r);
     for (const [ix, iz, ir] of isles) d = Math.min(d, Math.hypot(x - ix, z - iz) - ir);
-    o[0] = d; o[1] = 1.1 + 2.8 * smooth(0, 5, d); o[2] = r > 16 ? fx.churnAt(x, z) : 0;
-    o[3] = 0.55 * (1 - smooth(0, 1.8, Math.abs(r - FLOOR - 1.3))) * (0.5 + 0.5 * Math.cos(Math.atan2(z, x) * 24));
+    o[0] = d; const d0 = 2.1 - 1.2 * smooth(18, 23, r); o[1] = d0 + (3.9 - d0) * smooth(0, 5, d); o[2] = r > 16 ? fx.churnAt(x, z) : 0;
+    o[3] = 0.4 * (1 - smooth(0, 1.5, Math.abs(r - 27.5))) * (0.5 + 0.5 * Math.cos(Math.atan2(z, x) * 24));
   });
   let excite = 0;
   const pool = createPool({
@@ -341,8 +341,8 @@ export function build(A) {
   A.dust = 0xcdeeff;
   A.focus = new THREE.Vector3(...P(A0, 31, 7));
   A.intro = {
-    pos: [P(A0 + 0.85, 12, 10.5), P(A0 + 1.65, 18, 8), P(A0 + 2.45, 16.5, 4.6), [8.5, 2.8, 11]],
-    look: [P(A0, 30, 8), P(A0 + 0.2, 20, 5), [-3, 1.8, -7], [-0.5, 1.3, -1.5]],
+    pos: [P(A0 + 1.5, 12, 9.5), P(A0 + 2.1, 16, 8), P(A0 + 2.5, 16.5, 4.6), [8.5, 2.8, 11]],
+    look: [P(A0, 28, 3), P(A0 + 0.1, 22, 2.5), [-3, 1.8, -7], [-0.5, 1.3, -1.5]],
   };
   A.updaters.push((dt, t, cam) => {
     dt = dt > 0 ? dt : 0;

@@ -82,6 +82,14 @@ export function build(A) {
   wall(0, Z0, 0, HX * 2, 5, 20);
   wall(-HX, (Z0 + Z1) / 2, Math.PI / 2, Z1 - Z0, 7);
   wall(HX, (Z0 + Z1) / 2, -Math.PI / 2, Z1 - Z0, 7);
+  for (const sd of [-1, 1]) {
+    const x = sd * 7.9, w = 4.6, h = 3.6, y0 = 5.0, pts = archPts(w, h, 2.0, 14), g = [1.3, 1.1, 1, 0.035];
+    const ctr = G.v({ position: [x, y0 + 1, Z0 - 0.05], aUv: [x, 1], aG: g });
+    const ids = pts.map(([px, py]) => G.v({ position: [x + px, y0 + py, Z0 - 0.05], aUv: [x + px, py], aG: g }));
+    ids.forEach((id, k) => G.i.push(ctr, id, ids[(k + 1) % ids.length]));
+    K.push(x, y0, Z0); set(K, C.pearl); archFrame(K, w, h, 0.16, 0.02); K.pop();
+    cloth.banner(sd * 5.75, WH - 0.8, Z0 + 0.7, 0, 0.8, 3.6, C.coral);
+  }
   // low south parapet keeps the camera's view open
   set(K, C.ivory, S.stone); K.box(0, 0.2, Z1 + 0.5, HX * 2 + 1, 1.6, 1, { b: 0.08 });
   set(K, C.pearl); K.box(0, 1.05, Z1 + 0.5, HX * 2 + 1.2, 0.2, 1.2, { b: 0.05 });
@@ -155,9 +163,8 @@ export function build(A) {
   islet(-8.4, -9.6, 1.6, 'tree'); islet(8.4, -9.6, 1.6, 'tree');
   fountain(7.8, -3.4, 1.05); fountain(-8, -3.8, 1.0);
   islet(8.3, 4.2, 1.5, 'palm'); islet(-8.5, 4.0, 1.4, 'palm');
-  // leaping arcs in the open pocket east of the first bridge
-  for (let j = 0; j < 6; j++) { const t = j * 1.0472; fx.jet([2.8 + Math.cos(t) * 1.6, WY, 4.7 + Math.sin(t) * 1.6], [2.8 + Math.cos(t) * 0.25, WY, 4.7 + Math.sin(t) * 0.25], 1.5, 0.07, { ph: 0, amt: 0.7, drops: 2, churn: 0.5 }); }
-  fx.plume(2.8, WY, 4.7, 1.9, 0.12, { ph: 2, amt: 0.8, drops: 12, mist: 0, churn: 0.9 });
+  fountain(-7.6, 14.5, 0.9); fountain(7.6, 14.5, 0.9);
+  fountain(3.0, 4.8, 0.75);
   for (let j = 0; j < 3; j++) fx.plume(-4.2 + j * 1.1, WY, -2.6 - j * 0.5, 1.2 + (j === 1 ? 0.6 : 0), 0.13, { ph: j * 0.8, amt: 1, drops: 12, mist: 1, churn: 0.8 });
   for (const sd of [-1, 1]) for (let j = 0; j < 3; j++) { const a = (sd > 0 ? -0.35 : Math.PI + 0.35) + sd * j * 0.3; fx.plume(Math.cos(a) * 5.2, WY, -10 + Math.sin(a) * 5.2, 1.6 - j * 0.3, 0.13, { ph: j, amt: 0.9, drops: 10, mist: 0, churn: 0.7 }); }
 
@@ -195,7 +202,7 @@ export function build(A) {
     o[0] = d; o[1] = 0.5 + 1.9 * smooth(0, 3.2, d); o[2] = d > -0.5 ? fx.churnAt(x, z) : 0;
     o[3] = 0.35 * (1 - smooth(0, 0.9, Math.abs(dd - 0.6)));
   });
-  const fish = [[7.5, 9, 1.5, 0.5], [7.6, 8.8, 1.0, 0.6], [-7.8, 9, 1.5, -0.5], [-7.5, 9.2, 1.0, -0.65], [5.6, 12.5, 1.2, 0.45], [-6.5, 11, 1.3, -0.5], [4.6, 1.2, 0.9, 0.7], [-4, -6.5, 0.8, 0.7], [6.2, -6.6, 0.9, -0.6], [-7.6, 0.6, 0.8, 0.6]];
+  const fish = [[7.5, 9, 1.5, 0.5], [7.6, 8.8, 1.0, 0.6], [-7.8, 9, 1.5, -0.5], [-7.5, 9.2, 1.0, -0.65], [5.4, 7.6, 1.0, 0.45], [-5.8, 7.2, 0.8, -0.5], [5.2, -0.2, 0.8, 0.7], [-4, -6.5, 0.8, 0.7], [6.2, -6.6, 0.9, -0.6], [-7.6, 0.6, 0.8, 0.6]];
   const pool = createPool({
     key: 'gym', y: WY, field, fish, scale: 0.7, reflMax: 0.5, reflMin: 0.05, sparkle: 0.06, absorb: 0.95, caustic: 1, wave: 0.12, ripScale: 0.6,
     geo: new THREE.PlaneGeometry(HX * 2, Z1 - Z0).rotateX(-Math.PI / 2).translate(0, 0, (Z0 + Z1) / 2),
