@@ -38,12 +38,7 @@ export default starCreature({
       strap(M, pts, { w: (u) => lerp(0.026, 0.033, smooth(0, 0.5, u)), t: 0.014, n: 22, up: (u, p) => V3(c * smooth(0.3, 0.8, u) * 1.5, s * smooth(0.3, 0.8, u) * 1.5, 1 - smooth(0.6, 1, u)), ao: (u) => 1 - 0.4 * smooth(0.75, 1, u) });
     }
     // band that leaves the setting, wraps the lower arm and returns
-    const S = front, k = 2, Z = V3(0, 0, 1);
-    const on = (a, w, l) => S.at(k, a, w, S.surfW(a, w, 1) + l);
-    armBand(M, S, k, {
-      a0: 0.285, a1: 0.325, w: 0.025, t: 0.011, flare: 1.15, weight: (p) => api.weight(0, k, p),
-      lead0: [[S.at(k, 0.13, -0.1, 0.06), Z], [on(0.19, -0.125, 0.03), Z], [on(0.245, -0.115, 0.022), Z]],
-      lead1: [[on(0.27, 0.075, 0.022), Z], [on(0.215, 0.085, 0.03), Z], [S.at(k, 0.15, 0.08, 0.07), Z]],
-    });
+    const S = front, k = 2;
+    armBand(M, S, k, { a0: 0.275, a1: 0.295, w: 0.026, t: 0.012, weight: (p) => api.weight(0, k, p), roots: [V3(0.0, -0.15, 0.07), S.at(k, 0.15, 0.1, 0.075)] });
   },
 });

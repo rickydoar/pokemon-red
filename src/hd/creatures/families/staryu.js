@@ -187,38 +187,55 @@ export function strap(M, pts, { w = 0.03, t = 0.014, n = 24, up = () => V3(0, 0,
   }, { wrap: true });
 }
 
-/** Closed-section band around one arm, from the setting over the front, round the back and home again. */
-export function armBand(M, S, k, { a0, a1, w = 0.026, t = 0.01, lead0, lead1, weight, flare = 1.3 }) {
-  const pts = [], ups = [];
+/**
+ * Band that leaves the setting, passes over the inner edge of arm k, crosses its back
+ * and returns over the outer edge. a0/a1 place the crossings; roots sit inside the setting.
+ */
+export function armBand(M, S, k, { a0, a1, w = 0.026, t = 0.012, roots, weight }) {
   const [dx, dy] = S.dir(k);
   const D = (a, ww, z) => V3(dx * a - dy * ww, dy * a + dx * ww, z);
-  const push = (p, n) => { pts.push(p); ups.push(n.clone().normalize()); };
-  const lift = t * 0.7;
-  const A = (q) => lerp(a0, a1, q); // q: 0 at the inner edge, 1 at the outer edge
-  const face = (q, side, extra = 0) => {
-    const a = A(q), W = S.width(a), ww = (q * 2 - 1) * W;
-    const z = S.surfW(a, ww, side), e = 0.01;
+  const A = (q) => lerp(a0, a1, q), lift = t * 0.55;
+  const surfPt = (q, side, off = 0, da = 0) => {
+    const a = A(q) + da, W = S.width(a), ww = (q * 2 - 1) * W, e = 0.015;
     const dz = (S.surfW(a, clamp(ww + e, -W, W), side) - S.surfW(a, clamp(ww - e, -W, W), side)) / (2 * e);
-    const n = D(0, -dz * side * 0.8, side).normalize();
-    push(S.at(k, a, ww, z).addScaledVector(n, lift + extra), n);
+    const n = D(0.1, -dz * side * 0.6, side).normalize();
+    return [S.at(k, a, ww, S.surfW(a, ww, side)).addScaledVector(n, lift + off), n];
   };
+  const path = [];
   const turn = (q, from) => {
-    const a = A(q), sg = q ? 1 : -1, W = S.width(a), e = S.edge(a);
-    const sl = (S.width(a + 0.01) - S.width(a - 0.01)) / 0.02;
-    for (let i = 0; i <= 4; i++) {
-      const th = (i / 4) * Math.PI, c = Math.cos(th) * from, s = Math.sin(th);
-      const n = D(-sl * s, sg * s, c).normalize();
-      push(S.at(k, a, sg * W, S.mid(a) + c * e).addScaledVector(n, lift + e * s * 0.9), n);
-    }
+    const a = A(q), sg = q ? 1 : -1, W = S.width(a), e = S.edge(a), sl = (S.width(a + 0.01) - S.width(a - 0.01)) / 0.02;
+    for (let i = 1; i < 6; i++) { const th = (i / 6) * Math.PI, c = Math.cos(th) * from, s = Math.sin(th), n = D(-sl * s, sg * s, c).normalize(); path.push([S.at(k, a, sg * W, S.mid(a) + c * e).addScaledVector(n, lift + e * s), n, 1]); }
   };
-  for (const [p, n] of lead0) push(p, n);
-  face(0.1, 1, 0.006); turn(0, 1);
-  for (let i = 1; i < 10; i++) face(i / 10, -1, i === 5 ? 0.003 : 0);
+  // a tab curves from the setting across the front and meets the edge travelling sideways
+  const tab = (q, root) => {
+    const sg = q ? 1 : -1, [end, n] = surfPt(q, 1), out = D(0, sg, 0);
+    const c1 = root.clone().lerp(end, 0.45).addScaledVector(out, -0.03), c2 = end.clone().addScaledVector(out, -0.06);
+    c1.z = Math.max(root.z, end.z) + 0.01; c2.z = end.z + 0.02;
+    const cv = new THREE.CubicBezierCurve3(root, c1, c2, end), r = [];
+    for (let i = 0; i <= 12; i++) {
+      const u = i / 12, p = cv.getPoint(u), a = p.x * dx + p.y * dy, ww = -p.x * dy + p.y * dx, W = S.width(a);
+      if (Math.abs(ww) < W) p.z = Math.max(p.z, S.surfW(a, ww, 1) + lift + 0.012 * Math.sin(u * Math.PI));
+      r.push([p, V3(0, 0, 1).lerp(n, smooth(0.3, 1, u)).normalize(), lerp(1.8, 1, smooth(0.2, 0.85, u))]); }
+    return r;
+  };
+  path.push(...tab(0, roots[0]));
+  turn(0, 1);
+  for (let i = 0; i <= 16; i++) path.push([...surfPt(i / 16, -1, i === 8 ? 0.003 : 0), 1]);
   turn(1, -1);
-  face(0.9, 1, 0.006); face(0.8, 1, 0.012);
-  for (const [p, n] of lead1) push(p, n);
-  const n0 = lead0.length / pts.length, n1 = 1 - (lead1.length + 1) / pts.length;
-  strap(M, pts, { w: (u) => w * lerp(flare, 1, smooth(n0 * 0.5, n0 + 0.06, u) * (1 - smooth(n1 - 0.06, n1 + 0.05, u))), t, n: 90, weight, even: true, up: (u) => { const f = u * (ups.length - 1), i = Math.min(ups.length - 2, Math.floor(f)); return ups[i].clone().lerp(ups[i + 1], f - i).normalize(); } });
+  path.push(...tab(1, roots[1]).reverse());
+
+  const sec = [[-1, -0.7], [-1, 0.3], [-0.88, 0.85], [-0.7, 1], [0.7, 1], [0.88, 0.85], [1, 0.3], [1, -0.7]];
+  const L = path.length - 1;
+  const fr = path.map(([p, n, s], j) => {
+    const tg = path[Math.min(L, j + 1)][0].clone().sub(path[Math.max(0, j - 1)][0]).normalize();
+    const X = V3().crossVectors(n, tg).normalize(), Y = V3().crossVectors(tg, X);
+    return { p, X, Y, s };
+  });
+  M.grid(sec.length, L, (i, j) => {
+    const { p, X, Y, s } = fr[j], [sx, sy] = sec[i % sec.length];
+    const pos = p.clone().addScaledVector(X, sx * w * s).addScaledVector(Y, sy * t);
+    return { p: pos, d: [GOLD, sy < 0 ? 0.7 : 1, j / L, 1], w: weight(pos) };
+  }, { wrap: true, flip: true });
 }
 
 // ---------- gems ----------
