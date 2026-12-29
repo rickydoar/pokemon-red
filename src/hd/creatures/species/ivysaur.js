@@ -10,7 +10,7 @@ export default saur({
     leaf: 0x3f9e3a, leaf2: 0x1d6a3a, leaf3: 0x86c848, bloom: 0xff4a86, bloom2: 0xb81e5c, bloom3: 0xff8aa8,
     ear: 0x34404a, trunk: 0x8a6a3a, crown: 0xffc830, claw: 0xfff8ec, glow: 0xffd0e0,
   },
-  shiny: { skin: 0xb0dc6c, skin2: 0x84bc56, spot: 0x5c963a, spot2: 0x5c963a, ink: 0x24361a, leaf: 0x4aa83a, leaf2: 0x2a7034, leaf3: 0x9ccc48, bloom: 0xffb02a, bloom2: 0xd8601a, bloom3: 0xffe070, glow: 0xfff0a0 },
+  shiny: { skin: 0xa8d070, skin2: 0x80b45c, spot: 0x5c963a, spot2: 0x5c963a, ink: 0x24361a, leaf: 0x4aa83a, leaf2: 0x2a7034, leaf3: 0x9ccc48, bloom: 0xffb02a, bloom2: 0xd8601a, bloom3: 0xffe070, glow: 0xfff0a0 },
   outline: 0x1a3c50,
   rig: { drop: 0.11, stride: 0.09, step: 0.06, cadence: 1.8, bob: 0.018, sway: 0.05, jaw: 0.14 },
   style: { hop: 0.75, rear: 0.9, slow: 1.05 },
@@ -23,7 +23,7 @@ export default saur({
         jaw: [[0, -0.125, 0.07], [0.235, 0.1, 0.165], 0.035],
         cheek: [[0.18, -0.04, 0.03], [0.14, 0.11, 0.155]], brow: [[0.145, 0.065, 0.09], [0.12, 0.085, 0.11], 0.05],
       },
-      ear: { a: [0.17, 0.06, -0.03], b: [0.33, 0.235, -0.07], r: [0.115, 0.016], flat: 0.55, k: 0.035, n: [0.3, 0.15, 1], inner: { at: 0.62, w: 0.045, h: 0.48 } },
+      ear: { a: [0.17, 0.06, -0.03], b: [0.33, 0.235, -0.07], r: [0.115, 0.018], flat: 0.62, k: 0.035, n: [0.3, 0.15, 1], inner: { at: 0.62, w: 0.045, h: 0.48 } },
       front: { hip: [0.18, 0.3, 0.16], knee: [0.215, 0.19, 0.15], foot: [0.22, 0.08, 0.18], r: [0.118, 0.108, 0.098], paw: [0.105, 0.068, 0.118], claw: 0.024, pole: [0.5, 0, -1] },
       hind: { hip: [0.18, 0.3, -0.23], knee: [0.22, 0.19, -0.2], foot: [0.225, 0.08, -0.24], r: [0.125, 0.108, 0.098], thigh: [[0.19, 0.28, -0.24], [0.125, 0.145, 0.15]], paw: [0.105, 0.068, 0.118], claw: 0.024, pole: [0.5, 0, 1] },
     });
@@ -54,19 +54,18 @@ export default saur({
     const bb = base.clone().add(V(0, 0.03, 0)), prof = curve([[0, 0.4], [0.12, 0.8], [0.36, 1], [0.6, 0.93], [0.8, 0.68], [0.93, 0.36], [1, 0.06]]);
     const bw = K.rigid('bud');
     K.bulb({ base: bb, axis, h: 0.52, r: 0.2, n: 3, mat: MAT.bud, twist: 0.5, overlap: 1.5, dome: 0.08, lap: 0.06, thick: 0.08, core: 0.94, phase: 0.3, prof,
-      shape: (t) => (t < 0.6 ? 1 : 0.1 + 0.9 * Math.pow(Math.max(0, 1 - (t - 0.6) / 0.4), 0.7)), jitter: 0.05, coreTop: 0.96, w: bw, nu: 10, nv: 14 });
-    K.bulb({ base: bb, axis, h: 0.5, r: 0.222, n: 3, mat: MAT.bud, twist: -0.35, overlap: 1.15, dome: 0.08, lap: 0.05, thick: 0.1, core: 0.5, phase: 1.3, prof, coreTop: 0.3,
-      shape: (t) => (t < 0.45 ? 0.75 + 0.55 * t : 0.06 + 0.94 * Math.pow(Math.max(0, 1 - (t - 0.45) / 0.55), 0.75)), jitter: 0.1, w: bw, nu: 10, nv: 14 });
+      shape: (t) => (t < 0.6 ? 1 : 0.1 + 0.9 * Math.pow(Math.max(0, 1 - (t - 0.6) / 0.4), 0.7)), jitter: 0.05, coreTop: 0.96, w: bw, nu: 12, nv: 16 });
+    K.bulb({ base: bb, axis, h: 0.5, r: 0.228, n: 3, mat: MAT.bud, twist: 0.3, overlap: 1.2, dome: 0.07, lap: 0.07, thick: 0.14, core: 0.5, phase: 1.3, prof, coreTop: 0.3,
+      shape: (t) => (t < 0.45 ? 0.75 + 0.55 * t : 0.06 + 0.94 * Math.pow(Math.max(0, 1 - (t - 0.45) / 0.55), 0.75)), jitter: 0.08, w: bw, nu: 14, nv: 18 });
     const L = [
-      [1.3, 0.64, [[0, 0], [0.3, 0.3], [0.65, 0.5], [1, 0.56]], [0, 0.9, 0.75]],
+      [1.3, 0.62, [[0, 0], [0.3, 0.24], [0.65, 0.46], [1, 0.56]], [0, 1, 0.65]],
       [2.25, 0.62, [[0, 0], [0.3, 0.12], [0.65, 0.1], [1, -0.06]], [0, 1, 0.55]],
     ];
     let i = 0;
     for (const [az, len, path, up] of L) for (const sg of [1, -1]) {
-      K.leaf({ name: 'lf' + i, parent: 'plant', at: base.clone().add(V(Math.sin(az * sg) * 0.06, 0.04, Math.cos(az * sg) * 0.06)), az: az * sg, len, path, up, width: 0.22, n: 8, blunt: 0.5, phase: i * 1.7, droop: 0.15 });
+      K.leaf({ name: 'lf' + i, parent: 'plant', at: base.clone().add(V(Math.sin(az * sg) * 0.1, 0.03, Math.cos(az * sg) * 0.1)), az: az * sg, len, path, up, width: 0.22, n: 8, blunt: 0.5, phase: i * 1.7, droop: 0.15 });
       i++;
     }
     K.occluders = [[0, 0.5, -0.17, 0.25, 0.6]];
-    for (const sg of [1, -1]) K.vine(sg, 'chest', [0.16 * sg, 0.42, -0.04], 0.9, 0.022, { wide: 0.45 });
   },
 });

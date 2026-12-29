@@ -4,7 +4,7 @@ import { creature, clip } from '../kit/index.js';
 import { evalPrim } from '../kit/sculpt.js';
 
 // Shared sculpting, foliage, face shading and animation for the Bulbasaur line.
-// The body is sculpted and baked by the kit. Foliage, claws and vines are generated here and
+// The body is sculpted and baked by the kit. Foliage, claws and teeth are generated here and
 // merged into the same skinned mesh, so each creature stays at one draw call plus its outline.
 
 export const V = (x = 0, y = 0, z = 0) => (Array.isArray(x) ? new THREE.Vector3(x[0], x[1], x[2]) : x.isVector3 ? x.clone() : new THREE.Vector3(x, y, z));
@@ -13,7 +13,7 @@ const TAU = Math.PI * 2;
 export const f = (v) => (+v).toFixed(5);
 export const v2 = (a, b) => (Array.isArray(a) ? `vec2(${f(a[0])},${f(a[1])})` : `vec2(${f(a)},${f(b)})`);
 export const v3 = (a) => { const v = V(a); return `vec3(${f(v.x)},${f(v.y)},${f(v.z)})`; };
-export const MAT = { body: 0, claw: 1, lobe: 2, frond: 3, petal: 4, trunk: 5, crown: 6, vine: 7, bud: 8 };
+export const MAT = { body: 0, claw: 1, lobe: 2, frond: 3, petal: 4, trunk: 5, crown: 6, bud: 7 };
 
 /** Smooth interpolation through [[t, value], ...]. */
 export function curve(pts) {
@@ -117,7 +117,7 @@ export function spineOf(pts, up = [0, 1, 0], twist = 0) {
 // ---------------------------------------------------------------- build context
 class Kit {
   constructor(S, spec) {
-    this.S = S; this.spec = spec; this.G = new Geo(S); this.spots = []; this.legs = []; this.sways = []; this.ears = []; this.vines = [];
+    this.S = S; this.spec = spec; this.G = new Geo(S); this.spots = []; this.legs = []; this.sways = []; this.ears = [];
     this.rand = rng(spec.seed || 7); this.extraGlsl = ''; this.faceGlsl = '';
   }
   bone(name, parent, pos) { this.S.bone(name, parent, A3(V(pos))); return this.S.bi[name]; }
@@ -224,6 +224,49 @@ class Kit {
     return this.E;
   }
   mouth(o) { this.M = { ...o, y: this.H.c[1] + o.y, cz: this.H.c[2] + o.cz }; }
+  /**
+   * Sculpted open mouth. The head is modelled open; the chin bone swings it shut.
+   * o: { y, cz, rx, rz, ang, gap, smile, beak, depth, teeth }
+   */
+  maw(o) {
+    const S = this.S, M = { smile: 0.03, beak: 0, beakW: 0.35, curl: 0, ...o, y: this.H.c[1] + o.y, cz: this.H.c[2] + o.cz, open: o.gap, rest: 1, maw: true };
+    M.top = (t) => mouthLine(M, Math.min(t, 1));
+    M.gapAt = (t) => o.gap * Math.pow(Math.max(0, 1 - t * t), o.prof ?? 0.6);
+    // surface point on the lip at t
+    const dirAt = (t) => [Math.sin(t * o.ang) * o.rx, 0, Math.cos(t * o.ang) * o.rz];
+    M.lip = (t, y, sg = 1) => { const d = dirAt(t); return V(this.hit([0, y, M.cz], [d[0] * sg, 0, d[2]])); };
+    const N = 12, cuts = [];
+    for (let i = 0; i <= N; i++) {
+      const t = (i / N) * 0.98, g = Math.max(M.gapAt(t), 0.01), y = M.top(t) - g / 2, p = M.lip(t, y);
+      cuts.push({ t, g, y, p });
+    }
+    M.cuts = cuts;
+    const hinge = V(0, M.top(1) - 0.01, cuts[N].p.z - (o.hinge ?? 0.08));
+    S.bones[S.bi.chin].pos = A3(hinge); M.hinge = hinge;
+    M.shut = Math.atan2(o.gap, cuts[0].p.z - hinge.z);
+    const back = hinge.z + 0.03;
+    M.outer = S.prims.filter((P) => P.op === 0 && P.shell === 0);
+    S.carve(() => {
+      for (const c of cuts) for (const sg of c.t ? [1, -1] : [1]) {
+        const p = V(c.p.x * sg, c.y, c.p.z), d = V(p.x, 0, p.z - back), len = d.length(); d.normalize();
+        const inner = len * (0.15 + 0.45 * c.t * c.t), outer = len + 0.08, mid = V(0, c.y, back).addScaledVector(d, (inner + outer) / 2);
+        const slope = (M.top(Math.min(1, c.t + 0.05)) - M.gapAt(Math.min(1, c.t + 0.05)) / 2 - (M.top(Math.max(0, c.t - 0.05)) - M.gapAt(Math.max(0, c.t - 0.05)) / 2)) / (0.1 * o.ang * o.rx);
+        S.box(A3(mid), [0.035, c.g / 2, (outer - inner) / 2], { dir: A3(d), round: Math.min(0.012, c.g / 2.2), roll: Math.atan(slope) * sg });
+      }
+    }, 0.012);
+    const tg = V(0, M.top(0) - o.gap + 0.004, lerp(back, cuts[0].p.z, 0.5));
+    M.tongue = [tg, V(cuts[7].p.x * 0.85, o.gap * 0.62, (cuts[0].p.z - back) * 0.38)];
+    S.ball(A3(tg), A3(M.tongue[1]), { k: 0.012 });
+    for (const [t, w, h, lower] of o.teeth || []) for (const sg of [1, -1]) {
+      const fi = (t / 0.98) * N, i0 = Math.min(N - 1, Math.floor(fi)), c = cuts[i0].p.clone().lerp(cuts[i0 + 1].p, fi - i0);
+      const g = M.gapAt(t), d = V(c.x * sg, 0, c.z - back).normalize();
+      const a = V(c.x * sg, lower ? M.top(t) - g - 0.012 : M.top(t) + 0.012, c.z).addScaledVector(d, -(o.inset ?? 0.035)), s = lower ? 1 : -1;
+      const b = a.clone().add(V(0, s * (h + 0.012), 0));
+      this.G.blade(spineOf([a, a.clone().lerp(b, 0.5), b], A3(d)), (k) => w * (1 - k * 0.95), (k) => w * 0.8 * (1 - k * 0.95), { mat: MAT.claw, nu: 6, nv: 3, wAt: this.rigid(lower ? 'chin' : 'head'), aoAt: (x, k) => 0.85 + 0.15 * k });
+    }
+    M.back = back;
+    this.M = M;
+  }
   mark(dir, pts, o) { return this.spot(this.H.c, dir, pts, { on: 'head', ...o }); }
   /** Marking on a leg: which = 'F' | 'B', sg side, h height. */
   legMark(which, sg, h, dir, pts, o) {
@@ -252,9 +295,9 @@ class Kit {
         for (let i = -1; i <= 1; i++) {
           const a = i * (L.spread ?? 0.62), d = fw.clone().applyAxisAngle(V(0, 1, 0), a);
           const ex = Math.sin(a) * paw[0], ez = Math.cos(a) * paw[2];
-          const base = pc.clone().addScaledVector(sd, ex * 0.78).addScaledVector(fw, ez * 0.8); base.y = cr * 0.95;
-          S.ball(A3(base), [cr * 1.25, cr * 1.2, cr * 1.25], { bone: ft, k: 0.018 });
-          const c0 = base.clone().addScaledVector(d, cr * 0.45), len = cr * (L.clawLen ?? 1.9);
+          const base = pc.clone().addScaledVector(sd, ex * 0.84).addScaledVector(fw, ez * 0.84); base.y = cr * 1.0;
+          S.ball(A3(base), [cr * 1.3, cr * 1.25, cr * 1.35], { bone: ft, k: 0.012 });
+          const c0 = base.clone().addScaledVector(d, cr * 0.6), len = cr * (L.clawLen ?? 1.9);
           const c1 = c0.clone().addScaledVector(d, len * 0.55); c1.y = cr * 0.95;
           const c2 = c0.clone().addScaledVector(d, len); c2.y = 0.006;
           const sp = spineOf([c0, c1, c2]), w = this.rigid(ft);
@@ -300,7 +343,9 @@ class Kit {
         return P(ang, t * len, Math.max(r, 0.002));
       }, {
         mat: o.mat, w: (u, v) => o.w(v),
-        uv: (u, v) => [clamp((u * (nu + 2) - 1) / nu, 0, 1), v, 1, seed, 0, (i % 2)],
+        uv: (u, v) => { const x = clamp((u * (nu + 2) - 1) / nu, 0, 1) * 2 - 1, t = lerp(o.t0 ?? 0.02, 1, v), sh = Math.max(0.015, shape(t));
+          // distance from the edge of the lobe lying on top
+          const seam = (x * half * sh + 2 * Math.PI / n - half * sh) / half; return [x * 0.5 + 0.5, v, 1, seed, 0, clamp(seam, 0, 1)]; },
         ao: (u, v) => lerp(o.ao0 ?? 0.6, 1, smooth(0, 0.35, v)),
       });
     }
@@ -396,16 +441,6 @@ class Kit {
     this.G.grid(o.nu || 16, o.nv || 8, (u, v) => { const [r, y] = prof(v, u); const a = u * TAU; return V(c.x + Math.sin(a) * r, c.y + y, c.z + Math.cos(a) * r); }, { wrap: true, ...o, uv: o.uv || ((u, v) => [u, v, 1, 0, o.ex || 0]) });
   }
 
-  /** Retractable vine. Built straight up from `at`; the rig lays it along a curve. */
-  vine(sg, parent, at, len, r, o = {}) {
-    const n = 10, names = [], a = V(at);
-    for (let i = 0; i < n; i++) { const nm = `vine${sg > 0 ? 'L' : 'R'}${i}`; this.bone(nm, i ? names[i - 1] : parent, a.clone().add(V(0, (i / n) * len, 0))); names.push(nm); }
-    const w = this.chainW(names, names.map((_, i) => (i + 0.5) / n));
-    const sp = (t) => ({ c: a.clone().add(V(0, t * len, 0)), s: V(1, 0, 0), n: V(0, 0, -1) });
-    const R = (t) => r * (1 - 0.7 * t) * (t > 0.93 ? Math.sqrt(Math.max(0.02, (1 - t) / 0.07)) : 1);
-    this.G.blade(sp, R, R, { mat: MAT.vine, nu: 6, nv: n * 3, wAt: w });
-    this.vines.push({ sg, names, len, seg: len / n, at: a, ...o });
-  }
 }
 
 // ---------------------------------------------------------------- shading
@@ -514,7 +549,7 @@ function eyeCode(E) {
     col=mix(col,C_ink,outer); col=mix(col,ec,inner); gEye=max(inner,outer*.6);
     float closed=smoothstep(.75,.95,blink)*(1.-smoothstep(.3,.7,special));
     float sp=fl(arcS(e-vec2(0.,closeY),W*.95,-.008,.0048))*closed;
-    float R=W*.85;
+    float R=W*.78;
     if(happy>.01) sp=max(sp, fl(arcS(e0-vec2(0.,-.016),R,.03,.0078))*smoothstep(.4,.8,happy));
     if(hurt>.01){ vec2 c=vec2(-R*.8,0.); sp=max(sp, fl(min(cSeg(e0,c,vec2(R*.85,R*.75)),cSeg(e0,c,vec2(R*.85,-R*.7)))-.0068)*smoothstep(.4,.8,hurt)); }
     col=mix(col,C_ink,sp); gEye=max(gEye,sp*.6);
@@ -543,7 +578,7 @@ function mouthCode(M) {
     float op=clamp(max(uFace.x, ${g('rest', 0)}*(1.-.75*uX.z)),0.,1.3);
     float sm=${g('smile', 0.02)}*(1.-angry*${g('frown', 0.7)}+uEye.z*.3);
     float line=${f(M.y)}+sm*t2+${g('curl', 0)}*t2*t2*t2*(1.-angry*.6)-${g('beak', 0)}*(1.-smoothstep(0.,${g('beakW', 0.25)},tc));
-    float narrow=mix(1.,${g('narrow', 0.9)},clamp(op,0.,1.)*(1.-${g('rest', 0)}));
+    float narrow=mix(1.,${g('narrow', 0.8)},clamp(op,0.,1.)*(1.-${g('rest', 0)}));
     float u=t/narrow, prof=pow(max(1.-u*u,0.),${g('prof', 0.55)});
     float H=${f(M.open)}*op;
     float top=line+H*${g('rise', 0.15)}*prof, bot=line-H*prof;
@@ -573,6 +608,26 @@ function mouthCode(M) {
 }`;
 }
 
+function mawCode(M) {
+  const [tc, tr] = M.tongue;
+  return `{
+  vec2 hz=vec2(abs(p.x)/${f(M.rx)}, (p.z-${f(M.cz)})/${f(M.rz)});
+  float t=atan(hz.x,hz.y+1e-6)/${f(M.ang)}, y=p.y;
+  float dep=(vP0.z-.5)*.04, deep=vP0.w*.2;
+  float inM=fl(.007-dep);
+  float v=clamp((${f(M.y)}-y)/${f(M.gap)},0.,1.);
+  vec3 mc=mix(C_mouth*.9,C_mouth*1.4,v)*mix(1.,.6,smoothstep(.03,.15,deep));
+  vec3 tq=(p-${v3(tc)})/${v3(tr)};
+  float tg=fl((length(tq)-1.1)*.05);
+  vec3 tcol=C_tongue*mix(.72,1.05,smoothstep(-.7,.6,tq.z));
+  tcol*=1.-.14*fl(max(abs(p.x)-.003,(.1-tq.z)*.05));
+  mc=mix(mc,tcol,tg);
+  col=mix(col,C_ink,fl(abs(dep-.005)-.002)*.55);
+  col=mix(col,mc,inM); gIn=inM*.85;
+  ${M.nose ? `{ float R=${f(M.ang * (M.rx + M.rz) * 0.5)}; vec2 np=vec2(t*R-${f(M.nose[0])}, y-${f(M.y + M.nose[1])}); np=cRot(${f(M.nose[4] ?? 0.5)})*np; col=mix(col,C_ink,fl(el(np,${v2(M.nose[2], M.nose[3])}))*.9*(1.-inM)); }` : ''}
+}`;
+}
+
 function plantCode(K) {
   const P = K.plant || {};
   return /* glsl */`
@@ -583,8 +638,9 @@ function plantCode(K) {
   else if(mat<2.5){ // bulb lobe
     col=mix(C_leaf2,C_leaf,smoothstep(.05,.6,t)); col=mix(col,C_leaf3,smoothstep(.55,1.,t)*.7);
     col*=.93+.12*seed;
-    col=mix(col,C_leaf2*.7,smoothstep(.55,1.,-x)*.7);
-    col=mix(col,C_leaf3,smoothstep(.7,.98,x)*.45);
+    col=mix(col,C_leaf2*.6,(1.-smoothstep(0.,.45,ex2))*.75);
+    col=mix(col,C_leaf2*.5,smoothstep(.9,1.,x)*.8);
+    col=mix(col,C_leaf3,smoothstep(.55,.88,x)*(1.-smoothstep(.9,1.,x))*.4);
     col*=1.+.07*(1.-ax*ax)*smoothstep(.2,.6,t);
     col*=1.-.035*smoothstep(.5,1.,sin(x*11.+seed*9.+t*2.))*smoothstep(.2,.5,t);
     if(ex>.5) col=mix(C_leaf2*.9,C_leaf*.85,t);
@@ -600,7 +656,9 @@ function plantCode(K) {
     col=mix(col,C_leaf2*.55,rib*.8);
     col=mix(col,C_leaf3*1.1,fl(abs(ax-mix(.11,.04,t))-.02)*.35*(1.-rib));
     if(fa<.5) col=mix(col,C_leaf2*1.15,.45)*vec3(.95,1.,.9);
-    gSpec=fa>.5?.06:0.; glowK=rib*.9+ex2*.35;
+    float vb=abs(fract((t-ax*.32)*7.)-.5);
+    col=mix(col,C_leaf2*.7,(1.-smoothstep(.03,.08,vb))*smoothstep(.08,.2,ax)*(1.-smoothstep(.45,.7,ax))*.35);
+    glowK=rib*.9+ex2*.35;
   }
   else if(mat<4.5){ // petal
     col=mix(C_bloom2,C_bloom,smoothstep(.05,.5,t)); col=mix(col,C_bloom3,smoothstep(.5,1.,t)*.6+smoothstep(.6,1.,ax)*.25);
@@ -608,7 +666,7 @@ function plantCode(K) {
     col=mix(col,C_bloom2*.8,fl(ax-.03*(1.-t))*.5);
     ${P.petalSpots || ''}
     if(fa<.5) col=mix(col,C_bloom2,.35);
-    gSpec=.05; glowK=(1.-smoothstep(0.,.7,t))*.8;
+    glowK=(1.-smoothstep(0.,.7,t))*.8;
   }
   else if(mat<5.5){ // trunk
     col=C_trunk*mix(.8,1.08,smoothstep(0.,.8,t));
@@ -623,15 +681,15 @@ function plantCode(K) {
     if(ex>.5) col=mix(C_spot2, C_crown, smoothstep(.3,1.,t)*.6);
     gSpec=.1; glowK=1.;
   }
-  else if(mat<7.5){ col=mix(C_leaf2,C_leaf*1.05,t); if(ex>.5) col=mix(C_leaf,C_leaf3,t); gSpec=.1; glowK=.3; }
   else { // bud petal
     col=mix(C_bloom2,C_bloom,smoothstep(0.,.5,t)); col=mix(col,C_bloom3,smoothstep(.5,1.,t)*.75);
     col*=.95+.1*seed;
     col*=1.-.06*smoothstep(.4,1.,sin(x*13.+seed*8.))*(1.-smoothstep(.4,1.,t));
-    col=mix(col,C_bloom2*.7,smoothstep(.78,1.,-x)*.7);
-    col=mix(col,C_bloom3*1.1,smoothstep(.8,.97,x)*.6);
+    col=mix(col,C_bloom2*.7,(1.-smoothstep(0.,.4,ex2))*.65);
+    col=mix(col,C_bloom2*.6,smoothstep(.93,1.,x)*.7);
+    col=mix(col,C_bloom3*1.08,smoothstep(.7,.92,x)*(1.-smoothstep(.93,1.,x))*.55);
     if(ex>.5) col=mix(C_bloom2*.9,C_bloom*.9,t);
-    gSpec=.08; glowK=.1+smoothstep(.3,1.,t)*.45+smoothstep(.75,1.,x)*.5;
+    glowK=.1+smoothstep(.3,1.,t)*.45+smoothstep(.75,1.,x)*.5;
   }
   if(mat>1.5 && uX.x>.01){ float gk=uX.x*glowK*(.7+.3*sin(uFace.w*8.-t*7.)); col=mix(col,C_glow,clamp(gk*.5,0.,.6)); gGlow=gk*.6; }
 `;
@@ -647,11 +705,43 @@ function fragCode(K) {
     col=mix(C_skin2,C_skin,smoothstep(-.9,.5,ny)*.75+.25*smoothstep(${f(B.lo ?? 0)},${f(B.hi ?? 0.7)},p.y));
     ${spotsCode(K)}
     ${K.extraGlsl}
-    if(isHead>.5){ ${strokesCode(K)} ${K.M ? mouthCode(K.M) : ''} ${K.E ? eyeCode(K.E) : ''} ${K.faceGlsl} }
+    if(isHead>.5){ ${strokesCode(K)} ${K.M ? (K.M.maw ? mawCode(K.M) : mouthCode(K.M)) : ''} ${K.E ? eyeCode(K.E) : ''} ${K.faceGlsl} }
   } else { ${plantCode(K)} }`;
 }
 
 // ---------------------------------------------------------------- geometry merge
+// The baker only blends weights along one bone chain, which tears where the cheeks meet the
+// shoulders. Diffusing the weights over the surface closes those seams.
+function relaxWeights(n, idx, si, sw, iters, lock, spare) {
+  const used = [], slot = new Map();
+  for (let i = 0; i < n * 4; i++) if (sw[i] && !slot.has(si[i])) { slot.set(si[i], used.length); used.push(si[i]); }
+  const nb = used.length, W = new Float32Array(n * nb), T = new Float32Array(n * nb);
+  for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++) if (sw[i * 4 + k]) W[i * nb + slot.get(si[i * 4 + k])] += sw[i * 4 + k] / 255;
+  const deg = new Float32Array(n);
+  for (let i = 0; i < idx.length; i++) deg[idx[i]] += 2;
+  for (let it = 0; it < iters; it++) {
+    T.fill(0);
+    for (let i = 0; i < idx.length; i += 3) for (let e = 0; e < 3; e++) {
+      const a = idx[i + e] * nb, b = idx[i + ((e + 1) % 3)] * nb;
+      for (let j = 0; j < nb; j++) { T[a + j] += W[b + j]; T[b + j] += W[a + j]; }
+    }
+    for (let i = 0; i < n; i++) { const d = deg[i]; if (!d) continue; const k = 0.6 * (1 - lock[i]); for (let j = i * nb; j < i * nb + nb; j++) W[j] += (T[j] / d - W[j]) * k; }
+  }
+  const order = [];
+  for (let i = 0; i < n; i++) {
+    order.length = 0; for (let j = 0; j < nb; j++) if (W[i * nb + j] > 0.01) order.push(j);
+    order.sort((a, b) => W[i * nb + b] - W[i * nb + a]);
+    const cap = Math.min(order.length, order.slice(0, 4).some((j) => used[j] === spare) ? 3 : 4); // leave a slot for the chin
+    let tot = 0; for (let k = 0; k < cap; k++) tot += W[i * nb + order[k]];
+    let acc = 0;
+    for (let k = 0; k < 4; k++) {
+      const on = k < cap, v = on ? Math.round((W[i * nb + order[k]] / tot) * 255) : 0;
+      si[i * 4 + k] = on ? used[order[k]] : 0; sw[i * 4 + k] = v; acc += v;
+    }
+    sw[i * 4] += 255 - acc;
+  }
+}
+
 function merge(geo, K, bones) {
   if (geo.userData.saur) return geo.userData.saur;
   const G = K.G, A = geo.attributes, n0 = A.position.count, n1 = G.count, n = n0 + n1;
@@ -661,23 +751,47 @@ function merge(geo, K, bones) {
   const headSet = new Set(['head', 'chin', ...K.ears.map((e) => e.name)].map((k) => K.bi(k)).filter((k) => k !== undefined));
   const hi = K.bi('head'), ci = K.bi('chin'), M = K.M;
   const occ = K.occluders || [];
+  const lock = new Float32Array(n0), feet = new Map(K.legs.map((L) => [K.bi(L.lo), L]));
+  const footOf = new Map(K.legs.map((L) => [K.bi(L.ft), L]));
+  for (let i = 0; i < n0; i++) {
+    const y = pos[i * 3 + 1], b = si[i * 4], L = feet.get(b) || footOf.get(b);
+    lock[i] = 1 - smooth(0.02, 0.07, y);
+    if (L && y < 0.04) { si[i * 4] = K.bi(L.ft); sw[i * 4] = 255; sw[i * 4 + 1] = sw[i * 4 + 2] = sw[i * 4 + 3] = 0; }
+  }
+  const hw0 = new Float32Array(n0);
+  for (let i = 0; i < n0; i++) for (let k = 0; k < 4; k++) if (headSet.has(si[i * 4 + k])) hw0[i] += sw[i * 4 + k] / 255;
+  relaxWeights(n0, geo.index.array, si, sw, K.spec.relax ?? 16, lock, hi);
   for (let i = 0; i < n0; i++) {
     const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2];
-    let hw = 0, ao = A.aAux.array[i * 4] / 255;
-    for (let k = 0; k < 4; k++) if (headSet.has(si[i * 4 + k])) hw += sw[i * 4 + k] / 255;
+    const hw = hw0[i]; let ao = A.aAux.array[i * 4] / 255;
     if (ci !== undefined && M) {
       for (let k = 0; k < 4; k++) if (si[i * 4 + k] === hi && sw[i * 4 + k] > 0) {
         const t = mouthT(M, x, z), line = mouthLine(M, Math.min(t, 1));
-        const band = M.open * (M.band ?? 0.8);
-        const jw = smooth(line + 0.004, line - band, y) * (1 - smooth(0.7, 1.4, t));
-        let slot = -1; for (let m = 0; m < 4; m++) if (sw[i * 4 + m] === 0) { slot = m; break; }
-        if (slot >= 0 && jw > 0.01) { const tot = sw[i * 4 + k], c = Math.round(tot * jw); sw[i * 4 + k] = tot - c; si[i * 4 + slot] = ci; sw[i * 4 + slot] = c; }
+        let jw;
+        if (M.maw) {
+          const g = M.gapAt(Math.min(t, 1)), mid = line - g / 2, bw = Math.max(0.006, Math.min(g * 0.3, 0.02)) + smooth(0.8, 1.3, t) * 0.05;
+          const [tc, tr] = M.tongue, inT = ((x - tc.x) / tr.x) ** 2 + ((y - tc.y) / tr.y) ** 2 + ((z - tc.z) / tr.z) ** 2 < 1.3;
+          jw = (inT ? 1 : smooth(mid + bw, mid - bw, y)) * smooth(M.hinge.z - 0.06, M.hinge.z + 0.08, z);
+        } else jw = smooth(line + 0.004, line - M.open * (M.band ?? 0.8), y) * (1 - smooth(0.7, 1.4, t));
+        if (jw > 0.01) {
+          const tot = sw[i * 4 + k], c = Math.round(tot * jw);
+          sw[i * 4 + k] = tot - c; si[i * 4 + 3] = ci; sw[i * 4 + 3] = c;
+        }
         break;
       }
     }
     for (const o of occ) { const d = Math.hypot(x - o[0], y - o[1], z - o[2]); ao *= lerp(o[4] ?? 0.6, 1, smooth(o[3] * 0.6, o[3] * 1.25, d)); }
     aux[i * 4] = b8(ao); aux[i * 4 + 1] = 0; aux[i * 4 + 2] = 0;
     p0[i * 4] = b8(hw); p0[i * 4 + 1] = b8(nor[i * 3 + 1] * 0.5 + 0.5);
+    if (M?.maw) {
+      let dep = -0.02;
+      if (hw > 0.3 && z > M.back - 0.08 && Math.abs(y - M.y + M.gap / 2) < M.gap + 0.08) {
+        const q = V(x, y, z); let d = 1e3;
+        for (const P of M.outer) { const e = evalPrim(P, q), k = P.k; if (k <= 1e-6) d = Math.min(d, e); else { const h = Math.max(k - Math.abs(d - e), 0) / k; d = Math.min(d, e) - h * h * k * 0.25; } }
+        dep = -d;
+      }
+      p0[i * 4 + 2] = b8(0.5 + dep / 0.04); p0[i * 4 + 3] = b8(dep / 0.2);
+    }
   }
   pos.set(G.p, n0 * 3); nor.set(G.n, n0 * 3);
   for (let i = 0; i < n1; i++) {
@@ -695,10 +809,7 @@ function merge(geo, K, bones) {
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
   g.setAttribute('aAux', new THREE.BufferAttribute(aux, 4, true)); g.setAttribute('aP0', new THREE.BufferAttribute(p0, 4, true)); g.setAttribute('aP1', new THREE.BufferAttribute(p1, 4, true));
   g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4, true));
-  g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeBoundingBox();
-  const bb = new THREE.Box3(), tp = new THREE.Vector3();
-  for (let i = 0; i < n; i++) if (i < n0 || G.d[(i - n0) * 8] !== MAT.vine) bb.expandByPoint(tp.fromArray(pos, i * 3));
-  g.boundingBox = bb; g.boundingSphere = bb.getBoundingSphere(new THREE.Sphere());
+  g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeBoundingBox(); g.computeBoundingSphere();
   void bones;
   geo.userData.saur = g;
   return g;
@@ -706,7 +817,7 @@ function merge(geo, K, bones) {
 
 // ---------------------------------------------------------------- animation
 // Semantic channels mapped onto kit channels the runtime leaves alone.
-const MAP = { rear: 'aux2', lift: 'flap', spread: 'fold', rustle: 'fwL', bloom: 'aux', vine: 'tCurl', lash: 'puff', wink: 'fwR', shut: 'bend', chin: 'jaw' };
+const MAP = { rear: 'aux2', lift: 'flap', spread: 'fold', rustle: 'fwL', bloom: 'aux', wink: 'fwR', shut: 'bend', chin: 'jaw' };
 const pose = (o) => {
   const r = {};
   for (const k in o) {
@@ -723,7 +834,7 @@ export function saurClips(s = {}) {
   const hop = s.hop ?? 1, rear = s.rear ?? 1, heavy = s.heavy ?? 0, slow = s.slow ?? 1, crouchY = s.crouch ?? 0.05;
   const c = (d, keys, x) => K_(d * slow, keys, x);
   const crouch = { hy: -crouchY, sq: 0.08, hp: 0.12, lift: -0.5, ear: -0.5, spread: -0.4 };
-  const roar = { rear: 0.24 * rear, hp: -0.25, sq: -0.05, mouth: 1.1, angry: 0.8, lift: 0.8, spread: 0.8, bloom: 1, rustle: 1, ear: 0.6, fy: 0.03 * rear, fz: 0.04 };
+  const roar = { rear: 0.17 * rear, hp: -0.25, sq: -0.05, mouth: 1.1, angry: 0.8, lift: 0.8, spread: 0.8, bloom: 1, rustle: 1, ear: 0.6, fyL: 0.04 * rear, fzL: 0.05 };
   const wind = { hz: -0.07, hy: -crouchY, rear: 0.08, hp: 0.18, sq: 0.08, angry: 1, mouth: 0.2, lift: -0.4, spread: -0.5, ear: -0.6, twist: -0.12 };
   const strike = { hz: 0.13, z: 0.06, hy: -0.01, rear: -0.06, hp: 0.05, sq: -0.07, angry: 1, mouth: 1, fzL: 0.1, fyL: 0.05, fzR: 0.06, bz: -0.04, lift: 0.6, spread: 0.7, ear: -0.3, twist: 0.12, rustle: 0.6 };
   const follow = { ...strike, hz: 0.1, z: 0.05, fyL: 0, hp: -0.05, mouth: 0.6, sq: 0.03, lift: 0.2 };
@@ -749,11 +860,15 @@ export function saurClips(s = {}) {
     happy: heavy ? c(1.4, [[0, {}], [0.15, { ...land, side: 0.1 }], [0.32, { ...cheer, y: 0.05, feet: 0, by: 0, fyL: 0.09, fyR: 0, side: -0.12, hr: -0.15 }, 'out'], [0.48, { ...land, sq: 0.12, shake: 0.6 }, 'in'],
       [0.64, { ...cheer, y: 0.05, fyL: 0, fyR: 0.09, by: 0, side: 0.12, hr: 0.15 }, 'out'], [0.8, { ...land, sq: 0.12, shake: 0.6 }, 'in'], [1, {}]])
       : c(1.4, [[0, {}], [0.12, land, 'out'], [0.3, { ...cheer, hr: -0.12 }, 'out'], [0.46, land, 'in'], [0.64, { ...cheer, hr: 0.18, spin: 0.25 }, 'out'], [0.8, land, 'in'], [1, {}]]),
-    taunt: c(1.2, [[0, {}], [0.18, { rear: 0.12, hp: -0.15, hr: 0.15, angry: 0.6, mouth: 0.5, vine: 1, lash: -1, lift: 0.5, spread: 0.6 }, 'out'],
-      [0.36, { hz: 0.05, rear: -0.03, hp: 0.05, twist: 0.15, angry: 1, mouth: 0.9, vine: 1, lash: 1, lift: 0.2, spread: 0.8, rustle: 1 }, 'snap'],
-      [0.5, { hz: 0.02, hp: -0.08, twist: -0.05, angry: 0.9, mouth: 0.5, vine: 1, lash: -0.6, lift: 0.5, spread: 0.6 }],
-      [0.64, { hz: 0.06, rear: -0.03, hp: 0.05, twist: -0.15, angry: 1, mouth: 0.9, vine: 1, lash: 1, lift: 0.2, spread: 0.8, rustle: 1 }, 'snap'],
-      [0.82, { hp: -0.05, angry: 0.6, vine: 0.5, lash: 0 }], [1, {}]]),
+    taunt: heavy ? c(1.3, [[0, {}], [0.2, { rear: 0.16, hp: -0.2, angry: 0.8, mouth: 0.6, lift: 0.6, spread: 0.6, bloom: 0.8, fyL: 0.06 }, 'out'],
+      [0.34, { hy: -0.04, rear: -0.05, hp: 0.05, sq: 0.1, angry: 1, mouth: 1.1, shake: 1, lift: -0.5, rustle: 1, fzL: 0.05 }, 'in'],
+      [0.5, { rear: 0.12, hp: -0.15, angry: 1, mouth: 0.8, lift: 0.5, spread: 0.6, fyR: 0.06, fzL: 0.05 }, 'out'],
+      [0.64, { hy: -0.04, rear: -0.05, hp: 0.02, sq: 0.1, angry: 1, mouth: 1.15, shake: 1, lift: -0.5, rustle: 1, fz: 0.05, spread: 0.8 }, 'in'],
+      [0.82, { hy: -0.02, hp: -0.08, angry: 1, mouth: 0.9, shake: 0.4, fz: 0.04, rustle: 0.6 }], [1, {}]])
+      : c(1.2, [[0, {}], [0.16, { hy: -0.03, side: 0.14, hr: 0.2, hyaw: 0.15, twist: 0.2, wag: 1.5, angry: 0.4, mouth: 0.5, wink: 1, lift: 0.5, spread: 0.5, ear: 0.5, fyL: 0.05, fzL: 0.05 }, 'out'],
+        [0.34, { hy: -0.01, side: -0.14, hr: -0.2, hyaw: -0.1, twist: -0.2, wag: 1.5, angry: 0.4, mouth: 0.8, wink: 1, lift: 0.2, spread: 0.6, rustle: 1, ear: 0.2 }],
+        [0.52, { hy: -0.03, side: 0.14, hr: 0.2, hyaw: 0.15, twist: 0.2, wag: 1.5, angry: 0.4, mouth: 0.5, wink: 1, lift: 0.6, spread: 0.5, rustle: 1, ear: 0.5, fyR: 0.05, fzR: 0.05 }],
+        [0.7, { hy: -0.01, side: -0.1, hr: -0.15, twist: -0.12, wag: 1.2, angry: 0.5, mouth: 0.8, lift: 0.3, spread: 0.5, rustle: 0.6 }], [1, {}]]),
   };
   const fast = {
     attack: c(0.55, [[0, wind], [0.3, strike, 'snap'], [0.58, follow], [1, {}]]),
@@ -769,8 +884,9 @@ export function saurClips(s = {}) {
     c(1.3, [[0, {}], [0.15, { hy: -0.03, blink: 1, lift: -0.4 }], [0.3, { side: 0.16, hr: 0.25, blink: 1, rustle: 1, wag: 1.5, ear: 0.6 }], [0.45, { side: -0.16, hr: -0.25, blink: 1, rustle: 1, wag: 1.5, ear: -0.6 }], [0.6, { side: 0.12, hr: 0.2, blink: 1, rustle: 1, wag: 1 }], [0.75, { side: -0.06, hr: -0.1, rustle: 0.5 }], [1, {}]]),
     // stretch and yawn
     c(2.6, [[0, {}], [0.25, { hz: -0.05, hy: -0.02, rear: -0.14, fz: 0.09, hp: -0.3, blink: 1, mouth: 1, lift: 0.8, spread: 0.7, ear: -0.5 }], [0.6, { hz: -0.055, hy: -0.02, rear: -0.15, fz: 0.09, hp: -0.33, blink: 1, mouth: 0.9, lift: 0.9, spread: 0.8, shake: 0.2, ear: -0.5 }], [0.8, { hp: 0.05, mouth: 0.1, blink: 0.4 }], [1, {}]]),
-    // a vine peeks out and waves
-    c(2.8, [[0, {}], [0.2, { vine: 0.8, lash: -0.5, hyaw: 0.3, hp: -0.15, hr: 0.12, lift: 0.4 }], [0.4, { vine: 0.85, lash: 0.1, hyaw: 0.3, hp: -0.15, hr: 0.15, happy: 1, mouth: 0.5, lift: 0.4 }], [0.55, { vine: 0.85, lash: -0.6, hyaw: 0.25, hp: -0.12, happy: 1, mouth: 0.5 }], [0.7, { vine: 0.85, lash: 0.1, hyaw: 0.25, hp: -0.12, hr: 0.12, happy: 1, mouth: 0.5 }], [0.9, { vine: 0 }], [1, {}]]),
+    // sniff the ground, then perk up
+    c(3.0, [[0, {}], [0.2, { rear: -0.08, hp: 0.3, hyaw: 0.15, hz: 0.02 }], [0.3, { rear: -0.08, hp: 0.24, hyaw: 0.18, hz: 0.03 }], [0.38, { rear: -0.08, hp: 0.3, hyaw: 0.1, hz: 0.03 }], [0.46, { rear: -0.08, hp: 0.24, hyaw: -0.05, hz: 0.03 }],
+      [0.62, { rear: 0.06, hp: -0.15, hr: 0.18, wide: 1, ear: 0.8, lift: 0.6, mouth: 0.3 }, 'back'], [0.82, { rear: 0.04, hp: -0.1, hr: 0.18, wide: 0.6, ear: 0.6, lift: 0.4, mouth: 0.3 }], [1, {}]]),
   ];
   return {
     clips, fast, fidgets,
@@ -784,7 +900,7 @@ export function saurClips(s = {}) {
 class Spring { constructor(k = 90, c = 9) { this.x = 0; this.v = 0; this.k = k; this.c = c; } step(t, dt) { const n = Math.ceil(dt / 0.016), h = dt / Math.max(n, 1); for (let i = 0; i < n; i++) { this.v += ((t - this.x) * this.k - this.v * this.c) * h; this.x += this.v * h; } return this.x; } }
 const _m = new THREE.Matrix4(), _mi = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion();
 const _h = new THREE.Vector3(), _d = new THREE.Vector3(), _k = new THREE.Vector3(), _a = new THREE.Vector3(), _p = new THREE.Vector3(), _t = new THREE.Vector3(), _s = new THREE.Vector3(), _x = new THREE.Vector3(), _y = new THREE.Vector3(), _z = new THREE.Vector3();
-const _vp = [V(), V(), V(), V()], _vc = new THREE.CubicBezierCurve3(), _w = new THREE.Vector3();
+const _w = new THREE.Vector3();
 function frameQ(out, dir, pole) { _y.copy(dir).normalize(); _x.crossVectors(_y, pole); if (_x.lengthSq() < 1e-8) _x.set(1, 0, 0); _x.normalize(); _z.crossVectors(_x, _y); return out.setFromRotationMatrix(_mi.makeBasis(_x, _y, _z)); }
 function relM(b, out) { // matrix of b in root space
   out.identity(); const st = []; for (let n = b; n && n.parent && n.parent.isBone; n = n.parent) st.push(n);
@@ -804,7 +920,6 @@ function makeRig(K, ctx, spec) {
   const pivB = V(0, hind.up.userData.bind.y, hind.up.userData.bind.z), pivF = V(0, fore.up.userData.bind.y, fore.up.userData.bind.z);
   const sways = K.sways.map((s, i) => ({ ...s, b: B[s.name], i, sx: new Spring(s.stiff || 80, s.damp || 7), sz: new Spring(s.stiff || 80, s.damp || 7), sl: new Spring((s.stiff || 80) * 1.2, (s.damp || 7) * 1.1), ss: new Spring(s.stiff || 80, s.damp || 7), sb: new Spring(140, 10) }));
   const ears = K.ears.map((e) => ({ ...e, b: B[e.name], s: new Spring(160, 10) }));
-  const vines = K.vines.map((v) => ({ ...v, b: v.names.map((n) => B[n]), ext: 0, lash: new Spring(220, 16) }));
   const prev = V(), vel = V(), cur = V(), headS = new Spring(140, 11), headY = new Spring(120, 12);
   let gait = 0, wagPh = 0, first = true, glow = 0;
   const st = { lift: 0, spread: 0, bloom: 0, rustle: 0, down: 0, glow: 0, gait: 0, mv: 0, t: 0, dt: 0, vel, o, B };
@@ -848,10 +963,12 @@ function makeRig(K, ctx, spec) {
     // head
     const hk = R.head;
     headS.v += (vel.y * 0.5 - vel.z * 0.4) * dt * 8; headS.x = clamp(headS.step(0, dt), -0.2, 0.2);
-    const hyaw = headY.step(clamp(o.hyaw * hk, -0.6, 0.6), dt);
-    head.rotation.set(clamp(o.hp * hk, -0.45, 0.35) + rear * 0.55 + headS.x * 0.6 + Math.sin(gp * 2 + 2) * 0.035 * mv, hyaw - yaw * 0.3, clamp(o.hr * hk, -0.35, 0.35) - roll * 0.5);
+    const hyaw = headY.step(clamp(o.hyaw * hk, -0.5, 0.5), dt);
+    if (chest) chest.rotation.y += hyaw * 0.25;
+    head.rotation.set(clamp(o.hp * hk, -0.35, 0.3) * 0.85 + rear * 0.5 + headS.x * 0.5 + Math.sin(gp * 2 + 2) * 0.03 * mv, hyaw * 0.6 - yaw * 0.3, clamp(o.hr * hk, -0.3, 0.3) * 0.8 - roll * 0.5);
     if (chest) head.scale.set(1 / chest.scale.x, 1 / chest.scale.y, 1);
-    if (chin) { const op = clamp(Math.max(o.mouth, (K.M.rest || 0) * (1 - 0.75 * shut)), 0, 1.3) - (K.M.rest || 0); chin.rotation.x = (Math.max(op, -0.3) + o.jaw) * R.jaw; }
+    if (chin && K.M.maw) { const op = clamp(Math.max(o.mouth, K.M.idle * (1 - shut)), 0, 1.3); chin.rotation.x = -(1 - op) * K.M.shut * 0.95 + o.jaw * 0.2; }
+    else if (chin) { const op = clamp(Math.max(o.mouth, (K.M.rest || 0) * (1 - 0.75 * shut)), 0, 1.3) - (K.M.rest || 0); chin.rotation.x = (Math.max(op, -0.3) + o.jaw) * R.jaw; }
 
     for (const e of ears) {
       e.s.v += (vel.y + vel.z * 0.5) * dt * 10; const s = clamp(e.s.step(0, dt), -0.4, 0.4);
@@ -884,31 +1001,6 @@ function makeRig(K, ctx, spec) {
       }
     }
 
-    // vines follow a curve in the parent's space, kept clear of the head
-    for (const v of vines) {
-      const ext = clamp(o.tCurl, 0, 1), lash = v.lash.step(o.puff, dt), root = v.b[0];
-      if (ext < 0.03) { root.scale.setScalar(1e-4); continue; }
-      const n = v.b.length, k = clamp(lash, -1, 1) * 0.5 + 0.5, W = v.wide ?? 0.42, len = v.len;
-      const P = (i, A, Bp) => _vp[i].set(v.sg * lerp(A[0], Bp[0], k) * W, lerp(A[1], Bp[1], k) * len, lerp(A[2], Bp[2], k) * len);
-      _vp[0].set(0, 0, 0);
-      P(1, [0.7, 0.3, -0.12], [0.75, 0.12, 0.15]);
-      P(2, [0.75, 0.75, -0.1], [0.85, 0.3, 0.6]);
-      P(3, [0.45, 0.85, 0.15], [0.45, 0.05, 0.95]);
-      _vp[3].x += Math.sin(t * 6 + v.sg) * 0.05 * len; _vp[3].y += Math.cos(t * 5 + v.sg) * 0.04 * len; _vp[2].x += Math.sin(t * 4 + v.sg * 2) * 0.04 * len;
-      _vc.v0 = _vp[0]; _vc.v1 = _vp[1]; _vc.v2 = _vp[2]; _vc.v3 = _vp[3];
-      const sc = Math.max(0.05, ext);
-      root.scale.setScalar(sc);
-      _q.identity(); _vc.getPoint(0, _a);
-      for (let i = 0; i < n; i++) {
-        _vc.getPoint((i + 1) / n, _k);
-        _d.subVectors(_k, _a); const dl = _d.length(); _d.divideScalar(Math.max(dl, 1e-6));
-        _q2.setFromUnitVectors(_y.set(0, 1, 0), _d);
-        v.b[i].quaternion.copy(_q).invert().multiply(_q2); _q.copy(_q2);
-        if (i + 1 < n) v.b[i + 1].position.set(0, dl, 0);
-        _a.copy(_k);
-      }
-    }
-
     // legs
     for (const L of legs) {
       const s = L.sg > 0 ? 'L' : 'R';
@@ -918,7 +1010,7 @@ function makeRig(K, ctx, spec) {
       // gait cycle: stance then swing
       const duty = R.duty ?? 0.6, ph = (gait + L.ph) % 1; let gz, gy = 0, pitch = 0;
       if (ph < duty) gz = lerp(1, -1, ph / duty);
-      else { const w = (ph - duty) / (1 - duty); gz = lerp(-1, 1, w * w * (3 - 2 * w)); gy = Math.sin(w * Math.PI); pitch = Math.sin(w * TAU) * 0.25; }
+      else { const w = (ph - duty) / (1 - duty); gz = lerp(-1, 1, w * w * (3 - 2 * w)); gy = Math.sin(w * Math.PI); pitch = Math.sin(w * Math.PI) * 0.2; }
       fz += gz * R.stride * mv; fy = Math.max(0, fy) + gy * R.step * mv; pitch *= mv;
 
       relM(L.up.parent, _m); _m.decompose(_s, _q, _p);
@@ -928,7 +1020,7 @@ function makeRig(K, ctx, spec) {
       const maxL = (L.l1 + L.l2) * 0.985;
       if (L.front && rear > 0.02) {
         _a.copy(L.ft.userData.bind).applyMatrix4(_m); _a.y += fy; _a.z += fz * 0.5;
-        const w = smooth(0.05, 0.3, rear) * 0.85; _t.lerp(_a, w); _t.y = Math.max(_t.y, L.ft.userData.bind.y);
+        const w = smooth(0.04, 0.3, rear) * 0.7; _t.lerp(_a, w); _t.y = Math.max(_t.y, L.ft.userData.bind.y);
       }
       _d.subVectors(_t, _h); let d = _d.length(); _d.divideScalar(Math.max(d, 1e-5));
       d = clamp(d, Math.max(Math.abs(L.l1 - L.l2) + 0.02, maxL * 0.45), maxL);
@@ -940,7 +1032,7 @@ function makeRig(K, ctx, spec) {
       frameQ(_q3, _d.subVectors(_a, _k), L.pole).multiply(L.i2);
       L.lo.quaternion.copy(_q2).invert().multiply(_q3);
       const air = Math.max(0, _a.y - L.ft.userData.bind.y);
-      pitch += clamp(air * 2, 0, 0.2) * (mv > 0.5 ? 0.3 : 1) * (L.front ? 1 : 0.6);
+      pitch += clamp(air * 1.5, 0, 0.12) * (mv > 0.5 ? 0.3 : 1) * (L.front ? 1 : 0.6);
       L.ft.quaternion.copy(_q3).invert().multiply(_q.setFromAxisAngle(_x.set(1, 0, 0), pitch));
     }
     u.uX.value.set(glow, wink, shut, 0);
