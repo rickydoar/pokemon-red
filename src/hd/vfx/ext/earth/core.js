@@ -12,7 +12,7 @@ export const EP = {
   earth: [0x9a4c22, 0xdc9448, 0xf8cc8c, 0xfff2dc],
   magma: [0xb82408, 0xff6414, 0xffb43a, 0xfff4c0],
   mud: [0x5e3020, 0xa8643c, 0xd8a070, 0xfff0dc],
-  volt: [0xf5a000, 0xffd400, 0xfff470, 0xffffff],
+  volt: [0xf09000, 0xffcc00, 0xfff070, 0xffffff],
   voltS: [0xff9000, 0xffcc00, 0xfff480, 0xffffff],
   wave: [0xeaaa00, 0xffe030, 0xfff8a0, 0xffffff],
   steel: [0x2c4478, 0x7ea4d8, 0xcfe4ff, 0xffffff],
@@ -96,9 +96,10 @@ void main(){
   alb = mix(alb, alb*vec3(1.12,1.02,.9), strata*.7);
   if (uStyle > .5 && uStyle < 1.5) alb *= mix(vec3(.72,.68,.8), vec3(1.12,1.08,1.), smoothstep(0.,3.2,vL.y));
   if (uStyle > 1.5) { // ground slab: lighter crust on top, darker strata below
-    float crust = aa(.0, vL.y + .2 + (n.r-.5)*.14);
-    vec3 soil = alb*mix(1.,.7,smoothstep(-.2,-1.2,vL.y));
-    alb = mix(soil, uTop*mix(.9,1.08,smoothstep(.4,.6,n.r)), crust);
+    float crust = aa(.0, vL.y + .16 + (n.r-.5)*.16);
+    float layer = fract(vL.y*2.4 + n.r*.5);
+    vec3 soil = alb*mix(1.,.68,smoothstep(-.2,-1.4,vL.y))*mix(.86,1.1,aa(.55,layer)*aa(.55,1.4-layer));
+    alb = mix(soil, uTop*mix(.92,1.08,smoothstep(.4,.6,n.r)), crust);
   }
   float bev = smoothstep(.3,.9,vE.x);
   alb = mix(alb, alb*1.3+.05, bev*.75);
@@ -135,8 +136,8 @@ const MUD_FS = SOLID_HEAD + /* glsl */`
 void main(){
   vec3 N = snorm(vN), V = snorm(cameraPosition-vW);
   vec4 n = texture2D(uTex, vUv*vec2(2.,1.)+vG.w);
-  vec3 Np = snorm(N + (n.rga-vec3(.5,.2,.4))*.3);
-  vec3 alb = vC.rgb*mix(.88,1.1,smoothstep(.35,.65,n.r));
+  vec3 Np = snorm(N + vec3(n.r-.5, n.b-.5, n.r-n.b)*.3);
+  vec3 alb = vC.rgb*mix(.9,1.12,smoothstep(.35,.65,n.r));
   vec3 c = lightIt(alb, Np, V, .45);
   vec3 vn = (viewMatrix*vec4(Np,0.)).xyz;
   float sp = aa(.95, dot(vn, normalize(vec3(-.4,.62,.68))));
@@ -144,7 +145,9 @@ void main(){
   float fr = 1.-max(dot(N,V),0.);
   c += uSkyHorizon*smoothstep(.65,.95,fr)*.14 + alb*sheen*.25;
   c = mix(c, vec3(1.15,1.,.85), sp*.8);
-  c += uGlow*vG.x*(smoothstep(.6,.95,fr)*1.2 + aa(.84,n.g)*1.2);
+  // charged mud: a warm rim and a few flowing streaks
+  float fl = texture2D(uTex, vUv*vec2(1.,.6)+vec2(vG.w, uTime*.4)).b;
+  c += uGlow*vG.x*(smoothstep(.7,.95,fr)*1.2 + aa(.93,fl)*.6);
   gl_FragColor = vec4(min(hdFog(c,vW),vec3(12.)),1.);
 }`;
 
@@ -190,7 +193,7 @@ void main(){
 }`;
 
 const KINDS = {
-  rock0: [STONE_FS, 0], rock1: [STONE_FS, 0], rock2: [STONE_FS, 0], chip: [STONE_FS, 0], spire: [STONE_FS, 0], tomb: [STONE_FS, 1], tomb2: [STONE_FS, 1], slab: [STONE_FS, 2],
+  rock0: [STONE_FS, 0], rock1: [STONE_FS, 0], rock2: [STONE_FS, 0], chip: [STONE_FS, 0], spire: [STONE_FS, 0], tomb: [STONE_FS, 1], tomb2: [STONE_FS, 1], slab: [STONE_FS, 2], shelf: [STONE_FS, 2],
   mud: [MUD_FS, 0], mudLo: [MUD_FS, 0], fang: [FANG_FS, 0], talon: [STEEL_FS, 0],
 };
 const mats = {};

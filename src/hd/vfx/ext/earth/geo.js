@@ -237,6 +237,17 @@ export const SHAPES = {
     emit(B, c.f, 0.07, V(), (p, n) => (n.y > 0.8 ? 1 : 0));
     return B.build();
   }),
+  // Fault shelf: a long slab of torn ground. Top at y=0, long axis on X, broken face toward +Z.
+  shelf: () => once('shelf', () => {
+    const B = new Builder(), c = cutter(5);
+    c.cut(0.02, 1, -0.03, 0); c.cut(0, -1, 0, 1.8);
+    c.cut(0.12, -0.22, 1, 0.62); c.cut(-0.45, -0.15, 1, 0.66); c.cut(0.6, -0.1, 1, 0.86);
+    c.cut(0.1, -0.5, -1, 0.7);
+    c.cut(1, -0.2, 0.25, 1.15); c.cut(-1, -0.25, 0.1, 1.1); c.cut(0.8, -0.3, -0.8, 1.0); c.cut(-0.7, -0.3, -0.9, 0.95);
+    c.cut(0.9, 0.8, 0.5, 1.08); c.cut(-0.5, 0.9, 0.9, 0.66);
+    emit(B, c.f, 0.06, V(), (p, n) => (n.y > 0.8 ? 1 : 0));
+    return B.build();
+  }),
   mud: () => once('mud', () => blob(3, 2, 0.16)),
   mudLo: () => once('mudLo', () => blob(8, 1, 0.14)),
   // Fang: base at origin, tip at y=1, curving toward +x.

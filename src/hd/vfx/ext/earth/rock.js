@@ -2,10 +2,10 @@ import * as THREE from 'three';
 import { V, UP, TAU, cnt, seg, rdir, ease, clamp, lerp, rand, SH, PAL } from '../../stage.js';
 import { snd, ring, star, flare, glowAt, sparks, gather, chevrons, pillar } from '../../kit.js';
 import { vortex } from '../../water.js';
-import { solid, setGlow, EP, STONE, SOIL } from './core.js';
+import { solid, setGlow, EP, SOIL } from './core.js';
 import { crater, shadow, seal } from './cards.js';
 import { bolt } from './bolt.js';
-import { sizeOf, radOf, around, camAngle, angDiff, lean, bez, accel, hull, body, shoot, shotA, shot2, dolly, surgeOn, surgeHit, hitPost, stomp, toss, puff, cloud, debris, grit, shatter, slam, erupt, spireRing, trail, levitate } from './common.js';
+import { sizeOf, radOf, around, camAngle, angDiff, lean, bez, accel, hull, body, shoot, shotA, dolly, surgeOn, surgeHit, hitPost, stomp, toss, puff, cloud, debris, grit, shatter, crack, slam, erupt, spireRing, trail, levitate } from './common.js';
 
 const _q = new THREE.Quaternion();
 const spin = (it, ax, a) => it.quat.premultiply(_q.setFromAxisAngle(ax, a));
@@ -70,9 +70,9 @@ async function rockthrow(C) {
     await toss(C, 0.75, 1.6, (t) => C.lunge(1 - t));
     return;
   }
-  const r0 = 0.52 * Math.sqrt(za * zd), lift = 0.3, fly = 0.32, gap = 0.12, hold = 0.14;
+  const r0 = 0.6 * Math.sqrt(za * zd), lift = 0.3, fly = 0.32, gap = 0.12, hold = 0.14;
   // an arc of stones fanned behind and above the thrower
-  const spots = [[-0.2, -0.3, A.h + r0 * 1.7], [ra + 0.9, -ra * 0.6, A.h * 0.8 + r0 * 0.8], [-ra - 0.8, -ra * 0.4, A.h * 0.75 + r0]];
+  const sp = Math.min(ra, 1.8), spots = [[-0.2, -0.3, A.h + r0 * 1.5], [sp + 0.9, -sp * 0.6, A.h * 0.8 + r0 * 0.7], [-sp - 0.8, -sp * 0.4, A.h * 0.75 + r0 * 0.9]];
   const hovers = spots.map(([f, x, y]) => C.at(f, x, y));
   shotA(C, { pts: hovers.flatMap((h) => hull(h, r0, h.y - r0, h.y + r0 * 1.2)), yaw: Math.PI - 1.15 });
   C.play('attack', 0.5, A, { windup: true });
@@ -85,18 +85,20 @@ async function rockthrow(C) {
     hurled(C, { from: base.clone().setY(-r), hover, to, r, delay: i * 0.04, lift, wait: hold + i * (gap - 0.04), fly, arc: 0.5 + i * 0.3, kind: 'rock' + i,
       launch: () => { snd('whoosh'); C.lunge(1.2); },
       land: (p) => {
-        shatter(S, p, r, { dir: C.dir.clone().multiplyScalar(0.4) });
-        if (i === 0) { C.hit(); hitPost(C, p); ring(S, p, 2.1 * zd, { pal, face: 'cam', life: 0.3, w: 0.2 }); puff(S, C.dh, 7, { r: radOf(D) * 0.7, sp: 4 }); }
-        else { D.c.wobble = 1; S.shake(0.4); snd('hit'); }
+        shatter(S, p, r, { dir: C.dir.clone().multiplyScalar(0.4), star: false });
+        crack(S, p, (i ? 0.8 : 1.25) * Math.sqrt(zd), pal, C.dir);
+        if (i === 0) { C.hit(); hitPost(C, p, 1.2); S.shake(0.6); ring(S, p, 2.4 * zd, { pal, face: 'cam', life: 0.32, w: 0.22 }); slam(S, C.dh, 0.9 * zd, { pal }); }
+        else { D.c.wobble = 1; S.shake(0.45); snd('hit'); if (i === 2) ring(S, p, 1.8 * zd, { pal, face: 'cam', life: 0.28, w: 0.16 }); }
       } });
   });
   await C.tw(lift + hold, (k) => C.lunge(lerp(1, -0.8, k)), ease.out);
   C.play('attack', 0.6);
-  shot2(C, { pts: hovers.map((h) => h.clone().setY(h.y + r0 + 0.6)), yaw: 1.2 });
+  // follow the stones in and close on the target as they land
+  const close = [...hull(C.dh, radOf(D) + 1.8 * zd, 0, Math.max(D.h, 1.5) + 1.2 * zd), C.at(C.dist * 0.4, 0, Math.max(A.h, D.h) + 1)];
+  dolly(C, [...body(A, 0.6), ...body(D, 0.8), ...hovers.flatMap((h) => hull(h, r0, h.y, h.y + r0 + 0.3))], { yaw: 0.95, pitch: 0.1, fov: 44, fill: 0.92 }, { pts: close, yaw: 1.15, pitch: 0.1, fov: 44, fill: 0.92 }, fly + gap * 2 + 0.35);
   C.recoil(-0.4, 0.4);
   await C.wait(fly + gap * 2 + 0.03);
-  crater(S, C.dh, 1.9 * zd, { life: 2.5 });
-  await C.wait(0.35); await C.back(0.2);
+  await C.wait(0.4); C.o.position.copy(C.home); C.lunge(0);
 }
 
 // ---------- Rock Tomb ----------
@@ -115,7 +117,7 @@ async function rocktomb(C) {
 
   const R = radOf(D) * 0.95 + (G ? 2.1 : 1.55), H = clamp(D.h * 1.15 + 1.0, 3.0, 5.2) * (G ? 1.4 : 1);
   const sc = H / 3.4, wid = clamp(R * 0.42, 0.8, 1.8);
-  shoot(C, [...hull(C.dh, R + 0.9 * wid + (G ? 1.5 : 0), 0, H * 1.08)], { yaw: 1.0, pitch: 0.26, fov: 44, fill: 0.86, orbit: 0.12, push: 0.1, k: 1.6 });
+  shoot(C, [...hull(C.dh, R + 0.9 * wid + (G ? 1.5 : 0), 0, H * 1.08)], { yaw: 1.0, pitch: 0.26, fov: 44, fill: 0.86, orbit: 0.12, push: 0.05, k: 1.6 });
   const ca = camAngle(S, C.dh);
   const n = G ? 7 : 6, fall = 0.22, gap = G ? 0.055 : 0.075, pre = 0.1, squeezeAt = pre + fall + (n - 1) * gap + 0.1, hold = G ? 0.65 : 0.5, sink = 0.4;
   const total = squeezeAt + hold + sink;
@@ -219,8 +221,8 @@ async function rockslide(C) {
     if (!direct && to.x > C.dh.x + 0.3) to.x = C.dh.x - (to.x - C.dh.x) * 0.8; // keep the near side clearer
     const from = to.clone().addScaledVector(chute, L).addScaledVector(across, rand(-1, 1));
     const dir = to.clone().sub(from).normalize(), ax = rdir(1).normalize(), glow = G ? 0.7 : 0;
-    shadow(S, d + fall, (k) => [to, r * 1.4, seg(k * (d + fall), d, d + fall)]);
-    if (direct || i % 2) S.after(d, () => trail(S, from, null, to, r * 0.8, fall, { ease: accel, pal: G ? pal : undefined, glow: 0.7 }));
+    if (direct || i % 4 === 1) S.after(d, () => shadow(S, fall, (k) => [to, r * 1.4, k]));
+    if (direct || i % 4 === 1) S.after(d, () => trail(S, from, null, to, r * 0.8, fall, { ease: accel, pal: G ? pal : undefined, glow: 0.7 }));
     solid(S, 'rock', { pos: from, s: r, delay: d, life: fall, glow, fn: (it, k, dt) => { it.pos.lerpVectors(from, to, accel(k)); spin(it, ax, dt * 10); }, end: () => {
       if (direct) {
         shatter(S, to, r, { pal, glow: glow * 0.6, dir: C.dir.clone().multiplyScalar(0.6) });

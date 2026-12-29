@@ -28,7 +28,7 @@ void main(){
   vec3 c = vC.rgb; c = mix(c, vC2, mid); c = mix(c, mix(vC2, vec3(1.), .55), hot); c = mix(c, vec3(1.), core);
   float halo = max(0., 1.-x/3.); halo = halo*halo*halo;
   float o = vC.a;
-  vec3 g = (mix(vC.rgb,vC2,.5)*halo*.7*(1.-body*.6) + vC2*body*.3 + vec3(1.,.97,.85)*core*1.1)*vD.z;
+  vec3 g = (mix(vC.rgb,vC2,.5)*halo*.6*(1.-body*.6) + vC2*body*.25 + vec3(1.,.97,.85)*core*1.0)*vD.z;
   gl_FragColor = outc(c, body*o, g*o);
 }`;
 let MAT;

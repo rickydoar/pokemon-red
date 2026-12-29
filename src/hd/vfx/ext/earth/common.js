@@ -18,6 +18,8 @@ export function lean(dir, amt, yaw = rand(0, TAU)) {
   const ax = V(dir.z, 0, -dir.x); if (ax.lengthSq() < 1e-6) ax.set(1, 0, 0);
   return new THREE.Quaternion().setFromAxisAngle(ax.normalize(), amt).multiply(new THREE.Quaternion().setFromAxisAngle(UP, yaw));
 }
+// Orient a shelf so its broken face (+Z) looks along `face` and that edge lifts by `amt`.
+export const heave = (face, amt, twist = 0) => lean(V(-face.x, 0, -face.z), amt, Math.atan2(face.x, face.z) + twist);
 export const bez = (a, c, b, t, out = V()) => { const s = 1 - t; return out.set(0, 0, 0).addScaledVector(a, s * s).addScaledVector(c, 2 * s * t).addScaledVector(b, t * t); };
 
 // ---------- camera ----------
@@ -27,7 +29,10 @@ export const body = (s, pad = 0.2, lift = 0) => hull(s.home, radOf(s) + pad, 0, 
 
 // Solve a camera that holds every point. yaw 0 sits behind the attacker looking down the line; +yaw swings to +X.
 function solve(C, pts, yaw, pitch, fov, fill) {
-  const cam = C.S.cam, asp = Math.max(1.2, cam.aspect || 1.78), tv = Math.tan((fov * Math.PI) / 360) * fill, th = tv * asp;
+  // Leave headroom for the letterbox and the zoom punch the battle adds on heavy hits.
+  // On narrow screens the stage widens the lens for us, so solve against that effective aspect.
+  const a = C.S.cam.aspect || 1.78, asp = C.directed && a < 1.6 ? a * (1.6 / a) ** 0.75 : Math.max(0.8, a);
+  const t0 = Math.tan((fov * Math.PI) / 360) * Math.min(fill, 1.02) * 0.9, tv = t0 * 0.92, th = t0 * asp;
   const back = C.dir.clone().multiplyScalar(-Math.cos(yaw)); back.x += Math.sin(yaw); back.normalize();
   const off = back.multiplyScalar(Math.cos(pitch)).setY(Math.sin(pitch));
   const fw = off.clone().negate(), rt = fw.clone().cross(UP).normalize(), up = rt.clone().cross(fw);
@@ -41,8 +46,8 @@ function solve(C, pts, yaw, pitch, fov, fill) {
     look.addScaledVector(rt, ((x0 + x1) / 2) * d).addScaledVector(up, ((y0 + y1) / 2) * d);
   }
   const pos = look.clone().addScaledVector(off, d);
-  const lim = C.B.arena?.camLimit, rr = Math.hypot(pos.x, pos.z);
-  if (lim && rr > lim * 0.97) { // enclosed arena: stay inside and widen the lens
+  const lim = C.B.arena?.camLimit || 22, rr = Math.hypot(pos.x, pos.z); // arenas keep scenery outside ~r=22
+  if (lim && rr > lim * 0.97) { // stay inside the arena and widen the lens
     let s = 1; for (let i = 0; i < 20 && Math.hypot(pos.x, pos.z) > lim * 0.97; i++) { s *= 0.93; pos.copy(look).addScaledVector(off, d * s); }
     fov = Math.min(75, (Math.atan(Math.tan((fov * Math.PI) / 360) / s) * 360) / Math.PI);
   }
@@ -67,7 +72,8 @@ export function dolly(C, pts, from, to, dur) {
 // Hero angle on the attacker.
 export const shotA = (C, o = {}) => shoot(C, [...body(C.A, o.pad ?? 0.5, o.lift || 0), C.at(radOf(C.A) + 1.2, 0, C.A.cy), ...(o.pts || [])], { yaw: Math.PI - 0.85, pitch: 0.02, fov: 40, orbit: -0.1, push: 0.1, k: 3, ...o });
 // Both fighters.
-export const shot2 = (C, o = {}) => shoot(C, [...body(C.A, 0.4), ...body(C.D, 0.6), ...(o.pts || [])], { yaw: 1.15, pitch: 0.1, fov: 42, fill: 0.9, orbit: 0.12, ...o });
+// Both fighters, with room for the defender's knockback.
+export const shot2 = (C, o = {}) => shoot(C, [...body(C.A, 0.6), ...body(C.D, 0.8), C.at(C.dist + radOf(C.D) + 1.4, 0, C.D.cy), ...(o.pts || [])], { yaw: 1.15, pitch: 0.1, fov: 42, fill: 0.9, orbit: 0.12, ...o });
 // The defender.
 export const shotD = (C, o = {}) => { const s = Math.max(C.D.h, radOf(C.D) * 1.4, 1.5); return shoot(C, [...hull(C.dh, radOf(C.D) + (o.pad ?? s * 0.6), 0, Math.max(C.D.h, 1.4) + (o.lift ?? s * 0.45)), ...(o.pts || [])], { yaw: 0.95, pitch: 0.12, fov: 42, orbit: 0.12, push: 0.08, k: 3, ...o }); };
 
@@ -118,6 +124,11 @@ export function shatter(S, p, r, o = {}) {
   grit(S, p, 10 * K, 7 * K);
   cloud(S, p, 2 + r * 2.5, { s: 0.3 + r * 0.6, r: r * 0.6, sp: 2.5 * K, life: 0.55 + r * 0.3, a: 0.45 });
   if (o.star !== false) star(S, p, Math.min(2.6, 0.5 + r * 1.1), { pal, life: 0.18, glow: 0.5 });
+}
+// Chunky impact accent for stone: a burst, a ring and hot chips of light.
+export function crack(S, p, K = 1, pal = EP.rock, dir) {
+  star(S, p, Math.min(2.4, 0.95 * K), { pal, life: 0.18, glow: 0.6, n: 9 });
+  sparks(S, p, 14 * K, 13 * K, { pal, s: 0.05, dir, spread: 0.9 });
 }
 // Heavy ground slam.
 export function slam(S, p, K = 1, o = {}) {

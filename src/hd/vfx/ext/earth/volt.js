@@ -139,7 +139,7 @@ async function spark(C) {
   const pts = G ? [C.at(C.dist * 0.3, -2.5), C.at(C.dist * 0.55, 2), C.at(C.dist * 0.75, -1.5), C.at(C.dist + 3.5)] : [C.meleeSpot(-0.1, 0.4)];
   const dur = G ? 0.4 : 0.28, life = dur + 0.12, mid = () => C.mid(), parts = [];
   // a comet of charge wrapped around the runner
-  parts.push(S.tube('energy', { a: mid(), b: mid().add(C.dir), pal, life, r0: R * 0.15, r1: R * 1.1, cap: 0.3, flow: [2, 0.3, 0.5, 3], mask: [0, 0.8, 0, 1.0], ext: [0, 0.35, 1, 0], glow: 0.8, order: 12, fn: (f) => { const m = mid(); f.path(m.clone().addScaledVector(C.dir, -3.2 * K - R), m.clone().addScaledVector(C.dir, R * 1.15)); f.ero = 0.3 + seg(f.t, dur, life); } }));
+  parts.push(S.tube('energy', { a: mid(), b: mid().add(C.dir), pal, life, r0: R * 0.15, r1: R * 1.15, cap: 0.3, flow: [2, 0.2, 0.3, 3], mask: [0, 0.8, 0, 1.0], ext: [0, 0.4, 1, 0], glow: 0.7, order: 12, fn: (f) => { const m = mid(); f.path(m.clone().addScaledVector(C.dir, -3.2 * K - R), m.clone().addScaledVector(C.dir, R * 1.15)); f.ero = 0.38 + seg(f.t, dur, life); } }));
   for (let i = 0; i < 4; i++) { const ph = i * 1.57; const b = arcPath(S, (u, out) => { const an = ph + u * 5 + b.t * 30, r = R * (0.25 + u * 0.95) * (u > 0.85 ? 1 - (u - 0.85) * 4 : 1); return out.copy(mid()).addScaledVector(C.dir, lerp(-3.4 * K, R, u)).addScaledVector(sd, Math.cos(an) * r).add(_v.set(0, Math.sin(an) * r, 0)); }, { n: 18, jag: 0.1, w: 0.055 * K, life, pal }); parts.push(b); }
   crackle(S, mid, R, dur, { pal, rate: 45, out: true, w: 0.05 });
   S.emit(dur, 80, () => sparks(S, mid().add(rdir(R * 0.6)), 1.4, 4, { pal, g: 2 }));
@@ -185,9 +185,9 @@ async function thunderbolt(C) {
 
   // release
   C.play('shoot', 1.2); C.lunge(1.2); snd('electric'); snd('bighit');
-  const dur = G ? 1.15 : 1.0, travel = 0.1, skyY = (G ? 8.5 : 6.2) + D.h * 0.4, skyR = G ? 4.8 : 3.2;
-  const pts = [...body(A, 0.6, lift), ...hull(C.dh, 2.2 * K, 0, skyY + skyR * 0.45), ...(G ? [...hull(orbAt, 2, orbAt.y, orbAt.y + 2), C.at(C.dist * 0.7, 0, skyY)] : [])];
-  dolly(C, pts, { yaw: G ? 1.0 : 0.85, pitch: 0.04, fov: 48, fill: 0.95 }, { yaw: G ? 1.3 : 1.2, pitch: 0.06, fov: 48, fill: 0.98 }, dur + 0.6);
+  const dur = G ? 1.15 : 1.0, travel = 0.1, skyY = (G ? 8.2 : 5.4) + D.h * 0.4, skyR = G ? 4.6 : 2.9;
+  const pts = [...body(A, 0.5, lift), ...hull(C.dh, 2.2 * K, 0, skyY + skyR * 0.6), ...(G ? [...hull(orbAt, 2, orbAt.y, orbAt.y + 2), C.at(C.dist * 0.7, 0, skyY)] : [])];
+  dolly(C, pts, { yaw: G ? 1.0 : 0.9, pitch: 0.04, fov: 48, fill: 0.94 }, { yaw: G ? 1.3 : 1.2, pitch: 0.06, fov: 48, fill: 0.96 }, dur + 0.6);
   const to = C.front(0.3), src = G ? () => orbAt : () => emitAt(C);
   if (!G) orb.kill();
   const ctl = G ? C.at(C.dist * 0.8, 0, Math.max(orbAt.y + 3, skyY)) : undefined;
@@ -195,10 +195,10 @@ async function thunderbolt(C) {
   flare(S, src(), 2 * K, { pal, life: 0.3, sx: 1.6 });
   const core = chargeOrb(S, src(), dur, pal, { loops: 1, w: 0.04 }); core.r = 0.35 * K;
   if (G) core.kill(); else S.task(dur, () => core.pos.copy(src()));
-  beam(S, src, to, 0.28 * K * zd, dur, pal, { n: G ? 3 : 2, branches: 5, helix: G ? 0 : 1, ctl, grow: travel, jag: 0.55 * K });
-  S.tube('energy', { a: src(), b: to, c1: ctl, pal, life: dur, r: 0.6 * K * zd, taper: 0.15, cap: 0.05, flow: [2, 0.15, 0.5, -4], mask: [0, 0.1, 0.1, 1.2], ext: [0, 0.25, 1, 0], glow: 0.8, order: 12, fn: (f, k) => { f.path(src(), to, ctl); f.win(0, seg(f.t, 0, travel)); f.ero = 0.35 + seg(k, 0.7, 1); } });
+  beam(S, src, to, 0.26 * K * zd, dur, pal, { n: G ? 3 : 2, branches: 4, helix: G ? 0 : 1, ctl, grow: travel, jag: 0.6 * K });
+  S.tube('energy', { a: src(), b: to, c1: ctl, pal: [pal[0], pal[0], pal[1], pal[2]], life: dur, r: 0.55 * K * zd, taper: 0.2, cap: 0.05, flow: [2, 0.12, 0.5, -4], mask: [0, 0.15, 0.1, 1.2], ext: [0, 0.3, 1, 0], glow: 0.5, order: 12, fn: (f, k) => { f.path(src(), to, ctl); f.win(0, seg(f.t, 0, travel)); f.ero = 0.42 + seg(k, 0.7, 1); } });
   if (!G) for (let i = 0; i < 3; i++) S.after(0.05 + i * 0.28, () => ring(S, src().clone().lerp(to, 0.2 + i * 0.25), 1.5, { pal, face: C.dir, life: 0.28, w: 0.12 }));
-  glowAt(S, C.at(C.dist / 2), 8 * K, { pal, ground: true, life: dur, glow: 0.5 });
+  glowAt(S, C.at(C.dist / 2), 7 * K, { pal, ground: true, life: dur, glow: 0.4 });
   if (!G) S.emit(dur, 50, () => sparks(S, src().clone().lerp(to, rand()), 1.4, 5, { pal, g: 3 }));
   const cl = stormCloud(S, C.dh.clone().setY(skyY), skyR, dur + 0.8, pal);
   for (let i = 0; i < 6; i++) S.after(0.2 + rand(0, dur), () => { cl.flash(0.5); bolt(S, around(C.dh, rand(0, TAU), skyR * 0.8, skyY - 0.8), around(C.dh, rand(0, TAU), skyR * 0.8, skyY - 0.8), { w: 0.06, life: 0.15, pal, branches: 2 }); });
@@ -212,10 +212,10 @@ async function thunderbolt(C) {
   const strikes = G ? 7 : 4;
   for (let i = 1; i <= strikes; i++) S.after((i / (strikes + 1)) * (dur - travel), () => {
     const q = i % 2 ? C.dh.clone().add(rdir(0.4).setY(0)) : around(C.dh, rand(2, 4.3), (radOf(D) + rand(0.8, 2)) * K);
-    skyStrike(S, q, 0.17 * K, pal, sky); if (i % 2) voltRing(S, to, 2 * K, { pal, life: 0.25 }); star(S, to.clone().add(rdir(0.5)), 1.2 * K, { pal, life: 0.15 });
+    skyStrike(S, q, 0.17 * K, pal, sky); if (i % 2) voltRing(S, to, 2 * K, { pal, life: 0.25 }); star(S, to.clone().add(rdir(0.5)), 1.0 * K, { pal, life: 0.14, glow: 0.7 });
     if (i % 2) snd('electric'); S.light(to, pal[1], 160);
   });
-  crackle(S, () => C.mid(D), bodyR(D) * 1.1, dur, { pal, rate: 28, out: true, w: 0.06 });
+  crackle(S, () => C.mid(D), bodyR(D) * 1.1, dur, { pal, rate: 22, out: true, w: 0.05 });
   groundArcs(S, C.dh, 5, 3 * K, dur - travel, pal);
   S.task(dur - travel, (k) => { if (G) orb.r = oR * (1 - ease.in(k) * 0.8); else C.o.position.copy(C.home).addScaledVector(C.dir, -0.7); });
   await shockHold(C, dur - travel, pal, 0.3 * K);

@@ -55,7 +55,7 @@ void main(){
     a *= 1.-uB.y;
   } else if (kind==1) { // long fissure along y
     float x = p.x, y = vUv.y; float asp = uB.z;
-    float off = kink(y*asp*1.3,3.)*.8 + kink(y*asp*4.,9.)*.25;
+    float off = (kink(y*asp*1.3,3.)*.8 + kink(y*asp*4.,9.)*.25)/max(1.,uB.w*1.2);
     float n = texture2D(uTex, vec2(x*.3, y*asp*.4)+sd).r;
     float env = smoothstep(0.,.06,y)*(1.-smoothstep(.8,1.,y));
     float w = (.26+.16*n)*env*clamp((k-y)*8.,0.,1.)*uB.w;
@@ -76,16 +76,15 @@ void main(){
     c = mix(c, mix(uC0*.6, uC0*2.2, wall), cr);
     c = dimG(c);
     a = max(max(cr*.96, lip*.6), scuff*.4)*(1.-uB.y);
-    float core = aa(.05,f);
-    g = (mix(uC1,uC2,core)*cr*2.4 + uC1*exp(-max(-f,0.)*7.)*.55*step(y,k)*env)*uB.x*(.85+.15*sin(uTime*10.+y*20.));
+    g = (mix(uC1,uC2,aa(.16,f))*cr*1.5 + uC1*exp(-max(-f,0.)*7.)*.4*step(y,k)*env)*uB.x*(.85+.15*sin(uTime*10.+y*20.));
     g *= 1.-smoothstep(.75,1.,abs(x));
   } else if (kind==2) { // mud splat with flung fingers and droplets
     vec4 n = texture2D(uTex, p*.4+sd);
-    float f = .46-r+(n.r-.5)*.25;
+    float f = (uB.w>.5 ? .3 : .46)-r+(n.r-.5)*.25;
     for (int i=0;i<9;i++){
       float fi=float(i); float an=(fi+h1(fi)*.8)/9.*6.283; vec2 d=vec2(cos(an),sin(an));
       float L=.52+h1(fi+11.)*.22; float x=clamp(dot(p,d),0.,L);
-      float w=mix(.16,.05,x/L)*(.75+.5*h1(fi+3.));
+      float w=mix(uB.w>.5 ? .13 : .16,.05,x/L)*(.75+.5*h1(fi+3.));
       float e=w-length(p-d*x);
       float tip=(.06+h1(fi+4.)*.04)-length(p-d*L);
       float drop=h1(fi+9.)>.4 ? (.02+h1(fi+6.)*.03)-length(p-d*min(.92,L+.17)) : -1.;
@@ -100,7 +99,7 @@ void main(){
     float hl = aa(0., .018-abs(f-.06))*smoothstep(.2,.6,dot(normalize(p+1e-4),vec2(-.6,.8)));
     hl = max(hl, aa(0., .05-length((p-vec2(-.14,.16))*vec2(1.,1.8))));
     c = mix(base, uC2, hl*.85);
-    c = uB.w<.5 ? mix(c, dimG(c), .8) : c;
+    c = uB.w<.5 ? mix(c, dimG(c), .8) : c*1.25;
   } else if (kind==3) { // soft contact shadow
     a = (1.-smoothstep(.25,1.,r))*.5; c = vec3(.03,.02,.05);
   } else if (kind==4) { // electric ground web
@@ -135,7 +134,7 @@ void main(){
     c = mix(c,uC1*1.2,berm*.8);
     c = dimG(c);
     a = smoothstep(0.,.1,f-uB.y*.9)*.8;
-    g = uC2*aa(.8,n.g)*uB.x*a*1.5;
+    g = uC2*aa(.9,groove)*smoothstep(.4,.6,n.r)*uB.x*a*1.2;
   } else if (kind==7) { // crackling shock ring
     float t = floor(uTime*16.);
     float s = u*24.; float i0=mod(floor(s),24.), i1=mod(i0+1.,24.);

@@ -10,10 +10,10 @@ const VARY = /* glsl */`varying vec2 vUv; varying vec2 vL; varying vec3 vW; vary
 // ---------- viscous mud ----------
 const MUD_SHADE = /* glsl */`
 vec3 mudShade(vec3 N, vec3 V, vec4 n, float glow){
-  vec3 Np = snorm(N + (n.rga-vec3(.5,.2,.4))*.35);
-  float lit = dot(Np,uSunDir)*.5+.5 + (n.r-.5)*.35;
+  vec3 Np = snorm(N + vec3(n.r-.5, n.b-.5, n.r-n.b)*.3);
+  float lit = dot(Np,uSunDir)*.5+.5 + (n.r-.5)*.3;
   vec3 amb = hdAmbient(Np)*1.1 + uCharFill*.6;
-  vec3 alb = mix(vec3(.2,.085,.045), vec3(.34,.16,.075), smoothstep(.35,.65,n.r));
+  vec3 alb = mix(vec3(.24,.105,.05), vec3(.4,.2,.09), smoothstep(.35,.65,n.r));
   float ramp = smoothstep(.45,.62,lit);
   vec3 c = alb*(amb*vec3(.95,.88,1.1) + uSunCol*ramp);
   vec3 vn = (viewMatrix*vec4(Np,0.)).xyz;
@@ -23,7 +23,7 @@ vec3 mudShade(vec3 N, vec3 V, vec4 n, float glow){
   float fr = 1.-abs(dot(N,V));
   c += uSkyHorizon*smoothstep(.7,.95,fr)*.12;
   c = mix(c, hdDim(c), .4);
-  return c + vec3(1.,.45,.08)*glow*(smoothstep(.6,.95,fr)*1.2 + aa(.84,n.g)*1.2);
+  return c + vec3(1.,.45,.08)*glow*(smoothstep(.7,.95,fr)*1.1 + aa(.88,n.b)*.8);
 }`;
 
 const TUBE_VS = VARY + /* glsl */`
@@ -67,7 +67,7 @@ export function mudTube(S, a, c, b, o, fn) {
 }
 export function mudStreak(S, a, c, b, r, fly, o = {}) {
   const len = o.len ?? 0.45, d = o.delay || 0;
-  return mudTube(S, a, c, b, { r0: r * 0.25, r1: r, life: d + fly * (1 + len), taper: 0.8, cap: 0.3, glow: o.glow, lo: r < 0.25 }, (f) => {
+  return mudTube(S, a, c, b, { r0: r * 0.25, r1: r, life: d + fly * (1 + len), taper: 0.8, cap: 0.3, glow: o.glow, lo: r < 0.5 }, (f) => {
     const h = Math.max(0, (f.t - d) / fly); f.win(clamp(h - len, 0, 1), clamp(h, 0, 1)); f.ero = seg(h, 1, 1 + len) * 0.8;
   });
 }
@@ -109,42 +109,47 @@ export function mudCrown(S, p, r, h, o = {}) {
 }
 
 // ---------- plowed earth wave ----------
-// A bow-shaped mound travelling toward +Z. uv.x across, uv.y from the back slope over the crest to the front toe.
+// A wedge of churned soil driven toward +Z. uv.x across, uv.y from the back ramp over the crest down the steep face.
 const WAVE_VS = VARY + /* glsl */`
 uniform sampler2D uTex; uniform vec4 uWv; // half width, height, bow, travel
 vec3 wp(float x, float v){
-  float env = pow(max(0.,1.-x*x),.55);
-  float n = textureLod(uTex, vec2(x*.8+uS.y, uWv.w*.05), 1.).r;
-  float H = uWv.y*env*(.75+.5*n);
-  float z = mix(-1.5, 1., v);
-  float prof = v<.6 ? pow(v/.6,1.3) : pow(max(0.,1.-(v-.6)/.4),.55);
-  float curl = smoothstep(.45,.7,v)*(1.-smoothstep(.7,1.,v));
-  float lump = textureLod(uTex, vec2(x*.9+uS.y, v*.5-uWv.w*.1), 1.5).a-.4;
-  return vec3(x*uWv.x, H*prof + lump*H*.25*prof - .05, (z+curl*.35)*max(uWv.y,.3)*.8 - x*x*uWv.z);
+  float env = pow(max(0.,1.-x*x*x*x),.7);
+  float n = textureLod(uTex, vec2(x*.45+uS.y, uWv.w*.03), 2.).r;
+  float H = uWv.y*env*(.85+.3*n);
+  float y, z;
+  if (v<.6) { float t=v/.6; z = mix(-1.5,0.,t); y = t*t*(1.6-.6*t); }
+  else { float t=(v-.6)/.4; z = .1*sin(t*3.14159)+.75*t*t+.12*t; y = 1.-t*(.75+.25*t); }
+  float lump = textureLod(uTex, vec2(x*.5+uS.y, v*.3-uWv.w*.06), 2.).r-.5;
+  float D = max(uWv.y,.3)*.85;
+  return vec3(x*uWv.x, H*y + lump*H*.16*y - .06, z*D*(.5+.5*env) - (x*x*.6+abs(x)*.4)*uWv.z);
 }
 void main(){
   float x = uv.x*2.-1., v = uv.y;
-  vec3 p = wp(x,v), px = wp(x+.02,v), pv = wp(x,v+.02);
-  vec3 n = normalize(cross(pv-p, px-p)+vec3(0.,1e-4,0.)); if (n.y<0.) n=-n;
-  vUv = vec2(x*uWv.x, v*3.-uWv.w*.5); vL = uv;
+  vec3 p = wp(x,v), px = wp(x+.02,v), pv = wp(x,v+.015);
+  vec3 n = normalize(cross(pv-p, px-p)+vec3(0.,1e-5,0.));
+  vUv = vec2(x*uWv.x, v*3.-uWv.w*.4); vL = uv;
   vW=(modelMatrix*vec4(p,1.)).xyz; vN=mat3(modelMatrix)*n; gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);
 }`;
 const WAVE_FS = VARY + COMMON + /* glsl */`
 void main(){
-  vec4 n = texture2D(uTex, vUv*.45+uS.y);
-  vec4 n2 = texture2D(uTex, vUv*vec2(.9,.5)+uS.y*2.);
-  float edge = min(min(vL.y*5., (1.-vL.y)*8.), (1.-abs(vL.x*2.-1.))*6.);
-  if (edge + (n.r-.5)*1.2 - .4 - uS.z*2. < 0.) discard;
-  vec3 N = snorm(snorm(vN)+(n.rga-vec3(.5,.2,.4))*.6+(n2.r-.5)*.4);
-  float crest = smoothstep(.5,.6,vL.y)*(1.-smoothstep(.6,.7,vL.y));
-  vec3 alb = mix(vec3(.2,.11,.08), vec3(.34,.2,.13), smoothstep(.4,.6,n.a*.7+n.r*.4));
-  alb *= 1.-.35*aa(.7,n2.g);
-  alb = mix(alb, vec3(.5,.34,.22), aa(.6, crest+(n.r-.5)*.9));
-  float nl = dot(N,uSunDir), ramp = smoothstep(.05,.35,nl);
-  vec3 c = alb*(hdAmbient(N)*vec3(.95,.9,1.1) + uSunCol*ramp + uCharFill*.6);
-  c *= mix(.6,1.,smoothstep(0.,.8,vW.y));
+  vec4 n = texture2D(uTex, vUv*vec2(.35,.3)+uS.y);
+  float st = texture2D(uTex, vUv*vec2(.5,.18)+uS.y*2.).b;
+  float edge = min(min(vL.y*4., (1.-vL.y)*8.), (1.-abs(vL.x*2.-1.))*6.);
+  if (edge + (n.r-.5)*1.1 - .4 - uS.z*2. < 0.) discard;
+  vec3 N = snorm(snorm(vN)+vec3(n.r-.5, st-.5, n.r-st)*.25);
+  float face = smoothstep(.58,.64,vL.y);
+  // churned furrows on the ramp, layered soil on the face, a pale lip along the crest
+  vec3 ramp = mix(vec3(.27,.15,.1), vec3(.4,.24,.14), aa(.55, st*.7+n.r*.3));
+  float layer = fract(vL.y*9.+n.r*.9);
+  vec3 wall = mix(vec3(.22,.12,.1), vec3(.34,.2,.13), aa(.5,layer)*(1.-aa(.92,layer)));
+  vec3 alb = mix(ramp, wall, face);
+  float lip = 1.-abs(vL.y-.6)*9.;
+  alb = mix(alb, vec3(.56,.4,.26), aa(.45, lip+(n.r-.5)*.8));
+  float nl = dot(N,uSunDir), lit = smoothstep(.0,.25,nl);
+  vec3 c = alb*(hdAmbient(N)*vec3(.95,.88,1.12) + uSunCol*lit + uCharFill*.7);
+  c *= mix(.65,1.,smoothstep(0.,.7,vW.y));
   c = mix(c,hdDim(c),.4);
-  c += vec3(1.,.35,.05)*uS.w*aa(.82,n.g)*2.2;
+  c += vec3(1.,.35,.05)*uS.w*(aa(.84,st)*1.4 + aa(.9,1.-abs(layer-.5)*2.)*face*.8 + smoothstep(.8,1.,vL.y)*1.2);
   gl_FragColor = vec4(hdFog(c,vW),1.);
 }`;
 defMat('ewave', () => shader({ side: THREE.DoubleSide, vertexShader: WAVE_VS, fragmentShader: WAVE_FS, uniforms: { uTex: utex(), uS: u4(), uWv: u4() } }));
@@ -152,6 +157,9 @@ export function earthWave(S, dir, life, o, fn) {
   const sd = rand(0, 5), yaw = Math.atan2(dir.x, dir.z);
   return mesh(S, 'ewave', GEO.tube(), life, (f, k) => { f.U.uS.value.x = f.t; fn(f, k, f.U.uWv.value); f.U.uS.value.z = f.ero; }, { order: 6, init: (f) => { f.ero = 0; f.U.uS.value.set(0, sd, 0, o.glow || 0); f.mesh.rotation.y = yaw; } });
 }
+/** Matches the wave shader: how far back the crest sits and how tall it is at x in -1..1. */
+export const waveBack = (x) => x * x * 0.6 + Math.abs(x) * 0.4;
+export const waveEnv = (x) => Math.pow(Math.max(0, 1 - x ** 4), 0.7);
 
 // ---------- storm cloud ----------
 const CLOUD_VS = VARY + /* glsl */`

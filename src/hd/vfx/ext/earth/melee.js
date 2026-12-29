@@ -15,9 +15,10 @@ async function dash(C, spot, o) {
   C.shot('chase'); snd('whoosh'); C.play('attack', d + 0.4); C.A.c.move = 1;
   dust(S, C.o.position, 5, { dir: C.dir.clone().negate(), s: 0.45, a: 0.45 });
   const a = C.mid(), b = spot.clone().setY(C.A.cy);
-  for (let i = 0; i < 3; i++) { const off = V((i - 1) * 0.5, rand(-0.3, 0.4), 0); streak(S, a.clone().add(off), b.clone().add(off), { c1: a.clone().lerp(b, 0.5).add(off).add(V(0, hop * 2, 0)), kind: o.kind, pal: o.pal, r: (o.kind ? 0.22 : 0.1) * C.K, life: d + 0.25, len: 0.7, ease: ease.in }); }
+  const lines = [];
+  for (let i = 0; i < 3; i++) { const off = V((i - 1) * 0.5, rand(-0.3, 0.4), 0); lines.push(streak(S, a.clone().add(off), b.clone().add(off), { c1: a.clone().lerp(b, 0.5).add(off).add(V(0, hop * 2, 0)), kind: o.kind, pal: o.pal, r: (o.kind ? 0.22 : 0.1) * C.K, life: d + 0.25, len: 0.7, ease: ease.in })); }
   await C.moveTo(spot, d, { hop, e: ease.in, l1: 1.4 });
-  C.A.c.move = 0;
+  C.A.c.move = 0; lines.forEach((l) => l.kill());
 }
 
 // ---------- Fire Fang ----------
@@ -48,13 +49,18 @@ function jaws(S, c, R, o = {}) {
       } });
     }
     const gumPath = (f, lift, spread) => { const g = s * (gapAt(f.t) + lift), e = arch(s, spread); f.path(W(-spread, e + g), W(spread, e + g), W(0, 2 * arch(s, 0) - e + g, 0.6)); };
-    for (let j = 0; j < 2; j++) S.tube('fire', { a: c, b: c.clone().add(UP), life, r: R * (j ? 0.2 : 0.1), taper: 0.4, cap: 0.4, round: 0, wob: [R * 0.03, 2, 14, 0.6], flow: [1, 0.6, 0.2, -2.5], mask: [0, 0.25, 0.25, 0], ext: [j ? -0.3 : 0.05, 0, 0, 0], glow: 1, order: j ? 13 : 15,
+    for (let j = 0; j < 2; j++) S.tube('fire', { lo: !!j, a: c, b: c.clone().add(UP), life, r: R * (j ? 0.2 : 0.1), taper: 0.4, cap: 0.4, round: 0, wob: [R * 0.03, 2, 14, 0.6], flow: [1, 0.6, 0.2, -2.5], mask: [0, 0.25, 0.25, 0], ext: [j ? -0.3 : 0.05, 0, 0, 0], glow: 1, order: j ? 13 : 15,
       fn: (f) => { gumPath(f, j ? 0.1 : 0.03, j ? 1.4 : 1.25); f.win(0, ease.out(seg(f.t, 0, 0.14))); f.ero = j * 0.2 + seg(f.t, bite + hold * 0.4, life); } });
-    // tongues of flame streaming back off the jaw
-    for (let i = 0; i < 5; i++) {
-      const x = (i - 2) * 0.45, L = rand(0.6, 1.0) * (1 - Math.abs(x) * 0.3) * (s > 0 ? 1 : 0.45), ph = rand(0, 6);
+    // tongues of flame: rising off the upper jaw, curling up and out from the corners of the lower
+    for (let i = 0; i < (s > 0 ? 5 : 4); i++) {
+      const x = s > 0 ? (i - 2) * 0.45 : [-1.05, -0.7, 0.7, 1.05][i], L = rand(0.6, 1.0) * (s > 0 ? 1 - Math.abs(x) * 0.3 : 0.7), ph = rand(0, 6), sx = Math.sign(x);
       S.tube('fire', { lo: true, a: c, b: c.clone().add(UP), life, r0: R * 0.17, r1: R * 0.04, wob: [R * 0.06, 1.5, 12, 0.5], flow: [1, 0.8, 0.1, -2.4], mask: [0, 0, 0.8, 0], ext: [0.2, 0.6, 0, 0], order: 12,
-        fn: (f) => { const y = arch(s, x) + s * gapAt(f.t), sw = Math.sin(f.t * 14 + ph) * 0.12; f.path(W(x, y, depth(x) - 0.1), W(x * 1.35 + sw, y + s * L, -0.2), W(x * 1.05, y + s * L * 0.6, 0)); f.win(0, ease.out(seg(f.t, 0.04, 0.2))); f.ero = seg(f.t, bite + hold * 0.3, life); } });
+        fn: (f) => {
+          const y = arch(s, x) + s * gapAt(f.t), sw = Math.sin(f.t * 14 + ph) * 0.12, a = W(x, y, depth(x) - 0.1);
+          if (s > 0) f.path(a, W(x * 1.35 + sw, y + L, -0.2), W(x * 1.05, y + L * 0.6, 0));
+          else f.path(a, W(x + sx * L * 0.6 + sw, y + L * 0.7, -0.2), W(x + sx * L * 0.7, y - 0.1, 0));
+          f.win(0, ease.out(seg(f.t, 0.04, 0.2))); f.ero = seg(f.t, bite + hold * 0.3, life);
+        } });
     }
   }
   S.emit(life * 0.8, 30, () => { const x = rand(-1, 1), s = rand() < 0.5 ? 1 : -1; embers(S, W(x, arch(s, x) + s * gapAt(clock.t)), 1.4, 3, { l: 0.6, r: 0.1 }); });
@@ -142,7 +148,7 @@ async function metalclaw(C) {
   aFlash(C);
   const spot = C.meleeSpot(0.7, 1.4);
   await dash(C, spot, { pal, hop: 0.7, d: 0.24 });
-  shotD(C, { pts: [...hull(C.dh, L * (G ? 1.8 : 1.3), 0, D.cy + L * (G ? 1.6 : 1.3)), ...body({ ...A, home: spot }, 0)], yaw: 1.0, pitch: 0.08, push: 0.1, k: 4 });
+  shotD(C, { pts: [...hull(C.dh, L * (G ? 1.9 : 1.3), 0, D.cy + L * (G ? 1.9 : 1.3)), ...body({ ...A, home: spot }, 0)], yaw: 1.0, pitch: 0.08, push: 0.1, k: 4 });
   const c = towardCam(S, C.target(), Math.min(radOf(D), 1.6) + 0.5), m = screenDir(C);
   snd('whoosh'); rake(S, c, L, 0.6 * m, { pal, flip: m < 0, life: 0.5 });
   await C.wait(0.08);
@@ -150,6 +156,17 @@ async function metalclaw(C) {
   star(S, p, L * 0.7, { pal, life: 0.16, glow: 0.7 }); ring(S, p, L * 1.5, { pal, face: 'cam', life: 0.3, w: 0.14, depthTest: false, order: 27 });
   hitPost(C, p, 1.1); surgeHit(C, pal, p);
   if (G) {
+    // a halo of giant blades gathers around the target and drives inward for the finisher
+    const B2 = camBasis(S), nb = 7, tIn = 0.56, bs = L * 0.9;
+    for (let i = 0; i < nb; i++) {
+      const an = lerp(-0.15, Math.PI + 0.15, i / (nb - 1)), out = B2.r.clone().multiplyScalar(Math.cos(an)).addScaledVector(B2.u, Math.sin(an));
+      const q = B2.q.clone().multiply(new THREE.Quaternion().setFromAxisAngle(Z, an + Math.PI / 2 + 0.5));
+      solid(S, 'talon', { quat: q, life: tIn + 0.12, delay: i * 0.02, col: 0xe4ecff, fn: (it) => {
+        const t = it.t + i * 0.02, g = Math.max(0.001, ease.back(seg(it.t, 0, 0.15))) * bs, drive = ease.in(seg(t, tIn - 0.12, tIn));
+        it.pos.copy(c).addScaledVector(out, L * lerp(1.9, 0.7, drive)).addScaledVector(B2.f, -0.3);
+        it.scale.set(g, g, g * 1.6); it.glow = lerp(-0.2, 1.2, seg(t, 0.1, tIn)); it.dis = seg(t, tIn, tIn + 0.12);
+      } });
+    }
     for (let i = 1; i < 5; i++) { await C.wait(0.11); snd('grass'); rake(S, c.clone().add(rdir(0.6)), L * 0.9, i * 1.3, { pal, flip: !!(i % 2), talons: i % 2 === 0, life: 0.45 }); D.c.wobble = 1; S.shake(0.6); }
     await C.wait(0.12); snd('bighit');
     rake(S, c, L * 1.4, 0.75, { pal, life: 0.8, talons: false }); rake(S, c, L * 1.4, -0.75, { pal, flip: true, life: 0.8, talons: false });
