@@ -6,6 +6,10 @@ import { MAT_KINDS, getMat, freeMat } from './mats.js';
 import { GEO } from './geo.js';
 import { runMove, hasMove } from './run.js';
 import * as P from './pieces.js';
+import * as ST from '../battle/status.js';
+import * as CAP from '../battle/capture.js';
+import { glyphsOf, boltPath } from '../battle/glyphs.js';
+import { takeBall } from '../battle/ball.js';
 
 export const hasHDMove = hasMove;
 
@@ -24,6 +28,8 @@ export function prewarmVFX(B) {
     for (const k of Object.keys(GEO)) GEO[k]();
     if (!r || !B.camera) return;
     const g = new THREE.Group(), mats = MAT_KINDS.map((k) => { const m = getMat(k), mesh = new THREE.Mesh(GEO.quad(), m); mesh.frustumCulled = false; g.add(mesh); return m; });
+    glyphsOf(S); boltPath(S, [], 0, 0, 0);
+    const ball = takeBall('pokeball'); g.add(ball.obj);
     const prev = r.getRenderTarget();
     warmRT ||= new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType });
     try {
@@ -31,7 +37,7 @@ export function prewarmVFX(B) {
       r.setRenderTarget(warmRT);
       r.compile(g, B.camera, B.scene);
       r.compile(S.root, B.camera, B.scene);
-    } finally { r.setRenderTarget(prev); mats.forEach(freeMat); }
+    } finally { r.setRenderTarget(prev); mats.forEach(freeMat); ball.release(); }
   } catch (e) { console.warn('vfx prewarm failed', e); }
 }
 
@@ -48,6 +54,25 @@ export const setPieces = {
   impact: (B, A, D, info) => { if (clock.skip || !B?.scene || !A?.c || !D?.c) return; try { P.impact(B, A, D, info || {}); } catch (e) { console.error('vfx', e); } },
   faint: guard(P.faint),
   victory: guard(P.victory),
-  update: (B, dt) => { const S = B && peekStage(B); if (S) S.update(Math.max(0, Math.min(dt || 0, 0.1))); },
+  toss: guard(CAP.toss),          // (B, s, { show }) trainer throws; resolves when the ball lands
+  recall: guard(CAP.recall),
+  capture: guard(CAP.capture),    // (B, s, { item, ok, n }) resolves to a cleanup fn on success
+  status: guard(ST.status),       // (B, s, 'par'|'psn'|'brn'|'slp'|'conf'|'flinch'|'wake'|'calm', 'on'|'tick')
+  stat: guard(ST.stat),           // (B, s, statKey, delta)
+  heal: guard(ST.heal),           // (B, s, kind, drainSource)
+  levelUp: guard(ST.levelUp),
+  miss: guard(ST.miss),           // (B, defender, attacker, mv)
+  immune: guard(ST.immune),
+  shiny: guard(ST.shiny),
+  escape: guard(ST.escape),
+  arrive: guard(ST.arrive),
+  land: guard(ST.land),
+  arm: guard(ST.arm),
+  update: (B, dt) => {
+    const S = B && peekStage(B); if (!S) return;
+    dt = Math.max(0, Math.min(dt || 0, 0.1));
+    if (dt > 0 && !clock.skip) { try { ST.ambient(B, S, dt); if (B.armed && B.P) ST.armed(S, B.P, dt); } catch (e) { console.error('vfx', e); } }
+    S.update(dt);
+  },
   cleanup: (B) => { if (!B) return; dropStage(B); U.uDim.value = 0; U.uWave.value.set(0, 0, 0, 0); },
 };
