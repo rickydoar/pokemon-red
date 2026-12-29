@@ -10,9 +10,9 @@ const TAU = Math.PI * 2;
 
 // ---- proportions (model units) ----
 const HEAD = [0, 0.665, 0.0], HR = [0.27, 0.205, 0.235];
-// Arms are bound halfway out so both the head grip and free poses deform cleanly.
-const SH = [0.2, 0.465, 0.04], EL = [0.315, 0.49, 0.07], WR = [0.375, 0.605, 0.1];
-const GRIP = [0.315, 0.65, 0.1];
+// Arms are bound out to the side in their own shells, so they never fuse with the head or stain it with occlusion.
+const SH = [0.195, 0.46, 0.04], EL = [0.305, 0.47, 0.07], WR = [0.395, 0.555, 0.1];
+const GRIP = [0.305, 0.655, 0.105];
 const BY = 0.6; // mouth line
 const BZ0 = 0.1, BZ1 = 0.44; // bill root and tip
 let eyeAt = [0.12, 0.72, 0.2], eyeN = [0.45, 0.25, 0.86];
@@ -85,6 +85,13 @@ function splice(geo, bones) {
     g.setAttribute(name, new THREE.BufferAttribute(arr, A.itemSize, A.normalized));
   }
   const at = g.attributes, bi = (nm) => bones.findIndex((b) => b.name === nm);
+  // Occlusion baked from the outstretched arms would stain the flanks once they move.
+  const P = at.position.array, X8 = at.aAux.array;
+  for (let i = 0; i < n0; i++) {
+    const x = Math.abs(P[i * 3]), y = P[i * 3 + 1], z = P[i * 3 + 2];
+    const k = smooth(0.12, 0.2, x) * smooth(0.2, 0.3, y) * (1 - smooth(0.62, 0.7, y)) * (1 - smooth(0.15, 0.25, Math.abs(z - 0.05)));
+    X8[i * 4] = Math.max(X8[i * 4], 225 * k);
+  }
   at.position.array.set(B.p, n0 * 3); at.normal.array.set(B.n, n0 * 3);
   B.a.forEach(([ao, bone, inner], i) => {
     const o = (n0 + i) * 4;
@@ -109,7 +116,7 @@ const HAIR = [
 
 function build(S) {
   S.bone('hips', 'root', [0, 0.22, 0]);
-  S.ball([0, 0.265, 0.0], [0.3, 0.235, 0.275]);
+  S.ball([0, 0.265, 0.0], [0.31, 0.235, 0.28]);
   S.ball([0, 0.24, 0.06], [0.26, 0.2, 0.235], { k: 0.06 });
   S.bone('chest', 'hips', [0, 0.38, 0]);
   S.ball([0, 0.41, -0.005], [0.245, 0.17, 0.225], { k: 0.1 });
@@ -129,19 +136,19 @@ function build(S) {
 
   S.both(() => {
     S.bone('shL', 'chest', SH); S.bone('elL', 'shL', EL); S.bone('wrL', 'elL', WR);
-    S.with({ group: 'arm' }, () => {
+    S.with({ group: 'arm' }, () => S.shell({ res: 0.005, tris: 2400 }, () => {
       const d = V3(...WR).sub(V3(...EL)).normalize(), side = V3(0, 0, 1), nrm = V3().crossVectors(side, d).normalize();
       const H = (a, b = 0, c = 0) => V3(...WR).addScaledVector(d, a).addScaledVector(side, b).addScaledVector(nrm, c).toArray();
       const mid = V3(...SH).lerp(V3(...EL), 0.5).toArray(), mid2 = V3(...EL).lerp(V3(...WR), 0.5).toArray();
-      S.tube([[0.16, 0.46, 0.035], mid, EL, mid2, WR], [0.08, 0.082, 0.082, 0.076, 0.068], { bones: ['shL', 'shL', 'elL', 'elL'], k: 0.035, inner: 0.02 });
+      S.tube([SH, mid, EL, mid2, WR], [0.08, 0.083, 0.082, 0.076, 0.068], { bones: ['shL', 'shL', 'elL', 'elL'], k: 0.03, inner: 0.02 });
       S.with({ bone: 'wrL' }, () => {
         S.ball(H(0.03), [0.068, 0.062, 0.054], { dir: nrm.toArray(), up: d.toArray(), k: 0.03 });
         for (const [b, a] of [[-0.052, 0.105], [0, 0.125], [0.052, 0.105]]) S.limb(H(0.055, b * 0.7), H(a, b * 1.35), 0.03, 0.012, { k: 0.018 });
       });
-    });
+    }));
     S.bone('legL', 'hips', [0.14, 0.2, 0.0]); S.bone('shinL', 'legL', [0.15, 0.12, 0.04]); S.bone('footL', 'shinL', [0.15, 0.05, 0.02]);
-    S.limb([0.14, 0.2, 0.0], [0.15, 0.12, 0.04], 0.08, 0.07, { bone: 'legL', group: 'leg' });
-    S.limb([0.15, 0.12, 0.04], [0.15, 0.06, 0.02], 0.06, 0.045, { bone: 'shinL', group: 'leg', k: 0.02 });
+    S.limb([0.14, 0.2, 0.0], [0.15, 0.12, 0.04], 0.06, 0.05, { bone: 'legL', group: 'leg' });
+    S.limb([0.15, 0.12, 0.04], [0.15, 0.06, 0.02], 0.045, 0.04, { bone: 'shinL', group: 'leg', k: 0.015 });
     S.with({ bone: 'footL', group: 'foot' }, () => S.shell({ res: 0.004, tris: 1300, color: 'bill', floor: 0 }, () => {
       const o = [0.15, 0.03, 0.02], yaw = 0.28;
       const P = (a, l, y = 0.022) => [o[0] + Math.sin(a + yaw) * l, y, o[2] + Math.cos(a + yaw) * l];
@@ -214,7 +221,7 @@ const GLSL = /* glsl */`{
     gSpec = .15;
   } else {
     // warm the lower belly slightly
-    col *= mix(vec3(1.,.95,.9), vec3(1.), smoothstep(.05, .4, p.y));
+    col *= mix(.93, 1., smoothstep(.05, .4, p.y));
   }
 }`;
 
@@ -299,12 +306,12 @@ const mp = (o) => { const r = {}; for (const k in o) r[MAP[k] || k] = o[k]; retu
 const C = (dur, keys, x) => clip(dur, keys.map(([t, o, e]) => [t, mp(o), e]), x);
 
 const crouch = { hy: -0.04, lean: 0.2, hp: 0.15, sq: 0.1, squeeze: 0.6 };
-const wind = { hz: -0.07, hy: -0.03, twist: -0.5, lean: -0.15, hyaw: 0.35, sq: 0.08, freeR: 1, upR: 0.9, fwR: -0.2, bend: 0.2, angry: 0.8, mouth: 0.3 };
-const swipe = { hz: 0.16, hy: -0.02, twist: 0.45, lean: 0.3, hyaw: -0.3, hp: -0.25, sq: -0.08, freeR: 1, upR: 0.0, fwR: 1.25, bend: 0, angry: 0.9, mouth: 0.9, fzL: 0.1, fyL: 0.03, tCurl: 0.6 };
+const wind = { hz: -0.08, hy: -0.03, lean: -0.25, hp: -0.15, sq: 0.1, free: 1, up: 1.0, fw: 0.1, bend: 0.2, angry: 0.8, mouth: 0.5, tLift: 0.3 };
+const swipe = { hz: 0.16, y: 0.04, hy: -0.02, twist: 0.25, lean: 0.35, hp: -0.3, sq: -0.08, free: 1, upL: 0.5, fwL: 1.1, upR: -0.1, fwR: 1.3, bend: 0, angry: 0.9, mouth: 1, fzL: 0.08, fy: 0.03, tCurl: 0.6 };
 const gather = { hz: -0.05, hy: -0.03, lean: -0.2, hp: -0.15, sq: 0.08, squeeze: 1, ache: 1, angry: 0.7, psy: 0.6, glow: 0.2, puff: 0.8, shake: 0.5 };
 const blast = { hz: 0.08, hy: -0.02, lean: 0.3, hp: -0.2, sq: -0.06, squeeze: 1, psy: 1, glow: 0.4, mouth: 1.1, wide: 1, shake: 0.6, tLift: 0.4 };
-const ouch = { z: -0.08, hz: -0.05, lean: -0.3, hp: -0.3, hr: 0.2, sq: 0.1, free: 0.8, up: 0.5, fw: 0.5, bend: 0.4, hurt: 1, mouth: 0.8, tLift: -0.3 };
-const ko = { down: 1, dizzy: 1, mouth: 0.4, free: 1, upL: -0.3, fwL: 0.9, upR: 0.1, fwR: 1.5, bend: 0.3, fy: 0.03, fzL: 0.05, fzR: -0.03 };
+const ouch = { z: -0.08, hz: -0.05, lean: -0.25, hp: -0.2, hr: 0.2, sq: 0.1, free: 0.8, up: 0.5, fw: 0.5, bend: 0.4, hurt: 1, mouth: 0.8, tLift: -0.3 };
+const ko = { down: 1, dizzy: 1, mouth: 0.4, free: 1, upL: -0.3, fwL: 0.8, upR: 0.9, fwR: 1.2, bend: 0.3, fy: 0.03, fzL: 0.05, fzR: -0.03 };
 const brace = { hy: -0.05, lean: 0.3, hp: 0.3, sq: 0.1, squeeze: 1, blink: 1, shake: 0.3 };
 const hop = { y: 0.16, sq: -0.1, lean: -0.1, hp: -0.15, free: 1, up: 0.9, fw: 0.3, bend: 0.2, happy: 1, mouth: 0.9, wag: 1.5, tLift: 0.5, fy: 0.04 };
 const land = { hy: -0.04, sq: 0.12, free: 1, up: 0.1, fw: 0.4, bend: 0.4, happy: 1, mouth: 0.5, wag: 1.5 };
@@ -313,19 +320,19 @@ const clips = {
   intro: C(1.3, [[0, { ...crouch, sq: 0.16, blink: 1 }], [0.15, { ...crouch }], [0.3, { y: 0.1, sq: -0.1, lean: -0.15, hp: -0.2, wide: 1, mouth: 0.8, free: 0.7, up: 0.7, fw: 0.3 }, 'out'],
     [0.45, { ...crouch, squeeze: 1 }, 'in'], [0.6, { lean: -0.15, hp: -0.2, hr: 0.15, squeeze: 1, ache: 1, angry: 0.6, mouth: 1, shake: 0.6, psy: 0.5, glow: 0.2 }, 'back'],
     [0.8, { lean: -0.1, hp: -0.15, hr: -0.12, squeeze: 1, ache: 1, angry: 0.6, mouth: 0.7, shake: 0.4, psy: 0.3 }], [1, {}]]),
-  attack: C(0.75, [[0, {}], [0.3, wind, 'out'], [0.46, swipe, 'snap'], [0.68, { ...swipe, hz: 0.12, twist: 0.6, fwR: 1.6, upR: -0.35, mouth: 0.5 }], [1, {}]]),
+  attack: C(0.75, [[0, {}], [0.3, wind, 'out'], [0.46, swipe, 'snap'], [0.68, { ...swipe, hz: 0.13, y: 0, twist: -0.25, upL: -0.2, fwL: 1.3, upR: 0.5, fwR: 1.1, mouth: 0.6, tCurl: -0.5 }], [1, {}]]),
   shoot: C(1.0, [[0, {}], [0.28, gather, 'out'], [0.4, blast, 'snap'], [0.78, { ...blast, hz: 0.05, shake: 0.3, psy: 0.8 }], [1, {}]]),
   charge: C(1.1, [[0, {}], [0.25, { ...crouch, squeeze: 1, ache: 1, angry: 0.8, psy: 0.4, glow: 0.2, shake: 0.5 }, 'out'],
     [0.85, { y: 0.08, lean: -0.15, hp: -0.25, squeeze: 1, ache: 0.5, psy: 1, glow: 0.5, wide: 1, mouth: 0.6, shake: 1, fy: 0.03, tLift: 0.5 }], [1, { psy: 0.6, glow: 0.2 }]]),
   hit: C(0.6, [[0, { ...ouch, sq: 0.15, free: 0.4 }], [0.2, ouch, 'out'], [0.55, { hz: -0.02, lean: 0.1, hp: 0.15, squeeze: 1, ache: 0.8, angry: 0.5, blink: 0.3 }], [1, {}]], { scaled: true }),
-  faint: C(1.2, [[0, ouch], [0.2, { ...ouch, hurt: 0, dizzy: 1, free: 1, up: 0, roll: 0.1, hr: 0.25 }, 'out'], [0.4, { dizzy: 1, free: 1, up: -0.3, roll: -0.1, hr: -0.25, mouth: 0.4, hy: -0.03 }],
+  faint: C(1.2, [[0, ouch], [0.2, { ...ouch, hurt: 0, dizzy: 1, free: 1, up: 0, side: -0.2, hx: 0.03, hr: 0.25 }, 'out'], [0.4, { dizzy: 1, free: 1, up: -0.3, side: 0.2, hx: -0.03, hr: -0.25, mouth: 0.4, hy: -0.03 }],
     [0.72, ko, 'in'], [0.82, { ...ko, y: 0.04, sq: 0.06 }, 'out'], [0.92, ko, 'in'], [1, ko]], { hold: true }),
   guard: C(0.9, [[0, {}], [0.2, brace, 'back'], [0.75, { ...brace, shake: 0.5 }], [1, {}]]),
   happy: C(1.5, [[0, {}], [0.12, land, 'out'], [0.3, { ...hop, hr: 0.15 }, 'out'], [0.46, land, 'in'], [0.64, { ...hop, hr: -0.15 }, 'out'], [0.8, land, 'in'], [1, {}]]),
   taunt: C(1.6, [[0, {}], [0.25, { hr: 0.4, side: 0.1, huh: 1, wide: 0.5 }, 'back'], [0.55, { hr: 0.4, side: 0.1, huh: 1, mouth: 0.5 }], [0.8, { hr: 0.35, side: 0.08, huh: 1, blink: 0 }], [1, {}]]),
 };
 const fast = {
-  attack: C(0.55, [[0, wind], [0.25, swipe, 'snap'], [0.55, { ...swipe, hz: 0.12, twist: 0.6, fwR: 1.6, upR: -0.35, mouth: 0.5 }], [1, {}]]),
+  attack: C(0.55, [[0, wind], [0.25, swipe, 'snap'], [0.55, { ...swipe, hz: 0.13, y: 0, twist: -0.25, upL: -0.2, fwL: 1.3, upR: 0.5, fwR: 1.1, mouth: 0.6, tCurl: -0.5 }], [1, {}]]),
   shoot: C(0.8, [[0, gather], [0.15, blast, 'snap'], [0.7, { ...blast, hz: 0.05, shake: 0.3, psy: 0.8 }], [1, {}]]),
 };
 const ache = { squeeze: 1, ache: 1, angry: 0.7, hp: 0.12, lean: 0.12, shake: 0.3 };
@@ -350,7 +357,7 @@ function makeArm(B, s, sg) {
   const D = W0.clone().sub(S0).normalize(), pole = E0.clone().sub(S0); pole.addScaledVector(D, -pole.dot(D)).normalize();
   const d2 = W0.clone().sub(E0).normalize();
   // palm orientation while gripping: fingers up and inward, palm against the temple
-  const gd = V3(-sg * 0.36, 1, 0.05).normalize();
+  const gd = V3(-sg * 0.38, 1, 0.08).normalize();
   const back = V3().crossVectors(V3(d2.x * sg, d2.y, d2.z), V3(0, 0, 1)).normalize(); back.x *= sg; // back of the hand in the bind pose
   const gripQ = frameQ(new THREE.Quaternion(), gd, V3(sg, 0.4, 0.35).normalize()).multiply(frameQ(new THREE.Quaternion(), d2, back).invert());
   return {
@@ -370,13 +377,14 @@ function solveArm(A, target, pole) {
   frameQ(_q3, _g.subVectors(W, K), pole).multiply(A.i2); lo.quaternion.copy(_q2.copy(_q).invert()).multiply(_q3);
 }
 
-const PROBES = [['hips', [0, 0.27, -0.27]], ['hips', [0, 0.05, 0]], ['hips', [0, 0.27, 0.29]], ['hips', [0.29, 0.27, 0]], ['hips', [-0.29, 0.27, 0]], ['hips', [0, 0.12, -0.2]],
-  ['head', [0, 0.67, -0.23]], ['head', [0, 0.86, 0]], ['head', [0.26, 0.66, 0]], ['head', [-0.26, 0.66, 0]], ['head', [0, BY, 0.43]], ['head', [0, 0.78, -0.17]], ['tail2', [0, 0.25, -0.46]], ['wrL', WR], ['wrR', [-WR[0], WR[1], WR[2]]], ['wrR', [-WR[0] - 0.05, WR[1] + 0.1, WR[2]]], ['elR', [-EL[0] - 0.06, EL[1] - 0.03, EL[2]]]];
+const PROBES = [['hips', [0, 0.27, -0.27]], ['hips', [0, 0.03, 0.02]], ['hips', [0, 0.27, 0.29]], ['hips', [0.3, 0.27, 0]], ['hips', [-0.31, 0.26, 0]], ['hips', [0, 0.12, -0.2]],
+  ['head', [0, 0.67, -0.23]], ['head', [0, 0.86, 0]], ['head', [0.26, 0.66, 0]], ['head', [-0.26, 0.66, 0]], ['head', [0, BY, 0.43]], ['head', [0, 0.78, -0.17]], ['tail2', [0, 0.25, -0.46]], ['wrL', WR], ['wrR', [-WR[0], WR[1], WR[2]]], ['wrR', [-WR[0] - 0.09, WR[1] + 0.08, WR[2] + 0.02]], ['footL', [0.33, 0.01, 0.17]], ['footL', [0.2, 0.01, 0.24]], ['elR', [-EL[0], EL[1] - 0.07, EL[2]]], ['footR', [-0.2, 0.01, 0.22]], ['footR', [-0.35, 0.005, 0.18]], ['footR', [-0.15, 0.01, -0.03]]];
 
 function attach(ctx) {
   const g = splice(ctx.mesh.geometry, ctx.bones);
   for (const m of ctx.pivot.children) if (m.isSkinnedMesh) { m.geometry = g; m.boundingBox = g.boundingBox.clone(); }
   const B = ctx.B, fx = makeFx(); B.head.add(fx.mesh);
+  if (ctx.shiny) ctx.u.uAO.value.set(0x90a8d8);
   const st = (ctx.duck = {
     fx, arms: [makeArm(B, 'L', 1), makeArm(B, 'R', -1)],
     hair: HAIR.map((_, i) => [B[`hair${i}_0`], B[`hair${i}_1`]]),
@@ -405,6 +413,10 @@ function pose(ctx) {
     B.head.rotation.z -= 0.2 * fall;
   }
 
+  // keep the belly off the floor and the short legs in reach
+  B.hips.position.y = Math.max(B.hips.position.y, B.hips.userData.rest.y - 0.018);
+  const lz = clamp(B.hips.position.z, -0.05, 0.06); pivot.position.z += (B.hips.position.z - lz) * 1.5; B.hips.position.z = lz;
+
   // waddle
   const gs = Math.sin(ctx.gait);
   B.hips.rotation.z += gs * 0.06 * mv; B.head.rotation.z -= gs * 0.06 * mv;
@@ -425,7 +437,7 @@ function pose(ctx) {
       _a.set(sg * Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az));
       // keep the hand outside the torso
       if (_a.x * sg < 0.45 && az < 1.0) _a.x = sg * 0.45;
-      else if (_a.x * sg < 0.2) _a.x = sg * 0.2;
+      else if (_a.x * sg < 0.4) _a.x = sg * 0.4;
       _a.normalize().multiplyScalar(L).add(A.up.position);
       _a.x += sg * 0.04;
       // swing outward on the way so the hand clears the head
@@ -453,14 +465,16 @@ function post(ctx, st, dt) {
   const { o, B, u, t, pivot } = ctx, ch = (k) => clamp(o[MAP[k]], 0, 1);
   st.psy = damp(st.psy, ch('psy'), 14, dt); st.ache = damp(st.ache, ch('ache'), 12, dt); st.huh = damp(st.huh, ch('huh'), 10, dt);
   const down = clamp(o.down, 0, 1);
-  if (down > 0) for (const s of ['L', 'R']) B['foot' + s].rotateX(0.5 * down);
+  if (down > 0) { for (const s of ['L', 'R']) B['foot' + s].rotateX(0.5 * down); B.legR.position.x += 0.1 * down; B.legR.position.y += 0.03 * down; }
   else for (const s of ['L', 'R']) B['foot' + s].rotateX(clamp(o['fy' + s], 0, 0.1) * 3);
 
   // stay above the floor
-  pivot.updateMatrix(); B.root.updateMatrixWorld(true);
-  let low = 1e9;
-  for (const [b, p] of st.probes) { _a.copy(p).applyMatrix4(b.matrix); for (let q = b.parent; q && q !== pivot.parent; q = q.parent) _a.applyMatrix4(q.matrix); low = Math.min(low, _a.y); }
-  if (low < 0) pivot.position.y -= low;
+  if (down > 0) {
+    pivot.updateMatrix(); B.root.updateMatrixWorld(true);
+    let low = 1e9;
+    for (const [b, p] of st.probes) { _a.copy(p).applyMatrix4(b.matrix); for (let q = b.parent; q && q !== pivot.parent; q = q.parent) _a.applyMatrix4(q.matrix); low = Math.min(low, _a.y); }
+    if (low < 0) pivot.position.y -= low;
+  }
 
   u.uEye2.value.w = st.psy; u.uFace.value.y = ch('dizzy');
   u.uEye2.value.x *= 0.6;
@@ -474,7 +488,7 @@ export default creature({
   colors: { bill: { c: 0xfff2cc, c2: 0xf2dcaa, lo: 0.55, hi: 0.7, spec: 0.06 }, hair: 0x2a2630, mouth: 0xa83c44 },
   shiny: { base: { c: 0x8ee2f0, c2: 0x66c4e4 }, bill: { c: 0xf6faff, c2: 0xd6e2f0 } },
   ao: 0xd8a080, glow: 0x70c8ff, line: 0x4a2a10,
-  tris: 14000, res: 0.006, skinSoft: 0.03, aoReach: 0.12,
+  tris: 10000, res: 0.006, skinSoft: 0.03, aoReach: 0.12,
   mouthAt: [0, BY - 0.03, 0.43], mouthBone: 'head',
   build, glsl: GLSL, get glslFace() { return faceCode(); }, attach,
   anim: {
