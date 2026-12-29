@@ -3,7 +3,7 @@ import { Batch, worldMats, rng, fbm, smooth, surface, glowTex, G as GEO } from '
 import { daylight, indoorLight, pointLight, mountains, waterMat, Foliage, wind, vegLib, inst, crystalMat } from './env.js';
 import { particles, textPlane, Area, fountain } from './world.js';
 import { addMat } from './fx.js';
-import { buildHDArena } from './hd/arena.js';
+import { buildArena } from './hd/arenas/index.js';
 
 // Arena layouts. Combatants stand on the Z axis: the player at +Z, the foe at -Z.
 const BIOMES = {
@@ -12,6 +12,7 @@ const BIOMES = {
   autumn: { look: 'golden', g1: 0x7a5a2a, g2: 0xa07a34, mid: 0x8a6e4c, hill: 26, trees: ['autumn', 'autumn', 'pine'], n: 130, grass: 6000, rocks: 30, dust: 0xa08060 },
   rock: { gym: 1, g1: 0x6e6050, floor: 'rock', dust: 0xa89478, light: 0xffd8b0, bg: 0x1a1410, accent: 0xff9030 },
   cave: { cave: 1, g1: 0x5e5660, g2: 0x7a6e70, mid: 0x746a70, hill: 30, dust: 0x807890 },
+  river: { look: 'day', g1: 0x3f6c22, g2: 0x6f8030, mid: 0x6a7a34, hill: 18, trees: ['tree', 'cherry', 'pine'], n: 170, grass: 9000, flowers: 400, dust: 0xb8a888 },
   water: { gym: 1, g1: 0x0a4a70, floor: 'plain', dust: 0xc0e8ff, light: 0xd0ecff, bg: 0x08182a, accent: 0x40b0ff },
 };
 const cache = {};
@@ -21,13 +22,13 @@ function build(id, B) {
   const A = new Area('arena-' + id), S = A.scene, R = rng(id.length * 131), r = (a = 0, b = 1) => a + R() * (b - a);
   A.biome = id; A.dust = B.dust; A.gym = !!B.gym;
   const batch = new Batch();
-  if (id === 'meadow') buildHDArena(A); else if (B.gym) buildGym(A, B, id, batch, r); else buildWild(A, B, id, batch, r);
+  if (buildArena(A, id)) { /* built */ } else if (B.gym) buildGym(A, B, id, batch, r); else buildWild(A, B, id, batch, r);
   batch.build(S, worldMats());
   // transient light for attacks; always present so shaders never recompile
   A.fxLight = pointLight(S, 0xffffff, 0, 30, 0, 3, 0);
   // tint key so creatures read well
   const fill = new THREE.DirectionalLight(B.cave ? 0xc8d0ff : 0xfff0e0, B.cave ? 1.6 : B.gym ? 0.8 : id === 'meadow' ? 0.6 : 1.1); fill.position.set(-6, 8, 10); if (!A.hd) S.add(fill);
-  if (!B.gym && !B.cave) A.updaters.push((dt, t) => (wind.value = t));
+  if (!A.hd && !B.gym && !B.cave) A.updaters.push((dt, t) => (wind.value = t));
   return A;
 }
 

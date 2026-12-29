@@ -1,0 +1,2 @@
+// Dressing for the forest region. See ../index.js for the context passed in.
+export function build(ctx) { ctx.defaultScatter(); }

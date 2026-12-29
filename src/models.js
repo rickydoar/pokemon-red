@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { clamp, rand } from './core.js';
 import { makeHDCreature } from './hd/creatures/index.js';
+export { loadCreatures, creatureReady } from './hd/creatures/index.js';
 import { makeHDHuman } from './hd/humans.js';
 
 const SPH = new THREE.SphereGeometry(1, 24, 16);

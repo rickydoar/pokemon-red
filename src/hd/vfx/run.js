@@ -2,8 +2,12 @@ import { stageOf } from './stage.js';
 import { Ctx } from './kit.js';
 import { WATER_MOVES } from './water.js';
 import { OTHER_MOVES } from './moves.js';
+import { MOVES as nature } from './ext/nature.js';
+import { MOVES as earth } from './ext/earth.js';
+import { MOVES as mind } from './ext/mind.js';
+import { MOVES as brawl } from './ext/brawl.js';
 
-const MOVES = { ...WATER_MOVES, ...OTHER_MOVES };
+const MOVES = { ...WATER_MOVES, ...OTHER_MOVES, ...nature, ...earth, ...mind, ...brawl };
 export const hasMove = (id) => Object.prototype.hasOwnProperty.call(MOVES, id);
 
 export async function runMove(B, A, D, mv, surge, impact) {

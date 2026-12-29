@@ -3,7 +3,7 @@ import { G, count, give, flag } from './state.js';
 import { DEX, ITEMS, MOVES, STATNAMES, BADGES, expFor, useItem, nameOf, evoFor, healMon, typeColor } from './data.js';
 import { modal, choose, say, toast, esc, types, statusTag, hpBar, monName, dexNo, fmt } from './ui.js';
 import { canUse, grantExp, learnMove, evolve, moveLine } from './battle.js';
-import { makeCreature } from './models.js';
+import { makeCreature, loadCreatures, creatureReady } from './models.js';
 import { sfx, cry, audio } from './audio.js';
 import { ZONES, zoneAt, BUILDINGS, CAVES, PONDS } from './world.js';
 import { CAVE_PATH } from './interiors.js';
@@ -22,7 +22,8 @@ function viewer() {
   cv.onpointerdown = (e) => { drag = true; cv.setPointerCapture(e.pointerId); }; cv.onpointerup = () => (drag = false); cv.onpointermove = (e) => { if (drag) rot += e.movementX * 0.012; };
   V = { cv, key: '', show(host, id, { shiny, dark } = {}) {
     if (!host) return; if (cv.parentNode !== host) host.append(cv);
-    const key = id + (shiny ? 's' : '') + (dark ? 'd' : ''); if (key === V.key) return; V.key = key; V.c?.dispose();
+    const key = id + (shiny ? 's' : '') + (dark ? 'd' : ''); if (key === V.key) return; V.key = key; V.c?.dispose(); V.c = null;
+    if (!creatureReady(id)) { r.clear(); loadCreatures([id]).then(() => { if (V.key === key && creatureReady(id)) { V.key = ''; V.show(host, id, { shiny, dark }); } }); return; }
     const c = (V.c = makeCreature(id, shiny)); c.update(0); c.obj.scale.setScalar(c.scale); piv.rotation.y = 0; piv.position.set(0, 0, 0); piv.add(c.obj);
     const b = new THREE.Box3().setFromObject(c.obj), sz = b.getSize(new THREE.Vector3()), ce = b.getCenter(new THREE.Vector3()); const f = 2.0 / Math.max(sz.x, sz.y, sz.z);
     c.obj.scale.multiplyScalar(f); c.obj.position.copy(ce.multiplyScalar(-f)); if (dark) c.obj.traverse((o) => o.isMesh && (o.material = sil)); rot = 0.5;

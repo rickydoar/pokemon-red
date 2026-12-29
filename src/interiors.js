@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Batch, worldMats, G, rng, clamp, smooth, fbm, surface } from './core.js';
 import { Area, textPlane, particles, BUILDINGS } from './world.js';
+import { buildRoom } from './hd/rooms/index.js';
 import { indoorLight, pointLight, waterMat, vegLib, inst, crystalMat } from './env.js';
 
 function room(id, name, w, d, { wall = 0xd8c4a8, floor = 0x9a6a44, floorMat = 'wood', trim = 0x6a4630, light = 0xffe8cc } = {}) {
@@ -112,7 +113,23 @@ function cave() {
   return a;
 }
 
+const SHELLS = {
+  home: ['Your House', 12, 10], lab: ["Professor Oak's Lab", 16, 14], center: ['Pokémon Center', 16, 12], mart: ['Poké Mart', 14, 11],
+  museum: ['Pewter Museum of Science', 18, 12], p_gym: ['Pewter Gym', 18, 26, 'rock'], c_gym: ['Cerulean Gym', 18, 26, 'water'], cottage: ["Bill's Sea Cottage", 13, 11],
+};
+function hdRoom(id, kind) {
+  const a = new Area(id); a.indoor = true;
+  if (kind === 'cave') {
+    Object.assign(a, { cave: true, name: 'Mt. Moon', biome: 'cave', caveD, inside: (x, z) => caveD(x, z) < -0.6, ends: { west: { x: 0, z: 44, spawn: { x: 0, z: 40 } }, east: { x: -4, z: -51, spawn: { x: -4, z: -47 } } } });
+  } else {
+    const [name, w, d, biome] = SHELLS[kind];
+    Object.assign(a, { name, sub: '', hw: w / 2, hd: d / 2, spawn: { x: 0, z: d / 2 - 1.6 }, exit: { x: 0, z: d / 2 - 0.6, w: 1.5 }, inside: (x, z) => Math.abs(x) < w / 2 - 0.5 && Math.abs(z) < d / 2 - 0.5 });
+    if (biome) a.biome = biome;
+  }
+  return buildRoom(a, kind) ? a : null;
+}
+
 export function buildInterior(id) {
-  if (id === 'cave') return cave();
-  const b = BUILDINGS.find((q) => q.to === id); const a = (ROOMS[id] || ROOMS[b.kind])(id); a.out = b; return a;
+  if (id === 'cave') return hdRoom(id, 'cave') || cave();
+  const b = BUILDINGS.find((q) => q.to === id); const a = hdRoom(id, ROOMS[id] ? id : b.kind) || (ROOMS[id] || ROOMS[b.kind])(id); a.out = b; return a;
 }

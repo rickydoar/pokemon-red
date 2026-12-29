@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { POST, QUALITY, U } from './shared.js';
 import * as S from './post/shaders.js';
 import { outdoorScenes } from './post/registry.js';
+import { applyEnv } from './light.js';
 
 const TIERS = {
   low: { msaa: 0, fxaa: true, ao: 0, dof: 16, mips: 4, shafts: 0, cheap: true },
@@ -125,16 +126,18 @@ export function createPipeline(renderer) {
       dt = Math.max(0, num(dt)); time += dt;
       alloc();
       if (!warmed) warm();
+      applyEnv(scene);
+      const env = outdoorScenes.get(scene)?.env;
       const cfg = api.settings;
       const prevAuto = renderer.autoClear; renderer.autoClear = true;
       renderer.setRenderTarget(sceneRT); renderer.render(scene, camera);
       renderer.autoClear = false;
 
-      const out = outdoorScenes.get(scene), outdoor = out ? 1 : 0;
+      const out = outdoorScenes.get(scene), outdoor = out ? (env ? env.grade : 1) : 0;
       const persp = !!camera.isPerspectiveCamera;
       const e = camera.projectionMatrix.elements;
       uProj.value.set(camera.near || 0.1, camera.far || 1000, 1 / e[0], 1 / e[5]);
-      const exposure = Math.max(0, num(POST.exposure, 1));
+      const exposure = Math.max(0, num(POST.exposure, 1)) * (env ? env.exposure : 1);
       let bits = 0;
 
       if (aoA && persp && cfg.ao > 0) {
@@ -162,7 +165,7 @@ export function createPipeline(renderer) {
       for (let i = up.length - 1; i >= 0; i--) { const u = pBU.uniforms; u.tSrc.value = src.texture; u.tBase.value = down[i].texture; u.uTexel.value.set(1 / src.width, 1 / src.height); draw(pBU, up[i]); src = up[i]; }
 
       let shaft = 0;
-      if (shA && out && persp && cfg.shafts > 0) {
+      if (shA && out && persp && cfg.shafts > 0 && (!env || env.shafts > 0)) {
         const sd = U.uSunDir.value; camera.getWorldDirection(fwd);
         const facing = fwd.dot(sd);
         shaft = THREE.MathUtils.smoothstep(facing, 0.35, 0.8) * (1 - sat(U.uDim.value)) * (1 - sat(out.mist ? out.mist() : 0) * 0.5);
@@ -180,10 +183,11 @@ export function createPipeline(renderer) {
       const sh = POST.shock || {}, st = Math.min(1, Math.max(0, num(sh.t, 1)));
       const fx2 = cu.uFx2.value.set(Math.pow(sat(POST.wet), 0.8), st, st < 1 ? Math.min(2, Math.max(0, num(sh.strength))) : 0, time % 1000);
       if (fx.x + fx.y + fx.z + fx.w + fx2.x + fx2.z > 0.001) bits |= 8;
-      cu.uAmt.value.set(cfg.ao * (out ? 1 : 0.8), cfg.bloom, cfg.shafts * shaft, outdoor);
-      cu.uMisc.value.set(Math.max(0, num(POST.vignette, 0.25)), exposure, 0, 0);
+      cu.uAmt.value.set(cfg.ao * (out ? 1 : 0.8) * (env ? env.ao : 1), cfg.bloom * (env ? env.bloom : 1), cfg.shafts * shaft * (env ? env.shafts : 1), outdoor);
+      cu.uMisc.value.set(Math.max(0, num(POST.vignette, 0.25)) + (env ? env.vignette : 0), exposure, 0, 0);
       if (POST.center) cu.uCenter.value.set(num(POST.center.x, 0.5), num(POST.center.y, 0.5));
       if (POST.tint) cu.uTint.value.copy(POST.tint);
+      if (env) cu.uTint.value.multiply(env.tint);
       if (POST.flashColor) cu.uFlash.value.copy(POST.flashColor);
 
       if (ldr) { draw(variant(bits), ldr); draw(pFX, null); } else draw(variant(bits), null);

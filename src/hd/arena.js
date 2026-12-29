@@ -1,5 +1,6 @@
+import * as THREE from 'three';
 import { fbm } from '../core.js';
-import { ARENA, WATER_Y, getArenaField, arenaWaterDist, inFeeder } from './layout.js';
+import { ARENA, WATER_Y, getArenaField, arenaWaterDist, arenaHeight, inFeeder } from './layout.js';
 import { scatter } from './overworld.js';
 import { createSky, createHorizon } from './sky.js';
 import { createTerrain } from './terrain.js';
@@ -41,6 +42,8 @@ export function buildHDArena(A) {
   const water = createWater(F, { extent: 200, falls: ARENA.falls });
   const parts = [createGrass(F, { arena: true }), createNature(items, { F, arena: true }), water, createWaterfall(ARENA.falls), createAmbient(F, { arena: true })];
   S.add(createTerrain(F)); for (const p of parts) S.add(p.object);
-  A.water = water; A.field = F;
+  A.water = water; A.field = F; A.waterDist = arenaWaterDist;
+  A.floorAt = (x, z) => Math.max(WATER_Y, arenaHeight(x, z));
+  A.focus = new THREE.Vector3(ARENA.falls.x, (ARENA.falls.top + ARENA.falls.bottom) * 0.5, ARENA.falls.z);
   A.updaters.push((dt, t, cam) => { sky.update(dt, t, cam); for (const p of parts) p.update(dt, t, cam); });
 }

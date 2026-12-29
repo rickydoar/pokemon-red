@@ -6,6 +6,7 @@ import { makeBroadleaf, makePine, makeBush, makeGreat, N_BROAD, N_BLOSSOM } from
 import { makeRock, N_ROCK, N_BOULDER } from './rocks.js';
 import { makeFern, makeReeds, makeFlowers, makeLily, FLOWER_PALS } from './plants.js';
 import { registerSources } from './sources.js';
+import { EXTRA_KINDS, FALLBACK } from './extra.js';
 
 export { createAmbient } from './ambient.js';
 
@@ -27,6 +28,7 @@ const KINDS = {
   rock: { n: N_ROCK, make: (i, l) => makeRock(i, l), lods: [35, 140], h: 1, r: 1, mat: 'rock', cast: 1, sink: 0.08, vary: 0.5 },
   boulder: { n: N_BOULDER, make: (i, l) => makeRock(i, l, true), lods: [60, 1e9], h: 2.5, r: 2.2, mat: 'rock', cast: 1, sink: 0.15, vary: 0.5 },
 };
+Object.assign(KINDS, EXTRA_KINDS);
 
 function batch(geo, mat, depth, cap, cast) {
   const g = new THREE.BufferGeometry();
@@ -52,7 +54,8 @@ export function createNature(items = [], opts = {}) {
   const mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), pos = new THREE.Vector3(), scl = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), nrm = new THREE.Vector3();
   const hasF = F && typeof F.height === 'function';
 
-  for (const it of items || []) {
+  for (let it of items || []) {
+    if (it && !KINDS[it.kind] && FALLBACK[it.kind]) it = { ...it, kind: FALLBACK[it.kind][0], tint: FALLBACK[it.kind][1] };
     const K = it && KINDS[it.kind]; if (!K) continue;
     const s = it.s > 0 ? it.s : 1, r = it.r || 0, x = it.x || 0, z = it.z || 0;
     let y = Number.isFinite(it.y) ? it.y : hasF ? F.height(x, z) : 0;

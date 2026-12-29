@@ -103,7 +103,7 @@ npc('museum', 'museumguy', 'Dr. Vale', 'oak', 2, -3.5, { yaw: -0.3, talk: async 
   const f = count('helix') ? ['helix', 'omanyte'] : count('dome') ? ['dome', 'kabuto'] : null;
   if (!f) return say('Dr. Vale', flag('revived') ? 'How is our ancient friend adjusting to the modern world?' : 'Bring me any fossil and my revival chamber will do the rest. Mt. Moon is rich with them.');
   if (!await ask('Dr. Vale', `A genuine ${ITEMS[f[0]].name}! Shall I revive it?`)) return;
-  give(f[0], -1); setFlag('revived'); sfx('surge'); await wait(0.8); sfx('catch'); const b = addMon(makeMon(f[1], 15, { iv: 25, met: 'Pewter Museum' })); G.refreshHud();
+  give(f[0], -1); setFlag('revived'); sfx('surge'); G.area.onEvent?.('revive'); await wait(0.8); sfx('catch'); const b = addMon(makeMon(f[1], 15, { iv: 25, met: 'Pewter Museum' })); G.refreshHud();
   await say('', `The ${ITEMS[f[0]].name} hummed with light… and ${DEX[f[1]].name} emerged!${b ? ' It was sent to your PC.' : ''}`);
 } });
 trainer('p_gym', 'g1', 'Jr. Trainer Flint', 'kid', { x: 2.5, z: 1.8, yaw: -2.2 }, [['geodude', 9, ['tackle', 'rockthrow', 'harden']], ['sandshrew', 10, ['scratch', 'mudslap', 'harden']]], 'Nobody reaches Brock without going through me!', 'I\'m out of steam.', 'Brock is tougher than I am. Way tougher.', { sight: 5, biome: 'rock', heal: 1 });
@@ -160,7 +160,7 @@ const bridge = [['Bug Catcher Sol', 'bug', [['butterfree', 15], ['beedrill', 15]
   ['Camper Elle', 'kid', [['pidgeotto', 16], ['ekans', 16]], 'I can smell victory from here.', 'That was just the river.'],
   ['Jr. Trainer Rex', 'hiker', [['raticate', 17]], 'Last stop before the prize!', 'Go claim it, champ.']];
 const cleared = () => bridge.every((_, i) => flag('t_nb' + i));
-bridge.forEach(([n, l, t, a, b], i) => trainer('world', 'nb' + i, n, l, { x: 292 + (i % 2 ? 2 : -2), z: -252 - i * 9 }, t, a, b, 'Nice match! Keep going.', { sight: 7, heal: i % 2 === 1, prize: 600, biome: 'water', when: () => flag('misty') }));
+bridge.forEach(([n, l, t, a, b], i) => trainer('world', 'nb' + i, n, l, { x: 292 + (i % 2 ? 2 : -2), z: -252 - i * 9 }, t, a, b, 'Nice match! Keep going.', { sight: 7, heal: i % 2 === 1, prize: 600, biome: 'river', when: () => flag('misty') }));
 npc('world', 'nbwall', 'Bridge Warden', 'clerk', 292, -246, { when: () => !flag('misty'), talk: () => say('Bridge Warden', 'Nugget Bridge is open to trainers holding the Cascade Badge. Earn it from Misty first.') });
 trainer('world', 'nbr', 'Recruiter', 'rocket', { x: 293, z: -302 }, [['ekans', 17], ['raticate', 17], ['zubat', 17]], 'Congratulations, you cleared the gauntlet! Have a Nugget.', 'You\'ll regret turning us down.', '', { sight: 12, biome: 'meadow', when: () => !flag('t_nbr'), prize: 1000 });
 { const n = NPCS[NPCS.length - 1]; n.talk = async () => {
@@ -174,7 +174,7 @@ route('route25', 0.8, -4, 'r251', 'Hiker Dune', 'hiker', [['onix', 17], ['geodud
 npc('cottage', 'billmon', 'Clefairy?', null, -1.5, -1.5, { prop: 'mon', mon: 'clefairy', yaw: 0.5, when: () => !flag('bill'), talk: async () => {
   await say('Clefairy?', 'Hi! Don\'t be alarmed. It\'s me, Bill. I\'m a person. Mostly.', 'My teleport experiment went sideways and fused me with a Clefairy. Could you run the separation program on that console?');
   if (!await ask('', 'Start the Cell Separator?')) return say('Bill', 'I\'ll just… wait here. Being round.');
-  music(null); sfx('surge'); G.warpFlash(); await wait(1.5); sfx('pop'); setFlag('bill'); G.refreshNpcs();
+  music(null); sfx('surge'); G.area.onEvent?.('separate'); G.warpFlash(); await wait(1.5); sfx('pop'); setFlag('bill'); G.refreshNpcs();
   await say('Bill', 'Hands! I have hands again! Thank you, {name}.', 'Take this. There\'s a party aboard the S.S. Anne in Vermilion City, and I\'d much rather stay home with my research.');
   await gotItem('ticket'); setFlag('ending'); music('win'); await G.ending();
 } });
@@ -182,7 +182,7 @@ talker('cottage', 'bill', 'Bill', 'bill', -1.5, -1.5, 'Enjoy the S.S. Anne for m
 
 // ---------------- services ----------------
 for (const id of ['v_center', 'p_center', 'm_center', 'c_center']) {
-  npc(id, 'nurse', 'Nurse', 'nurse', 0, -4.3, { r: 3.6, talk: async () => { await say('Nurse', 'Welcome in! Let me take care of your team.'); sfx('heal'); G.warpFlash('#ffd0e0'); healed(); G.S.respawn = id; G.save(); await wait(0.8); await say('Nurse', 'All rested and ready. I saved your progress too. Safe travels!'); } });
+  npc(id, 'nurse', 'Nurse', 'nurse', 0, -4.3, { r: 3.6, talk: async () => { await say('Nurse', 'Welcome in! Let me take care of your team.'); sfx('heal'); G.area.onEvent?.('heal'); G.warpFlash('#ffd0e0'); healed(); G.S.respawn = id; G.save(); await wait(0.8); await say('Nurse', 'All rested and ready. I saved your progress too. Safe travels!'); } });
   npc(id, 'pc', 'PC', null, 6, -4.4, { prop: 'none', r: 2.2, talk: () => G.openPC() });
   talker(id, 'guest', 'Trainer', { v_center: 'kid', p_center: 'lass', m_center: 'hiker', c_center: 'swimmer' }[id], -4, 1.5, { v_center: 'Extra Pokémon you catch go straight to the PC in the corner.', p_center: 'If you\'re struggling with Brock, try catching a Mankey on Route 22.', m_center: 'Clefairy hide deep in Mt. Moon. Carry a few extra balls.', c_center: 'Filled the Surge gauge? Save it for the foe\'s strongest Pokémon.' }[id], { yaw: 0.8 });
 }

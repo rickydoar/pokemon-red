@@ -49,7 +49,7 @@ function smoothLine(pts) {
   return { pts: out, len };
 }
 
-export function bakeWater(F, { flow, open }) {
+export function bakeWater(F, { flow, open, fresh }) {
   const stride = Math.max(1, Math.round(0.5 / F.step));
   const nx = Math.floor((F.nx - 1) / stride) + 1, nz = Math.floor((F.nz - 1) / stride) + 1, n = nx * nz;
   const cs = F.w / (nx - 1), csz = F.d / (nz - 1);
@@ -88,7 +88,7 @@ export function bakeWater(F, { flow, open }) {
       if (j < nz - 1 && wet[k + nx] && comp[k + nx] < 0) { comp[k + nx] = cid; stack[sp++] = k + nx; }
     }
     const area = cnt * cs * cs;
-    if ((edge > 0 && (open ? maxD > 3 || area > 1500 : maxD > 6 && area > 3000)) || (maxD > 7 && area > 4000)) {
+    if (!fresh && (edge > 0 && (open ? maxD > 3 || area > 1500 : maxD > 6 && area > 3000)) || (maxD > 7 && area > 4000)) {
       hasSea = true; for (const k of cells) sea[k] = 1; sx += ex; sz += ez;
     }
     cid++;

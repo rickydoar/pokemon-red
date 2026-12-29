@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { clamp, lerp, damp, noise, anim, wait, ease, clock, hit } from '../core.js';
 import { POST } from './shared.js';
-import { ARENA, arenaHeight, WATER_Y } from './layout.js';
 
 // Battle cinematography. Drives the Battle's public camera fields (camPos, camLook, tPos, tLook,
 // fov, tFov, camK, drift, kind, sh) so moves and VFX can keep reading and writing them.
@@ -17,7 +16,7 @@ import { ARENA, arenaHeight, WATER_Y } from './layout.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const UP = V(0, 1, 0);
 const RAD = Math.PI / 180;
-const FALLS = V(ARENA.falls.x, (ARENA.falls.top + ARENA.falls.bottom) * 0.5, ARENA.falls.z);
+const FOCUS = V(-24, 7, -60);
 const smoother = (t) => { t = clamp(t, 0, 1); return t * t * t * (t * (t * 6 - 15) + 10); };
 const outQuint = (t) => 1 - (1 - clamp(t, 0, 1)) ** 5;
 const n1 = (x, s) => (noise(x, s * 7.31 + 0.5) - 0.5) * 2;
@@ -65,7 +64,6 @@ function around(s, fwd, ang, dist, y) {
   return V(s.home.x + (fwd.x * c + sn) * dist, y, s.home.z + fwd.z * c * dist);
 }
 const facing = (A, D) => { const d = D?.home ? V(D.home.x - A.home.x, 0, D.home.z - A.home.z) : V(0, 0, A.home.z > 0 ? -1 : 1); return d.lengthSq() < 1e-6 ? V(0, 0, -1) : d.normalize(); };
-const groundAt = (x, z) => (Math.hypot(x, z) < 15 ? 0 : Math.max(WATER_Y, arenaHeight(x, z)));
 
 // Critically damped spring (Game Programming Gems 4).
 function spring(cur, goal, vel, key, time, dt) {
@@ -109,7 +107,7 @@ export class Director {
     for (let th = 0.3; th <= 1.15; th += 0.015) {
       const pos = V(P.home.x + Math.sin(th) * d, y, P.home.z + Math.cos(th) * d);
       const look = frame(pos, feet, px, py, fov, aspect);
-      const e = project(pos, look, fov, aspect, efeet), f = project(pos, look, fov, aspect, FALLS);
+      const e = project(pos, look, fov, aspect, efeet), f = project(pos, look, fov, aspect, B.arena.focus || FOCUS);
       const cost = (e[0] - ex) ** 2 * 3 + (f[0] - (e[0] + 0.02)) ** 2 * 1.5;
       if (!best || cost < best.cost) best = { cost, th, pos, look, e };
     }
@@ -344,7 +342,11 @@ export class Director {
     // handheld drift and noise shake, scaled with subject distance
     const dist = Math.max(1, B.camPos.distanceTo(B.camLook)), t = this.t;
     c.position.copy(B.camPos);
-    if (this.hd && !C) c.position.y = Math.max(c.position.y, groundAt(c.position.x, c.position.z) + 0.35);
+    if (this.hd) {
+      const A = B.arena, lim = A.camLimit;
+      if (lim) { const r = Math.hypot(c.position.x, c.position.z); if (r > lim) { c.position.x *= lim / r; c.position.z *= lim / r; } }
+      if (!C && A.floorAt && Math.hypot(c.position.x, c.position.z) >= 15) c.position.y = Math.max(c.position.y, A.floorAt(c.position.x, c.position.z) + 0.35);
+    }
     c.lookAt(B.camLook);
     const h = this.hand, amp = Math.min(dist, 12) * 0.006 * h;
     c.translateX(wob(t * 0.45, 1) * amp); c.translateY(wob(t * 0.38, 2) * amp * 0.7);
@@ -433,8 +435,9 @@ export class Director {
   // Sweeping reveal: glide off the lake below the falls and crane round into the arena.
   intro() {
     const B = this.B; B.clicked = false;
-    const P = new THREE.CatmullRomCurve3([V(6, 9.5, -30), V(13, 8, -14), V(13.5, 5, 2), V(8.5, 2.8, 11)], false, 'centripetal');
-    const L = new THREE.CatmullRomCurve3([V(-22, 7.5, -58), V(-12, 4, -32), V(-3, 1.8, -8), V(-0.5, 1.3, -1.5)], false, 'centripetal');
+    const pts = (a) => a.map((q) => (q.isVector3 ? q : V(...q)));
+    const P = new THREE.CatmullRomCurve3(pts(B.arena.intro?.pos || [[6, 9.5, -30], [13, 8, -14], [13.5, 5, 2], [8.5, 2.8, 11]]), false, 'centripetal');
+    const L = new THREE.CatmullRomCurve3(pts(B.arena.intro?.look || [[-22, 7.5, -58], [-12, 4, -32], [-3, 1.8, -8], [-0.5, 1.3, -1.5]]), false, 'centripetal');
     const e = (t) => { const s = t * t * (3 - 2 * t); return lerp(s, 1 - (1 - t) ** 2, 0.55); };
     return this.path('intro', 3.0, (k, p, l) => { P.getPoint(k, p); L.getPoint(k, l); return this.fit(lerp(52, 44, k)); }, { e, hand: 0.4, skip: true });
   }

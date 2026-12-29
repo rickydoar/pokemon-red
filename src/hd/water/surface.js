@@ -72,7 +72,7 @@ export function createSurface(F, opts = {}) {
   const open = extent > Math.max(F.w, F.d) * 1.5;
   const key = JSON.stringify([open, opts.flow || null]);
   let perF = baked.get(F); if (!perF) baked.set(F, (perF = {}));
-  const B = (perF[key] ||= bakeWater(F, { flow: opts.flow, open }));
+  const B = (perF[key] ||= bakeWater(F, { flow: opts.flow, open, fresh: opts.fresh }));
 
   const cx = F.x0 + F.w / 2, cz = F.z0 + F.d / 2, half = extent / 2;
   const cell = QUALITY.low ? 2.5 : 2;

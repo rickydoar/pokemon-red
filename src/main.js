@@ -9,9 +9,10 @@ import { getArena } from './arena.js';
 import { clamp, lerp, damp, angDiff, rand, randi, pick, clock, anim, wait, tickTweens, input, initInput, held, hit, axis, glowTex } from './core.js';
 import { G, newState, saveGame, loadGame, flag, setFlag, lead, makeMon, addMon, give } from './state.js';
 import { setRenderer, cutaway } from './env.js';
+import { preloadWorld } from './hd/world/geo.js';
 import { buildOverworld, BUILDINGS, CAVES, zoneAt, inGrass, inBuilding, ZONE, groundSign } from './world.js';
 import { buildInterior, CAVE_PATH } from './interiors.js';
-import { makeCreature, makeBall, makeHuman } from './models.js';
+import { makeCreature, makeBall, makeHuman, loadCreatures, creatureReady } from './models.js';
 import { initAudio, sfx, cry, music, toggleMute, audio } from './audio.js';
 import { FX, V3 } from './fx.js';
 import { DEX, BADGES, healMon } from './data.js';
@@ -33,7 +34,7 @@ function resize() { camera.aspect = innerWidth / innerHeight; camera.updateProje
 addEventListener('resize', resize);
 
 await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 30)));
-await Promise.all([preloadCreatures(), preloadHumans()]);
+await Promise.all([preloadCreatures(), preloadHumans(), preloadWorld()]);
 const world = (G.areas.world = buildOverworld());
 const wfx = new FX(world.scene);
 NPCS.push(...showcaseNpcs);
@@ -65,6 +66,14 @@ function script(fn) {
   return (async () => { try { await fn(); } catch (e) { console.error(e); G.errors = (G.errors || []).concat(String(e.stack || e)); } G.busy = false; navT = 0; if (G.mode === 'play') { G.refreshNpcs(); G.refreshHud(); if (G.dirty) { G.dirty = false; saveGame(); } } input.pressed.clear(); })();
 }
 
+// Species likely to appear around a spot, loaded before they are needed.
+function needs(id, x, z) {
+  const out = G.S.party.map((m) => m.id);
+  for (const n of NPCS) if (n.area === id && n.mon) out.push(n.mon);
+  if (id === 'cave') out.push(...ZONE.cave.enc.map((e) => e[0]));
+  else if (id === 'world') for (const q of Object.values(ZONE)) if (q.grass?.some((g) => Math.hypot(g[0] - x, g[1] - z) < 90)) out.push(...q.enc.map((e) => e[0]));
+  return out;
+}
 function getArea(id) { return (G.areas[id] ||= buildInterior(id)); }
 function freeSpot(area, x, z, r = 0.6) {
   const ok = (a, b) => area.inside(a, b) && !area.blocked(a, b, r);
@@ -75,16 +84,15 @@ function freeSpot(area, x, z, r = 0.6) {
 function place(id, x, z, yaw) {
   clearEnts(); const A = (G.area = getArea(id)); A.fx ||= id === 'world' ? wfx : new FX(A.scene); A.fx.clear();
   P.x = x; P.z = z; P.yaw = yaw ?? 0; P.vx = P.vz = 0; A.scene.add(P.h.obj); A.scene.add(beacon); align(P.h.obj);
-  C.yaw = P.yaw + Math.PI; C.pitch = A.cave ? 0.85 : A.indoor ? 0.72 : 0.17; C.dist = A.cave ? 13 : A.indoor ? 9.5 : 5.6; if (A.indoor) C.yaw = 0; else if (G.exitCam) { G.exitCam = false; C.yaw = P.yaw + 1.1; C.pitch = 0.35; } C.cur = C.dist; C.look.set(x, A.ground(x, z) + 1.4, z);
+  C.yaw = P.yaw + Math.PI; C.pitch = A.cave ? 0.85 : A.indoor ? 0.72 : 0.17; C.dist = A.cave ? 13 : A.indoor ? 9.5 : 5.6; if (A.cam) { C.pitch = A.cam.pitch ?? C.pitch; C.dist = A.cam.dist ?? C.dist; } if (A.indoor) C.yaw = 0; else if (G.exitCam) { G.exitCam = false; C.yaw = P.yaw + 1.1; C.pitch = 0.35; } C.cur = C.dist; C.look.set(x, A.ground(x, z) + 1.4, z);
   safe = [{ x, z }]; doorLock = true; graceT = 3; grassD = -10; G.zone = null; navT = 0; path = [];
   if (A.out?.kind === 'center') setFlag('v_' + id);
   G.view = worldView; G.refreshNpcs(); syncFollower(true); updateZone(); updateCam(1, true);
-  A.fol?.cull(camera.position, LOW ? 0.6 : 1);
 }
 G.warp = async (id, x, z, yaw) => {
   sfx('door'); await fade(1);
   const A = getArea(id); if (x === undefined) { const s = A.spawn || A.ends.west.spawn; x = s.x; z = s.z; yaw = Math.PI; }
-  place(id, x, z, yaw); await fade(0);
+  await loadCreatures(needs(id, x, z)); place(id, x, z, yaw); await fade(0);
   const f = await onEnter(A); if (f) await f();
 };
 G.nudge = (dx, dz) => { const s = freeSpot(G.area, P.x + dx, P.z + dz); P.x = s.x; P.z = s.z; align(P.h.obj); };
@@ -122,6 +130,7 @@ G.refreshNpcs = () => {
   G.npcs = G.npcs.filter((n) => { if (live(n.d)) return true; dropEnt(n); return false; });
   for (const d of NPCS) {
     if (!live(d) || G.npcs.some((n) => n.d === d)) continue;
+    if (d.mon && !creatureReady(d.mon)) { loadCreatures([d.mon]).then(() => creatureReady(d.mon) && G.refreshNpcs()); continue; }
     const n = { ...d, d, name: fmt(d.name) }; n.home = { x: d.x, z: d.z };
     if (d.prop === 'starter') { n.obj = makeBall('pokeball', 0.14); n.obj.position.set(d.x + 0.4, 1.14, d.z + 0.4); n.c = makeCreature(d.mon); n.c.obj.scale.multiplyScalar(Math.min(1.1, 0.95 / n.c.height, 0.55 / n.c.radius)); n.c.obj.position.set(d.x - 0.05, 1, d.z - 0.1); A.scene.add(n.c.obj); }
     else if (d.prop === 'item') { Object.assign(n, freeSpot(A, d.x, d.z, 0.8)); n.y = A.ground(n.x, n.z) + 0.8; n.obj = makeBall('greatball', 0.25); n.obj.position.set(n.x, n.y, n.z); n.glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: new THREE.Color(1.5, 2, 3), blending: THREE.AdditiveBlending, depthWrite: false })); n.glow.scale.setScalar(1.6); n.glow.position.copy(n.obj.position); A.scene.add(n.glow); }
@@ -135,6 +144,7 @@ G.refreshNpcs = () => {
 const dTo = (a, b = P) => Math.hypot(a.x - b.x, a.z - b.z);
 function syncFollower(snap) {
   const m = G.mode === 'play' && G.S && lead(); const key = m ? m.uid + m.id : null;
+  if (m && !creatureReady(m.id)) { loadCreatures([m.id]); return; }
   if (fol?.key !== key) { fol?.c.dispose(); fol = null; if (m) { fol = { key, m, c: makeCreature(m.id, m.shiny), x: P.x, z: P.z, yaw: P.yaw }; const k = Math.min(1, 1.7 / fol.c.height); fol.c.obj.scale.multiplyScalar(k); fol.r = Math.min(1.3, fol.c.radius * k); G.area.scene.add(fol.c.obj); snap = true; } }
   if (fol) { fol.m = m; if (snap) { const s = freeSpot(G.area, P.x - Math.cos(C.yaw) * (1.1 + fol.r), P.z + Math.sin(C.yaw) * (1.1 + fol.r), 0.4); fol.x = s.x; fol.z = s.z; fol.yaw = P.yaw; } pose(fol); }
 }
@@ -167,7 +177,7 @@ function updWilds(dt) {
     spawnT = 1.5; let x, z, zn;
     if (A.cave) { const q = pick(CAVE_PATH.slice(1, 6)); x = q[0] + rand(-3, 3); z = q[1] + rand(-3, 3); zn = ZONE.cave; }
     else if (A.id === 'world') { const cands = Object.values(ZONE).filter((q) => q.grass).flatMap((q) => q.grass.map((g) => [q, g])).filter(([, g]) => Math.hypot(g[0] - P.x, g[1] - P.z) < 60); if (cands.length) { const [q, g] = pick(cands); zn = q; const a = rand(0, 6.28), r = rand(0, g[2]); x = g[0] + Math.cos(a) * r; z = g[1] + Math.sin(a) * r; } }
-    if (zn) { const d = Math.hypot(x - P.x, z - P.z); if (d > 14 && !A.blocked(x, z, 0.8) && A.inside(x, z) && (A.id !== 'world' || zn.id !== 'route1' || flag('rival1'))) { const m = rollWild(zn), c = makeCreature(m.id, m.shiny); c.obj.scale.multiplyScalar(1.25); A.scene.add(c.obj); const w = { m, c, x, z, hx: x, hz: z, yaw: rand(0, 6), t: 0 }; pose(w); G.wilds.push(w); } }
+    if (zn) { const d = Math.hypot(x - P.x, z - P.z); if (d > 14 && !A.blocked(x, z, 0.8) && A.inside(x, z) && (A.id !== 'world' || zn.id !== 'route1' || flag('rival1'))) { const m = rollWild(zn); if (!creatureReady(m.id)) loadCreatures([m.id]); else { const c = makeCreature(m.id, m.shiny); c.obj.scale.multiplyScalar(1.25); A.scene.add(c.obj); const w = { m, c, x, z, hx: x, hz: z, yaw: rand(0, 6), t: 0 }; pose(w); G.wilds.push(w); } } }
   }
   for (const w of G.wilds) {
     w.t -= dt; if (w.t < 0) { w.t = rand(1.5, 4); w.go = rand() < 0.6 ? { x: w.hx + rand(-3.5, 3.5), z: w.hz + rand(-3.5, 3.5) } : null; }
@@ -235,6 +245,7 @@ function updateZone() {
   if (G.zone?.id === z.id) return; const first = !G.zone; G.zone = z;
   const rs = { viridian: 'v_center', pewter: 'p_center', moonfoot: 'm_center', cerulean: 'c_center' }[z.id]; if (rs) { G.S.respawn = rs; setFlag('v_' + rs); } $('.zone').textContent = z.name; music(zoneMusic()); hud.classList.toggle('room', !!(A.indoor && !A.cave));
   if (z.sub || !first) banner(z.name, z.sub);
+  loadCreatures(needs(A.id, P.x, P.z));
 }
 function unstick() { const s = safe.length > 1 ? safe[Math.max(0, safe.length - 4)] : safe[0] || G.area.spawn || G.area.ends.west.spawn; const q = freeSpot(G.area, s.x, s.z); Object.assign(P, q, { vx: 0, vz: 0 }); align(P.h.obj); syncFollower(true); toast('Moved to safe ground.'); }
 
@@ -246,8 +257,8 @@ function updateWorld(dt) {
     for (const [k, m] of [['KeyP', 'team'], ['KeyB', 'bag'], ['KeyX', 'dex'], ['KeyM', 'map'], ['KeyH', 'help']]) if (hit(k)) return void script(() => MENUS[m]());
     if (hit('KeyU')) unstick();
     const room = A.indoor && !A.cave;
-    C.yaw -= input.dragX * 0.006 + ((held('KeyR') ? 1 : 0) - (held('KeyQ') ? 1 : 0)) * dt * 2.2; C.pitch = clamp(C.pitch + input.dragY * 0.004, 0.08, 1.2); if (room) { C.yaw = clamp(C.yaw, -0.6, 0.6); C.pitch = Math.max(C.pitch, 0.5); }
-    C.dist = clamp(C.dist + input.wheel * 0.01, 3.5, A.indoor ? 16 : 13);
+    C.yaw -= input.dragX * 0.006 + ((held('KeyR') ? 1 : 0) - (held('KeyQ') ? 1 : 0)) * dt * 2.2; C.pitch = clamp(C.pitch + input.dragY * 0.004, 0.08, 1.2); if (room) { const my = A.cam?.maxYaw ?? 0.6; C.yaw = clamp(C.yaw, -my, my); C.pitch = Math.max(C.pitch, A.cam?.minPitch ?? 0.5); }
+    C.dist = clamp(C.dist + input.wheel * 0.01, 3.5, A.cam?.maxDist ?? (A.indoor ? 16 : 13));
     const ax = G.steer || axis(); let fx = -Math.sin(C.yaw), fz = -Math.cos(C.yaw), mx = 0, mz = 0;
     if (G.steer) { mx = ax.x; mz = ax.z; } else if (ax.x || ax.y) { const l = Math.hypot(ax.x, ax.y); mx = (fx * ax.y - fz * ax.x) / l; mz = (fz * ax.y + fx * ax.x) / l; }
     const run = held('ShiftLeft', 'ShiftRight') || G.steer, sp = (A.indoor && !A.cave ? (run ? 6 : 4.2) : run ? 11 : 6);
@@ -321,7 +332,7 @@ function showTitle() {
   G.showcase = false; POST.reset();
   const ts = titleScene(world, camera); titleEnts.push(ts);
   G.view = { scene: world.scene, fx: wfx, update(dt) { ts.update(dt, clock.t); } };
-  ts.update(0, clock.t); world.fol.cull(camera.position, LOW ? 0.6 : 1);
+  ts.update(0, clock.t);
   const sv = loadGame();
   titleEl = el(`<div class="tbox"><div class="logo"><small>A 3D fan tribute</small><h1>Pokémon</h1><h2>RED · 2027</h2></div><div class="tmenu">${sv ? `<button data-i="cont">Continue<small>${esc(sv.name)} · ${sv.badges.length} badge${sv.badges.length === 1 ? '' : 's'}</small></button>` : ''}<button data-i="new">New Game</button><button data-i="show">Squirtle Showcase<small>Explore the rebuilt Pallet Town</small></button><button data-i="trailer">Watch Trailer</button><button data-i="help">Controls</button></div></div><div class="tfoot">Unofficial, non-commercial fan project. Not affiliated with Nintendo, Game Freak or The Pokémon Company.</div>`, 'titlescreen');
   const h = nav(titleEl.querySelector('.tmenu'), async (i) => {
@@ -349,6 +360,7 @@ const trailer = () => { getArena('meadow'); return runTrailer({ world, cam: came
 async function start(S) {
   await fade(1, '#000', 500); clearTitle(); G.S = S; G.mode = 'play'; G.busy = false; document.body.className = 'play';
   const A = getArea(S.area), p = S.pos && A.inside(S.pos.x, S.pos.z) ? S.pos : A.spawn || A.ends.west.spawn;
+  await loadCreatures(needs(S.area, p.x, p.z));
   place(S.area, p.x, p.z, Math.PI); if (!A.indoor && S.pos) { C.yaw = S.yaw; P.yaw = S.yaw + Math.PI; } G.refreshHud(); updateCam(1, true); await fade(0, '#000', 500);
   if (!S.pos) script(() => say('', 'Morning light spills over Pallet Town. Today is the day your journey begins.'));
 }
@@ -407,7 +419,7 @@ if (params.has('debug')) {
     press(code) { input.pressed.add(code); },
     async skip(max = 2000) { for (let i = 0; i < max && G.busy && !topUI(); i++) await D.adv(0.05); },
     warp: (id, x, z, yaw) => { script(() => G.warp(id, x, z, yaw)); },
-    tp(x, z, yaw = C.yaw) { Object.assign(P, { x, z }); C.yaw = yaw; navT = 0; syncFollower(true); updateCam(1, true); G.area.fol?.cull(camera.position, LOW ? 0.6 : 1); },
+    tp(x, z, yaw = C.yaw) { Object.assign(P, { x, z }); C.yaw = yaw; navT = 0; syncFollower(true); updateCam(1, true); },
     fight: (o) => { script(() => G.fight(o)); },
     engage: (id) => { script(() => G.engage(id)); },
     heal: () => G.S.party.forEach(healMon),

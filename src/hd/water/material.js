@@ -26,15 +26,15 @@ export function waterMaterial({ premult = false, fhead = '', outc = '', ...o }) 
     if (premult) {
       s.fragmentShader = s.fragmentShader
         .replace('#include <opaque_fragment>', 'gl_FragColor = vec4(outgoingLight, diffuseColor.a);')
-        .replace('#include <fog_fragment>', `#ifdef USE_FOG
+        .replace(s.hdFog, `#ifdef USE_FOG
         { vec3 wC = gl_FragColor.rgb; float wA = gl_FragColor.a;
           gl_FragColor.rgb = vec3(0.);
           {
-#include <fog_fragment>
+${s.hdFog}
 }
           vec3 wF0 = gl_FragColor.rgb; gl_FragColor.rgb = vec3(1.);
           {
-#include <fog_fragment>
+${s.hdFog}
 }
           gl_FragColor.rgb = wC * (gl_FragColor.rgb - wF0) + wF0 * wA; }
         #endif`);

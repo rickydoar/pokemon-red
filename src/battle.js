@@ -3,7 +3,7 @@ import { anim, wait, ease, rand, randi, clamp, lerp, damp, clock, hit, patch, gl
 import { FX, V3, rv, addMat } from './fx.js';
 import { G, give, count, see, addMon, lead } from './state.js';
 import { DEX, MOVES, ITEMS, STATUS, STATNAMES, typeColor, effectiveness, nameOf, mkMove, setSpecies, evoFor, useItem, battler, speedOf, stageMul, calcDamage, aiChoose, catchChance, expGain, expFor, addExp } from './data.js';
-import { makeCreature, makeBall, makeHuman } from './models.js';
+import { makeCreature, makeBall, makeHuman, loadCreatures } from './models.js';
 import { sfx, cry, music } from './audio.js';
 import { indoorLight } from './env.js';
 import { getArena } from './arena.js';
@@ -56,7 +56,7 @@ export async function evolve(m, to) {
     evoStage = { scene: sc, fx: new FX(sc), dome };
   }
   const prev = G.view, { scene, fx } = evoStage, cam = G.camera, ui = document.body.className;
-  await fade(1); setBody('cinematic');
+  loadCreatures([from, to]); await fade(1); await loadCreatures([from, to]); setBody('cinematic');
   const A = fitCreature(m, 1.8, 3.0), Bm = fitCreature({ id: to, shiny: m.shiny }, 1.8, 3.4);
   scene.add(A.c.obj, Bm.c.obj); A.c.obj.scale.setScalar(A.s); Bm.c.obj.visible = false; Bm.c.obj.scale.setScalar(Bm.s);
   const box = el('', 'bmsg panel'); const old = nameOf(m), col = typeColor(DEX[to].types[0]);
@@ -233,7 +233,8 @@ class Battle {
   async run() {
     G.battle = this; const prev = G.view; this.prev = prev; this.scripted = Array.isArray(G.battleScript) && G.battleScript.length > 0;
     music(this.trainer?.boss ? 'boss' : 'battle'); sfx('whoosh');
-    document.body.classList.add('wipe'); flashScreen('#fff', 0.8); await fade(1, '#000', 450);
+    const need = [...G.S.party, ...this.foes].map((m) => m.id); loadCreatures(need);
+    document.body.classList.add('wipe'); flashScreen('#fff', 0.8); await fade(1, '#000', 450); await loadCreatures(need);
     setBody('battle'); this.buildHud(); this.clickH = (e) => { if (!e.target.closest('button')) this.clicked = true; }; addEventListener('pointerdown', this.clickH);
     G.view = this; POST.reset(); prewarmVFX(this);
     this.gap = [...G.S.party, ...this.foes].some((m) => ['onix', 'gyarados'].includes(m.id)) ? 5.6 : 4.3;

@@ -1,7 +1,7 @@
 import { FIELD_GLSL } from '../field.js';
 
 export const MAX_RIPPLES = 16;
-export const MAX_FALLS = 2;
+export const MAX_FALLS = 4;
 
 export const COMMON = (defs) => /* glsl */`
 ${defs}

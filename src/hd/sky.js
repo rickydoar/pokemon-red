@@ -4,6 +4,7 @@ import { LOOK, QUALITY, ctx, shader } from './shared.js';
 import { skyBake, makeDome } from './sky/dome.js';
 import { buildHorizon } from './sky/horizon.js';
 import { outdoorScenes } from './post/registry.js';
+import { makeEnv, bindEnv } from './light.js';
 
 const envCache = new WeakMap();
 // Reflections for legacy PBR materials use the plain gradient, which keeps their exposure stable.
@@ -26,8 +27,8 @@ function atmosFor(scene) {
   return a;
 }
 
-// Returns { sky, sun, dir, fog, update(dt, t, camera) }.
-export function createSky(scene, { far = 140 } = {}) {
+// Returns { sky, sun, dir, fog, env, update(dt, t, camera) }. `env` takes makeEnv() options.
+export function createSky(scene, { far = 140, env: envOpts } = {}) {
   const atmos = atmosFor(scene);
   const sky = makeDome(skyBake(ctx.renderer), atmos);
   scene.environment = envMap(ctx.renderer);
@@ -36,8 +37,10 @@ export function createSky(scene, { far = 140 } = {}) {
   const sun = new SunLight(LOOK.sunColor, LOOK.sunPower); sun.position.copy(LOOK.sunDir); sun.castShadow = true;
   const sm = QUALITY.low ? 1024 : 2048; sun.shadow.mapSize.set(sm, sm); sun.shadow.camera.far = far; sun.shadow.normalBias = 0.04; scene.add(sun);
   scene.fog = new THREE.FogExp2(LOOK.fog, LOOK.fogDensity);
+  const env = bindEnv(scene, makeEnv(envOpts), sun);
+  outdoorScenes.get(scene).sync = (e) => { atmos.uHazeCol.value.copy(e.fog); atmos.uMist.value = THREE.MathUtils.clamp((e.fogDensity - LOOK.fogDensity) / 0.011, 0, 1); };
   return {
-    sky, sun, dir: LOOK.sunDir.clone(), fog: LOOK.fogDensity,
+    sky, sun, env, dir: env.sunDir, fog: env.fogDensity,
     update(dt, t, cam) {
       if (cam) sky.position.copy(cam.position);
       const f = scene.fog;

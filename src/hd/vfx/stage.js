@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { anim, wait, ease, clamp, lerp, rand } from '../../core.js';
 import { U, POST, QUALITY } from '../shared.js';
-import { arenaWaterDist, arenaHeight, WATER_Y } from '../layout.js';
 import { getMat, freeMat } from './mats.js';
 import { GEO } from './geo.js';
 import { Particles, SH } from './particles.js';
@@ -127,7 +126,7 @@ export class Stage {
     try {
       w.ripple(p.x, p.z, s);
       // carry the disturbance out to the lake shore behind the arena
-      if (this.B.arena.hd) { let z = p.z; for (let i = 0; i < 30 && arenaWaterDist(p.x - 4, z) > -3; i++) z -= 1.5; w.ripple(p.x - 4, z, s); }
+      const wd = this.B.arena.waterDist; if (wd) { let z = p.z; for (let i = 0; i < 30 && wd(p.x - 4, z) > -3; i++) z -= 1.5; w.ripple(p.x - 4, z, s); }
     } catch (e) { /* optional hook */ }
   }
   screen(p) { const v = p.clone().project(this.cam); return [clamp(v.x * 0.5 + 0.5, 0.1, 0.9), clamp(v.y * 0.5 + 0.5, 0.1, 0.9)]; }
@@ -148,7 +147,7 @@ export class Stage {
     if (B.director?.hd) {
       const asp = B.camera.aspect || 1.78;
       if (asp < 1.6) B.tFov = Math.min(80, (2 * Math.atan(Math.tan((fov * Math.PI) / 360) * (1.6 / asp) ** 0.75) * 180) / Math.PI);
-      if (Math.hypot(pos.x, pos.z) > 15) B.tPos.y = Math.max(B.tPos.y, Math.max(WATER_Y, arenaHeight(pos.x, pos.z)) + 0.8);
+      if (B.arena.floorAt && Math.hypot(pos.x, pos.z) > 15) B.tPos.y = Math.max(B.tPos.y, B.arena.floorAt(pos.x, pos.z) + 0.8);
       if (cut) B.shift = 0;
     }
     if (cut) { B.shift = 0; B.camPos.copy(B.tPos); B.camLook.copy(B.tLook); B.fov = B.tFov; const c = B.camera; if (c) { c.position.copy(B.camPos); c.lookAt(B.camLook); c.updateMatrixWorld(); } }
