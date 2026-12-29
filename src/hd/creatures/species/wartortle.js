@@ -47,14 +47,6 @@ const CURLS = [
 ];
 const crR = (C, u) => 0.012 + (C.R - 0.012) * pow(max(1e-4, 1 - u / C.T), 0.7);
 const turnOf = (C, ds, dh) => { const b = (C.end - atan2(dh, ds)) / (2 * PI); return b - Math.floor(b); };
-function groove(C, s, h) {
-  const ds = s - C.c[0], dh = h - C.c[1], r = hypot(ds, dh), base = turnOf(C, ds, dh); let best = 1;
-  for (let k = 0; k <= 1; k++) {
-    const u = base + k; if (u > C.T) continue;
-    best = min(best, abs(r - crR(C, u)) * 0.9 + ss(C.T - 0.15, C.T, u) * 0.02);
-  }
-  return best;
-}
 // Outline of a curl: the tip of the roll hugs the crease, and further round the outline swells to full size.
 const curlR = (C, u) => mix(crR(C, u), C.R * C.out, sqrt(ss(-0.02, C.grow, u)));
 function curl2(C, s, h) {
@@ -412,14 +404,14 @@ const hit = track([
   [0.7, { hz: -0.02, hy: -0.04, sq: 0.05, pitch: 0.1, roll: 0, hp: 0.1, hroll: 0, az: 0.5, el: -0.5, fzL: 0, fyL: 0, fpL: 0, hurt: 0, det: 0.6, open: 0.1, smile: -0.2, ear: 0 }],
   [1, null],
 ]);
-const DOWN = { y: -0.3, z: 0.12, flip: -1.68, spin: 0.3, sq: 0, hx: 0, hy: 0, hz: 0, pitch: 0, roll: 0, yaw: 0, free: 1, hp: -0.15, hyaw: 0.25, hroll: 0.15, az: -0.4, el: 0.15, bd: 0.3, tw: 0.5, fx: 0.06, fy: 0.02, fz: 0.0, fp: 0.3, tyaw: 0, tpitch: 0, tcurl: 0, twag: 0, tlay: 1, dizzy: 1, hurt: 0, det: 0, open: 0.35, round: 0.5, smile: 0, wide: 0.7, ear: -0.2 };
+const DOWN = { y: -0.3, z: 0.12, flip: -1.68, spin: 0.3, sq: 0, hx: 0, hy: 0, hz: 0, pitch: 0, roll: 0, yaw: 0, free: 1, hp: -0.15, hfwd: -0.035, hup: 0, hyaw: 0.25, hroll: 0.15, az: -0.4, el: 0.15, bd: 0.3, tw: 0.5, fx: 0.06, fy: 0.02, fz: 0.0, fp: 0.3, tyaw: 0, tpitch: 0, tcurl: 0, twag: 0, tlay: 1, dizzy: 1, hurt: 0, det: 0, open: 0.35, round: 0.5, smile: 0, wide: 0.7, ear: 0.5, earL: 0.9 };
 const faint = track([
   [0, null],
   [0.1, { pitch: -0.2, hp: -0.25, sq: 0.08, hurt: 1, det: 0, open: 0.4, smile: -0.6, el: 0, az: 0.6 }, out],
-  [0.45, { pitch: -0.05, hp: 0.1, sq: 0, hurt: 0, dizzy: 1, el: -0.9, az: 0.3, bd: 0.1, open: 0.3, round: 0.4, ear: -0.6, tlay: 0.25 }],
+  [0.45, { pitch: -0.05, hp: 0.1, sq: 0, hurt: 0, dizzy: 1, el: -0.9, az: 0.3, bd: 0.1, open: 0.3, round: 0.4, ear: -0.6 }],
   [0.74, { ...DOWN, sq: -0.05, el: 0.4, az: 0.7, fz: 0.1 }, ein],
   [0.8, { sq: 0.08, az: 0.1, el: 0.2, fz: 0.06 }, out],
-  [0.9, { sq: -0.02, y: -0.1, flip: -1.6, fzL: 0.1, fzR: 0.09 }],
+  [0.9, { sq: -0.02, y: -0.13, flip: -1.64, fzL: 0.1, fzR: 0.09 }],
   [1, DOWN],
 ]);
 const guard = track([
@@ -452,7 +444,7 @@ const clips = {
   } },
   charge: { dur: 1.0, fn: (P, u, t) => { charge(P, u); const k = env(u, 0.15, 0.3, 0.8, 1); P.hx += sin(t * 70) * 0.005 * k; P.roll += sin(t * 53) * 0.02 * k; P.glow *= 0.8 + 0.2 * sin(t * 20); P.elL += sin(t * 60) * 0.05 * k; P.elR += sin(t * 64) * 0.05 * k; } },
   hit: { dur: 0.6, fn: (P, u, t, o) => { hit(P, u); P.roll += sin(t * 45) * 0.07 * (1 - u) * (0.5 + o.power); } },
-  faint: { dur: 1.4, hold: true, fn: (P, u, t) => { faint(P, u); const k = env(u, 0.08, 0.18, 0.45, 0.58); P.roll += sin(u * 28) * 0.13 * k; P.hroll += cos(u * 28) * 0.2 * k; P.hx += sin(u * 28) * 0.03 * k; if (u >= 1) { P.fzL += max(0, sin(t * 2.2)) * 0.02; P.puff = sin(t * 2) * 0.3; } } },
+  faint: { dur: 1.4, hold: true, fn: (P, u, t) => { faint(P, u); const k = env(u, 0.08, 0.18, 0.45, 0.58); P.roll += sin(u * 28) * 0.13 * k; P.hroll += cos(u * 28) * 0.2 * k; P.hx += sin(u * 28) * 0.03 * k; P.tlay = sat((u - 0.36) / 0.56); if (u >= 1) { P.fzL += max(0, sin(t * 2.2)) * 0.02; P.puff = sin(t * 2) * 0.3; } } },
   happy: { dur: 1.8, fn: (P, u, t) => {
     happy(P, u); const k = env(u, 0.08, 0.14, 0.86, 0.94);
     const ph = sat((u - 0.1) / 0.8) * 2, n = min(1, Math.floor(ph)), f = ph - n, air = arc(f, 0.2, 0.9);
@@ -517,6 +509,6 @@ export default turtle({
     normal: { skin: 0x93a6f2, deep: 0x6a7cdc, shell: 0xa35e36, shell2: 0xbf7a46, groove: 0x55291a, rim: 0xf6efdc, belly: 0xf3dc94, bellyLine: 0xa98448, iris: 0x9a4a1c, iris2: 0xe08a3a, claw: 0xfbf8f0, acc: 0xf2f8ff, acc2: 0xb4d8f4, acc3: 0x6f94c8, line: 0x2c3270, lineShell: 0x4a2418, line3: 0x4a5c96 },
     shiny: { skin: 0xb09ae8, deep: 0x8670c8, shell: 0x8a7a4a, shell2: 0xa89860, groove: 0x443a20, belly: 0xf6c896, bellyLine: 0xb07a50, acc: 0xeefaf0, acc2: 0xa8e0c0, acc3: 0x5c9c80, line: 0x3c2c6a, lineShell: 0x3a3018, line3: 0x3c7060 },
   },
-  rig: { pivot: SC, armDir: AD, armBend: AB, maxEl: 0.7, wrist: 0.3, tailLen: 0.4, tailW: [0.3, 0.3, 0.2, 0.1, 0.05, 0.05], curlW: [0, 0, 0.05, 0.1, 0.15, 0.2], tailLay: [-0.766, 1.352, 0.171] },
+  rig: { pivot: SC, armDir: AD, armBend: AB, maxEl: 0.7, wrist: 0.3, tailLen: 0.4, tailW: [0.3, 0.3, 0.2, 0.1, 0.05, 0.05], curlW: [0, 0, 0.05, 0.1, 0.15, 0.2], tailLay: [-0.080, 2.658, -1.631] },
   anim: { rest: { az: 0.5, el: -0.62, bd: 0.4, tw: 0.9, tyaw: -0.35, smile: 0.5 }, cadence: [8, 13], loco, clips, fidgets },
 });

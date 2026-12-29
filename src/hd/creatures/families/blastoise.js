@@ -475,7 +475,7 @@ class Spring {
 }
 
 const V = (a) => (a ? new THREE.Vector3(...a) : new THREE.Vector3());
-const _e = new THREE.Euler(0, 0, 0, 'YXZ'), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion(), _m4 = new THREE.Matrix4();
+const _e = new THREE.Euler(0, 0, 0, 'YXZ'), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion(), _q4 = new THREE.Quaternion(), _q5 = new THREE.Quaternion(), _m4 = new THREE.Matrix4();
 const _a = V(), _b = V(), _c = V(), _d = V(), _t = V(), _k = V(), _x = V(), _y = V(), _z = V(), _h = V();
 const XA = V([1, 0, 0]), YA = V([0, 1, 0]);
 // Like basis, but keyed on the hinge axis so a deeply bent limb cannot flip.
@@ -525,15 +525,22 @@ class Solver {
     });
     this.sec = { ty: this.tail.map(() => 0), tp: this.tail.map(() => 0), arm: 0, head: 0, headY: 0, ear: 0, earY: 0, gun: 0 };
     this.mats = bones.map(() => new THREE.Matrix4());
+    // tailLay: the tail's orientation in the ground frame once the body has come to rest
     this.tlay = R.tailLay ? new THREE.Quaternion().setFromEuler(new THREE.Euler(...R.tailLay, 'YXZ')) : null;
+    if (this.tlay && this.tail.length > 1) {
+      this.tailAx = this.tail[this.tail.length - 1].userData.bind.clone().sub(this.tail[0].userData.bind).normalize();
+      this.tailFrame = new THREE.Quaternion().setFromRotationMatrix(_m4.makeBasis(XA, this.tailAx, V().crossVectors(XA, this.tailAx))).invert();
+      this.tailHull = [];
+      for (const h of this.hull) if (h.name.startsWith('tail')) for (const p of h.pts) this.tailHull.push(V(p).sub(this.tail[0].userData.bind));
+    }
   }
 
-  lowest(only) {
+  lowest(only, skip) {
     const bs = this.bones, M = this.mats;
     for (let i = 0; i < bs.length; i++) { const b = bs[i]; b.updateMatrix(); if (i === 0) M[0].copy(b.matrix); else M[i].multiplyMatrices(M[b.userData.pi], b.matrix); }
     let lo = 1e9;
     for (const h of this.hull) {
-      if (only && !h.name.startsWith(only)) continue;
+      if ((only && !h.name.startsWith(only)) || (skip && h.name.startsWith(skip))) continue;
       const e0 = M[h.b].elements; if (abs(e0[0]) + abs(e0[1]) + abs(e0[2]) < 0.5) continue;
       for (const [x, y, z, w] of h.pts) {
         let s = 0;
@@ -542,6 +549,39 @@ class Solver {
       }
     }
     return lo;
+  }
+
+  /**
+   * Swings a tall tail out to lie flat beside a toppling body. In world space the tail first turns out to
+   * the side, then rolls flat and settles, tipping up off the floor on the way so it never props the body up.
+   */
+  layTail(P, sy) {
+    const t0 = this.tail[0], k = min(1, P.tlay), body = _q4.copy(this.b.root.quaternion).multiply(this.b.hips.quaternion);
+    const floor = min(0, P.y + this.lowest(null, 'tail') * sy) - P.y;
+    const base = _t.setFromMatrixPosition(this.mats[this.bones.indexOf(t0)]).y * sy - floor;
+    const w = _q5.copy(this.tlay);
+    if (k < 1) {
+      w.setFromAxisAngle(YA, P.spin).multiply(this.b.hips.quaternion).multiply(t0.quaternion);
+      // heading and elevation of the tail axis, and the roll of its side normal
+      const a0 = _a.copy(this.tailAx).applyQuaternion(w), a1 = _b.copy(this.tailAx).applyQuaternion(this.tlay);
+      const h0 = atan2(a0.x, a0.z), h1 = atan2(a1.x, a1.z), e0 = Math.asin(clamp(a0.y, -1, 1)), e1 = Math.asin(clamp(a1.y, -1, 1));
+      const hd = h0 + atan2(sin(h1 - h0), cos(h1 - h0)) * ss(0, 0.6, k), el = mix(e0, e1, ss(0.4, 1, k)) + sin(k * PI) * 0.2;
+      const n0 = _c.set(1, 0, 0).applyQuaternion(w).applyAxisAngle(YA, hd - h0), n1 = _d.set(1, 0, 0).applyQuaternion(this.tlay).applyAxisAngle(YA, hd - h1);
+      _a.set(sin(hd) * cos(el), sin(el), cos(hd) * cos(el));
+      n0.addScaledVector(_a, -n0.dot(_a)).normalize(); n1.addScaledVector(_a, -n1.dot(_a)).normalize();
+      _x.copy(n0).lerp(n1, ss(0.3, 0.95, k)); _x.addScaledVector(_a, -_x.dot(_a)).normalize(); _z.crossVectors(_x, _a);
+      w.setFromRotationMatrix(_m4.makeBasis(_x, _a, _z)).multiply(this.tailFrame);
+    }
+    const low = () => { const e = _m4.makeRotationFromQuaternion(w).elements; let m = 1e9; for (const p of this.tailHull) m = min(m, e[1] * p.x + e[5] * p.y + e[9] * p.z); return m * sy; };
+    _a.copy(this.tailAx).applyQuaternion(w); _b.set(-_a.z, 0, _a.x);
+    if (_b.lengthSq() > 1e-4) {
+      _b.normalize();
+      for (let i = 0; i < 12; i++) {
+        const d = -(base + low()); if (d <= 0.002) break;
+        w.premultiply(_q.setFromAxisAngle(_b, clamp(d / (this.R.tailLen || 0.3), 0.01, 0.25)));
+      }
+    }
+    t0.quaternion.copy(body).invert().multiply(w);
   }
 
   apply(P, t) {
@@ -625,8 +665,8 @@ class Solver {
       // ears
       const ne = L.ears.length, ev = P.ear + P['ear' + s];
       for (let i = 0; i < ne; i++) {
-        const w = i === 0 ? 0.6 : 0.4 / max(1, ne - 1) * 1.5, fl = sin(t * 2.3 + i + sg) * 0.025;
-        L.ears[i].quaternion.setFromEuler(_e.set((ev * 0.5 + S.ear) * w + fl, S.earY * w, (sg * ev * 0.2 + fl) * w, 'YXZ'));
+        const w = i === 0 ? 0.6 : 0.4 / max(1, ne - 1) * 1.5, fl = sin(t * 2.3 + i + sg) * 0.025, calm = 1 - 0.8 * sat(P.free);
+        L.ears[i].quaternion.setFromEuler(_e.set((ev * 0.5 + S.ear * calm) * w + fl, S.earY * calm * w, (sg * ev * 0.2 + fl) * w, 'YXZ'));
       }
       // cannons
       if (L.gun) {
@@ -650,17 +690,19 @@ class Solver {
     }
     if (n) {
       const t0 = this.tail[0];
-      if (P.tlay > 0 && this.tlay) t0.quaternion.premultiply(_q.identity().slerp(this.tlay, min(1, P.tlay)));
       t0.position.copy(t0.userData.rest); t0.position.z += hide * 0.06; t0.position.y += hide * 0.05;
       t0.scale.setScalar(max(0.05, 1 - hide * 0.95));
     }
 
-    // raise the tail rather than let it dig into the floor
-    // (once the body lies on the floor, the floor is wherever the body rests)
-    const floor = n && P.free > 0.5 ? min(0, P.y + this.lowest('hips') * sy) : 0;
-    if (n && hk < 0.5 && P.tlay < 0.5) for (let i = 0; i < 4; i++) {
-      const d = floor - (P.y + this.lowest('tail') * sy) + 0.004; if (d <= 0.004) break;
-      this.tail[0].quaternion.multiply(_q.setFromAxisAngle(XA, min(0.6, d / (R.tailLen || 0.3))));
+    if (n && P.tlay > 0 && this.tailHull) this.layTail(P, sy);
+    else if (n && hk < 0.5) {
+      // raise the tail rather than let it dig into the floor
+      // (once the body lies on the floor, the floor is wherever the body rests)
+      const floor = P.free > 0.5 ? min(0, P.y + this.lowest('hips') * sy) : 0;
+      for (let i = 0; i < 4; i++) {
+        const d = floor - (P.y + this.lowest('tail') * sy) + 0.004; if (d <= 0.004) break;
+        this.tail[0].quaternion.multiply(_q.setFromAxisAngle(XA, min(0.6, d / (R.tailLen || 0.3))));
+      }
     }
 
     // keep everything above the floor
