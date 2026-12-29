@@ -4,6 +4,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Geo, clamp } from '../../src/hd/creatures/families/fossils.js';
+import { meshField } from './fossils-sdf.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const outDir = path.join(root, 'public/hd/creatures');
@@ -30,7 +31,7 @@ function encode(G, S) {
 fs.mkdirSync(outDir, { recursive: true });
 for (const id of ids) {
   const mod = (await import(pathToFileURL(path.join(root, 'src/hd/creatures/species', id + '.js')).href)).default;
-  const S = mod.skeleton(), G = new Geo(S); mod.def.mesh(G);
+  const S = mod.skeleton(), G = new Geo(S); G.mesher = meshField; mod.def.mesh(G);
   const file = zlib.gzipSync(encode(G, S), { level: 9 });
   fs.writeFileSync(path.join(outDir, id + '.bin'), file);
   console.log(`${id}: ${G.n} verts, ${G.idx.length / 3} tris, ${S.bones.length} bones, ${(file.length / 1024).toFixed(0)} KiB`);

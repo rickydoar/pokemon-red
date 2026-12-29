@@ -126,6 +126,8 @@ export class Geo {
     const te = this.idx.length;
     for (let t = t0; t < te; t += 3) this.idx.push(this.idx[t] + off, this.idx[t + 2] + off, this.idx[t + 1] + off);
   }
+  /** Mesh an implicit Field; needs the offline mesher. */
+  field(F, o) { return this.mesher(this, F, o); }
   both(fn) { const a = this.n, b = this.idx.length; fn(); this.mirror(a, b); }
 }
 
@@ -372,4 +374,82 @@ export function softenSeams(G, groups, radius = 0.04, amt = 0.8) {
     out[i * 3] = nx / m; out[i * 3 + 1] = ny / m; out[i * 3 + 2] = nz / m;
   }
   G.nor = out;
+}
+// ---------------------------------------------------------------- implicit bodies
+const smin = (a, b, k) => { if (k <= 1e-5) return Math.min(a, b); const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25; };
+
+/**
+ * A soft body described by blended implicit shapes, meshed offline by tools/bake/fossils-sdf.mjs.
+ * Core shapes blend with each other. Limbs blend into the core but stay mostly separate from one another.
+ * Each shape's `at(hit, p, n)` returns { w, d, ao, ln } for skinning and paint.
+ */
+export class Field {
+  constructor(o = {}) { this.core = []; this.limbs = []; this.between = o.between ?? 0.012; this.soft = o.soft ?? 0.02; }
+  add(s, o) { s.k = o.k ?? 0.05; s.kAt = o.kAt; s.at = o.at || (() => ({ w: o.w || 'head' })); (o.limb ? this.limbs : this.core).push(s); return this; }
+  ball(c, r, o = {}) {
+    const m = Math.min(...r);
+    return this.add({ hit: { t: 0, sv: 0 }, d(x, y, z) {
+      const a = (x - c[0]) / r[0], b = (y - c[1]) / r[1], e = (z - c[2]) / r[2];
+      const k0 = Math.hypot(a, b, e), k1 = Math.hypot(a / r[0], b / r[1], e / r[2]);
+      return k1 < 1e-6 ? -m : (k0 * (k0 - 1)) / k1;
+    } }, o);
+  }
+  /** Swept tube with an elliptical section: w(t) across, h(t) along `up`. */
+  tube(pts, o) {
+    const c = new THREE.CatmullRomCurve3(pts.map(V), false, 'centripetal'), n = o.n || 32, S = [];
+    let up = V(o.up || [0, 1, 0]).normalize(), R = 0;
+    const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+    for (let j = 0; j <= n; j++) {
+      const t = j / n, C = c.getPointAt(t), T = c.getTangentAt(Math.min(0.9999, t));
+      const X = new THREE.Vector3().crossVectors(up, T).normalize(), N = new THREE.Vector3().crossVectors(T, X); up = N.clone();
+      const w = o.w(t), h = (o.h || o.w)(t); R = Math.max(R, w, h);
+      S.push({ t, C: C.toArray(), X: X.toArray(), N: N.toArray(), w, h });
+      C.toArray().forEach((v, i) => { lo[i] = Math.min(lo[i], v); hi[i] = Math.max(hi[i], v); });
+    }
+    const seg = [];
+    for (let j = 0; j < n; j++) { const A = S[j], B = S[j + 1], e = [0, 1, 2].map((i) => B.C[i] - A.C[i]); seg.push({ A, B, e, l2: e[0] ** 2 + e[1] ** 2 + e[2] ** 2 }); }
+    const hit = { t: 0, sv: 0, cu: 0 };
+    return this.add({ hit, d(x, y, z) {
+      const bx = Math.max(lo[0] - x, 0, x - hi[0]), by = Math.max(lo[1] - y, 0, y - hi[1]), bz = Math.max(lo[2] - z, 0, z - hi[2]);
+      const far = Math.hypot(bx, by, bz) - R; if (far > 0.12) return far;
+      let best = 1e9;
+      for (const { A, B, e, l2 } of seg) {
+        const px = x - A.C[0], py = y - A.C[1], pz = z - A.C[2];
+        const u = clamp((px * e[0] + py * e[1] + pz * e[2]) / l2, 0, 1);
+        const qx = px - e[0] * u, qy = py - e[1] * u, qz = pz - e[2] * u;
+        const w = A.w + (B.w - A.w) * u, h = A.h + (B.h - A.h) * u, rmax = Math.max(w, h);
+        const l = Math.sqrt(qx * qx + qy * qy + qz * qz); if (l - rmax > best) continue;
+        // interpolate the frame so the field stays continuous across joints
+        const X0 = A.X[0] + (B.X[0] - A.X[0]) * u, X1 = A.X[1] + (B.X[1] - A.X[1]) * u, X2 = A.X[2] + (B.X[2] - A.X[2]) * u;
+        const N0 = A.N[0] + (B.N[0] - A.N[0]) * u, N1 = A.N[1] + (B.N[1] - A.N[1]) * u, N2 = A.N[2] + (B.N[2] - A.N[2]) * u;
+        const a = qx * X0 + qy * X1 + qz * X2, b = qx * N0 + qy * N1 + qz * N2;
+        const al2 = Math.max(0, l * l - a * a - b * b), ra = Math.min(w, h);
+        const k0 = Math.sqrt((a / w) ** 2 + (b / h) ** 2 + al2 / (ra * ra)), k1 = Math.sqrt((a / (w * w)) ** 2 + (b / (h * h)) ** 2 + al2 / ra ** 4);
+        const d = k1 < 1e-6 ? -ra : (k0 * (k0 - 1)) / k1;
+        if (d < best) { best = d; hit.t = A.t + (B.t - A.t) * u; hit.sv = clamp(b / h, -1, 1); hit.cu = clamp(a / w, -1, 1); }
+      }
+      return best;
+    } }, o);
+  }
+  dist(x, y, z) {
+    let c = 1e9; for (const s of this.core) c = smin(c, s.d(x, y, z), s.k);
+    let l = 1e9, out = c;
+    for (const s of this.limbs) {
+      const d = s.d(x, y, z); l = smin(l, d, this.between);
+      out = Math.min(out, smin(c, d, s.kAt ? s.kAt(s.hit.t) : s.k));
+    }
+    return Math.min(out, l);
+  }
+  attr(p, n) {
+    const all = [...this.core, ...this.limbs].map((s) => ({ s, d: s.d(...p), hit: { ...s.hit } }));
+    const dm = Math.min(...all.map((e) => e.d));
+    const W = new Map(), D = new Array(8).fill(0); let tot = 0, ao = 0, ln = 0;
+    for (const e of all) {
+      const k = Math.exp(-(e.d - dm) / this.soft); if (k < 0.02) continue;
+      const r = e.s.at(e.hit, p, n); tot += k;
+      for (const [b, w] of typeof r.w === 'string' ? [[r.w, 1]] : r.w) W.set(b, (W.get(b) || 0) + w * k);
+      (r.d || []).forEach((v, i) => (D[i] += v * k)); ao += (r.ao ?? 1) * k; ln += (r.ln ?? 1) * k;
+    }
+    return { w: [...W], d: D.map((v) => v / tot), ao: ao / tot, ln: ln / tot };
+  }
 }

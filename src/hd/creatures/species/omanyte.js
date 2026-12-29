@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { fossil, channels, Spring, Limb, turn, probes, ground, modelMatrix, chainW, softenSeams, gauss, clamp, lerp, smooth, TAU, f5, v3 } from '../families/fossils.js';
+import { fossil, channels, Spring, Limb, turn, probes, ground, modelMatrix, chainW, Field, gauss, clamp, lerp, smooth, TAU, f5, v3 } from '../families/fossils.js';
 
 // Omanyte: a coiled ammonite shell over a soft blue body with ten tentacles.
 
@@ -14,11 +14,11 @@ const seam = (s) => SA * Math.exp(-SG * s - SH * s * s);
 const rout = (t) => R0 * (1 - 0.22 * t);
 const SEG = 12, SEG0 = 0.165, NSEG = 8, SEG1 = SEG0 + NSEG / SEG;
 const TEND = 1.1;
-const XS = (s) => 0.150 - 0.010 * (s < 1.5 ? s : 1.5 + 0.5 * (1 - Math.exp(-(s - 1.5) * 2)));
-const HW = 0.232;
+const XS = (s) => 0.158 - 0.010 * (s < 1.5 ? s : 1.5 + 0.5 * (1 - Math.exp(-(s - 1.5) * 2)));
+const HW = 0.248;
 
 // ---------------------------------------------------------------- body layout
-const EYE = [0.104, 0.310, 0.322], EYER = [0.076, 0.088, 0.066];
+const EYE = [0.110, 0.312, 0.326], EYER = [0.081, 0.084, 0.066];
 const EYEN = new THREE.Vector3(0.26, 0.10, 1).normalize();
 const EYEX = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), EYEN).normalize();
 const EYEY = new THREE.Vector3().crossVectors(EYEN, EYEX);
@@ -40,7 +40,7 @@ function outerProf(t, f) {
   const fs = 0.24, rs = 0.22;
   let r, x;
   if (f < fs) { const k = f / fs; r = ri + th * rs * k; x = xi + (hw - xi) * Math.sin(k * Math.PI / 2) ** 0.75; }
-  else { const b = ((f - fs) / (1 - fs)) * Math.PI / 2; r = ri + th * (rs + (1 - rs) * Math.sin(b)); x = hw * Math.max(0, Math.cos(b)) ** 0.9; }
+  else { const b = ((f - fs) / (1 - fs)) * Math.PI / 2; r = ri + th * (rs + (1 - rs) * Math.sin(b) ** 0.85); x = hw * Math.max(0, Math.cos(b)) ** 0.72; }
   // the last stretch of the whorl flows into the inner coil, keeping a narrow rim that tucks under the aperture
   const k = tailK(t);
   if (k > 0) {
@@ -60,12 +60,12 @@ const P3 = (x, r, a) => [x, C[1] + Math.sin(a) * r, C[2] + Math.cos(a) * r];
 
 function buildShell(G) {
   // ---- core coil
-  const NB = [11, 8, 6];
+  const NB = [10, 7, 3];
   const cols = [[9, 0]];
   for (let k = NB.length - 1; k >= 0; k--) for (let i = 0; i < NB[k]; i++) cols.push([k, i / NB[k]]);
   cols.push([0, 1], [-1, 0.5], [-1, 1]);
   const nc = cols.length;
-  G.grid(2 * (nc - 1), 60, (u, v, i) => {
+  G.grid(2 * (nc - 1), 52, (u, v, i) => {
     const t = v, side = i < nc ? 1 : -1, [k, f] = cols[i < nc ? i : 2 * (nc - 1) - i];
     let r, x, ao = 1;
     if (k === 9) { r = 0; x = XS(3); }
@@ -75,10 +75,11 @@ function buildShell(G) {
   }, { w: 'shell', part: 0, flip: true });
 
   // ---- outer whorl with lip and cavity
-  const NF = 14;
+  // section samples, spaced evenly around the whorl so the lip stays smooth
+  const FS = [0, 0.05, 0.11, 0.17, 0.24, 0.31, 0.38, 0.45, 0.52, 0.59, 0.66, 0.72, 0.78, 0.83, 0.88, 0.92, 0.96, 1];
   const loop = [{ f: 0, side: 0, under: 1 }, { f: 0, side: 1, under: 0.5 }];
-  for (let i = 0; i <= NF; i++) loop.push({ f: i / NF, side: 1, under: 0 });
-  for (let i = NF - 1; i >= 0; i--) loop.push({ f: i / NF, side: -1, under: 0 });
+  for (const f of FS) loop.push({ f, side: 1, under: 0 });
+  for (let i = FS.length - 2; i >= 0; i--) loop.push({ f: FS[i], side: -1, under: 0 });
   loop.push({ f: 0, side: -1, under: 0.5 });
 
   const rows = [];
@@ -87,7 +88,7 @@ function buildShell(G) {
   const TF = 0.30; // beyond this the whorl is undisturbed
   const ts = [];
   for (let t = 0; t < SEG0 - 0.02; t += 0.016) ts.push(t);
-    for (let g = 0; g <= NSEG; g++) for (const o of [-0.16, -0.07, 0, 0.07, 0.16, 0.36, 0.64]) { if (g === NSEG && o > 0.2) continue; ts.push(SEG0 + (g + o) / SEG); }
+  for (let g = 0; g <= NSEG; g++) for (const o of [-0.16, -0.07, 0, 0.07, 0.16, 0.5]) { if (g === NSEG && o > 0.2) continue; ts.push(SEG0 + (g + o) / SEG); }
   for (let t = ts[ts.length - 1] + 0.015; t < TEND - 0.005; t += 0.015) ts.push(t);
   ts.push(TEND);
   for (const t of ts) rows.push({ kind: 0, t });
@@ -97,7 +98,7 @@ function buildShell(G) {
   const lipT = (L) => {
     const [, x] = outerProf(0.1, L.f), q = L.under ? 1.1 : 1 - L.f, ax = x / HW;
     const fr = 1 - smooth(0.45, 0.8, q);
-    return 0.098 * (1 - smooth(0.3, 1.05, q) ** 1.1) + fr * (0.018 * gauss(ax - 0.46, 0.33) - 0.020 * gauss(ax, 0.16));
+    return 0.090 * (1 - smooth(0.3, 1.05, q) ** 1.1) + fr * (0.016 * gauss(ax - 0.46, 0.30) - 0.026 * gauss(ax, 0.2));
   };
   for (const L of loop) L.t0 = lipT(L);
 
@@ -112,7 +113,7 @@ function buildShell(G) {
     const fl = 1 - smooth(0, 0.2, tn);
     if (L.under) { r = ri - 0.02 - 0.03 * L.under - 0.07 * fl * L.under; x = x * (1 - L.under) * (0.95 + 0.1 * fl); }
     const mid = ri + th * 0.3 - 0.03 * fl;
-    x *= 1 + 0.10 * fl; if (!L.under) { r += 0.02 * fl * smooth(0.2, 1, L.f); x -= 0.01 * smooth(1.0, 1.05, t); }
+    x *= 1 + 0.12 * fl; if (!L.under) { r += 0.02 * fl * smooth(0.2, 1, L.f); x -= 0.01 * smooth(1.0, 1.05, t); }
     let nr = (r - mid) / Math.max(th * 0.7, 0.02), nx = x / HW; const nl = Math.hypot(nr, nx) || 1; nr /= nl; nx /= nl;
     let inside = 0, ao = 1;
     const g = (t - SEG0) * SEG;
@@ -146,62 +147,53 @@ function buildShell(G) {
 }
 
 // ---------------------------------------------------------------- tentacles
-function fan(a, len, curl, w) {
-  const d = [Math.sin(a), Math.cos(a)], n = [Math.cos(a), -Math.sin(a)];
-  const o = [d[0] * 0.09, 0.14 + d[1] * 0.10];
-  const P = (k, y, c) => [o[0] + d[0] * len * k + n[0] * c, y, o[1] + d[1] * len * k + n[1] * c];
-  return { w, h: 0.040, pts: [P(-0.25, 0.24, 0), P(0.30, 0.185, 0), P(0.60, 0.105, curl * 0.2), P(0.84, 0.048, curl * 0.6), P(1.04, 0.030, curl)] };
+// Each skirt tentacle drops from under the face, then sweeps outward along the ground.
+function fan(a, len, sweep, w, lift = 0) {
+  const o = [Math.sin(a) * 0.10, 0.14 + Math.cos(a) * 0.10];
+  const P = (k, y, s) => { const b = a + sweep * s; return [o[0] + Math.sin(b) * len * k, y, o[1] + Math.cos(b) * len * k]; };
+  return { w, h: 0.044, pts: [P(-0.35, 0.27, 0), P(0.22, 0.215, 0), P(0.52, 0.140, 0.12), P(0.74, 0.070, 0.4), P(0.94, 0.042, 0.72), P(1.12, 0.036 + lift, 1.05)] };
 }
 const TENTS = [
-  { horn: true, w: 0.108, h: 0.078, pts: [[0.0, 0.222, 0.240], [0.12, 0.218, 0.250], [0.215, 0.230, 0.262], [0.287, 0.280, 0.264], [0.320, 0.354, 0.258], [0.308, 0.422, 0.250]] },
-  fan(0.26, 0.27, 0.05, 0.095),
-  fan(0.80, 0.27, 0.06, 0.095),
-  fan(1.36, 0.28, 0.06, 0.092),
-  fan(2.0, 0.28, 0.05, 0.086),
+  { horn: true, w: 0.098, h: 0.072, pts: [[0.0, 0.222, 0.242], [0.12, 0.218, 0.252], [0.222, 0.230, 0.264], [0.298, 0.278, 0.266], [0.336, 0.355, 0.260], [0.320, 0.432, 0.252]] },
+  fan(0.22, 0.27, 0.30, 0.086, 0.0),
+  fan(0.74, 0.27, 0.30, 0.086, 0.008),
+  fan(1.28, 0.27, 0.28, 0.084, 0.014),
+  fan(1.88, 0.27, 0.24, 0.080, 0.016),
 ];
 for (const T of TENTS) {
   T.c = new THREE.CatmullRomCurve3(T.pts.map((p) => new THREE.Vector3(...p)), false, 'centripetal');
-  T.j = T.horn ? [0.36, 0.52, 0.68, 0.84] : [0.2, 0.4, 0.6, 0.8];
+  T.j = T.horn ? [0.36, 0.52, 0.68, 0.84] : [0.26, 0.45, 0.63, 0.81];
   T.jp = T.j.map((t) => T.c.getPointAt(t).toArray());
   T.tip = T.c.getPointAt(1).toArray();
 }
-// which way the tube's side axis points on the horn
-const HUP = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 0, 1), TENTS[0].c.getTangentAt(0)).y > 0 ? 1 : -1;
 const tname = (i, j) => `t${i}_${j}L`;
 
 function buildBody(G) {
-  const soft = [];
-  soft.push(G.blob(BODY, BODYR, {
-    nu: 28, nv: 18, w: 'head', part: 0.5,
-    warp(l, d) {
-      if (l.y < 0) l.y *= 0.85;
-      if (d.z < 0) { l.z *= 1.15; l.y += -d.z * 0.10; l.x *= 1 + d.z * 0.35; }
-      if (d.y > 0) { l.y += d.y * 0.10 * smooth(0.8, -0.2, d.z); l.x *= 1 - 0.25 * d.y; }
-    },
-    at: (p, d) => ({ ao: 1 - 0.5 * smooth(0.2, 0.9, d.y) - 0.4 * smooth(0, -0.7, d.z), d: [0, 0.5, 0, 0, smooth(0.3, 0.8, d.y) * smooth(0.95, 0.5, d.z)] }),
-  }));
-  // shadowed hollow behind the eyes
-  G.blob([0, 0.35, 0.245], [0.195, 0.10, 0.10], { nu: 20, nv: 12, w: 'head', part: 0.5, d: [0, 0.5, 0, 0, 1] });
-  const from = G.n, t0 = G.idx.length, mine = [];
-  TENTS.forEach((T, i) => {
-    const bones = ['head', ...T.j.map((_, j) => tname(i, j))];
-    const cap = (t) => (t > 0.96 ? Math.sqrt(Math.max(0, 1 - ((t - 0.96) / 0.04) ** 2)) : 1);
-    const prof = (t) => (T.horn ? 1 - 0.86 * smooth(0.35, 1.02, t) ** 1.25 : 1 - 0.9 * clamp((t - 0.35) / 0.65, 0, 1) ** 1.5);
-    mine.push(G.tube(T.pts, {
-      nu: 12, nv: 18, part: 0.5, up: T.horn ? [0, 0, 1] : [0, 1, 0],
-      ease: (v) => 1 - (1 - v) ** 1.25,
-      shape: T.horn ? (cu, sv, t) => { const k = gauss(t, 0.2), up = smooth(-0.3, 0.6, cu * HUP); return [cu * (1 + 0.62 * k * up), sv * (1 + 0.3 * k)]; } : null,
-      w: (t) => T.w * prof(t) * cap(t), h: (t) => T.h * (T.horn ? 0.15 + 0.85 * prof(t) ** 1.2 : 0.3 + 0.7 * prof(t)) * cap(t),
-      at: (t, cu, sv) => ({ w: chainW(bones, T.j, t, T.horn ? 0.08 : 0.1), d: [T.horn ? smooth(0.3, 1, t) : t, sv * 0.5 + 0.5, T.horn ? 1 : 0, i / 4], ao: T.horn ? 1 - 0.3 * smooth(0, -1, sv) : 0.72 + 0.28 * smooth(0.15, 0.5, t) }),
-    }));
+  const F = new Field({ between: 0.01, soft: 0.024 });
+  const core = (p) => ({ w: 'head', d: [0, 0.5, 0, 0, smooth(0.30, 0.36, p[1]) * smooth(0.22, 0.12, p[2])], ao: 1 - 0.3 * smooth(0.05, -0.15, p[2]) });
+  F.ball(BODY, BODYR, { at: (h, p) => core(p) });
+  F.ball([0, 0.30, 0.04], [0.14, 0.12, 0.17], { at: (h, p) => core(p) });
+  F.ball([0, 0.29, 0.27], [0.11, 0.085, 0.075], { at: (h, p) => core(p) });
+  for (const [s, sg] of [['L', 1], ['R', -1]]) TENTS.forEach((T, i) => {
+    const bones = ['head', ...T.j.map((_, j) => tname(i, j).replace(/L$/, s))];
+    const pts = T.pts.map((p) => [p[0] * sg, p[1], p[2]]);
+    const prof = (t) => (T.horn ? 1 - 0.86 * clamp((t - 0.3) / 0.7, 0, 1) ** 1.5 : (0.8 + 0.2 * smooth(0.1, 0.38, t)) * (1 - 0.88 * clamp((t - 0.36) / 0.64, 0, 1) ** 1.35));
+    F.tube(pts, {
+      limb: !T.horn, k: 0.05, kAt: (t) => 0.055 * (1 - smooth(0.35, 0.65, t)) + 0.008,
+      up: T.horn ? [0, 0, 1] : [0, 1, 0],
+      w: (t) => T.w * prof(t), h: (t) => T.h * (T.horn ? 0.18 + 0.82 * prof(t) ** 1.2 : 0.32 + 0.68 * prof(t)),
+      at: ({ t, sv }) => ({
+        w: chainW(bones, T.j, t, T.horn ? 0.08 : 0.11), ln: T.horn ? 1 : smooth(0.3, 0.55, t),
+        d: [T.horn ? smooth(0.3, 1, t) : t, T.horn ? 0.5 : sv * 0.5 + 0.5, T.horn ? 1 : 0, i / 4],
+        ao: T.horn ? 1 : 0.92 + 0.08 * smooth(0.2, 0.5, t),
+      }),
+    });
   });
-  const off = G.n - from; G.mirror(from, t0);
-  // the two halves of the face are one surface
-  for (let i = mine[0].base; i < mine[0].base + 12; i++) for (const k of [i, i + off]) { G.pos[k * 3] = 0; const l = Math.hypot(G.nor[k * 3 + 1], G.nor[k * 3 + 2]) || 1; G.nor[k * 3] = 0; G.nor[k * 3 + 1] /= l; G.nor[k * 3 + 2] /= l; }
-  for (const g of mine) soft.push(g, { base: g.base + off, end: g.end + off });
-  softenSeams(G, soft, 0.05, 0.7);
+  G.field(F, { lo: [-0.46, -0.01, -0.25], hi: [0.46, 0.48, 0.56], res: 0.0055, tris: 8600, part: 0.5 });
+  // shadowed hollow behind the eyes
+  G.blob([0, 0.355, 0.232], [0.215, 0.105, 0.11], { nu: 20, nv: 12, w: 'head', part: 0.5, d: [0, 0.5, 0, 0, 1] });
   const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(EYEX, EYEY, EYEN));
-  G.both(() => G.blob(EYE, EYER, { nu: 28, nv: 18, q, w: 'eyeL', part: 1 }));
+  G.both(() => G.blob(EYE, EYER, { nu: 32, nv: 20, q, w: 'eyeL', part: 1 }));
 }
 
 // ---------------------------------------------------------------- shading
@@ -265,7 +257,7 @@ if (vAux.z < .25) {
   vec2 bq = vec2(q.x-.175, q.y-.215);
   float bl = (1.-smoothstep(.0,.06,length(bq*vec2(.8,1.5))))*smoothstep(.2,.28,p.z);
   col = mix(col, vec3(1.,.35,.45), bl*.55*uFace.y);
-  gGloss=.25; gGlossP=46.; gSheen=.45;
+  gGloss=.16; gGlossP=30.; gSheen=.45;
   float dk = smoothstep(.2,.8,vP1.x);
   col = mix(col, uPal[3], dk); gGloss*=1.-dk; gSheen*=1.-dk; gIn = dk*.85;
 } else {
@@ -278,14 +270,14 @@ if (vAux.z < .25) {
   vec3 ec = vec3(1.,.985,.96);
   float er = length(e);
   ec = mix(ec, vec3(.70,.74,.90), smoothstep(.5,1.05,er+ .25*smoothstep(.2,1.,e.y))*.55);
-  vec2 look = vec2(-.13,-.10) + vec2(uEye2.x*side*.22, uEye2.y*.2);
+  vec2 look = vec2(-.12,-.08) + vec2(uEye2.x*side*.2, uEye2.y*.18);
   vec2 pc = e - look;
-  vec2 pr = vec2(.64,.69)*(1.-.32*wide)*(1.-.14*angry);
+  vec2 pr = vec2(.68,.69)*(1.-.32*wide)*(1.-.14*angry);
   float pd = length(pc/pr)-1.;
   vec2 gp = vec2(pc.x*side, pc.y)/pr;
-  vec3 pcol = mix(vec3(.010,.010,.018), uPal[7], smoothstep(-.2,-1.,gp.y)*.55);
-  pcol = mix(pcol, vec3(.085,.09,.12), eAA(length((gp-vec2(-.18,.42))*vec2(1.,1.5))-.72)*.8);
-  float glint = max(eAA(length((gp-vec2(.30,.40))*vec2(1.,1.1))-.24), eAA(length(gp-vec2(-.36,-.45))-.11));
+  vec3 pcol = mix(vec3(.012,.012,.018), uPal[7], smoothstep(-.3,-1.,gp.y)*.35);
+  pcol = mix(pcol, vec3(.10,.105,.13), eAA(length((gp-vec2(-.22,.50))*vec2(1.,1.35))-.78)*.85);
+  float glint = eAA(length((gp-vec2(.34,.42))*vec2(1.,1.15))-.19);
   if (dizzy > .01) {
     vec2 z = e; float zr = length(z), za = atan(z.y, z.x);
     float sp = (zr*3.2 - za/6.2831853 + uFace.w*.8);
@@ -302,11 +294,11 @@ if (vAux.z < .25) {
   top = min(top, mix(1.6, .42+.5*ux, angry));
   float bot = mix(-1.25, closeY, blink) - bow*mix(.25,.15,blink) + angry*.22*(1.-blink);
   float ap = max(e.y-top, bot-e.y);
-  float open = eAA(ap)*(1.-shut)*(1.-smoothstep(.9,1.,blink));
-  open *= step(-.2, fz);
-  float lidEdge = eAA(abs(ap)-.07)*(1.-shut)*(1.-smoothstep(.9,1.,blink))*step(-.2,fz);
+  float vis = (1.-shut)*(1.-smoothstep(.75,.9,blink))*step(-.2, fz);
+  float open = eAA(ap)*vis;
+  float lidEdge = eAA(abs(ap)-.07)*vis*smoothstep(.0,.3,fz);
   float front = smoothstep(-.1,.3,fz);
-  float cl = eAA(max(abs(e.y-(closeY-.15*bow))-.085*(.4+.6*bow), abs(e.x)-.85))*smoothstep(.85,1.,blink)*(1.-shut);
+  float cl = eAA(max(abs(e.y-(closeY-.15*bow))-.085*(.4+.6*bow), abs(e.x)-.85))*smoothstep(.75,.9,blink)*(1.-shut);
   vec2 hp = e-vec2(0.,-.45);
   float hl = eAA(max(abs(length(hp)-.68)-.11, -hp.y+.12))*smoothstep(.35,.6,happy)*(1.-smoothstep(.35,.6,hurt));
   float hd = min(cSeg(e, vec2(.55,.5), vec2(-.5,0.)), cSeg(e, vec2(.55,-.5), vec2(-.5,0.)))-.11;
@@ -334,7 +326,7 @@ const exhale = { fwd: 0.08, lift: 0.02, pitch: -0.12, nod: 0.05, spread: 0.9, tr
 const hit = { fwd: -0.1, pitch: -0.3, roll: 0.12, nod: -0.15, spread: 0.8, curl: -0.3, horn: -0.5, hornF: 0.4, hurt: 1, sq: 0.6, hide: 0.15 };
 const cheer = { lift: 0.2, pitch: -0.12, spread: 0.9, curl: 0.3, horn: 0.9, wiggle: 1.5, happy: 1, blush: 1, sq: -0.6 };
 const land = { crouch: 0.03, spread: 0.1, splay: 0.5, horn: 0.2, wiggle: 1.2, happy: 1, blush: 1, sq: 0.8 };
-const ko = { down: 1, roll: 1.3, pitch: -0.3, yaw: 0.4, splay: 0.3, spread: 0.1, curl: 0.1, horn: -0.4, dizzy: 1, crouch: 0.25 };
+const ko = { down: 1, roll: 1.25, pitch: -0.25, yaw: 0.4, splay: 0.2, spread: 0.0, curl: 0.2, horn: -0.6, dizzy: 1, crouch: 0.25, hide: 0.3 };
 const roar = { lift: 0.03, pitch: -0.16, nod: -0.06, spread: 0.9, curl: 0.3, horn: 1, wiggle: 1.2, angry: 0.8, sq: -0.5, peek: 0.6 };
 
 const guard = { hide: 0.5, crouch: 0.16, pitch: 0.08, angry: 0.9, blink: 0.2, sheen: 1 };
@@ -355,7 +347,7 @@ const clips = {
   hit: K.clip(0.6, [[0, { ...hit, sq: 1 }], [0.2, hit, 'out'], [0.55, { fwd: -0.03, pitch: 0.1, hide: 0.2, angry: 0.6, blink: 0.4, curl: 0.5 }], [1, {}]], { scaled: true }),
   faint: K.clip(1.1, [
     [0, hit], [0.22, { ...hit, hurt: 0, dizzy: 1, roll: -0.2, pitch: -0.15 }, 'out'], [0.42, { dizzy: 1, roll: 0.25, horn: -0.5, spread: 0.2, lift: 0.02 }],
-    [0.72, ko, 'in'], [0.84, { ...ko, roll: 1.1, crouch: 0.0, lift: 0.0 }, 'out'], [1, ko],
+    [0.72, ko, 'in'], [0.84, { ...ko, roll: 1.08, crouch: 0.0, lift: 0.0 }, 'out'], [1, ko],
   ], { hold: true }),
   guard: K.clip(0.9, [
     [0, {}], [0.08, { wide: 1, spread: 0.4, lift: 0.02 }],
@@ -395,7 +387,7 @@ function rig(ctx) {
   for (const [s, sg] of [['L', 1], ['R', -1]]) TENTS.forEach((T, i) => {
     const bones = T.j.map((_, j) => B[tname(i, j).replace(/L$/, s)]);
     const tip = [T.tip[0] * sg, T.tip[1], T.tip[2]];
-    const L = new Limb(bones, tip, T.horn ? [0.08, 0.065, 0.045, 0.02] : [0.06, 0.055, 0.04, 0.018], [0.05, 0.05, 0.04, 0.02]);
+    const L = new Limb(bones, tip, T.horn ? [0.08, 0.065, 0.045, 0.02] : [0.06, 0.055, 0.045, 0.03], [0.05, 0.05, 0.045, 0.035]);
     const d = new THREE.Vector3(tip[0] - bones[0].userData.bind.x, 0, tip[2] - bones[0].userData.bind.z).normalize();
     L.lift = new THREE.Vector3().crossVectors(d, AY).normalize(); // + raises the tip
     L.T = T; L.i = i; L.sg = sg; L.ph = i * 1.3 + (sg < 0 ? 2.1 : 0);
@@ -467,7 +459,7 @@ function rig(ctx) {
           const wave = sg > 0 ? o.fyL : o.fyR;
           const idle = Math.sin(ph * 0.9 + L.ph) * 0.06 * alive;
           const flapW = Math.sin(ph * 2.2 + (sg > 0 ? 0 : 1.5)) * (0.05 + wig * 0.16 + wave * 0.3) * alive;
-          const up = o.flap * 0.12 + wave * 0.2 + idle - clamp(yS * 0.3, -0.08, 0.12) - down * 0.4;
+          const up = o.flap * 0.12 + wave * 0.2 + idle - clamp(yS * 0.3, -0.08, 0.12) - down * (sg > 0 ? 0.7 : 0.2);
           const fw = clamp(o.bend * 0.3 - trail * 0.4 - tS * 0.3, -0.4, 0.12);
           for (let j = 0; j < n; j++) {
             const b = L.b[j], k = j === 0 ? 1 : 0.55;
@@ -487,7 +479,7 @@ function rig(ctx) {
             if (j === 0) {
               lift = spread * 0.32 + splay * 0.15 - yS * 0.4 + w * amp * 0.6 + Math.max(0, crawl) * 0.35 - Math.max(0, -crawl) * 0.1 + trail * 0.08 - hide * 0.2;
               b.scale.setScalar(1 - 0.45 * hide);
-              yw = -L.toF * reach * 0.45 + sg * trail * 0.45 * (0.4 + i * 0.2) + sg * Math.cos(gph - i * 1.4 + (sg > 0 ? 0 : Math.PI)) * mv * 0.3 + w * amp * 0.5;
+              yw = -L.toF * reach * 0.35 + sg * trail * 0.35 * (0.4 + i * 0.2) + sg * Math.cos(gph - i * 1.4 + (sg > 0 ? 0 : Math.PI)) * mv * 0.25 + w * amp * 0.5;
             } else {
               lift = curl * 0.26 + spread * 0.1 + w * amp + trail * 0.1 - splay * 0.05 + hide * 0.25 + Math.max(0, -crawl) * 0.12;
               yw = Math.cos(ph * 0.8 - j + L.ph) * amp * 0.8 + sg * curl * 0.08;
@@ -495,7 +487,7 @@ function rig(ctx) {
             turn(b, AY, yw); turn(b, L.lift, lift);
           }
         }
-        L.solve(M, 0.004 + 0.03 * smooth(0, 0.3, down), down * (L.T.horn ? 0.5 : 0.7));
+        L.solve(M, 0.002 + 0.03 * smooth(0, 0.3, down), down * (L.T.horn ? 0.6 : 0.35));
       }
     },
     face() {
