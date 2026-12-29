@@ -11,7 +11,7 @@ import { buildFountain } from './cerulean/fountain.js';
 import { buildHarbor } from './cerulean/harbor.js';
 import { buildRoute } from './cerulean/route.js';
 import { buildCity } from './cerulean/city.js';
-import { buildNature } from './cerulean/nature.js';
+import { buildNature, driftingPetals } from './cerulean/nature.js';
 
 const inBox = (x, z) => x > 240 && x < 345 && z < -160 && z > -246;
 
@@ -21,6 +21,7 @@ export function build(ctx) {
   buildCave(X); buildFountain(X); buildHarbor(X); buildRoute(X); buildCity(X); buildNature(X);
   X.obj(X.rocks.build()); X.obj(X.fleet.build()); X.obj(X.cloth.build()); X.obj(X.leaves.build()); X.obj(X.paving.build());
   const water = X.obj(X.water.build()), small = ['cerulean-spray', 'cerulean-koi'].map((n) => water.getObjectByName(n)).filter(Boolean);
+  small.push(X.obj(driftingPetals(290, -208)));
 
   // Walkers follow bridge decks; the harbor bridges and their belvederes extend past the walkable edge.
   const { area } = ctx, base = area.ground, inside = area.inside, decks = X.decks, open = decks.filter((d) => d.open);

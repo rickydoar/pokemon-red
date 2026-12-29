@@ -22,7 +22,7 @@ export function crystals(K, x, y, z, s = 1, colr = 0x2f62d8) {
   for (let i = 0; i < 5; i++) { const a = i * 1.3 + K.R() * 0.5, h = K.rnd(0.45, 0.9) * s; crystal(K, x + Math.cos(a) * 0.22 * s, y - 0.05, z + Math.sin(a) * 0.22 * s, h, h * 0.18, Math.sin(a) * 0.6, -Math.cos(a) * 0.6, i % 2 ? 0x5a50d0 : colr); }
 }
 
-const HW = 2.7, SPRING = 2.5, FRONT = 2.0, BACK = -0.7;
+const HW = 2.7, SPRING = 2.5, FRONT = 0.9, BACK = -0.8;
 const arch = (u, k = 1) => { // 0..1 from left foot over the crown to the right foot
   const side = 0.2;
   if (u < side) return [-HW * k, lerp(-0.2, SPRING, u / side)];
@@ -99,19 +99,19 @@ export function buildCave(X) {
   // ---------- cliff ----------
   Rk.setFrame(cv.x, y0, cv.z, cv.ry);
   for (const sd of [-1, 1]) {
-    Rk.column(sd * 5.6, -0.4, -1, 8.5, 2.3, { col: rock, ry: 0.4 });
-    Rk.column(sd * 8.8, -0.8, -1, 11 + R() * 2, 2.8, { col: rock });
-    Rk.column(sd * 12.5, -0.5, -1, 13 + R() * 3, 3.2, { col: rock });
+    Rk.column(sd * 5.8, -1.6, -1, 8.5, 2.3, { col: rock, ry: 0.4 });
+    Rk.column(sd * 9, -1.8, -1, 11 + R() * 2, 2.8, { col: rock });
+    Rk.column(sd * 12.5, -1.2, -1, 13 + R() * 3, 3.2, { col: rock });
     Rk.column(sd * 16, 1.5, -1, 16 + R() * 4, 3.6, { col: rock });
     Rk.column(sd * 6.5, -4.5, 6, 15 + R() * 2, 3.2, { col: rock });
     Rk.column(sd * 11.5, -5, 8, 19 + R() * 3, 3.6, { col: rock });
-    Rk.add(sd * 7.3, 0.7, 2.2, 1.5, 1.3, 1.2, { col: rock });
-    Rk.add(sd * 10.8, 1.2, 2.4, 2.2, 2.0, 1.6, { col: rock });
+    Rk.add(sd * 7.6, 0.5, 1.0, 1.3, 1.0, 1.0, { col: rock });
+    Rk.add(sd * 11, 1.2, 1.6, 2.2, 2.0, 1.6, { col: rock });
     Rk.add(sd * 13.5, 1.5, 4.2, 2.0, 2.4, 1.8, { col: rock });
   }
   // mass over the mouth
-  Rk.add(0, 8.4, -1.6, 5.6, 3.0, 2.6, { ry: 0, col: rock, tilt: 0.03, column: true });
-  Rk.add(0, 6.6, -0.2, 4.2, 1.6, 1.6, { ry: 0, col: rock, tilt: 0.02, column: true, moss: 0.3 });
+  Rk.add(0, 8.6, -2.4, 5.6, 3.0, 2.6, { ry: 0, col: rock, tilt: 0.03, column: true });
+  Rk.add(0, 6.8, -1.3, 4.2, 1.6, 1.6, { ry: 0, col: rock, tilt: 0.02, column: true, moss: 0.3 });
   Rk.column(0.5, -5.5, 8, 17, 4, { col: rock });
   Rk.column(-3, -9, 12, 24, 4.5, { col: rock, bed: 6 });
   Rk.setFrame(0, 0, 0, 0);
@@ -127,18 +127,18 @@ export function buildCave(X) {
     for (let i = 0; i < n; i++) {
       const a0 = (i / n) * Math.PI + 0.008, a1 = ((i + 1) / n) * Math.PI - 0.008, key = i === 5, ro = r1 + (key ? 0.45 : K.rnd(-0.05, 0.12));
       K.mat(key ? 0xd8ccb4 : K.vary(K.pick(stones), 0.05), 'stone');
-      K.extrude([ap(a0, r0), ap(a0, ro), ap((a0 + a1) / 2, ro), ap(a1, ro), ap(a1, r0), ap((a0 + a1) / 2, r0)], -0.5, FRONT + 0.35 + (key ? 0.2 : K.rnd(0, 0.08)), { b: 0.07 });
+      K.extrude([ap(a0, r0), ap(a0, ro), ap((a0 + a1) / 2, ro), ap(a1, ro), ap(a1, r0), ap((a0 + a1) / 2, r0)], -1.5, FRONT + 0.35 + (key ? 0.2 : K.rnd(0, 0.08)), { b: 0.07 });
     }
     for (const sd of [-1, 1]) {
       for (let i = 0; i < 4; i++) {
         const w = i % 2 ? 1.0 : 1.25;
-        K.mat(K.vary(K.pick(stones), 0.05), 'stone'); K.box(sd * (HW + w / 2), -0.2 + 0.34 + i * 0.675, 0.9, w, 0.66, 2.9 + (i % 2) * 0.1, { b: 0.07, ao: i ? 0 : 0.25 });
+        K.mat(K.vary(K.pick(stones), 0.05), 'stone'); K.box(sd * (HW + w / 2), -0.2 + 0.34 + i * 0.675, FRONT - 1.1, w, 0.66, 2.9 + (i % 2) * 0.1, { b: 0.07, ao: i ? 0 : 0.25 });
       }
-      K.mat(0xd8ccb4, 'stone'); K.box(sd * (HW + 0.6), SPRING, 1.0, 1.5, 0.25, 3.2, { b: 0.05 });
+      K.mat(0xd8ccb4, 'stone'); K.box(sd * (HW + 0.6), SPRING, FRONT - 1.0, 1.5, 0.25, 3.2, { b: 0.05 });
       // lantern on an iron bracket
       K.mat(0x3d4350, 'plain', FX.gloss);
-      K.tube(curve([[sd * (HW + 0.6), 3.0, FRONT + 0.3], [sd * (HW + 0.6), 3.4, FRONT + 0.8], [sd * (HW + 0.6), 3.25, FRONT + 1.2]], 6), 0.035, 5);
-      lantern(K, sd * (HW + 0.6), 2.9, FRONT + 1.2, 1.5);
+      K.tube(curve([[sd * (HW + 0.6), 3.3, FRONT + 0.3], [sd * (HW + 0.6), 3.7, FRONT + 0.7], [sd * (HW + 0.6), 3.55, FRONT + 1.0]], 6), 0.035, 5);
+      lantern(K, sd * (HW + 0.6), 3.2, FRONT + 1.0, 1.4);
     }
     // crescent moon on the keystone
     const cr = [];
@@ -147,12 +147,12 @@ export function buildCave(X) {
     K.push(0, SPRING + (HW + 0.7) * 0.9, FRONT + 0.55, 0, 0, 0.5); K.mat(0xd8a838, 'plain', FX.glow); K.extrude(cr, 0, 0.1, { b: 0.03 }); K.pop();
 
     // timber sets receding inside
-    for (const [z, k] of [[0.3, 0.45]]) {
+    for (const [z, k] of [[-0.3, 0.45]]) {
       K.mat(mul(dark, k), 'wood');
       for (const sd of [-1, 1]) { K.beam([sd * 2.45, -0.2, z], [sd * 2.25, 3.4, z], 0.3, 0.3, { b: 0 }); K.beam([sd * 2.3, 2.7, z], [sd * 1.6, 3.4, z], 0.18, 0.18, { b: 0 }); }
       K.box(0, 3.5, z, 5.0, 0.32, 0.32, { b: 0 });
     }
-    crystals(K, -2.1, 0, -0.3, 0.9); crystals(K, 2.1, 0, 1.0, 0.7, 0x5a50d0);
+    crystals(K, -2.1, 0, 0.2, 0.8); crystals(K, 2.15, 0, 0.3, 0.65, 0x5a50d0);
 
     // name board on posts beside the mouth
     K.push(-7.2, 0, 5.2, 0.5);
@@ -164,9 +164,9 @@ export function buildCave(X) {
     Cc.rect(-7.2, 5.2, 1.7, 0.3, 0.5);
 
     // crystals breaking out of the rock
-    crystals(K, 4.9, 0, 2.6, 1.1); Cc.circ(4.9, 2.6, 0.5);
-    crystals(K, -9.0, 0, 2.4, 1.3); crystals(K, 9.2, 0, 3.0, 1.0, 0x5a50d0);
-    crystals(K, -5.6, 8.2, 0.2, 1.5); crystals(K, 5.8, 8.2, 0.0, 1.2, 0x5a50d0); crystals(K, 1.5, 10.6, -1.0, 1.8);
+    crystals(K, 5.0, 0, 1.4, 1.1); Cc.circ(5.0, 1.4, 0.5);
+    crystals(K, -9.4, 0, 1.6, 1.3); crystals(K, 9.4, 0, 1.8, 1.0, 0x5a50d0);
+    crystals(K, -5.8, 8.2, -1.0, 1.5); crystals(K, 6.0, 8.2, -1.2, 1.2, 0x5a50d0); crystals(K, 1.5, 10.8, -1.8, 1.8);
 
     // miners' clutter
     K.push(6.6, 0, 4.4, 0.3); crate(K, 0.9); K.push(0.05, 0.9, 0, 0.5); crate(K, 0.6); K.pop(); K.pop();
@@ -177,18 +177,18 @@ export function buildCave(X) {
     K.mat(0x8a909c, 'plain', FX.gloss); K.tube(curve([[6.1, 0.92, 4.35], [6.15, 1.07, 4.75], [6.2, 0.92, 5.15]], 5), (t) => 0.05 * Math.sin(t * 3.14) + 0.01, 5);
 
     // the face stops short of cv.door (local z = 1.5)
-    Cc.rect(0, -4.8, 18, 5.2, 0, 12);
-    for (const sd of [-1, 1]) Cc.rect(sd * 10.4, 1.2, 7.7, 1.3, 0, 10);
+    Cc.rect(0, -5, 18, 5, 0, 12);
+    for (const sd of [-1, 1]) Cc.rect(sd * 10.4, 0.7, 7.7, 0.8, 0, 10);
     Cc.mow(0, 1, 3.2, 2.5);
   }, 500);
 
   // vines over the arch
   const L = X.leaves;
-  for (const [a, y, b, w, h] of [[-3.3, 5.6, FRONT + 0.5, 1.3, 1.8], [3.4, 5.5, FRONT + 0.5, 1.2, 1.5], [-1.9, 6.3, FRONT + 0.5, 1.0, 1.0], [-5.2, 8.6, 1.7, 2.2, 2.8], [5.4, 8.6, 1.7, 2.2, 2.4], [-8.8, 10.5, 1.8, 2.6, 3.5], [8.8, 10.5, 1.8, 2.6, 3]]) {
+  for (const [a, y, b, w, h] of [[-3.3, 5.6, FRONT + 0.5, 1.3, 1.6], [3.4, 5.5, FRONT + 0.5, 1.2, 1.4], [-5.4, 8.5, 0.6, 2.4, 2.6], [5.6, 8.5, 0.6, 2.2, 2.2], [-1.5, 11.2, 0.2, 3, 2.2]]) {
     const [x, z] = W(a, b); L.hang(x, y0 + y, z, cv.ry, w, h, { col: 0x5a9a44 });
     L.clump(x, y0 + y, z, w * 0.5, 0.35, w * 0.5, { n: 6, size: 0.9 });
   }
   for (let a = -16; a <= 16; a += 4) X.take(...W(a, 1), 5);
-  for (const [a, b, k, sc] of [[-11.5, 5, 'fern', 1.3], [10.5, 5, 'fern', 1.3], [-4.4, 3.4, 'rock', 0.6], [11, 7, 'bush', 1.1], [-10.5, 7, 'bush', 0.9]]) X.add(k, ...W(a, b), sc);
-  for (const [a, y, b, k, sc] of [[-6.5, 14.5, -4.5, 'pine', 0.8], [7, 14.5, -4.5, 'pine', 0.75], [-2.5, 10.8, -1.2, 'bush', 1.5], [-6.2, 8.4, -1, 'bush', 1.1], [6.2, 8.4, -1.2, 'bush', 1.0]]) X.add(k, ...W(a, b), sc, { y: y0 + y });
+  for (const [a, b, k, sc] of [[-11.5, 5, 'fern', 1.3], [10.5, 5, 'fern', 1.3], [-4.8, 2.2, 'rock', 0.6], [11, 7, 'bush', 1.1], [-10.5, 7, 'bush', 0.9]]) X.add(k, ...W(a, b), sc);
+  for (const [a, y, b, k, sc] of [[-6.5, 14.5, -4.5, 'pine', 0.8], [7, 14.5, -4.5, 'pine', 0.75], [-2.5, 11, -2, 'bush', 1.5], [-6.4, 8.4, -2.2, 'bush', 1.1], [6.4, 8.4, -2.4, 'bush', 1.0]]) X.add(k, ...W(a, b), sc, { y: y0 + y });
 }

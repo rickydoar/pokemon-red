@@ -137,7 +137,12 @@ export function buildHarbor(X) {
     raw.push(r);
   }
   const tab = raw.map((_, i) => { let m = 0; for (let k = -8; k <= 8; k++) { let lo = 99; for (let j = -6; j <= 6; j++) lo = Math.min(lo, raw[Math.max(0, Math.min(raw.length - 1, i + k + j))]); m += lo; } return m / 17; });
-  const outer = (a) => { const f = Math.max(0, Math.min(tab.length - 1.001, a - A0 + 10)), i = Math.floor(f); return lerp(lerp(tab[i], tab[i + 1], f - i), 46.3, smooth(35, 45, a) * smooth(64, 54, a)); };
+  const outer = (a) => {
+    const f = Math.max(0, Math.min(tab.length - 1.001, a - A0 + 10)), i = Math.floor(f);
+    const r = lerp(lerp(tab[i], tab[i + 1], f - i), 46.3, smooth(35, 45, a) * smooth(64, 54, a));
+    const e = Math.min(1, Math.max(0, Math.min(a - A0, A1 - a)) / 6); // rounded ends
+    return R0 + (r - R0) * (0.25 + 0.75 * Math.sqrt(1 - (1 - e) ** 2));
+  };
   const bridges = [[-7, 'stone'], [80, 'red']];
   const nearB = (a, m) => bridges.some(([b]) => Math.abs(a - b) < m);
   const entries = [-7, 31, 93];
@@ -151,7 +156,7 @@ export function buildHarbor(X) {
   });
 
   // ---- grand canal water ----
-  const S = [], M = 130;
+  const S = [], M = 160;
   for (let i = 0; i <= M; i++) {
     const a = lerp(A0, A1, i / M), t = a * D, ro = outer(a), [x, z] = pol(a, (R0 + ro) / 2);
     S.push({ x, z, y: WY, nx: Math.cos(t), nz: Math.sin(t), w: (ro - R0) / 2, s: (a - A0) * D * 35, a });
@@ -232,7 +237,7 @@ export function buildHarbor(X) {
     }
 
     // far-bank balustrade
-    for (const [b0, b1] of [[A0 + 1, -12], [-2, 36], [85, A1 - 1]]) balustrade(K, arcS(b0, b1, (a) => outer(a) + 0.3), WY + 0.4, { lite: true, h: 0.7, every: 5 });
+    for (const [b0, b1] of [[A0 + 6, -12], [-2, 36], [85, A1 - 6]]) balustrade(K, arcS(b0, b1, (a) => outer(a) + 0.3), WY + 0.4, { lite: true, h: 0.7, every: 5 });
   }, 450);
 
   // ---- quay furniture ----
@@ -302,15 +307,15 @@ export function buildHarbor(X) {
   // ---- boats ----
   const F = X.fleet, along = (a) => Math.atan2(-Math.sin(a * D), Math.cos(a * D));
   const put = (kind, a, off, flip, colr, s = 1) => { const [x, z] = pol(a, off < 0 ? outer(a) + off : R0 + off); F.add(kind, x, WY + 0.02, z, along(a) + (flip ? Math.PI : 0) + 0.06, colr, s); };
-  put('gondola', -27, 1.5, 0, C.blue, 0.9); put('row', -17, -1.4, 1, C.rose);
+  put('gondola', -25, 1.5, 0, C.blue, 0.9); put('row', -17, -1.4, 1, C.rose);
   put('gondola', 5, 1.5, 1, C.rose, 0.9); put('row', 15, -1.4, 0, C.aqua); put('swan', 25, 1.6, 0); put('row', 31, -1.5, 1, C.gold);
   put('gondola', 44, 4.5, 0, C.aqua); put('gondola', 55, 8.5, 1, C.blue); put('swan', 49, 10, 1); put('row', 62, 1.4, 0, C.blue); put('row', 70, -1.4, 1, C.rose);
-  put('gondola', 93, 1.5, 1, 0x7a68c8, 0.9); put('swan', 104, -1.6, 0);
+  put('gondola', 93, 1.5, 1, 0x7a68c8, 0.9); put('swan', 102, -1.6, 0);
   const wy = X.G.WATER_Y + 0.05;
   F.add('sail', 352, wy, -156, 2.3, C.blue, 0.9); F.add('gondola', 338, wy, -160, 0, C.rose, 1, [6, 1.0]);
   F.add('sail', 410, wy, -205, 0, C.blue, 1.3, [14, 1.6]); F.add('sail', 425, wy, -172, 2.8, C.aqua, 1.2); F.add('sail', 400, wy, -232, -0.5, C.rose, 1.1);
   F.add('buoy', 352, wy, -170, 0, 0xe8503a); F.add('buoy', 346, wy, -146, 0, 0xf2b83a);
-  for (let i = 0; i < 18; i++) { const a = A0 + 4 + X.R() * (A1 - A0 - 8); if (nearB(a, 6) || Math.abs(a - SA) < 8) continue; const [x, z] = pol(a, outer(a) - 1.0); X.add('lily', x, z, 0.9 + X.R() * 0.4, { y: WY }); }
+  for (let i = 0; i < 18; i++) { const a = A0 + 7 + X.R() * (A1 - A0 - 14); if (nearB(a, 6) || Math.abs(a - SA) < 8) continue; const [x, z] = pol(a, outer(a) - 1.0); X.add('lily', x, z, 0.9 + X.R() * 0.4, { y: WY }); }
   for (const a of [-22, 10, 50, 98]) { const [x, z] = pol(a, (R0 + outer(a)) / 2); for (let i = 0; i < 3; i++) X.water.koi(x, WY, z, along(a) + i * 0.3, 3, 1.2); }
   HARBOR.outer = outer;
 }

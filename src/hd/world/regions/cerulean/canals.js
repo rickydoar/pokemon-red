@@ -31,7 +31,7 @@ export function footbridge(X, Cc, x, z, ry, { half, hw = 1.3, top, style = 'wood
       K.sweep(Array.from({ length: 13 }, (_, i) => { const b = (-1 + i / 6) * A * 0.98; return [sx * (hw + 0.14), under(b) + 0.06, b]; }), chamferRect(0.1, 0.16, 0.03));
       K.sweep(path(sx * hw, 0.62, half - 0.3), chamferRect(0.3, 0.12, 0.04));
       K.mat(C.blue, 'plain', FX.gloss); K.sweep(path(sx * (hw + 0.16), -0.04, half * 0.8), chamferRect(0.04, 0.08, 0.01));
-      K.mat(C.gold, 'plain', FX.gloss); K.box(sx * (hw + 0.18), top - 0.2, 0, 0.1, 0.3, 0.3, { b: 0.03 });
+      if (top - lo > 1) { K.mat(C.gold, 'plain', FX.gloss); K.box(sx * (hw + 0.2), top - 0.2, 0, 0.1, 0.3, 0.3, { b: 0.03 }); }
       K.mat(C.marble, 'plain');
       const n = Math.round(half * 5);
       for (let i = 1; i < n; i++) { const b = -half + 0.3 + ((2 * half - 0.6) * i) / n; K.lathe(sx * hw, Y(b), b, [[0.08, 0, 0.8], [0.1, 0.18], [0.05, 0.42], [0.08, 0.58]], 6, { crease: -1 }); }

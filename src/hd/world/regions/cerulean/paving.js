@@ -22,7 +22,7 @@ function material() {
       vec2 q = vPv.xy; float hw = vPv.z, st = vPv.w;
       float aa = clamp(length(fwidth(vHdW.xz)), .002, .2);
       vec4 nz = texture2D(uNoise, vHdW.xz*.08);
-      vec3 ivory = vec3(.74, .66, .56), warm = vec3(.62, .53, .46), blue = vec3(.14, .30, .55), aqua = vec3(.28, .50, .64), rose = vec3(.78, .50, .52);
+      vec3 ivory = vec3(.70, .61, .51), warm = vec3(.58, .49, .42), blue = vec3(.14, .30, .55), aqua = vec3(.28, .50, .64), rose = vec3(.78, .50, .52);
       vec3 c;
       if (st > .5 && st < 1.5) {
         float r = length(q), a = atan(q.y, q.x + 1e-5) + 3.1416;
@@ -73,11 +73,12 @@ export class Paving {
     for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = b + j * (nu + 1) + i, c = a + nu + 1; this.i.push(a, c, a + 1, a + 1, c, c + 1); }
   }
   /** Flagstone walk over the terrain along samples. */
-  walk(X, S, hw = 1.1) {
+  walk(X, S, hw = 1.1, taper = [1, 1], Cc = null) {
+    if (Cc) for (let i = 0; i < S.length; i += 2) Cc.mow(S[i].x, S[i].z, hw - 0.3, 1, Math.atan2(S[i].tx, S[i].tz));
     this.grid(4, S.length - 1, (u, v, i, j) => {
       const p = S[j], o = (u * 2 - 1) * (hw + 0.3), x = p.x + p.nx * o, z = p.z + p.nz * o;
-      const taper = Math.min(1, 0.4 + Math.min(p.s, S.len - p.s) / 2);
-      return [[x, X.h(x, z) + 0.03, z], [p.s, o, hw * taper, 2]];
+      const k = Math.min(1, taper[0] ? 0.4 + p.s / 2.5 : 1, taper[1] ? 0.4 + (S.len - p.s) / 2.5 : 1);
+      return [[x, X.h(x, z) + 0.02, z], [p.s, o, hw * k, 2]];
     });
   }
   build() {

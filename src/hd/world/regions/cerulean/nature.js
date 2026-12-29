@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { rng, fbm, smooth } from '../../../../core.js';
-import { toon } from '../../../shared.js';
+import { toon, shader } from '../../../shared.js';
 import { QK, TAU } from './common.js';
 import { HARBOR, pol } from './harbor.js';
 
@@ -99,4 +99,36 @@ export function buildNature(X) {
     const nr = new Float32Array(pos.length); for (let i = 1; i < nr.length; i += 3) nr[i] = 1; g.setAttribute('normal', new THREE.BufferAttribute(nr, 3)); g.setIndex(idx);
     const m = new THREE.Mesh(g, toon({ vertexColors: true, side: THREE.DoubleSide, keepNormal: true, soft: 0.4 })); m.receiveShadow = true; m.userData.noReflect = true; X.obj(m);
   }
+}
+
+/** Petals drifting on the breeze over the city. */
+export function driftingPetals(cx, cz, R0 = 40) {
+  const R = rng(99), n = Math.round(420 * QK), a = new Float32Array(n * 4);
+  for (let i = 0; i < n; i++) { const t = R() * TAU, d = Math.sqrt(R()) * R0; a.set([cx + Math.cos(t) * d, cz + Math.sin(t) * d, R(), R()], i * 4); }
+  const g = new THREE.InstancedBufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
+  g.setAttribute('iP', new THREE.InstancedBufferAttribute(a, 4)); g.instanceCount = n;
+  g.boundingSphere = new THREE.Sphere(new THREE.Vector3(cx, 4, cz), R0 + 15);
+  const m = new THREE.Mesh(g, shader({
+    side: THREE.DoubleSide, transparent: true, depthWrite: false,
+    vertexShader: `attribute vec4 iP; varying vec2 vQ; varying vec3 vP; varying vec2 vA;
+      void main(){
+        float life = 10. + iP.z*6., k = fract(uTime/life + iP.w), ph = iP.z*40.;
+        vec3 c = vec3(iP.x, mix(6.5 + iP.z*2., .1, k), iP.y);
+        c.xz += uWind.xy*(k - .5)*14. + vec2(sin(uTime*.9 + ph), cos(uTime*.7 + ph))*.6;
+        float r = uTime*(2. + iP.w*2.) + ph;
+        vec3 right = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), up = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
+        vec2 q = mat2(cos(r), sin(r), -sin(r), cos(r))*(position.xy*vec2(.07, .05*(.4 + .6*abs(sin(r*1.3)))));
+        vP = c + right*q.x + up*q.y; vQ = position.xy;
+        float d = length(cameraPosition - c);
+        vA = vec2(smoothstep(0., .1, k)*(1. - smoothstep(.85, 1., k))*smoothstep(1., 2.5, d)*(1. - smoothstep(35., 50., d)), iP.w);
+        gl_Position = projectionMatrix*viewMatrix*vec4(vP, 1.);
+      }`,
+    fragmentShader: `varying vec2 vQ; varying vec3 vP; varying vec2 vA;
+      void main(){ float a = smoothstep(1., .6, length(vQ))*vA.x; if (a < .02) discard;
+        vec3 c = mix(vec3(1., .5, .66), vec3(1., .78, .85), vA.y)*(uAmbSky*.9 + uSunCol*.8);
+        gl_FragColor = vec4(hdFog(hdDim(c), vP), a); }`,
+  }));
+  m.renderOrder = 5; m.userData.noReflect = true; m.name = 'cerulean-petals';
+  return m;
 }

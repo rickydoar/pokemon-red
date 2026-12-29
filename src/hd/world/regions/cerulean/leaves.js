@@ -25,10 +25,9 @@ function texture() {
   tile(0, () => { for (let i = 0; i < 70; i++) { const a = R() * 6.28, d = Math.sqrt(R()) * 80; leaf(128 + Math.cos(a) * d, 128 + Math.sin(a) * d, a + (R() - 0.5) * 1.2, 34 + R() * 14, 15, 0.55 + (i / 70) * 0.45); } });
   tile(1, () => { for (let i = 0; i < 46; i++) { const a = R() * 6.28, d = Math.sqrt(R()) * 95; bloom(128 + Math.cos(a) * d, 128 + Math.sin(a) * d, 17 + R() * 8, 0.7 + (i / 46) * 0.3); } });
   tile(2, () => { // hanging strands
-    for (let s = 0; s < 6; s++) {
-      const x0 = 30 + s * 39 + R() * 10, len = 130 + R() * 120;
-      g.strokeStyle = 'rgb(120,120,120)'; g.lineWidth = 4; g.beginPath(); g.moveTo(x0, 0); g.lineTo(x0 + 6, len); g.stroke();
-      for (let y = 4; y < len; y += 13) { const k = 1 - (y / len) * 0.5; for (const sd of [-1, 1]) leaf(x0 + (y / len) * 6, y, sd > 0 ? 0.7 + R() * 0.4 : 2.44 - R() * 0.4, 26 * k, 11 * k, 0.6 + R() * 0.4); }
+    for (let s = 0; s < 5; s++) {
+      const x0 = 40 + s * 44 + R() * 12, len = (s === 2 ? 230 : 90 + R() * 120) * (s % 4 === 0 ? 0.7 : 1), bend = (R() - 0.5) * 40;
+      for (let y = 6; y < len; y += 11) { const t = y / len, k = 1 - t * 0.55, x = x0 + Math.sin(t * 3) * bend * t; for (const sd of [-1, 1]) leaf(x, y, sd > 0 ? 0.5 + R() * 0.7 : 2.64 - R() * 0.7, 30 * k, 13 * k, 0.6 + R() * 0.4); }
     }
   });
   tile(3, () => { // hanging blossom strands

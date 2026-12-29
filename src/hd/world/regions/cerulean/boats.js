@@ -26,7 +26,7 @@ const BOB = /* glsl */`
   transformed = piv + vec3(cs*l.x + sn*l.z, l.y, -sn*l.x + cs*l.z) + vec3(0., sin(uTime*1.1 + ph)*.05, 0.);
 }`;
 function bobbing(base, key) {
-  const m = base.clone(); m.userData = base.userData;
+  const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: base.side }); m.userData = base.userData;
   m.customProgramCacheKey = () => key;
   m.onBeforeCompile = (s, r) => {
     base.onBeforeCompile(s, r);

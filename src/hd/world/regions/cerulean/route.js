@@ -1,7 +1,6 @@
 import { lerp, smooth } from '../../../../core.js';
 import { FX, chamferRect, curve, mix } from '../../../town/kit.js';
 import { bush, lantern, coneRoof, stoneWall } from '../../../town/parts.js';
-import { signpost } from '../../../town/props.js';
 import { C, BLOOM, TAU, HP, drop, finial, lanternString } from './common.js';
 import { canal } from './canals.js';
 
@@ -111,7 +110,7 @@ export function buildRoute(X) {
     const { K } = Cc;
     // ---- flights of shallow steps, each framed by stepped cheek walls ----
     for (const s0 of [13, 27, 40]) {
-      const colr = mix(0xb4a690, 0xd6c4a8, smooth(10, 45, s0));
+      const colr = mix(0xb8a488, 0xd4bc98, smooth(10, 45, s0));
       for (let i = 0; i < 4; i++) {
         const [x, z, ry] = rp(s0 + i * 1.2);
         K.push(x, X.h(x, z), z, ry);
@@ -170,7 +169,7 @@ export function buildRoute(X) {
     const tiers = [[PY, 8], [8, 15]];
     let land = -PR + 1.2;
     tiers.forEach(([lo, hi], i) => {
-      const lip = Math.min(back(hi) + 1.6, land - 1.8), w = 4.4 - i * 0.8, reach = Math.min(2.8, land - lip), foot = lip + reach;
+      const lip = Math.min(back(hi) + 1.6, land - 1.8), w = 5.0 - i * 1.0, reach = Math.min(2.8, land - lip), foot = lip + reach;
       const [lx, lz] = F(0, lip), [fx, fz] = F(0, foot);
       // ledge carrying the lip and a rock face behind the sheet
       const depth = 6;
@@ -278,7 +277,6 @@ export function buildRoute(X) {
 
   X.chunk((Cc) => {
     for (const [s, o] of [[21, -3.9], [34, 3.9], [49, 3.9], [48, -3.9]]) X.prop(Cc, ...xz(s, o), 0, 0.4, 0.35, (K) => stoneLantern(K), { reach: 1.2 });
-    X.prop(Cc, ...xz(9, -5.5), 0, 0.3, 0.25, (K, c) => signpost(c, [['CERULEAN', -0.25], ['MT. MOON', 2.9]]));
     X.seat(Cc, ...xz(37, 5.6), ...xz(37, 11));
     const ends = [-1, 1].map((sd) => X.prop(Cc, ...xz(51.5, sd * 4.3), 0, 0.3, 0.2, (K) => { K.mat(C.woodDark, 'wood'); K.cyl(0, -0.3, 0, 0.13, 0.1, 5.6, 8); finial(K, 0, 5.3, 0, 0.8); }));
     if (ends[0] && ends[1]) lanternString(Cc.K, [ends[0][0], X.h(...ends[0]) + 5, ends[0][1]], [ends[1][0], X.h(...ends[1]) + 5, ends[1][1]], 0.8, 8);
