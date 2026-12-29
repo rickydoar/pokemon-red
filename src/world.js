@@ -7,18 +7,18 @@ import { daylight, mountains, waterMat, Foliage, wind, vegLib } from './env.js';
 // =====================================================================
 export const ZONES = [
   { id: 'pallet', name: 'Pallet Town', sub: 'A quiet start by the southern sea', pts: [[0, 150]], w: 27, town: 1, entry: 'route1' },
-  { id: 'route1', name: 'Route 1', sub: 'Meadows north to Viridian', pts: [[0, 125], [8, 100], [-6, 72], [0, 45]], w: 14, biome: 'meadow', enc: [['pidgey', 2, 4, 5], ['rattata', 2, 4, 5]], grass: [[2, 112, 7], [6, 92, 6], [-4, 66, 7]] },
+  { id: 'route1', name: 'Route 1', sub: 'Meadows north to Viridian', pts: [[0, 125], [8, 100], [-6, 72], [0, 45]], w: 14, biome: 'meadow', enc: [['pidgey', 2, 4, 5], ['rattata', 2, 4, 5]], grass: [[9, 110, 5], [-1, 96, 5], [-2, 78, 5], [-9, 60, 4.5]] },
   { id: 'viridian', name: 'Viridian City', sub: 'The ever-green city', pts: [[0, 15]], w: 32, town: 1, entry: 'route1' },
-  { id: 'route22', name: 'Route 22', sub: 'The long road toward the League', pts: [[-30, 12], [-60, 18], [-95, 10]], w: 12, biome: 'meadow', enc: [['mankey', 3, 5, 4], ['spearow', 3, 5, 4], ['nidoran', 3, 5, 4], ['rattata', 3, 5, 2]], grass: [[-70, 17, 8], [-86, 11, 6]] },
-  { id: 'route2', name: 'Route 2', sub: 'Toward the old forest', pts: [[0, -15], [0, -55]], w: 12, biome: 'meadow', enc: [['caterpie', 3, 5, 3], ['weedle', 3, 5, 3], ['pidgey', 3, 5, 3], ['nidoran', 4, 5, 2]], grass: [[0, -40, 8]] },
+  { id: 'route22', name: 'Route 22', sub: 'The long road toward the League', pts: [[-30, 12], [-60, 18], [-95, 10]], w: 12, biome: 'meadow', enc: [['mankey', 3, 5, 4], ['spearow', 3, 5, 4], ['nidoran', 3, 5, 4], ['rattata', 3, 5, 2]], grass: [[-64, 22, 6], [-84, 7, 6]] },
+  { id: 'route2', name: 'Route 2', sub: 'Toward the old forest', pts: [[0, -15], [0, -55]], w: 12, biome: 'meadow', enc: [['caterpie', 3, 5, 3], ['weedle', 3, 5, 3], ['pidgey', 3, 5, 3], ['nidoran', 4, 5, 2]], grass: [[-6, -34, 5], [6, -44, 5]] },
   { id: 'forest', name: 'Viridian Forest', sub: 'Sunlight lost in the canopy', pts: [[0, -55], [-28, -75], [-30, -108], [10, -104], [28, -118], [22, -142], [0, -155]], w: 11, biome: 'forest', enc: [['caterpie', 4, 6, 4], ['weedle', 4, 6, 4], ['metapod', 5, 7, 2], ['kakuna', 5, 7, 2], ['pikachu', 5, 7, 2.2]], grass: [[-26, -76, 7], [-30, -100, 7], [-4, -105, 7], [26, -128, 6]] },
   { id: 'pewter', name: 'Pewter City', sub: 'Stone-gray and stubborn', pts: [[0, -188]], w: 33, town: 1, entry: 'forest', autumn: 1 },
-  { id: 'route3', name: 'Route 3', sub: 'Autumn hills below Mt. Moon', pts: [[30, -190], [65, -200], [100, -192], [138, -200]], w: 13, biome: 'autumn', autumn: 1, rocky: 1, enc: [['spearow', 7, 10, 3], ['jigglypuff', 8, 10, 2.5], ['sandshrew', 8, 10, 3], ['mankey', 8, 10, 3], ['nidoran', 8, 10, 2]], grass: [[62, -200, 7], [96, -193, 7]] },
+  { id: 'route3', name: 'Route 3', sub: 'Autumn hills below Mt. Moon', pts: [[30, -190], [65, -200], [100, -192], [138, -200]], w: 13, biome: 'autumn', autumn: 1, rocky: 1, enc: [['spearow', 7, 10, 3], ['jigglypuff', 8, 10, 2.5], ['sandshrew', 8, 10, 3], ['mankey', 8, 10, 3], ['nidoran', 8, 10, 2]], grass: [[62, -206, 6], [92, -188, 6]] },
   { id: 'moonfoot', name: 'Mt. Moon Foothills', sub: 'Base camp before the caves', pts: [[145, -202]], w: 15, autumn: 1, rocky: 1, entry: 'route3', flat: 1 },
-  { id: 'route4', name: 'Route 4', sub: 'Downhill to the water capital', pts: [[218, -225], [245, -218], [265, -212]], w: 13, biome: 'meadow', enc: [['ekans', 10, 12, 4], ['sandshrew', 10, 12, 3], ['spearow', 10, 12, 3], ['jigglypuff', 10, 12, 2]], grass: [[240, -219, 8]] },
+  { id: 'route4', name: 'Route 4', sub: 'Downhill to the water capital', pts: [[218, -225], [245, -218], [265, -212]], w: 13, biome: 'meadow', enc: [['ekans', 10, 12, 4], ['sandshrew', 10, 12, 3], ['spearow', 10, 12, 3], ['jigglypuff', 10, 12, 2]], grass: [[240, -226, 6]] },
   { id: 'cerulean', name: 'Cerulean City', sub: 'City of canals and blossoms', pts: [[292, -210]], w: 33, town: 1, entry: 'route4', cherry: 1 },
   { id: 'route24', name: 'Nugget Bridge', sub: 'Five challengers guard the crossing', pts: [[292, -240], [292, -300]], w: 4.2, path: 0, bridge: 1 },
-  { id: 'route25', name: 'Route 25', sub: 'The cape at the end of the line', pts: [[292, -302], [320, -310], [352, -308]], w: 13, biome: 'meadow', enc: [['oddish', 12, 14, 4], ['abra', 11, 13, 2], ['psyduck', 12, 14, 3], ['magikarp', 12, 14, 1.5], ['pidgey', 12, 14, 2]], grass: [[318, -310, 8], [332, -310, 6]] },
+  { id: 'route25', name: 'Route 25', sub: 'The cape at the end of the line', pts: [[292, -302], [320, -310], [352, -308]], w: 13, biome: 'meadow', enc: [['oddish', 12, 14, 4], ['abra', 11, 13, 2], ['psyduck', 12, 14, 3], ['magikarp', 12, 14, 1.5], ['pidgey', 12, 14, 2]], grass: [[314, -316, 6], [334, -302, 5]] },
 ];
 export const ZONE = Object.fromEntries(ZONES.map((z) => [z.id, z]));
 ZONE.cave = { id: 'cave', name: 'Mt. Moon', sub: 'Where the moonlight crystals grow', biome: 'cave', enc: [['zubat', 8, 11, 4], ['geodude', 8, 11, 3], ['paras', 9, 11, 3], ['clefairy', 9, 11, 2.2]] };
@@ -54,7 +54,9 @@ for (const b of BUILDINGS) {
 }
 export const BUILDING = Object.fromEntries(BUILDINGS.filter((b) => b.id).map((b) => [b.id, b]));
 
-const PONDS = [[-14, 164, 5], [-12, 84, 4], [-6, 3, 3], [-8, -168, 3.5], [292, -207, 4]];
+export const PONDS = [[-16, 166, 3.5, 0], [-14, 36, 3, 1], [-13, -168, 3, 0], [292, -207, 5, 1]];
+// open ground kept clear for the title shot
+const CLEARING = [[0, 156], [1, 176]];
 export const CAVES = { west: { x: 158, z: -201, ry: -F }, east: { x: 207, z: -227, ry: 1.3 } };
 
 function segDist(x, z, a, b) { const dx = b[0] - a[0], dz = b[1] - a[1], l = dx * dx + dz * dz; const t = l ? clamp(((x - a[0]) * dx + (z - a[1]) * dz) / l, 0, 1) : 0; return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t); }
@@ -87,9 +89,10 @@ function heightRaw(x, z, f) {
   let h = roll + outside * 0.25 + Math.min(outside, 60) * 0.25 * fbm(x * 0.02 + 5, z * 0.02) * 2 + (fbm(x * 0.08, z * 0.08) - 0.5) * Math.min(outside, 10) * 0.4;
   // Mt. Moon massif
   const mm = Math.hypot((x - 184) / 1.0, (z + 215) / 1.6);
-  const mass = smooth(62, 10, mm) * smooth(0, 8, f.e);
+  const mass = smooth(62, 10, mm) * smooth(2, 14, f.e);
   if (mass > 0) h += mass * (55 + fbm(x * 0.08, z * 0.08) * 40) ;
-  for (const [px, pz, r] of PONDS) { const d = Math.hypot(x - px, z - pz); if (d < r + 3) h = lerp(h, -2.5, smooth(r + 2.5, r - 1, d)); }
+  // ease terrain down near the grid edge into the outer land
+  for (const [px, pz, r] of PONDS) { const d = Math.hypot(x - px, z - pz); if (d < r + 3) h = lerp(h, -2.2, smooth(r + 2, r - 1.5, d)); }
   const wk = waterK(x, z);
   if (wk > 0) h = lerp(h, -6, wk);
   return h;
@@ -145,15 +148,15 @@ const gable = (() => { const s = new THREE.Shape(); s.moveTo(-0.5, 0); s.lineTo(
 export function textPlane(text, w, h, o) { const t = signTex(text, o); return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.35, roughness: 0.6 })); }
 
 function window_(b, x, y, z, ry, trim, lit, shut) {
-  b.add('wood', trim, x, y, z, 1.4, 1.5, 0.2, { ry });
+  b.box('wood', trim, x, y, z, 1.4, 1.5, 0.2, { ry });
   const fx = Math.sin(ry), fz = Math.cos(ry), sx = Math.cos(ry), sz = -Math.sin(ry);
   const at = (u, f) => [x + sx * u + fx * f, z + sz * u + fz * f];
   let [px, pz] = at(0, 0.06);
-  b.add(lit ? 'glow' : 'metal', lit ? 0x8a6440 : 0x5a7a98, px, y, pz, 1.15, 1.25, 0.12, { ry });
-  [px, pz] = at(0, 0.12); b.add('wood', trim, px, y, pz, 0.08, 1.3, 0.06, { ry }); b.add('wood', trim, px, y, pz, 1.2, 0.08, 0.06, { ry });
-  [px, pz] = at(0, 0.2); b.add('wood', 0x6a4630, px, y - 0.9, pz, 1.5, 0.3, 0.4, { ry });
+  b.box(lit ? 'glow' : 'plain', lit ? 0x5a3c22 : 0x23384e, px, y, pz, 1.15, 1.25, 0.12, { ry });
+  [px, pz] = at(0, 0.12); b.box('wood', trim, px, y, pz, 0.08, 1.3, 0.06, { ry }); b.box('wood', trim, px, y, pz, 1.2, 0.08, 0.06, { ry });
+  [px, pz] = at(0, 0.2); b.box('wood', 0x6a4630, px, y - 0.9, pz, 1.5, 0.3, 0.4, { ry });
   for (let i = 0; i < 5; i++) { [px, pz] = at((i - 2) * 0.28, 0.25); b.sph('plain', i % 2 ? 0xff6a7a : 0xffd04a, px, y - 0.68, pz, 0.11); b.sph('plain', 0x3a7a2a, px, y - 0.75, pz, 0.14, 0.6); }
-  if (shut) for (const s of [-1, 1]) { [px, pz] = at(s * 0.95, 0.08); b.add('wood', shut, px, y, pz, 0.45, 1.5, 0.08, { ry }); }
+  if (shut) for (const s of [-1, 1]) { [px, pz] = at(s * 0.95, 0.08); b.box('wood', shut, px, y, pz, 0.45, 1.5, 0.08, { ry }); }
 }
 function buildHouse(area, B2, b, R) {
   const { w, d } = b, wall = b.wall || [0xe8d8b8, 0xd8c0a0, 0xd0d8c8][Math.floor(R() * 3)], trim = 0xf0e8d8, dark = 0x5a3a28;
@@ -173,7 +176,7 @@ function buildHouse(area, B2, b, R) {
     // door
     const dz = d / 2, dw = pub ? 2.4 : 1.5;
     B2.box('wood', pub ? trim : dark, 0, 1.35, dz, dw + 0.5, 2.8, 0.3);
-    if (pub) for (const s of [-1, 1]) B2.box('metal', 0x7aa8c8, s * dw / 4, 1.3, dz + 0.12, dw / 2 - 0.08, 2.4, 0.12);
+    if (pub) for (const s of [-1, 1]) { B2.box('plain', 0x3a6a88, s * dw / 4, 1.3, dz + 0.12, dw / 2 - 0.08, 2.4, 0.12); B2.box('wood', trim, 0, 1.3, dz + 0.18, 0.1, 2.5, 0.06); }
     else { B2.box('wood', 0x8a5030, 0, 1.3, dz + 0.12, dw, 2.5, 0.12); B2.sph('metal', 0xd0a040, 0.5, 1.25, dz + 0.22, 0.07); }
     B2.box('paving', 0xb0a898, 0, 0.08, dz + 0.7, dw + 1.2, 0.2, 1.4);
     // awning
@@ -195,10 +198,10 @@ function buildHouse(area, B2, b, R) {
     if (b.kind === 'museum') { for (let i = -3; i <= 3; i++) if (i) B2.cyl('plain', trim, i * 2.5, h / 2, dz + 1.2, 0.3, h); B2.add('plaster', gable, trim, 0, h, dz + 0.8, 1.6, 2.2, w * 0.95, { ry: Math.PI / 2 }); }
     if (b.kind === 'gym') for (const s of [-1, 1]) { B2.box('plain', b.roof, s * (w / 2 - 1), 3, dz + 0.12, 1, 3.4, 0.1); B2.sph('metal', 0xe0b040, s * (w / 2 - 1), 3.6, dz + 0.2, 0.3); }
     if (b.kind === 'center' || b.kind === 'mart') {
-      B2.sph('plain', b.roof, 0, h + 1.2, dz * 0.7, 1.1); B2.add('plain', new THREE.SphereGeometry(1.12, 16, 8, 0, 7, Math.PI / 2, Math.PI / 2), 0xffffff, 0, h + 1.2, dz * 0.7, 1, 1, 1);
-      B2.cyl('plain', 0x111111, 0, h + 1.2, dz * 0.7, 1.14, 0.15); B2.sph('glow', 0x8899aa, 0, h + 1.2, dz * 0.7 + 1.1, 0.25);
+      const by = h + rh + 1.0; B2.cyl('plain', trim, 0, h + rh, 0, 0.5, 1.6); B2.sph('plain', b.roof, 0, by, 0, 1.1); B2.add('plain', new THREE.SphereGeometry(1.12, 20, 8, 0, 6.2832, Math.PI / 2, Math.PI / 2), 0xffffff, 0, by, 0, 1, 1, 1);
+      B2.cyl('plain', 0x111111, 0, by, 0, 1.14, 0.15); B2.sph('plain', 0x111111, 0, by, 1.05, 0.38); B2.sph('glow', 0x8899aa, 0, by, 1.25, 0.24);
     }
-    for (const s of [-1, 1]) { B2.cyl('plain', 0xa05a3a, s * (w / 2 - 0.4), 0.35, dz + 0.7, 0.35, 0.7); B2.add('plain', G.ico, 0x3a6a28, s * (w / 2 - 0.4), 1.05, dz + 0.7, 1, 1, 1); }
+    for (const s of [-1, 1]) { B2.cyl('plain', 0xa05a3a, s * (w / 2 - 0.4), 0.35, dz + 0.7, 0.35, 0.7); for (let i = 0; i < 5; i++) B2.sph('plain', i % 2 ? 0x2f5a22 : 0x3c6c28, s * (w / 2 - 0.4) + Math.cos(i * 1.3) * 0.2, 0.95 + (i % 3) * 0.18, dz + 0.7 + Math.sin(i * 1.3) * 0.2, 0.3); }
   });
   if (b.label) { const sp = textPlane(b.label, 3.6, 0.75, { bg: '#' + new THREE.Color(b.roof).multiplyScalar(0.5).getHexString() }); sp.position.set(0, b.kind === 'museum' ? 4.3 : h > 4 ? 3.6 : 3.3, d / 2 + (h > 4 ? 0.12 : 1.36)); front.add(sp); if (b.kind === 'mart') sp.position.set(0, 3.45, d / 2 + 0.16); }
   if (b.kind === 'lab') {
@@ -218,7 +221,7 @@ function fence(area, B2, x0, z0, x1, z1, col = 0xeee6d4) {
 }
 function lamp(area, B2, x, z) { const y = groundY(x, z); B2.cyl('metal', 0x2a3034, x, y + 1.8, z, 0.08, 3.6); B2.cyl('metal', 0x2a3034, x, y + 0.25, z, 0.2, 0.5); B2.sph('glow', 0xffc080, x, y + 3.75, z, 0.24, 1.2); B2.add('metal', G.cone, 0x2a3034, x, y + 4.1, z, 0.7, 0.35, 0.7); area.circ(x, z, 0.25); }
 function bench(area, B2, x, z, ry) { B2.at(x, groundY(x, z), z, ry, () => { B2.box('wood', 0x9a6a40, 0, 0.5, 0, 2, 0.1, 0.55); B2.box('wood', 0x9a6a40, 0, 0.9, -0.28, 2, 0.4, 0.08); for (const s of [-1, 1]) B2.box('metal', 0x222222, s * 0.85, 0.25, 0, 0.08, 0.5, 0.5); }); area.rect(x, z, 1, 0.3, ry); }
-function flowerbed(area, B2, x, z, r, R) { const y = groundY(x, z); B2.cyl('brick', 0xa89888, x, y + 0.2, z, r, 0.45); B2.cyl('plaster', 0x4a3020, x, y + 0.22, z, r - 0.15, 0.45); for (let i = 0; i < r * 14; i++) { const a = R() * 6.28, d = Math.sqrt(R()) * (r - 0.3); B2.add('plain', G.ico, 0x3a6a24, x + Math.cos(a) * d, y + 0.5, z + Math.sin(a) * d, 0.5, 0.4, 0.5); B2.add('plain', G.ico, [0xff5070, 0xffcc30, 0xffffff, 0xc080ff][i % 7 % 4], x + Math.cos(a) * d, y + 0.72, z + Math.sin(a) * d, 0.24, 0.18, 0.24); } area.circ(x, z, r); }
+function flowerbed(area, B2, x, z, r, R) { const y = groundY(x, z); B2.cyl('brick', 0xa89888, x, y + 0.2, z, r, 0.45); B2.cyl('plaster', 0x4a3020, x, y + 0.22, z, r - 0.15, 0.45); for (let i = 0; i < r * 14; i++) { const a = R() * 6.28, d = Math.sqrt(R()) * (r - 0.3); B2.add('plain', G.blob, 0x3a6a24, x + Math.cos(a) * d, y + 0.5, z + Math.sin(a) * d, 0.5, 0.4, 0.5); B2.add('plain', G.blob, [0xff5070, 0xffcc30, 0xffffff, 0xc080ff][i % 7 % 4], x + Math.cos(a) * d, y + 0.72, z + Math.sin(a) * d, 0.24, 0.18, 0.24); } area.circ(x, z, r); }
 export function groundSign(area, x, z, ry, text) {
   const B2 = new Batch(), y = area.ground(x, z); B2.at(x, y, z, ry, () => { for (const s of [-1, 1]) B2.box('wood', 0x6a4a30, s * 0.7, 0.7, 0, 0.14, 1.5, 0.14); B2.box('wood', 0x5a3a24, 0, 1.35, 0, 1.8, 0.8, 0.12); B2.box('tile', 0x8a4a30, 0, 1.8, 0, 2.1, 0.12, 0.4); }); B2.build(area.scene, worldMats());
   const sp = textPlane(text, 1.65, 0.62, { bg: '#3a2618' }); sp.position.set(x + Math.sin(ry) * 0.07, y + 1.35, z + Math.cos(ry) * 0.07); sp.rotation.y = ry; area.scene.add(sp); area.rect(x, z, 0.9, 0.15, ry);
@@ -226,6 +229,7 @@ export function groundSign(area, x, z, ry, text) {
 
 // keep NPC spots clear of decoration
 export const RESERVED = [];
+const MIST = new THREE.Color(0x6f8f78);
 const reservedHit = (x, z, m) => RESERVED.some(([a, b]) => Math.hypot(a - x, b - z) < m);
 
 function inGrass(x, z, m = 0) { for (const zn of ZONES) if (zn.grass) for (const [gx, gz, r] of zn.grass) if (Math.hypot(x - gx, (z - gz)) < r + m + (noise(x * 0.3, z * 0.3) - 0.5) * 3) return true; return false; }
@@ -245,44 +249,46 @@ export function buildOverworld() {
   const W = N + 1; HG_ = new Float32Array(W * W);
   const geo = new THREE.PlaneGeometry(S, S, N, N).rotateX(-Math.PI / 2).translate(X0 + S / 2, 0, Z0 + S / 2);
   const P = geo.attributes.position, col = new Float32Array(W * W * 3), UV = geo.attributes.uv;
-  const cG1 = new THREE.Color(0x3f6a22), cG2 = new THREE.Color(0x6a7d2a), cFor = new THREE.Color(0x2a4520), cAut = new THREE.Color(0x8a6a30), cPath = new THREE.Color(0x9a7c58), cRock = new THREE.Color(0x7a7268), cSand = new THREE.Color(0xc0a878), c = new THREE.Color();
+  const cG1 = new THREE.Color(0x3a6420), cG2 = new THREE.Color(0x68802a), cFor = new THREE.Color(0x2a4520), cAut = new THREE.Color(0x8a6a30), cPath = new THREE.Color(0x9a7c58), cRock = new THREE.Color(0x7a7268), cSand = new THREE.Color(0xc0a878), c = new THREE.Color();
   for (let i = 0; i < W * W; i++) {
     const x = P.getX(i), z = P.getZ(i), f = field(x, z), h = heightRaw(x, z, f); HG_[i] = h; P.setY(i, h); UV.setXY(i, x / 6, z / 6);
     const n = fbm(x * 0.05 + 3, z * 0.05), n2 = noise(x * 0.4, z * 0.4);
     c.copy(cG1).lerp(cG2, smooth(0.35, 0.65, n)); c.lerp(cFor, f.frs * 0.8); c.lerp(cAut, f.aut * 0.55); c.lerp(cRock, f.rok * smooth(0.4, 0.6, n) * 0.7);
-    let cd = f.cd; if (f.town > 0 || (x > 330)) for (const [a, b] of walks) if (Math.abs(a[0] - x) < 45 && Math.abs(a[1] - z) < 45) cd = Math.min(cd, segDist(x, z, a, b));
+    let cd = f.cd; if (f.e < 20 || (x > 330)) for (const [a, b] of walks) if (Math.abs(a[0] - x) < 45 && Math.abs(a[1] - z) < 45) cd = Math.min(cd, segDist(x, z, a, b));
     if (f.zn.town) cd = Math.min(cd, zoneDist(f.zn, x, z) - 5);
     c.lerp(cPath, smooth(3.6, 1.8, cd + (n2 - 0.5) * 1.5));
     if (f.frs < 0.5) c.lerp(cRock, smooth(6, 22, h + n * 8));
     c.lerp(cSand, smooth(0, -0.8, h));
     if (inGrass(x, z, 1)) c.multiplyScalar(0.7);
-    c.multiplyScalar(0.85 + n2 * 0.25); col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+    c.multiplyScalar(0.9 + n2 * 0.2); col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
   }
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.computeVertexNormals();
-  const ground = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, ...surface('grain', 2.5), roughness: 0.95 })); ground.receiveShadow = true; S3.add(ground);
+  const ground = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, ...surface('soil', 2), roughness: 0.95 })); ground.receiveShadow = true; S3.add(ground);
   const wm = waterMat(); const water = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000).rotateX(-Math.PI / 2), wm); water.position.set(100, WATER_Y, -50); S3.add(water);
   // terrain fringe beyond the grid
-  const outer = new THREE.Mesh(new THREE.RingGeometry(330, 1400, 64, 1).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x4a5a34, roughness: 1 })); outer.position.set(X0 + S / 2, 30, Z0 + S / 2); S3.add(outer);
-  mountains(S3, 130, -80, 620, 230);
-  area.updaters.push((dt, t) => { wm.uniforms.time.value = t; wind.value = t; });
+  buildFringe(S3);
+  mountains(S3, 130, -80, 600, 260, 0x4a5a48, 3, true);
+  area.updaters.push((dt, t) => { wm.uniforms.time.value = t; wind.value = t; area.light.sky.material.uniforms.time.value = t; });
 
   // buildings batched by zone
   const batches = {}; const bz = (x, z) => (batches[zoneAt(x, z).id] ||= new Batch());
   for (const b of BUILDINGS) buildHouse(area, bz(b.x, b.z), b, R);
   const fol = new Foliage(5);
-  const clear = (x, z, m) => !BUILDINGS.some((b) => inBuilding(b, x, z, m) || Math.hypot(b.door.x - x, b.door.z - z) < m + 3) && !reservedHit(x, z, m + 2) && !walks.some(([a, b]) => segDist(x, z, a, b) < m + 3) && !PONDS.some(([a, b, r]) => Math.hypot(a - x, b - z) < r + m + 3);
+  const clear = (x, z, m) => !BUILDINGS.some((b) => inBuilding(b, x, z, m) || Math.hypot(b.door.x - x, b.door.z - z) < m + 3) && !reservedHit(x, z, m + 2) && !walks.some(([a, b]) => segDist(x, z, a, b) < m + 3) && segDist(x, z, ...CLEARING) > 9 + m && !PONDS.some(([a, b, r]) => Math.hypot(a - x, b - z) < r + m + 3);
 
   // town dressing
-  for (const [px, pz, r] of PONDS) {
+  // ease terrain down near the grid edge into the outer land
+  for (const [px, pz, r, fnt] of PONDS) {
     area.circ(px, pz, r + 1.2);
-    if (zoneAt(px, pz).town || px > 280) { for (let i = 0; i < 28; i++) { const a = i / 28 * 6.283; bz(px, pz).box('brick', 0xb0a898, px + Math.cos(a) * (r + 1.6), -0.5, pz + Math.sin(a) * (r + 1.6), 1.5, 1.8, 1.4, { ry: -a + 1.57 }); } }
-    else for (let i = 0; i < 14; i++) { const a = i / 14 * 6.283; const x = px + Math.cos(a) * (r + 1.5), z = pz + Math.sin(a) * (r + 1.5); fol.add('rock', x, groundY(x, z) - 0.1, z, 0.5 + R() * 0.5); }
-    if (r >= 3.5 || px === 6) { const B2 = bz(px, pz); B2.cyl('plain', 0xc8c0b0, px, -0.3, pz, 0.35, 2.5); B2.cyl('plain', 0xc8c0b0, px, 0.8, pz, 1.3, 0.25); B2.cyl('plain', 0xc8c0b0, px, 1.4, pz, 0.18, 1.2); fountain(area, px, 2.0, pz); }
+    if (fnt) { const pr = [[r + 0.2, -2], [r + 1.5, -0.2], [r + 1.5, 0.4], [r + 1.6, 0.45], [r + 1.6, 0.6], [r + 0.9, 0.6], [r + 0.9, -2]].map((q) => new THREE.Vector2(...q)); bz(px, pz).add('brick', new THREE.LatheGeometry(pr, 48), 0xa89c88, px, 0, pz, 1, 1, 1, { uv: 1.5 }); }
+    else for (let i = 0; i < 14; i++) { const a = i / 14 * 6.283; const x = px + Math.cos(a) * (r + 0.9), z = pz + Math.sin(a) * (r + 0.9); fol.add('rock', x, groundY(x, z) - 0.1, z, 0.5 + R() * 0.5); }
+    if (fnt) { const B2 = bz(px, pz); B2.cyl('plain', 0xc8c0b0, px, -0.3, pz, 0.35, 2.5); B2.cyl('plain', 0xc8c0b0, px, 0.8, pz, 1.3, 0.25); B2.cyl('plain', 0xc8c0b0, px, 1.4, pz, 0.18, 1.2); fountain(area, px, 2.0, pz); }
   }
   for (const zn of ZONES) if (zn.town) {
     const [cx, cz] = zn.pts[0];
     // paved plaza
-    if (zn.id !== 'pallet') bz(cx, cz).cyl('paving', zn.id === 'pewter' ? 0x9a948c : 0xc8b8a0, cx, -0.1, cz, 7.5, 0.3);
+    if (zn.id === 'cerulean') bz(cx, cz).add('paving', new THREE.RingGeometry(6.5, 10, 48).rotateX(-Math.PI / 2), 0xc8b8a0, cx, 0.04, cz + 3, 1, 1, 1);
+    else if (zn.id !== 'pallet') bz(cx, cz).add('paving', new THREE.CylinderGeometry(7.5, 7.6, 0.2, 48), zn.id === 'pewter' ? 0x9a948c : 0xc8b8a0, cx, -0.06, cz, 1, 1, 1);
     let placed = 0;
     for (let i = 0; i < 400 && placed < 34; i++) {
       const a = R() * 6.28, d = 9 + R() * (zn.w - 6), x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d;
@@ -293,15 +299,14 @@ export function buildOverworld() {
       else if (d > 14) { fol.add(zn.autumn ? 'autumn' : zn.cherry ? 'cherry' : 'tree', x, groundY(x, z), z, 0.8 + R() * 0.3); area.circ(x, z, 0.5, 6); }
       else { fol.add('bush', x, -0.1, z, 1); area.circ(x, z, 0.8); }
     }
-    // bunting
-    for (let i = -1; i <= 1; i += 2) lamp(area, bz(cx, cz), cx + i * 4, cz - 9);
+    for (let i = 0; i < 4; i++) { const a = Math.PI / 4 + i * Math.PI / 2, rr = zn.id === 'cerulean' ? 11 : 8.6, x = cx + Math.cos(a) * rr, z = cz + (zn.id === 'cerulean' ? 3 : 0) + Math.sin(a) * rr; if (clear(x, z, -1.5) && !area.blocked(x, z, 1)) lamp(area, bz(cx, cz), x, z); }
   }
   let B2 = bz(0, 150);
   fence(area, B2, -19, 153, -15.5, 153); fence(area, B2, -10.5, 153, -7, 153); fence(area, B2, 7.5, 152, 10.5, 152); fence(area, B2, 15.5, 152, 19, 152);
   // dock & boat
   B2.box('wood', 0x8a6444, -4, 0.0, 184, 3, 0.3, 16); for (let i = 0; i < 5; i++) for (const s of [-1, 1]) B2.cyl('wood', 0x5a3a24, -4 + s * 1.5, -1, 177 + i * 3.6, 0.15, 3.4);
   area.rect(-4, 179, 1.6, 0.3);
-  const boat = new THREE.Group(); const bb = new Batch(); bb.add('wood', G.sph, 0x8a3a2a, 0, 0, 0, 3, 1.6, 8); bb.cyl('wood', 0x6a4a30, 0, 4, 0, 0.12, 8); bb.add('plain', gable, 0xf4ecd8, 0, 1.5, -1.6, 0.08, 6, 3.5); bb.build(boat, worldMats()); boat.position.set(6, WATER_Y + 0.2, 196); S3.add(boat); area.updaters.push((dt, t) => { boat.rotation.z = Math.sin(t) * 0.05; boat.position.y = WATER_Y + Math.sin(t * 1.3) * 0.1; });
+  const boat = new THREE.Group(); const bb = new Batch(); bb.box('wood', G.sph, 0x8a3a2a, 0, 0, 0, 3, 1.6, 8); bb.cyl('wood', 0x6a4a30, 0, 4, 0, 0.12, 8); bb.add('plain', gable, 0xf4ecd8, 0, 1.5, -1.6, 0.08, 6, 3.5); bb.build(boat, worldMats()); boat.position.set(6, WATER_Y + 0.2, 196); S3.add(boat); area.updaters.push((dt, t) => { boat.rotation.z = Math.sin(t) * 0.05; boat.position.y = WATER_Y + Math.sin(t * 1.3) * 0.1; });
 
   // route gate arches
   for (const [x, z, ry, t] of [[0, 124, 0, 'ROUTE 1'], [0, -18, 0, 'ROUTE 2'], [-1, -55, 0.4, 'VIRIDIAN FOREST'], [34, -191, -1.4, 'ROUTE 3']]) {
@@ -311,7 +316,7 @@ export function buildOverworld() {
   }
   // caves
   for (const k of ['west', 'east']) { const cv = CAVES[k]; B2 = bz(cv.x, cv.z); const fx = Math.sin(cv.ry), fz = Math.cos(cv.ry);
-    B2.at(cv.x, groundY(cv.x, cv.z) - 0.3, cv.z, cv.ry, () => { B2.box('rock', 0x7a7068, 0, 5, -6, 22, 14, 10); for (let i = 0; i < 14; i++) { const a = i / 13 * Math.PI; B2.add('rock', vegLib().rock, 0x8a8078, Math.cos(a) * 3.2, Math.sin(a) * 3.6, -0.8, 1.6, 2, 1.4, { ry: i }); } for (let i = 0; i < 18; i++) B2.add('rock', vegLib().rock, 0x7a726a, (R() - 0.5) * 22, 6 + R() * 7, -4 - R() * 6, 4, 5, 4, { ry: R() * 6 }); B2.box('plain', 0x050508, 0, 1.8, -0.95, 5, 4, 0.3); for (const s of [-1, 1]) { B2.box('wood', 0x6a4a30, s * 2.2, 1.8, -0.5, 0.4, 3.8, 0.4); B2.sph('glow', 0xffa040, s * 2.8, 2.6, 0.4, 0.25); } B2.box('wood', 0x6a4a30, 0, 3.7, -0.5, 5.4, 0.4, 0.4); });
+    B2.at(cv.x, groundY(cv.x, cv.z) - 0.3, cv.z, cv.ry, () => { const rk = vegLib().rock; B2.add('rock', rk, 0x6a625c, 0, 3, -9, 14, 16, 7); B2.add('rock', rk, 0x6a625c, 0, 8, -7, 8, 10, 5, { ry: 2 }); for (let i = 0; i < 14; i++) { const a = i / 13 * Math.PI; B2.add('rock', rk, 0x8a8078, Math.cos(a) * 3.1, Math.sin(a) * 3.6, -0.9, 1.5, 2, 1.4, { ry: i }); } for (let i = 0; i < 40; i++) { const x = (R() - 0.5) * 26, y = Math.abs(x) < 5 ? 6.5 + R() * 8 : R() * 10; B2.add('rock', rk, [0x7a726a, 0x6c645e, 0x857a70][i % 3], x, y, -3.5 - y * 0.5 - R() * 3, 3 + R() * 2, 5 + R() * 4, 3, { ry: R() * 6 }); } B2.add('rock', rk, 0x6a625c, 0, 1.5, -3, 5, 6, 2); B2.box('plain', 0x050508, 0, 1.8, -0.95, 5, 4, 0.3); for (const s of [-1, 1]) { B2.box('wood', 0x6a4a30, s * 2.2, 1.8, -0.5, 0.4, 3.8, 0.4); B2.sph('glow', 0xffa040, s * 2.8, 2.6, 0.4, 0.25); } B2.box('wood', 0x6a4a30, 0, 3.7, -0.5, 5.4, 0.4, 0.4); });
     area.rect(cv.x - fx * 5, cv.z - fz * 5, 11, 5, cv.ry, 12); cv.door = { x: cv.x + fx * 1.5, z: cv.z + fz * 1.5 };
   }
   // sea wall / league gate
@@ -325,20 +330,20 @@ export function buildOverworld() {
   // vegetation
   const scatter = (n, fn) => { for (let i = 0; i < n; i++) { const zn = ZONES[Math.floor(R() * ZONES.length)]; if (zn.bridge) continue; const j = Math.floor(R() * Math.max(1, zn.pts.length - 1)), a = zn.pts[j], b = zn.pts[j + 1] || a, t = R(), ang = R() * 6.283; fn(lerp(a[0], b[0], t), lerp(a[1], b[1], t), Math.cos(ang), Math.sin(ang), zn); } };
   const pathNear = (x, z) => walks.reduce((m, [a, b]) => Math.min(m, Math.abs(a[0] - x) < 40 && Math.abs(a[1] - z) < 40 ? segDist(x, z, a, b) : 99), 99);
-  scatter(30000, (px, pz, cx, cz, zn) => { const d = R() * (zn.w + 8), x = px + cx * d, z = pz + cz * d, y = groundY(x, z); if (y < -0.6 || waterK(x, z) > 0) return; const f = zoneAt(x, z), cd = zoneDist(f, x, z); if ((f.town ? cd < 9 : cd < 3.2) || pathNear(x, z) < 3.2 || BUILDINGS.some((b) => inBuilding(b, x, z, 0.5))) return; fol.add('grass', x, y - 0.03, z, 0.8 + R() * 0.9, f.autumn ? 0xffd8a0 : undefined); if (R() < 0.07 && !f.autumn) fol.add('flower', x, y, z, 1 + R() * 0.5); });
-  for (const zn of ZONES) for (const [gx, gz, r] of zn.grass || []) for (let i = 0; i < r * r * 7; i++) { const a = R() * 6.28, d = Math.sqrt(R()) * (r + 2), x = gx + Math.cos(a) * d, z = gz + Math.sin(a) * d; if (inGrass(x, z)) fol.add('tall', x, groundY(x, z) - 0.05, z, 0.8 + R() * 0.5, zn.autumn ? 0xffe0a0 : zn.id === 'forest' ? 0xc8f0d0 : undefined); }
+  scatter(45000, (px, pz, cx, cz, zn) => { const d = Math.sqrt(R()) * (zn.w + 8), x = px + cx * d, z = pz + cz * d, y = groundY(x, z); if (y < -0.3 || waterK(x, z) > 0 || (PONDS.some(([a, b, r]) => Math.abs(a - x) < 8 && Math.hypot(a - x, b - z) < r + 1.8)) || noise(x * 0.15, z * 0.15) < 0.25) return; const f = zoneAt(x, z), cd = zoneDist(f, x, z); if ((f.town ? cd < 9 : cd < 2.8) || pathNear(x, z) < 2.8 || BUILDINGS.some((b) => inBuilding(b, x, z, 0.5))) return; fol.add('grass', x, y - 0.03, z, 0.8 + R() * 0.8, f.autumn ? 0xffe0b8 : undefined); if (R() < 0.04 && !f.autumn) fol.add('flower', x, y, z, 1 + R() * 0.5); });
+  for (const zn of ZONES) for (const [gx, gz, r] of zn.grass || []) for (let i = 0; i < r * r * 7; i++) { const a = R() * 6.28, d = Math.sqrt(R()) * (r + 2), x = gx + Math.cos(a) * d, z = gz + Math.sin(a) * d; if (inGrass(x, z)) fol.add('tall', x, groundY(x, z) - 0.05, z, 0.8 + R() * 0.4, zn.autumn ? 0xffe0b0 : zn.id === 'forest' ? 0xa8c8b0 : undefined); }
   const taken = new Set();
-  scatter(9000, (px, pz, cx, cz, zn) => {
-    const d = zn.w + 2 + Math.pow(R(), 1.6) * 45, x = px + cx * d, z = pz + cz * d, key = Math.round(x / 3.6) + ',' + Math.round(z / 3.6);
+  scatter(6000, (px, pz, cx, cz, zn) => {
+    const d = zn.w + 2 + Math.pow(R(), 1.6) * 45, x = px + cx * d, z = pz + cz * d, key = Math.round(x / 4.2) + ',' + Math.round(z / 4.2);
     if (taken.has(key) || waterK(x, z) > 0) return; taken.add(key);
-    const q = zoneAt(x, z); if (zoneDist(q, x, z) - q.w < (q.town ? 1.5 : 2.2) || (z < -245 && z > -295 && x > 170)) return;
+    const q = zoneAt(x, z); if (zoneDist(q, x, z) - q.w < (q.town ? 1.5 : 3) || (z < -245 && z > -295 && x > 170)) return;
     if (Object.values(CAVES).some((cv) => Math.hypot(cv.x - x, cv.z - z) < 14) || BUILDINGS.some((b) => inBuilding(b, x, z, 3)) || Math.hypot(x + 108, z - 10) < 12) return;
     const y = groundY(x, z); if (Math.hypot(x - 184, (z + 215) / 1.6) < 40) { if (R() < 0.3) fol.add('rock', x, y, z, 1 + R() * 3); return; }
     const s = 0.9 + R() * 0.7, r = R();
-    if (q.id === 'forest') fol.add(r < 0.45 ? 'pine' : 'tree', x, y - 0.2, z, s * 1.5, r < 0.45 ? undefined : 0x3a6a28);
+    if (q.id === 'forest') fol.add(r < 0.45 ? 'pine' : 'tree', x, y - 0.2, z, s * 1.4, r < 0.45 ? undefined : 0x3a6a28);
     else if (q.autumn) fol.add(r < 0.35 ? 'pine' : r < 0.8 ? 'autumn' : 'tree', x, y - 0.2, z, s, r > 0.6 && r < 0.8 ? 0xd8a030 : undefined);
     else fol.add(r < 0.2 ? 'pine' : q.cherry && r < 0.5 ? 'cherry' : 'tree', x, y - 0.2, z, s);
-    if (d < zn.w + 6) fol.add(q.rocky || R() < 0.25 ? 'rock' : 'bush', px + cx * (zn.w + 1.2), groundY(px + cx * (zn.w + 1.2), pz + cz * (zn.w + 1.2)) - 0.1, pz + cz * (zn.w + 1.2), 1 + R());
+    { const bx = px + cx * (zn.w + 1.5), bz2 = pz + cz * (zn.w + 1.5), qb = zoneAt(bx, bz2); if (d < zn.w + 6 && zoneDist(qb, bx, bz2) > qb.w + 1.2 && !BUILDINGS.some((b) => inBuilding(b, bx, bz2, 2))) fol.add(q.rocky || R() < 0.25 ? 'rock' : 'bush', bx, groundY(bx, bz2) - 0.1, bz2, 1 + R()); }
   });
   scatter(500, (px, pz, cx, cz, zn) => { if (zn.town || zn.flat) return; const d = 5 + R() * (zn.w - 5), x = px + cx * d, z = pz + cz * d; const q = zoneAt(x, z); if (q.town || q.flat || zoneDist(q, x, z) < 5 || inGrass(x, z, 1) || reservedHit(x, z, 4) || !clear(x, z, 1) || Object.values(CAVES).some((cv) => Math.hypot(cv.x - x, cv.z - z) < 10)) return; const y = groundY(x, z); const r = R();
     if (q.rocky || r < 0.3) { const s = 0.5 + R() * 0.9; fol.add('rock', x, y, z, s); area.circ(x, z, s * 0.95); }
@@ -349,8 +354,31 @@ export function buildOverworld() {
     fol.build(S3);
   for (const b of Object.values(batches)) b.build(S3, worldMats());
   ambience(area);
-  area.fol = fol; let ct = 0; area.updaters.push((dt, t, cam) => { if ((ct -= dt) < 0) { ct = 0.3; fol.cull(cam.position); area.light.sky.position.copy(cam.position); } });
+  area.fol = fol; let ct = 0; area.updaters.push((dt, t, cam) => { if ((ct -= dt) < 0) { ct = 0.3; fol.cull(cam.position); area.light.sky.position.copy(cam.position); }
+    // denser, greener air inside Viridian Forest
+    area.mist = lerp(area.mist || 0, zoneAt(cam.position.x, cam.position.z).id === 'forest' ? 1 : 0, Math.min(1, dt * 1.5)); S3.fog.density = lerp(area.light.fog, 0.013, area.mist); S3.fog.color.set(0xa9c0d8).lerp(MIST, area.mist); area.light.sun.intensity = lerp(4.2, 3.2, area.mist); });
   return area;
+}
+
+// Land beyond the height grid, stitched to its edge so there is no shelf. South side stays open sea.
+function buildFringe(S3) {
+  const ring = [], M = 90;
+  for (let i = 0; i < M; i++) ring.push([X0 + (i / M) * S, Z0, 0, -1]);
+  for (let i = 0; i < M; i++) ring.push([X0 + S, Z0 + (i / M) * S, 1, 0]);
+  for (let i = 0; i < M; i++) ring.push([X0 + S - (i / M) * S, Z0 + S, 0, 1]);
+  for (let i = 0; i < M; i++) ring.push([X0, Z0 + S - (i / M) * S, -1, 0]);
+  ring.push(ring[0]);
+  const rows = [0, 20, 60, 140, 300, 1000], pos = [], col = [], idx = [], c = new THREE.Color();
+  const cx = X0 + S / 2, cz = Z0 + S / 2;
+  ring.forEach(([x, z]) => {
+    const h0 = groundY(x - Math.sign(x - cx) * 0.01, z - Math.sign(z - cz) * 0.01), dx = (x - cx) / (S / 2), dz = (z - cz) / (S / 2);
+    rows.forEach((r, j) => { const X = x + dx * r, Z = z + dz * r; const sea = smooth(150, 200, Z); const tgt = lerp(25 + fbm(X * 0.006, Z * 0.006) * 70, -8, sea); const y = j ? lerp(h0, tgt, smooth(0, 140, r)) : h0 - 0.3; pos.push(X, y, Z); c.set(y < 1 ? 0x8a7a58 : 0x3f5a2c).multiplyScalar(0.8 + fbm(X * 0.02, Z * 0.02) * 0.5); col.push(c.r, c.g, c.b); });
+  });
+  const n = rows.length;
+  for (let i = 0; i < ring.length - 1; i++) for (let j = 0; j < n - 1; j++) { const a = i * n + j, b = a + n; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
+  if (g.attributes.normal.getY(3) < 0) { for (let i = 0; i < idx.length; i += 3) [idx[i + 1], idx[i + 2]] = [idx[i + 2], idx[i + 1]]; g.setIndex(idx); g.computeVertexNormals(); }
+  S3.add(new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 })));
 }
 
 export function particles(n, color, size, add = true) {
