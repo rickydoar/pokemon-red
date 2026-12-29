@@ -84,13 +84,13 @@ export function bolt(S, a, b, o = {}) {
 }
 // Ring that travels vertically.
 export function sweep(S, p, r, y0, y1, pal, life = 0.6, o = {}) {
-  return S.shape('energy', GEO.torus(0.05), { pal, life, glow: 1, flow: [1, 4, 0, -1], mask: [0, 0, 0, 0.6], ext: [0, 0.85, 0, 0], fn: (f, k) => {
+  return S.shape('energy', GEO.torus(0.03), { pal, life, glow: 0.9, flow: [1, 4, 0, -1], mask: [0, 0, 0, 0.8], ext: [0, 0.8, 2, 0], fn: (f, k) => {
     const d = o.delay || 0, t = seg(f.t, d, life); f.mesh.visible = t > 0;
     f.mesh.rotation.x = Math.PI / 2; f.mesh.position.set(p.x, lerp(y0, y1, ease.out(t)), p.z); f.mesh.scale.setScalar(r * lerp(1, o.grow ?? 1, t)); f.ero = seg(t, 0.5, 1) * 0.9; f.op = Math.min(1, t * 8);
   } });
 }
-export function shield(S, p, r, pal, life = 1) {
-  return S.shape('energy', GEO.dome(), { pal, life, glow: 0.8, order: 14, flow: [2, 1, 0, 0], ext: [0, 0.5, 0, 0.01], fn: (f, k) => { f.mesh.position.set(p.x, 0, p.z); f.mesh.scale.setScalar(r * (0.8 + 0.2 * ease.back(seg(k, 0, 0.3)))); f.u.uExt.value.w = 0.01 + seg(k, 0, 0.45); f.ero = seg(k, 0.65, 1); } });
+export function shield(S, p, r, pal, life = 1, op = 0.6) {
+  return S.shape('energy', GEO.dome(), { pal, life, glow: 0.7, op, order: 14, flow: [2, 1, 0, 0], ext: [0, 0.5, 0, 0.01], fn: (f, k) => { f.mesh.position.set(p.x, 0, p.z); f.mesh.scale.setScalar(r * (0.8 + 0.2 * ease.back(seg(k, 0, 0.3)))); f.u.uExt.value.w = 0.01 + seg(k, 0, 0.45); f.ero = seg(k, 0.65, 1); } });
 }
 // Contracting ring.
 export function implode(S, p, r, pal, life = 0.4, face = 'cam') {

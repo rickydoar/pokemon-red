@@ -75,7 +75,7 @@ const MOTIF = {
     return () => leaves(S, c, 40, 10, { cols: [0x7cc043, 0xa8d84a, 0xffa0c0], s: 0.18 });
   },
   fighting(S, s, { c, R, K, pal, H }) {
-    aura(S, s.home, R + 0.6, s.h + 2, pal, 1.3, { a: 0.7, glow: 1.2, top: 0.5 }); fireHelix(S, s, R + 0.7, s.h + 1.5, 2, pal);
+    aura(S, s.home, R + 0.6, s.h + 2, pal, 1.3, { a: 0.7, glow: 1.2, top: 0.5 }); helices(S, s.home, R + 0.9, s.h + 2, 1.3, pal, 3, 0.22 * K, { spin: 10 });
     cracks(S, s.home, R + 3, { pal, life: 2 });
     risers(S, s, R + 1.3, 12, 2.2, pal, 1.2, { w: 0.6, s: 0.16 });
     for (let i = 0; i < 5; i++) S.after(0.1 + i * 0.17, () => { const p = c.clone().addScaledVector(camRight(S), (i % 2 ? 1 : -1) * (R + 0.6)).setY(c.y + rand(-0.4, 0.8)); star(S, p, 1.1 * K, { pal, life: 0.2 }); ring(S, p, 1.6 * K, { pal, face: 'cam', life: 0.3 }); S.shake(0.35); if (i % 2 === 0) snd('hit'); });
@@ -94,7 +94,7 @@ const MOTIF = {
     snd('rock'); cracks(S, s.home, R + 3.5, { pal, life: 2.2 });
     S.shape('energy', GEO.cyl(1.8), { pal, life: 1.3, glow: 0.2, flow: [1, 1.5, 2.5, -0.8], mask: [0, 0.15, 0.6, 1.3], ext: [0, 0.55, 2, 0], fn: (f, k) => { f.mesh.position.set(s.home.x, 0, s.home.z); const g = ease.out(seg(k, 0, 0.3)) + 0.01; f.mesh.scale.set((R + 0.8) * g, H * g, (R + 0.8) * g); f.ero = 0.2 + seg(k, 0.65, 1); } });
     risers(S, s, R + 1.4, 16, 3, pal, 1.25, { w: 4, s: 0.18, col: [0xb08858, 0x8a6848, 0xc8a070] });
-    S.emit(1, 24, () => dust(S, s.home, 1.5, { r: R + 1, sp: 4, s: 0.8, c: 0xd8b080 }));
+    S.emit(1, 14, () => dust(S, s.home, 1.5, { r: R + 1.2, sp: 4, s: 0.7, c: 0xc89860, a: 0.45 }));
     S.emit(1, 8, () => S.shake(0.3));
     return () => { dust(S, s.home, 16, { r: R + 1, sp: 9, s: 1, c: 0xd8b080 }); S.shake(0.6); };
   },
@@ -102,7 +102,7 @@ const MOTIF = {
     snd('whoosh');
     helices(S, s.home, R + 0.5, H + 2, 1.3, pal, 5, 0.14 * K, { r1: R + 2.6, turns: 1.8, spin: 12, glow: 0.6 });
     swirl(S, s, SH.feather, 36, R + 1, { cols: [0xffffff, 0xd8e8ff, 0xf0e0c8], s: 0.28, s1: 0.25, r1: R + 3, v1: 7, w: 7, I: 0.3 });
-    for (let i = 0; i < 4; i++) sweep(S, s.home, R + 0.8, 0.2, H, pal, 0.7 + i * 0.15, { delay: i * 0.15, grow: 2 });
+    for (let i = 0; i < 3; i++) sweep(S, s.home, R + 0.8, 0.2, H, pal, 0.7 + i * 0.2, { delay: i * 0.2, grow: 2 });
     return () => { slash(S, c, 3 * K, { pal, roll: 0.4 }); slash(S, c, 3 * K, { pal, roll: 2.7, flip: true }); leaves(S, c, 24, 9, { sh: SH.feather, cols: [0xffffff, 0xd8e8ff], s: 0.25 }); };
   },
   psychic(S, s, { c, R, K, pal, H }) {
@@ -116,7 +116,7 @@ const MOTIF = {
   bug(S, s, { c, R, K, pal, H }) {
     for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU; streak(S, around(s, R + 3, 0.05, a), around(s, R * 0.6, s.h + 1.5, a + 2), { c1: around(s, R + 2, 1, a + 1), pal: [0xa0b080, 0xe8f0d8, 0xffffff, 0xffffff], r: 0.04, life: 1.2, delay: i * 0.05, len: 1, glow: 0.6 }); }
     for (let i = 0; i < cnt(70); i++) S.P.add(SH.glow, V(0, rand(0.3, s.h + 1), 0), V(0, rand(-1, 2), 0), { orb: orbit(s, R + rand(1.5, 3), rand(0, TAU), rand(5, 10) * (i % 2 ? 1 : -1), R + 0.3), c: i % 3 ? pal[2] : 0xfff060, s: 0.16, s1: 0.1, life: 0.9, delay: rand(0, 0.3), I: 2.5 });
-    shield(S, s.home, Math.max(R + 1, s.h + 0.3), pal, 1.1);
+    shield(S, s.home, Math.max(R + 1, s.h + 0.3), pal, 1.1, 0.45);
     return () => { for (let i = 0; i < 3; i++) slash(S, c, 2.6 * K, { pal, roll: i * 1.1, w: 0.2, life: 0.3 + i * 0.05 }); };
   },
   rock(S, s, { c, R, K, pal, H }) {

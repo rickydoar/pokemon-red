@@ -180,13 +180,13 @@ class Battle {
       if (play) s.c.play = play;
       o.visible = true; o.scale.setScalar(s.s); s.c.flash(); o.position.copy(s.home);
     }
-    if (!played) this.piece('land', s); if (s.h > 3) this.shake(0.5);
+    if (wild || (s.h > 3.2 && !s.c.float)) this.piece('land', s); if (s.h > 3) this.shake(0.5);
     cry(DEX[m.id].no);
     const intro = played || s.c.play?.('intro') || 0;
     if (m.shiny && !clock.skip) await this.piece('shiny', s);
     else if (intro > 0) await wait(Math.min(intro, 0.5) * T); else await anim(0.4 * T, (k) => { s.c.lunge = -Math.sin(k * Math.PI) * 0.8; });
     this.card(s, true);
-    if (wild) await this.msg(`A wild ${m.shiny ? 'shining ' : ''}${nameOf(m)} appeared!`); else await wait(clamp(intro - 0.5, 0.3, 0.7) * T);
+    if (wild) await this.msg(`A wild ${m.shiny ? 'shining ' : ''}${nameOf(m)} appeared!`); else await wait(this.pace.tier === 'boss' ? clamp(intro - 0.5, 0.3, 0.7) : clamp(intro - 0.5, 0.2, 0.5) * T);
   }
   async recall(s) {
     await this.piece('recall', s);

@@ -69,15 +69,15 @@ export async function leaderIntro(B, L, G) {
     S.emit(2.4, 30, () => { const a = rand(0, TAU); S.P.add(SH.spark, foe.obj.position.clone().add(V(Math.cos(a) * 1.6, 0.1, Math.sin(a) * 1.6)), V(0, rand(1.5, 3.5), 0), { c: pal[2], c2: pal[1], s: 0.03, life: 1, str: 0.05, I: 2 }); });
     S.after(0.7, () => { if (!act(foe, 'point', { dur: 1.5 })) foe.reach = 1; });
     snd('alert');
-    await drive(B, 2.1, (k, p, l) => { p.copy(orbitH(foe, lerp(0.75, 0.25, k), lerp(4.6, 3.1, k) * H / 1.6, lerp(0.45, H * 0.62, k))); aimOff(p, at.clone().setY(lerp(H * 0.55, H * 0.66, k)), l, -0.2); return lerp(40, 34, k); }, { featured: foe, e: ease.out });
+    await drive(B, 2.1, (k, p, l) => { p.copy(orbitH(foe, lerp(0.75, 0.25, k), lerp(5.2, 3.7, k) * H / 1.6, lerp(0.5, H * 0.58, k))); aimOff(p, at.clone().setY(lerp(H * 0.5, H * 0.6, k)), l, -0.2); return lerp(40, 35, k); }, { featured: foe, e: ease.out });
     dismiss(c); foe.reach = 0;
 
     // Challenger
-    const Hm = heightOf(me), am = me.obj.position.clone().setY(Hm * 0.62);
+    const Hm = heightOf(me), am = me.obj.position.clone().setY(Hm * 0.5);
     const v = card(B, 'clash', `<div class="clash-a"><small>Challenger</small><b>${esc(G.S.name)}</b>${balls(G.S.party.length)}</div><div class="clash-vs">VS</div><div class="clash-b"><small>Gym Leader</small><b>${esc(L.name)}</b>${balls(B.foes.length)}</div>`, col);
     snd('bighit'); S.post({ flash: 0.25, ab: 0.4 }); B.shake(0.4);
     act(me, 'point', { dur: 1.3 });
-    await drive(B, 1.5, (k, p, l) => { p.copy(orbitH(me, lerp(-0.2, -0.55, k), lerp(3.6, 3.0, k), Hm * 0.6)); aimOff(p, am, l, 0.2); return 36; }, { featured: me, e: ease.out, roll: 0.04 });
+    await drive(B, 1.5, (k, p, l) => { p.copy(orbitH(me, lerp(-0.2, -0.55, k), lerp(4.2, 3.6, k), Hm * 0.6)); aimOff(p, am, l, 0.2); return 36; }, { featured: me, e: ease.out, roll: 0.04 });
     dismiss(v);
   } finally { document.body.classList.remove('cine'); }
 }
@@ -93,7 +93,7 @@ export async function lastStand(B, L, m) {
     gather(S, foe.obj.position.clone().setY(1.2), 40, 3, { pal, over: 0.8, life: 0.4 });
     if (!act(foe, 'point', { dur: 1.4 })) foe.reach = 1;
     const at = foe.obj.position.clone().setY(H * 0.7);
-    await drive(B, 1.2, (k, p, l) => { p.copy(orbitH(foe, lerp(-0.5, -0.2, k), lerp(3.4, 2.6, k), H * 0.5)); aimOff(p, at, l, -0.18); return 36; }, { featured: foe, e: ease.out, roll: -0.05 });
+    await drive(B, 1.2, (k, p, l) => { p.copy(orbitH(foe, lerp(-0.5, -0.2, k), lerp(3.8, 3.0, k), H * 0.5)); aimOff(p, at, l, -0.18); return 36; }, { featured: foe, e: ease.out, roll: -0.05 });
   } finally { dismiss(c); foe.reach = 0; S.setDim(0, 3); document.body.classList.remove('cine'); B.hud.classList.remove('faceoff'); }
 }
 export function aceEntrance(B, s) {
@@ -138,7 +138,7 @@ function badgeGeo(id) {
 function makeBadge(id) {
   const { gem, rim } = badgeGeo(id), g = new THREE.Group();
   const water = id === 'cascade';
-  const body = gem(water ? [[1, 0.02], [0.86, 0.16], [0.62, 0.3], [0.34, 0.38]] : [[1, 0.02], [0.8, 0.2, 0.39], [0.5, 0.36, 0.39]], water ? 0x2f8cff : 0x9a96a0);
+  const body = gem(water ? [[1, 0.02], [0.86, 0.16], [0.62, 0.3], [0.34, 0.38]] : [[1, 0.02], [0.8, 0.2, 0.39], [0.5, 0.36, 0.39]], water ? 0x2f8cff : 0x8c8896);
   const stone = toon({ vertexColors: true, rim: 0.8, spec: 1.2, gloss: 50, soft: 0.06, character: true, emissive: water ? 0x1060c0 : 0x403c48, emissiveIntensity: water ? 0.7 : 0.5 });
   const gold = toon({ color: 0xf0c050, rim: 0.8, spec: 1.2, gloss: 40, character: true, emissive: 0x805010, emissiveIntensity: 0.6 });
   const parts = [new THREE.Mesh(body, stone), new THREE.Mesh(rim, gold)];
@@ -169,17 +169,17 @@ export async function badgeMoment(B, L, G) {
     if (!info) return;
     const [id, name] = info, pal = typePal(L.type), gold = PAL.gold;
     // Stage the badge in open air in front of the challenger.
-    const P = B.P, spot = V(0, 0, 1.5), at = V(0, 1.55, 1.5);
-    if (me) { me.obj.position.set(-1.25, 0, 0.2); me.obj.rotation.y = 0.35; me.cheer = 1; me.update(0.1); }
+    const P = B.P, spot = V(0, 0, 1.5), at = V(0, 1.75, 1.5);
+    if (me) { me.obj.position.set(-1.35, 0, 0.0); me.obj.rotation.y = 0.35; me.cheer = 1; me.update(0.1); }
     const hideP = P?.c.obj.visible;
-    if (hideP) { const e = extents(P); P.c.obj.position.set(1.3 + Math.min(e.w, 2) * 0.8, 0, -0.3 - Math.min(e.front, 2) * 0.5); P.c.obj.rotation.y = -0.4; play(P, 'happy', { dur: 2 }); }
+    if (hideP) { const e = extents(P); P.c.obj.position.set(1.25 + Math.min(e.w, 2) * 0.6, 0, -0.4 - Math.min(e.front, 2) * 0.5); P.c.obj.rotation.y = -0.4; play(P, 'happy', { dur: 2 }); }
     badge = makeBadge(id); badge.position.copy(at); S.root.add(badge);
     S.setDim(0.55, 3); S.setVig(0.45);
     const camAt = (a, d, y) => V(at.x + Math.sin(a) * d, y, at.z + Math.cos(a) * d);
     const wide = hideP ? clamp(P.h - 1.8, 0, 2) * 0.8 : 0;
     S.camSet(camAt(0.3, 4.2, 1.4), at, 38);
     snd('surge');
-    sigil(S, spot, 2.4, gold, 6, 1);
+    sigil(S, spot, 2.2, gold, 6, 1, { glow: 0.5, op: 0.6 });
     shaft(S, spot, 8, 1.3, gold[1], 6, 0.35);
     gather(S, at, 70, 3.5, { pal: gold, over: 0.7, life: 0.4, s: 0.04 });
     helices(S, spot, 1.0, 3.2, 1.3, pal, 3, 0.1);
@@ -187,7 +187,7 @@ export async function badgeMoment(B, L, G) {
     let t = 0, landed = false;
     const spin = (dt) => {
       t += dt; const u = ease.out(seg(t, 0, 1.5));
-      badge.scale.setScalar(Math.max(0.001, 0.36 * ease.back(seg(t, 0.1, 0.9))));
+      badge.scale.setScalar(Math.max(0.001, 0.42 * ease.back(seg(t, 0.1, 0.9))));
       badge.position.y = lerp(0.5, at.y, u) + Math.sin(t * 2) * 0.04 * u;
       badge.rotation.y = (1 - u) * TAU * 3 + Math.sin(t * 1.3) * 0.45 * u; badge.rotation.x = -0.08;
     };
@@ -211,8 +211,8 @@ export async function badgeMoment(B, L, G) {
     await drive(B, 4.2, (k, p, l, u) => {
       if (u > 0.28) land();
       const pull = ease.io(seg(u, 0.3, 0.75));
-      p.copy(camAt(lerp(0.35, 0, ease.out(u)), lerp(3.6, 5.2 + wide, pull), lerp(1.3, 1.45, pull)));
-      l.copy(look); l.y = lerp(at.y, at.y - 0.45 - wide * 0.2, pull);
+      p.copy(camAt(lerp(0.35, 0, ease.out(u)), lerp(4.4, 5.6 + wide, pull), lerp(1.5, 1.6, pull)));
+      l.copy(look); l.y = lerp(at.y - 0.3, at.y - 0.75 - wide * 0.2, pull);
       return 38;
     }, { e: ease.lin, featured: me });
     const early = t < 3; land(); t = Math.max(t, 1.5);
@@ -241,6 +241,7 @@ export function surgeCard(B, s, mv) {
 }
 export function catchCard(B, m, isNew) {
   if (clock.skip || !B.hud) return;
+  B.hud.classList.add('faceoff');
   const c = card(B, 'gotcha', `<small>${isNew ? 'New Pokédex entry' : 'Caught'}</small><h1>Gotcha!</h1>${CREST}<p>${esc(nameOf(m))} <span>Lv ${m.lv}</span></p>`);
   uiAfter(2.6, () => dismiss(c));
 }

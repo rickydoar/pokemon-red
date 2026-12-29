@@ -30,7 +30,7 @@ const react = (s, power = 0.4) => { s.c.wobble = Math.max(s.c.wobble || 0, 0.6);
 
 function zee(S, s, i) {
   const K = size(s), R = camRight(S), p = head(s, 0.05).addScaledVector(R, 0.3 * K);
-  glyph(S, GL.zee, p, { c: 0x9ab4ff, s: 0.24 * K, s1: (0.42 + i * 0.06) * K, v: R.clone().multiplyScalar(0.7 * K).setY(0.75 * K), life: 1.3, delay: i * 0.28, rot: -0.25 + i * 0.12, sway: 0.5, I: 0.5 });
+  glyph(S, GL.zee, p, { c: 0x9ab4ff, s: 0.3 * K, s1: (0.5 + i * 0.07) * K, v: R.clone().multiplyScalar(0.7 * K).setY(0.75 * K), life: 1.3, delay: i * 0.28, rot: -0.25 + i * 0.12, sway: 0.5, I: 0.5 });
 }
 function dizzy(S, s, dur) {
   const K = size(s), c = head(s, 0.25), r = clamp(extents(s).w, 0.5, 1.1) * 0.9 + 0.15;
@@ -56,7 +56,7 @@ export async function status(B, s, kind, mode = 'on') {
   switch (kind) {
     case 'par': {
       const pal = TPAL.electric; snd('electric');
-      pulse(S, s, 0xffd020, 0.9, 0.7, 4); react(s, 0.3);
+      pulse(S, s, 0xffd020, 0.45, 0.7, 4); react(s, 0.3);
       for (let i = 0; i < 6; i++) S.after(i * 0.1, () => { zap(S, s, 3); sparks(S, onBody(s), 5, 6, { pal, g: 0 }); });
       for (let i = 0; i < 3; i++) { const a = (i / 3) * TAU; glyph(S, GL.bolt, c.clone().addScaledVector(camRight(S), (i - 1) * (R + 0.2)).setY(c.y + (i === 1 ? s.h * 0.6 : 0.2)), { c: 0xffd820, s: 0.5 * K, life: 0.5, delay: i * 0.12, rot: Math.sin(a) * 0.5, I: 1.2 }); }
       groundRing(S, s.home, (R + 1.2) * 1.2, { pal, life: 0.4 }); S.light(c, 0xffd040, 90);
@@ -64,7 +64,7 @@ export async function status(B, s, kind, mode = 'on') {
     }
     case 'psn': {
       const pal = TPAL.poison; snd('debuff');
-      pulse(S, s, 0xa040e0, 0.8, 0.8, 2); if (tick) react(s, 0.35);
+      pulse(S, s, 0xa040e0, 0.5, 0.8, 2); if (tick) react(s, 0.35);
       toxic(S, s, 26, 0.5);
       groundPatch(S, s.home, R + 1.1, [0x3a1060, 0x8a30c0], { life: 1.4, a: 0.55 });
       for (let i = 0; i < 3; i++) glyph(S, GL.drop, c.clone().addScaledVector(camRight(S), (i - 1) * (R + 0.3)).setY(s.h * (i === 1 ? 1.15 : 0.7)), { c: 0xc070ff, s: 0.24 * K, v: V(0, -0.6, 0), life: 0.7, delay: i * 0.1 });
@@ -73,9 +73,9 @@ export async function status(B, s, kind, mode = 'on') {
       break;
     }
     case 'brn': {
-      snd('fire'); pulse(S, s, 0xff5010, 0.9, 0.7, 2); if (tick) react(s, 0.35);
-      burn(S, s.home, R + 0.2, 0.9, 5);
-      S.emit(0.5, 40, () => flames(S, onBody(s), 1.4, 1.5, { s: 0.32 * K, r: 0.1 }));
+      snd('fire'); pulse(S, s, 0xff5010, 0.5, 0.7, 2); if (tick) react(s, 0.35);
+      burn(S, s.home, R + 0.3, 0.9, 4);
+      S.emit(0.5, 26, () => flames(S, onBody(s, 1.1), 1.4, 1.5, { s: 0.26 * K, r: 0.1 }));
       embers(S, c, 24, 3, { r: R * 0.7, over: 0.4 }); 
       glowAt(S, s.home, R + 2, { pal: PAL.fire, ground: true, glow: 0.6, life: 0.9 }); S.light(c, 0xff6020, 100);
       break;
@@ -101,8 +101,8 @@ export async function status(B, s, kind, mode = 'on') {
     case 'flinch': {
       react(s, 0.5); pulse(S, s, 0xffffff, 0.5, 0.3, 1);
       const Rt = camRight(S), h = head(s, 0);
-      for (const d of [-1, 1]) for (let i = 0; i < 3; i++) { const dir = Rt.clone().multiplyScalar(d).setY(0.2 + i * 0.5).normalize(); streak(S, h.clone().addScaledVector(dir, 0.5 * K), h.clone().addScaledVector(dir, 1.1 * K), { pal: PAL.hit, r: 0.1, life: 0.5, len: 1 }); }
-      glyph(S, GL.drop, h.clone().addScaledVector(Rt, 0.5 * K), { c: 0x80c8ff, s: 0.32 * K, v: V(0, -0.3, 0), life: 0.7, I: 0.3 });
+      for (const d of [-1, 1]) for (let i = 0; i < 3; i++) { const dir = Rt.clone().multiplyScalar(d).setY(0.1 + i * 0.55).normalize(); S.P.add(SH.spark, h.clone().addScaledVector(dir, 0.6 * K), dir.multiplyScalar(3 * K), { c: 0xfff0a0, c2: 0xffa040, s: 0.06 * K, s1: 0.03, life: 0.45, str: 0.12, drag: 4, I: 1.5 }); }
+      glyph(S, GL.drop, h.clone().addScaledVector(Rt, 0.55 * K).setY(h.y - 0.3 * K), { c: 0x80c8ff, s: 0.32 * K, v: V(0, -0.3, 0), life: 0.7, I: 0.3 });
       hold = 0.25; break;
     }
     case 'wake': case 'calm': {
@@ -141,20 +141,20 @@ export async function stat(B, s, key, v) {
   focus(B, s, { fill: 0.42, sy: 0.53, life: 1.2 });
   snd(up ? 'buff' : 'debuff');
   aura(S, s.home, R + 0.35, s.h + 1.2, pal, 1.0, { down: !up, a: 0.4 });
-  const n = big ? 4 : 3;
-  for (let i = 0; i < n; i++) sweep(S, s.home, R + 0.3, up ? lo : hi, up ? hi : lo, pal, 0.6 + i * 0.13, { delay: i * 0.13, grow: up ? 1.1 : 0.85 });
+  const n = big ? 3 : 2;
+  for (let i = 0; i < n; i++) sweep(S, s.home, R + 0.35, up ? lo : hi, up ? hi : lo, pal, 0.65 + i * 0.2, { delay: i * 0.2, grow: up ? 1.15 : 0.8 });
   arrows(S, s, up, pal, big ? 6 : 4);
   for (let i = 0, N = cnt(big ? 40 : 24); i < N; i++) { const a = rand(0, TAU), q = V(s.home.x + Math.cos(a) * (R + 0.2), up ? lo : hi, s.home.z + Math.sin(a) * (R + 0.2)); S.P.add(SH.spark, q, V(0, (up ? 1 : -1) * rand(4, 7), 0), { c: pal[2], c2: pal[1], s: 0.04, life: 0.4, str: 0.08, I: 1.8, delay: rand(0, 0.5) }); }
   if (up) {
     if (key === 'def' || key === 'spd') shield(S, s.home, Math.max(R + 0.6, s.h * 0.95), pal, 1.0);
-    if (key === 'spe') helices(S, s.home, R + 0.5, s.h + 0.5, 0.8, pal, 3, 0.1, { spin: 14 });
-    if (key === 'atk' || key === 'spa') { groundRing(S, s.home, R + 2.5, { pal, life: 0.5 }); flare(S, c, 1.4 * K, { pal, life: 0.3, glow: 0.8 }); }
+    if (key === 'spe') helices(S, s.home, R + 0.6, s.h + 0.5, 0.8, pal, 2, 0.07, { spin: 14 });
+    if (key === 'atk' || key === 'spa') { groundRing(S, s.home, R + 1.8, { pal, life: 0.5 }); flare(S, c, 1.2 * K, { pal, life: 0.3, glow: 0.8 }); }
     if (!play(s, 'taunt', { dur: 0.8 })) play(s, 'charge', { dur: 0.6 });
     if (big) S.post({ ab: 0.25, shock: 0.3, at: c });
   } else {
     react(s, 0.25); dust(S, s.home, 5, { r: R * 0.8, c: 0x8090d0, a: 0.4, s: 0.4 });
   }
-  pulse(S, s, pal[1], 0.55, 0.7, big ? 3 : 2); S.light(c, pal[1], 70);
+  pulse(S, s, pal[1], 0.35, 0.7, big ? 3 : 2); S.light(c, pal[1], 70);
   await wait(0.4 * pace(B));
 }
 
@@ -195,17 +195,17 @@ export async function levelUp(B, s) {
   const S = stageOf(B), K = size(s), c = mid(s), R = rad(s), pal = PAL.gold;
   focus(B, s, { fill: 0.42, sx: 0.42, sy: 0.53, ang: 0.55, life: 2.5, swing: 0.12 });
   shaft(S, s.home, 5 * K, R + 1.2, pal[1], 1.6, 0.7);
-  rays(S, c, 3.6 * K, pal[1], 1.8, 0.55);
+  rays(S, c, 3.2 * K, pal[1], 1.8, 0.45);
   aura(S, s.home, R + 0.5, s.h + 3, pal, 1.3, { a: 0.4 });
   sigil(S, s.home, R + 1.4, pal, 2, 2);
-  groundRing(S, s.home, R + 4, { pal, life: 0.7 });
+  groundRing(S, s.home, R + 2.5, { pal, life: 0.7 });
   helices(S, s.home, R + 0.6, s.h + 1.5, 1.2, pal, 2, 0.1 * K);
   arrows(S, s, true, pal, 4);
   flare(S, c, 2.2 * K, { pal, life: 0.4, sx: 1.6 });
   for (let i = 0; i < 10; i++) { const a = (i / 10) * TAU, d = camRight(S).multiplyScalar(Math.cos(a)).addScaledVector(camUp(S), Math.sin(a)); glyph(S, GL.star, c, { c: i % 2 ? 0xffd040 : 0xfff2a0, s: 0.3 * K, v: d.multiplyScalar(6 * K), drag: 3.5, life: 1, spin: 4, delay: 0.05 }); }
   glints(S, c, 26, R + 1.4, { pal, over: 1.4, rise: 1.2, s: 0.26 });
   S.post({ flash: 0.12, col: 0xfff0c0 }); S.light(c, 0xffc040, 120);
-  pulse(S, s, 0xffd060, 0.7, 0.8, 1);
+  pulse(S, s, 0xffd060, 0.45, 0.8, 1);
   if (!play(s, 'happy', { dur: 1.3 })) anim(0.8, (k) => (s.c.obj.position.y = Math.abs(Math.sin(k * TAU)) * 0.45), ease.lin);
   await wait(0.35);
 }
@@ -243,18 +243,18 @@ export async function immune(B, D) {
 export async function shiny(B, s) {
   const S = stageOf(B), K = size(s), c = mid(s), R = Math.max(rad(s), s.h * 0.5) + 0.5, Rt = camRight(S), U = camUp(S);
   const cols = [0xfff0a0, 0xffc8f0, 0xb8f0ff, 0xd8ffc0, 0xffe070];
-  snd('item'); if (B.director?.cur) B.director.apGoal = 0;
+  snd('item'); focus(B, s, { fill: 0.42, ang: s.mine ? 0.5 : 0.42, life: 1.5, push: -0.06 });
   // The classic ring of stars bursting outward, then a second inner ring.
   for (let w = 0; w < 2; w++) for (let i = 0; i < 8; i++) {
     const a = (i / 8) * TAU + w * 0.39, d = Rt.clone().multiplyScalar(Math.cos(a)).addScaledVector(U, Math.sin(a));
-    glyph(S, GL.star, c, { c: cols[(i + w) % 5], life: 0.9, delay: w * 0.3, I: 1.1, fn: (it, k) => { it.p.copy(c).addScaledVector(d, R * (0.5 + (w ? 0.7 : 1.1) * ease.out(k))); it.size = (w ? 0.18 : 0.28) * K * Math.sin(Math.PI * k) ** 0.6; it.rot = k * 3; } });
+    glyph(S, GL.star, c, { c: cols[(i + w) % 5], life: 0.9, delay: w * 0.3, I: 1.1, fn: (it, k) => { it.p.copy(c).addScaledVector(d, R * (0.55 + (w ? 0.35 : 0.6) * ease.out(k))); it.size = (w ? 0.14 : 0.22) * K * Math.sin(Math.PI * k) ** 0.6; it.rot = k * 3; } });
   }
-  rays(S, c, 3.2 * K, 0xffe8a0, 1.4, 0.6);
-  flare(S, c, 2.4 * K, { pal: PAL.gold, life: 0.45, sx: 1.5 });
-  ring(S, c, 2.6 * K, { pal: PAL.gold, face: 'cam', life: 0.6, w: 0.15 });
-  S.after(0.3, () => ring(S, c, 2.2 * K, { pal: TPAL.fairy, face: 'cam', life: 0.6, w: 0.15 }));
-  for (let i = 0; i < cnt(36); i++) S.P.add(SH.glint, c.clone().add(rdir(R * rand(0.6, 1.4))), V(0, 0.3, 0), { c: cols[i % 5], s: rand(0.15, 0.35) * K, life: rand(0.4, 0.8), delay: rand(0, 1.1), I: 2 });
-  pulse(S, s, 0xfff0c0, 0.8, 0.6, 1);
+  rays(S, c, 2.6 * K, 0xffe8a0, 1.4, 0.4);
+  flare(S, c, 1.3 * K, { pal: PAL.gold, life: 0.35, sx: 1.5, glow: 0.8 });
+  ring(S, c, 2.0 * K, { pal: PAL.gold, face: 'cam', life: 0.6, w: 0.12 });
+  S.after(0.3, () => ring(S, c, 1.7 * K, { pal: TPAL.fairy, face: 'cam', life: 0.6, w: 0.15 }));
+  for (let i = 0; i < cnt(36); i++) S.P.add(SH.glint, c.clone().add(rdir(R * rand(0.6, 1.2))), V(0, 0.3, 0), { c: cols[i % 5], s: rand(0.12, 0.26) * K, life: rand(0.4, 0.8), delay: rand(0, 1.1), I: 2 });
+  pulse(S, s, 0xfff0c0, 0.4, 0.6, 1);
   await wait(0.9);
 }
 

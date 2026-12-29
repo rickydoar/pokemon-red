@@ -9,7 +9,7 @@ const TIERS = {
   fresh: { intro: 2.6, introFrom: 0, faceOff: 'full', msg: 0.9, fx: 0.95, cam: 0.95, fade: 1, showThrow: true, showSwitch: false },
   normal: { intro: 1.5, introFrom: 0.35, faceOff: 'short', msg: 0.82, fx: 0.88, cam: 0.85, fade: 0.85, showThrow: true, showSwitch: false },
   // Routine wild encounters.
-  brisk: { intro: 1.0, introFrom: 0.55, faceOff: 'none', msg: 0.7, fx: 0.78, cam: 0.75, fade: 0.7, showThrow: false, showSwitch: false },
+  brisk: { intro: 0.9, introFrom: 0.6, faceOff: 'none', msg: 0.7, fx: 0.75, cam: 0.75, fade: 0.7, showThrow: false, showSwitch: false },
 };
 
 export function paceFor(B, G, leader) {
@@ -28,5 +28,8 @@ export function paceFor(B, G, leader) {
   if (B.paceTier && TIERS[B.paceTier]) tier = B.paceTier;
   const p = { tier, ...TIERS[tier] };
   if (leader) p.intro = 2.6;
+  // Wild fights never need the full stand-off twice.
+  if (!B.trainer && tier === 'fresh' && !foe?.shiny) p.faceOff = 'short';
+  if (!B.trainer && tier === 'normal') { p.showThrow = false; p.faceOff = 'none'; }
   return p;
 }

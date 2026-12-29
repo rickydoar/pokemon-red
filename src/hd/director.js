@@ -195,7 +195,15 @@ export class Director {
       const eb = bounds(best.pos, best.look, fov, aspect, eh), pb = bounds(best.pos, best.look, fov, aspect, ph);
       if (eb.y0 < 0.17 && eb.x1 > 0.62) { const sh = Math.min(0.17 - eb.y0, Math.max(0, 0.9 - pb.y1), 0.08); if (sh > 0) best.look = frame(best.pos, best.look, 0.5, 0.5 + sh, fov, aspect); }
     }
-    best.look = keepIn(best.pos, best.look, fov, aspect, [...ph, ...eh], margin.l, margin.r, margin.t, margin.b);
+    const all = [...ph, ...eh];
+    best.look = keepIn(best.pos, best.look, fov, aspect, all, margin.l, margin.r, margin.t, margin.b);
+    // Whatever still spills over is taken up by the lens.
+    for (let i = 0; i < 3; i++) {
+      const bb = bounds(best.pos, best.look, fov, aspect, all), need = Math.max((bb.y1 - bb.y0) / (margin.b - margin.t), (bb.x1 - bb.x0) / (margin.r - margin.l));
+      if (need <= 1.01 || fov >= 70) break;
+      fov = Math.min(70, (2 * Math.atan(Math.tan(fov * 0.5 * RAD) * need * 1.02)) / RAD);
+      best.look = keepIn(best.pos, best.look, fov, aspect, all, margin.l, margin.r, margin.t, margin.b);
+    }
     // Re-anchor the look point between the fighters so blends orbit sensibly.
     const dir = best.look.clone().sub(best.pos).normalize();
     best.look = best.pos.clone().addScaledVector(dir, d + B.gap * 0.6);
@@ -227,17 +235,22 @@ export class Director {
       case 'chase': {
         // Over the shoulder, travelling with the charge.
         const fov = this.fit(46), s = frameSize(A), e = extents(A);
-        const reach = Math.max(2.0 + s * 1.15, e.back + 2.2);
-        const pos = around(A, fwd, Math.PI - 0.7 - clamp((e.w - 1.2) * 0.15, 0, 0.25), reach, A.h * 0.8 + 0.45);
+        // Big attackers are shot from wider and higher so they frame the target instead of hiding it.
+        const bulk = clamp((Math.max(s, e.back * 1.2) - 2) / 2, 0, 1);
+        const reach = Math.max(2.0 + s * 1.15 + bulk * 2.5, e.back + 2.2);
+        const pos = around(A, fwd, Math.PI - 0.7 - bulk * 0.45, reach, A.h * 0.8 + 0.45 + bulk * 0.8);
         const at = midOf(A).lerp(midOf(D), 0.55);
         let look = frame(pos, at, mine ? 0.56 : 0.44, 0.5, fov, asp);
-        if (D?.c) look = keepIn(pos, look, fov, asp, hull(D), 0.15, 0.85, 0.12, 0.88);
+        if (A.c && D?.c) {
+          look = keepIn(pos, look, fov, asp, [...hull(A), ...hull(D)], 0.02, 0.98, 0.08, 0.95);
+          look = keepIn(pos, look, fov, asp, hull(D), 0.15, 0.85, 0.12, 0.88);
+        }
         Object.assign(S, { pos, look, fov, roll: (mine ? -1 : 1) * 0.05, zoom: 3, hand: 1.5, life: 1.2 });
         S.move.copy(fwd).multiplyScalar(1.6); break;
       }
       case 'impact': {
         // Three-quarter on the defender with room on the incoming side.
-        const fov = this.fit(40), sd = frameSize(D), sa = frameSize(A), s = Math.max(sd, Math.min(sa * 0.85, sd * 1.9)), d = distFor(s, 0.52, fov) + 0.9;
+        const fov = this.fit(40), sd = frameSize(D), sa = frameSize(A), s = Math.max(sd, Math.min(sa * 0.85, sd * 1.6)), d = distFor(s, 0.52, fov) + 0.9;
         const back = fwd.clone().negate();
         // A towering attacker calls for a wider angle so it does not wall off the hit.
         const ang = (alt ? 1.05 : 0.85) + clamp((sa - sd - 0.8) * 0.2, 0, 0.35);

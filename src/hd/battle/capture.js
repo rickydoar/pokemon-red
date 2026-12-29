@@ -97,11 +97,11 @@ export async function recall(B, s) {
   if (B.director?.hd) {
     // Look across the beam so it sweeps through the frame.
     const side = V(-dir.z, 0, dir.x).normalize(); if (side.x < 0) side.negate();
-    const at = c.clone().addScaledVector(dir, 0.8 * K), d = (Math.max(s.h, R * 1.4, 1.3) / 0.4) * 1.5;
+    const at = c.clone().addScaledVector(dir, 0.6 * K), d = (Math.max(s.h, R * 1.4, 1.3) / 0.45) * 1.5;
     cutTo(B, at.clone().addScaledVector(side, d).addScaledVector(dir, -d * 0.25).setY(s.cy + 0.4), at, { fov: 38, focus: c, move: side.clone().multiplyScalar(-0.4), life: 1.2 });
   }
   const core = c.clone();
-  beam(S, end, () => core, 0.05, 0.5 * K, pal, 0.75, { rev: true, a: 0.6 });
+  beam(S, end, () => core, 0.04, 0.35 * K, pal, 0.75, { rev: true, a: 0.5, glow: 0.8 });
   beam(S, end, () => core, 0.03, 0.08, pal, 0.7, { rev: true, hel: [0.1, 0.8 * K, 3, 0] });
   gather(S, () => core, 30, 1.6 * K, { pal, over: 0.4 });
   groundRing(S, s.home, R + 2, { pal, life: 0.5 });
@@ -140,14 +140,15 @@ export async function capture(B, E, { item = 'pokeball', ok, n }) {
     const f = hitAt.clone().sub(from).setY(0).normalize(), right = V(-f.z, 0, f.x);
     // Travel on the +X side, wide of the player's own fighter.
     if (right.x < 0) right.negate();
-    const camA = from.clone().addScaledVector(f, -1.0).addScaledVector(right, 2.6).setY(2.6), look = V(), pos = V();
+    const camA = from.clone().addScaledVector(f, 1.5).addScaledVector(right, 3.2).setY(2.2), look = V(), pos = V();
     const dist = from.distanceTo(hitAt), dur = clamp(dist / 22, 0.6, 0.85);
-    S.camSet(camA, hitAt, 46);
+    S.camSet(camA, from, 46);
     if (D) D.featured = null;
     await fly(S, ball, from, hitAt, 1.8, dur, pal, (k, p) => {
-      pos.copy(camA).addScaledVector(f, ease.io(k) * dist * 0.5).addScaledVector(right, 3.5 * ease.out(k)); pos.y = lerp(2.6, 2.4 + E.h * 0.4, k);
-      look.copy(p).lerp(hitAt, 0.2 + k * 0.6);
-      S.camLock(pos, look, lerp(46, 40, k));
+      // Track alongside the ball, staying outside the player's fighter.
+      pos.copy(camA).addScaledVector(f, k * dist * 0.62).addScaledVector(right, 2.5 * ease.out(k)); pos.x = Math.max(pos.x, lerp(camA.x, 5.5, seg(k, 0, 0.4))); pos.y = lerp(2.2, 2.0 + E.h * 0.3, k);
+      look.copy(p).lerp(hitAt, 0.15 + k * 0.6);
+      S.camLock(pos, look, lerp(48, 42, k));
     });
 
     // 2. strike and absorb
@@ -163,7 +164,7 @@ export async function capture(B, E, { item = 'pokeball', ok, n }) {
     flare(S, top, 1.3, { pal: red, life: 0.3 });
     S.light(c, 0xff4030, 120);
     const core = c.clone();
-    beam(S, top, () => core, 0.08, 0.7 * K, red, 0.75, { rev: true, a: 0.55 });
+    beam(S, top, () => core, 0.08, 0.6 * K, red, 0.75, { rev: true, a: 0.5, glow: 0.8 });
     for (let i = 0; i < 3; i++) beam(S, top, () => core, 0.03, 0.07, red, 0.7, { rev: true, hel: [0.1, (R + 0.3), 2, (i / 3) * TAU] });
     gather(S, top, 40, 2.5 * K, { pal: red, over: 0.5 });
     await anim(0.2, (k) => E.c.flash(0xff3020, k * 2.5));
@@ -228,7 +229,7 @@ export async function capture(B, E, { item = 'pokeball', ok, n }) {
       sparks(S, g, 24, 5, { pal: gold, g: 3, l: 1.5, s: 0.02 });
       glints(S, g.clone().setY(0.5), 22, 1.1, { pal: gold, over: 1.6, s: 0.12, rise: 0.4 });
       S.post({ flash: 0.15, col: 0xfff0c8 }); S.light(g, 0xffc040, 60);
-      if (D?.hd) cutTo(B, camG(ca + 0.25, cdist * 1.35, 0.8), lookG.clone().setY(0.45), { fov: 34, ap: 0, focus: g, cut: false, dur: 1.2, move: V(0.3, 0.05, 0.1), life: 3 });
+      if (D?.hd) cutTo(B, camG(ca + 0.25, cdist * 1.4, 0.9), lookG.clone().setY(0.62), { fov: 34, ap: 0, focus: g, cut: false, dur: 1.2, move: V(0.3, 0.05, 0.1), life: 3 });
       if (h) h.cheer = 1;
       keep = true;
       await wait(0.35);
