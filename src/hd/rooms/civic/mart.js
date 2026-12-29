@@ -9,8 +9,8 @@ const BLUE = 0x3478dc, BLUE2 = 0x2a58b0, SKY = 0x8cc4f4, WHITE = 0xf6f6f2, GOLD 
 
 const THEMES = {
   v_mart: { view: 'green', pal: [0xeef0ea, 0x58b878, 0xffc040], name: 'VIRIDIAN', out: {} },
-  p_mart: { view: 'stone', pal: [0xeee8e0, 0xe8903e, 0xffd060], name: 'PEWTER', out: { grass: 0x9aa04a, grass2: 0xc0b05a, trees: [0xd8782e, 0xe8a83a, 0x6a9a48], rocks: true, flowers: [0xffa040, 0xffd04a] } },
-  c_mart: { view: 'water', pal: [0xeaf2f4, 0xf08ab4, 0x60d0d8], name: 'CERULEAN', out: { trees: [0xf59ac0, 0xffb8d4, 0x5aa648], water: true, flowers: [0xff9ec4, 0xfff4f8, 0x8ac8ff] } },
+  p_mart: { view: 'stone', pal: [0xeee8e0, 0xe8903e, 0xffd060], name: 'PEWTER', out: { grass: 0x8a9a48, grass2: 0xb0a85a, trees: ['autumn', 'ginkgo', 'tree'], rocks: true, blooms: [1, 5] } },
+  c_mart: { view: 'water', pal: [0xeaf2f4, 0xf08ab4, 0x60d0d8], name: 'CERULEAN', out: { trees: ['blossom', 'blossom', 'tree'], water: true, blooms: [2, 0, 3] } },
 };
 
 // ---------------------------------------------------------------- goods (origin at base, front +Z)
@@ -95,7 +95,7 @@ const potionDraw = (g, x, y, r) => { P.rr(g, x - r * 0.5, y - r * 0.4, r, r * 1.
 
 function layout() {
   const B = new Build(21, HW, HD), K = B.K;
-  shell(B, H, { wallSlot: 1, cap: 0x4a68a8, curb: BLUE, step: [2.8, 1.2] });
+  shell(B, H, { wallSlot: 1, cap: 0x5a7ab8, curb: BLUE, outer: 0xe4e8ee, step: [2.8, 1.2] });
   const trim = (len, full) => {
     K.m(0xc8dcf4); K.box(0, 0.5, 0.04, len, 1.0, 0.08, { b: 0, ao: 0.3, skip: 'yz' });
     K.m(BLUE, F.gloss); K.box(0, 1.03, 0.06, len, 0.1, 0.12, { b: 0.03 }); K.box(0, 0.08, 0.09, len, 0.16, 0.05, { b: 0.01 });

@@ -12,9 +12,9 @@ const RED = 0xe8503f, RED2 = 0xc23c3c, WHITE = 0xfaf4ec;
 
 const THEMES = {
   v_center: { name: 'VIRIDIAN CITY', view: 'green', pal: [0xf8e6d2, 0x5fae6a, 0xf2b84a, 0xa8d08a, 0xc98c58, 0x4f9a48], floor: '#ecd6b8', flowers: [0xffc93a, 0xfff4e0, 0xff8a5a], out: {} },
-  p_center: { name: 'PEWTER CITY', view: 'stone', pal: [0xe9e0d6, 0xd98a3e, 0x7f93a8, 0xd8b48a, 0xa8a09a, 0xd8782e], floor: '#e6dccf', flowers: [0xff9a3a, 0xffd04a, 0xfff0d8], out: { grass: 0x9aa04a, grass2: 0xc0b05a, trees: [0xd8782e, 0xe8a83a, 0x6a9a48], rocks: true, flowers: [0xffa040, 0xffd04a] } },
-  m_center: { name: 'MT. MOON', view: 'moon', pal: [0xeedfe6, 0x8f7ad0, 0x6ac8d8, 0xc4b4e4, 0xa8704c, 0xe0883a], floor: '#ecdcd8', flowers: [0xc8a0ff, 0xffa8d0, 0xfff4f0], out: { grass: 0x8a9a58, grass2: 0xb8a060, trees: [0xe0883a, 0xc8603a, 0xf0b040], rocks: true, flowers: [0xc8a0ff, 0xffa8d0] } },
-  c_center: { name: 'CERULEAN CITY', view: 'water', pal: [0xeaf0f0, 0x4aa8d8, 0xff9ec4, 0xa8d8ec, 0xd8a878, 0xf59ac0], floor: '#eeeae2', flowers: [0xff9ec4, 0xfff4f8, 0x8ac8ff], out: { trees: [0xf59ac0, 0xffb8d4, 0x5aa648], water: true, flowers: [0xff9ec4, 0xfff4f8, 0x8ac8ff] } },
+  p_center: { name: 'PEWTER CITY', view: 'stone', pal: [0xe9e0d6, 0xd98a3e, 0x7f93a8, 0xd8b48a, 0xa8a09a, 0xd8782e], floor: '#e6dccf', flowers: [0xff9a3a, 0xffd04a, 0xfff0d8], out: { grass: 0x8a9a48, grass2: 0xb0a85a, trees: ['autumn', 'ginkgo', 'tree'], rocks: true, blooms: [1, 5] } },
+  m_center: { name: 'MT. MOON', view: 'moon', pal: [0xeedfe6, 0x8f7ad0, 0x6ac8d8, 0xc4b4e4, 0xa8704c, 0xe0883a], floor: '#ecdcd8', flowers: [0xc8a0ff, 0xffa8d0, 0xfff4f0], out: { grass: 0x7a8a50, grass2: 0xa89a60, trees: ['maple', 'autumn'], pines: true, rocks: true, blooms: [4, 2] } },
+  c_center: { name: 'CERULEAN CITY', view: 'water', pal: [0xeaf0f0, 0x4aa8d8, 0xff9ec4, 0xa8d8ec, 0xd8a878, 0xf59ac0], floor: '#eeeae2', flowers: [0xff9ec4, 0xfff4f8, 0x8ac8ff], out: { trees: ['blossom', 'blossom', 'tree'], water: true, blooms: [2, 0, 3] } },
 };
 
 // ---------------------------------------------------------------- paintings
@@ -54,7 +54,7 @@ const prof = (hw, y0, y1, b = 0.05, k0 = 0.8) => [[-hw, y0, k0], [hw, y0, k0], [
 
 function layout() {
   const B = new Build(11, HW, HD), K = B.K, S = B.S;
-  shell(B, H, { wallSlot: 1, cap: 0xb86a68, curb: RED, step: [2.6, 1.25] });
+  shell(B, H, { wallSlot: 1, cap: 0xc8706a, curb: RED, outer: 0xf0dccb, step: [2.6, 1.25] });
 
   // wainscot, cornice
   const trim = (len, h, full) => {

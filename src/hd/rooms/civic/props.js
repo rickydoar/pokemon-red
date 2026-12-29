@@ -143,7 +143,7 @@ export function frame(B, x, y, w, h, pic, col = C.wood, mode = 0, k = 1) {
 /**
  * Cutaway shell. sideH(z) gives side wall height so the front can step down.
  */
-export function shell(B, H, { wall, wallSlot = 0, cap = C.ink, thick = 0.4, layer = 'plaster', front = 0.35, step = null, curb = cap, curbTop = C.white }) {
+export function shell(B, H, { wall, wallSlot = 0, cap = C.ink, thick = 0.4, layer = 'plaster', front = 0.35, step = null, curb = cap, curbTop = C.white, outer = 0xe8dcc8 }) {
   const { S, hw, hd } = B;
   const setWall = (k = 1) => (wallSlot ? S.p(wallSlot, k, 0, layer) : S.m(wall, 0, layer));
   setWall();
@@ -153,63 +153,72 @@ export function shell(B, H, { wall, wallSlot = 0, cap = C.ink, thick = 0.4, laye
     const seg1 = (z0, z1, h) => {
       setWall();
       S.grid(6, 4, (u, v) => { const z = s < 0 ? z1 - u * (z1 - z0) : z0 + u * (z1 - z0), y = v * h; return [s * hw, y, z, (0.78 + 0.22 * Math.min(1, y / 1.5)) * (0.85 + 0.15 * Math.min(1, (z + hd) / 2))]; }, { su: z1 - z0, sv: h });
-      S.m(cap); S.box(s * (hw + thick / 2 + 0.005), h / 2 - 0.3, (z0 + z1) / 2, thick, h + 0.6 + 0.02, z1 - z0, { b: 0.03, skip: 'y' });
+      S.m(outer, 0, 'plaster'); S.box(s * (hw + thick / 2 + 0.005), h / 2 - 0.3, (z0 + z1) / 2, thick, h + 0.6, z1 - z0, { b: 0.03, skip: 'y', ao: 0.3 });
+      S.m(cap); S.box(s * (hw + thick / 2 + 0.02), h + 0.02, (z0 + z1) / 2, thick + 0.08, 0.12, z1 - z0 + 0.04, { b: 0.03 });
+      S.m(mul(outer, 0.7), 0, 'stone'); S.box(s * (hw + thick + 0.04), 0.05, (z0 + z1) / 2, 0.1, 1.0, z1 - z0, { b: 0.02 });
+      if (h > 3) { S.m(curb); S.box(s * (hw + thick + 0.03), h - 0.45, (z0 + z1) / 2, 0.08, 0.3, z1 - z0, { b: 0.02 }); }
     };
     seg1(-hd, zEnd, H); if (step) seg1(zEnd, hd, h2);
   }
-  S.m(cap); S.box(0, H / 2 - 0.3, -hd - thick / 2 - 0.005, hw * 2 + thick * 2, H + 0.62, thick, { b: 0.03, skip: 'y' });
+  S.m(outer, 0, 'plaster'); S.box(0, H / 2 - 0.3, -hd - thick / 2 - 0.005, hw * 2 + thick * 2, H + 0.6, thick, { b: 0.03, skip: 'y' });
+  S.m(cap); S.box(0, H + 0.025, -hd - thick / 2 - 0.02, hw * 2 + thick * 2 + 0.12, 0.12, thick + 0.08, { b: 0.03 });
   // foundation and low front curb
   S.box(0, -0.32, 0, hw * 2 + 0.02, 0.62, hd * 2, { b: 0, skip: 'yY' });
   const gap = 1.7, len = hw + thick - gap;
-  for (const s of [-1, 1]) { S.m(curb); S.box(s * (gap + len / 2), front / 2 - 0.3, hd + thick / 2, len, front + 0.6, thick, { b: 0.04, skip: 'y' }); S.m(curbTop, F.gloss); S.box(s * (gap + len / 2), front + 0.03, hd + thick / 2, len + 0.06, 0.1, thick + 0.1, { b: 0.03 }); S.block(s * (gap + 0.15), -0.4, hd + thick / 2, 0.5, front + 1.0, 0.55, 0.1); S.m(curb, F.gloss); S.ball(s * (gap + 0.15), front + 0.72, hd + thick / 2, 0.17, 0.17, 0.17, 12, 8); }
+  for (const s of [-1, 1]) { S.m(outer, 0, 'plaster'); S.box(s * (gap + len / 2), front / 2 - 0.3, hd + thick / 2, len, front + 0.6, thick, { b: 0.04, skip: 'y', ao: 0.35 }); S.m(curb); S.box(s * (gap + len / 2), front - 0.14, hd + thick / 2, len - 0.02, 0.14, thick + 0.03, { b: 0.01 }); S.m(curbTop, F.gloss); S.box(s * (gap + len / 2), front + 0.03, hd + thick / 2, len + 0.06, 0.1, thick + 0.1, { b: 0.03 }); S.block(s * (gap + 0.15), -0.4, hd + thick / 2, 0.5, front + 1.0, 0.55, 0.1); S.m(curb, F.gloss); S.ball(s * (gap + 0.15), front + 0.72, hd + thick / 2, 0.17, 0.17, 0.17, 12, 8); }
   S.m(0xd8c8b8); S.box(0, -0.31, hd + thick / 2, gap * 2, 0.6, thick, { b: 0.02 });
 }
 
-/** Garden diorama around the cutaway room. */
-export function surroundings(B, { grass = 0x6aa84a, grass2 = 0x8cc050, path = 0xe0d0b0, trees = [PAL.leaf, 0x5aa648], flowers = [0xff7a8a, 0xfff4e0, 0xffc93a], rocks = false, water = false, hedge = true }) {
-  const { O, hw, hd } = B, y = -0.45, R = 34;
-  O.m(grass, 0, 'plain');
-  const n = seg(36, 20);
-  O.grid(n, n, (u, v) => { const x = (u - 0.5) * 2 * R, z = (v - 0.5) * 2 * R; const d = Math.max(Math.abs(x) - hw, Math.abs(z) - hd, 0); return [x, y + Math.max(0, d - 6) * 0.12 * (0.6 + 0.4 * Math.sin(x * 0.2 + z * 0.3)), z]; }, {
-    flip: true, col: (u, v) => { const x = (u - 0.5) * 2 * R, z = (v - 0.5) * 2 * R; const d = Math.max(Math.abs(x) - hw, Math.abs(z) - hd, 0); return mul(mix(grass, grass2, 0.5 + 0.5 * Math.sin(x * 0.35 + Math.sin(z * 0.27) * 2)), 0.7 + 0.3 * Math.min(1, d / 3)); },
+/** Garden diorama around the cutaway room. Trees and beds come from the shared nature kit. */
+export function surroundings(B, { grass = 0x5f9a3a, grass2 = 0x86b448, path = 0xe0d0b0, trees = ['tree'], blooms = [0, 1, 2], rocks = false, water = false, pines = false }) {
+  const { O, hw, hd } = B, y = -0.45, R = 40;
+  const items = (B.nature = []);
+  const put = (kind, x, z, s, o = {}) => items.push({ kind, x, y, z, s, r: O.R() * TAU, variant: items.length % 2, ...o });
+  O.m(grass, 0, 'leaf'); O.us = 0.12;
+  const n = seg(40, 20);
+  O.grid(n, n, (u, v) => [((u - 0.5) * 2 * R), y, (v - 0.5) * 2 * R], {
+    flip: true, su: R * 2, sv: R * 2, col: (u, v) => { const x = (u - 0.5) * 2 * R, z = (v - 0.5) * 2 * R; const d = Math.max(Math.abs(x) - hw, Math.abs(z) - hd, 0); return mul(mix(grass, grass2, 0.5 + 0.5 * Math.sin(x * 0.35 + Math.sin(z * 0.27) * 2)), 0.72 + 0.28 * Math.min(1, d / 3)); },
   });
-  // paved apron and path
-  O.m(mul(path, 0.85), 0, 'stone'); O.box(0, y, 0, hw * 2 + 3.2, 0.12, hd * 2 + 3.2, { b: 0.04, skip: 'y' });
+  // paved apron, steps and path
+  O.m(mul(path, 0.7), 0, 'stone'); O.box(0, y, 0, hw * 2 + 3.4, 0.12, hd * 2 + 3.4, { b: 0.04, skip: 'y' });
+  const nx = Math.round((hw * 2 + 3.4) / 1.1), tw = (hw * 2 + 3.4) / nx;
+  for (let i = 0; i < nx; i++) { O.m(O.vary(mul(path, 0.92), 0.05), 0, 'stone'); O.box(-hw - 1.7 + (i + 0.5) * tw, y + 0.07, hd + 1.1, tw - 0.06, 0.04, 1.1, { b: 0, skip: 'y' }); }
+  const nz = Math.round((hd * 2 + 1) / 1.1), td = (hd * 2 + 1) / nz;
+  for (const s of [-1, 1]) for (let i = 0; i < nz; i++) { O.m(O.vary(mul(path, 0.92), 0.05), 0, 'stone'); O.box(s * (hw + 1.1), y + 0.07, hd + 0.5 - (i + 0.5) * td, 1.1, 0.04, td - 0.06, { b: 0, skip: 'y' }); }
   O.m(path, 0, 'stone');
-  for (let i = 0; i < 2; i++) O.box(0, -0.15 - i * 0.15 - 0.1, hd + 0.6 + i * 0.4, 3.6 + i * 0.4, 0.2, 0.42, { b: 0.03 });
-  O.m(mul(path, 0.8), 0, 'stone'); O.box(0, y + 0.03, hd + 12, 3.4, 0.1, 22, { b: 0, skip: 'y' });
-  for (let j = 0; j < 16; j++) for (let i = 0; i < 3; i++) { O.m(O.vary(path, 0.06), 0, 'stone'); O.box((i - 1) * 1.1, y + 0.08, hd + 2.2 + j * 1.1, 1.02, 0.06, 1.02, { b: 0.02, skip: 'y' }); }
+  for (let i = 0; i < 2; i++) O.box(0, -0.25 - i * 0.15, hd + 0.7 + i * 0.4, 3.6 + i * 0.4, 0.2, 0.42, { b: 0.03 });
+  O.m(mul(path, 0.75), 0, 'stone'); O.box(0, y + 0.03, hd + 14, 3.6, 0.1, 26, { b: 0, skip: 'y' });
+  for (let j = 0; j < 14; j++) for (let i = 0; i < 3; i++) { O.m(O.vary(path, 0.06), 0, 'stone'); O.box((i - 1) * 1.15, y + 0.08, hd + 2.3 + j * 1.15, 1.07, 0.06, 1.07, { b: 0.02, skip: 'y' }); }
   if (water) {
-    O.m(0x4ab0d8, F.gloss); for (const s of [-1, 1]) { O.box(s * (hw + 9), y + 0.06, 0, 8, 0.06, 60, { b: 0 }); O.m(path, 0, 'stone'); O.box(s * (hw + 5), y + 0.1, 0, 0.5, 0.3, 60, { b: 0.05 }); O.m(0x4ab0d8, F.gloss); }
+    for (const s of [-1, 1]) {
+      O.m(0x3aa8d0, F.gloss); O.box(s * (hw + 8), y + 0.04, 0, 7, 0.06, 80, { b: 0 });
+      O.e(0xc8f0ff, 0.9, F.soft); for (let i = 0; i < 40; i++) O.box(s * (hw + 8) + O.rnd(-3, 3), y + 0.075, O.rnd(-20, 20), O.rnd(0.4, 1.4), 0.005, 0.06, { b: 0, skip: 'y' });
+      O.m(path, 0, 'stone'); for (const e of [4.5, 11.5]) O.box(s * (hw + e), y + 0.1, 0, 0.5, 0.3, 80, { b: 0.05 });
+      for (let i = 0; i < 5; i++) items.push({ kind: 'lily', x: s * (hw + 8 + O.rnd(-2.5, 2.5)), y: y + 0.08, z: O.rnd(-8, 10), s: 1.2, r: O.R() * 6, variant: 0 });
+    }
   }
-  if (hedge) {
-    const run = (x0, z0, x1, z1) => {
-      const L = Math.hypot(x1 - x0, z1 - z0), m = Math.round(L / 0.9);
-      for (let i = 0; i <= m; i++) {
-        const x = x0 + ((x1 - x0) * i) / m, z = z0 + ((z1 - z0) * i) / m;
-        O.m(O.vary(mix(PAL.leaf, PAL.leafDark, 0.3), 0.1), F.leaf, 'leaf'); const fz = z > hd + 1 ? 0.7 : 1; tuft(O, x, y + 0.45 * fz, z, 0.62 * fz + 0.1, 0.5 * fz, 0.62 * fz, Math.round(8 * Q));
-        if (i % 2 === 0) for (let k = 0; k < 3; k++) flower(O, x + O.rnd(-0.35, 0.35), y + 0.93 * fz, z + O.rnd(-0.2, 0.3) * fz, 0.13, O.pick(flowers), [0, 1, 0.5]);
-      }
-    };
-    for (const s of [-1, 1]) { run(s * 3.0, hd + 1.5, s * (hw + 1.3), hd + 1.5); run(s * (hw + 1.3), hd + 0.6, s * (hw + 1.3), -hd); }
+  const bed = (x, z, i) => { if (i % 3 === 2) put('flowers', x, z, 1.1, { variant: blooms[(i / 3 | 0) % blooms.length] }); else put(trees[0] === 'autumn' && i % 2 ? 'autumnbush' : 'bush', x, z, O.rnd(0.6, 0.8), { variant: 0 }); };
+  let i = 0;
+  for (const s of [-1, 1]) {
+    for (let x = 3.0; x < hw + 2.4; x += 1.5) bed(s * x, hd + 2.3 + O.rnd(-0.1, 0.15), i++);
+    for (let z = hd + 0.8; z > -hd; z -= 1.7) bed(s * (hw + 2.4 + O.rnd(-0.1, 0.15)), z, i++);
+    for (let k = 0; k < 5; k++) put('flowers', s * (2.6 + O.rnd(0, 0.4)), hd + 4.5 + k * 2.2, 1.0, { variant: blooms[k % blooms.length] });
   }
-  const count = Math.round(26 * Math.max(0.6, Q));
-  for (let i = 0; i < count; i++) {
-    const s = i % 2 ? 1 : -1, x = s * (hw + 3.6 + O.rnd(0, 11)), z = -hd - 8 + ((i >> 1) / (count / 2)) * (hd * 2 + 16) + O.rnd(-1, 1);
-    if (water && Math.abs(x) > hw + 4.5 && Math.abs(x) < hw + 13.5) continue;
-    if (rocks && O.R() < 0.45) { O.m(O.vary(0xb0a498, 0.1), 0, 'stone'); const r = O.rnd(0.8, 1.8); O.ball(x, y + r * 0.2, z, r * 1.2, r, r, 9, 6, { wob: 0.18, ao: 0.5 }); continue; }
-    tree(O, x, y, z, O.rnd(0.9, 1.4), O.pick(trees));
+  const count = Math.round(9 * Math.max(0.6, Math.min(1.2, Q)));
+  const kind = () => (pines && O.R() < 0.5 ? 'pine' : O.pick(trees));
+  for (const s of [-1, 1]) for (let k = 0; k < count; k++) {
+    const z = -hd - 6 + (k / (count - 1)) * (hd * 2 + 9) + O.rnd(-1, 1);
+    let x = hw + (water ? 14 : 5.5) + (k % 2) * 4 + O.rnd(0, 2);
+    if (z > hd - 1) x += 3; // keep the foreground corners open
+    put(kind(), s * x, z, O.rnd(0.6, 0.85));
+    if (rocks && k % 2) put('boulder', s * (hw + 4.3), z + 1, O.rnd(0.5, 0.8), { variant: 0 });
+    else if (!water && k % 2) put('bush', s * (hw + 4.2), z + 1, O.rnd(0.9, 1.3), { variant: 0 });
   }
-  for (let i = 0; i < 8; i++) tree(O, -hw - 4 + (i / 7) * (hw * 2 + 8), y, -hd - 4 - O.rnd(0, 4), O.rnd(1.3, 1.8), O.pick(trees));
-  for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { O.push(s * (3.2 + i * 2.4), y, hd + 4 + (i % 2) * 2.5); bush(O, 0, 0.4, 0, 0.7, { flowers, nf: 8, fs: 0.13 }); O.pop(); }
-}
-export function tree(K, x, y, z, s, col) {
-  K.m(0x8a5c44, 0, 'wood'); K.cyl(x, y - 0.2, z, 0.28 * s, 0.18 * s, 2.4 * s, 7, { top: false, k0: 0.7 });
-  K.phase = K.R();
-  for (let i = 0; i < 5; i++) {
-    const a = i * 1.7 + x, d = i ? 0.9 * s : 0, r = (i ? 1.05 : 1.4) * s;
-    K.m(K.vary(i ? col : mix(col, 0xfff0c0, 0.15), 0.08), F.leaf, 'leaf');
-    K.ball(x + Math.cos(a) * d, y + (i ? 2.7 : 3.5) * s, z + Math.sin(a) * d, r, r * 0.85, r, 10, 7, { ao: 0.55, wob: 0.12, top: 0.12 });
+  for (let k = 0; k < 9; k++) put(kind(), -hw - 6 + (k / 8) * (hw * 2 + 12) + O.rnd(-1, 1), -hd - 5 - (k % 2) * 3, O.rnd(0.85, 1.1));
+  for (let k = 0; k < 6; k++) put(kind(), -hw - 10 + (k / 5) * (hw * 2 + 20), -hd - 14, 1.3);
+  for (const s of [-1, 1]) for (let k = 0; k < 3; k++) {
+    if (rocks && k === 1) put('rock', s * 6.5, hd + 6, 1.2, { variant: 0 });
+    else put(k === 1 ? 'flowers' : 'bush', s * (5 + k * 2.6), hd + 5.5 + (k % 2) * 1.8, k === 1 ? 1.5 : 0.9, { variant: k === 1 ? blooms[0] : 0 });
   }
 }
 export { bush, tuft, flower, leaf, PAL, rgb };
