@@ -3,11 +3,14 @@
 
 const PROBES = 320;
 
-/** Fingerprint of the outer heights that the slice blends into. */
+/** Fingerprint of the layout landmarks, its paths and the outer heights that the slice blends into. */
 export function legacyHash(L, legacy) {
-  if (!legacy) return 0;
   const { x0, z0, w, d } = L.BOUNDS, nx = w * 2 + 1, nz = d * 2 + 1;
   let h = 0x811c9dc5;
+  const marks = JSON.stringify([L.ROUTE, L.GRASS, L.TOWN, L.POND, L.DOCK, L.GATE, L.BRIDGE, L.FALLS, L.POOL, L.LAKE, L.RIVER, L.GREAT_TREE, L.WINDMILL]);
+  for (let i = 0; i < marks.length; i++) h = Math.imul(h ^ marks.charCodeAt(i), 0x01000193);
+  for (let z = 46; z < 180; z += 3) for (let x = -30; x <= 30; x += 3) h = Math.imul(h ^ Math.round(L.pathDist(x, z) * 100), 0x01000193);
+  if (!legacy) return h >>> 0;
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
     const x = x0 + i * 0.5, z = z0 + j * 0.5;
     if (z >= 60 && Math.abs(x) <= 90) { i = (90 - x0) * 2; continue; }

@@ -1,5 +1,7 @@
 import { setGroundSource } from '../../terrain/ground.js';
 import { setWaterSource } from '../../water/bake.js';
+import { setMassifSource, massifKey } from '../../terrain/massif.js';
+import { setCliffSource } from '../../terrain/massif-tex.js';
 import { BOUNDS } from '../geo.js';
 import * as SL from '../../layout.js';
 import { unpack, fieldHash } from './pack.js';
@@ -19,6 +21,12 @@ async function load(name, read) {
 const interleave = (cs, scale) => {
   const n = cs[0].length, o = new Float32Array(n * 4);
   for (let c = 0; c < 4; c++) { const a = cs[c], s = scale[c]; for (let k = 0; k < n; k++) o[k * 4 + c] = a[k] * s; }
+  return o;
+};
+
+const rgba = (p, name) => {
+  const n = p[name + 0].length, o = new Uint8Array(n * 4);
+  for (let c = 0; c < 4; c++) { const a = p[name + c]; for (let k = 0; k < n; k++) o[k * 4 + c] = a[k]; }
   return o;
 };
 
@@ -44,6 +52,10 @@ export function installPrebaked(data) {
       hasSea: meta.hasSea, seaward: meta.seaward, seaStart: meta.seaStart,
     };
   });
+  if (p.lift) {
+    setMassifSource((F, spec) => (massifKey(spec) === meta.massif && match(F) ? { lift: p.lift, data: rgba(p, 'ms') } : null));
+    setCliffSource(() => rgba(p, 'cl'));
+  }
 }
 
 if (typeof document !== 'undefined') {
