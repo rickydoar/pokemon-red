@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { toon } from '../shared.js';
 import { GROUND_GLSL } from '../terrain/ground.js';
 import { GROUND_LIGHT } from '../terrain/material.js';
+import { biomeGround } from '../terrain/biome.js';
 
 const VHEAD = GROUND_GLSL + /* glsl */`
 attribute vec4 aRoot;   // xy local root, z rank, w seed
@@ -218,14 +219,42 @@ const OUT = /* glsl */`
 #endif
 `;
 
+const BHEAD = biomeGround(VHEAD) + '\nvarying float vGDap;\n';
+const swap = (s, a, b) => { if (!s.includes(a)) throw new Error('grass: ' + a); return s.replace(a, b); };
+function biomeBody(tall) {
+  let s = 'vGDap = 1.;\n' + body(tall);
+  s = swap(s, 'vGCol = col;', 'vGCol = col; vGDap = groundDapple(vec3(root.x,y0,root.y));');
+  s = swap(s, 'vec4 h4 = gHash(root*1.37 + aRoot.w*17.);', `vec4 h4 = gHash(root*1.37 + aRoot.w*17.);
+    if (dens > .01) groundBiome(root);
+    dens *= 1.-smoothstep(.2,.45,gBio.w);
+    ${tall ? '' : 'if (gBio.x + gBio.y + gBio.z > 0.) dens *= 1.-.92*groundOpen()*(1.-smoothstep(.15,.6,B.g));'}`);
+  s = swap(s, 'h *= mix(.45, 1., grow) * sc;', tall
+    ? 'h *= 1. + .08*gBio.x; wid *= 1. + .25*gBio.x - .2*gBio.y; arch += .12*gBio.x;\n      h *= mix(.45, 1., grow) * sc;'
+    : 'h *= 1. - .15*gBio.x + .3*gBio.y - .1*gBio.z; wid *= 1. + .3*gBio.x;\n      h *= mix(.45, 1., grow) * sc;');
+  if (tall) {
+    s = swap(s, 'vec3 mid = G_TALL_MID*', 'vec3 mid = groundTallMid()*');
+    s = swap(s, 'vec3 tip = mix(G_TALL_TIP,', 'vec3 tip = mix(groundTallTip(),');
+  } else {
+    s = swap(s, 'col = mix(mix(base, groundCanopy(base,B.g), .3)', 'tip = mix(tip, tip*vec3(1.1,.78,.7), gBio.y*step(.7,aClump.w)*.8);\n      col = mix(mix(base, groundCanopy(base,B.g), .3)');
+  }
+  return s;
+}
+
 export function grassMaterial(G, uniforms, tall) {
+  let src = G.biome ? biomeBody(tall) : body(tall), head = G.biome ? BHEAD : VHEAD;
+  if (G.clip) {
+    // uGClip: rectangle; uGClipIn 1 keeps blades inside it, -1 keeps them outside
+    head += '\nuniform vec4 uGClip; uniform float uGClipIn;\n';
+    src = swap(src, 'if (vis > 0. && rel.x > 0.', 'if ((all(greaterThanEqual(root,uGClip.xy)) && all(lessThan(root,uGClip.zw))) != (uGClipIn > 0.)) vis = 0.;\n  if (vis > 0. && rel.x > 0.');
+  }
   const m = toon({
     ...GROUND_LIGHT,
-    key: tall ? 'grass-tall-v1' : 'grass-v1',
+    key: (tall ? 'grass-tall-v1' : 'grass-v1') + (G.biome ? '-env-biome' : '') + (G.clip ? '-clip' : ''),
     side: THREE.DoubleSide, keepNormal: true,
     uniforms: { ...G.uniforms, ...uniforms },
-    vhead: VHEAD + prof(tall), vnorm: body(tall), vert: 'transformed = gPos;',
-    fhead: FHEAD, frag: frag(tall), outc: OUT,
+    vhead: head + prof(tall), vnorm: src, vert: 'transformed = gPos;',
+    fhead: FHEAD + (G.biome ? 'varying float vGDap;' : ''), frag: frag(tall),
+    outc: G.biome ? 'outgoingLight -= reflectedLight.directDiffuse*(1.-vGDap);\n' + OUT.replace('*hdShadow;', '*hdShadow*vGDap;') : OUT,
   });
   const prev = m.onBeforeCompile;
   m.onBeforeCompile = (s, r) => {
