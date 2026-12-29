@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { anim, wait, ease, rand, randi, clamp, lerp, damp, clock, hit, patch } from './core.js';
+import { anim, wait, ease, rand, randi, clamp, lerp, damp, clock, hit, patch, glowTex } from './core.js';
 import { FX, V3, rv, addMat } from './fx.js';
 import { G, give, count, see, addMon, lead } from './state.js';
 import { DEX, MOVES, ITEMS, STATUS, STATNAMES, typeColor, effectiveness, nameOf, mkMove, setSpecies, evoFor, useItem, battler, speedOf, stageMul, calcDamage, aiChoose, catchChance, expGain, expFor, addExp } from './data.js';
@@ -32,7 +32,7 @@ export async function grantExp(m, amt, tell) {
 }
 
 // Fit any creature to a readable battle size.
-function fitCreature(m, boost = 1.8, maxH = 3.8) {
+function fitCreature(m, boost = 1.8, maxH = 3.4) {
   const c = makeCreature(m.id, m.shiny);
   const k = Math.min(boost, (maxH / c.height) * (['onix', 'gyarados'].includes(m.id) ? 1.15 : 1), (maxH * (['onix', 'gyarados'].includes(m.id) ? 1.1 : 0.8)) / c.radius);
   return { c, s: c.scale * k, h: c.height * k, r: Math.max(0.7, c.radius * k), cy: c.center * k };
@@ -47,21 +47,24 @@ export async function evolve(m, to) {
     const sc = new THREE.Scene(); const L = indoorLight(sc, 0xa0b8ff, 0x201030, 1.2, 0x05040c); L.castShadow = false;
     const fl = new THREE.Mesh(new THREE.CircleGeometry(6, 64).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x1a1830, roughness: 0.3, metalness: 0.5 })); sc.add(fl);
     for (let i = 0; i < 3; i++) { const r = new THREE.Mesh(new THREE.RingGeometry(3 + i * 0.8, 3.1 + i * 0.8, 64).rotateX(-Math.PI / 2), addMat(0x6080ff, 3)); r.position.y = 0.02; sc.add(r); }
-    evoStage = { scene: sc, fx: new FX(sc) };
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(40, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { c: { value: new THREE.Color() } }, vertexShader: 'varying vec3 v; void main(){ v=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+      fragmentShader: 'uniform vec3 c; varying vec3 v; void main(){ float a=atan(v.z,v.x); float ray=.5+.5*sin(a*24.+sin(a*7.)*2.); float h=exp(-abs(v.y-.08)*5.); gl_FragColor=vec4(vec3(.012,.01,.04)+(c*.12+vec3(.03,.03,.12))*h*(.75+.25*ray),1.); }' })); sc.add(dome);
+    for (let i = 0; i < 60; i++) { const a = i * 2.4, s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: new THREE.Color(0.5, 0.6, 1.2), blending: THREE.AdditiveBlending, depthWrite: false })); s.position.set(Math.cos(a) * 30, 4 + (i * 7.3) % 20, Math.sin(a) * 30); s.scale.setScalar(0.25 + (i % 5) * 0.12); sc.add(s); }
+    evoStage = { scene: sc, fx: new FX(sc), dome };
   }
   const prev = G.view, { scene, fx } = evoStage, cam = G.camera, ui = document.body.className;
   await fade(1); document.body.className = 'cinematic';
-  const A = fitCreature(m, 1.8, 3.2), Bm = fitCreature({ id: to, shiny: m.shiny }, 1.8, 3.6);
+  const A = fitCreature(m, 1.8, 3.0), Bm = fitCreature({ id: to, shiny: m.shiny }, 1.8, 3.4);
   scene.add(A.c.obj, Bm.c.obj); A.c.obj.scale.setScalar(A.s); Bm.c.obj.visible = false; Bm.c.obj.scale.setScalar(Bm.s);
   const box = el('', 'bmsg panel'); const old = nameOf(m), col = typeColor(DEX[to].types[0]);
-  let ang = -0.6, dist = 5 + Math.max(A.h, Bm.h) * 1.3, spin = 0.25;
-  G.view = { scene, fx, update(dt) { A.c.update(dt); Bm.c.update(dt); ang += dt * spin; cam.position.set(Math.sin(ang) * dist, 1.2 + A.h * 0.6, Math.cos(ang) * dist); cam.lookAt(0, Math.max(A.h, Bm.h) * 0.45, 0); cam.fov = 45; cam.updateProjectionMatrix(); if (rand() < 0.5) fx.star.spawn(V3(rand(-8, 8), rand(0, 8), rand(-8, 8)), V3(0, 0.3, 0), { c: 0x8090ff, size: 0.3, life: 2 }); } };
+  evoStage.dome.material.uniforms.c.value.set(col); const size = Math.max(A.h, Bm.h, Bm.r * 1.3); let ang = -0.6, dist = 3 + size * 1.5, spin = 0.25;
+  G.view = { scene, fx, update(dt) { A.c.update(dt); Bm.c.update(dt); ang += dt * spin; cam.position.set(Math.sin(ang) * dist, 0.8 + size * 0.6, Math.cos(ang) * dist); cam.lookAt(0, size * 0.45, 0); cam.fov = 45; cam.updateProjectionMatrix(); if (rand() < 0.5) fx.star.spawn(V3(rand(-8, 8), rand(0, 8), rand(-8, 8)), V3(0, 0.3, 0), { c: 0x8090ff, size: 0.3, life: 2 }); } };
   await fade(0); sfx('alert'); box.textContent = `What? ${old} is evolving!`; await wait(1.4); box.textContent = '';
-  sfx('surge'); spin = 1.1; fx.pillar(V3(), col, 2, 4.5, 20);
+  sfx('surge'); spin = 1.1; fx.pillar(V3(), col, Math.max(1.4, size * 0.7), 4.5, 16);
   await anim(1, (k) => { A.c.flash(0xcfe0ff, k * 3); dist -= 0.01; });
   let t = 0.5;
-  for (let i = 0; i < 14; i++) { const on = i % 2 === 0; A.c.obj.visible = on; Bm.c.obj.visible = !on; Bm.c.flash(0xcfe0ff, 3); t *= 0.84; sfx('blip'); for (let j = 0; j < 30; j++) { const o = rv(6).setY(rand(0, 3)); fx.glow.spawn(o, o.clone().negate().multiplyScalar(1.5), { c: col, I: 4, size: 0.4, life: 0.6 }); } if (i === 8) sfx('surge'); await wait(t); }
-  flashScreen('#fff', 1); sfx('bighit'); A.c.obj.visible = false; Bm.c.obj.visible = true; spin = 0.35; ang = -0.8; dist = 5.5 + Bm.h * 1.4;
+  for (let i = 0; i < 14; i++) { const on = i % 2 === 0; A.c.obj.visible = on; Bm.c.obj.visible = !on; Bm.c.flash(0xcfe0ff, 3); t *= 0.84; sfx('blip'); for (let j = 0; j < 30; j++) { const o = rv(3.5).setY(rand(0, 2.5)); fx.glow.spawn(o, o.clone().negate().multiplyScalar(1.5), { c: col, I: 3, size: 0.15 * size, life: 0.6 }); } if (i === 8) sfx('surge'); await wait(t); }
+  flashScreen('#fff', 1); sfx('bighit'); A.c.obj.visible = false; Bm.c.obj.visible = true; spin = 0.35; ang = -0.8; dist = 3.2 + size * 1.6;
   fx.burst(V3(0, Bm.cy, 0), col, 150, 16, { s: 1.6, l: 1.8 }); fx.burst(V3(0, Bm.cy, 0), 0xffffff, 50, 12, { pool: 'star', s: 2, l: 2 }); fx.ring(V3(0, 0.1, 0), col, 12, 1.2); motif(fx, DEX[to].types[0], V3(0, Bm.cy, 0), 60, 10, 1.5);
   await anim(0.8, (k) => { Bm.c.flash(0xcfe0ff, (1 - k) * 3); Bm.c.obj.scale.setScalar(Bm.s * (0.8 + 0.2 * k)); }, ease.back); Bm.c.flash();
   setSpecies(m, to); G.S.dex[to] = 2; cry(DEX[to].no); sfx('badge');
@@ -95,23 +98,26 @@ class Battle {
       case 'attack': { // low three-quarter close-up of the attacker
         const r = 3.2 + A.h * 1.5; p = A.home.clone().addScaledVector(d, r * 0.8).addScaledVector(side, r * (rand() < 0.7 ? 0.75 : -0.75)).setY(A.cy * 0.9 + 0.3); l = A.home.clone().setY(A.cy); fov = 40; this.drift = side.clone().multiplyScalar(0.4); break; }
       case 'chase': p = A.home.clone().addScaledVector(d, -5 - A.h).addScaledVector(side, 3.5).setY(A.h + 1.2); l = D.home.clone().setY(D.cy * 0.8); fov = 50; break;
-      case 'impact': { const r = 4.5 + D.h * 1.7; p = D.home.clone().addScaledVector(d, -r * 0.75).addScaledVector(side, r * 0.85).setY(D.cy + 0.8); l = D.home.clone().setY(D.cy); fov = 42; break; }
+      case 'impact': { const r = 5 + D.h * 1.8 + A.h * 0.4; p = D.home.clone().addScaledVector(d, -r * 0.75).addScaledVector(side, r * 0.85).setY(D.cy + 0.8); l = D.home.clone().setY(D.cy); fov = 42; break; }
       case 'side': { const mid = A.home.clone().lerp(D.home, 0.5); p = mid.addScaledVector(side, this.gap * 2.1 + 3).addScaledVector(d, this.gap * 0.6).setY(1.6 + big * 0.6); l = A.home.clone().lerp(D.home, 0.5).setY(big * 0.5); fov = 48; break; }
       case 'wide': p = V3(13, 9, 9 * (A.mine ? 1 : -1)); l = V3(0, 1, 0); fov = 50; break;
       case 'face': { const r = 3.6 + A.h * 1.7; p = A.home.clone().addScaledVector(d, r).addScaledVector(side, r * 0.5).setY(A.cy + 0.6); l = A.home.clone().setY(A.cy); fov = 40; break; }
     }
     if (kind !== 'attack') this.drift = side.clone().multiplyScalar(kind === 'idle' ? 0 : 0.3);
-    this.kind = kind; this.tPos.copy(p); this.tLook.copy(l); this.tFov = fov; this.camK = kind === 'idle' ? 3 : 6;
-    if (cut) { this.camPos.copy(p); this.camLook.copy(l); this.fov = fov; }
+    this.kind = kind; this.tPos.copy(p); this.tLook.copy(l); this.tFov = fov; this.camK = kind === 'idle' ? 4 : 6;
+    if (cut) { this.shift = 0; this.camPos.copy(p); this.camLook.copy(l); this.fov = fov; }
   }
   update(dt) {
     this.t += dt;
-    if (this.kind === 'idle') { this.orbit = 0.5 + Math.sin(this.t * 0.15) * 0.15; const big = Math.max(this.P?.h || 1.5, this.E?.h || 1.5), rr = this.gap + 7.5 + big; this.tPos.set(Math.sin(this.orbit) * rr, 2.8 + big * 0.55, Math.cos(this.orbit) * rr); this.tLook.set(-0.8, 0.9 + big * 0.2, 0.3); }
+    if (this.kind === 'idle') { this.orbit = (this.camera.aspect < 1.2 ? 0.4 : 0.68) + Math.sin(this.t * 0.15) * 0.1; const big = Math.max(this.P?.h || 1.5, this.E?.h || 1.5), rr = Math.min(18, this.gap * 1.6 + 4 + big * 0.8 + Math.min(1.5, this.P?.r || 1) * 0.6); this.tPos.set(Math.sin(this.orbit) * rr, 2.6 + big * 0.55, Math.cos(this.orbit) * rr); this.tLook.set(0, 0.7 + big * 0.35, 0.8); }
     else if (this.drift) this.tPos.addScaledVector(this.drift, dt);
     const k = 1 - Math.exp(-(this.camK || 4) * dt); this.camPos.lerp(this.tPos, k); this.camLook.lerp(this.tLook, k); this.fov = damp(this.fov, this.tFov, 5, dt);
     const c = this.camera; this.sh = Math.max(0, this.sh - dt * 1.8);
     c.position.copy(this.camPos).add(V3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(this.sh * 0.35)); c.lookAt(this.camLook);
-    const asp = c.aspect < 1.2 ? 1 + (1.2 - c.aspect) * 0.8 : 1; c.fov = Math.min(80, this.fov * asp); c.updateProjectionMatrix();
+    const asp = c.aspect < 1.2 ? 1 + (1.2 - c.aspect) * 0.8 : 1; c.fov = Math.min(80, this.fov * asp);
+    // keep fighters clear of the command menu
+    this.shift = damp(this.shift || 0, this.kind === 'idle' ? 1 : 0, 4, dt); const narrow = c.aspect < 1.2;
+    c.setViewOffset(1, 1, narrow ? 0 : 0.06 * this.shift, (narrow ? 0.12 : 0.04) * this.shift, 1, 1); c.updateProjectionMatrix();
     for (const s of this.sides) { s.c.update(dt); s.sh.position.set(s.c.obj.position.x, 0.06, s.c.obj.position.z); s.sh.visible = s.c.obj.visible; }
     for (const h of this.humans || []) h.update(dt);
     this.arena.fxLight.intensity = damp(this.arena.fxLight.intensity, 0, 6, dt);
@@ -188,7 +194,7 @@ class Battle {
     document.body.classList.add('wipe'); flashScreen('#fff', 0.8); await fade(1, '#000', 450);
     document.body.className = 'battle'; this.buildHud(); this.clickH = (e) => { if (!e.target.closest('button')) this.clicked = true; }; addEventListener('pointerdown', this.clickH);
     G.view = this;
-    const biggest = Math.max(...[...G.S.party, ...this.foes].map((m) => (['onix', 'gyarados'].includes(m.id) ? 1 : 0))); this.gap = biggest ? 6 : 4.6;
+    this.gap = [...G.S.party, ...this.foes].some((m) => ['onix', 'gyarados'].includes(m.id)) ? 5.6 : 4.3;
     const me = makeHuman('red'); me.obj.position.set(-6, 0, this.gap + 6); me.obj.rotation.y = Math.PI; this.humans = [me];
     if (this.trainer) { const f = makeHuman(this.trainer.look); f.obj.position.set(1.5, 0, -this.gap - 5); this.humans.push(f); }
     this.humans.forEach((h) => this.scene.add(h.obj));
@@ -198,7 +204,7 @@ class Battle {
     const res = await this.loop();
     await fade(1, '#000', 350);
     [...this.sides].forEach((s) => this.drop(s)); this.humans.forEach((h) => h.obj.removeFromParent()); this.fx.clear(); this.arena.fxLight.intensity = 0;
-    removeEventListener('pointerdown', this.clickH); this.hud.remove(); document.body.className = 'play'; G.view = prev; G.battle = null; G.afterBattle?.();
+    removeEventListener('pointerdown', this.clickH); this.hud.remove(); this.camera.clearViewOffset(); document.body.className = 'play'; G.view = prev; G.battle = null; G.afterBattle?.();
     for (const m of G.S.party) { if (m.status === 'slp') m.status = null; }
     await fade(0);
     if (res !== 'lose') for (const m of this.leveled) { const e = evoFor(m); if (e && m.hp > 0) await evolve(m, e); }
@@ -210,7 +216,7 @@ class Battle {
     await this.sendOut(this.foes[0], false, !this.trainer); await this.sendOut(lead(), true);
     for (;;) {
       this.shot('idle', this.P, this.E, false);
-      const act = await this.chooseAction(); this.note(''); this.msgEl.classList.remove('on'); this.armed = false;
+      const act = await this.chooseAction(); this.msgEl.textContent = ''; this.msgEl.classList.remove('on'); this.armed = false;
       let eAct = { mv: aiChoose(this.E.b, this.P.b, this.trainer ? this.trainer.smart ?? 0.5 : 0.25) };
       let acted = true;
       if (act.run) {
@@ -227,7 +233,7 @@ class Battle {
       if (act.surge) G.S.surge = 0;
       let order = [[this.E, eAct]];
       if (acted) {
-        const pp = (MOVES[act.mv.id].pri || 0) + (act.surge ? 1 : 0), ep = (MOVES[eAct.mv.id].pri || 0) + (eAct.surge ? 1 : 0);
+        const pp = (MOVES[act.mv.id].pri || 0) + (act.surge ? 3 : 0), ep = (MOVES[eAct.mv.id].pri || 0) + (eAct.surge ? 1 : 0);
         const first = pp !== ep ? pp > ep : speedOf(this.P.b) > speedOf(this.E.b) || (speedOf(this.P.b) === speedOf(this.E.b) && rand() < 0.5);
         order = first ? [[this.P, act], [this.E, eAct]] : [[this.E, eAct], [this.P, act]];
       }
@@ -317,7 +323,7 @@ class Battle {
   pickMon() {
     this.msgEl.classList.remove('on');
     return new Promise((res) => {
-      this.menu.innerHTML = '<div class="bwho">Choose your next Pokémon</div>' + this.teamHtml();
+      this.menu.dataset.page = 'pick'; this.menu.innerHTML = '<div class="bwho">Choose your next Pokémon</div>' + this.teamHtml();
       const go = (i) => { const m = G.S.party[+i]; if (!m || m.hp <= 0) return; popUI(h); this.menu.innerHTML = ''; res(m); };
       const h = nav(this.menu, go, { start: G.S.party.findIndex((m) => m.hp > 0), keys: () => { for (let n = 1; n <= 6; n++) if (hit('Digit' + n)) { go(n - 1); return true; } } }); h.bmenu = 1; pushUI(h);
     });
@@ -333,7 +339,7 @@ class Battle {
     if (m.status === 'par' && rand() < (A.mine ? 0.18 : 0.25)) { motif(this.fx, 'electric', A.home.clone().setY(A.cy), 14, 4); sfx('electric'); this.tag(A, 'Paralyzed'); return this.msg(`${nm} is paralyzed! It can't move!`); }
     if (a.conf > 0) {
       if (--a.conf === 0) await this.msg(`${nm} snapped out of confusion!`);
-      else if (rand() < 0.3) { sfx('hit'); A.c.wobble = 1; this.hurt(A, Math.max(1, calcDamage(a, a, MOVES.struggle, false, true).dmg * 0.8)); return this.msg(`${nm} hurt itself in confusion!`); }
+      else if (rand() < 0.3) { sfx('hit'); A.c.wobble = 1; this.hurt(A, Math.max(1, Math.floor(calcDamage(a, a, MOVES.struggle, false, true).dmg * 0.8))); return this.msg(`${nm} hurt itself in confusion!`); }
     }
     if (slot.id !== 'struggle') slot.pp--;
     document.body.classList.add('cine');
@@ -403,7 +409,7 @@ class Battle {
     for (const m of G.S.party) {
       if (m.hp <= 0) continue;
       const g = expGain(foe, m, !!this.trainer, m === P);
-      if (m === P) { const pr = grantExp(m, g, (t) => { this.card(this.P); this.fx.pillar(this.P.home, 0xffd060, this.P.r + 0.5, 1); return this.msg(t); }); this.note(`${nameOf(m)} gained ${g} Exp. Points!${G.S.party.length > 1 ? ' (the team shares some too)' : ''}`); if (await pr) this.leveled.add(m); this.card(this.P); await wait(0.7); }
+      if (m === P) { await this.msg(`${nameOf(m)} gained ${g} Exp. Points!${G.S.party.length > 1 ? ' (the team shares some too)' : ''}`, 0.9); if (await grantExp(m, g, (t) => { this.card(this.P); this.fx.pillar(this.P.home, 0xffd060, this.P.r + 0.5, 1); return this.msg(t); })) this.leveled.add(m); this.card(this.P); }
       else if (await grantExp(m, g, (t) => this.msg(t, 0.9))) this.leveled.add(m);
     }
   }

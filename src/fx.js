@@ -80,22 +80,22 @@ export class FX {
     const grp = new THREE.Group(); const pts = []; const L = a.distanceTo(b);
     for (let i = 0; i <= 12; i++) { const q = a.clone().lerp(b, i / 12); if (i && i < 12) q.add(rv(L * 0.06 * rand())); pts.push(q); }
     const path = new THREE.CurvePath(); for (let i = 0; i < 12; i++) path.add(new THREE.LineCurve3(pts[i], pts[i + 1]));
-    grp.add(new THREE.Mesh(new THREE.TubeGeometry(path, 48, 0.09 * w, 5), addMat(0xffffff, 6)), new THREE.Mesh(new THREE.TubeGeometry(path, 48, 0.22 * w, 6), addMat(c, 4, 0.6)));
+    grp.add(new THREE.Mesh(new THREE.TubeGeometry(path, 48, 0.06 * w, 5), addMat(0xffffff, 4)), new THREE.Mesh(new THREE.TubeGeometry(path, 48, 0.18 * w, 6), addMat(c, 3, 0.5)));
     return this.add(grp, life, (q, k) => { q.visible = k < 0.5 || Math.random() > k * 0.6; });
   }
   beam(a, b, c, life = 0.8, w = 0.5) {
     const grp = new THREE.Group(), L = a.distanceTo(b); grp.position.copy(a); grp.lookAt(b);
     const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.NormalBlending, side: THREE.DoubleSide, uniforms: { t: { value: 0 }, c: { value: new THREE.Color(c) }, o: { value: 1 } },
       vertexShader: 'varying vec2 vU; varying vec3 vN; varying vec3 vV; void main(){vU=uv; vN=normalMatrix*normal; vec4 mv=modelViewMatrix*vec4(position,1.); vV=-mv.xyz; gl_Position=projectionMatrix*mv;}',
-      fragmentShader: 'uniform float t; uniform vec3 c; uniform float o; varying vec2 vU; varying vec3 vN; varying vec3 vV; void main(){ float f=pow(abs(dot(normalize(vN),normalize(vV))),1.5); float s=.6+.4*sin(vU.y*40.+t*40.+sin(vU.x*18.85)*2.); float s2=.7+.3*sin(vU.x*12.566+vU.y*20.+t*20.); gl_FragColor=vec4(c*2.2*(.8+.6*s*s2)+vec3(1.4)*pow(f,9.)*(.5+s), clamp(f*f*1.4*o*(.7+.5*s2),0.,.9)); }' });
+      fragmentShader: 'uniform float t; uniform vec3 c; uniform float o; varying vec2 vU; varying vec3 vN; varying vec3 vV; void main(){ float f=pow(abs(dot(normalize(vN),normalize(vV))),1.5); float s=.6+.4*sin(vU.y*40.+t*40.+sin(vU.x*18.85)*2.); float s2=.7+.3*sin(vU.x*12.566+vU.y*20.+t*20.); float n=.65+.35*sin(vU.y*23.-t*-30.+sin(vU.x*31.4+vU.y*9.+t*12.)*2.5); gl_FragColor=vec4(c*1.6*(.7+.7*s*s2*n)+vec3(1.)*pow(f,14.)*(.4+s), clamp(f*f*1.2*o*(.5+.7*s2*n),0.,.85)); }' });
     const geo = new THREE.CylinderGeometry(w, w * 0.6, L, 20, 1, true).rotateX(-Math.PI / 2).translate(0, 0, L / 2);
     grp.add(new THREE.Mesh(geo, mat), new THREE.Mesh(new THREE.CylinderGeometry(w * 1.7, w, L, 20, 1, true).rotateX(-Math.PI / 2).translate(0, 0, L / 2), mat));
     return this.add(grp, life, (q, k) => { mat.uniforms.t.value = k * life; const e = Math.min(1, k * 6) * Math.min(1, (1 - k) * 4); q.scale.set(e * (1 + Math.sin(k * 60) * 0.1), e, Math.min(1, k * 5) + 0.01); mat.uniforms.o.value = e; });
   }
   pillar(p, c, r = 1.5, life = 1, h = 14) {
-    const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.NormalBlending, side: THREE.DoubleSide, uniforms: { t: { value: 0 }, c: { value: new THREE.Color(c) }, o: { value: 1 } },
+    const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { t: { value: 0 }, c: { value: new THREE.Color(c) }, o: { value: 1 } },
       vertexShader: 'varying vec2 vU; varying vec3 vN; varying vec3 vV; void main(){vU=uv; vN=normalMatrix*normal; vec4 mv=modelViewMatrix*vec4(position,1.); vV=-mv.xyz; gl_Position=projectionMatrix*mv;}',
-      fragmentShader: 'uniform float t; uniform vec3 c; uniform float o; varying vec2 vU; varying vec3 vN; varying vec3 vV; void main(){ float f=abs(dot(normalize(vN),normalize(vV))); float s=.5+.5*sin(vU.x*31.4+sin(vU.y*6.-t*5.)); float y=pow(1.-vU.y,1.6)*smoothstep(0.,.08,vU.y); gl_FragColor=vec4(c*1.8*f*f*y*(.3+.7*s)*(.7+.3*sin(vU.y*25.-t*20.))*o,1.); }' });
+      fragmentShader: 'uniform float t; uniform vec3 c; uniform float o; varying vec2 vU; varying vec3 vN; varying vec3 vV; void main(){ float f=abs(dot(normalize(vN),normalize(vV))); float s=.5+.5*sin(vU.x*31.4+sin(vU.y*6.-t*5.)); float y=pow(1.-vU.y,1.6)*smoothstep(0.,.08,vU.y); gl_FragColor=vec4(c*1.1*f*f*y*(.3+.7*s)*(.7+.3*sin(vU.y*25.-t*20.))*o,1.); }' });
     const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 32, 1, true).translate(0, h / 2, 0), mat); m.position.copy(p);
     return this.add(m, life, (q, k) => { mat.uniforms.t.value = k * life; mat.uniforms.o.value = Math.sin(k * Math.PI); q.scale.set(1 + k * 0.3, 1, 1 + k * 0.3); });
   }

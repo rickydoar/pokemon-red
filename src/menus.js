@@ -4,7 +4,7 @@ import { DEX, ITEMS, MOVES, STATNAMES, BADGES, expFor, useItem, nameOf, evoFor, 
 import { modal, choose, say, toast, esc, types, statusTag, hpBar, monName, dexNo, fmt } from './ui.js';
 import { canUse, grantExp, learnMove, evolve, moveLine } from './battle.js';
 import { makeCreature } from './models.js';
-import { sfx, cry, audio, toggleMute } from './audio.js';
+import { sfx, cry, audio } from './audio.js';
 import { ZONES, zoneAt, BUILDINGS, CAVES, PONDS } from './world.js';
 import { CAVE_PATH } from './interiors.js';
 import { hit } from './core.js';
@@ -13,7 +13,7 @@ import { hit } from './core.js';
 let V;
 function viewer() {
   if (V) return V;
-  const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setPixelRatio(Math.min(2, devicePixelRatio)); r.setSize(360, 360); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.2;
+  const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setPixelRatio(Math.min(2, devicePixelRatio)); r.setSize(400, 400, false); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.2;
   const s = new THREE.Scene(), cam = new THREE.PerspectiveCamera(32, 1, 0.05, 50); cam.position.set(0, 0.5, 4.6); cam.lookAt(0, 0, 0);
   const k = new THREE.DirectionalLight(0xfff0e0, 3); k.position.set(2, 3, 4); const rim = new THREE.DirectionalLight(0x90b0ff, 3); rim.position.set(-3, 2, -3); s.environment = G.areas.world.scene.environment; s.environmentIntensity = 0.8; s.add(k, rim);
   const piv = new THREE.Group(); s.add(piv); const sil = new THREE.MeshBasicMaterial({ color: 0x050608 });
@@ -23,7 +23,7 @@ function viewer() {
     if (!host) return; if (cv.parentNode !== host) host.append(cv);
     const key = id + (shiny ? 's' : '') + (dark ? 'd' : ''); if (key === V.key) return; V.key = key; V.c?.dispose();
     const c = (V.c = makeCreature(id, shiny)); c.update(0); c.obj.scale.setScalar(c.scale); piv.rotation.y = 0; piv.position.set(0, 0, 0); piv.add(c.obj);
-    const b = new THREE.Box3().setFromObject(c.obj), sz = b.getSize(new THREE.Vector3()), ce = b.getCenter(new THREE.Vector3()); const f = 2.2 / Math.max(sz.x, sz.y, sz.z);
+    const b = new THREE.Box3().setFromObject(c.obj), sz = b.getSize(new THREE.Vector3()), ce = b.getCenter(new THREE.Vector3()); const f = 2.0 / Math.max(sz.x, sz.y, sz.z);
     c.obj.scale.multiplyScalar(f); c.obj.position.copy(ce.multiplyScalar(-f)); if (dark) c.obj.traverse((o) => o.isMesh && (o.material = sil)); rot = 0.5;
   } };
   let last = performance.now();
@@ -43,7 +43,7 @@ export async function openMenu() {
     if (!v) return;
     if (v === 'save') { toast(G.save() ? 'Game saved.' : 'Could not save.'); sfx('save'); return; }
     if (v === 'title') { G.save(); await G.toTitle(); return; }
-    if (v === 'mute') { toggleMute(); continue; }
+    if (v === 'mute') { G.mute(); continue; }
     await MENUS[v]();
   }
 }
@@ -52,13 +52,14 @@ async function party(filter) {
   if (!G.S.party.length) return toast('You have no Pokémon yet.');
   const focus = (i, a) => { const m = G.S.party[+i]; if (!m) return; const d = a.body.querySelector('.detail'); const xp = m.exp - expFor(m.lv), need = expFor(m.lv + 1) - expFor(m.lv); const vals = Object.values(m.stats);
     d.innerHTML = `<div class="view"></div><h3>${monName(m)} <small>Lv ${m.lv}</small></h3><div class="xp"><i style="width:${(xp / need) * 100}%"></i></div><small>${need - xp} Exp to next level${m.met ? ' · Met: ' + esc(m.met) : ''}</small>${stats(vals, Math.max(...vals) * 1.1)}<ul class="mlist">${m.moves.map((x) => `<li>${moveLine(x.id)} <small>${x.pp}/${MOVES[x.id].pp}</small></li>`).join('')}</ul>`; viewer().show(d.querySelector('.view'), m.id, { shiny: m.shiny }); };
-  await modal(filter ? `Use ${ITEMS[filter].name} on…` : 'Pokémon', 'wide', () => `<div class="cols"><div class="grid2 scroll">${G.S.party.map((m, i) => monCard(m, i, filter && !usable(m, filter), i === 0 ? '<small class="lead">LEAD</small>' : '')).join('')}</div><div class="detail scroll"></div></div>`, async (i, a) => {
+  const chosen = await modal(filter ? `Use ${ITEMS[filter].name} on…` : 'Pokémon', 'wide', () => `<div class="cols"><div class="grid2 scroll">${G.S.party.map((m, i) => monCard(m, i, filter && !usable(m, filter), i === 0 ? '<small class="lead">LEAD</small>' : '')).join('')}</div><div class="detail scroll"></div></div>`, async (i, a) => {
     const m = G.S.party[+i];
-    if (filter) { if (usable(m, filter)) { a.close(); await applyItem(m, filter); } return; }
+    if (filter) { if (usable(m, filter)) a.close(m); return; }
     if (+i === 0) return toast(`${nameOf(m)} is already in the lead.`);
     const v = await choose('', `Move ${nameOf(m)} to the front of the party?`, [{ label: 'Make lead', value: 1 }, { label: 'Cancel', value: 0 }], { back: 0 });
     if (v) { G.S.party.splice(+i, 1); G.S.party.unshift(m); G.refreshHud(); a.refresh(); }
   }, { onFocus: focus });
+  if (filter && chosen) await applyItem(chosen, filter);
 }
 const usable = (m, id) => { const it = ITEMS[id]; if (it.candy) return m.hp > 0 && m.lv < 60; if (it.stone) return DEX[m.id].evo?.[0] === id && m.hp > 0; if (it.tm) return !m.moves.some((x) => x.id === it.tm); return canUse(m, id); };
 async function applyItem(m, id) {
@@ -84,8 +85,8 @@ async function bag() {
 const DEXLIST = Object.values(DEX).sort((a, b) => a.no - b.no);
 async function dex() {
   if (!flag('dex')) return toast('You need a Pokédex first.');
-  const D = G.S.dex, seen = Object.keys(D).length, got = Object.values(D).filter((v) => v === 2).length;
-  await modal(`Pokédex <small>Seen ${seen} · Caught ${got} / ${DEXLIST.length}</small>`, 'wide dexm', () => `<div class="cols"><div class="list scroll">${DEXLIST.map((d) => `<button data-i="${d.id}" class="dx ${D[d.id] ? '' : 'unk'}"><small>${dexNo(d.id)}</small><b>${D[d.id] ? d.name : '???'}</b><span>${D[d.id] === 2 ? '<i class="own"></i>' : ''}</span></button>`).join('')}</div><div class="detail scroll"></div></div>`, (i) => D[i] && cry(DEX[i].no), { onFocus: (id, a) => {
+  const D = G.S.dex, seen = Object.keys(D).length, got = Object.values(D).filter((v) => v === 2).length, first = DEXLIST.find((d) => D[d.id] === 2)?.id;
+  await modal(`Pokédex <small>Seen ${seen} · Caught ${got} / ${DEXLIST.length}</small>`, 'wide dexm', () => `<div class="cols"><div class="list scroll">${DEXLIST.map((d) => `<button data-i="${d.id}" class="dx ${D[d.id] ? '' : 'unk'} ${d.id === first ? 'start' : ''}"><small>${dexNo(d.id)}</small><b>${D[d.id] ? d.name : '???'}</b><span>${D[d.id] === 2 ? '<i class="own"></i>' : ''}</span></button>`).join('')}</div><div class="detail scroll"></div></div>`, (i) => D[i] && cry(DEX[i].no), { onFocus: (id, a) => {
     const d = DEX[id], s = D[id], h = a.body.querySelector('.detail');
     h.innerHTML = s ? `<div class="view big" style="--c:${typeColor(d.types[0])}"></div><h3>${d.name} <small>${dexNo(id)}</small></h3><div>${types(d.types)}</div>${s === 2 ? `<p>${d.dex}</p>${stats(d.base, 150)}` : '<p>Catch this Pokémon to record its full entry.</p>'}<small>Drag to rotate.</small>` : `<div class="view big"></div><h3>???</h3><p>Not yet encountered.</p>`;
     viewer().show(h.querySelector('.view'), id, { dark: !s });

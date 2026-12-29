@@ -128,6 +128,22 @@ function sway(mat, amt, key) {
   return mat;
 }
 
+// Screen-door cutout: foliage between the camera and the player dissolves. uCut.w = 0 disables it.
+export const cutaway = { value: new THREE.Vector4() };
+function cutMat(src, key) {
+  const m = src.clone(), prev = src.onBeforeCompile;
+  m.onBeforeCompile = (s, r) => {
+    prev(s, r); s.uniforms.uCut = cutaway;
+    s.vertexShader = 'varying vec3 vCutW;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvCutW = (inverse(viewMatrix) * mvPosition).xyz;');
+    s.fragmentShader = 'uniform vec4 uCut; varying vec3 vCutW;\n' + s.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+      if (uCut.w > 0.) { vec3 ax = uCut.xyz - cameraPosition; float L = length(ax); ax /= L; vec3 r = vCutW - cameraPosition; float t = dot(r, ax);
+        if (t < L - 1.) { float d = length(r - ax * t) / (1.6 + (1. - t / L) * 1.8); float k = smoothstep(.6, 1.25, d);
+          float n = fract(52.9829 * fract(dot(gl_FragCoord.xy, vec2(.06711, .00584))));
+          if (k < n || t < 1.2) discard; } }`);
+  };
+  m.customProgramCacheKey = () => 'cut' + key; return m;
+}
+
 // ---------- vegetation ----------
 let VEG;
 function veg() {
@@ -214,6 +230,7 @@ function veg() {
     coreMat: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide }),
     cardMat, trees: [tree(1), tree(2), tree(3, true)], bush,
   };
+  VEG.cut = { trunk: cutMat(VEG.trunkMat, 't'), core: cutMat(VEG.coreMat, 'c'), cards: cutMat(VEG.cardMat, 'l') };
   return VEG;
 }
 
@@ -244,7 +261,7 @@ export class Foliage {
     this.mid.push(...chunked(parent, this.L.tall, 40, (g, l) => inst(g, V.tall, V.grassMat, l)));
     this.mid.push(...chunked(parent, this.L.rock, 60, (g, l) => inst(g, V.rock, V.rockMat, l, true)));
     this.mid.push(...chunked(parent, this.L.bush, 60, (g, l) => { inst(g, V.bush.core, V.coreMat, l, true); inst(g, V.bush.cards, V.cardMat, l.map((i) => ({ ...i, c: _c.set(i.c).multiplyScalar(1.1).getHex() })), true); }));
-    for (let i = 0; i < 3; i++) this.far.push(...chunked(parent, this.L['t' + i], 48, (g, l) => { const T = V.trees[i]; const hi = new THREE.Group(), lo = new THREE.Group(); g.add(hi, lo); g.userData.hi = hi; g.userData.lo = lo; inst(hi, T.trunk, V.trunkMat, l, true); inst(hi, T.core, V.coreMat, l, true); inst(hi, T.cards, V.cardMat, l.map((it) => ({ ...it, c: _c.set(it.c).multiplyScalar(1.25).getHex() })), true); inst(lo, T.lod, V.coreMat, l); inst(lo, T.lodc, V.cardMat, l.map((it) => ({ ...it, c: _c.set(it.c).multiplyScalar(1.2).getHex() }))); lo.visible = false; }));
+    for (let i = 0; i < 3; i++) this.far.push(...chunked(parent, this.L['t' + i], 48, (g, l) => { const T = V.trees[i]; const hi = new THREE.Group(), lo = new THREE.Group(); g.add(hi, lo); g.userData.hi = hi; g.userData.lo = lo; inst(hi, T.trunk, V.cut.trunk, l, true); inst(hi, T.core, V.cut.core, l, true); inst(hi, T.cards, V.cut.cards, l.map((it) => ({ ...it, c: _c.set(it.c).multiplyScalar(1.25).getHex() })), true); inst(lo, T.lod, V.coreMat, l); inst(lo, T.lodc, V.cardMat, l.map((it) => ({ ...it, c: _c.set(it.c).multiplyScalar(1.2).getHex() }))); lo.visible = false; }));
   }
   cull(p, k = 1) { const d = (g) => Math.hypot(g.userData.c.x - p.x, g.userData.c.z - p.z); for (const g of this.near) g.visible = d(g) < 75 * k; for (const g of this.mid) g.visible = d(g) < 120 * k; for (const g of this.far) { const v = d(g); g.userData.hi.visible = v < 85 * k; g.userData.lo.visible = v >= 85 * k && v < 420; } }
 }

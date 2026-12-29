@@ -58,12 +58,12 @@ export async function playMove(B, A, D, mv, surge, impact) {
   const a0 = center(A), d0 = center(D), dir = d0.clone().sub(a0).setY(0).normalize(), side = V3(-dir.z, 0, dir.x);
   const o = A.c.obj, home = o.position.clone(), groundD = d0.clone().setY(0.1), light = (p, c, i) => B.light(p, c, i);
   const cam = B.camera;
-  const burstHit = (p = center(D)) => { fx.sprite(p, L.c2, 3 * K, 0.25, 4, 'star'); fx.burst(p, L.c, 24 * K, 12 * K); motif(fx, type, p, Math.round(24 * K), 8 * K, K); fx.ring(p, L.c, 3 * K, 0.35, cam.position); light(p, L.c, 120 * K); impact(); };
+  const burstHit = (p = center(D)) => { fx.sprite(p, L.c2, 2.4 * K, 0.2, 2.5, 'star'); fx.burst(p, L.c, 24 * K, 12 * K); motif(fx, type, p, Math.round(24 * K), 8 * K, K); fx.ring(p, L.c, 3 * K, 0.35, cam.position); light(p, L.c, 120 * K); impact(); };
   sfx(L.snd);
   const windup = async (t = 0.3) => { await anim(t, (k) => { o.position.copy(home).addScaledVector(dir, -0.8 * k); A.c.lunge = -k; if (mv.cat === 's') for (let i = 0; i < 3; i++) { const c = a0.clone().addScaledVector(dir, A.r); const off = rv(2 * K); fx.glow.spawn(c.addScaledVector(off, 1), off.multiplyScalar(-4), { c: L.c, I: 4, size: 0.3, size1: 0.1, life: 0.25 }); } }, ease.out); };
   const back = (t = 0.35) => { const from = o.position.clone(); const l0 = A.c.lunge; return anim(t, (k) => { o.position.lerpVectors(from, home, k); A.c.lunge = l0 * (1 - k); A.c.move = (1 - k) * 0.5; }, ease.io); };
   const charge = async (stop = 1, hop = 0.4) => {
-    const tgt = home.clone().lerp(D.home, 1).addScaledVector(dir, -(A.r * 0.7 + D.r * 0.7 + stop * 0.3)).addScaledVector(side, -A.r * 0.8); tgt.y = 0;
+    const tgt = home.clone().lerp(D.home, 1).addScaledVector(dir, -(A.r * 0.7 + D.r * 0.7 + stop * 0.3)).add(V3(-A.r * 0.9, 0, 0)); tgt.y = 0;
     const from = o.position.clone(); A.c.move = 1; fx.dust(home, 8, B.arena.dust);
     await anim(mv.pri ? 0.16 : 0.26, (k) => { o.position.lerpVectors(from, tgt, k); o.position.y = Math.sin(k * Math.PI) * hop * (mv.pow >= 80 ? 3 : 1); A.c.lunge = k * 1.4; const c = center(A); fx.glow.spawn(c, rv(1), { c: L.c, I: 2, size: A.h * 0.4, life: 0.15, a: 0.4 }); if (type !== 'normal' || surge) motif(fx, type, c, 3, 3, K); }, ease.in);
     A.c.move = 0;
@@ -143,7 +143,7 @@ export async function playMove(B, A, D, mv, surge, impact) {
     }
     case 'beam': {
       B.shot('attack', A, D); await windup(0.5); B.shot('side', A, D);
-      const from = center(A).addScaledVector(dir, A.r * 0.9), w = (0.22 + mv.pow / 160) * K, life = mv.pow >= 80 || surge ? 1.1 : 0.75;
+      const from = center(A).addScaledVector(dir, A.r * 0.9), w = (0.18 + mv.pow / 260) * (1 + (K - 1) * 0.5), life = mv.pow >= 80 || surge ? 1.1 : 0.75;
       A.c.lunge = 1.2; fx.beam(from, d0, L.c, life, w); fx.sprite(from, L.c, 2.5 * K, life, 3);
       for (let i = 1; i < 5; i++) { const p = from.clone().lerp(d0, i / 5); setTimeoutFx(fx, i * 0.06, () => fx.ring(p, L.c, 1.8 * K + w * 2, 0.5, d0.clone().addScaledVector(dir, 10))); }
       await wait(0.15); burstHit();
@@ -154,10 +154,10 @@ export async function playMove(B, A, D, mv, surge, impact) {
     case 'zap': {
       B.shot('attack', A, D);
       await anim(0.45, () => { const p = center(A).add(rv(A.r + 0.5)); fx.glow.spawn(p, rv(3), { c: L.c, I: 6, size: 0.25, life: 0.2 }); if (Math.random() < 0.3) fx.bolt(center(A), center(A).add(rv(2.5)), L.c, 0.12, 0.5); A.c.lunge = -0.6; });
-      B.shot('side', A, D); A.c.lunge = 1.2; flashScreen("#fff6c0", 0.2);
+      B.shot('side', A, D); A.c.lunge = 1.2; flashScreen('#fff6c0', 0.08);
       const n = mv.pow >= 80 || surge ? 6 : 4;
       for (let i = 0; i < n; i++) {
-        if (mv.pow >= 80 || surge || i % 2) fx.bolt(d0.clone().add(V3(rand(-4, 4), 22, rand(-4, 4))), groundD, L.c, 0.25, 1.4 * K);
+        if (mv.pow >= 80 || surge || i % 2) fx.bolt(d0.clone().add(V3(rand(-4, 4), 22, rand(-4, 4))), groundD, L.c, 0.25, 0.8 * K);
         else fx.bolt(center(A), center(D).add(rv(0.6)), L.c, 0.25, K);
         if (i === 0) burstHit(); else { fx.ring(groundD, L.c, 4 * K, 0.4); light(d0, L.c, 150); motif(fx, type, d0, 14, 8); D.c.flash(0xffe060, 1.5); }
         await wait(0.07); D.c.flash(); await wait(0.05);

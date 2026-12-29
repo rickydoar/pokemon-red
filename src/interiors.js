@@ -6,7 +6,7 @@ import { indoorLight, pointLight, waterMat, vegLib, inst, crystalMat } from './e
 function room(id, name, w, d, { wall = 0xd8c4a8, floor = 0x9a6a44, floorMat = 'wood', trim = 0x6a4630, light = 0xffe8cc } = {}) {
   const a = new Area(id), B = new Batch(); a.indoor = true; a.name = name; a.sub = '';
   a.inside = (x, z) => Math.abs(x) < w / 2 - 0.5 && Math.abs(z) < d / 2 - 0.5;
-  const L = indoorLight(a.scene, light, 0x5a4a40, 0.8, 0x1a1c26); Object.assign(L.shadow.camera, { left: -w, right: w, top: d, bottom: -d, far: 60 }); L.shadow.camera.updateProjectionMatrix();
+  const L = indoorLight(a.scene, light, 0x5a4a40, 0.8, 0x1a1c26); a.light = L; Object.assign(L.shadow.camera, { left: -w, right: w, top: d, bottom: -d, far: 60 }); L.shadow.camera.updateProjectionMatrix();
   pointLight(a.scene, 0xffc890, 18, 22, 0, 4.5, 0);
   B.box(floorMat, floor, 0, -0.2, 0, w, 0.4, d);
   const h = 4.6;
@@ -96,16 +96,17 @@ function cave() {
   inst(S3, new THREE.SphereGeometry(1, 8, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color(2, 2, 2) }), mush);
   CAVE_PATH.forEach(([x, z], i) => pointLight(S3, [0x6090ff, 0xffa860, 0x60d0c0, 0xb080ff][i % 4], 22, 24, x, 4, z));
   for (const [x, z] of [[-17, 12], [16, -9]]) { const wm = waterMat(0x102060, 0x3070c0); const wp = new THREE.Mesh(new THREE.CircleGeometry(3, 32).rotateX(-Math.PI / 2), wm); wp.position.set(x, 0.05, z); S3.add(wp); a.circ(x, z, 3); a.updaters.push((dt, t) => (wm.uniforms.time.value = t)); }
-  const B = new Batch(); for (const e of Object.values(a.ends)) { B.box('glow', 0x4a5a68, e.x, 1.8, e.z + Math.sign(e.z) * 1.4, 4.6, 3.6, 0.2); B.at(e.x, 0, e.z + Math.sign(e.z) * 1.2, 0, () => { for (const s of [-1, 1]) B.box('wood', 0x6a4a30, s * 2.4, 1.8, 0, 0.4, 3.8, 0.4); B.box('wood', 0x6a4a30, 0, 3.7, 0, 5.4, 0.4, 0.4); }); }
+  const B = new Batch(); for (const e of Object.values(a.ends)) { if (e.z < 0) B.box('glow', 0x4a5a68, e.x, 1.8, e.z + Math.sign(e.z) * 1.4, 4.6, 3.6, 0.2); B.at(e.x, 0, e.z + Math.sign(e.z) * 1.2, 0, () => { const hh = e.z > 0 ? 1 : 3.8; for (const s of [-1, 1]) B.box('wood', 0x6a4a30, s * 2.4, hh / 2, 0, 0.4, hh, 0.4); if (e.z > 0) return B.box('glow', 0x4a5a68, 0, 0.03, 0, 4.6, 0.05, 1.5); B.box('wood', 0x6a4a30, 0, 3.7, 0, 5.4, 0.4, 0.4); }); }
   B.cyl('rock', 0x8a8098, -4, 0.4, -38, 1.6, 0.8); a.circ(-4, -38, 1.7); B.build(S3, worldMats());
   a.follow = pointLight(S3, 0xffc890, 16, 16, 0, 5, 0);
   // mining clutter: supports, rails and supply crates
-  const D = new Batch();
-  for (const [x, z, r] of [[-9, 6, -0.5], [10.5, -17, 0.1], [-6, -44, 0]]) D.at(x + 3, 0, z, r, () => { D.box('wood', 0x7a5a3a, 0, 0.5, 0, 1, 1, 1); D.box('wood', 0x8a6a48, 1.1, 0.4, 0.3, 0.8, 0.8, 0.8, { ry: 0.4 }); D.box('wood', 0x6a4a30, 0.2, 1.35, 0, 0.7, 0.7, 0.7, { ry: 0.3 }); });
-  for (let i = 0; i < 16; i++) D.box('wood', 0x4a3424, 0, 0.03, 42 - i * 1.1, 2.2, 0.06, 0.35); for (const s of [-1, 1]) D.box('metal', 0x777780, s * 0.8, 0.1, 33.7, 0.1, 0.12, 17);
-  D.box('metal', 0x55504c, 0, 0.7, 27, 1.7, 1, 2.2); for (let i = 0; i < 5; i++) D.add('rock', vegLib().rock, 0x8a8078, (R() - 0.5) * 0.8, 1.25, 27 + (R() - 0.5), 0.4, 0.5, 0.4); a.rect(0, 27, 0.9, 1.1);
-  for (const [x, z] of [[3.5, 34], [-3.5, 30], [-12, 20], [-9, 2], [14, -2], [13, -22], [-9, -30], [-1, -44]]) { D.cyl('wood', 0x5a3a24, x, 1, z, 0.1, 2); D.sph('glow', 0xff9040, x, 2.2, z, 0.2, 1.3); }
-  D.build(S3, worldMats());
+  const K = new Batch();
+  for (const [x, z, r] of [[-3, 3.5, 0.5], [12.5, -17, 0.1], [-3, -42.5, 0]]) K.at(x, 0, z, r, () => { K.box('wood', 0x7a5a3a, 0, 0.5, 0, 1, 1, 1); K.box('wood', 0x8a6a48, 1.1, 0.4, 0.3, 0.8, 0.8, 0.8, { ry: 0.4 }); K.box('wood', 0x6a4a30, 0.2, 1.35, 0, 0.7, 0.7, 0.7, { ry: 0.3 }); });
+  for (let i = 0; i < 16; i++) K.box('wood', 0x4a3424, 2.8, 0.03, 42 - i * 1.1, 2.2, 0.06, 0.35); for (const s of [-1, 1]) K.box('metal', 0x777780, 2.8 + s * 0.8, 0.1, 33.7, 0.1, 0.12, 17);
+  K.box('metal', 0x55504c, 2.8, 0.7, 27, 1.7, 1, 2.2); for (let i = 0; i < 5; i++) K.add('rock', vegLib().rock, 0x8a8078, 2.8 + (R() - 0.5) * 0.8, 1.25, 27 + (R() - 0.5), 0.4, 0.5, 0.4); a.rect(2.8, 27, 0.9, 1.1);
+  for (const [x, z] of [[4.5, 34], [-4.3, 30], [-12, 20], [-9, 2], [14, -2], [13, -22], [-9, -30], [-1, -44]]) { K.cyl('wood', 0x5a3a24, x, 1, z, 0.1, 2); K.sph('glow', 0xff9040, x, 2.2, z, 0.2, 1.3); }
+  for (const [x, z] of [[-3, 3.5], [12.5, -17], [-3, -42.5]]) a.circ(x + 0.5, z, 1.1);
+  K.build(S3, worldMats());
   const sp = particles(200, 0x80a0ff, 0.15), pos = sp.geometry.attributes.position; S3.add(sp); const seeds = Array.from({ length: 200 }, () => { const q = CAVE_PATH[Math.floor(R() * 8)]; return [q[0] + (R() - 0.5) * 12, R() * 4, q[1] + (R() - 0.5) * 12]; });
   a.updaters.push((dt, t) => { seeds.forEach((s, i) => pos.setXYZ(i, s[0] + Math.sin(t * 0.5 + i) , (s[1] + t * 0.2) % 4, s[2])); pos.needsUpdate = true; });
   return a;

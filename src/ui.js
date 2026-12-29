@@ -29,7 +29,7 @@ export function nav(container, onPick, { onBack, onFocus, start = 0, keys, horiz
   h.refresh = show; h.btns = btns;
   const pickB = (b) => { if (!b) return; if (b.classList.contains('off')) sfx('back'); else sfx('select'); onPick(b.dataset.i, b); };
   container.addEventListener('click', (e) => { const b = e.target.closest('button[data-i]'); if (!b || (h.on && topUI() !== h)) return; h.i = btns().indexOf(b); pickB(b); });
-  container.addEventListener('mouseover', (e) => { const b = e.target.closest('button[data-i]'); if (!b) return; const k = btns().indexOf(b); if (k !== h.i) { h.i = k; show(false); } });
+  container.addEventListener('mousemove', (e) => { if (!e.movementX && !e.movementY) return; const b = e.target.closest('button[data-i]'); if (!b) return; const k = btns().indexOf(b); if (k !== h.i) { h.i = k; show(false); } });
   const move = (dx, dy) => {
     const b = btns(); if (!b.length) return;
     const r0 = b[h.i].getBoundingClientRect(), cx = r0.left + r0.width / 2, cy = r0.top + r0.height / 2;
@@ -88,7 +88,7 @@ export function choose(who, text, opts, { back } = {}) {
 }
 export const ask = (who, text) => choose(who, text, [{ label: 'Yes', value: true }, { label: 'No', value: false }], { back: false });
 
-export function toast(text, cls = '') { const t = el(esc(text), 'toast panel ' + cls, layer('toasts')); setTimeout(() => t.classList.add('out'), 2600); setTimeout(() => t.remove(), 3200); }
+export function toast(text, cls = '') { const L = layer('toasts'); while (L.children.length > 2) L.firstChild.remove(); const t = el(esc(text), 'toast panel ' + cls, L); setTimeout(() => t.classList.add('out'), 2600); setTimeout(() => t.remove(), 3200); }
 const layers = {};
 export function layer(id) { return (layers[id] ||= Object.assign(el('', id), { id })); }
 export function banner(title, sub = '') { const L = layer('banner'); L.innerHTML = `<div><h1>${esc(title)}</h1><p>${esc(sub)}</p></div>`; }
@@ -104,7 +104,7 @@ export function modal(title, cls, build, onPick, { closable = true, onFocus, key
     const refresh = () => { const st = [...body.querySelectorAll('.scroll')].map((s) => s.scrollTop); body.innerHTML = build(); [...body.querySelectorAll('.scroll')].forEach((s, i) => (s.scrollTop = st[i] || 0)); h?.refresh(); api.after?.(); };
     const api = { body, close, refresh, ov };
     body.innerHTML = build(api);
-    var h = nav(body, (i, b) => { if (!closed) onPick(i, api, b); }, { onBack: closable ? () => close(null) : null, onFocus: onFocus && ((b) => onFocus(b.dataset.i, api)), keys: keys && ((n) => keys(n, api)) });
+    var h = nav(body, (i, b) => { if (!closed) onPick(i, api, b); }, { start: Math.max(0, [...body.querySelectorAll('button[data-i]')].findIndex((b) => b.classList.contains('start'))), onBack: closable ? () => close(null) : null, onFocus: onFocus && ((b) => onFocus(b.dataset.i, api)), keys: keys && ((n) => keys(n, api)) });
     h.el = ov; h.api = api; h.title = title;
     ov.querySelector('.close')?.addEventListener('click', () => { if (topUI() === h) { sfx('back'); close(); } });
     pushUI(h);
@@ -113,7 +113,7 @@ export function modal(title, cls, build, onPick, { closable = true, onFocus, key
 
 // ---------- 3D-anchored text ----------
 export function floatText(pos, text, cls, cam) {
-  if (clock.skip || G.noRender) return;
+  if (clock.skip || (G.noRender && !G.keepFloats)) return;
   const v = pos.clone().project(cam); if (v.z > 1) return;
   const d = el(esc(text), 'float ' + (cls || ''), layer('floats'));
   d.style.left = Math.min(92, Math.max(8, (v.x * 0.5 + 0.5) * 100 + (Math.random() * 6 - 3))) + '%'; d.style.top = Math.min(80, Math.max(12, (-v.y * 0.5 + 0.5) * 100)) + '%';

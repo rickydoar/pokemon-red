@@ -7,7 +7,7 @@ import { addMat } from './fx.js';
 // Arena layouts. Combatants stand on the Z axis: the player at +Z, the foe at -Z.
 const BIOMES = {
   meadow: { look: 'day', g1: 0x3f6c22, g2: 0x6f8030, mid: 0x6a7a34, hill: 18, trees: ['tree', 'tree', 'pine'], n: 170, grass: 9000, flowers: 400, dust: 0x9a8a68 },
-  forest: { look: 'misty', g1: 0x2c4a22, g2: 0x4a5a2a, mid: 0x56603a, hill: 8, trees: ['pine', 'tree', 'tree'], n: 260, r0: 19, big: 1.7, grass: 5000, flowers: 80, dust: 0x6a6048 },
+  forest: { look: 'misty', g1: 0x2c4a22, g2: 0x4a5a2a, mid: 0x56603a, hill: 8, trees: ['pine', 'tree', 'tree'], n: 220, r0: 21, big: 1.35, grass: 7000, flowers: 80, dust: 0x6a6048 },
   autumn: { look: 'golden', g1: 0x7a5a2a, g2: 0xa07a34, mid: 0x8a6e4c, hill: 26, trees: ['autumn', 'autumn', 'pine'], n: 130, grass: 6000, rocks: 30, dust: 0xa08060 },
   rock: { gym: 1, g1: 0x6e6050, floor: 'rock', dust: 0xa89478, light: 0xffd8b0, bg: 0x1a1410, accent: 0xff9030 },
   cave: { cave: 1, g1: 0x5e5660, g2: 0x7a6e70, mid: 0x746a70, hill: 30, dust: 0x807890 },
@@ -25,7 +25,7 @@ function build(id, B) {
   // transient light for attacks; always present so shaders never recompile
   A.fxLight = pointLight(S, 0xffffff, 0, 30, 0, 3, 0);
   // tint key so creatures read well
-  const fill = new THREE.DirectionalLight(B.cave ? 0xc8d0ff : 0xfff0e0, B.cave ? 1.6 : B.gym ? 0.8 : 0.5); fill.position.set(-6, 8, 10); S.add(fill);
+  const fill = new THREE.DirectionalLight(B.cave ? 0xc8d0ff : 0xfff0e0, B.cave ? 1.6 : B.gym ? 0.8 : id === 'meadow' ? 0.6 : 1.1); fill.position.set(-6, 8, 10); S.add(fill);
   if (!B.gym && !B.cave) A.updaters.push((dt, t) => (wind.value = t));
   return A;
 }
@@ -70,29 +70,30 @@ function buildWild(A, B, id, batch, r) {
     for (let i = 0; i < 40; i++) { const [x, y, z] = ring(10, 20); rocks.push({ x, y, z, s: r(0.1, 0.35), r: r(0, 6), c: 0x6a6480 }); }
     inst(S, V.rock, V.rockMat, rocks, true);
     const dome = new THREE.Mesh(new THREE.SphereGeometry(60, 24, 12, 0, 6.283, 0, 1.6), new THREE.MeshStandardMaterial({ color: 0x3a3448, side: THREE.BackSide, roughness: 1 })); dome.scale.y = 0.55; S.add(dome);
-    for (let i = 0; i < 14; i++) { const [x, , z] = ring(13, 20); inst(S, V.rock, V.rockMat, [{ x, y: 0.1, z, s: 1.6, r: i, c: 0x6a6470 }], true); crystals(S, r, 2, () => [x, 0.4, z], [[0x50c0ff, 0xb070ff, 0x50ffc0][i % 3]]); }
+    for (let i = 0; i < 14; i++) { const [x, , z] = ring(20, 24); inst(S, V.rock, V.rockMat, [{ x, y: 0.1, z, s: 1.6, r: i, c: 0x6a6470 }], true); crystals(S, r, 2, () => [x, 0.4, z], [[0x50c0ff, 0xb070ff, 0x50ffc0][i % 3]]); }
     const wm = waterMat(0x0a1850, 0x2a60b0); for (const [x, z] of [[-20, -4], [-8, 19]]) { const w = new THREE.Mesh(new THREE.CircleGeometry(5, 32).rotateX(-Math.PI / 2), wm); w.position.set(x, 0.04, z); S.add(w); } A.updaters.push((dt, t) => (wm.uniforms.time.value = t));
     pointLight(S, 0x60a0ff, 90, 40, -12, 6, -10); pointLight(S, 0xc080ff, 90, 40, 12, 6, 8); pointLight(S, 0xffd0a0, 40, 30, 0, 10, 0);
     drift(A, 200, 0x80b0ff, 0.18, [40, 10, 40], [0.2, 0.4, 0.1]);
     return;
   }
-  daylight(S, B.look, 90);
+  const dl = daylight(S, B.look, 90);
+  if (id === 'forest') { S.fog.density = 0.004; S.fog.color.set(0x6a8a78); dl.sun.shadow.camera.far = 70; }
   if (id !== 'forest') mountains(S, 0, 0, 330, 260);
   const f = new Foliage(17), r0 = B.r0 || 26;
   for (let i = 0; i < B.n; i++) { const [x, y, z] = ring(r0, r0 + 60); const k = B.trees[i % B.trees.length]; f.add(k, x, y - 0.3, z, r(1, 1.7) * (B.big || 1), id === 'forest' && k === 'tree' ? 0x3c6a2a : undefined); }
   for (let i = 0; i < 70; i++) { const [x, y, z] = ring(r0 - 6, r0 + 6); f.add('bush', x, y - 0.1, z, r(1, 2), id === 'autumn' ? 0xa0602a : undefined); }
   for (let i = 0; i < B.grass; i++) { const [x, y, z] = ring(0, r0 + 8); const d = Math.hypot(x * 1.2, z * 0.8); if (d < 9 && r() < 0.8) continue; f.add('grass', x, y - 0.03, z, d < 12 ? r(0.5, 0.9) : r(1, 1.8), id === 'autumn' ? 0xffc880 : undefined); }
   for (let i = 0; i < 500; i++) { const [x, y, z] = ring(16, r0 + 4); if (fbm(x * 0.15, z * 0.15, 2) > 0.5) f.add('tall', x, y - 0.05, z, r(0.8, 1.3), id === 'autumn' ? 0xffd090 : undefined); }
-  for (let i = 0; i < (B.flowers || 0); i++) { const [x, y, z] = ring(9, r0); f.add('flower', x, y, z, r(1.2, 1.8)); }
+  for (let i = 0; i < (B.flowers || 0); i++) { const [x, y, z] = ring(9, 24); f.add('flower', x, y, z, r(1.2, 1.8)); }
   for (let i = 0; i < (B.rocks || 10); i++) { const [x, y, z] = ring(17, r0 + 10); f.add('rock', x, y, z, r(0.8, B.rocks ? 4 : 2.2)); }
   for (let i = 0; i < 50; i++) { const [x, y, z] = ring(6, 18); f.add('rock', x, y, z, r(0.06, 0.16)); }
   f.build(S);
   if (id === 'forest') {
-    for (let i = 0; i < 14; i++) { const [x, y, z] = ring(14, 22); for (let k = 0; k < 4; k++) { const mx = x + r(-1, 1), mz = z + r(-1, 1), s = r(0.8, 2.2); batch.cyl('plain', 0xd8ccb0, mx, y + 0.2 * s, mz, 0.06 * s, 0.4 * s); batch.sph(k % 2 ? 'glow' : 'plain', k % 2 ? 0x2a7060 : 0xb83a2a, mx, y + 0.42 * s, mz, 0.2 * s, 0.6); } }
-    for (let i = 0; i < 6; i++) { const [x, y, z] = ring(17, 22); batch.cyl('bark', 0x7a5a40, x, y + 0.5, z, 0.7, r(5, 8), { rz: 1.57, ry: r(0, 3) }); }
+    for (let i = 0; i < 14; i++) { const [x, y, z] = ring(18, 23); for (let k = 0; k < 4; k++) { const mx = x + r(-1, 1), mz = z + r(-1, 1), s = r(0.8, 2.2); batch.cyl('plain', 0xd8ccb0, mx, y + 0.2 * s, mz, 0.06 * s, 0.4 * s); batch.sph(k % 2 ? 'glow' : 'plain', k % 2 ? 0x2a7060 : 0xb83a2a, mx, y + 0.42 * s, mz, 0.2 * s, 0.6); } }
+    for (let i = 0; i < 6; i++) { const [x, y, z] = ring(20, 23); batch.cyl('bark', 0x7a5a40, x, y + 0.5, z, 0.7, r(5, 8), { rz: 1.57, ry: r(0, 3) }); }
     // god rays
-    const ray = new THREE.MeshBasicMaterial({ map: glowTex(), color: new THREE.Color(0.35, 0.32, 0.18), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
-    for (let i = 0; i < 9; i++) { const [x, , z] = ring(4, 22); const m = new THREE.Mesh(new THREE.PlaneGeometry(r(4, 9), 50), ray); m.position.set(x, 12, z); m.rotation.set(0, r(0, 3), 0.45); S.add(m); }
+    const ray = new THREE.MeshBasicMaterial({ map: glowTex(), color: new THREE.Color(0.16, 0.15, 0.08), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+    for (let i = 0; i < 9; i++) { const [x, , z] = ring(19, 26); const m = new THREE.Mesh(new THREE.PlaneGeometry(r(4, 9), 50), ray); m.position.set(x, 12, z); m.rotation.set(0, r(0, 3), 0.45); S.add(m); }
     drift(A, 140, 0xd0ff90, 0.16, [36, 7, 36], [0.3, 0.1, 0.2]);
   } else if (id === 'autumn') {
     drift(A, 260, 0xd8742a, 0.3, [40, 12, 40], [1.6, -1.2, 0.6], false, 'leaf');
@@ -103,7 +104,7 @@ function buildWild(A, B, id, batch, r) {
 function buildGym(A, B, id, batch, r) {
   const S = A.scene, water = id === 'water';
   const L = indoorLight(S, B.light, 0x3a3440, 1.0, B.bg); L.intensity = 2.4; L.position.set(10, 30, 14); Object.assign(L.shadow.camera, { left: -22, right: 22, top: 22, bottom: -22, far: 80 }); L.shadow.camera.updateProjectionMatrix();
-  S.fog = new THREE.FogExp2(B.bg, 0.012);
+  S.fog = new THREE.FogExp2(B.bg, 0.009);
   const disc = (rad, h) => new THREE.CylinderGeometry(rad, rad * 1.04, h, 48);
   if (water) {
     const wm = waterMat(0x06407a, 0x2ab0d8); const w = new THREE.Mesh(new THREE.PlaneGeometry(120, 120).rotateX(-Math.PI / 2), wm); w.position.y = -0.5; S.add(w); A.updaters.push((dt, t) => (wm.uniforms.time.value = t));
@@ -112,7 +113,7 @@ function buildGym(A, B, id, batch, r) {
     for (const [rad, c, y] of [[9.6, 0x1e5c98, 0.01], [9, 0x7f98a8, 0.02], [4.2, 0x1e5c98, 0.03], [3.9, 0x8aa4b0, 0.04]]) batch.add('paving', disc(rad, 0.02), c, 0, y, 0, 1, 1, 1.15);
     batch.box('paving', 0x1e5c98, 0, 0.03, 0, 17, 0.02, 0.4);
     for (let i = 0; i < 12; i++) { const a = (i / 12) * 6.283, x = Math.cos(a) * 24, z = Math.sin(a) * 24; batch.cyl('plain', 0xd8e0e8, x, 8, z, 1, 20); batch.cyl('glow', 0x2a70a0, x, 6, z, 1.05, 0.4); batch.add('plain', GEO.cyl, 0xd8e0e8, x, 0, z, 3, 1.4, 3); }
-    for (let i = 0; i < 6; i++) { const a = (i / 6) * 6.283 + 0.5, x = Math.cos(a) * 17, z = Math.sin(a) * 17; batch.cyl('plain', 0xc8d4dc, x, -0.3, z, 0.8, 1.2); fountain(A, x, 0.4, z); }
+    for (let i = 0; i < 6; i++) { const a = (i / 6) * 6.283 + 0.3, x = Math.cos(a) * 20, z = Math.sin(a) * 20; batch.cyl('plain', 0xc8d4dc, x, -0.3, z, 0.8, 1.2); fountain(A, x, 0.4, z); }
     const fallM = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { t: wm.uniforms.time }, vertexShader: 'varying vec2 u; void main(){u=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'uniform float t; varying vec2 u; void main(){ float k=floor(u.x*40.), r=fract(sin(k*91.7)*437.5); float s=.5+.5*sin(u.y*(14.+r*10.)+t*(8.+r*6.)+r*30.); float e=smoothstep(0.,.15,u.x)*smoothstep(1.,.85,u.x); vec3 c=mix(vec3(.05,.3,.55),vec3(.6,.9,1.2),s*s*.6+(1.-smoothstep(0.,.15,u.y))); gl_FragColor=vec4(c,.85*e); }' });
     for (let i = 0; i < 8; i++) { const a = (i / 8) * 6.283 + 0.39, x = Math.cos(a) * 26, z = Math.sin(a) * 26; const fall = new THREE.Mesh(new THREE.PlaneGeometry(7, 16), fallM); fall.position.set(x, 7.5, z); fall.lookAt(0, 7.5, 0); S.add(fall); batch.box('paving', 0x3a5a78, Math.cos(a) * 27, 7, Math.sin(a) * 27, 9, 16, 1, { ry: -a + 1.5708 }); batch.box('plain', 0xa8b8c4, Math.cos(a) * 26.5, 15.5, Math.sin(a) * 26.5, 10, 1, 2.5, { ry: -a + 1.5708 }); }
     drift(A, 120, 0x90d8ff, 0.15, [40, 8, 40], [0.1, 0.6, 0.1]);
@@ -121,17 +122,17 @@ function buildGym(A, B, id, batch, r) {
     batch.box('plaster', 0x7a664e, 0, 0.01, 0, 14, 0.02, 22);
     for (const s of [-1, 1]) { batch.box('plain', 0xc8b898, s * 7, 0.03, 0, 0.35, 0.02, 22); batch.box('plain', 0xc8b898, 0, 0.03, s * 11, 14.3, 0.02, 0.35); }
     batch.box('plain', 0xc8b898, 0, 0.03, 0, 14, 0.02, 0.3); batch.add('plain', new THREE.RingGeometry(3, 3.35, 48).rotateX(-Math.PI / 2), 0xc8b898, 0, 0.045, 0, 1, 1, 1);
-    const rocks = []; for (let i = 0; i < 70; i++) { const a = r(0, 6.283), d = r(22, 27), s = r(1.5, 3.5); rocks.push({ x: Math.cos(a) * d, y: s * 0.4, z: Math.sin(a) * d, s, sy: r(1.4, 3.5), r: r(0, 6), c: [0x8a7a68, 0x7a6c60, 0x9a8468][i % 3] }); }
+    const rocks = []; for (let i = 0; i < 55; i++) { const a = r(0, 6.283), d = r(24, 27), s = r(1.2, 2.6); rocks.push({ x: Math.cos(a) * d, y: s * 0.3, z: Math.sin(a) * d, s, sy: r(1, 2.2), r: r(0, 6), c: [0x8a7a68, 0x7a6c60, 0x9a8468][i % 3] }); }
     for (let i = 0; i < 40; i++) { const a = r(0, 6.283), d = r(12, 19); rocks.push({ x: Math.cos(a) * d, y: 0, z: Math.sin(a) * d, s: r(0.1, 0.4), r: r(0, 6), c: 0x8a7a68 }); }
     inst(S, vegLib().rock, vegLib().rockMat, rocks, true);
-    for (let i = 0; i < 8; i++) { const a = (i / 8) * 6.283 + 0.39, x = Math.cos(a) * 17, z = Math.sin(a) * 17; batch.cyl('rock', 0x6a5a4a, x, 1.2, z, 0.6, 2.4); batch.cyl('metal', 0x333333, x, 2.5, z, 0.9, 0.3); batch.sph('glow', 0xff7020, x, 3.1, z, 0.55, 1.4); }
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * 6.283 + 0.5, x = Math.cos(a) * 20.5, z = Math.sin(a) * 20.5; batch.cyl('rock', 0x6a5a4a, x, 1.2, z, 0.6, 2.4); batch.cyl('metal', 0x333333, x, 2.5, z, 0.9, 0.3); batch.sph('glow', 0xff7020, x, 3.1, z, 0.55, 1.4); }
     drift(A, 140, 0xffa050, 0.16, [40, 10, 40], [0.3, 0.8, 0.1]);
   }
   // stadium bowl with tiered stands and a crowd
   const bowl = new THREE.Mesh(new THREE.CylinderGeometry(42, 42, 50, 48, 1, true), new THREE.MeshStandardMaterial({ color: water ? 0x1a3a5a : 0x3a2e26, side: THREE.BackSide, roughness: 0.9 })); bowl.position.y = 20; S.add(bowl);
   const prof = [new THREE.Vector2(28, -1)]; for (let row = 0; row < 7; row++) { prof.push(new THREE.Vector2(28 + row * 1.6, 4 + row * 1.3), new THREE.Vector2(29.6 + row * 1.6, 4 + row * 1.3)); }
   const stand = new THREE.Mesh(new THREE.LatheGeometry(prof, 64), new THREE.MeshStandardMaterial({ color: water ? 0x243e58 : 0x3c3430, side: THREE.DoubleSide, flatShading: true })); S.add(stand);
-  const bodies = [], heads = []; for (let i = 0; i < 900; i++) { const row = i % 6, a = r(0, 6.283), d = 28.8 + row * 1.6, x = Math.cos(a) * d, z = Math.sin(a) * d, y = 4 + row * 1.3; if (fbm(a * 6, row * 0.8, 2) < 0.5) continue; bodies.push({ x, y: y + 0.5, z, s: 1, r: -a, c: new THREE.Color().setHSL(r(), 0.5, 0.28).getHex() }); heads.push({ x, y: y + 1.2, z, s: 1, c: [0xc89878, 0x9a6a48, 0xd8b090][i % 3] }); }
+  const bodies = [], heads = []; for (let i = 0; i < 900; i++) { const row = i % 6, a = r(0, 6.283), d = 28.8 + row * 1.6, x = Math.cos(a) * d, z = Math.sin(a) * d, y = 4 + row * 1.3; if (fbm(a * 6, row * 0.8, 2) < 0.5) continue; bodies.push({ x, y: y + 0.5, z, s: 1, r: -a, c: new THREE.Color().setHSL(r(), 0.55, 0.4).getHex() }); heads.push({ x, y: y + 1.2, z, s: 1, c: [0xc89878, 0x9a6a48, 0xd8b090][i % 3] }); }
   const crowd = new THREE.Group(); S.add(crowd); const cm = new THREE.MeshStandardMaterial({ roughness: 0.9 });
   inst(crowd, new THREE.CylinderGeometry(0.25, 0.32, 1, 6).scale(1, 1, 0.7), cm, bodies); inst(crowd, new THREE.SphereGeometry(0.22, 6, 4), cm, heads);
   A.updaters.push((dt, t) => { crowd.position.y = Math.abs(Math.sin(t * 5)) * 0.08; });

@@ -6,7 +6,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { clamp, lerp, damp, angDiff, rand, randi, pick, clock, anim, wait, tickTweens, input, initInput, held, hit, axis, glowTex } from './core.js';
 import { G, newState, saveGame, loadGame, flag, setFlag, lead, makeMon, addMon, give } from './state.js';
-import { setRenderer } from './env.js';
+import { setRenderer, cutaway } from './env.js';
 import { buildOverworld, BUILDINGS, CAVES, zoneAt, inGrass, inBuilding, ZONE, groundSign } from './world.js';
 import { buildInterior, CAVE_PATH } from './interiors.js';
 import { makeCreature, makeBall, makeHuman } from './models.js';
@@ -47,6 +47,7 @@ const $ = (s) => hud.querySelector(s), mini = $('canvas'), promptEl = $('.prompt
 const mute = () => { const m = toggleMute(); $('[data-m=mute]').textContent = m ? '×' : '♪'; toast(m ? 'Sound off' : 'Sound on'); };
 hud.querySelector('.btns').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; const k = b.dataset.m; b.blur(); if (k === 'mute') return mute(); if (!G.busy && !uiOpen()) script(k === 'menu' ? openMenu : () => MENUS[k]()); };
 promptEl.onclick = () => G.target && interact(G.target);
+G.mute = mute;
 G.refreshHud = () => { if (!G.S) return; $('.hparty').innerHTML = G.S.party.map((m) => `<div class="chip panel ${m.hp <= 0 ? 'ko' : ''}"><span>${monName(m)} <small>${m.lv}</small>${statusTag(m.status)}</span>${hpBar(m)}</div>`).join(''); };
 
 // ================= player =================
@@ -120,8 +121,8 @@ G.refreshNpcs = () => {
   for (const d of NPCS) {
     if (!live(d) || G.npcs.some((n) => n.d === d)) continue;
     const n = { ...d, d, name: fmt(d.name) }; n.home = { x: d.x, z: d.z };
-    if (d.prop === 'starter') { n.obj = makeBall('pokeball', 0.2); n.obj.position.set(d.x, 1.2, d.z); n.c = makeCreature(d.mon); n.c.obj.scale.multiplyScalar(1.05); n.c.obj.position.set(d.x, 0, d.z - 1.5); A.scene.add(n.c.obj); }
-    else if (d.prop === 'item') { Object.assign(n, freeSpot(A, d.x, d.z, 0.8)); n.y = A.ground(n.x, n.z) + 0.45; n.obj = makeBall('greatball', 0.2); n.obj.position.set(n.x, n.y, n.z); n.glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: new THREE.Color(1.5, 2, 3), blending: THREE.AdditiveBlending, depthWrite: false })); n.glow.scale.setScalar(1.6); n.glow.position.copy(n.obj.position); A.scene.add(n.glow); }
+    if (d.prop === 'starter') { n.obj = makeBall('pokeball', 0.14); n.obj.position.set(d.x + 0.4, 1.14, d.z + 0.4); n.c = makeCreature(d.mon); n.c.obj.scale.multiplyScalar(Math.min(1.1, 0.95 / n.c.height, 0.55 / n.c.radius)); n.c.obj.position.set(d.x - 0.05, 1, d.z - 0.1); A.scene.add(n.c.obj); }
+    else if (d.prop === 'item') { Object.assign(n, freeSpot(A, d.x, d.z, 0.8)); n.y = A.ground(n.x, n.z) + 0.8; n.obj = makeBall('greatball', 0.25); n.obj.position.set(n.x, n.y, n.z); n.glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: new THREE.Color(1.5, 2, 3), blending: THREE.AdditiveBlending, depthWrite: false })); n.glow.scale.setScalar(1.6); n.glow.position.copy(n.obj.position); A.scene.add(n.glow); }
     else if (d.prop === 'fossil') { n.obj = new THREE.Group(); n.obj.add(new THREE.Mesh(new THREE.DodecahedronGeometry(0.4), new THREE.MeshStandardMaterial({ color: d.id === 'helix' ? 0xc8b088 : 0xa07050, emissive: 0x403020, flatShading: true }))); const t = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.06, 8, 20, d.id === 'helix' ? 6.28 : 3.14), new THREE.MeshStandardMaterial({ color: 0xffe0a0, emissive: 0xc08030, emissiveIntensity: 2 })); t.position.z = 0.36; n.obj.add(t); n.obj.position.set(d.x, 1.4, d.z); n.y = 1.4; }
     else if (d.prop === 'mon') { n.c = makeCreature(d.mon); n.obj = n.c.obj; n.obj.scale.multiplyScalar(1.4); n.obj.position.set(d.x, 0, d.z); n.obj.rotation.y = d.yaw; n.solid = 0.6; }
     else if (!d.prop) { n.h = pending.get(d) || makeHuman(d.look); pending.set(d, n.h); n.obj = n.h.obj; if (A.id === 'world') Object.assign(n, freeSpot(A, d.x, d.z)); n.home = { x: n.x, z: n.z }; n.obj.position.set(n.x, A.ground(n.x, n.z), n.z); n.obj.rotation.y = d.yaw; n.solid = 0.45; }
@@ -133,19 +134,21 @@ const dTo = (a, b = P) => Math.hypot(a.x - b.x, a.z - b.z);
 function syncFollower(snap) {
   const m = G.mode === 'play' && G.S && lead(); const key = m ? m.uid + m.id : null;
   if (fol?.key !== key) { fol?.c.dispose(); fol = null; if (m) { fol = { key, m, c: makeCreature(m.id, m.shiny), x: P.x, z: P.z, yaw: P.yaw }; const k = Math.min(1, 1.7 / fol.c.height); fol.c.obj.scale.multiplyScalar(k); fol.r = Math.min(1.3, fol.c.radius * k); G.area.scene.add(fol.c.obj); snap = true; } }
-  if (fol) { fol.m = m; if (snap) { const s = freeSpot(G.area, P.x - Math.cos(P.yaw) * 1.4 + Math.sin(P.yaw) * -0.6, P.z + Math.sin(P.yaw) * 1.4 - Math.cos(P.yaw) * 0.6, 0.4); fol.x = s.x; fol.z = s.z; fol.yaw = P.yaw; } pose(fol); }
+  if (fol) { fol.m = m; if (snap) { const s = freeSpot(G.area, P.x - Math.cos(C.yaw) * (1.1 + fol.r), P.z + Math.sin(C.yaw) * (1.1 + fol.r), 0.4); fol.x = s.x; fol.z = s.z; fol.yaw = P.yaw; } pose(fol); }
 }
 const pose = (e) => { e.c.obj.position.set(e.x, G.area.ground(e.x, e.z), e.z); e.c.obj.rotation.y = e.yaw; };
 function updFollower(dt) {
   const m = lead(); if ((fol?.key || null) !== (m ? m.uid + m.id : null)) syncFollower(true); if (!fol) return;
   // trail off the player's left so the camera keeps both in view
-  const off = 1.2 + fol.r, ahead = 0.4, tx = P.x - Math.cos(C.yaw) * off - Math.sin(C.yaw) * ahead, tz = P.z + Math.sin(C.yaw) * off - Math.cos(C.yaw) * ahead;
-  let want = G.area.inside(tx, tz) && !G.area.blocked(tx, tz, 0.3) ? { x: tx, z: tz } : P;
-  if (Math.hypot(P.vx, P.vz) < 0.5 && dTo(fol) < off + 1.5) want = fol;
+  const off = 1.1 + fol.r, ahead = 0.5 + Math.min(1.2, Math.hypot(P.vx, P.vz) * 0.25), cx = Math.cos(C.yaw), cz = -Math.sin(C.yaw);
+  let want = P;
+  for (const sd of [-1, 1]) { const x = P.x + cx * off * sd - Math.sin(C.yaw) * ahead, z = P.z + cz * off * sd - Math.cos(C.yaw) * ahead; if (G.area.inside(x, z) && !G.area.blocked(x, z, 0.3)) { want = { x, z }; break; } }
+  const moving = Math.hypot(P.vx, P.vz) > 0.5, lateral = Math.abs((fol.x - P.x) * cx + (fol.z - P.z) * cz), between = (fol.x - P.x) * Math.sin(C.yaw) + (fol.z - P.z) * Math.cos(C.yaw) > 0.3 && lateral < off * 0.8;
+  if (!moving && dTo(fol) < off + 1.5 && !between) want = fol;
   const d = dTo(fol, want), keep = want === P ? 1.5 + fol.r : 0.3;
   if (dTo(fol) > 18) return syncFollower(true);
   let sp = 0;
-  if (d > keep) { sp = Math.min(14, d * 2.6); const a = Math.atan2(want.x - fol.x, want.z - fol.z); G.area.move(fol, Math.sin(a) * sp * dt, Math.cos(a) * sp * dt, 0.3); fol.yaw += angDiff(fol.yaw, a) * Math.min(1, dt * 10); }
+  if (d > keep) { sp = Math.min(14, d * 4); const a = Math.atan2(want.x - fol.x, want.z - fol.z); G.area.move(fol, Math.sin(a) * sp * dt, Math.cos(a) * sp * dt, 0.3); fol.yaw += angDiff(fol.yaw, a) * Math.min(1, dt * 10); }
   else fol.yaw += angDiff(fol.yaw, P.yaw) * Math.min(1, dt * 3);
   fol.c.move = damp(fol.c.move, sp > 0.8 ? 1 : 0, 8, dt); fol.c.update(dt); pose(fol);
 }
@@ -291,7 +294,7 @@ function updateObjective(dt) {
 }
 function updateCam(dt, snap) {
   const A = G.area, y = A.ground(P.x, P.z) + 1.45, sp = Math.hypot(P.vx, P.vz), room = A.indoor && !A.cave;
-  const tgt = V3(room ? P.x * 0.75 : P.x, y, P.z); if (snap) C.look.copy(tgt); else C.look.lerp(tgt, 1 - Math.exp(-10 * dt));
+  const tgt = room ? V3(P.x * 0.7, y, P.z - 1.2) : V3(P.x, y, P.z); if (snap) C.look.copy(tgt); else C.look.lerp(tgt, 1 - Math.exp(-10 * dt));
   let want = C.dist + (!A.indoor && sp > 8 ? 0.8 : 0); const cp = Math.cos(C.pitch), dx = Math.sin(C.yaw) * cp, dy = Math.sin(C.pitch), dz = Math.cos(C.yaw) * cp;
   if (!A.indoor) for (let d = 1; d <= want; d += 0.4) { const x = C.look.x + dx * d, z = C.look.z + dz * d, h = C.look.y + dy * d; if (h < A.ground(x, z) + 0.5) { want = Math.max(2, d - 0.6); break; } if (A.blocked(x, z, 0.2, true)) { want = BUILDINGS.some((b) => inBuilding(b, x, z, 1)) || Object.values(CAVES).some((c) => dTo(c, { x, z }) < 16) ? Math.max(2.5, d - 0.6)  : want; break; } }
   C.cur = snap || want < C.cur ? (snap ? want : damp(C.cur, want, 20, dt)) : damp(C.cur, want, 3, dt);
@@ -337,7 +340,7 @@ async function start(S) {
 }
 G.ending = async () => {
   saveGame(); sfx('badge'); const S = G.S;
-  await modal('Chapter One Complete', 'mid end', () => `<div class="logo"><h1>Well done, ${esc(S.name)}!</h1></div><p>From Pallet Town to Bill's windswept cape, your first journey is complete. The S.S. Anne is waiting in Vermilion City… but that is a story for another chapter.</p><div class="badges">${BADGES.filter((b) => S.badges.includes(b[0])).map(([k, n, c]) => `<div class="has" style="--c:${c}"><i class="b-${k}"></i>${n}</div>`).join('')}</div><ul class="final">${S.party.map((m) => `<li>${monName(m)} <small>Lv ${m.lv}</small></li>`).join('')}</ul><p><small>${S.stats.wins} battles won · ${Object.values(S.dex).filter((v) => v === 2).length} species caught · ${Math.round(S.time / 60)} min played</small></p><button data-i="1">Keep exploring</button>`, (i, a) => a.close());
+  await modal('Chapter One Complete', 'mid end', () => `<div class="logo"><h1>Well done, ${esc(S.name)}!</h1></div><p>From Pallet Town to Bill's windswept cape, your first journey is complete. The S.S. Anne is waiting in Vermilion City… but that is a story for another chapter.</p><div class="badges">${BADGES.filter((b) => S.badges.includes(b[0])).map(([k, n, c]) => `<div class="has" style="--c:${c}"><i class="b-${k}"></i>${n}</div>`).join('')}</div><ul class="final">${S.party.map((m) => `<li>${monName(m)} <small>Lv ${m.lv}</small></li>`).join('')}</ul><p><small>${S.stats.wins} battles won · ${Object.values(S.dex).filter((v) => v === 2).length} species caught · ${Math.max(1, Math.round(S.time / 60))} min played</small></p><button data-i="1">Keep exploring</button>`, (i, a) => a.close());
   music(zoneMusic());
 };
 
@@ -348,7 +351,7 @@ function step(dt) {
   clock.t += dt; tickTweens(dt); G.view.update(dt); G.view.fx?.update(dt, camera, innerHeight * PR);
   input.pressed.clear(); input.dragX = input.dragY = input.wheel = 0;
 }
-function draw() { rpass.scene = G.view.scene; bloom.strength = G.battle ? 0.3 : 0.25; bloom.threshold = 3.2; composer.render(); }
+function draw() { rpass.scene = G.view.scene; cutaway.value.set(C.look.x, C.look.y, C.look.z, G.view === worldView && !G.area.indoor ? 1 : 0); bloom.strength = G.battle ? 0.3 : 0.25; bloom.threshold = 3.2; composer.render(); }
 let last = performance.now(), slow = 0, frames = 0;
 function frame(now) {
   requestAnimationFrame(frame);
@@ -377,6 +380,8 @@ if (params.has('debug')) {
     fight: (o) => { script(() => G.fight(o)); },
     engage: (id) => { script(() => G.engage(id)); },
     heal: () => G.S.party.forEach(healMon),
+    // Jump straight into a mid-game state.
+    quick(lv = 20) { while (topUI()) popUI(topUI()); const S = newState(); G.S = S; S.starter = 'charmander'; S.money = 9000; Object.assign(S.flags, { mom: 1, oakmet: 1, rival1: 1, parcel: 1, dex: 1, brock: 1, fossil: 1, v_v_center: 1, v_p_center: 1 }); S.badges = ['boulder']; S.pos = { x: 0, z: 1.5 }; addMon(makeMon('charizard', lv, { shiny: false })); addMon(makeMon('pikachu', lv, { shiny: false })); addMon(makeMon('wartortle', lv, { shiny: false })); give('pokeball', 10); give('helix'); S.area = 'v_center'; start(S); },
     // Steer the player along the objective path for up to `sec` seconds.
     async auto(sec = 60) {
       G.manual = true; const start = G.area.id; let t = 0, pth = [], k = 0, stuck = 0, lx = 0, lz = 0, chk = 0;
