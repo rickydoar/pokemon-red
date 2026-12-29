@@ -67,8 +67,8 @@ void main(){
     vec2 uv = p*vec2(.35,.6) + vec2(uTime*.0012, 0.);
     vec4 ci = texture2D(tCirrus, uv);
     float fade = smoothstep(.1,.4,d.y)*(1.-uMist);
-    vec3 cc = mix(vec3(.95,1.,1.08), vec3(1.25,1.15,1.0), pow(s,4.));
-    c = mix(c, cc, (ci.r*.28 + ci.g*.08)*fade);
+    vec3 cc = mix(vec3(.95,1.,1.08), vec3(1.25,1.15,1.0), pow(s,4.))*uSkyLit;
+    c = mix(c, cc, (ci.r*.28 + ci.g*.08)*fade*(1.+uSkyK.x*.8));
   }
   // soft sun disc
   float disc = smoothstep(.99955,.99975,s);
@@ -118,15 +118,16 @@ void main(){
   ramp = mix(ramp, clamp(lit*1.25,0.,1.), .35);
   vec3 shade = mix(vec3(.26,.35,.62), vec3(.50,.62,.87), smoothstep(.05,.85,amb));
   vec3 sun = mix(vec3(1.05,1.0,1.0), vec3(1.42,1.30,1.14), smoothstep(.5,.95,lit));
+  shade *= uSkyShade; sun *= uSkyLit;
   vec3 c = mix(shade, sun, ramp);
   float band = 1.-abs(ramp*2.-1.);
-  c += vec3(.12,.035,-.01)*band;
+  c += vec3(.12,.035,-.01)*band*(1.+uSkyK.x);
   // silver lining from the thin fringe
   float soft = textureLod(tB, vUv, 4.).b;
   float rim = clamp((1.-soft)*1.6,0.,1.)*smoothstep(.2,.7,amb)*smoothstep(.3,.9,B.b);
   float back = wb*.8 + pow(s,5.)*1.6;
-  c += vec3(1.,.94,.84)*rim*(.1 + back*1.2);
-  c += vec3(1.,.9,.75)*pow(s,8.)*(.15+.35*(1.-soft));
+  c += vec3(1.,.94,.84)*uSkyLit*rim*(.1 + back*1.2)*(1.+uSkyK.x*.6);
+  c += vec3(1.,.9,.75)*uSkyLit*pow(s,8.)*(.15+.35*(1.-soft));
   float haze = mix(.6,.06,smoothstep(0.,.85,vK.x));
   haze = max(haze, (1.-smoothstep(0.,.16,d.y))*.7);
   vec3 bg = skyBase(d);
