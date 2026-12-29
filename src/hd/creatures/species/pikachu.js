@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { mon, mixPose, channels, f, v3, spot, aim, decal, eyeRig, mouthRig, V, arr, Spring, Inertia, Twitch, Leg, Arm, spinAbout, makeFx, clamp, lerp, smooth, damp } from '../families/pikachu.js';
+import { mon, mixPose, envelope, channels, f, v3, spot, aim, decal, eyeRig, mouthRig, V, arr, Spring, Inertia, Twitch, Leg, Arm, spinAbout, makeFx, clamp, lerp, smooth, damp } from '../families/pikachu.js';
 
 // ---------- tail ----------
 const TAIL_AT = [0, 0.165, -0.11];
-const TAIL_YAW = 0.5; // swung toward +X so the bolt reads from the front
+const TAIL_YAW = 0.62; // swung toward +X so the bolt reads from the front
 const TX = new THREE.Vector3(Math.sin(TAIL_YAW), 0, -Math.cos(TAIL_YAW)), TY = new THREE.Vector3(0, 1, 0), TZ = new THREE.Vector3().crossVectors(TX, TY);
 const TS = 0.92;
 const tailPt = (x, y, z = 0) => V(TAIL_AT).addScaledVector(TX, x * TS).addScaledVector(TY, y * TS).addScaledVector(TZ, z);
@@ -277,13 +277,12 @@ const fast = {
   attack: clip(0.55, [[0, wind], [0.25, strike, 'snap'], [0.55, { ...strike, y: 0, hy: -0.03, sq: 0.05, fy: 0, toe: 0, mouth: 0.6, zap: 0.2 }, 'out'], [1, {}]]),
   shoot: clip(0.8, [[0, gather], [0.15, release, 'snap'], [0.72, { ...release, hz: 0.04, shake: 0.4, zap: 1 }], [1, {}]]),
 };
-const env = (k, a = 0.15, b = 0.85) => smooth(0, a, k) * (1 - smooth(b, 1, k));
 const fidgets = [
   // curious head tilt with an ear flick
   clip(2.4, [[0, {}], [0.15, { hr: 0.32, side: 0.08, hyaw: 0.15, wide: 0.5, flick: 1, up: 0.1, fw: 0.4, bend: 0.6 }, 'back'], [0.45, { hr: 0.3, side: 0.08, hyaw: 0.15, flick: 0.8, up: 0.1, fw: 0.4, bend: 0.6 }],
     [0.58, { hr: -0.3, side: -0.08, hyaw: -0.15, flick: -1, mouth: 0.5, up: 0.1, fw: 0.4, bend: 0.6 }, 'back'], [0.85, { hr: -0.28, side: -0.08, hyaw: -0.15, flick: -0.8, mouth: 0.4, up: 0.1, fw: 0.4, bend: 0.6 }], [1, {}]]),
   // rub cheeks until they crackle
-  gen(2.2, 30, (k) => { const e = env(k, 0.2, 0.8), r = Math.sin(k * 50); return { ...mixPose({ up: 0.95, fw: 0.75, bend: 1.1, hp: 0.12, happy: 1, mouth: 0.5, blush: 1, wag: 1 }, e), upL: (0.95 + r * 0.12) * e, upR: (0.95 - r * 0.12) * e, hr: r * 0.05 * e, zap: smooth(0.45, 0.6, k) * (1 - smooth(0.7, 0.85, k)) * 0.7 }; }),
+  gen(2.2, 30, (k) => { const e = envelope(k, 0.2, 0.8), r = Math.sin(k * 50); return { ...mixPose({ up: 0.95, fw: 0.75, bend: 1.1, hp: 0.12, happy: 1, mouth: 0.5, blush: 1, wag: 1 }, e), upL: (0.95 + r * 0.12) * e, upR: (0.95 - r * 0.12) * e, hr: r * 0.05 * e, zap: smooth(0.45, 0.6, k) * (1 - smooth(0.7, 0.85, k)) * 0.7 }; }),
   // look around alertly
   clip(2.6, [[0, {}], [0.12, { hyaw: 0.7, twist: 0.25, ear: 0.7, sq: -0.04, hp: -0.1 }, 'back'], [0.4, { hyaw: 0.72, twist: 0.25, ear: 0.6, sq: -0.04, hp: -0.12, flick: 0.6 }],
     [0.52, { hyaw: -0.7, twist: -0.25, ear: 0.7, sq: -0.04 }, 'back'], [0.82, { hyaw: -0.68, twist: -0.25, ear: 0.5, sq: -0.03, hr: 0.1 }], [1, {}]]),
@@ -379,7 +378,7 @@ export default mon({
   res: 0.0042, tris: 15000, floor: 0, blend: 0.04, skinSoft: 0.02,
   base: { c: 0xffdc2e, c2: 0xfdc722, lo: 0.05, hi: 0.7 },
   colors: { red: 0xf23c2c, brown: 0x93552a, dark: 0x2a2428, mask: 0xffdc2e },
-  shiny: { base: { c: 0xffb02a, c2: 0xf8941c }, red: 0xe8342a, brown: 0x7c3c1c, mask: 0xffb02a },
+  shiny: { base: { c: 0xffbb2c, c2: 0xfaa020 }, red: 0xe8342a, brown: 0x7c3c1c, mask: 0xffbb2c },
   face: { iris: [0x2c1c1a, 0x6a4434, 0x150e10] },
   line: 0x4a2410, outline: 0x7a4410, outlineShiny: 0x7a3810, ao: 0xe2aa90, glow: 0xffe040,
   shade: { shade: 0xffe6d0, rim: 0.45 },

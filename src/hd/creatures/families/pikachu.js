@@ -149,11 +149,11 @@ export function mouthRig({ w, open, line = 0.0028, curve, rest = '0.', lift = 0.
 // ---------- extra skinned geometry ----------
 /** Collects custom triangles that are merged into the baked mesh at load time. */
 class Geo {
-  constructor(S) { this.S = S; this.pos = []; this.nor = []; this.si = []; this.sw = []; this.ao = []; this.face = []; this.paint = []; this.idx = []; this.range = S.def.paintRange || 0.04; }
+  constructor(S) { this.S = S; this.pos = []; this.nor = []; this.si = []; this.sw = []; this.ao = []; this.paint = []; this.idx = []; this.range = S.def.paintRange || 0.04; }
   get n() { return this.pos.length / 3; }
   /** w: bone name or [[name, weight],...]; paint: { layer: signedDistance } */
-  vert(p, n, w, { ao = 1, face = 0, paint = null } = {}) {
-    this.pos.push(p.x, p.y, p.z); this.nor.push(n.x, n.y, n.z); this.ao.push(ao); this.face.push(face);
+  vert(p, n, w, { ao = 1, paint = null } = {}) {
+    this.pos.push(p.x, p.y, p.z); this.nor.push(n.x, n.y, n.z); this.ao.push(ao);
     const [ix, q] = pack(this.S, w); this.si.push(...ix); this.sw.push(...q);
     for (const l of this.S.layers) this.paint.push(paint && l in paint ? paint[l] : 1);
     return this.n - 1;
@@ -215,15 +215,11 @@ export function ramp(keys) {
   };
 }
 /** A tapered, round-capped tube. r(t) -> radius. */
-export function tubeGeo(G, c, r, attr, { nu = 14, nv = 24, up = [0, 0, 1], flat = 1, cap0 = false, cap1 = true, shape = null } = {}) {
-  const L = c.getLength(), r0 = r(0), r1 = r(1);
-  const c0 = cap0 ? Math.min(0.3, r0 / L) : 0, c1 = cap1 ? Math.min(0.3, r1 / L) : 0;
+export function tubeGeo(G, c, r, attr, { nu = 14, nv = 24, up = [0, 0, 1], flat = 1 } = {}) {
+  const cap = Math.min(0.3, r(1) / c.getLength());
   return G.sweep(c, nu, nv, up, (t, a) => {
-    let k = r(t);
-    if (c0 && t < c0) k *= Math.sqrt(Math.max(0, 1 - (1 - t / c0) ** 2));
-    if (c1 && t > 1 - c1) k *= Math.sqrt(Math.max(0, 1 - (1 - (1 - t) / c1) ** 2));
-    const fl = typeof flat === 'function' ? flat(t) : flat;
-    return shape ? shape(t, a, k) : [Math.cos(a) * k, Math.sin(a) * k * fl];
+    const k = r(t) * (t > 1 - cap ? Math.sqrt(Math.max(0, 1 - (1 - (1 - t) / cap) ** 2)) : 1);
+    return [Math.cos(a) * k, Math.sin(a) * k * flat];
   }, attr);
 }
 /** Ellipsoid in an arbitrary frame. */
@@ -245,7 +241,7 @@ export function roll(G, { c, X, Y, r0, r1, a0, turns, lead = [], r, wide = 1, pu
   if (core) blob(G, C.clone().addScaledVector(N, push * 0.3 - (push ? r1 * 0.4 : 0)), [r0 * core, r0 * core, R(0.5) * wide * 0.75], (p) => attr(0.6, 0.8, p), { X: x, Y: y });
 }
 /** Same roll, sculpted into the SDF so its root melts into the body. */
-export function rollSdf(S, { c, X, Y, r0, r1, a0, turns, lead = [], r, push = 0, wide = 1 }, bones, { k = 0.04, inner = 0.006, group = 'tuft' } = {}) {
+export function rollSdf(S, { c, X, Y, r0, r1, a0, turns, lead = [], r, push = 0 }, bones, { k = 0.04, inner = 0.006, group = 'tuft' } = {}) {
   const C = V(c), x = V(X).normalize(), y = V(Y); y.addScaledVector(x, -y.dot(x)).normalize(); const N = new THREE.Vector3().crossVectors(x, y);
   const n = Math.ceil(Math.abs(turns) * 14), sp = spiral(C, x, y, r0, r1, a0, turns, n);
   sp.forEach((p, i) => p.addScaledVector(N, push * (i / n)));
@@ -253,7 +249,7 @@ export function rollSdf(S, { c, X, Y, r0, r1, a0, turns, lead = [], r, push = 0,
   S.with({ group }, () => {
     for (let i = 0; i < M; i++) {
       const t0 = i / M, t1 = (i + 1) / M, b = bones[Math.min(bones.length - 1, Math.floor(t0 * bones.length))];
-      S.limb(arr(cv.getPoint(t0)), arr(cv.getPoint(t1)), R(t0), R(t1), { bone: b, k: i < 6 ? k : inner, ...(wide !== 1 ? { flat: wide, up: arr(N) } : {}) });
+      S.limb(arr(cv.getPoint(t0)), arr(cv.getPoint(t1)), R(t0), R(t1), { bone: b, k: i < 6 ? k : inner });
     }
   });
 }
@@ -359,7 +355,7 @@ function merge(geo, G, nl) {
   cat('normal', Float32Array, 3, (a) => a.set(G.nor));
   cat('skinIndex', Uint8Array, 4, (a) => a.set(G.si));
   cat('skinWeight', Uint8Array, 4, (a) => a.set(G.sw), true);
-  cat('aAux', Uint8Array, 4, (a) => { for (let i = 0; i < n1; i++) { a[i * 4] = Math.round(clamp(G.ao[i]) * 255); a[i * 4 + 1] = G.face[i] ? 255 : 0; } }, true);
+  cat('aAux', Uint8Array, 4, (a) => { for (let i = 0; i < n1; i++) { a[i * 4] = Math.round(clamp(G.ao[i]) * 255); } }, true);
   for (let k = 0; k < 2; k++) cat('aP' + k, Uint8Array, 4, (a) => {
     a.fill(255);
     for (let i = 0; i < n1; i++) for (let c = 0; c < 4; c++) { const l = k * 4 + c; if (l < L && l < nl) a[i * 4 + c] = Math.round(127.5 + 127.5 * clamp(G.paint[i * L + l] / G.range, -1, 1)); }
