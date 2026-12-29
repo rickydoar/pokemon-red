@@ -24,15 +24,18 @@ export function fitScale(c, id, boost = 1.8, maxH = 3.4) {
 
 const _box = new THREE.Box3(), _b = new THREE.Box3(), _m = new THREE.Matrix4(), _inv = new THREE.Matrix4(), _v = V();
 const cache = new WeakMap(), shapes = new Map();
+let factory = null;
+// Lets measurements come from a settled stand-in, since a freshly spawned model may not be in its battle pose yet.
+export const setShapeSource = (make) => { factory = make; };
 const DIRS = [];
 for (let i = 0; i < 8; i++) for (const y of [-0.8, 0, 0.8]) DIRS.push([Math.cos((i / 8) * Math.PI * 2), y, Math.sin((i / 8) * Math.PI * 2)]);
 DIRS.push([0, 1, 0], [0, -1, 0]);
 const headBone = (o) => { let h = null; o.traverse((m) => { if (!h && m.isSkinnedMesh) h = m.skeleton?.bones.find((b) => b.name === 'head' || b.name === 'skull') || null; }); return h; };
 
 // Sample a creature as posed, in its own unscaled frame. Bind-pose bounds mislead for spread wings and coiled bodies.
-function sample(c) {
-  const o = c.obj, pts = [];
-  o.updateWorldMatrix(true, true); _inv.copy(o.matrixWorld).invert();
+function sample(c, pts = []) {
+  const o = c.obj;
+  o.updateWorldMatrix(true, false); o.updateMatrixWorld(true); _inv.copy(o.matrixWorld).invert();
   o.traverse((m) => {
     if (!m.isMesh || !m.geometry?.attributes.position || m.isInstancedMesh) return;
     const mat = Array.isArray(m.material) ? m.material[0] : m.material;
@@ -49,7 +52,11 @@ function sample(c) {
       pts.push(_v.x, _b.max.y, _v.z, _v.x, _b.min.y, _v.z, _b.min.x, _v.y, _v.z, _b.max.x, _v.y, _v.z, _v.x, _v.y, _b.min.z, _v.x, _v.y, _b.max.z);
     }
   });
-  if (!pts.length) return null;
+  return pts;
+}
+function describe(c, pts) {
+  const o = c.obj; if (!pts.length) return null;
+  o.updateWorldMatrix(true, false); o.updateMatrixWorld(true); _inv.copy(o.matrixWorld).invert();
   _box.makeEmpty(); for (let i = 0; i < pts.length; i += 3) _box.expandByPoint(_v.set(pts[i], pts[i + 1], pts[i + 2]));
   const hull = [], used = new Set();
   for (const [x, y, z] of DIRS) {
@@ -77,6 +84,25 @@ function sample(c) {
   return out;
 }
 
+function shapeOf(c, id) {
+  if (!id || !c.hd) return describe(c, sample(c));
+  if (shapes.has(id)) return shapes.get(id);
+  let sh = null;
+  if (factory) {
+    const t = factory(id, false);
+    if (t?.hd) {
+      // Union a few moments of the settled battle idle so beating wings are covered.
+      t.battle = true; t.obj.position.set(0, 0, 0); t.obj.rotation.set(0, 0, 0);
+      const pts = []; for (let i = 0; i < 12; i++) t.update(0.05);
+      for (let i = 0; i < 3; i++) { sample(t, pts); for (let j = 0; j < 3; j++) t.update(0.05); }
+      sh = describe(t, pts);
+    }
+    t?.dispose?.();
+  } else sh = describe(c, sample(c));
+  if (sh) shapes.set(id, sh);
+  return sh;
+}
+
 // Extents in meters in the fighter's own frame: w half width, front/back reach, lo/hi vertical span.
 export function extents(s) {
   let e = cache.get(s);
@@ -87,9 +113,7 @@ export function extents(s) {
   const o = c?.obj;
   if (o && s.s > 0) {
     try {
-      const id = c.hd ? s.b?.m?.id || s.id : null, key = id && id + (c.battle ? ':b' : '');
-      let sh = key && shapes.get(key);
-      if (!sh) { sh = sample(c); if (sh && key) shapes.set(key, sh); }
+      const sh = shapeOf(c, s.id || s.b?.m?.id);
       if (sh) {
         const q = s.s, w = Math.max(-sh.min.x, sh.max.x) * q, fr = sh.max.z * q, bk = -sh.min.z * q, lo = sh.min.y * q, hi = sh.max.y * q;
         // Trust the measurement only when it roughly agrees with what the model reports.

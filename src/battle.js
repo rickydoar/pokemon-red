@@ -11,7 +11,7 @@ import { POST } from './hd/shared.js';
 import { Director } from './hd/director.js';
 import { playEvolution } from './hd/battle/evolve.js';
 import { paceFor } from './hd/battle/pace.js';
-import { fitScale, extents } from './hd/battle/framing.js';
+import { fitScale, extents, setShapeSource } from './hd/battle/framing.js';
 import { leaderOf, leaderIntro, lastStand, aceEntrance, badgeMoment, levelCard, surgeCard, catchCard } from './hd/battle/ceremony.js';
 import './hd/battle/battle.css';
 import { el, esc, types, statusTag, hpClass, hpBar, monName, nav, pushUI, popUI, choose, floatText, flashScreen, fade, icon, itemIcon, uiAnim, uiAfter } from './ui.js';
@@ -37,6 +37,7 @@ export async function grantExp(m, amt, tell, onUp) {
   return ups.length > 0;
 }
 
+setShapeSource(makeCreature);
 // Fit any creature to a readable battle size.
 function fitCreature(m, boost = 1.8, maxH = 3.4) {
   const c = makeCreature(m.id, m.shiny);

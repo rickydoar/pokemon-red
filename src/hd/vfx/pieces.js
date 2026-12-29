@@ -95,7 +95,7 @@ export async function faint(B, s) {
 
 export async function victory(B, s) {
   const S = stageOf(B), o = s.c.obj, K = size(s), pal = PAL.gold, tp = speciesPal(s), c = mid(s);
-  const e = extents(s), d = 3.6 + s.h * 1.7 + Math.min(s.r, 2) * 0.5 + Math.max(0, e.w - 1.2) * 1.2, fwd = s.mine ? -1 : 1;
+  const e = extents(s), d = 2.8 + Math.max(s.h, 1.5) * 2.1 + Math.min(s.r, 2) * 0.5 + Math.max(0, e.w - 1.2) * 1.3, fwd = s.mine ? -1 : 1;
   const quick = B.pace?.tier === 'brisk', grand = B.pace?.tier === 'boss';
   const camAt = (a, k) => V(s.home.x + Math.sin(a) * d * k, s.cy * 0.9 + 0.3, s.home.z + fwd * Math.cos(a) * d * k);
   S.camSet(camAt(0.9, 1.15), c, 42);

@@ -6,7 +6,7 @@ import { terrainMaterial } from '../terrain/material.js';
 import { createGrass } from '../grass.js';
 import { createNature, createAmbient } from '../nature.js';
 import { createWater, createWaterfall } from '../water.js';
-import { WATER_Y, PLAZA_R, BRIDGE, FALLS, FLOW, W3, getField, waterDist, deckY } from './river/layout.js';
+import { WATER_Y, PLAZA_R, BRIDGE, FALLS, FLOW, W3, wx, wz, getField, waterDist, deckY } from './river/layout.js';
 import { plazaFloor } from './river/floor.js';
 import { Cloth } from './river/cloth.js';
 import { buildBridge } from './river/bridge.js';
@@ -36,6 +36,8 @@ export function build(A) {
 
   A.water = water; A.field = F; A.waterDist = waterDist; A.dust = 0xd8c8b0;
   A.floorAt = (x, z) => (Math.hypot(x, z) < PLAZA_R + 0.5 ? 0 : Math.max(WATER_Y, F.height(x, z)));
+  // Keep both trainers on the paved promenade.
+  A.trainerSpots = (gap) => [[wx(-3.0, -(gap + 6.2)), wz(-3.0, -(gap + 6.2))], [wx(-2.8, gap + 6.4), wz(-2.8, gap + 6.4)]];
   A.focus = new THREE.Vector3(BRIDGE.x, deckY(0) + 3, BRIDGE.z);
   // Glide down the river off the bridge and settle over the plaza.
   A.intro = {

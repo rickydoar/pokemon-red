@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { clamp, lerp, damp, noise, anim, wait, ease, clock, hit } from '../core.js';
 import { POST } from './shared.js';
-import { extents, hull, contain, camLimit, floorAt, toVec } from './battle/framing.js';
+import { extents, hull, headAt, contain, camLimit, floorAt, toVec } from './battle/framing.js';
 
 // Battle cinematography. Drives the Battle's public camera fields (camPos, camLook, tPos, tLook,
 // fov, tFov, camK, drift, kind, sh) so moves and VFX can keep reading and writing them.
@@ -60,8 +60,9 @@ const sizeOf = (s) => Math.max(s.h || 1.6, (s.r || 0.8) * 1.35, 0.9);
 // Framing size for a single subject. Long tails and hovering bodies count for less than a full standing body.
 function frameSize(s) {
   const base = sizeOf(s); if (!s.c) return base;
-  const e = extents(s), lift = e.lo > 0.25 ? e.body + e.lo * 0.45 : e.h;
-  const wide = Math.max(e.w, e.len * 0.5 * (e.len > e.w * 3.4 ? 0.72 : 1));
+  const e = extents(s), lift = e.lo > 0.25 ? e.body + e.lo * 0.45 : e.hi;
+  // Spread wings fill width, of which a landscape frame has plenty.
+  const wide = Math.max(e.winged ? e.w * 0.72 : Math.min(e.w, Math.max(e.r * 1.3, 1)), e.len * 0.5 * (e.len > e.w * 3.4 ? 0.72 : 0.9));
   return Math.max(lift, wide * 1.35, 1.15);
 }
 function bounds(pos, look, fov, aspect, pts) {
@@ -130,16 +131,17 @@ export class Director {
     d = Math.max(d, distFor(es, 0.36, fov) - B.gap * 1.7);
     // Tiny or mismatched pairs: step back on a longer lens so the foe keeps a readable size.
     const pf = frameSize(P), ef = frameSize(E), mis = clamp((pf / ef - 1.4) * 0.8, 0, 1);
-    const want = Math.max(Math.min(d, distFor(pf, fill + mis * 0.06, fov)), distFor(Math.max(pf, 1.5), fill + mis * 0.06, fov), distFor(es, 0.36, fov) - B.gap * 1.7);
+    const pfill = fill + mis * 0.16 + (pe.winged ? 0.04 : 0);
+    const want = Math.max(Math.min(d, distFor(pf, pfill, fov)), distFor(Math.max(pf, 1.5), pfill, fov), distFor(es, 0.36, fov) - B.gap * 1.7);
     const tele = clamp(Math.max((1.5 - Math.max(pf, ef)) * 2.4, mis, (1.4 - ef) * 1.8), 0, 1);
     if (want !== d || tele > 0) {
       const t0 = Math.tan(fov * 0.5 * RAD), d2 = Math.min(want * (1 / lerp(1, 0.66, tele)), Math.max(want, 15));
       fov = (2 * Math.atan((t0 * want) / d2)) / RAD; d = d2;
     }
-    const px = (narrow ? 0.3 : clean ? 0.29 : 0.26) - mis * 0.03, ex = (narrow ? 0.7 : clean ? 0.7 : 0.6) + mis * 0.05;
-    let py = narrow ? 0.66 : 0.82;
+    const px = (narrow ? 0.3 : clean ? 0.29 : 0.26) + (pe.winged ? 0.03 : 0), ex = (narrow ? 0.7 : clean ? 0.7 : 0.6) + mis * 0.06;
+    let py = (narrow ? 0.66 : 0.82) + mis * 0.05;
     let y = clamp(P.h * 0.82 + 0.15, 0.85, 3.4);
-    y = Math.max(y, lerp(0, 1.7, tele) + Math.max(0, pe.w - 1.2) * 0.5) + mis * 0.6;
+    y = Math.max(y, lerp(0, 1.7, tele) + Math.max(0, Math.min(pe.w, 2.2) - 1.2) * 0.5) + mis * 0.4;
     if (E.h > P.h * 1.6) y = Math.max(y, Math.min(2.2, P.h * 0.6 + E.h * 0.3));
     const feet = V(P.home.x, 0, P.home.z), efeet = V(E.home.x, 0, E.home.z);
     const ph = hull(P), eh = hull(E);
@@ -147,7 +149,7 @@ export class Director {
     // A landmark far off the usual line gets a wider search, but never drags the pair apart.
     const search = (dd, fv) => {
       let best = null, plain = null;
-      const top = tele > 0 || pe.w > 1.6 ? 1.25 : 1.15;
+      const top = tele > 0 || pe.w > 1.6 ? 1.2 : 1.15;
       for (let th = 0.3; th <= top; th += 0.015) {
         const pos = place(th, dd);
         const look = frame(pos, feet, px, py, fv, aspect);
@@ -168,7 +170,7 @@ export class Director {
     };
     let best = search(d, fov);
     // Pull back until both bodies fit with a margin.
-    const margin = { l: 0.03, r: 0.97, t: narrow ? 0.16 : 0.1, b: 0.95 };
+    const margin = { l: pe.winged ? 0.0 : 0.03, r: 0.97, t: narrow ? 0.16 : 0.1, b: 0.96 };
     for (let i = 0; i < 6; i++) {
       const pb = bounds(best.pos, best.look, fov, aspect, ph), eb = bounds(best.pos, best.look, fov, aspect, eh);
       const hgt = Math.max(pb.y1, eb.y1) - Math.min(pb.y0, eb.y0), wid = Math.max(pb.x1, eb.x1) - Math.min(pb.x0, eb.x0);
@@ -236,9 +238,9 @@ export class Director {
         // Over the shoulder, travelling with the charge.
         const fov = this.fit(46), s = frameSize(A), e = extents(A);
         // Big attackers are shot from wider and higher so they frame the target instead of hiding it.
-        const bulk = clamp((Math.max(s, e.back * 1.2) - 2) / 2, 0, 1);
+        const bulk = clamp((Math.max(s, e.back * 1.2, e.w * 1.2) - 2) / 2, 0, 1);
         const reach = Math.max(2.0 + s * 1.15 + bulk * 2.5, e.back + 2.2);
-        const pos = around(A, fwd, Math.PI - 0.7 - bulk * 0.45, reach, A.h * 0.8 + 0.45 + bulk * 0.8);
+        const pos = around(A, fwd, Math.PI - 0.7 - bulk * 0.5, reach, A.h * 0.8 + 0.45 + bulk * 0.8);
         const at = midOf(A).lerp(midOf(D), 0.55);
         let look = frame(pos, at, mine ? 0.56 : 0.44, 0.5, fov, asp);
         if (A.c && D?.c) {
@@ -295,23 +297,40 @@ export class Director {
         const pos = around(A, fwd, 0.55, d, clamp(A.cy + A.h * 0.1, 0.6, 3.4));
         const at = midOf(A, 0.1);
         // Tall serpents carry their head high and forward.
-        if (A.c && e.h > 3 && e.len > e.w * 3.4) { at.set(A.home.x, e.h * 0.72, A.home.z + fwd.z * e.front * 0.3); pos.y = e.h * 0.62; pos.z = at.z + fwd.z * Math.cos(0.55) * d; }
-        Object.assign(S, { pos, look: frame(pos, at, mine ? 0.36 : 0.64, 0.5, fov, asp), fov, ap: 0.8, focus: at, roll: (mine ? 1 : -1) * 0.06, zoom: -2.5, hand: 1, life: 0.9 });
+        const hd = A.c && headAt(A);
+        if (hd) { at.copy(hd); at.y = e.hi * 0.64; at.z += fwd.z * 0.4; const dd = distFor(e.hi * 0.8, 0.8, fov) + e.front * 0.4; pos.set(at.x + Math.sin(0.75) * dd, at.y - 0.4, at.z + fwd.z * Math.cos(0.75) * dd); }
+        else if (A.c && e.h > 3 && e.len > e.w * 3.4) { at.set(A.home.x, e.h * 0.72, A.home.z + fwd.z * e.front * 0.3); pos.y = e.h * 0.62; pos.z = at.z + fwd.z * Math.cos(0.55) * d; }
+        let look = frame(pos, at, mine ? 0.36 : 0.64, 0.5, fov, asp);
+        if (A.c && (hd || e.winged)) { const b = bounds(pos, look, fov, asp, hull(A)); if (b.y0 < 0.08) look = frame(pos, look, 0.5, 0.5 + Math.min(0.2, 0.08 - b.y0), fov, asp); }
+        Object.assign(S, { pos, look, fov, ap: 0.8, focus: at, roll: (mine ? 1 : -1) * 0.06, zoom: -2.5, hand: 1, life: 0.9 });
         S.move.set(fwd.x, 0, fwd.z).multiplyScalar(d * 0.07); S.move.x -= d * 0.05; break;
       }
       default: return null;
     }
     const who = kind === 'impact' ? D : kind === 'attack' || kind === 'face' ? A : null;
     if (who?.c && S.pos) {
-      // Back off if an unusually shaped body would be cropped.
-      const pts = hull(who), at = midOf(who);
-      for (let i = 0; i < 4; i++) {
-        const b = bounds(S.pos, S.look, S.fov, asp, pts), need = Math.max((b.y1 - b.y0) / 0.84, (b.x1 - b.x0) / 0.86);
+      // Back off if an unusually shaped body would be cropped. Close-ups of giants may crop the coils but never the crest.
+      const e = extents(who), pts = hull(who), at = midOf(who), roomy = e.winged || e.hi > 3.5;
+      const vh = roomy ? 0.76 : 0.84, hw = roomy ? 0.8 : 0.86;
+      for (let i = 0; i < 5; i++) {
+        const b = bounds(S.pos, S.look, S.fov, asp, pts), need = Math.max((b.y1 - b.y0) / vh, (b.x1 - b.x0) / hw);
         if (need <= 1.02) break;
-        const off = S.pos.clone().sub(at), k = Math.min(1.4, need);
+        const off = S.pos.clone().sub(at), k = Math.min(1.4, need * 1.02);
         S.pos.copy(at).addScaledVector(off, k); S.pos.y = at.y + off.y * Math.min(k, 1.1);
       }
-      S.look = keepIn(S.pos, S.look, S.fov, asp, pts, 0.04, 0.96, 0.07, 0.93);
+      S.look = keepIn(S.pos, S.look, S.fov, asp, pts, 0.05, 0.95, roomy ? 0.12 : 0.07, 0.93);
+    }
+    if (kind === 'face' && A?.c && D?.c) {
+      // Swing outward until the opponent's wings or coils leave the frame.
+      const pts = hull(D), at = midOf(A);
+      for (let i = 0; i < 6; i++) {
+        const b = bounds(S.pos, S.look, S.fov, asp, pts);
+        const ahead = pts.some((q) => (q.x - S.pos.x) * (S.look.x - S.pos.x) + (q.z - S.pos.z) * (S.look.z - S.pos.z) > 0);
+        if (!ahead || b.x1 < 0 || b.x0 > 1) break;
+        const off = S.pos.clone().sub(at).applyAxisAngle(UP, mine ? -0.1 : 0.1);
+        if (off.x < 0) break;
+        S.pos.copy(at).add(off); S.look = keepIn(S.pos, frame(S.pos, midOf(A, 0.04), 0.5, 0.5, S.fov, asp), S.fov, asp, hull(A), 0.05, 0.95, 0.1, 0.93);
+      }
     }
     if (kind !== 'idle') { this.avoid(S.pos, who || (kind === 'stare' ? A : null)); S.fov = contain(B.arena, S.pos, S.look, S.fov); }
     S.subject = S.focus || null;
@@ -517,10 +536,11 @@ export class Director {
     c.rotateZ(this.roll + wob(t * 0.3, 9) * 0.004 * h + wob(f * 0.8, 10) * 0.03 * sh);
     c.fov = clamp(B.fov, 8, 100);
     if (!this.hd) {
-      const narrow = c.aspect < 1.2;
-      c.fov = Math.min(80, B.fov * (narrow ? 1 + (1.2 - c.aspect) * 0.8 : 1));
+      const asp = c.aspect || 16 / 9, narrow = asp < 1.2;
+      c.fov = Math.min(80, B.fov * (narrow ? 1 + (1.2 - asp) * 0.8 : 1));
       B.shift = damp(B.shift || 0, B.kind === 'idle' ? 1 : 0, 4, dt);
-      c.setViewOffset(1, 1, narrow ? 0 : 0.06 * B.shift, (narrow ? 0.12 : 0.04) * B.shift, 1, 1);
+      // setViewOffset derives the aspect from its full size, so keep that ratio.
+      c.setViewOffset(asp, 1, narrow ? 0 : 0.06 * asp * B.shift, (narrow ? 0.12 : 0.04) * B.shift, asp, 1);
     } else if (c.view?.enabled) c.clearViewOffset();
     c.updateProjectionMatrix();
     this.writeDof(false, dt);
@@ -559,8 +579,10 @@ export class Director {
       h.obj.position.set(x, 0, z); h.obj.rotation.y = Math.atan2(-x, (z > 0 ? -g : g) - z);
       if (h.hiddenByCam) { h.obj.visible = true; h.hiddenByCam = false; }
     };
-    put(me, tight ? -3.5 : -4.5, g + (tight ? 4.5 : 7));
-    if (foe) put(foe, tight ? -5 : -7.5, -g - (tight ? 3 : 4.5));
+    const spots = typeof B.arena.trainerSpots === 'function' ? B.arena.trainerSpots(g) : null;
+    const [a, b] = spots || (tight ? [[-3.5, g + 4.5], [-5, -g - 3]] : [[-4.5, g + 7], [-7.5, -g - 4.5]]);
+    put(me, a[0], a[1]);
+    if (foe) put(foe, b[0], b[1]);
   }
   clearTrainers() {
     const B = this.B, c = B.camera.position, at = this.subject;
@@ -631,9 +653,9 @@ export class Director {
     }, { e, hand: 0.4, skip: true });
   }
   trainerShot(h) {
-    const o = h.obj.position, fov = this.fit(34), at = V(o.x, 1.15, o.z);
+    const o = h.obj.position, fov = this.fit(34), H = (h.height || 1.62) / 1.62, at = V(o.x, 1.1 * H, o.z);
     this.featured = h;
-    const pos = V(o.x + 1.1, 1.3, o.z + 3.8);
+    const pos = V(o.x + 1.1 * H, 1.3 * H, o.z + 4.0 * H);
     const look = frame(pos, at, 0.62, 0.47, fov, this.aspect);
     const S = { pos, look, fov: contain(this.B.arena, pos, look, fov), ap: 0.6, focus: at, subject: null, roll: 0, hand: 0.6, move: V(-0.35, 0.05, -0.5), zoom: 0, k: 6, life: 2.5 };
     this.apply('trainer', S, true);
