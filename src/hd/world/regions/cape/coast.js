@@ -287,14 +287,14 @@ export function buildCoast(B, fleet) {
     hedge(B, [A(40.5, off), A(44, off)], { flowers: bl, h: 1.1 });
     hedge(B, [[303, -297], [310, -299.5]], { h: 1.0, flowers: pk });
     hedge(B, [[296, -314], [302, -317]], { h: 1.1, flowers: fl });
-    for (const [d, o] of [[6.8, -off], [5.8, off]]) topiary(B, ...A(d, o), 0.6, { cone: true, h: 2.0 });
+    for (const [d, o] of [[20.2, -off], [5.8, off]]) topiary(B, ...A(d, o), 0.6, { cone: true, h: 2.0 });
 
     // ---- path furniture ----
     const lant = (d, o) => { const [x, z] = A(d, o), [tx, tz] = A(d, 0); B.prop(K, x, z, face(x, z, tx, tz) - HP, 0.25, (k) => P.routeLantern(k), 0.2); };
     lant(21.5, -3.9); lant(15.5, 3.9); lant(29.5, 3.9); lant(48.5, -3.9);
     picnic(B, K, 309, -295.5, 0.5);
-    windPump(B, K, 341, -325.5);
-    B.take(341, -325.5, 5);
+    const pump = [[341, -325.5], [314, -325], [306, -323], [356, -326]].find(([x, z]) => B.ok(x, z, 1.0));
+    if (pump) { windPump(B, K, ...pump); B.take(...pump, 5); }
     B.prop(K, 335.5, -316.5, 0, 0.2, (k) => { k.mat(0x9a6a44, 'wood'); k.cyl(0, -0.2, 0, 0.06, 0.05, 1.3, 5); B.banners.kite('kite2', k.world(0, 1.1, 0).toArray(), 18, 13, 1.9, -4); }, 0.1);
   }, { far: 200, reflect: false });
 

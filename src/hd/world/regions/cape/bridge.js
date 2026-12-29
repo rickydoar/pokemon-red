@@ -13,12 +13,31 @@ const HP = Math.PI / 2, TAU = Math.PI * 2;
 const T1 = 10, T2 = 18, GATE = 25.6;
 // One colour per challenger, in the order they are met walking north.
 const CHALLENGER = { [-T2]: 0, [-T1]: 1, 0: 2, [T1]: 3, [T2]: 4 };
+const EMBLEM = [0, 2, 1, 0, 2];
+const TOP = 5.3; // height of the tower beams above the deck
 
 /** Disc facing +Z. */
 function disc(K, r, z0, d, n = 20) { K.push(0, 0, 0, 0, HP); K.cyl(0, z0, 0, r, r, d, n, { b: 0, bottom: true }); K.pop(); }
 function medallion(K, r, col = C.redDark, n = 20) {
   lacquer(K, col); disc(K, r, -0.2, 0.3, n);
   gold(K); K.torus(0, 0, 0.12, r, r * 0.15, n + 4, 5); gem(K, 0, 0, 0.1, r * 0.7);
+}
+
+const banner = (H, ch, x, y, z, ry, w, h, amp = 0.25) => H.banner(x, y, z, ry, w, h, BANNERS[ch], EMBLEM[ch], amp);
+
+/**
+ * Gilded arm reaching out over the water with a challenger's banner, so that it faces
+ * whoever walks the deck. lean turns the arm along the deck.
+ */
+function arm(K, H, ch, a, y, z, sz, lean, w = 1.5, h = 2.9) {
+  const L = w + 0.6;
+  // local +X points along the arm
+  const ry = Math.atan2(-sz * Math.cos(lean), Math.sin(lean));
+  K.push(a, y, z, ry);
+  gold(K); K.rod([0, 0, 0], [L, 0, 0], 0.07, 0.06, 6);
+  K.ball(L + 0.05, 0, 0, 0.13, 0.13, 0.13, 8, 5, { ao: 0 });
+  banner(H, ch, 0.4 + w / 2, -0.05, 0, 0, w, h);
+  K.pop();
 }
 
 export function buildBridge(B) {
@@ -102,20 +121,21 @@ function body(K, S) {
     for (const a of [-7.4, 7.4]) { K.push(a, deckY(a) - 1.3, sz * bw, sz > 0 ? 0 : Math.PI); medallion(K, 0.4, C.redDark, 14); K.pop(); }
     // cutwaters
     for (const a of [-T1, T1, -T2, T2]) {
-      const r = Math.abs(a) === T1 ? 1.5 : 1.0, top = S.wy + (Math.abs(a) === T1 ? 0.7 : 0.5);
+      const main = Math.abs(a) === T1, r = main ? 1.6 : 1.0, top = S.wy + (main ? 0.4 : 0.45);
       stone(K, C.stoneDark, 'masonry'); K.us *= 0.7; K.cyl(a, foot, sz * bw, r * 1.12, r, top - foot, 12, { k0: 0.7, top: false });
-      stone(K, C.ivory); K.lathe(a, top, sz * bw, [[r + 0.12, 0], [r + 0.12, 0.2], [r * 0.6, 0.6], [0, 0.8]], 12);
-      gold(K); K.cyl(a, top - 0.22, sz * bw, r + 0.07, r + 0.07, 0.18, 12, { b: 0, top: false });
+      stone(K, C.ivory); K.lathe(a, top, sz * bw, [[r + 0.1, 0], [r + 0.1, 0.14], [r * 0.7, 0.36], [0, 0.45]], 12);
+      gold(K); K.cyl(a, top - 0.2, sz * bw, r + 0.06, r + 0.06, 0.16, 12, { b: 0, top: false });
       const [x, , z] = S.W(a, 0, sz * bw); S.B.foam.ellipse(x, z, r * 1.05, r * 1.05, 1.2);
     }
   }
-  // steps down to the bank
+  // paved aprons easing down to the bank
   for (const s of [-1, 1]) {
-    for (let i = 0; i < 4; i++) {
-      stone(K, K.vary(i % 2 ? C.stone : C.ivory, 0.04));
-      K.box(s * (hl + 0.3 + i * 0.6), deckY(hl) - 0.07 - i * 0.06 - 0.5, 0, 0.62, 1, hw * 2 + 0.4 + i * 0.3, { b: 0.04, skip: 'y' });
-    }
-    const [x, , z] = S.W(s * (hl + 1.2), 0, 0); S.B.mow(x, z, 5, 1.3);
+    const y0 = deckY(hl), len = 2.6, at = (t) => [s * (hl + len * t), lerp(y0, -0.04, t * t * (3 - 2 * t))];
+    K.mat(0xffffff, 'plain', DECK);
+    K.grid(6, 1, (u, v) => [...at(u), (v * 2 - 1) * hw], { n: () => [0, 1, 0] });
+    stone(K, C.stone);
+    for (const sz of [-1, 1]) K.sweep(Array.from({ length: 7 }, (_, i) => { const [a, y] = at(i / 6); return [a, y - 0.12 - (i / 6) * 0.1, sz * (hw + 0.4)]; }), chamferRect(0.9, 0.36, 0.08));
+    const [x, , z] = S.W(s * (hl + 1.3), 0, 0); S.B.mow(x, z, 5.4, 1.4);
   }
 }
 
@@ -131,7 +151,8 @@ function rails(K, S) {
       gold(K); K.sweep(L(1.18), chamferRect(0.18, 0.08, 0.025));
       lacquer(K); K.sweep(L(0.68), chamferRect(0.11, 0.12, 0.02));
       K.sweep(L(0.24), chamferRect(0.16, 0.14, 0.03));
-      const bays = Math.max(1, Math.round((a1 - a0) / 2.6)), st = (a1 - a0) / bays;
+      // an odd number of bays mid-span keeps posts out of the view of the falls
+      const bays = a0 < 0 && a1 > 0 ? 7 : Math.max(1, Math.round((a1 - a0) / 2.6)), st = (a1 - a0) / bays;
       for (let i = 0; i < bays; i++) {
         const a = a0 + i * st, y = deckY(a);
         if (i) { lacquer(K); K.box(a, y + 0.7, z, 0.26, 1.3, 0.26, { b: 0.04, skip: 'y' }); finial(K, a, y + 1.35, z, 0.18, 8); }
@@ -146,7 +167,7 @@ function rails(K, S) {
 
 /** Pagoda gate tower straddling the deck above each main pier. */
 function tower(K, H, S, a) {
-  const y = S.deckY(a), px = 1.6, pz = S.bw + 0.15, top = 5.0, ch = CHALLENGER[a], col = BANNERS[ch];
+  const y = S.deckY(a), px = 1.6, pz = S.bw + 0.15, top = TOP, ch = CHALLENGER[a], col = BANNERS[ch], s = Math.sign(a);
   K.push(a, y, 0);
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
     stone(K, C.ivory); K.box(sx * px, -0.4, sz * pz, 0.95, 2.2, 0.95, { b: 0.07 });
@@ -159,17 +180,18 @@ function tower(K, H, S, a) {
   }
   for (const sz of [-1, 1]) {
     S.rect(a, sz * pz, px + 0.5, 0.5, 8);
-    stone(K, C.stone, 'masonry'); K.us *= 0.7; K.box(0, -1.5, sz * pz, 2.6, 2.4, 0.9, { b: 0.08 });
-    stone(K, C.ivory); K.box(0, -0.3, sz * (pz + 0.1), 4.3, 0.45, 1.4, { b: 0.08 });
-    K.push(0, -1.35, sz * (pz + 0.5), sz > 0 ? 0 : Math.PI); medallion(K, 0.72); K.pop();
+    stone(K, C.stone, 'masonry'); K.us *= 0.7; K.box(0, -1.6, sz * pz, 2.6, 2.8, 0.9, { b: 0.08 });
+    stone(K, C.ivory); K.box(0, -0.22, sz * (pz + 0.1), 4.3, 0.4, 1.4, { b: 0.08 });
+    K.push(0, -1.12, sz * (pz + 0.5), sz > 0 ? 0 : Math.PI); medallion(K, 0.6); K.pop();
     lacquer(K, C.redDark); K.box(0, top - 0.5, sz * pz, px * 2 + 1.2, 0.45, 0.45, { b: 0.06 });
     K.box(sz * px, top - 0.5, 0, 0.45, 0.45, pz * 2 + 1.2, { b: 0.06 });
-    H.banner(0, top - 0.78, sz * (pz + 0.42), sz > 0 ? 0 : Math.PI, 1.9, 3.7, col, ch % 3, 0.3);
+    banner(H, ch, 0, top - 0.78, sz * (pz + 0.42), sz > 0 ? 0 : Math.PI, 1.9, 3.9);
+    arm(K, H, ch, s * px, top - 1.6, sz * pz, sz, s * 0.45);
   }
   gold(K); K.box(0, top, 0, px * 2 + 0.9, 0.36, pz * 2 + 0.9, { b: 0.08 });
   // paper lanterns under the beams, clear of head height
-  for (const o of [-2.6, 0, 2.6]) { K.mat(C.ink); K.rod([0, top - 0.1, o], [0, top - 0.4, o], 0.025, 0.025, 4, { top: false }); paperLantern(K, 0, top - 0.75, o, 1.0); }
-  K.push(0, top + 0.1, 0, HP); hipRoof(K, 0, 0, 0, pz + 1.4, px + 1.6, 1.2, { top: 2.2, ridge: 1.6, lift: 0.65, lanterns: true }); K.pop();
+  for (const o of [-2.8, 2.8]) { K.mat(C.ink); K.rod([0, top - 0.1, o], [0, top - 0.4, o], 0.025, 0.025, 4, { top: false }); paperLantern(K, 0, top - 0.75, o, 1.0); }
+  K.push(0, top + 0.1, 0, HP); hipRoof(K, 0, 0, 0, pz + 1.4, px + 1.6, 1.2, { top: 2.7, ridge: 0, lift: 0.65, lanterns: true }); K.pop();
   const y2 = top + 0.9;
   K.mat(C.cream, 'plaster'); K.box(0, y2 + 1.0, 0, 2.9, 2.2, 5.6, { b: 0.05 });
   lacquer(K);
@@ -209,28 +231,37 @@ function crest(K, S) {
 
 /** Twin gilded ribs springing between the towers. */
 function crown(K, H, S) {
-  const x0 = T1 - 1.4, y0 = S.deckY(T1) + 3.6, rise = 6.6, rz = S.bw - 0.1, gap = 1.7;
-  const rib = (t, z, o = 0) => { const a = lerp(-x0, x0, t), k = Math.max(0, 1 - (a / x0) ** 2); return [a, y0 + rise * Math.pow(k, 0.75) - o * (0.25 + 0.75 * (1 - k)), z]; };
+  const x0 = T1 - 1.4, y0 = S.deckY(T1) + TOP - 1.5, rise = 6.4, rz = S.bw - 0.1, gap = 2.0;
+  const rib = (t, z, o = 0) => { const a = lerp(-x0, x0, t), k = Math.max(0, 1 - (a / x0) ** 2); return [a, y0 + rise * Math.pow(k, 0.75) - o * (0.4 + 0.6 * (1 - k)), z]; };
   for (const sz of [1, -1]) {
     const z = sz * rz, path = (o) => Array.from({ length: 33 }, (_, i) => rib(i / 32, z, o));
-    gold(K); K.sweep(path(0), chamferRect(0.46, 0.58, 0.12));
-    lacquer(K); K.sweep(path(gap), chamferRect(0.34, 0.38, 0.08));
+    gold(K); K.sweep(path(0), chamferRect(0.55, 0.68, 0.14));
+    lacquer(K); K.sweep(path(gap), chamferRect(0.4, 0.44, 0.1));
     gold(K);
-    for (let i = 1; i < 16; i++) { const t = i / 16; if (Math.abs(t - 0.5) > 0.2) K.rod(rib(t, z, gap), rib(t, z), 0.1, 0.1, 6, { top: false }); }
+    for (let i = 1; i < 16; i++) { const t = i / 16; if (Math.abs(t - 0.5) > 0.18) K.rod(rib(t, z, gap), rib(t, z), 0.11, 0.11, 6, { top: false }); }
+    // the middle challenger's banners hang from the haunches, framing the view of the falls
+    for (const t of [0.17, 0.83]) {
+      const [a, y] = rib(t, z, gap);
+      gold(K); K.rod([a, y, z], [a, y - 0.7, z], 0.05, 0.05, 6);
+      K.ball(a, y - 0.7, z, 0.16, 0.16, 0.16, 8, 5, { ao: 0 });
+      arm(K, H, CHALLENGER[0], a, y - 0.7, z, sz, (t < 0.5 ? 1 : -1) * 0.55, 1.6, 3.1);
+    }
   }
   lacquer(K, C.redDark);
-  for (const t of [0.28, 0.39, 0.61, 0.72]) K.beam(rib(t, -rz), rib(t, rz), 0.26, 0.26, { b: 0.05 });
-  const top = rib(0.5, 0)[1];
-  gold(K); K.beam([0, top, -rz], [0, top, rz], 0.7, 0.5, { b: 0.1 });
-  for (const sz of [1, -1]) { K.push(0, top - 0.15, sz * (rz + 0.3), sz > 0 ? 0 : Math.PI); medallion(K, 1.0, C.red, 24); K.pop(); }
-  gold(K); K.lathe(0, top + 0.2, 0, [[0.55, 0], [0.36, 0.36], [0.9, 0.72], [0, 0.72]], 12);
-  nugget(K, 0, top + 1.55, 0, 0.95);
-  // the middle challenger's banners hang from the crown, above the view of the falls
-  for (const t of [0.28, 0.72]) {
+  for (const t of [0.3, 0.4, 0.6, 0.7]) K.beam(rib(t, -rz), rib(t, rz), 0.3, 0.3, { b: 0.05 });
+  for (const t of [0.3, 0.7]) for (const o of [-2.6, 2.6]) {
     const [a, y] = rib(t, 0);
-    H.banner(a, y - 0.15, 0, t < 0.5 ? -HP : HP, 1.6, 2.6, BANNERS[CHALLENGER[0]], CHALLENGER[0] % 3, 0.3);
-    for (const o of [-2.6, 2.6]) { K.mat(C.ink); K.rod([a, y, o], [a, y - 0.6, o], 0.025, 0.025, 4, { top: false }); paperLantern(K, a, y - 1.0, o, 1.2); }
+    K.mat(C.ink); K.rod([a, y, o], [a, y - 0.6, o], 0.025, 0.025, 4, { top: false }); paperLantern(K, a, y - 1.0, o, 1.2);
   }
+  const top = rib(0.5, 0)[1];
+  gold(K); K.beam([0, top, -rz], [0, top, rz], 0.8, 0.6, { b: 0.1 });
+  for (const sz of [1, -1]) {
+    K.push(0, top - 0.3, sz * (rz + 0.35), sz > 0 ? 0 : Math.PI); medallion(K, 1.15, C.red, 24); K.pop();
+    // the same crest turned toward the deck
+    K.push(sz * 0.3, top - 0.5, 0, sz * HP); medallion(K, 1.0, C.red, 24); K.pop();
+  }
+  gold(K); K.lathe(0, top + 0.25, 0, [[0.65, 0], [0.42, 0.42], [1.05, 0.85], [0, 0.85]], 12);
+  nugget(K, 0, top + 1.95, 0, 1.2);
 }
 
 /** Banner masts over the outer piers, strung with pennants and lanterns. */
@@ -238,14 +269,17 @@ function masts(K, H, S, s) {
   const a = s * T2, y = S.deckY(a), ch = CHALLENGER[a];
   for (const sz of [-1, 1]) {
     const z = sz * (S.bw + 0.15);
-    stone(K, C.ivory); K.box(a, y - 0.3, z, 1.1, 3.2, 1.1, { b: 0.07 });
+    stone(K, C.stone, 'masonry'); K.us *= 0.7; K.box(a, y - 1.2, z, 1.15, 2.4, 1.15, { b: 0.07 });
+    stone(K, C.ivory); K.box(a, y + 0.6, z, 1.0, 1.2, 1.0, { b: 0.07 });
+    K.box(a, y + 1.28, z, 1.25, 0.22, 1.25, { b: 0.05 });
+    gold(K); K.box(a, y + 0.02, z, 1.25, 0.18, 1.25, { b: 0.04 });
+    K.push(a, y + 0.65, z + sz * 0.55, sz > 0 ? 0 : Math.PI); medallion(K, 0.3, C.redDark, 12); K.pop();
     lacquer(K); K.cyl(a, y + 1.3, z, 0.19, 0.13, 4.6, 10);
-    gold(K); K.cyl(a, y + 1.3, z, 0.25, 0.24, 0.25, 10);
-    K.rod([a - 1.1, y + 5.4, z + sz * 0.2], [a + 1.1, y + 5.4, z + sz * 0.2], 0.07, 0.07, 6);
+    gold(K); K.cyl(a, y + 1.35, z, 0.25, 0.24, 0.25, 10); K.cyl(a, y + 5.3, z, 0.18, 0.18, 0.2, 10, { b: 0 });
     finial(K, a, y + 5.9, z, 0.26);
-    H.banner(a, y + 5.32, z + sz * 0.3, sz > 0 ? 0 : Math.PI, 1.6, 3.2, BANNERS[ch], ch % 3, 0.3);
+    arm(K, H, ch, a, y + 5.4, z, sz, s * 0.75, 1.6, 3.2);
     S.rect(a, z, 0.55, 0.55, 6);
-    festoon(K, H, [s * (T1 + 1.9), S.deckY(T1) + 4.3, z], [a, y + 4.9, z], 1.0, 7);
+    festoon(K, H, [s * (T1 + 1.9), S.deckY(T1) + TOP - 0.7, z], [a, y + 4.9, z], 0.9, 7);
     festoon(K, H, [a, y + 4.9, z], [s * (GATE - 0.3), 6.2, sz * 5.9], 0.9, 7);
   }
 }
@@ -281,7 +315,7 @@ function gateway(K, H, S, s) {
       gold(K); K.box(q * (w + 1.9), 4.85, 0, 4.4, 0.24, 0.85, { b: 0.06 });
       finial(K, q * (w + 3.4), 4.95, 0, 0.3);
       const ch = s < 0 ? (q < 0 ? 0 : 1) : (q < 0 ? 3 : 4);
-      H.banner(q * (w + 1.95), 4.28, 0.25, 0, 1.7, 3.1, BANNERS[ch], ch % 3, 0.3);
+      banner(H, ch, q * (w + 1.95), 4.28, 0.25, 0, 1.7, 3.1);
       const [mx, mz] = toW(q * (w + 1.9), 0); B.rect(mx, mz, 2.0, 0.4); B.take(mx, mz, 2.5);
     }
     // lanterns on both faces of the pillar

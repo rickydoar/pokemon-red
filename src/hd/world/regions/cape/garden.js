@@ -1,5 +1,5 @@
 import { FX, HP, TAU, count, gold, enamel, lamp } from './kit.js';
-import { FLOWERS, pot } from '../../../town/parts.js';
+import { FLOWERS } from '../../../town/parts.js';
 import * as P from '../../../town/props.js';
 import { hedge, telescope, topiary, steppingStones } from './coast.js';
 import { rowboat, jetty } from './boats.js';
@@ -154,7 +154,6 @@ export function buildGarden(B, fleet) {
     bed(B, K, 348.3, -299.4, 1.1, 0);
     B.prop(K, 353, -298.4, 0.2, 0.5, birdbath, 0.4);
     shrub(361.8, -299.5, 0.8, 1);
-    B.prop(K, 361.2, -301.6, 0, 0.3, (k) => pot(k, 0, 0, 0, 1.3, FLOWERS[1]), 0.3);
     B.prop(K, 366.5, -302, 1.3, 2.0, (k, c) => P.vegPatch(c, 3.2, 2.8), 0);
     B.prop(K, 364.2, -299.6, 1, 0.2, (k) => P.wateringCan(k), 0);
     for (let i = 0; i < 8; i++) { const x = 370 + (i % 2) * 0.6, z = -300 - i * 0.8; if (B.ok(x, z, 0.2)) { K.push(x, B.h(x, z), z, -1.3); P.sunflower(K, 1.7 + (i % 3) * 0.25); K.pop(); } }

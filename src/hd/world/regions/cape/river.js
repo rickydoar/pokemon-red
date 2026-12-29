@@ -1,6 +1,6 @@
 import { CFX, TAU, seg, count, face } from './kit.js';
 import { noise, fbm, smooth } from '../../../../core.js';
-import { rowboat, floatLamp, buoy, jetty, piling } from './boats.js';
+import { rowboat, floatLamp, buoy, jetty } from './boats.js';
 import { pavilion, pagoda, festivalBoat } from './works.js';
 
 /**
@@ -56,7 +56,7 @@ export function crag(B, x, z, r, h, o = {}) {
 }
 
 /** Find the z of the shoreline at x, searching from the river center outward. */
-export function shoreZ(B, x, dir, z0 = -270) {
+function shoreZ(B, x, dir, z0 = -270) {
   for (let d = 0; d < 45; d += 0.5) if (B.h(x, z0 + dir * d) > B.wy) return z0 + dir * d;
   return z0 + dir * 20;
 }
@@ -137,13 +137,12 @@ export function buildRiver(B, fleet) {
     // jetty on the cape shore
     const j1 = jetty(B, K, 309, shoreZ(B, 309, -1) - 2.5, 0, 11);
     { const [x, z] = j1(2.6, 8); fleet.moor(x, z, 0.08, (k) => rowboat(k, 0x2f62b8)); }
-    for (const [x, z] of [[281, -282], [282.2, -282.6], [303, -257], [304, -256.2]]) piling(K, x, z, -4, wy + 1.1 + D() * 0.5, 0.2, wy);
   }, { far: 380 });
 
-  fleet.moor(250, -276.5, 1.35, (k) => festivalBoat(k, 0), { r: 5 });
+  fleet.moor(249.5, -281, 0.5, (k) => festivalBoat(k, 0), { r: 5 });
   fleet.moor(330, -279, -1.2, (k) => festivalBoat(k, 2), { r: 5 });
   fleet.cruise(311, -267, 5, 6, 1.0, 1, (k) => festivalBoat(k, 1));
-  fleet.moor(254, -264, 2.2, (k) => rowboat(k, 0xe8a030));
+  fleet.moor(258, -261.5, 2.2, (k) => rowboat(k, 0xe8a030));
   fleet.moor(278, -262, 0.6, (k) => rowboat(k, 0xd8483a));
   fleet.moor(322, -257, 1.4, (k) => rowboat(k, 0x3a9a6a, 0xf6e6c0));
   fleet.moor(348, -281, 1.7, (k) => rowboat(k, 0x8a5ac0));

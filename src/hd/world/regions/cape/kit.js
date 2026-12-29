@@ -18,12 +18,12 @@ export const C = {
 
 export const gold = (K, c = C.gold) => K.mat(c, 'plain', CFX.gold);
 export const glow = (K, c = 0xffa040) => K.mat(c, 'plain', FX.glow);
-export const enamel = (K, c = C.blue) => K.mat(c, 'plain', FX.gloss);
+export const enamel = (K, c) => K.mat(c, 'plain', FX.gloss);
 /** Dressed stone courses. */
-export const ashlar = (K, c = C.ivory) => K.mat(c, 'stone', CFX.ashlar);
+export const ashlar = (K, c) => K.mat(c, 'stone', CFX.ashlar);
 
 /** Kit that also records a floating pivot per vertex. */
-export class CapeKit extends Kit {
+class CapeKit extends Kit {
   constructor(seed) { super(seed); this.bob = []; this.cur = null; }
   float(x, y, z, amp, fn) {
     const a = this.n; fn(); this.bob.push([a, this.n, x, y, z, amp]);

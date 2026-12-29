@@ -14,7 +14,7 @@ export function makeWorks(B) {
   return {
     K, at,
     lantern: (x, y, z, s = 1.1) => at(x, y, z, 0.3, (k) => stoneLantern(k, s)),
-    finish() { if (K.n) B.object(bridgeMesh(K), 450); },
+    finish() { if (!K.n) return; const m = bridgeMesh(K); m.name = 'cape-works'; B.object(m, 450); },
   };
 }
 

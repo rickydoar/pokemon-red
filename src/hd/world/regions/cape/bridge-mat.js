@@ -7,8 +7,7 @@ import { WATER_Y, NUGGET } from '../../geo.js';
 // (src/hd/arenas/river/mats.js) so the arena's parts can be used as they are, with the
 // damp band moved to the overworld waterline. The deck borrows the arena plaza's paving.
 
-const DECK = 9;
-export { DECK };
+export const DECK = 9;
 
 const glc = (hex) => { const c = new THREE.Color(hex); return `vec3(${c.r.toFixed(4)},${c.g.toFixed(4)},${c.b.toFixed(4)})`; };
 const cx = NUGGET.x.toFixed(2), cz = ((NUGGET.z0 + NUGGET.z1) / 2).toFixed(2);
