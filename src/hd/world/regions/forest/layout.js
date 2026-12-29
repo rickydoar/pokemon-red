@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { clamp, smooth, fbm } from '../../../../core.js';
+import { clamp, lerp, smooth, fbm } from '../../../../core.js';
+import { U } from '../../../shared.js';
 
 // Trail frame, fixed spots and the map of sunlight reaching the forest floor.
 
@@ -38,19 +39,32 @@ export function makeTrail(pts) {
 // Area covered by the sunlight map.
 export const MAP = { x0: -110, z0: -200, size: 220 };
 
+/** CPU lookup into the shared noise texture. */
+export function noiseAt(u, v, ch) {
+  const img = U.uNoise.value.image, N = img.width, D = img.data;
+  const x = (u - Math.floor(u)) * N - 0.5, y = (v - Math.floor(v)) * N - 0.5, i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j;
+  const g = (a, b) => D[((((b % N) + N) % N) * N + (((a % N) + N) % N)) * 4 + ch] / 255;
+  return lerp(lerp(g(i, j), g(i + 1, j), fx), lerp(g(i, j + 1), g(i + 1, j + 1), fx), fy);
+}
+
+/** Mirrors the dapple the biome ground paints, so shafts can land in its bright patches. */
+export function groundDapple(x, y, z, sun) {
+  const sy = Math.max(sun.y, 0.3), qx = x - (sun.x * y) / sy, qz = z - (sun.z * y) / sy;
+  return noiseAt(qx / 38, qz / 38, 0) * 0.7 + noiseAt(qx / 13 + 0.5, qz / 13 + 0.5, 1) * 0.3;
+}
+
 /**
  * Sunlight map on the ground plane.
  * R: openness of the canopy shadow (1 = full sun). G: enclosure of the deep forest. B: strength of the shafts.
  */
 export function makeLightMap(G, trail, pools, glades) {
   const N = 256, data = new Uint8Array(N * N * 4), px = MAP.size / N;
-  // enclosure on a coarse grid
   const M = 56, E = new Float32Array(M * M), cs = MAP.size / (M - 1);
   for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) {
     const x = MAP.x0 + i * cs, z = MAP.z0 + j * cs, { s, d } = trail.near(x, z);
-    const ends = smooth(2, 16, s) * smooth(trail.len - 4, trail.len - 20, s);
+    const ends = smooth(0, 14, s) * smooth(trail.len - 2, trail.len - 18, s);
     const other = Math.min(G.zoneDist(G.ZONE.pewter, x, z) - G.ZONE.pewter.w, G.zoneDist(G.ZONE.route2, x, z) - G.ZONE.route2.w);
-    E[j * M + i] = smooth(52, 30, d) * ends * smooth(-6, 8, other);
+    E[j * M + i] = smooth(56, 32, d) * ends * smooth(-4, 10, other);
   }
   const enc = (x, z) => {
     const fx = clamp((x - MAP.x0) / cs, 0, M - 1.001), fz = clamp((z - MAP.z0) / cs, 0, M - 1.001), i = fx | 0, j = fz | 0, u = fx - i, v = fz - j, k = j * M + i;
@@ -61,18 +75,25 @@ export function makeLightMap(G, trail, pools, glades) {
     const e = r + soft, i0 = Math.max(0, Math.floor((x - e - MAP.x0) / px)), i1 = Math.min(N - 1, Math.ceil((x + e - MAP.x0) / px));
     const j0 = Math.max(0, Math.floor((z - e - MAP.z0) / px)), j1 = Math.min(N - 1, Math.ceil((z + e - MAP.z0) / px));
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-      const d = Math.hypot(MAP.x0 + (i + 0.5) * px - x, MAP.z0 + (j + 0.5) * px - z), v = smooth(r + soft, r - soft, d) * k;
+      const d = Math.hypot(MAP.x0 + (i + 0.5) * px - x, MAP.z0 + (j + 0.5) * px - z), v = smooth(r + soft, Math.max(0, r - soft), d) * k;
       if (v > arr[j * N + i]) arr[j * N + i] = v;
     }
   };
-  for (const p of pools) { splat(O, p.x, p.z, p.r, 1, 0.9); splat(S, p.x, p.z, p.r, p.k ?? 1, 1.6); }
-  for (const g of glades) splat(O, g.x, g.z, g.r, g.k ?? 1, 2.5);
+  for (const p of pools) { splat(O, p.x, p.z, p.r * 1.15, 1, p.r * 0.6); splat(S, p.x, p.z, p.r * 1.1, p.k ?? 1, p.r * 0.8 + 0.8); }
+  for (const g of glades) splat(O, g.x, g.z, g.r, g.k ?? 1, 3);
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const k = j * N + i, e = enc(MAP.x0 + (i + 0.5) * px, MAP.z0 + (j + 0.5) * px);
     data[k * 4] = Math.round(255 * Math.max(O[k], 1 - e)); data[k * 4 + 1] = Math.round(255 * e); data[k * 4 + 2] = Math.round(255 * S[k]); data[k * 4 + 3] = 255;
   }
   const tex = new THREE.DataTexture(data, N, N); tex.magFilter = tex.minFilter = THREE.LinearFilter; tex.needsUpdate = true;
   return { enc, uniforms: { uFMap: { value: tex }, uFRect: { value: new THREE.Vector3(MAP.x0, MAP.z0, 1 / MAP.size) } } };
+}
+
+/** Edit the terrain masks under the forest's own props before terrain and grass are built. */
+export function paintGround(F, x, z, r, fn) {
+  const i0 = Math.max(0, Math.floor((x - r - F.x0) / F.step)), i1 = Math.min(F.nx - 1, Math.ceil((x + r - F.x0) / F.step));
+  const j0 = Math.max(0, Math.floor((z - r - F.z0) / F.step)), j1 = Math.min(F.nz - 1, Math.ceil((z + r - F.z0) / F.step));
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const px = F.x0 + i * F.step, pz = F.z0 + j * F.step; fn((j * F.nx + i) * 4, px, pz, Math.hypot(px - x, pz - z)); }
 }
 
 export const patchy = (x, z, f = 0.08) => fbm(x * f + 31, z * f + 17, 3);

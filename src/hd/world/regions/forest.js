@@ -1,14 +1,15 @@
 import * as THREE from 'three';
 import { rng, clamp, lerp, smooth } from '../../../core.js';
-import { QUALITY } from '../../shared.js';
+import { QUALITY, LOOK } from '../../shared.js';
 import * as EXTRA from '../../nature/extra.js';
-import { makeSmoke } from '../../town/mat.js';
-import { SPOTS, makeTrail, makeLightMap, patchy } from './forest/layout.js';
-import { makeMaterials } from './forest/mats.js';
-import { makeChunks, templates, clump, curtain, bough, arch, pod, finishChunks } from './forest/grove.js';
-import { floorTemplates } from './forest/floor.js';
+import * as MOOD from '../mood.js';
+import { SPOTS, makeTrail, makeLightMap, patchy, groundDapple, paintGround } from './forest/layout.js';
+import { makeMaterials, PAL } from './forest/mats.js';
+import { makeChunks, makeInstances } from './forest/batch.js';
+import { defineGrove, GIANTS, bough, arch, pod, liana, elder, hollowLog, groundRoots, hang } from './forest/grove.js';
+import { defineFloor, CAPS } from './forest/floor.js';
 import { makeFx } from './forest/fx.js';
-import { makeWorks, buildGate, buildCamp, trailLantern } from './forest/props.js';
+import { makeWorks, gateSeat, buildGate, buildCamp, trailLantern, lookout, shrine } from './forest/props.js';
 import { V, TAU, lin } from './forest/geo.js';
 
 // Dressing for the forest region (Viridian Forest). See ../index.js for the context passed in.
@@ -17,264 +18,370 @@ export function build(ctx) {
   const { F, G, area } = ctx;
   const zone = G.ZONE.forest, trail = makeTrail(zone.pts);
   // Separate streams: placement of solid things never depends on quality.
-  const R = rng(2024), D = rng(777), Q = clamp(QUALITY.k, 0.4, 1.4);
+  const R = rng(2024), D = rng(777), Q = clamp(QUALITY.k, 0.4, 1.4), QD = clamp(0.4 + 0.6 * Q, 0.6, 1.25);
+  const pick = (a, r = D) => a[Math.floor(r() * a.length)];
   const spots = Object.values(SPOTS);
   const spotD = (x, z) => { let d = 1e9; for (const [a, b] of spots) d = Math.min(d, Math.hypot(a - x, b - z)); return d; };
   const clear = (x, z, r) => G.clear(x, z, r) && spotD(x, z) > r + 2.5;
   const kinds = EXTRA.EXTRA_KINDS || {};
   const has = (k) => !!kinds[k];
-  /** Scale that brings a shared kind to roughly `h` meters tall. */
-  const fit = (k, h, fb) => { const K = kinds[k]; return K && K.h > 0 ? clamp(h / K.h, 0.5, 2.2) : fb; };
+  const dist = (x, z, o) => Math.hypot(x - o.x, z - o.z);
+
+  // The shared forest mood brings its own sun angle and dappled ground.
+  const mood = MOOD.MOODS && MOOD.MOODS.forest, dappled = !!(mood && F.C);
+  const sun = mood && mood.sunDir ? V(...mood.sunDir).normalize() : LOOK.sunDir.clone();
 
   const glows = [], smoke = [], fires = [], flies = [], pools = [], glades = [];
   const root = new THREE.Group(); root.name = 'forest-grove';
 
   // ---------- landmarks ----------
-  const gate = G.GATES.find((g) => /forest/i.test(g.text)) || G.GATES[1];
-  const camp = { x: -17.5, z: -115.5, ry: 0.25 };
-  const fall = G.FALLS.forest, pond = G.LAKES.reduce((b, l) => (Math.hypot(l[0] + 2, l[1] + 128) < Math.hypot(b[0] + 2, b[1] + 128) ? l : b));
-  // keep the view from the western bend to the waterfall open
-  const vista = (x, z, m = 0) => G.segDist(x, z, [-30, -106], [fall.x + fall.dx * 6, fall.z + fall.dz * 6]) < 7 + m;
+  const gate = G.GATES.find((g) => /forest/i.test(g.text)) || G.GATES[1], seat = gateSeat(G, gate);
+  const camp = { x: -18, z: -115.8, ry: 0.15 };
+  const fall = G.FALLS.forest;
+  const nearest = (x, z) => G.LAKES.reduce((b, l) => (Math.hypot(l[0] - x, l[1] - z) < Math.hypot(b[0] - x, b[1] - z) ? l : b));
+  const pondL = nearest(-2, -128), pond = { x: pondL[0], z: pondL[1] }, fallL = nearest(fall.x + fall.dx * 10, fall.z + fall.dz * 10);
+  const big = { x: 41, z: -111 }; big.face = Math.atan2(-111 - big.z, 18 - big.x);
+  const heart = { x: big.x + Math.cos(big.face) * 7, z: big.z + Math.sin(big.face) * 7 };
+  const look = { x: -38.5, z: -108.5 };
+  const vistas = [[[-29, -107], [fall.x + fall.dx * 6, fall.z + fall.dz * 6], 7], [[4, -106], [pond.x, pond.z], 3.5], [[16, -110], [big.x, big.z], 6]];
+  const vista = (x, z, m = 0) => vistas.some(([a, b, w]) => G.segDist(x, z, a, b) < w + m);
 
   // ---------- sunlight ----------
-  const pool = (x, z, r, k = 1) => pools.push({ x, z, y: Math.max(F.height(x, z), G.WATER_Y), r, k });
-  const plan = [[16, 1, 2.4], [27, -2, 3.2], [38, 3, 1.8], [52, -1, 2.2], [60, 2, 3.0], [78, 0, 2.4], [92, 1, 3.0], [104, -2, 2.0], [118, 1, 2.6], [128, 4, 1.8], [140, -1, 3.0], [153, 2, 2.2], [166, -1, 2.4]];
-  for (const [s, o, r] of plan) { const p = trail.at(s, o); pool(p.x, p.z, r); }
-  pool(camp.x + 0.5, camp.z + 0.5, 3.6, 0.8);
-  pool(pond[0], pond[1], 5, 0.8);
-  for (const [s, o] of [[22, 9], [45, -10], [70, -9], [100, 9], [135, -9], [158, -9]]) { const p = trail.at(s, o); pool(p.x, p.z, 1.6, 0.8); }
+  const pool = (x, z, r, k = 1, o = {}) => { const p = { x, z, y: Math.max(F.height(x, z), G.WATER_Y), r, k, ...o }; pools.push(p); return p; };
+  const trailPool = (s, o, r, k = 1, reach = 4) => {
+    let best = trail.at(s, o), bv = -1;
+    if (dappled) for (let ds = -reach; ds <= reach; ds += 1) for (let d = -2; d <= 2; d += 1) {
+      const p = trail.at(s + ds, o + d), v = groundDapple(p.x, F.height(p.x, p.z), p.z, sun) - Math.abs(ds) * 0.01 - Math.abs(d) * 0.01;
+      if (v > bv) { bv = v; best = p; }
+    }
+    return pool(best.x, best.z, r, k);
+  };
+  for (const [s, o, r] of [[17, 1, 2.6], [30, -2, 3.6], [40, 3, 2.0], [53, -1, 2.4], [61, 2, 3.2], [72, 0, 2.2], [93, 1, 3.4], [103, -2, 2.2], [119, 1, 2.8], [129, 3, 2.2], [140, -1, 3.4], [152, 2, 2.4], [166, -1, 2.6]]) trailPool(s, o, r);
+  for (const [s, o] of [[22, 8], [36, -9], [46, 9], [57, -9], [86, 8], [98, 8], [110, 8], [136, -8], [146, 9], [157, -8]]) trailPool(s, o, 1.8, 0.85, 3);
+  pool(camp.x + 1, camp.z + 1, 4.2, 0.7);
+  pool(pond.x, pond.z, 5.5, 0.9, { top: 18 });
+  pool(heart.x, heart.z, 3, 0.8);
   glades.push({ x: fall.x + fall.dx * 10, z: fall.z + fall.dz * 10, r: 14 });
   const light = makeLightMap(G, trail, pools, glades);
-  const M = makeMaterials(light.uniforms);
-  const chunks = makeChunks(40);
-  const works = makeWorks(ctx, M, glows, smoke, clear);
+  const M = makeMaterials(light.uniforms, { dappled });
+  const chunks = makeChunks(36), I = makeInstances(M, root);
+  defineGrove(I); defineFloor(I);
+  const works = makeWorks(ctx, M, { glows, smoke, clear, chunks });
 
-  buildGate(works, ctx, gate);
-  ctx.take(gate.x, gate.z, 8);
-  // keep the northern exit gate's ground free for whoever dresses it
-  for (const g of G.GATES) if (g !== gate && Math.hypot(g.x, g.z + 100) < 90) ctx.take(g.x, g.z, 8);
+  const ao = (x, z, r, k = 0.45) => paintGround(F, x, z, r * 1.8, (i, px, pz, d) => { F.A[i + 3] = Math.min(F.A[i + 3], Math.round(255 * lerp(k, 1, smooth(r * 0.6, r * 1.8, d)))); });
+  const dirt = (x, z, r) => paintGround(F, x, z, r + 2, (i, px, pz, d) => { const v = smooth(r + 0.8, r - 0.8, d + (patchy(px, pz, 0.4) - 0.5) * 3); F.A[i] = Math.max(F.A[i], Math.round(255 * v)); F.B[i] = Math.min(F.B[i], Math.round(255 * (1 - v))); });
+  const groundN = (x, z, k = 0.6) => V((F.height(x - 1, z) - F.height(x + 1, z)) * k, 2, (F.height(x, z - 1) - F.height(x, z + 1)) * k).normalize();
+  const place = (name, x, z, s = 1, o = {}) => I.add(name, x, (o.y ?? F.height(x, z)) - (o.sink ?? 0.05), z, o.ry ?? D() * TAU, s, o);
+
+  // ---------- built places ----------
+  buildGate(works, seat, gate.text);
+  ctx.take(seat.x, seat.z, 7);
+  for (const g of G.GATES) if (g !== gate && Math.hypot(g.x, g.z + 100) < 90) { ctx.take(g.x, g.z, 9); ctx.take(g.x, g.z - 6, 9); }
   buildCamp(works, camp.x, camp.z, camp.ry, fires);
-  ctx.site.chunk(camp.x, F.height(camp.x, camp.z), camp.z, camp.ry, (C) => C.mow(0, 0, 3.6, 3.0, 0, 0.1));
+  dirt(camp.x + 0.8, camp.z + 0.6, 3.4); dirt(camp.x - 2.6, camp.z - 1.2, 2.4); dirt(camp.x + 3.6, camp.z - 1.4, 2);
+  { const n = trail.at(trail.near(camp.x, camp.z).s - 1); for (let t = 0.3; t < 1; t += 0.15) dirt(lerp(camp.x, n.x, t), lerp(camp.z, n.z, t), 0.8); }
+  const lookRy = Math.atan2(-(fall.x - look.x), -(fall.z - look.z));
+  if (clear(look.x, look.z, 2)) { lookout(works, look.x, look.z, lookRy, 'HIDDEN FALLS'); dirt(look.x, look.z, 2.6); }
+
+  const rootOk = (x, z) => G.pathDist(x, z) > 1.2 && G.tallAt(x, z) < 0.05 && spotD(x, z) > 3 && dist(x, z, camp) > 6 && G.waterDist(x, z) > 0.5;
+
+  // ---------- the Elder ----------
+  const E = elder(chunks.get(big.x, big.z), R, big.x, big.z, F, big.face, glows, rootOk);
+  ctx.take(big.x, big.z, 13); ctx.take(heart.x, heart.z, 3.5);
+  area.circ(big.x, big.z, E.r * 1.6, 6);
+  ao(big.x, big.z, 6);
+  flies.push({ x: heart.x, y: F.height(heart.x, heart.z), z: heart.z, r: 5, n: 26, hue: 1 });
+  for (const [s, o] of [[122, -2], [134, 0]]) { const t = trail.at(s, o); bough(chunks.get(big.x, big.z), R, V(big.x, F.height(big.x, big.z) + 8, big.z), V(t.x, F.height(t.x, t.z) + 10.5, t.z), 1.1, PAL.deep, { col: 0x8e7662, floor: 6.5, bloom: 0xa8d8ff }); }
 
   // ---------- root arches ----------
   const arches = [];
-  for (const s0 of [11, 47, 74, 112, 162]) {
-    let done = false;
-    for (let i = 0; i < 24 && !done; i++) {
-      const s = s0 + (i % 2 ? 1 : -1) * Math.ceil(i / 2), half = 5.6;
-      const f = trail.at(s), a = trail.at(s, -half), b = trail.at(s, half);
-      if (![a, b].every((p) => clear(p.x, p.z, 1.3) && ctx.free(p.x, p.z, 2))) continue;
-      const feet = arch(chunks.get(f.x, f.z), R, f, F, half, 7.2, glows);
-      for (const p of feet) { area.circ(p.x, p.z, 1.2, 6); ctx.take(p.x, p.z, 2.6); }
-      arches.push({ ...f, s }); done = true;
+  const archPlan = [[12, 0xc8a8ff, 0xffd070], [46, 0xffb0d0, 0x60e0d0], [104, 0xa8c8ff, 0x60e0d0], [158, 0xffd890, 0xffc060]];
+  for (const [s0, bloom, podc] of archPlan) {
+    search: for (let i = 0; i < 24; i++) for (const half of [6.0, 5.4, 6.8]) {
+      const s = s0 + (i % 2 ? 1 : -1) * Math.ceil(i / 2), f = trail.at(s), a = trail.at(s, -half), b = trail.at(s, half);
+      if (![a, b].every((p) => clear(p.x, p.z, 1.4) && ctx.free(p.x, p.z, 2))) continue;
+      const feet = arch(chunks.get(f.x, f.z), R, f, F, half, 7.6, glows, { bloom, pod: podc, ok: rootOk });
+      for (const p of feet) { area.circ(p.x, p.z, 1.4, 6); ctx.take(p.x, p.z, 3); ao(p.x, p.z, 2.5); }
+      arches.push({ ...f, s }); break search;
     }
   }
 
-  // ---------- trail lanterns ----------
-  for (const [s, sd] of [[20, -1], [42, 1], [66, 1], [84, 1], [106, 1], [124, -1], [150, -1], [170, 1]]) {
+  // ---------- set pieces beside the trail ----------
+  const find = (s0, o, r, span = 12) => {
+    for (let i = 0; i < span * 4; i++) {
+      const p = trail.at(s0 + (i % 2 ? 1 : -1) * ((i >> 2) + 1) * (i > 1 ? 1 : 0), o + Math.sign(o) * ((i >> 1) % 2) * 1.5);
+      if (clear(p.x, p.z, r) && ctx.free(p.x, p.z, r + 0.5) && F.mask('rock', p.x, p.z) < 0.3 && !vista(p.x, p.z, -2)) return p;
+    }
+    return null;
+  };
+  // hollow giants lying along the trail
+  for (const [s0, o] of [[24, 10.5], [88, 10.5], [148, -10.5]]) {
+    for (let i = 0; i < 30; i++) {
+      const p = trail.at(s0 + (i % 2 ? 1 : -1) * (i >> 1), o), len = 9, r = 1.35, a = Math.atan2(p.dz, p.dx) + (R() - 0.5) * 0.7;
+      const pts = [-4, -2, 0, 2, 4].map((d) => [p.x + Math.cos(a) * d, p.z + Math.sin(a) * d]);
+      if (!pts.every(([x, z]) => clear(x, z, 1.6) && ctx.free(x, z, 1.6) && !vista(x, z, -2))) continue;
+      hollowLog(chunks.get(p.x, p.z), R, p.x, p.z, a, len, r, F, glows);
+      if (G.edgeDist(p.x, p.z) < 5) area.rect(p.x, p.z, len / 2, r, -a);
+      for (const [x, z] of pts) { ctx.take(x, z, 2.2); ao(x, z, 2); }
+      break;
+    }
+  }
+  { const p = find(134, -8, 2); if (p) { const c = trail.at(trail.near(p.x, p.z).s); shrine(works, p.x, p.z, Math.atan2(c.x - p.x, c.z - p.z)); flies.push({ x: p.x, y: F.height(p.x, p.z), z: p.z, r: 3, n: 10, hue: 1 }); } }
+
+  // trail lanterns
+  for (const [s, sd] of [[20, -1], [40, 1], [74, 1], [98, 1], [134, 1], [150, 1], [168, -1]]) {
     for (let i = 0; i < 10; i++) {
-      const p = trail.at(s + i, sd * 3.4);
+      const p = trail.at(s + i, sd * 3.8);
       if (!clear(p.x, p.z, 0.3) || !ctx.free(p.x, p.z, 1.5)) continue;
-      // arm (+X) points at the trail
       trailLantern(works, p.x, p.z, Math.atan2(p.dx * sd, p.dz * sd)); break;
     }
   }
 
   // ---------- giants ----------
-  const T = templates(), giants = [];
+  const giants = [], hooks = [];
   const giant = (x, z, s, reach) => {
-    const t = T[giants.length % T.length], y = F.height(x, z) - 0.2, ry = R() * TAU, C = chunks.get(x, z);
-    C.S.stamp(t.near.S, x, y, z, ry, s); C.L.stamp(t.near.L, x, y, z, ry, s);
-    C.s.stamp(t.far.S, x, y, z, ry, s); C.l.stamp(t.far.L, x, y, z, ry, s);
-    const r = t.near.r * s;
-    ctx.take(x, z, r + 3.5);
-    if (G.edgeDist(x, z) < 4) area.circ(x, z, r * 1.25, 6);
+    const g = GIANTS[giants.length % GIANTS.length], y = F.height(x, z) - 0.3, C = chunks.get(x, z), r = g.r * s;
+    I.add(g.name, x, y, z, R() * TAU, s);
+    groundRoots(C.S, R, x, z, r * 1.5, F, { n: 6, len: 3.6 * s, th: 0.42 * s, col: g.col, ok: rootOk });
+    ctx.take(x, z, r + 3); ao(x, z, r * 2.2);
+    if (G.edgeDist(x, z) < 4) area.circ(x, z, r * 1.45, 6);
     giants.push({ x, z, r, y });
     if (reach) {
-      const n = trail.near(x, z), to = trail.at(n.s + (R() - 0.5) * 6, -Math.sign(n.off) * 1.5);
-      bough(C, R, V(x, y + 8 * s, z), V(to.x, F.height(to.x, to.z) + 10.5, to.z), 0.6 * s, 1 + (giants.length % 3));
+      const n = trail.near(x, z), to = trail.at(n.s + (R() - 0.5) * 8, -Math.sign(n.off) * (R() * 3));
+      const i = giants.length, bloom = i % 5 === 2 ? 0xc8a8ff : i % 7 === 4 ? 0xffc0dc : null;
+      const hs = bough(C, R, V(x, y + 6.2 + R(), z), V(to.x, F.height(to.x, to.z) + 9.3 + R(), to.z), 0.62 * s, [PAL.deep, PAL.mid, PAL.warm][i % 3], { col: g.col, floor: 5.6, bloom });
+      hs.forEach((h, k) => { if (k < 2 || k === 3) hooks.push(h); });
     }
   };
-  const okGiant = (x, z, s) => ctx.owns(x, z) && clear(x, z, 3.2 * s) && G.waterDist(x, z) > 4 && F.mask('rock', x, z) < 0.3 && ctx.free(x, z, 4.5) && !vista(x, z, 1) && G.pathDist(x, z) > 5;
+  const okGiant = (x, z, s) => ctx.owns(x, z) && clear(x, z, 2.6 * s) && G.waterDist(x, z) > 4.5 && F.mask('rock', x, z) < 0.3 && ctx.free(x, z, 3.2) && !vista(x, z, 0.5) && G.pathDist(x, z) > 5;
+  // a pair framing the gate
+  const gl = (lx, lz, y = 0) => { const c = Math.cos(seat.ry), sn = Math.sin(seat.ry); return V(seat.x + lx * c + lz * sn, F.height(seat.x, seat.z) + y, seat.z - lx * sn + lz * c); };
+  for (const sd of [-1, 1]) for (let i = 0; i < 16; i++) {
+    const p = gl(sd * (10.5 + (i % 4) * 1.2), -3 - (i >> 2) * 2.5);
+    if (!clear(p.x, p.z, 3) || !ctx.free(p.x, p.z, 3)) continue;
+    giant(p.x, p.z, 1.2, false);
+    bough(chunks.get(p.x, p.z), R, V(p.x, F.height(p.x, p.z) + 7, p.z), gl(-sd * 1.5, -2.5 + sd, 12.5), 0.7, sd < 0 ? PAL.mid : PAL.warm, { floor: 10.5, bloom: 0xd0b0ff });
+    break;
+  }
   let side = 1;
-  for (let s = 10; s < trail.len - 8; s += 6.5) {
+  for (let s = 16; s < trail.len - 10; s += 5.5) {
     side = -side;
-    for (let i = 0; i < 14; i++) {
-      const sc = 0.9 + R() * 0.3, p = trail.at(s + (R() - 0.5) * 4, side * (9.5 + i * 0.5 + R() * 1.5));
+    for (let i = 0; i < 24; i++) {
+      const sc = 0.95 + R() * 0.35, p = trail.at(s + (R() - 0.5) * 6, (i < 16 ? side : -side) * (9 + (i % 16) * 0.6 + R() * 1.5));
       if (okGiant(p.x, p.z, sc)) { giant(p.x, p.z, sc, true); break; }
     }
   }
-  for (let i = 0; i < 500; i++) {
-    const x = -75 + R() * 150, z = -165 + R() * 115, e = G.edgeDist(x, z), sc = 0.9 + R() * 0.45;
-    if (e < 2 || e > 24 || light.enc(x, z) < 0.5) continue;
-    if (okGiant(x, z, sc) && ctx.free(x, z, 7)) giant(x, z, sc, false);
+  for (let i = 0; i < 600 && giants.length < 34; i++) {
+    const x = -65 + R() * 130, z = -160 + R() * 105, e = G.edgeDist(x, z), sc = 1 + R() * 0.4;
+    if (e > 6 && e < 22 && light.enc(x, z) > 0.6 && okGiant(x, z, sc) && ctx.free(x, z, 7)) giant(x, z, sc, false);
   }
+  // lianas slung between neighbouring giants
+  for (let i = 0; i < giants.length; i++) for (let j = i + 1; j < giants.length; j++) {
+    const a = giants[i], b = giants[j], d = dist(a.x, a.z, b);
+    if (d > 22 || d < 8 || R() < 0.6) continue;
+    const h = 8.5 + R() * 1.5, drop = Math.min(2.6, d * 0.14);
+    liana(chunks.get(a.x, a.z), R, V(a.x, a.y + h, a.z), V(b.x, b.y + h + (R() - 0.5) * 2, b.z), drop);
+  }
+  // things hanging from the boughs
+  let cocoons = 0;
+  hooks.concat(E.hooks).forEach((h, i) => {
+    const n = trail.near(h.x, h.z), room = h.y - F.height(h.x, h.z) - (n.d < 5 ? 4.6 : 3.2);
+    if (room < 2.2) return;
+    if (room > 3.4 && i % 3 === 1 && cocoons < 14) { const k = Math.min(1.15, room / 4.3); I.add(cocoons++ % 2 ? 'cocoon-y' : 'cocoon-g', h.x, h.y, h.z, D() * TAU, 0.9 + D() * 0.2, { sy: k }); }
+    else if (i % 4 === 0) pod(chunks.get(h.x, h.z).S, h, Math.min(room - 0.5, 1.5 + D() * 2), glows, n.s > 120 ? 0xffc860 : 0x60e0d0);
+  });
 
-  // ---------- canopy roof over the trail ----------
-  const step = 5.2 / Math.sqrt(clamp(Q, 0.6, 1.2));
-  for (let s = 8; s < trail.len - 10; s += step) for (let o = -15; o <= 15; o += step) {
-    const p = trail.at(s + (D() - 0.5) * 3, o + (D() - 0.5) * 3, 6), n = trail.near(p.x, p.z);
-    if (Math.abs(n.s - s) > 8 || vista(p.x, p.z, -2)) continue;
-    const C = chunks.get(p.x, p.z), v = patchy(p.x, p.z, 0.06);
-    const y = F.height(p.x, p.z) * 0.5 + 12.2 - smooth(4, 16, n.d) * 1.8 + (v - 0.5) * 5;
-    const pal = v < 0.45 ? 2 : v < 0.55 ? 1 : 3, r = step * 0.72, c = V(p.x, y, p.z);
-    C.L.pal = C.l.pal = pal;
-    clump(C.L, D, c, r, 1.9, { size: 2.6, density: 0.8, sw: 0.16, up: 0.25 });
-    clump(C.l, D, c, r * 1.05, 2.0, { size: 3, density: 0.8, sw: 0.16, far: true, up: 0.25 });
-    if (D() < 0.16 && n.d > 4) curtain(C.L, D, p.x, y - 1.2, p.z, 2.6, 2.5 + D() * 1.5, D() * 3);
-    else if (D() < 0.05) pod(C.S, V(p.x, y - 1.3, p.z), 2 + D() * 2, glows, D() < 0.5 ? 0x7af0d0 : 0xffd870);
+  // ---------- canopy roof ----------
+  const step = 6.0 / Math.sqrt(clamp(Q, 0.6, 1.2));
+  const sunOff = (h) => [(sun.x / sun.y) * h, (sun.z / sun.y) * h];
+  for (let gx = -62; gx <= 62; gx += step) for (let gz = -165; gz <= -52; gz += step) {
+    const x = gx + (D() - 0.5) * step * 0.7, z = gz + (D() - 0.5) * step * 0.7, n = trail.near(x, z);
+    if (n.d > 24 || light.enc(x, z) < 0.35 || dist(x, z, big) < 9) continue;
+    if (G.segDist(x, z, vistas[0][0], vistas[0][1]) < 5) continue;
+    const v = patchy(x, z, 0.06), gy = Math.max(0, F.height(x, z));
+    // vaulted: highest over the trail, dipping toward the walls
+    const y = gy * 0.6 + 12.3 - smooth(3, 14, n.d) * 2.2 + (v - 0.5) * 5 + (D() - 0.5) * 1.5;
+    const [ox, oz] = sunOff(y);
+    if (pools.some((p) => p.r > 3.3 && Math.hypot(x - ox - p.x, z - oz - p.z) < p.r * 0.8)) continue;
+    I.add('mass' + (v < 0.46 ? 0 : v < 0.56 ? 1 : 2), x, y, z, D() * TAU, (step / 6.0) * (0.95 + D() * 0.25));
+  }
+  // lower foliage closing in from the sides
+  for (let s = 8; s < trail.len - 8; s += 4.5) for (const sd of [-1, 1]) {
+    if (D() < 0.25) continue;
+    const p = trail.at(s + D() * 3, sd * (10 + D() * 7));
+    if (vista(p.x, p.z, 1) || dist(p.x, p.z, camp) < 7 || dist(p.x, p.z, big) < 8 || trail.near(p.x, p.z).d < 9) continue;
+    I.add('mass' + ((D() * 3) | 0), p.x, F.height(p.x, p.z) + 7.2 + D() * 2.5, p.z, D() * TAU, 0.6 + D() * 0.3);
   }
 
   // ---------- surrounding forest from the shared kinds ----------
-  const outer = (x, z) => {
-    const e = G.edgeDist(x, z);
-    if (e < 3 || e > 75 || !ctx.owns(x, z)) return;
-    const h = F.height(x, z);
-    if (h < 0 || F.mask('rock', x, z) > 0.3 || G.waterDist(x, z) < 4 || F.mask('extra', x, z) > 0 || vista(x, z)) return;
-    const r = D(), aut = F.mask('autumn', x, z) > 0.5, deep = F.mask('forest', x, z);
-    if (deep < 0.4 && patchy(x, z, 0.05) < 0.4) return;
-    let kind, s;
-    if (aut) { kind = r < 0.5 ? 'autumn' : r < 0.7 ? 'maple' : 'pine'; s = 1 + D() * 0.6; }
-    else if (deep > 0.5 && e < 40 && r < 0.3) { kind = 'ancient'; s = fit(kind, 18 + D() * 6, 1.7 + D() * 0.5); }
-    else if (deep > 0.5 && r < 0.75) { kind = 'canopy'; s = fit(kind, 13 + D() * 5, 1.4 + D() * 0.5); }
-    else { kind = r < 0.9 ? 'pine' : 'tree'; s = 1.1 + D() * 0.7; }
-    const K = kinds[kind], sp = K && K.r > 0 ? clamp(K.r * s * 0.6, 2.4, 8) : 2.2 * s;
-    if (!ctx.free(x, z, sp)) return;
-    ctx.add(kind, x, z, s, { space: sp });
+  const tree = (kind, x, z, s, sp) => {
+    const K = kinds[kind], r = K && K.r > 0 ? clamp(K.r * s * 0.55, 2.2, 7) : sp;
+    if (!ctx.free(x, z, r)) return false;
+    ctx.add(kind, x, z, s, { space: r }); return true;
   };
+  const wooded = (x, z) => ctx.owns(x, z) && F.height(x, z) > -0.1 && F.mask('rock', x, z) < 0.3 && G.waterDist(x, z) > 4 && F.mask('extra', x, z) <= 0 && !vista(x, z, 1);
+  // inner wall
+  for (let i = 0; i < 2600 * QD; i++) {
+    const x = -80 + D() * 160, z = -170 + D() * 125, e = G.edgeDist(x, z);
+    if (e < 2.5 || e > 30 || !wooded(x, z)) continue;
+    const r = D(), aut = F.mask('autumn', x, z);
+    if (aut > 0.45) tree(r < 0.6 ? 'autumn' : 'maple', x, z, 1.1 + D() * 0.5, 3);
+    else if (r < 0.22 && e > 6) tree('ancient', x, z, has('ancient') ? 0.9 + D() * 0.35 : 1.8 + D() * 0.4, 4);
+    else if (r < 0.85) tree('canopy', x, z, has('canopy') ? 0.9 + D() * 0.45 : 1.4 + D() * 0.5, 3.4);
+    else if (r < 0.93) tree('birch', x, z, 1 + D() * 0.3, 2.6);
+    else tree('pine', x, z, 1.3 + D() * 0.5, 3);
+  }
   const [bx0, bz0, bx1, bz1] = ctx.box;
-  for (let i = 0, n = Math.round(5200 * clamp(0.5 + 0.5 * Q, 0.7, 1.15)); i < n; i++) outer(bx0 + D() * (bx1 - bx0), bz0 + D() * (bz1 - bz0));
+  for (let i = 0; i < 4500 * QD; i++) {
+    const x = bx0 + D() * (bx1 - bx0), z = bz0 + D() * (bz1 - bz0), e = G.edgeDist(x, z);
+    if (e < 25 || e > 80 || !wooded(x, z)) continue;
+    const r = D(), aut = F.mask('autumn', x, z) > 0.5, deep = F.mask('forest', x, z);
+    if (deep < 0.4 && patchy(x, z, 0.05) < 0.4) continue;
+    if (aut) tree(r < 0.55 ? 'autumn' : r < 0.75 ? 'ginkgo' : 'pine', x, z, 1.1 + D() * 0.6, 3);
+    else if (deep > 0.5 && r < 0.7) tree('canopy', x, z, has('canopy') ? 1 + D() * 0.5 : 1.5 + D() * 0.5, 3.6);
+    else tree(r < 0.88 ? 'pine' : 'tree', x, z, 1.2 + D() * 0.8, 3);
+  }
 
   // ---------- forest floor ----------
-  const FT = floorTemplates();
-  const stampS = (t, x, z, s = 1, ry = R() * TAU, sink = 0.05) => chunks.get(x, z).P.stamp(t, x, F.height(x, z) - sink, z, ry, s);
+  const glowOf = (k) => lin(CAPS[k].rim);
   const shroom = (kind, x, z, s = 1) => {
-    stampS(FT[kind], x, z, s);
-    if (FT.colors[kind]) glows.push({ x, y: F.height(x, z) + 0.4 * s, z, r: 1.3 * s, c: FT.colors[kind], k: 0.35 });
+    const lit = CAPS[kind].glow > 0;
+    if (has('mushroom')) {
+      if (lit && has('glowshroom')) ctx.add('glowshroom', x, z, s * 1.2, { variant: kind === 'glow' ? 0 : 1 });
+      else ctx.add('mushroom', x, z, s * 1.2, lit ? { glow: true } : { variant: kind === 'red' ? 0 : 1 });
+    } else {
+      place('m-' + kind, x, z, s);
+      if (lit) glows.push({ x, y: F.height(x, z) + 0.4 * s, z, r: 1.2 * s, c: glowOf(kind), k: 0.3 });
+    }
   };
   const okFloor = (x, z, r) => clear(x, z, r) && ctx.free(x, z, r) && F.mask('rock', x, z) < 0.3;
 
-  // giant toadstools as landmarks
-  const bigs = [['bigRed', 24, 7], ['bigGlow', 44, -7], ['bigViolet', 80, 7], ['bigRed', 100, -8], ['bigGlow', 120, -7], ['bigViolet', 148, 7], ['bigGlow', 168, -7]];
-  for (const [k, s0, o] of bigs) for (let i = 0; i < 16; i++) {
-    const p = trail.at(s0 + (i >> 1) * (i & 1 ? 1 : -1), o);
-    if (!okFloor(p.x, p.z, 1.3)) continue;
-    const sc = 1.2 + R() * 0.5; stampS(FT[k], p.x, p.z, sc);
-    area.circ(p.x, p.z, 0.5 * sc); ctx.take(p.x, p.z, 1.8);
-    const col = k === 'bigGlow' ? FT.colors.glow : k === 'bigViolet' ? FT.colors.violet : null;
-    if (col) { glows.push({ x: p.x, y: F.height(p.x, p.z) + 1.6 * sc, z: p.z, r: 3 * sc, c: col, k: 0.35 }); flies.push({ x: p.x, y: F.height(p.x, p.z), z: p.z, r: 3, n: 8, hue: 1 }); }
-    break;
+  // landmark fungi
+  for (const [k, s0, o] of [['red', 26, -7], ['glow', 52, 8], ['violet', 70, 8], ['glow', 108, -8], ['red', 98, 9], ['violet', 144, 9], ['glow', 163, 8]]) {
+    const p = find(s0, o, 1.4, 8); if (!p) continue;
+    const sc = 0.9 + R() * 0.4; place('big-' + k, p.x, p.z, sc, { ry: R() * TAU });
+    area.circ(p.x, p.z, 0.6 * sc); ctx.take(p.x, p.z, 2); ao(p.x, p.z, 1.5);
+    if (k !== 'red') { glows.push({ x: p.x, y: F.height(p.x, p.z) + 2 * sc, z: p.z, r: 3 * sc, c: glowOf(k), k: 0.22 }); flies.push({ x: p.x, y: F.height(p.x, p.z), z: p.z, r: 3, n: 8, hue: 1 }); }
   }
+  // fairy ring
+  { const p = find(100, 7, 1.8, 14) || find(64, 7, 1.8, 14) || find(160, 7, 1.8, 14); if (p) { for (let i = 0; i < 10; i++) { const a = (i / 10) * TAU; shroom(i % 3 ? 'red' : 'amber', p.x + Math.cos(a) * 1.7, p.z + Math.sin(a) * 1.7, 0.7 + D() * 0.3); } place('carpet-w', p.x, p.z, 1.1); ctx.take(p.x, p.z, 2.4); flies.push({ x: p.x, y: F.height(p.x, p.z), z: p.z, r: 2.5, n: 12 }); } }
 
-  // fallen logs lying roughly along the trail
   let logs = 0;
-  for (let i = 0; i < 400 && logs < 14; i++) {
-    const s = 8 + R() * (trail.len - 20), sd = R() < 0.5 ? -1 : 1, p = trail.at(s + 0, sd * (6 + R() * 10)), sc = 0.8 + R() * 0.5;
-    const ry = Math.atan2(-p.dz, p.dx) + (R() - 0.5) * 1.2, ax = Math.cos(ry), az = -Math.sin(ry);
-    const pts = [-2.6, -1.3, 0, 1.3, 2.6].map((d) => [p.x + ax * d * sc, p.z + az * d * sc]);
+  for (let i = 0; i < 500 && logs < 16; i++) {
+    const p = trail.at(8 + R() * (trail.len - 20), (R() < 0.5 ? -1 : 1) * (6 + R() * 12)), sc = 0.9 + R() * 0.5;
+    const ry = Math.atan2(-p.dz, p.dx) + (R() - 0.5) * 1.4, ax = Math.cos(ry), az = -Math.sin(ry);
+    const pts = [-2.2, -1.1, 0, 1.1, 2.2].map((d) => [p.x + ax * d * sc, p.z + az * d * sc]);
     if (!pts.every(([x, z]) => okFloor(x, z, 0.8)) || Math.abs(F.height(...pts[0]) - F.height(...pts[4])) > 1.2) continue;
-    const inside = G.edgeDist(p.x, p.z) < 3;
-    if (has('log') && logs % 2) {
-      const K = kinds.log, k = K.r > 0 ? clamp((2.6 * sc) / K.r, 0.6, 1.8) : 1;
-      ctx.add('log', p.x, p.z, k, { r: ry, solid: inside ? clamp(K.r * k * 0.5, 0.5, 1.2) : 0 });
-    } else {
-      stampS(FT.log[logs % 2], p.x, p.z, sc, ry, 0.15);
-      if (inside) area.rect(p.x, p.z, 3 * sc, 0.55 * sc, ry);
-    }
-    for (const [x, z] of pts) ctx.take(x, z, 1.1);
+    if (has('log')) ctx.add('log', p.x, p.z, sc * 1.2, { r: ry }); else place('log', p.x, p.z, sc, { ry, sink: 0.12 });
+    if (G.edgeDist(p.x, p.z) < 3) area.rect(p.x, p.z, 2.3 * sc, 0.5 * sc, ry);
+    for (const [x, z] of pts) ctx.take(x, z, 1.0);
     logs++;
   }
   let stumps = 0;
-  for (let i = 0; i < 300 && stumps < 12; i++) {
-    const p = trail.at(6 + R() * (trail.len - 12), (R() < 0.5 ? -1 : 1) * (5 + R() * 9)), sc = 0.8 + R() * 0.5;
-    if (!okFloor(p.x, p.z, 1.2)) continue;
-    const solid = G.edgeDist(p.x, p.z) < 1 ? 0.75 * sc : 0;
-    if (has('stump') && stumps % 2) ctx.add('stump', p.x, p.z, fit('stump', 1.1 * sc, sc), { solid });
-    else { stampS(FT.stump, p.x, p.z, sc, R() * TAU, 0.1); if (solid) area.circ(p.x, p.z, solid); }
-    ctx.take(p.x, p.z, 1.5); stumps++;
+  for (let i = 0; i < 300 && stumps < 14; i++) {
+    const p = trail.at(6 + R() * (trail.len - 12), (R() < 0.5 ? -1 : 1) * (5 + R() * 10)), sc = 0.9 + R() * 0.6;
+    if (!okFloor(p.x, p.z, 1)) continue;
+    if (has('stump')) ctx.add('stump', p.x, p.z, sc * 1.15); else place('stump', p.x, p.z, sc, { ry: R() * TAU });
+    if (G.edgeDist(p.x, p.z) < 1) area.circ(p.x, p.z, 0.55 * sc);
+    ctx.take(p.x, p.z, 1.3); stumps++;
+  }
+  // tree ferns in the understory
+  for (let i = 0, n = 0; i < 600 && n < 26; i++) {
+    const p = trail.at(10 + R() * (trail.len - 25), (R() < 0.5 ? -1 : 1) * (8 + R() * 10)), sc = 0.8 + R() * 0.5;
+    if (!okFloor(p.x, p.z, 1.6) || vista(p.x, p.z, 0)) continue;
+    place('treefern', p.x, p.z, sc, { ry: R() * TAU });
+    if (G.edgeDist(p.x, p.z) < 1) area.circ(p.x, p.z, 0.3);
+    ctx.take(p.x, p.z, 1.8); n++;
   }
 
-  // mushrooms around trunks and along the way
-  const smallOk = (x, z, m = 0.6) => G.pathDist(x, z) > m && G.tallAt(x, z) < 0.02 && G.waterDist(x, z) > 0.5 && spotD(x, z) > 2.2 && Math.hypot(x - camp.x, z - camp.z) > 5.8 && Math.hypot(x - gate.x, z - gate.z) > 7;
-  const kindsM = ['red', 'amber', 'glow', 'violet', 'glow'];
+  const smallOk = (x, z, m = 0.6) => G.pathDist(x, z) > m && F.mask('path', x, z) < 0.1 && G.tallAt(x, z) < 0.02 && G.waterDist(x, z) > 0.5 && spotD(x, z) > 2.2 && dist(x, z, camp) > 6.5 && dist(x, z, seat) > 6;
+  const fungi = (x, z) => { const v = patchy(x, z, 0.05), deep = light.enc(x, z) > 0.6; return deep && v > 0.52 ? (v > 0.6 ? 'violet' : 'glow') : D() < 0.5 ? 'red' : 'amber'; };
   for (const g of giants) for (let i = 0; i < 3; i++) {
-    const a = D() * TAU, d = g.r + 1.6 + D() * 1.5, x = g.x + Math.cos(a) * d, z = g.z + Math.sin(a) * d;
-    if (smallOk(x, z, 1)) shroom(kindsM[(D() * 5) | 0], x, z, 0.9 + D() * 0.6);
+    const a = D() * TAU, d = g.r * 1.8 + 0.8 + D() * 1.5, x = g.x + Math.cos(a) * d, z = g.z + Math.sin(a) * d;
+    if (smallOk(x, z, 1)) { if (i === 2) place('mound', x, z, 0.8 + D() * 0.6, { n: groundN(x, z) }); else shroom(fungi(x, z), x, z, 0.9 + D() * 0.7); }
   }
-  for (let i = 0, n = 0; i < 600 && n < 60 * Q; i++) {
-    const p = trail.at(D() * trail.len, (D() < 0.5 ? -1 : 1) * (3 + D() * 8));
-    if (!smallOk(p.x, p.z, 0.8) || !ctx.free(p.x, p.z, 0.4)) continue;
-    if (has('mushroom') && n % 2) ctx.add('mushroom', p.x, p.z, fit('mushroom', 0.6, 1) * (0.8 + D() * 0.5), { space: 0.5 });
-    else { shroom(kindsM[(D() * 5) | 0], p.x, p.z, 0.8 + D() * 0.6); ctx.take(p.x, p.z, 0.5); }
-    n++;
+  for (let i = 0, n = 0; i < 800 && n < 55 * QD; i++) {
+    const p = trail.at(8 + D() * (trail.len - 14), (D() < 0.5 ? -1 : 1) * (3.2 + D() * 9));
+    if (!smallOk(p.x, p.z, 1) || !ctx.free(p.x, p.z, 0.5)) continue;
+    shroom(fungi(p.x, p.z), p.x, p.z, 0.8 + D() * 0.7); ctx.take(p.x, p.z, 0.6); n++;
   }
 
-  // flowers in the sun pools
-  for (const p of pools) for (let i = 0; i < 6; i++) {
-    const a = D() * TAU, d = D() * p.r * 1.1, x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d;
-    if (smallOk(x, z, 0.5) && ctx.free(x, z, 0.3)) ctx.add('flowers', x, z, 0.9 + D() * 0.4, { tint: [0, 1, 3, 4, 6][(Math.abs(Math.round(p.x)) + (i % 2)) % 5] });
+  // flowers gather in the sun pools
+  for (const p of pools) for (let i = 0; i < 7; i++) {
+    const a = D() * TAU, d = D() * p.r * 1.3, x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d;
+    if (!smallOk(x, z, 0.6) || !ctx.free(x, z, 0.4)) continue;
+    if (i % 3 === 0) place(pick(['bells-b', 'bells-w', 'bells-p']), x, z, 1 + D() * 0.4);
+    else if (i % 3 === 1) place(D() < 0.5 ? 'carpet-w' : 'carpet-y', x, z, 1 + D() * 0.4, { n: groundN(x, z, 1), sink: 0 });
+    else ctx.add('flowers', x, z, 0.9 + D() * 0.4, { tint: [0, 1, 3, 4, 6][(Math.abs(Math.round(p.x)) + (i % 2)) % 5] });
+    ctx.take(x, z, 0.5);
   }
 
-  // undergrowth
-  const near = (n, o0, o1, fn) => { for (let i = 0; i < Math.round(n * Q); i++) { const p = trail.at(D() * trail.len, (D() < 0.5 ? -1 : 1) * lerp(o0, o1, D())); fn(p.x, p.z); } };
-  near(900, 3, 16, (x, z) => {
-    if (!smallOk(x, z, 1.0) || !ctx.free(x, z, 0.5) || patchy(x, z, 0.12) < 0.4) return;
-    const r = D();
-    if (r < 0.62) ctx.add('fern', x, z, 0.9 + D() * 0.9, { space: 0.6 });
-    else if (r < 0.85) { chunks.get(x, z).F.stamp(FT.broad[(D() * 2) | 0], x, F.height(x, z) - 0.05, z, D() * TAU, 0.8 + D() * 0.7); ctx.take(x, z, 0.7); }
-    else if (r < 0.93 && G.pathDist(x, z) > 3) ctx.add('rock', x, z, 0.5 + D() * 0.7, { space: 0.7 });
-    else ctx.add('flowers', x, z, 0.8 + D() * 0.4, { tint: D() < 0.5 ? 3 : 0, space: 0.5 });
+  const along = (n, o0, o1, fn) => { for (let i = 0; i < Math.round(n * QD); i++) { const p = trail.at(D() * trail.len, (D() < 0.5 ? -1 : 1) * lerp(o0, o1, D())); fn(p.x, p.z); } };
+  along(1400, 3, 16, (x, z) => {
+    if (!smallOk(x, z, 1.0) || !ctx.free(x, z, 0.5)) return;
+    const v = patchy(x, z, 0.12), r = D(), pd = G.pathDist(x, z);
+    if (v < 0.42) { if (r < 0.2) { place('carpet', x, z, 1 + D() * 0.5, { n: groundN(x, z, 1), sink: 0 }); ctx.take(x, z, 0.8); } return; }
+    if (r < 0.5) ctx.add('fern', x, z, 0.9 + D() * 0.9, { space: 0.6 });
+    else if (r < 0.72) { place(D() < 0.5 ? 'broad0' : 'broad1', x, z, (pd < 3 ? 0.7 : 0.9) + D() * 0.6); ctx.take(x, z, 0.8); }
+    else if (r < 0.8) { place(light.enc(x, z) > 0.8 && v > 0.6 ? 'bells-g' : pick(['bells-b', 'bells-w', 'bells-p']), x, z, 0.9 + D() * 0.5); ctx.take(x, z, 0.6); }
+    else if (r < 0.9 && pd > 3) { if (has('pebbles') && r < 0.86) ctx.add('pebbles', x, z, 1 + D(), { space: 0.8 }); else ctx.add('rock', x, z, 0.5 + D() * 0.7, { space: 0.7 }); }
+    else { place('mound', x, z, 0.6 + D() * 0.6, { n: groundN(x, z) }); ctx.take(x, z, 0.9); }
   });
   // a wall of bushes and fern beds closing the edges
-  for (let i = 0; i < 5000 * clamp(Q, 0.6, 1.2); i++) {
-    const x = -70 + D() * 140, z = -168 + D() * 120, e = G.edgeDist(x, z);
-    if (e < -1.5 || e > 22 || !ctx.owns(x, z) || !smallOk(x, z, 2) || F.mask('rock', x, z) > 0.3 || vista(x, z, -3)) continue;
-    const r = D();
-    if (r < 0.4 && e > 0 && ctx.free(x, z, 1.3)) ctx.add(F.mask('autumn', x, z) > 0.5 ? 'autumnbush' : 'bush', x, z, 1.1 + D() * 1.1, { space: 1.3 });
-    else if (r < 0.47 && e > 2 && ctx.free(x, z, 2.5)) ctx.add('boulder', x, z, 0.6 + D() * 0.7, { space: 2.2 });
-    else if (ctx.free(x, z, 1.4) && patchy(x, z) > 0.38) { chunks.get(x, z).F.stamp(FT.bed[i & 1], x, F.height(x, z), z, D() * TAU, 1 + D() * 0.7); ctx.take(x, z, 1.4); }
+  for (let i = 0; i < 6000 * QD; i++) {
+    const x = -72 + D() * 144, z = -168 + D() * 122, e = G.edgeDist(x, z);
+    if (e < -1.5 || e > 24 || !ctx.owns(x, z) || !smallOk(x, z, 2) || F.mask('rock', x, z) > 0.3) continue;
+    const r = D(), open = vista(x, z, -2);
+    if (!open && r < 0.35 && e > 0 && ctx.free(x, z, 1.3)) ctx.add(F.mask('autumn', x, z) > 0.5 ? 'autumnbush' : 'bush', x, z, 1.1 + D() * 1.2, { space: 1.3 });
+    else if (!open && r < 0.41 && e > 2 && ctx.free(x, z, 2.5)) ctx.add('boulder', x, z, 0.6 + D() * 0.8, { space: 2.2 });
+    else if (ctx.free(x, z, 1.5) && patchy(x, z) > 0.36) { place(i & 1 ? 'bed0' : 'bed1', x, z, 1 + D() * 0.7, { n: groundN(x, z, 0.8), sink: 0 }); ctx.take(x, z, 1.5); }
   }
   // waterside
-  for (const [cx, cz, rx, rz] of [pond, G.LAKES.find((l) => Math.hypot(l[0] - fall.x, l[1] - fall.z) < 14) || pond]) {
-    for (let i = 0; i < 70; i++) {
-      const a = D() * TAU, k = 0.5 + D() * 0.9, x = cx + Math.cos(a) * rx * k, z = cz + Math.sin(a) * rz * k, w = G.waterDist(x, z);
+  for (const [cx, cz, rx, rz] of [pondL, fallL]) {
+    for (let i = 0; i < 90; i++) {
+      const a = D() * TAU, k = 0.4 + D(), x = cx + Math.cos(a) * rx * k, z = cz + Math.sin(a) * rz * k, w = G.waterDist(x, z);
       if (w > -0.8 && w < 1.2 && ctx.free(x, z, 0.6)) ctx.add(D() < 0.7 ? 'reeds' : 'rock', x, z, 0.7 + D() * 0.6, { space: 0.6 });
-      else if (w < -1.5 && w > -4 && D() < 0.5) ctx.add('lily', x, z, 0.9 + D() * 0.6, { y: G.WATER_Y });
+      else if (w < -1.5 && w > -4.5 && D() < 0.6) ctx.add('lily', x, z, 0.9 + D() * 0.7, { y: G.WATER_Y });
+      else if (w > 1.2 && w < 3 && D() < 0.3 && ctx.free(x, z, 0.6)) { shroom('glow', x, z, 1 + D() * 0.5); ctx.take(x, z, 0.6); }
     }
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * TAU + D(), x = cx + Math.cos(a) * (rx + 5), z = cz + Math.sin(a) * (rz + 5);
-      if (G.edgeDist(x, z) > 2 && ctx.free(x, z, 3) && !vista(x, z) && F.mask('rock', x, z) < 0.3 && G.waterDist(x, z) > 2) ctx.add('willow', x, z, fit('willow', 11, 1.3), { space: 3 });
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * TAU + D(), x = cx + Math.cos(a) * (rx + 5), z = cz + Math.sin(a) * (rz + 5);
+      if (G.edgeDist(x, z) > 2 && ctx.free(x, z, 3) && !vista(x, z, 1) && F.mask('rock', x, z) < 0.3 && G.waterDist(x, z) > 2) ctx.add('willow', x, z, 1.2 + D() * 0.3, { space: 3 });
     }
   }
-  // boulders framing the falls
   for (let i = 0; i < 16; i++) {
     const sd = i % 2 ? 1 : -1, c = sd * (fall.width * 0.8 + 2 + D() * 10), a = 1 + D() * 6, x = fall.x + fall.dx * a - fall.dz * c, z = fall.z + fall.dz * a + fall.dx * c;
     ctx.add('boulder', x, z, 1 + D() * 1.2, { y: Math.min(F.height(x, z), 1.5) - 0.4 });
   }
+  // moss hanging over the falls' shoulders
+  for (let i = 0; i < 10; i++) {
+    const c = (i % 2 ? 1 : -1) * (fall.width * 0.9 + 1 + D() * 8), x = fall.x - fall.dx * 1 - fall.dz * c, z = fall.z - fall.dz * 1 + fall.dx * c;
+    hang(chunks.get(x, z).L, D, V(x + fall.dx * 2.2, F.height(x - fall.dx * 2, z - fall.dz * 2), z + fall.dz * 2.2), 2.5, 3 + D() * 3, 'vine');
+  }
+  if (F.uniforms?.uFieldA) F.uniforms.uFieldA.value.needsUpdate = true;
 
   // ---------- life ----------
-  for (let s = 14; s < trail.len - 12; s += 11) { const p = trail.at(s, (D() < 0.5 ? -1 : 1) * (4 + D() * 6)); flies.push({ x: p.x, y: F.height(p.x, p.z), z: p.z, r: 4, n: 9 }); }
-  flies.push({ x: pond[0], y: G.WATER_Y, z: pond[1], r: 8, n: 30 }, { x: camp.x, y: F.height(camp.x, camp.z), z: camp.z, r: 6, n: 10 });
+  for (let s = 14; s < trail.len - 12; s += 10) { const p = trail.at(s, (D() < 0.5 ? -1 : 1) * (4 + D() * 6)); flies.push({ x: p.x, y: F.height(p.x, p.z), z: p.z, r: 4, n: 9 }); }
+  flies.push({ x: pond.x, y: G.WATER_Y, z: pond.z, r: 8, n: 34 }, { x: camp.x, y: F.height(camp.x, camp.z), z: camp.z, r: 6, n: 10 });
 
   // ---------- assemble ----------
-  const cull = finishChunks(chunks, M, root), cullW = works.finish();
-  const fx = makeFx({ F, mapU: light.uniforms, pools, glows, flies, fires });
+  I.finish();
+  const cull = chunks.finish(M, root), cullW = works.finish();
+  const fx = makeFx({ F, U2: M.U2, pools, glows, flies, fires, smoke, dappled });
   const roof = new THREE.Mesh(fx.roofG, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
   roof.castShadow = true; roof.customDepthMaterial = M.shade; roof.material.shadowSide = THREE.DoubleSide; roof.frustumCulled = false; roof.matrixAutoUpdate = false; roof.userData.noReflect = true; roof.name = 'forest-shade';
   root.add(works.root, fx.object, roof);
-  if (smoke.length) { const sm = makeSmoke(smoke, 7); sm.userData.noReflect = true; root.add(sm); }
-  root.userData.forest = { arches, giants: giants.length, camp, pools };
-  cull(new THREE.Vector3(0, 3, -100));
-  ctx.part({
-    object: root,
-    update(dt, t, cam) {
-      if (!cam) return;
-      const p = cam.position, d = Math.hypot(p.x, p.z + 105);
-      root.visible = d < 420;
-      if (!root.visible) return;
-      cull(p); cullW(p);
-      fx.update(p, 1 - smooth(110, 140, d));
-      roof.visible = d < 200;
-    },
-  });
+  root.userData.forest = { arches, giants: giants.length, camp, pools, elder: big, look };
+  const update = (dt, t, cam) => {
+    if (!cam) return;
+    const p = cam.position, d = Math.hypot(p.x, p.z + 105);
+    root.visible = d < 420;
+    if (!root.visible) return;
+    M.uCam.value.copy(p);
+    cull(p); cullW(p); I.update(cam);
+    fx.update(1 - smooth(110, 140, d));
+    roof.visible = d < 200;
+  };
+  cull(V(0, 3, -100));
+  ctx.part({ object: root, update });
 }
