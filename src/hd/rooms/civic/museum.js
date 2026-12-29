@@ -354,10 +354,9 @@ function layout() {
     [0xff7040, 0x50a8ff, 0x70e070, 0xffd040].forEach((c, i) => { K.push(-0.66 + i * 0.44, 0, (i % 2) * 0.2 - 0.1); stand(K, 0.15, 0.12 + (i % 2) * 0.1); gem(K, 0, 0.12 + (i % 2) * 0.1, 0, 0.1, 0.3, c, 0, 0, 1.3); K.pop(); });
   }, -PI / 2 + 0.5);
 
-  // benches and plants
+  // plants in the front corners; the way past the benches to the side cases stays open
   for (const s of [-1, 1]) {
     planter(K, s * 8.3, 5.2, 1.1, MARBLE, 0); B.circ(s * 8.3, 5.2, 0.5);
-    planter(K, s * 2.4, 5.45, 0.8, MARBLE, [0xffa040, 0xfff0d8]); B.circ(s * 2.4, 5.45, 0.35);
   }
   // gallery benches
   for (const s of [-1, 1]) {

@@ -1,4 +1,5 @@
 import { G } from './state.js';
+import { CAVES } from './map.js';
 
 // A* over an Area, used for the objective arrow and for automated playtests.
 const cache = new WeakMap();
@@ -16,25 +17,48 @@ function gridFor(area) {
   const [x0, z0, x1, z1, s] = bounds(area);
   const W = Math.ceil((x1 - x0) / s), H = Math.ceil((z1 - z0) / s), N = W * H, ok = new Uint8Array(N);
   // ok: 1 = open, 2 = open with room to spare
-  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
-    const x = x0 + (i + 0.5) * s, z = z0 + (j + 0.5) * s;
-    if (area.inside(x, z) && !area.blocked(x, z, RADIUS)) ok[j * W + i] = area.blocked(x, z, RADIUS + 0.5) ? 1 : 2;
+  // skip whole blocks that lie far outside the walkable ground
+  const B = area.farOutside ? 6 : Math.max(W, H);
+  for (let bj = 0; bj < H; bj += B) for (let bi = 0; bi < W; bi += B) {
+    if (area.farOutside?.(x0 + (bi + B / 2) * s, z0 + (bj + B / 2) * s, B * s * 0.75)) continue;
+    for (let j = bj; j < Math.min(H, bj + B); j++) for (let i = bi; i < Math.min(W, bi + B); i++) {
+      if (area.inside(x0 + (i + 0.5) * s, z0 + (j + 0.5) * s)) ok[j * W + i] = 2;
+    }
   }
+  // On the coarse grid a thin fence or post can slip between cell centres, so steps near any
+  // collider or border are also tested halfway.
+  const watch = s >= 0.75 ? new Uint8Array(N) : null;
+  for (const o of area.cols) {
+    const e = (o.r || Math.hypot(o.hw, o.hd)) + RADIUS + (watch ? s : 0);
+    const i0 = Math.max(0, Math.floor((o.x - e - x0) / s)), i1 = Math.min(W - 1, Math.floor((o.x + e - x0) / s));
+    const j0 = Math.max(0, Math.floor((o.z - e - z0) / s)), j1 = Math.min(H - 1, Math.floor((o.z + e - z0) / s));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const c = j * W + i; if (!ok[c]) continue;
+      if (watch) watch[c] = 1;
+      if (area.hitTest(o, x0 + (i + 0.5) * s, z0 + (j + 0.5) * s, RADIUS)) ok[c] = 0;
+    }
+  }
+  // cells beside an obstacle or an edge cost more, which keeps paths off corners
+  for (let j = 1; j < H - 1; j++) for (let i = 1, c = j * W + 1; i < W - 1; i++, c++) if (ok[c] && (!ok[c - 1] || !ok[c + 1] || !ok[c - W] || !ok[c + W] || !ok[c - W - 1] || !ok[c - W + 1] || !ok[c + W - 1] || !ok[c + W + 1])) ok[c] = 1;
+  if (watch) for (let c = 0; c < N; c++) if (ok[c] === 1) watch[c] = 1;
+  g = { x0, z0, s, W, H, ok, watch, cols: area.cols.length, cost: new Float32Array(N), from: new Int32Array(N), seen: new Uint32Array(N), done: new Uint32Array(N), edge: watch && new Int8Array(N * 4), gen: 0 };
   // drop isolated pockets so a path target never snaps to one
   const reg = new Int32Array(N), sizes = [0], q = new Int32Array(N);
   for (let c0 = 0; c0 < N; c0++) {
     if (!ok[c0] || reg[c0]) continue;
     const id = sizes.length; let n = 0, top = 0; reg[c0] = id; q[top++] = c0;
-    const visit = (e) => { if (ok[e] && !reg[e]) { reg[e] = id; q[top++] = e; } };
     while (top) {
-      const c = q[--top], x = c % W; n++;
-      if (x > 0) visit(c - 1); if (x < W - 1) visit(c + 1); if (c >= W) visit(c - W); if (c < N - W) visit(c + W);
+      const c = q[--top]; n++;
+      for (let k = 0; k < 8; k++) {
+        if (k & 2) continue;
+        const e = c + DX[k] + DZ[k] * W;
+        if (e >= 0 && e < N && ok[e] && !reg[e] && open(area, g, c, k)) { reg[e] = id; q[top++] = e; }
+      }
     }
     sizes.push(n);
   }
-  const big = Math.max(...sizes);
+  let big = 0; for (const n of sizes) if (n > big) big = n;
   for (let c = 0; c < N; c++) if (ok[c] && sizes[reg[c]] < big * 0.2) ok[c] = 0;
-  g = { x0, z0, s, W, H, ok, cols: area.cols.length, cost: new Float32Array(N), from: new Int32Array(N), seen: new Uint32Array(N), done: new Uint32Array(N), edge: new Int8Array(N * 4), gen: 0 };
   cache.set(area, g); return g;
 }
 
@@ -42,17 +66,16 @@ const DX = [1, 0, 1, -1, -1, 0, -1, 1], DZ = [0, 1, 1, 1, 0, -1, -1, -1];
 
 /** Whether a walker can cross between two neighbouring open cells. */
 function open(area, g, c, k) {
-  const { W, H, ok, s, x0, z0, edge } = g, x = c % W, z = (c / W) | 0, u = x + DX[k], v = z + DZ[k];
+  const { W, H, ok, s, x0, z0, edge, watch } = g, x = c % W, z = (c / W) | 0, u = x + DX[k], v = z + DZ[k];
   if (u < 0 || v < 0 || u >= W || v >= H) return false;
   const n = v * W + u;
   if (!ok[n]) return false;
-  if (DX[k] && DZ[k] && (!ok[z * W + u] || !ok[v * W + x])) return false;
-  if (s < 0.75) return true;
+  if (k & 2 && (!ok[z * W + u] || !ok[v * W + x])) return false;
+  if (!watch || !(watch[c] | watch[n])) return true;
   const key = k < 4 ? c * 4 + k : n * 4 + k - 4;
   if (!edge[key]) {
-    // thin fences can slip between cell centres
     const mx = x0 + (x + 0.5 + DX[k] / 2) * s, mz = z0 + (z + 0.5 + DZ[k] / 2) * s;
-    edge[key] = area.blocked(mx, mz, RADIUS * 0.9) ? 2 : 1;
+    edge[key] = area.blocked(mx, mz, RADIUS * 0.9) || ((ok[c] === 1 || ok[n] === 1) && !area.inside(mx, mz)) ? 2 : 1;
   }
   return edge[key] === 1;
 }
@@ -120,14 +143,21 @@ function bystanders(area, g, a, b) {
 
 export function findPath(area, a, b) {
   const g = gridFor(area);
+  // Mt. Moon splits the overworld; the way across starts at the cave mouth on this side
+  if (area.id === 'world' && (a.x > 183) !== (b.x > 183)) b = CAVES[a.x > 183 ? 'east' : 'west'].door;
   const S = snap(g, a), E = snap(g, b);
   if (S < 0 || E < 0 || S === E) return [];
   if (!search(area, g, S, E, bystanders(area, g, a, b))) return [];
   const out = [];
   for (let c = E; c !== S && c >= 0; c = g.from[c]) out.push(pointOf(g, c));
   out.reverse();
-  // keep the spacing callers expect from the coarser grid this replaced
-  return out.filter((_, i) => i % 2 === 0 || i === out.length - 1);
+  // Keep the spacing callers expect from the coarser grid this replaced, plus every corner
+  // so that walkers do not cut across them.
+  return out.filter((p, i) => {
+    if (i % 2 === 0 || i === out.length - 1) return true;
+    const u = out[i - 1], v = out[i + 1];
+    return Math.abs(p.x - u.x - (v.x - p.x)) > 1e-6 || Math.abs(p.z - u.z - (v.z - p.z)) > 1e-6;
+  });
 }
 
 /** Nearest point on the main walkable network, or null. */
@@ -143,27 +173,42 @@ export function nearestOpen(area, x, z) {
 export function guardArea(area) {
   const move = area.move.bind(area);
   const stuck = (p, r) => !area.inside(p.x, p.z) || area.blocked(p.x, p.z, r * 0.75);
-  const sealed = (p) => {
-    const g = gridFor(area), [i, j] = cellOf(g, p), n = Math.ceil(1.5 / g.s);
-    for (let v = Math.max(0, j - n); v <= Math.min(g.H - 1, j + n); v++) for (let u = Math.max(0, i - n); u <= Math.min(g.W - 1, i + n); u++) if (g.ok[v * g.W + u]) return false;
+  // True when walking from p cannot reach the main network. Nooks that the grid is too coarse
+  // for are explored at a finer step before giving up on them.
+  const sealed = (p, r) => {
+    const g = gridFor(area), on = (x, z) => { const [i, j] = cellOf(g, { x, z }); return g.ok[j * g.W + i] > 0; };
+    if (on(p.x, p.z)) return false;
+    const st = Math.min(0.25, g.s), seen = new Set([0]), q = [0, 0];
+    for (let h = 0; h < q.length; h += 2) {
+      if (seen.size > 6000) return false;
+      for (let k = 0; k < 8; k++) {
+        const i = q[h] + DX[k], j = q[h + 1] + DZ[k], key = i * 4096 + j;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const x = p.x + i * st, z = p.z + j * st;
+        if (!area.inside(x, z) || area.blocked(x, z, r * 0.9)) continue;
+        if (on(x, z)) return false;
+        q.push(i, j);
+      }
+    }
     return true;
   };
   const rescue = (p, r) => {
     const q = nearestOpen(area, p.x, p.z) || area.spawn || area.ends?.west.spawn;
     if (q && area.inside(q.x, q.z) && !area.blocked(q.x, q.z, r)) { p.x = q.x; p.z = q.z; }
   };
-  const last = new WeakMap();
+  let lx = NaN, lz = NaN;
   area.move = (p, dx, dz, r) => {
     if (p !== G.player) return move(p, dx, dz, r);
-    const seen = last.get(p);
     // only judge positions that did not come from walking
-    if (!seen || seen.x !== p.x || seen.z !== p.z) {
-      if (stuck(p, r)) { const q = area.resolve({ x: p.x, z: p.z }, r); if (!stuck(q, r) && !sealed(q)) { p.x = q.x; p.z = q.z; } else rescue(p, r); }
-      else if (sealed(p)) rescue(p, r);
+    if (p.x !== lx || p.z !== lz) {
+      if (stuck(p, r)) { const q = area.resolve({ x: p.x, z: p.z }, r); if (!stuck(q, r) && !sealed(q, r)) { p.x = q.x; p.z = q.z; } else rescue(p, r); }
+      else if (sealed(p, r)) rescue(p, r);
     }
     move(p, dx, dz, r);
-    if (stuck(p, r)) rescue(p, r);
-    if (seen) { seen.x = p.x; seen.z = p.z; } else last.set(p, { x: p.x, z: p.z });
+    // wedged deep inside geometry that walking cannot push out of
+    if (area.blocked(p.x, p.z, r * 0.25)) rescue(p, r);
+    lx = p.x; lz = p.z;
   };
   return area;
 }

@@ -4,8 +4,7 @@
 // Small differences at runtime are patched locally; a wholly stale bake is ignored.
 import fs from 'node:fs';
 import zlib from 'node:zlib';
-import { createRequire } from 'node:module';
-import { createServer } from 'vite';
+import { runPage } from './env-browser.mjs';
 import { makeField } from '../../src/hd/field.js';
 import * as G from '../../src/hd/world/geo.js';
 import { deriveGround } from '../../src/hd/terrain/ground.js';
@@ -16,25 +15,8 @@ import { deriveMassif, massifKey } from '../../src/hd/terrain/massif.js';
 import { deriveCliff, CLIFF_N } from '../../src/hd/terrain/massif-tex.js';
 import { MOON_MASSIF } from '../../src/hd/world/env/moon.js';
 
-async function capture() {
-  const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT || 'playwright-core');
-  const server = await createServer({ root: process.cwd(), base: './', logLevel: 'error', server: { host: '127.0.0.1', port: 5199, hmr: false }, optimizeDeps: { entries: ['tools/bake/env-capture.js'] } });
-  await server.listen();
-  const exe = process.env.CHROME || ['/usr/local/bin/google-chrome', '/usr/bin/google-chrome', '/usr/bin/chromium'].find((p) => fs.existsSync(p));
-  const browser = await chromium.launch({ executablePath: exe, args: ['--use-angle=gl', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'] });
-  try {
-    const page = await browser.newPage();
-    page.on('pageerror', (e) => console.error(e));
-    await page.goto(server.resolvedUrls.local[0] + 'tools/bake/env.html?q=high');
-    await page.waitForFunction(() => window.captured || window.failed, null, { timeout: 180000 });
-    const failed = await page.evaluate(() => window.failed);
-    if (failed) throw new Error(failed);
-    const raw = Buffer.from(await page.evaluate(() => window.captured), 'base64');
-    return raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length);
-  } finally { await browser.close(); await server.close(); }
-}
-
-const buf = await capture();
+const raw = Buffer.from(await runPage('env-capture'), 'base64');
+const buf = raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length);
 const nx = G.BOUNDS.w + 1, n = nx * (G.BOUNDS.d + 1), H = new Float32Array(buf, 0, n);
 const part = (i) => new Uint8Array(buf, n * 4 * (i + 1), n * 4);
 const F = makeField({ ...G.BOUNDS, step: 1, waterY: G.WATER_Y, data: { H, A: part(0), B: part(1), C: part(2) } });

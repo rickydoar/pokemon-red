@@ -34,10 +34,15 @@ function adapt(src, items) {
       .replace('#include <batching_pars_vertex>', '')
       .replace('#include <common>', '#include <common>\n' + PARS)
       .replace(/void main\(\)\s*\{/, 'void main(){ natLoad();')
+      .replace('#include <batching_vertex>', 'mat4 batchingMatrix = instanceMatrix;')
+      .replace('#include <color_vertex>', '#include <color_vertex>\n#ifdef USE_COLOR\nvColor.rgb *= instanceColor;\n#endif')
       .replace('{ vec4 hw = vec4(transformed,1.);', '{ vec4 hw = instanceMatrix*vec4(transformed,1.);');
   };
   return m;
 }
+
+let plain;
+const plainDepth = () => (plain ||= Object.assign(new THREE.MeshDepthMaterial(), { customProgramCacheKey: () => 'natplaind' }));
 
 /** Static per-item data in culler order. */
 export function itemTexture(D, stride, n) {
@@ -100,7 +105,8 @@ export function createMulti(root, items) {
         Object.assign(m, { isBatchedMesh: true, _matricesTexture: items.value, _indirectTexture: ids, _colorsTexture: null, _multiDrawStarts: new Int32Array(b.max), _multiDrawCounts: new Int32Array(b.max), _multiDrawCount: 0, _multiDrawBytesPerElement: 4 });
         m.name = 'nature-' + b.name; m.frustumCulled = false; m.matrixAutoUpdate = false; m.visible = false;
         m.castShadow = !!b.cast; m.receiveShadow = true;
-        if (b.cast && b.depth) m.customDepthMaterial = adapt(b.depth, items);
+        if (b.cast) m.customDepthMaterial = adapt(b.depth || plainDepth(), items);
+        m.raycast = () => {};
         if (!b.reflect) m.userData.noReflect = true;
         b.mesh = m; b.ids = ids.image.data; b.sig = 0; b.prev = -1; b.geos = null;
         root.add(m); meshes.push(b);

@@ -37,6 +37,12 @@ export function buildOverworld() {
   sliceF = SL.getSliceField(outer);
   area.ground = groundY;
   area.inside = (x, z) => (z > 60 && Math.abs(x) < 100 ? SL.walkable(x, z) : WG.walkable(x, z));
+  // lets navigation skip empty blocks; decks that reach past the edge are always sampled
+  area.farOutside = (x, z, m) => {
+    if (x > 240 - m && x < 345 + m && z < -160 + m && z > -246 - m) return false;
+    if (z > 60 - m && Math.abs(x) < 100 + m && (SL.edgeDist(x, z) < m + 2 || SL.onDock(x, z, m + 2) || SL.onBridge(x, z, m + 2))) return false;
+    return WG.edgeDist(x, z) > m + 2;
+  };
   area.light = createSky(area.scene, { far: 140 });
   buildSlice(area, { legacy: outer, buildings: BUILDINGS.filter((b) => SL.inSlice(b.x, b.z)) });
   buildWorld(area);
