@@ -108,17 +108,16 @@ export function createRoom(A, o) {
       R.flat(key, ART.roundRug(cols), x, 0.027, z, r * 2, r * 2, { round: true, px: 448 });
     },
     /** Separately animated piece built around its own pivot. */
-    mover(x, y, z, build, fn, opt = {}) {
+    mover(x, y, z, build, fn) {
       const k = new Kit(seed + anims.length + 20); build(k);
-      const m = new THREE.Mesh(k.geometry(), opt.mat || mat); m.castShadow = opt.cast ?? false; m.receiveShadow = true;
-      const piv = new THREE.Group(); piv.matrixAutoUpdate = true;
+      const m = new THREE.Mesh(k.geometry(), mat); m.castShadow = false; m.receiveShadow = true;
+      const piv = new THREE.Group();
       K.M.decompose(piv.position, piv.quaternion, piv.scale);
       piv.add(m); m.position.set(x, y, z); group.add(piv);
       if (fn) anims.push((dt, t) => fn(m, t, dt));
-      m.userData.home = m.position.clone();
       return m;
     },
-    /** Declare a window before shell(). x is along the wall; y is the sill height. */
+    /** Declare a window before shell(). x is along the wall; y is the sill height. aim: [x, z] where its sunlight lands. */
     win(side, x, y, w, h, opt = {}) {
       const ry = side === 'b' ? 0 : side === 'l' ? HP : -HP;
       const ox = side === 'b' ? 0 : side === 'l' ? -hw : hw, oz = side === 'b' ? -hd : 0;
@@ -133,16 +132,16 @@ export function createRoom(A, o) {
     const D = U2.uBeamDir.value;
     const lit = [...wins].sort((a, b) => (b.beam > 0) - (a.beam > 0)).slice(0, MAX_WIN);
     lit.forEach((w, i) => {
-      const D = (w.dir = w.aim ? new THREE.Vector3(w.x - w.aim[0], w.y, w.z - w.aim[1]).normalize() : U2.uBeamDir.value.clone());
+      const d = (w.dir = w.aim ? new THREE.Vector3(w.x - w.aim[0], w.y, w.z - w.aim[1]).normalize() : D.clone());
       U2.uWinA.value[i].set(w.x, w.y, w.z, w.hw);
       U2.uWinB.value[i].set(w.tx, w.tz, w.hh, w.round ? -1 : w.arch);
       U2.uWinC.value[i].set(w.panes[0], w.panes[1], w.beam, w.dapple ?? 0.25);
-      U2.uWinD.value[i].set(D.x, D.y, D.z, w.spill ?? (w.beam || 0.5));
+      U2.uWinD.value[i].set(d.x, d.y, d.z, w.spill ?? (w.beam || 0.5));
       if (!w.beam) return;
       const n = Math.round(w.w * w.h * 8 * QUALITY.k);
       for (let j = 0; j < n; j++) {
-        const u = (K.R() - 0.5) * w.w * 0.9, v = (K.R() - 0.5) * w.h * 0.9, t = (0.4 + K.R() * 0.8 * ((w.y + v) / D.y));
-        const p = [w.x + w.tx * u - D.x * t, w.y + v - D.y * t, w.z + w.tz * u - D.z * t];
+        const u = (K.R() - 0.5) * w.w * 0.9, v = (K.R() - 0.5) * w.h * 0.9, t = (0.4 + K.R() * 0.8 * ((w.y + v) / d.y));
+        const p = [w.x + w.tx * u - d.x * t, w.y + v - d.y * t, w.z + w.tz * u - d.z * t];
         if (p[1] > 0.4) sprites.add(0, p, 0xffe0a0, 0.016 + K.R() * 0.022, { k: 2.4 });
       }
     });
@@ -157,7 +156,7 @@ export function createRoom(A, o) {
 
     const mk = (kit, m, cast = true) => { if (!kit.n) return; const me = new THREE.Mesh(kit.geometry(), m); me.castShadow = cast; me.receiveShadow = true; me.matrixAutoUpdate = false; group.add(me); return me; };
     mk(K, mat); mk(S, mat, false); // walls never shadow the window beams mk(C, surfaceMat(U2, { cloth: true }), false);
-    mk(O, townMat(), o.outCast ?? false);
+    mk(O, townMat(), false);
     if (T.n) mk(T, artMat(U2, atlas.texture()), false);
     const gm = mk(G, glassMat(U2), false); if (gm) gm.renderOrder = 4;
     mk(V, viewMat(U2, panorama(o.view), { sea: o.view === 'sea', gain: o.viewGain }), false);
@@ -176,23 +175,20 @@ export const GROUND = -0.6;
 function shell(R, s) {
   const { S: K, O, hw, hd, H } = R, th = 0.4, beam = s.beam ?? s.trim;
   // floor
-  if (s.tiles) { K.mat(s.floor, 'stone', F.tile); K.face([[-hw, 0, hd], [hw, 0, hd], [hw, 0, -hd], [-hw, 0, -hd]], [0, 1, 0]); }
-  else {
-    K.mat(mul(s.floor, 0.45), 'wood'); K.face([[-hw, -0.02, hd], [hw, -0.02, hd], [hw, -0.02, -hd], [-hw, -0.02, -hd]], [0, 1, 0]);
-    const pw = (s.plank ?? 0.36) * (QUALITY.low ? 1.5 : 1), alongZ = s.alongZ;
-    const span = alongZ ? hw : hd, len = alongZ ? hd : hw, n = Math.round((span * 2) / pw), w = (span * 2) / n;
-    K.push(0, 0, 0, alongZ ? HP : 0);
-    for (let i = 0; i < n; i++) {
-      let a = -len; const z = -span + (i + 0.5) * w; let first = true;
-      while (a < len - 0.01) {
-        let l = first ? K.rnd(0.8, 3) : K.rnd(1.8, 3.6); first = false; if (len - (a + l) < 0.8) l = len - a;
-        K.mat(K.vary(s.floor, 0.1, 0.05), 'wood', F.floor);
-        K.box(a + l / 2, -0.02, z, l - 0.01, 0.04, w - 0.01, { b: 0.014, skip: 'y' });
-        a += l;
-      }
+  K.mat(mul(s.floor, 0.45), 'wood'); K.face([[-hw, -0.02, hd], [hw, -0.02, hd], [hw, -0.02, -hd], [-hw, -0.02, -hd]], [0, 1, 0]);
+  const pw = (s.plank ?? 0.36) * (QUALITY.low ? 1.5 : 1), alongZ = s.alongZ;
+  const span = alongZ ? hw : hd, len = alongZ ? hd : hw, n = Math.round((span * 2) / pw), w = (span * 2) / n;
+  K.push(0, 0, 0, alongZ ? HP : 0);
+  for (let i = 0; i < n; i++) {
+    let a = -len; const z = -span + (i + 0.5) * w; let first = true;
+    while (a < len - 0.01) {
+      let l = first ? K.rnd(0.8, 3) : K.rnd(1.8, 3.6); first = false; if (len - (a + l) < 0.8) l = len - a;
+      K.mat(K.vary(s.floor, 0.1, 0.05), 'wood', F.floor);
+      K.box(a + l / 2, -0.02, z, l - 0.01, 0.04, w - 0.01, { b: 0.014, skip: 'y' });
+      a += l;
     }
-    K.pop();
   }
+  K.pop();
   const sides = [['b', hw], ['l', hd], ['r', hd]];
   for (const [side, half] of sides) R.onWall(side, () => {
     const ws = R.wins.filter((w) => w.side === side);
@@ -297,14 +293,14 @@ function roof(R, s, th, beam) {
   // eaves continuing along the side walls
   const Y = (x) => G.Y(0, Math.abs(x));
   for (const sx of [-1, 1]) {
-    const S = (u, t) => { const x = half + 0.8 - t * 1.15; return [sx * x, Y(x) + 0.2, u]; };
+    const S = (u, t) => { const x = half + 0.6 - t * 0.95; return [sx * x, Y(x) + 0.2, u]; };
     const z0 = -hd + 0.1, z1 = hd + 0.35;
     O.mat(mul(r.col, 0.45)); O.grid(1, 1, (u, v) => S(z0 + (z1 - z0) * u, v), { flip: sx > 0 });
     O.mat(beam, 'wood'); O.grid(1, 1, (u, v) => { const p = S(z0 + (z1 - z0) * u, v); return [p[0], p[1] - 0.15, p[2]]; }, { flip: sx < 0 });
     tiles(O, S, 1.3, () => [z0, z1], { col: r.col, alt: r.alt, arch: r.arch ?? 0.05, round: r.round ?? 0.3, tw: 0.6, step: 0.45, lite: true });
     O.mat(r.barge ?? beam, 'wood');
-    O.box(sx * (half + 0.82), Y(half + 0.8) + 0.1, (z0 + z1) / 2, 0.12, 0.3, z1 - z0);
-    O.beam([sx * (half + 0.85), Y(half + 0.8) + 0.12, z1], [sx * (half - 0.35), Y(half - 0.35) + 0.12, z1], 0.16, 0.36);
+    O.box(sx * (half + 0.62), Y(half + 0.6) + 0.1, (z0 + z1) / 2, 0.12, 0.3, z1 - z0);
+    O.beam([sx * (half + 0.65), Y(half + 0.6) + 0.12, z1], [sx * (half - 0.35), Y(half - 0.35) + 0.12, z1], 0.16, 0.36);
     O.mat(beam, 'wood'); O.box(sx * (half - 0.36), Y(half - 0.35) + 0.1, (z0 + z1) / 2, 0.2, 0.4, z1 - z0);
   }
   // interior gable face and truss
@@ -325,8 +321,7 @@ function roof(R, s, th, beam) {
       const qx = d * hw * 0.68; if (Y(qx) - H > 0.4) K.box(qx, (H + Y(qx)) / 2, 0.07, 0.2, Y(qx) - H, 0.14, { skip: 'z' });
     }
     if (r.king !== false) K.box(0, (cy + H + rise) / 2, 0.07, 0.2, H + rise - cy, 0.14, { skip: 'z' });
-    R.gable = { Y, cy, top: H + rise };
-    r.decor?.(R.gable);
+    r.decor?.();
   });
 }
 

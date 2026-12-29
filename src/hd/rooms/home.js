@@ -17,11 +17,11 @@ export function build(A) {
     seed: 11, H: 4.3, beamDir: [0.25, 0.58, -0.78],
     cam: { pitch: 0.56, dist: 10.5, minPitch: 0.4, maxYaw: 0.45, maxDist: 15 },
   });
-  const { K, C, hw, hd, H } = R;
+  const { hw, hd, H } = R;
 
   R.win('b', -3.55, 1.6, 1.5, 1.55, { panes: [2, 2], beam: 0.9, aim: [-3.3, -1.6], curtain: { ...CURTAIN, w: 0.4, bot: 1.5, tie: 0.55 } });
   R.win('b', 2.75, 1.05, 2.3, 2.5, { panes: [3, 3], arch: 0.35, curtain: { ...CURTAIN, w: 0.7, bot: 0.75 }, dapple: 0.3, aim: [1.6, -1.2] });
-  R.win('l', -0.7, 1.55, 2.2, 1.9, { panes: [3, 2], beam: 0.9, aim: [-3.0, 1.8], curtain: { ...CURTAIN, valance: 0xe8806a, bot: 1.35 } });
+  R.win('l', -0.7, 1.55, 2.2, 1.9, { panes: [3, 2], beam: 0.65, aim: [-3.1, 2.4], curtain: { ...CURTAIN, valance: 0xe8806a, bot: 1.35 } });
   R.shell({
     floor: 0xc4844e, wall: CREAM, wallFx: F.paper, wain: 0xb98050, wainH: 1.05, trim: TIMBER, beam: TIMBER, mat: ['#b8483a', '#f6dca8'],
     baseCols: [0xbcae9a, 0xc9b79c, 0xaaa39c], posts: { b: [-1.95] },
@@ -179,10 +179,7 @@ function living(R) {
   // sofa under the side window
   R.put(-hw + 0.68, 0.7, HP, 2.9, 1.1, () => {
     f.sofa(K, 2.9, BLUE, [GOLD, LINEN, 0xe8806a], { d: 1.1 });
-    R.cloth('throw', ART.plaid('#e8a848', '#c8603a', '#fff4dc'), 0.8, 14, 4, (u, v) => {
-      const a = Math.PI * (1.0 - u * 1.0), over = u > 0.75 ? (u - 0.75) * 1.6 : u < 0.25 ? (0.25 - u) * 1.2 : 0, aa = Math.PI * (1 - Math.min(1, Math.max(0, (u - 0.25) * 2)));
-      return [1.33 + Math.cos(aa) * 0.19 + (u < 0.25 ? -over * 0.3 : 0), 0.73 + Math.sin(aa) * 0.19 - over + Math.sin(v * 9 + a) * 0.01, -0.05 + v * 0.5];
-    }, { px: 192 });
+    f.drape(R, 'throw', ART.plaid('#e8a848', '#c8603a', '#fff4dc'), 0.75, 0.5);
   });
   R.round(-hw + 0.5, 2.75, 0.38, () => { f.roundTable(K, 0.4, 0.65); f.tableLamp(R, 0, 0.65, -0.05); f.bookStack(K, 0.05, 0.65, 0.22, 2, f.BOOKS, 0.6); });
   R.round(-hw + 0.5, -1.45, 0.3, () => f.floorLamp(R));
@@ -190,7 +187,7 @@ function living(R) {
     f.picture(R, 'family', -3.05, 2.55, 0.95, 0.72, WOOD_D);
     f.picture(R, 'flowers', -3.95, 2.2, 0.5, 0.66, 0xc8963e, { px: 192 });
     f.picture(R, 'sunset', -2.95, 1.75, 0.6, 0.42, SAGE, { t: 0.05, px: 192 });
-    f.wallClock(R, 1.5, 2.95, 0.32, WOOD_D, true);
+    f.wallClock(R, 1.55, 3.15, 0.3, WOOD_D, true);
   });
 }
 
@@ -266,7 +263,7 @@ function hearth(R) {
     f.candle(R, -1.2, 1.78, 0.4, 0.22); f.candle(R, -1.05, 1.78, 0.45, 0.14);
     f.bouquet(K, 1.15, 1.78, 0.4, 0.8, 0xfbf3e2, FLOWERS[1]);
     f.picture(R, 'mountain', 0, 2.75, 1.3, 0.95, 0xc8963e, { px: 320, z: 0.28 });
-    for (let i = 0; i < 4; i++) f.vine(K, -0.7 + i * 0.45, 1.62, 0.6, 0.25 + (i % 2) * 0.15, 2);
+    for (const s of [-1, 1]) f.vine(K, s * 0.75, 1.62, 0.6, 0.4, 2);
   });
   R.A.rect(hw - 0.65, z, 0.65, 1.5);
   // firewood basket and corner plant
@@ -296,8 +293,8 @@ function trophy(K, x, y, z) { K.mat(PAL.brass, 'plain', F.metal); K.lathe(x, y, 
 
 function entry(R) {
   const { K, hw, hd } = R;
-  R.round(-hw + 0.75, hd - 0.85, 0.45, () => f.plant(K, 'monstera', 1.15, 0xc89a58, 1));
-  R.round(hw - 0.75, hd - 0.85, 0.45, () => f.plant(K, 'palm', 1.15, 0x5a90c8, 2));
+  R.round(-hw + 0.7, hd - 0.8, 0.42, () => f.plant(K, 'monstera', 0.95, 0xc89a58, 1));
+  R.round(hw - 0.7, hd - 0.8, 0.42, () => f.plant(K, 'palm', 0.95, 0x5a90c8, 2));
   R.roundRug('nook', ['#e8c890', '#d8805a', '#f6e8c8', '#7aa8a0'], 3.2, 3.0, 1.25);
   // Pokémon bed with a toy
   R.round(3.3, 3.1, 0.62, () => {

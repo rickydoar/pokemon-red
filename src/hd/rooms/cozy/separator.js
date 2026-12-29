@@ -15,13 +15,13 @@ const ADD = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlen
 const VS = `varying vec2 vUv; varying vec3 vW; varying vec3 vN; varying vec3 vL;
 void main(){ vUv = uv; vL = position; vW = (modelMatrix*vec4(position,1.)).xyz; vN = normalize(mat3(modelMatrix)*normal); gl_Position = projectionMatrix*viewMatrix*vec4(vW,1.); }`;
 
-function energyMat(U2, col) {
+function energyMat(U2, col, open = 0) {
   return shader({
     ...ADD, side: THREE.DoubleSide,
-    uniforms: { uCol: { value: new THREE.Color(col) }, uPow: { value: 0 }, uPh: { value: 0 }, uEvent: U2.uEvent },
+    uniforms: { uCol: { value: new THREE.Color(col) }, uPow: { value: 0 }, uPh: { value: 0 }, uOpen: { value: open } },
     vertexShader: VS,
     fragmentShader: /* glsl */`
-      uniform vec3 uCol; uniform float uPow, uPh; varying vec2 vUv; varying vec3 vW; varying vec3 vN;
+      uniform vec3 uCol; uniform float uPow, uPh, uOpen; varying vec2 vUv; varying vec3 vW; varying vec3 vN;
       void main(){
         vec3 V = normalize(cameraPosition - vW); float nv = abs(dot(normalize(vN), V));
         float a = vUv.x, y = vUv.y;
@@ -33,7 +33,7 @@ function energyMat(U2, col) {
         float ends = exp(-y * 5.) * .8 + exp(-(1. - y) * 7.) * .5;
         float body = smoothstep(.45, .9, n * .7 + n2 * .5);
         float e = (body * .35 + helix * .45 + helix2 * .3 + scan * .5) * (.35 + .65 * nv) + ends;
-        float k = .55 + uPow * 2.6;
+        float k = mix(.55 + uPow * 2.6, uPow * 1.6 * (1. - smoothstep(.3, 1., y)), uOpen);
         vec3 c = mix(uCol, vec3(1.), clamp(uPow * .5 * (helix + body), 0., .8)) * e * k * (.6 + uPow * .8);
         gl_FragColor = vec4(hdDim(c), 1.);
       }`,
@@ -236,7 +236,7 @@ export function buildSeparator(R, { x: PX = 3.9, z: PZ = -3.6, cols = [0xff70c0,
   // burst effects
   const fx = arcs(6, 12, 0xc0a0ff); R.add(fx.mesh);
   const wave = R.add(new THREE.Mesh(new THREE.PlaneGeometry(9, 9).rotateX(-HP), ringMat(0x90e0ff))); wave.position.set(target[0], 0.06, target[1]); wave.visible = false; wave.renderOrder = 6;
-  const beamMat = energyMat(U2, 0x90e8ff);
+  const beamMat = energyMat(U2, 0x90e8ff, 1);
   const pillar = R.add(new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.9, 4, 24, 1, true), beamMat)); pillar.position.set(target[0], 2, target[1]); pillar.visible = false; pillar.renderOrder = 6;
   R.many(5, 40, target[0], 1.2, target[1], [cols[0], cols[1], 0xffffff], 0.1, { a: 2.4, b: 1.0, k: 2.5, grp: 2 });
 
@@ -256,10 +256,10 @@ export function buildSeparator(R, { x: PX = 3.9, z: PZ = -3.6, cols = [0xff70c0,
       after = T >= 1.5 ? 1 - smooth(1.5, 3.0, T) : 0;
       if (T >= 1.5 && !burst) {
         burst = true;
-        POST.flash = 0.4; POST.flashColor.setRGB(0.7, 0.9, 1); POST.aberration = 0.8; POST.radialBlur = 0.5;
+        POST.flash = 0.3; POST.flashColor.setRGB(0.7, 0.9, 1); POST.aberration = 0.45; POST.radialBlur = 0.35;
         if (cam) { va.set(target[0], 1, target[1]).project(cam); POST.shockwave(0.9, clamp(va.x * 0.5 + 0.5, 0, 1), clamp(va.y * 0.5 + 0.5, 0, 1)); }
       }
-      if (T < 1.5) POST.aberration = Math.max(POST.aberration, charge * 0.35);
+      if (T < 1.5) POST.aberration = Math.max(POST.aberration, charge * 0.2);
       if (T > 4) { T = -1; POST.flashColor.setRGB(1, 1, 1); }
     }
     U2.uEvent.value = ev;
@@ -298,7 +298,7 @@ export function buildSeparator(R, { x: PX = 3.9, z: PZ = -3.6, cols = [0xff70c0,
     wave.visible = wt < 1; wave.material.uniforms.uT.value = ease.out(wt);
     const pl = T < 0 ? 0 : smooth(0.9, 1.5, T) * (1 - smooth(1.6, 2.6, T));
     pillar.visible = pl > 0.01;
-    if (pillar.visible) { beamMat.uniforms.uPow.value = pl * (0.6 + after); beamMat.uniforms.uPh.value = spin * 2; pillar.scale.set(0.3 + pl * 0.8, 1, 0.3 + pl * 0.8); }
+    if (pillar.visible) { beamMat.uniforms.uPow.value = pl * (0.5 + after * 0.6); beamMat.uniforms.uPh.value = spin * 2; pillar.scale.set(0.3 + pl * 0.8, 1, 0.3 + pl * 0.8); }
   });
 }
 

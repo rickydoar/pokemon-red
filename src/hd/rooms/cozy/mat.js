@@ -3,7 +3,7 @@ import { toon, shader } from '../../shared.js';
 import { surfaceArray } from '../../town/tex.js';
 
 // Surface effects understood by the interior material (aS.z). 0..6 match the town kit.
-export const F = { matte: 0, gloss: 1, glass: 2, glow: 3, cloth: 4, leaf: 5, lamp: 6, metal: 7, floor: 8, tile: 9, paper: 10, pulse: 11, flame: 12, liquid: 13, bead: 14, brick: 15, flow: 16, velvet: 17 };
+export const F = { gloss: 1, glass: 2, glow: 3, cloth: 4, leaf: 5, lamp: 6, metal: 7, floor: 8, paper: 10, pulse: 11, flame: 12, liquid: 13, bead: 14, brick: 15, flow: 16, velvet: 17 };
 
 export const MAX_WIN = 8, MAX_LAMP = 10;
 
@@ -179,12 +179,7 @@ export function surfaceMat(U2, { cloth = false } = {}) {
       float macro = texture2D(uNoise, vHdW.xz * .09 + vHdW.y * .07).r;
       diffuseColor.rgb *= tx * (.94 + macro * .12);
       float wu = vHdW.x + vHdW.z;
-      if (fx == 9.) { // checker tiles
-        vec2 g = vHdW.xz / 0.7; vec2 f = fract(g); vec2 id = floor(g);
-        float chk = mod(id.x + id.y, 2.);
-        float grout = smoothstep(.0, .03, min(min(f.x, 1. - f.x), min(f.y, 1. - f.y)));
-        diffuseColor.rgb *= mix(vec3(1.), vec3(.66, .64, .7), chk) * (.95 + .08 * hdHash(id)) * mix(.72, 1., grout);
-      } else if (fx == 10.) { // striped wallpaper with a small motif
+      if (fx == 10.) { // striped wallpaper with a small motif
         float v = vHdW.y;
         float st = abs(fract(wu * 2.) - .5);
         float band = smoothstep(.3, .32, st) * .06 + (1. - smoothstep(.0, .015, abs(st - .26))) * .07;
@@ -229,7 +224,7 @@ export function surfaceMat(U2, { cloth = false } = {}) {
         float n = texture2D(uNoise, vec2(wu * 1.5, vHdW.y * 1.2 - uTime * 1.6)).r;
         outgoingLight = mix(alb * vec3(1.6, .7, .4), vec3(3., 2., .8), smoothstep(.3, .8, n * .6 + nv * .5));
       } else {
-        float gl = fx == 1. ? .4 : fx == 7. ? .8 : fx == 8. ? .2 : fx == 9. ? .3 : fx == 14. ? .25 : 0.;
+        float gl = fx == 1. ? .4 : fx == 7. ? .8 : fx == 8. ? .2 : fx == 14. ? .25 : 0.;
         ${cloth ? `
         vec3 Nc = normalize(Nw * .5 + vec3(0., .35, .5));
         outgoingLight = czLight(alb, vHdW, Nc, Vw, 0., .6);
@@ -247,7 +242,7 @@ export function surfaceMat(U2, { cloth = false } = {}) {
           outgoingLight += alb * uBeamCol * .3 * czBeam(vHdW, .1);
         } else if (fx == 17.) {
           outgoingLight += alb * (1. - nv) * (1. - nv) * .5;
-        } else if (fx == 8. || fx == 9.) {
+        } else if (fx == 8.) {
           // soft sheen of the windows on a polished floor
           vec3 R = reflect(-Vw, Nw);
           float sh = 0.;

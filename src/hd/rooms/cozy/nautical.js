@@ -93,7 +93,6 @@ export function oars(K, x, y, z) {
 }
 
 export function floats(R, x, y, z) {
-  const { K } = R;
   [[-0.25, 0.3, 0.16, 0x50c8b0], [0.1, 0.5, 0.2, 0x5aa0e0], [0.35, 0.22, 0.13, 0x90d080]].forEach(([dx, d, r, c], i) => {
     R.mover(x + dx * 0.5, y, z, (k) => {
       k.mat(PAL.rope, 'rope'); k.rod([0, 0, 0], [dx * 0.5, -d, 0], 0.012, 0.012, 3);
@@ -158,7 +157,7 @@ export function dock(G, x, z, WY) {
   for (let i = 0; i <= 4; i++) for (const s of [-1, 1]) { K.mat(0x8a5a3a, 'wood'); K.cyl(x + i * 3, WY - 3, z + s * 1.05, 0.13, 0.12, 4.3, 8); }
   K.mat(PAL.rope, 'rope'); for (let i = 0; i < 4; i++) for (const s of [-1, 1]) K.tube(sag([x + i * 3, y + 0.45, z + s * 1.05], [x + i * 3 + 3, y + 0.45, z + s * 1.05], 0.25, 8), 0.03, 4);
   K.mat(0x8a5a3a, 'wood'); K.cyl(x + 12, y, z - 1.05, 0.1, 0.09, 2.2, 8); lantern(K, x + 12, y + 2.45, z - 1.05, 1.3);
-  K.push(x + 9, WY - 0.2, z + 2.4, HP + 0.2); hull(K, 3.6, 1.5, 0x2a8494);
+  K.push(x + 8, WY - 0.2, z + 2.4, HP + 0.2); hull(K, 3.6, 1.5, 0x2a8494);
   K.mat(0x8a5a3a, 'wood'); K.cyl(0, 0.3, 0.3, 0.06, 0.04, 3.6, 6);
   K.mat(0xfbf4e4, 'cloth'); K.grid(4, 6, (u, v) => [Math.sin(u * Math.PI) * 0.2 * (1 - v), 1.0 + v * 2.7, 0.25 - u * 1.6 * (1 - v * 0.95)], { two: true });
   K.pop();

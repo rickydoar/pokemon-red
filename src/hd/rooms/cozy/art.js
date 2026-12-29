@@ -1,5 +1,5 @@
 import { rng } from '../../../core.js';
-import { canvasTexture, paintSign } from '../../town/tex.js';
+import { canvasTexture } from '../../town/tex.js';
 
 const FONT = '"Rockwell", "Roboto Slab", "Georgia", "DejaVu Serif", serif';
 const HAND = '"Comic Sans MS", "Chalkboard SE", "Bradley Hand", "DejaVu Sans", cursive';
@@ -81,7 +81,6 @@ function doodle(g, kind, x, y, r, ink) {
 }
 
 export const ART = {
-  sign: (s, o) => (g, w, h) => paintSign(g, 0, 0, w, h, s, o),
   meadow: (g, w, h, R) => {
     grad(g, w, h, [[0, '#3f8edc'], [0.6, '#d4f0f6']]);
     cloud(g, w * 0.25, h * 0.24, h * 0.08); cloud(g, w * 0.68, h * 0.3, h * 0.06);
@@ -174,15 +173,6 @@ export const ART = {
   clock: (g, w) => {
     bg(g, w, w, '#fbf2dc'); const c = w / 2;
     for (let i = 0; i < 12; i++) { g.save(); g.translate(c, c); g.rotate((i * Math.PI) / 6); rect(g, -w * 0.02, -c * 0.85, w * 0.04, i % 3 ? c * 0.14 : c * 0.26, '#4a3440'); g.restore(); }
-  },
-  quilt: (cols) => (g, w, h) => {
-    const n = 6, s = w / n, m = Math.ceil(h / s);
-    for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) {
-      const x = i * s, y = j * s; rect(g, x, y, s + 1, s + 1, cols[(i * 3 + j * 2) % cols.length]);
-      const k = (i + j * 2) % 3;
-      if (k === 0) poly(g, [[x, y], [x + s, y], [x, y + s]], 'rgba(255,255,255,.5)'); else if (k === 1) dia(g, x + s / 2, y + s / 2, s * 0.35, s * 0.35, 'rgba(255,255,255,.55)'); else rosette(g, x + s / 2, y + s / 2, s * 0.3, 'rgba(255,255,255,.6)', 'rgba(255,220,120,.9)', 5);
-      g.strokeStyle = 'rgba(255,255,255,.5)'; g.setLineDash([4, 4]); g.lineWidth = 1.5; g.strokeRect(x + 4, y + 4, s - 8, s - 8); g.setLineDash([]);
-    }
   },
   plaid: (a, b, c) => (g, w, h) => {
     bg(g, w, h, a); const s = w / 5; g.globalAlpha = 0.45;
@@ -307,10 +297,5 @@ export const ART = {
     ring(g, ...c, r, '#d8b868', 3); ring(g, ...c, r * 0.7, 'rgba(216,184,104,.5)', 2);
     for (let i = 0; i < 80; i++) { const a = R() * 6.28, d = Math.sqrt(R()) * r; circ(g, c[0] + Math.cos(a) * d, c[1] + Math.sin(a) * d, 1 + R() * 2, '#fff'); }
     for (let k = 0; k < 4; k++) { let x = c[0] + (R() - 0.5) * r, y = c[1] + (R() - 0.5) * r; const P = [[x, y]]; for (let i = 0; i < 4; i++) { x += (R() - 0.5) * r * 0.5; y += (R() - 0.5) * r * 0.5; P.push([x, y]); } line(g, P, 'rgba(160,200,255,.7)', 2); P.forEach((p) => star(g, ...p, 6, '#ffe890')); }
-  },
-  botany: (g, w, h, R) => {
-    bg(g, w, h, '#f4ead0');
-    for (let i = 0; i < 3; i++) { const x = w * (0.2 + i * 0.3); line(g, [[x, h * 0.8], [x, h * 0.3]], '#5a8a48', 4); for (let k = 0; k < 4; k++) ell(g, x + (k % 2 ? 1 : -1) * w * 0.04, h * (0.7 - k * 0.09), w * 0.045, h * 0.025, '#6aa050', k % 2 ? -0.5 : 0.5); rosette(g, x, h * 0.28, w * 0.08, ['#e86a7a', '#f0b040', '#8a7ad8'][i], '#fff0b0', 6); scribble(g, x - w * 0.08, h * 0.86, w * 0.16, 2, 9, '#9a8a78', R); }
-    vign(g, w, h, 0.2);
   },
 };

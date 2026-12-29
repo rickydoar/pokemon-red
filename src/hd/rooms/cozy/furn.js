@@ -1,5 +1,5 @@
 import { mul, mix, curve, roundRect, archPts, sag, chamferRect } from '../../town/kit.js';
-import { PAL, FLOWERS, bush, tuft, flower, pot, lantern } from '../../town/parts.js';
+import { PAL, FLOWERS, bush, flower, pot, lantern } from '../../town/parts.js';
 import { QUALITY } from '../../shared.js';
 import { F } from './mat.js';
 import { ART } from './art.js';
@@ -296,17 +296,14 @@ export function plant(K, kind = 'palm', s = 1, col = PAL.terra, potKind = 0) {
         for (const sd of [-1, 1]) leaflet(K, p, a + sd * 0.8, ll * 1.1, 0.13 * s, mix(PAL.leafDark, PAL.leafLight, 0.25 + k * 0.5 + t * 0.2), 0.06 * t);
       }
     }
-  } else if (kind === 'tree') {
-    K.mat(0x8a5a3a, 'wood'); K.tube(curve([[0, y, 0], [0.06 * s, y + 0.5 * s, 0], [-0.03 * s, y + 1.1 * s, 0.03]], 6), (t) => (0.06 - t * 0.03) * s, 6);
-    for (let i = 0; i < 3; i++) K.tube([[0, y + 0.8 * s, 0], [Math.cos(i * 2.1) * 0.3 * s, y + 1.2 * s, Math.sin(i * 2.1) * 0.3 * s]], 0.025 * s, 4);
-    bush(K, 0, y + 1.4 * s, 0, 0.58 * s, { n: 6, sy: 1 });
   } else if (kind === 'ficus') {
     K.mat(0x8a5a3a, 'wood');
     for (let b = 0; b < 3; b++) {
-      const a0 = b * 2.1, top = [Math.cos(a0) * 0.25 * s, y + (1.5 - b * 0.3) * s, Math.sin(a0) * 0.25 * s];
-      const pts = curve([[0, y, 0], [top[0] * 0.3, y + 0.6 * s, top[2] * 0.3], top], 8);
+      const a0 = b * 2.1, top = [Math.cos(a0) * 0.3 * s, y + (1.7 - b * 0.35) * s, Math.sin(a0) * 0.3 * s];
+      const pts = curve([[0, y, 0], [top[0] * 0.3, y + 0.7 * s, top[2] * 0.3], top], 12);
       K.mat(0x8a5a3a, 'wood'); K.tube(pts, (t) => (0.04 - t * 0.025) * s, 5);
-      for (let i = 0; i < 9 * q; i++) { const p = pts[3 + Math.floor((i / (9 * q)) * 6)]; blade(K, p[0], p[1], p[2], i * 2.4 + b, 0.42 * s, 0.26 * s, 0.7, 0.5, mix(0x2f7a48, 0x78b84a, i / 9), 0.04, 1); }
+      const n = Math.round(12 * q);
+      for (let i = 0; i < n; i++) { const k = i / n, p = pts[5 + Math.floor(k * 8)]; blade(K, p[0], p[1], p[2], i * 2.4 + b * 1.3, (0.4 - k * 0.1) * s, 0.27 * s, 0.35 + k * 0.8, 0.6, mix(0x2f7a48, 0x80bc4a, k * 0.8 + K.R() * 0.2), 0.04, 1); }
     }
   } else if (kind === 'monstera') {
     const n = Math.round(11 * q);
@@ -315,8 +312,6 @@ export function plant(K, kind = 'palm', s = 1, col = PAL.terra, potKind = 0) {
       K.mat(PAL.leafDark, 'plain'); K.tube(curve([[0, y, 0], [ex * 0.4, y + h * 0.7, ez * 0.4], [ex, y + h, ez]], 5), 0.018 * s, 4);
       blade(K, ex, y + h, ez, a, 0.6 * s, 0.5 * s, 0.45, 0.95, mix(0x2a7448, 0x62aa48, k), 0.04, 1);
     }
-  } else if (kind === 'snake') {
-    for (let i = 0; i < 12; i++) { const a = i * 2.4, r = 0.15 * s * (i / 12); blade(K, Math.cos(a) * r, y, Math.sin(a) * r, a, (1.1 - (i / 12) * 0.4) * s, 0.16 * s, 1.3, 0.1, i % 3 ? 0x3f8a50 : 0x8ab84a, 0.02, 2); }
   } else {
     bush(K, 0, y + 0.3 * s, 0, 0.45 * s, { flowers: Array.isArray(kind) ? kind : FLOWERS[0], nf: 14, fs: 0.1 * s });
   }
@@ -355,17 +350,6 @@ export function vine(K, x, y, z, len = 1, n = 3) {
     }
   }
 }
-/** Hanging planter on a wall bracket. */
-export function hangingPlant(K, x, y, col = 0xf4ecdc) {
-  K.mat(PAL.iron, 'plain', F.metal); K.box(x, y, 0.02, 0.08, 0.4, 0.04, { b: 0.01 });
-  K.tube(curve([[x, y + 0.1, 0.03], [x, y + 0.18, 0.3], [x, y + 0.15, 0.55]], 6), 0.018, 5);
-  K.tube(curve([[x, y - 0.15, 0.03], [x, y + 0.05, 0.15], [x, y + 0.16, 0.4]], 5), 0.014, 4);
-  K.mat(PAL.rope, 'rope'); for (let i = 0; i < 3; i++) { const a = i * 2.1; K.rod([x, y + 0.15, 0.55], [x + Math.cos(a) * 0.2, y - 0.4, 0.55 + Math.sin(a) * 0.2], 0.01, 0.01, 3, { top: false }); }
-  K.mat(col, 'plain', F.gloss); K.lathe(x, y - 0.65, 0.55, [[0, 0], [0.12, 0.03], [0.2, 0.14], [0.22, 0.26], [0.19, 0.26], [0, 0.22, 0.5]], 14);
-  K.mat(PAL.leaf, 'leaf', F.leaf); tuft(K, x, y - 0.36, 0.55, 0.24, 0.16, 0.24, 12);
-  for (let i = 0; i < 4; i++) { K.push(x, y - 0.4, 0.55, i * 1.57 + 0.4); vine(K, 0, 0, 0.17, 0.7 + (i % 2) * 0.3, 2); K.pop(); }
-}
-
 // ---------- wall decor ----------
 export function picture(R, key, x, y, w, h, frame = 0xc8963e, o = {}) {
   const { K } = R, t = o.t ?? 0.09, z = o.z ?? 0;
@@ -535,4 +519,14 @@ export function chest(K, w, h, d, col = WOOD) {
   K.push(0, h * 0.7, 0, HP); K.extrude(archPts(d, h * 0.3, h * 0.3, 8), -w / 2, w / 2, { b: 0.02 }); K.pop();
   for (const s of [-0.35, 0.35]) { K.mat(0x5a5460, 'plain', F.metal); K.box(s * w, h * 0.35, 0, 0.07, h * 0.7, d + 0.02, { b: 0.01 }); K.push(s * w, h * 0.7, 0, HP); K.extrude(archPts(d + 0.02, h * 0.3 + 0.01, h * 0.3, 8), -0.035, 0.035, { b: 0.005 }); K.pop(); }
   K.mat(PAL.brass, 'plain', F.metal); K.box(0, h * 0.65, d / 2 + 0.02, 0.12, 0.14, 0.04, { b: 0.015 });
+}
+
+/** Blanket laid over a sofa seat and hanging down its front. */
+export function drape(R, key, paint, x, w) {
+  R.cloth(key, paint, 0.5, 6, 16, (u, v) => {
+    const s = v * 1.1, fold = Math.sin(u * 12) * 0.012;
+    let y, z;
+    if (s < 0.6) { y = 0.65 + fold * 0.5; z = -0.1 + s; } else if (s < 0.75) { const a = ((s - 0.6) / 0.15) * HP; y = 0.55 + Math.cos(a) * 0.095; z = 0.5 + Math.sin(a) * 0.08; } else { y = 0.55 - (s - 0.75); z = 0.58 + fold; }
+    return [x + (u - 0.5) * w + s * 0.08, y, z];
+  }, { px: 192 });
 }

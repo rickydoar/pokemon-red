@@ -72,7 +72,7 @@ export function coast(R, o = {}) {
   const { hw, hd, O } = R, rnd = rng(21), WY = GROUND - 1.0;
   const shore = (x, z) => {
     const back = Math.max(0, -z - hd), side = Math.max(0, Math.abs(x) - hw);
-    return Math.hypot(side, back * 1.3) - Math.max(0, z - hd) * 0.5 + (fbm(x * 0.08, z * 0.08) - 0.5) * 7;
+    return Math.hypot(side, back * 1.3) * 1.25 - Math.max(0, z - hd) * 0.6 + (fbm(x * 0.08, z * 0.08) - 0.5) * 5;
   };
   const F = makeField({ x0: -SIZE / 2, z0: -SIZE / 2, w: SIZE, d: SIZE, step: 1, waterY: WY, sample: (x, z, s) => {
     const d = dist(R, x, z), e = shore(x, z);
@@ -93,7 +93,8 @@ export function coast(R, o = {}) {
     for (let x = 3.2; x < hw; x += 1.6) bush(O, s * x, GROUND + 0.3, hd + 1.0, O.rnd(0.45, 0.6), { flowers: FLOWERS[3], nf: 8, n: 3, sx: 1.2 });
     for (let i = 0; i < 14; i++) C.nat('flowers', s * (2.4 + rnd() * (hw + 2)), hd + 2 + rnd() * 5, 1.1 + rnd() * 0.4, { tint: i % 5 });
     for (let i = 0; i < 10; i++) {
-      const a = rnd() * 1.6 - 0.3, r = 6 + rnd() * 6, x = s * (hw + Math.cos(a) * r), z = -hd * 0.5 - Math.sin(a) * r * 0.8 + (rnd() - 0.5) * 8;
+      const a = rnd() * 1.6 - 0.3, r = 4.5 + rnd() * 5, x = s * (hw + Math.cos(a) * r), z = -hd * 0.5 - Math.sin(a) * r * 0.8 + (rnd() - 0.5) * 8;
+      if (s > 0 && Math.abs(z - 1) < 5) continue;
       C.nat(i % 3 ? 'rock' : 'boulder', x, z, 0.8 + rnd() * 1.2);
     }
     C.nat('tree', s * (hw + 9), hd + 12, 1); C.nat('pine', s * (hw + 14), hd + 20, 1.2); C.nat('tree', s * (hw + 5), hd + 22, 1.1);

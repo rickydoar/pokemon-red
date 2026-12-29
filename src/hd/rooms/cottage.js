@@ -7,7 +7,6 @@ import * as f from './cozy/furn.js';
 import * as sci from './cozy/science.js';
 import * as sea from './cozy/nautical.js';
 import { buildSeparator } from './cozy/separator.js';
-import { mul } from '../town/kit.js';
 import { PAL, FLOWERS } from '../town/parts.js';
 import { barrel, crate, railFence } from '../town/props.js';
 
@@ -21,33 +20,25 @@ export function build(A) {
     light: { fog: 0xa9d3ee, fogDensity: 0.004 },
     cam: { pitch: 0.52, dist: 11, minPitch: 0.38, maxYaw: 0.45, maxDist: 15 },
   });
-  const { K, hw, hd, H } = R;
+  const { K, hw, hd } = R;
 
   R.win('b', 0, 1.6, 3.8, 2.7, { arch: 0.4, panes: [3, 2], aim: [1.2, -0.6], dapple: 0, view: 0.3 });
   R.win('l', -0.3, 1.4, 2.4, 2.3, { panes: [3, 3], aim: [-3.2, 1.4], dapple: 0, curtain: { ...LINEN, bot: 1.15 }, view: 0.9 });
-  R.win('l', -3.7, 2.6, 1.1, 1.1, { round: true, panes: [2, 2], aim: [-4.0, 4.3], beam: 0.8, dapple: 0 });
+  R.win('l', -3.7, 2.45, 1.0, 1.0, { round: true, panes: [2, 2], aim: [-4.0, 4.3], beam: 0.8, dapple: 0 });
   R.win('r', -0.2, 2.0, 1.4, 1.4, { round: true, panes: [2, 2], beam: 0, spill: 0.8 });
   R.win('r', 4.3, 2.2, 1.0, 1.0, { round: true, panes: [2, 2], beam: 0, spill: 0.6 });
   R.shell({
     floor: 0xbc8454, alongZ: true, plank: 0.42, wall: 0xf3e9d6, wallTex: 'boards', wain: 0x5a9aa8, wainH: 1.15, panel: 0.25, trim: WHITE, beam: 0xa87850, cap: 0xb88a5c,
     outer: 0xcfe6ea, outerTex: 'boards', base: 0xa8a8a4, baseCols: [0xa8a8a4, 0xb8b0a4, 0x9a9ea4], winTrim: WHITE,
     mat: ['#2a7484', '#f6e2b8'], posts: { b: [-2.45, 2.45], l: [1.9, -2.4], r: [-1.5, 1.0] },
-    roof: { col: TEAL, alt: 0x3a9aa8, barge: WHITE, rise: 3.0, round: 0.6, flare: 0.4, px: 2.2, struts: false, decor: () => gable(R) },
+    roof: { col: TEAL, alt: 0x3a9aa8, barge: WHITE, rise: 3.4, round: 0.6, flare: 0.3, px: 2.2, struts: false, king: false, decor: () => gable(R) },
   });
 
-  // inlaid circuit traces running from the console across the floor
-  for (const s of [-1, 1]) {
-    K.mat(mul(s < 0 ? 0xff70c0 : 0x40e0ff, 0.7), 'plain', F.flow); K.us = 1;
-    for (let i = 0; i < 2; i++) {
-      const o = i * 0.25;
-      K.tube([[s * (0.5 + o), 0.005, -4.0], [s * (0.5 + o), 0.005, -3.2 + o], [s * (1.2 + o), 0.005, -2.5 + o], [s * 2.9, 0.005, -2.5 + o]], 0.025, 4);
-    }
-  }
   buildSeparator(R, { x: 4.2, z: -3.5 });
 
   // compass rug
   K.mat(NAVY, 'cloth'); K.cyl(0, 0, 1.6, 2.1, 2.1, 0.024, 48, { b: 0.01 });
-  R.flat('compass', ART.emblemRug('#2f6a8a', '#f6e6c4', '#f08a5a'), 0, 0.028, 1.6, 4.2, 4.2, { round: true, px: 512 });
+  R.flat('compass', ART.emblemRug('#3a6a84', '#f0e0c0', '#e08a60'), 0, 0.028, 1.6, 4.2, 4.2, { round: true, px: 512 });
 
   lounge(R);
   workbench(R);
@@ -55,9 +46,9 @@ export function build(A) {
 
   coast(R, {
     extra: (G, WY) => {
-      sea.dock(G, hw + 1.5, -1.5, WY);
+      sea.dock(G, hw + 1.5, 0.5, WY);
       G.at(-hw - 1.8, 2.5, 0.2, (O) => sea.rowboat(O));
-      G.at(hw + 1.6, 3.2, 0, (O) => barrel(O)); G.at(hw + 2.3, 3.8, 0.4, (O) => crate(O, 0.8));
+      G.at(hw + 1.6, 3.0, 0, (O) => barrel(O)); G.at(hw + 2.0, 4.0, 0.4, (O) => crate(O, 0.8));
       for (const s of [-1, 1]) railFence(G, [[s * 2.2, hd + 6], [s * (hw + 3), hd + 6]]);
     },
   });
@@ -66,9 +57,10 @@ export function build(A) {
 
 function gable(R) {
   const { K, H } = R;
-  sea.wheel(R, 0, H + 0.68, 0.2, 0.5);
-  sea.oars(K, 3.7, H + 0.62, 0.2);
-  sea.net(K, -3.6, H + 0.15, 0.22, 1.5, 0.8);
+  sea.wheel(R, 0, H + 1.95, 0.22, 0.42);
+  sea.oars(K, 3.3, H + 0.7, 0.2);
+  sea.net(K, -3.3, H + 0.2, 0.22, 1.4, 0.8);
+  sea.lifeRing(K, -1.3, H + 0.7, 0.25, 0.32); sea.lifeRing(K, 1.3, H + 0.7, 0.25, 0.32);
 }
 
 function lounge(R) {
@@ -76,10 +68,7 @@ function lounge(R) {
   // sofa under the sea window
   R.put(-hw + 0.7, 0.3, HP, 2.7, 1.1, () => {
     f.sofa(K, 2.7, 0xe8d8b8, [NAVY, WHITE, TEAL], { d: 1.1 });
-    R.cloth('throw', ART.stripes(['#2a8494', '#fbf4e4', '#2a8494', '#f06a4a']), 0.8, 14, 4, (u, v) => {
-      const over = u > 0.75 ? (u - 0.75) * 1.6 : u < 0.25 ? (0.25 - u) * 1.2 : 0, a = Math.PI * (1 - Math.min(1, Math.max(0, (u - 0.25) * 2)));
-      return [-1.23 - Math.cos(a) * 0.19 + (u < 0.25 ? over * 0.3 : 0), 0.73 + Math.sin(a) * 0.19 - over, -0.1 + v * 0.5];
-    }, { px: 192 });
+    f.drape(R, 'throw', ART.stripes(['#2a8494', '#fbf4e4', '#2a8494', '#f06a4a']), -0.7, 0.5);
   });
   // sea-chest coffee table
   R.put(-3.9, 0.5, HP, 1.3, 0.7, () => {
@@ -103,7 +92,7 @@ function lounge(R) {
 function workbench(R) {
   const { K, hw, hd } = R;
   // chart table
-  R.round(3.4, 1.6, 1.0, () => {
+  R.round(3.3, 1.7, 1.0, () => {
     f.roundTable(K, 1.0, 0.9, DRIFT);
     R.at(0, 0.905, 0, 0.3, () => R.flat('chartSea', ART.chartSea, 0, 0.004, 0, 1.3, 0.95, { px: 320 }));
     f.scroll(K, -0.2, 0.9, -0.7, 0.7, 0.2); f.scroll(K, 0.55, 0.9, 0.55, 0.6, 0.9);
@@ -115,8 +104,8 @@ function workbench(R) {
     f.candle(R, 0.6, 0.9, -0.5, 0.18);
     R.lamp(0.6, 1.4, -0.4, 0xffb060, 2.6, 0.5);
   });
-  R.put(3.5, 0.25, 0.2, 0.55, 0.55, () => f.chair(K, 0x9a6a44, TEAL));
-  R.put(4.75, 2.0, -HP - 0.4, 0.55, 0.55, () => f.chair(K, 0x9a6a44, CORAL));
+  R.put(3.4, 0.35, 0.2, 0.55, 0.55, () => f.chair(K, 0x9a6a44, TEAL));
+  R.put(4.55, 2.4, -HP - 0.5, 0.55, 0.55, () => f.chair(K, 0x9a6a44, CORAL));
   // collector's shelves
   R.put(hw - 0.38, 2.4, -HP, 2.2, 0.55, () => {
     f.bookshelf(K, 2.2, 2.9, 0.5, 0x9a6a44, { base: 0.7, rows: 4, pal: [NAVY, TEAL, CORAL, 0xe0a83a, 0x4f8a5a, SAND, 0x5a7ab8], fill: (K, x0, x1, y, rh, r, i) => {
@@ -124,7 +113,7 @@ function workbench(R) {
       if (r === 1 && i === 0) { for (let j = 0; j < 3; j++) sci.specimen(R, x0 + 0.15 + j * 0.3, y, 0.05, 1, [0x40e0ff, 0xff70c0, 0x80ff90][j]); return true; }
       if (r === 3 && i === 1) { sea.coral(K, x0 + 0.25, y, 0, 0.8, CORAL); sea.shell(K, x0 + 0.65, y, 0.05, 1.2); return true; }
     } });
-    f.globe(R, 0.6, 3.0, 0, 0.24); sea.shipModel(K, -0.5, 3.0, 0, 0.8);
+    f.globe(R, 0.6, 3.0, 0, 0.22); sea.shipModel(K, -0.45, 3.0, 0, 0.8);
   });
   // tinker bench under the porthole
   R.put(hw - 0.5, -0.25, -HP, 2.0, 0.8, () => {
@@ -148,7 +137,7 @@ function workbench(R) {
 }
 
 function decor(R) {
-  const { K, hw, hd, H } = R;
+  const { K, hd, H } = R;
   R.onWall('b', () => {
     // pipes feeding the pods from the corners
     for (const s of [-1, 1]) {
@@ -172,6 +161,6 @@ function decor(R) {
     // glass floats in netting
     sea.floats(R, 4.3, 1.75, 0.2);
   });
-  R.onWall('l', () => sea.bunting(R, [-2.4, H - 0.5, 0.3], [1.9, H - 0.5, 0.3], 0.3, 10));
-  R.onWall('r', () => f.stringLights(R, [1.0, H - 0.5, 0.3], [hw - 1.3, H - 0.5, 0.3], 0.35, 12, [0xffc070, 0x80e0ff, 0xffa0c0]));
+  R.onWall('l', () => sea.bunting(R, [-5.2, H - 0.5, 0.3], [-2.5, H - 0.5, 0.3], 0.2, 7));
+  R.onWall('r', () => f.stringLights(R, [1.0, H - 0.45, 0.3], [5.2, H - 0.45, 0.3], 0.2, 12, [0xffc070, 0x80e0ff, 0xffa0c0]));
 }

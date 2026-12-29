@@ -91,7 +91,13 @@ export function mainframe(R, w, h, d, body, o = {}) {
   // control strip
   K.mat(mul(body, 0.85), 'plain'); K.box(0, h * 0.42, z + 0.02, w - 0.24, 0.3, 0.06, { b: 0.02 });
   f.buttons(K, 0, h * 0.42 + 0.07, z + 0.06, Math.floor((w - 0.4) / 0.12)); f.buttons(K, 0, h * 0.42 - 0.06, z + 0.06, Math.floor((w - 0.4) / 0.12), 0.12, [0x50a0ff, 0xffc040, 0x50e080]);
-  K.mat(mul(body, 0.65), 'plain'); for (let i = 0; i < 6; i++) K.box(0, 0.25 + i * 0.07, z + 0.005, w * 0.6, 0.03, 0.02, { b: 0 });
+  K.mat(mul(body, 0.65), 'plain'); for (let i = 0; i < 6; i++) K.box(-w * 0.08, 0.25 + i * 0.07, z + 0.005, w * 0.55, 0.03, 0.02, { b: 0 });
+  K.mat(0x8a8a98, 'plain', F.metal); for (const s of [-1, 1]) K.box(s * (w / 2 - 0.06), h / 2, z + 0.01, 0.05, h - 0.4, 0.04, { b: 0.01 });
+  f.gauge(K, w * 0.39, 0.42, z, 0.08);
+  if (o.top !== false && h < 3) { // valve tubes on the roof
+    K.mat(0x4a4a58, 'plain', F.metal); K.box(0, h + 0.04, 0, w * 0.7, 0.08, 0.4, { b: 0.02 });
+    for (let i = 0; i < 4; i++) { const x = (i - 1.5) * w * 0.16; K.mat(mul(i % 2 ? glow : 0xffb050, 0.8), 'plain', F.pulse); K.phase = i * 0.27; K.lathe(x, h + 0.08, 0, [[0.05, 0], [0.06, 0.12], [0.04, 0.2], [0, 0.22]], 10); }
+  }
   R.glow(0, h * 0.5, z + 0.3, glow, 1.0, 0.12);
 }
 
