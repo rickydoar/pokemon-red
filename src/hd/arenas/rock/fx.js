@@ -31,39 +31,50 @@ const ADD = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlen
 /** Stylized flames. list: [{x,y,z,s}] where s is roughly the bowl radius. */
 export function makeFlames(list, F) {
   const R = rng(77);
-  const g = quads(list, 3, (f, i, j) => ({ p: [f.x, f.y, f.z], aD: [f.s, R() * 10, j, f.s * (f.tall ?? 1)] }), { aD: 4 });
+  const g = quads(list, 2, (f, i, j) => ({ p: [f.x, f.y, f.z], aD: [f.s, R() * 10, j, f.s * (f.tall ?? 1)] }), { aD: 4 });
   const m = shader({
     transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uExcite: F.uExcite },
+    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
     vertexShader: /* glsl */`
-      attribute vec2 aQ; attribute vec4 aD; uniform float uExcite; varying vec2 vQ; varying vec3 vD; varying vec3 vW;
+      attribute vec2 aQ; attribute vec4 aD; uniform float uExcite; varying vec2 vQ; varying vec2 vD; varying vec3 vW;
       void main(){
         vec3 toC = cameraPosition - position; vec3 rt = normalize(vec3(toC.z, 0., -toC.x) + vec3(1e-5,0.,0.));
         vec3 fw = normalize(vec3(toC.x, 0., toC.z) + vec3(0.,0.,1e-5));
-        float L = aD.z, s = aD.x;
-        float w = s*(L==0. ? 1.05 : .7), h = aD.w*(L==0. ? 2.6 : L==1. ? 1.9 : 1.6)*(1.+uExcite*.45);
-        float off = L==1. ? .3 : L==2. ? -.32 : 0.;
-        vQ = vec2(aQ.x, aQ.y*.5+.5); vD = vec3(aD.y, L, s);
-        vec3 c = position + rt*(aQ.x*w + off*s) + fw*(.12+.08*L)*s + vec3(0., vQ.y*h - .08*s, 0.);
-        c.xz += uWind.xy*vQ.y*vQ.y*.25*s*uWind.z;
+        float L = aD.z, s = aD.x*(1.-L*.25);
+        float w = s*1.05, h = aD.w*(2.3-L*.8)*(1.+uExcite*.5);
+        vQ = vec2(aQ.x, aQ.y*.5+.5); vD = aD.yz;
+        vec3 c = position + rt*aQ.x*w + fw*(.15+.2*L)*s + vec3(0., vQ.y*h - .06*s, 0.);
+        c.xz += uWind.xy*vQ.y*vQ.y*.3*s*uWind.z;
         vW = c; gl_Position = projectionMatrix*viewMatrix*vec4(c,1.);
       }`,
     fragmentShader: /* glsl */`
-      varying vec2 vQ; varying vec3 vD; varying vec3 vW;
+      varying vec2 vQ; varying vec2 vD; varying vec3 vW;
+      float tongue(vec2 p, float o, float w, float h, float sd){
+        float y = clamp(p.y/h, 0., 1.);
+        float sway = (sin(uTime*6.+sd*7.-y*6.)*.16 + sin(uTime*3.7+sd*2.-y*3.)*.1)*y;
+        float x = p.x - o*(1.-y*.5) - sway;
+        float prof = w*pow(max(1.-y,0.),.7)*(.75+.35*smoothstep(0.,.3,y));
+        return (prof - abs(x))*3. - step(1.,y);
+      }
       void main(){
         float t = uTime, sd = vD.x, y = vQ.y;
-        float n1 = texture2D(uNoise, vec2(vQ.x*.18+sd, y*.28 - t*.5)).r;
-        float n2 = texture2D(uNoise, vec2(vQ.x*.4+sd*1.7, y*.5 - t*.85)).g;
-        float x = vQ.x + (n1-.5)*.8*y + sin(t*4.5+sd+y*5.)*.1*y;
-        float body = .62*sqrt(max(1.-y,0.))*(1.-y*.55)*mix(.75,1.,smoothstep(0.,.2,y));
-        float f = (body - abs(x))*2.4 - (n2-.35)*1.9*smoothstep(.15,.9,y) - smoothstep(.75,1.,y);
-        f -= smoothstep(.8,1.,abs(vQ.x));
-        float a = smoothstep(.0,.06,f)*smoothstep(0.,.05,y);
+        float n1 = texture2D(uNoise, vec2(vQ.x*.2+sd, y*.3 - t*.55)).r;
+        float n2 = texture2D(uNoise, vec2(vQ.x*.45+sd*1.7, y*.55 - t*.95)).g;
+        vec2 p = vec2(vQ.x + (n1-.5)*.6*y, y);
+        float f = tongue(p, 0., .5, .95, sd);
+        f = max(f, tongue(p, .36, .3, .6+.12*sin(t*6.1+sd*3.), sd+1.));
+        f = max(f, tongue(p, -.36, .3, .55+.12*sin(t*5.7+sd*5.), sd+2.));
+        f -= (n2-.4)*1.8*smoothstep(.2,.8,y);
+        f -= smoothstep(.85,1.,abs(vQ.x));
+        float a = smoothstep(.0,.08,f)*smoothstep(0.,.06,y);
         if (a < .01) discard;
-        float heat = f - y*.9 + (vD.y>0. ? .1 : 0.);
-        vec3 c = vec3(1.7,.22,.03);
-        c = mix(c, vec3(2.3,.72,.08), smoothstep(.18,.24,heat));
-        c = mix(c, vec3(3.0,1.9,.6), smoothstep(.62,.7,heat));
-        gl_FragColor = vec4(hdDim(hdFog(c, vW)), a*.96);
+        float heat = f*.9 - y*1.1 + vD.y*.25;
+        vec3 c = vec3(1.25,.16,.01);
+        c = mix(c, vec3(1.9,.62,.03), smoothstep(.15,.25,heat));
+        c = mix(c, vec3(2.6,1.7,.45), smoothstep(.5,.62,heat));
+        float fog = 1.-exp(-length(vW-cameraPosition)*uFogDensity*.5);
+        c = hdDim(c)*(1.-fog*.6);
+        gl_FragColor = vec4(c*a, a);
       }`,
   });
   return fxMesh(g, m, 6);
@@ -131,21 +142,46 @@ export function makeShafts(list, col = [1, 0.8, 0.55], gain = 1) {
         vec3 toC = normalize(cameraPosition-c);
         vec3 sd = cross(ax,toC); sd /= max(length(sd),1e-4);
         vW = c + sd*aQ.x*mix(aD.x,aD.y,t);
-        vQ = vec2(aQ.x,t); vI = vec2(aB.w*(1.-smoothstep(.75,.97,abs(dot(ax,toC)))), aD.z);
+        vQ = vec2(aQ.x,t); vI = vec2(aB.w*(1.-smoothstep(.8,.98,abs(dot(ax,toC)))), aD.z);
         gl_Position = projectionMatrix*viewMatrix*vec4(vW,1.);
       }`,
     fragmentShader: /* glsl */`
       uniform vec3 uC; varying vec2 vQ; varying vec3 vW; varying vec2 vI;
       void main(){
-        float e = max(1.-abs(vQ.x),0.); e = e*e*(3.-2.*e);
-        float st = texture2D(uNoise, vec2(vQ.x*.35+vI.y+uTime*.004, vI.y*.3)).r;
-        float st2 = texture2D(uNoise, vec2(vQ.x*.9+vI.y, uTime*.01)).g;
+        float e = max(1.-abs(vQ.x),0.); e = smoothstep(0.,.8,e);
+        float st = texture2D(uNoise, vec2(vQ.x*.3+vI.y+uTime*.003, vI.y*.3)).r;
+        float st2 = texture2D(uNoise, vec2(vQ.x*1.1+vI.y, uTime*.008)).g;
         float dust = texture2D(uNoise, vec2(vQ.x*.2+vI.y, vQ.y*.8-uTime*.02)).g;
-        float along = smoothstep(0.,.25,vQ.y)*(1.-smoothstep(.9,1.,vQ.y))*mix(1.,.6,vQ.y);
-        float near = smoothstep(3.,14.,length(vW-cameraPosition));
-        float a = e*along*(.35+1.1*st*st+.4*st2)*(.75+.5*dust)*vI.x*near*(1.-uDim);
+        float along = smoothstep(0.,.3,vQ.y)*(1.-smoothstep(.9,1.,vQ.y))*mix(1.,.7,vQ.y);
+        float near = smoothstep(3.,14.,length(vW-cameraPosition))*smoothstep(-.5,2.,vW.y);
+        float a = e*along*(.25+1.3*smoothstep(.3,.8,st)+.4*st2*st2)*(.8+.4*dust)*vI.x*near*(1.-uDim);
         gl_FragColor = vec4(uC*a, 1.);
       }`,
   });
   return fxMesh(g, m, 9);
+}
+
+/** Soft drifting mist banks. list: [{x,y,z,w,h,a}] */
+export function makeMist(list, col = [0.5, 0.45, 0.6]) {
+  const R = rng(21);
+  const g = quads(list, 1, (m) => ({ p: [m.x, m.y, m.z], aD: [m.w, m.h, m.a ?? 0.3, R() * 10] }), { aD: 4 });
+  const m = shader({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uC: { value: new THREE.Vector3(...col) } },
+    vertexShader: /* glsl */`
+      attribute vec2 aQ; attribute vec4 aD; varying vec2 vQ; varying vec2 vI; varying vec3 vW;
+      void main(){
+        vec3 toC = cameraPosition - position; vec3 rt = normalize(vec3(toC.z, 0., -toC.x) + vec3(1e-5,0.,0.));
+        vW = position + rt*aQ.x*aD.x + vec3(0., aQ.y*aD.y, 0.); vQ = aQ; vI = aD.zw;
+        gl_Position = projectionMatrix*viewMatrix*vec4(vW,1.);
+      }`,
+    fragmentShader: /* glsl */`
+      uniform vec3 uC; varying vec2 vQ; varying vec2 vI; varying vec3 vW;
+      void main(){
+        float r = max(1.-length(vQ),0.);
+        float n = texture2D(uNoise, vQ*vec2(.5,.25)+vec2(vI.y+uTime*.01, vI.y)).r;
+        float a = r*r*smoothstep(.2,.8,n+.2)*vI.x*smoothstep(4.,16.,length(vW-cameraPosition));
+        gl_FragColor = vec4(hdDim(uC), a);
+      }`,
+  });
+  return fxMesh(g, m, 5);
 }

@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { rng, lerp } from '../../../core.js';
 import { toon } from '../../shared.js';
-import { FIELD_GLSL, C, KIND, surf, rgb } from './stone.js';
+import { FIELD_GLSL } from './stone.js';
+import { C, KIND, surf, rgb } from './geo.js';
 
 // Hanging banners and pennants, merged into one animated mesh.
 
@@ -9,7 +10,7 @@ export class Banners {
   constructor() { this.P = []; this.N = []; this.T = []; this.A = []; this.Cl = []; this.I = []; this.R = rng(12); }
   /** Banner hanging from top center (x,y,z), facing direction ry. style 0 emblem, 1 chevrons, 2 pennant. */
   add(x, y, z, ry, w, h, col = C.red, style = 0, amp = 1) {
-    const nu = 6, nv = style === 2 ? 4 : 12, base = this.P.length / 3, c = Math.cos(ry), s = Math.sin(ry), ph = this.R() * 6.28, k = rgb(col);
+    const nu = style === 2 ? 2 : 6, nv = style === 2 ? 3 : 12, base = this.P.length / 3, c = Math.cos(ry), s = Math.sin(ry), ph = this.R() * 6.28, k = rgb(col);
     for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
       const u = i / nu, v = j / nv, lx = (u - 0.5) * w;
       this.P.push(x + lx * c, y - v * h, z - lx * s); this.N.push(s, 0, c); this.T.push(u, v);
@@ -42,14 +43,14 @@ export class Banners {
     const wave = `float wv = uv.y*uv.y*.8+uv.y*.2; float ph = uTime*2.2 + aA.x - uv.y*4.5 + uv.x*1.3; float gust = .6+.4*sin(uTime*.7+aA.x*2.);`;
     const m = toon({
       vertexColors: true, key: 'rk-cloth', side: THREE.DoubleSide, soft: 0.3, trans: 0.5, amb: 1.15, uniforms: { ...F },
-      vhead: 'uniform float uExcite; attribute vec4 aA; varying vec4 vA; varying vec2 vUv;',
+      vhead: 'uniform float uExcite; attribute vec4 aA; varying vec4 vA; varying vec2 vUv; varying vec3 vNw;',
       vnorm: `{ ${wave} objectNormal = normalize(objectNormal + vec3(cos(ph)*.35*wv, sin(ph)*.4*wv, sin(ph*.7)*.3*wv)); }`,
-      vert: `vA = aA; vUv = uv; { ${wave}
+      vert: `vA = aA; vUv = uv; vNw = normal; { ${wave}
         float amp = aA.w*wv*gust*(1.+uExcite);
         transformed += normal*amp*(sin(ph)*.8 + .5 + sin(ph*2.3+uv.x*3.)*.25);
         transformed += vec3(normal.z,0.,-normal.x)*amp*.35*sin(ph*.6);
         transformed.y += amp*.25*(sin(ph)+1.); }`,
-      fhead: FIELD_GLSL + `varying vec4 vA; varying vec2 vUv;
+      fhead: FIELD_GLSL + `varying vec4 vA; varying vec2 vUv; varying vec3 vNw;
         float octd(vec2 p){ p=abs(p); return max(max(p.x,p.y),(p.x+p.y)*.7071); }`,
       frag: /* glsl */`
         vec2 u = vUv; float asp = vA.z; float x = abs(u.x-.5)*2.;
@@ -58,7 +59,7 @@ export class Banners {
         if (vA.y > 1.5) edge = ((1.-u.y)-x);
         if (edge < 0.) discard;
         vec3 gold = vec3(.85,.52,.14), cream = vec3(.92,.82,.62);
-        vec3 c = diffuseColor.rgb*(.92+.12*sin(u.x*18.+vA.x))*(1.-u.y*.15);
+        vec3 c = diffuseColor.rgb*(.9+.14*sin(u.x*16.+vA.x+u.y*2.))*(1.08-u.y*.3);
         float aa = max(fwidth(u.x)*2., .004);
         if (vA.y < 1.5) {
           float d = min(1.-x, edge);
@@ -83,7 +84,7 @@ export class Banners {
         diffuseColor.rgb = c;
       `,
       outc: `vec4 fld = rkField(vHdW); float sk = max(rkSun(vHdW,fld),.45);
-        outgoingLight = rkHaze(reflectedLight.indirectDiffuse + reflectedLight.directDiffuse*sk + diffuseColor.rgb*rkFire(vHdW,fld), vHdW);`,
+        outgoingLight = rkHaze(reflectedLight.indirectDiffuse + reflectedLight.directDiffuse*sk + diffuseColor.rgb*(rkFire(vHdW,fld)+rkExtra(vHdW,normalize(vNw))*.8), vHdW);`,
     });
     const o = new THREE.Mesh(g, m); o.receiveShadow = false; return o;
   }
