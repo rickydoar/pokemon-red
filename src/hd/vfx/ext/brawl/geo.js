@@ -64,7 +64,7 @@ class Build {
       return p;
     }, { ...o, m });
   }
-  // Tube swept through points. rad(t) -> r or [rx, ry]. Ends are capped round unless o.open.
+  // Tube swept through points. rad(t) -> r or [rx, ry]. Ends are capped round.
   sweep(pts, rad, o = {}) {
     const cu = new THREE.CatmullRomCurve3(pts.map((p) => V(...p)), false, 'centripetal');
     const L = cu.getLength(), nv = o.nv || 16, nu = o.nu || 12;
@@ -99,6 +99,17 @@ class Build {
   }
 }
 
+// The same prop mirrored through its XY plane, so it shows the same face when pointing the other way.
+const mirrored = new Map();
+export function mirror(g) {
+  let m = mirrored.get(g);
+  if (m) return m;
+  m = g.clone();
+  for (const k of ['position', 'normal']) { const a = m.attributes[k]; for (let i = 0; i < a.count; i++) a.setZ(i, -a.getZ(i)); }
+  const ix = m.index.array; for (let i = 0; i < ix.length; i += 3) { const t = ix[i]; ix[i] = ix[i + 1]; ix[i + 1] = t; }
+  mirrored.set(g, m); return m;
+}
+
 // Limb trailing off: fades to nothing toward `to` along an axis.
 const fadeAlong = (axis, from, to, acc = 0) => (p) => [acc, clamp01((p[axis] - to) / (from - to)), 0];
 
@@ -108,10 +119,10 @@ function fang(b, x, y, z, len, w, bend = 0, o = {}) {
 }
 // Broad chisel incisor hanging from (x, y).
 function incisor(b, x, y, w, h, d, tilt = 0) {
-  return b.blob([x, y - h * 0.5, 0], [w * 0.5, h * 0.5, d * 0.5], { e: 0.45, acc: 1, seg: [14, 10], rot: [0, 0, tilt], warp: ([px, py, pz]) => {
+  return b.blob([x, y - h * 0.5, 0], [w * 0.5, h * 0.5, d * 0.5], { e: 0.55, e2: 0.7, acc: 1, seg: [16, 12], rot: [0, 0, tilt], warp: ([px, py, pz]) => {
     const t = clamp01(0.5 - py / h); // 0 root, 1 edge
-    return [px * (0.8 + 0.28 * Math.sin(t * 2.4)), py, pz * (1 - t * 0.65) + Math.sin(t * 2.6) * d * 0.35];
-  } });
+    return [px * (0.72 + 0.34 * Math.sin(t * 2.2)), py, pz * (1 - t * 0.6) + Math.sin(t * 2.6) * d * 0.4];
+  }, info: (p) => [1, 1, -0.45 * clamp01(1 - (y - p.y) / (h * 0.45))] });
 }
 
 export const G = {
@@ -133,54 +144,61 @@ export const G = {
   greatFangs: () => once('greatFangs', () => {
     const b = new Build();
     for (const s of [-1, 1]) {
-      b.blob([s * 0.42, -0.72, 0], [0.4, 0.75, 0.22], { e: 0.4, acc: 1, seg: [20, 16], warp: ([px, py, pz]) => {
-        const t = clamp01(0.5 - py / 1.5), outer = clamp01(0.5 + (px * s) / 0.8);
+      b.blob([s * 0.4, -0.72, 0], [0.39, 0.76, 0.3], { e: 0.55, e2: 0.75, seg: [24, 20], warp: ([px, py, pz]) => {
+        const t = clamp01(0.5 - py / 1.52), outer = clamp01(0.5 + (px * s) / 0.78);
         // chisel edge slanting down toward the middle
-        const y = py + Math.max(0, t - 0.5) * 2 * outer * 0.4;
-        return [px * (0.85 + 0.18 * Math.sin(t * 2.4)), y, pz * (1 - t * 0.7) + Math.sin(t * 2.8) * 0.16];
-      } });
-      fang(b, s * 1.05, -0.1, -0.1, 0.6, 0.16, -s * 0.12);
+        const y = py + Math.max(0, t - 0.45) * 1.8 * outer * outer * 0.5;
+        return [px * (0.78 + 0.26 * Math.sin(t * 2.3)), y, pz * (1 - t * 0.7) + Math.sin(t * 2.8) * 0.22];
+      }, info: (p) => [1, 1, -0.6 * clamp01(1 + p.y / 0.7) - 0.25 * clamp01((Math.abs(p.x) - 0.45) / 0.35)] });
+      fang(b, s * 1.0, -0.12, -0.12, 0.75, 0.17, -s * 0.14, { nv: 12, nu: 12 });
     }
-    const pts = []; for (let i = 0; i <= 8; i++) { const x = -1.4 + (i / 8) * 2.8; pts.push([x, 0.08 - 0.4 * (x / 1.4) ** 2, -0.25 * (x / 1.4) ** 2]); }
-    b.sweep(pts, (t) => { const s = Math.sin(Math.PI * t); return [0.05 + 0.2 * s, 0.06 + 0.18 * s]; }, { nv: 24 });
+    const pts = []; for (let i = 0; i <= 8; i++) { const x = -1.45 + (i / 8) * 2.9; pts.push([x, 0.1 - 0.45 * (x / 1.4) ** 2, -0.3 * (x / 1.4) ** 2]); }
+    b.sweep(pts, (t) => { const s = Math.sin(Math.PI * t); return [0.04 + 0.22 * s, 0.05 + 0.24 * s]; }, { nv: 28, nu: 14 });
     return b.done();
   }),
   // Beak pointing down +Z with its tip at the origin.
   beak: () => once('beak', () => {
     const b = new Build();
-    b.sweep([[0, 0.12, -1.3], [0, 0.16, -0.8], [0, 0.08, -0.35], [0, -0.06, 0]], (t) => { const k = (1 - t) ** 0.8; return [0.34 * k + 0.005, 0.3 * k + 0.005]; }, { ref: [0, 1, 0], cap0: 0.12, cap1: 0, nv: 18, nu: 16, info: (p, u, v) => [1, clamp01(v * 4), 0] });
-    b.sweep([[0, -0.2, -1.25], [0, -0.16, -0.75], [0, -0.1, -0.25]], (t) => { const k = (1 - t) ** 0.9; return [0.27 * k + 0.005, 0.16 * k + 0.005]; }, { ref: [0, 1, 0], cap0: 0.1, cap1: 0, nv: 14, nu: 12, info: (p, u, v) => [0.7, clamp01(v * 4), -0.35] });
+    b.sweep([[0, 0.14, -1.4], [0, 0.17, -0.85], [0, 0.08, -0.35], [0, -0.08, 0]], (t) => { const k = (1 - t) ** 0.8; return [0.32 * k + 0.005, 0.3 * k + 0.005]; }, { ref: [0, 1, 0], cap0: 0.1, cap1: 0, nv: 20, nu: 16, info: (p, u, v) => [1, clamp01(v * 3), 0] });
+    b.sweep([[0, -0.2, -1.35], [0, -0.17, -0.8], [0, -0.1, -0.25]], (t) => { const k = (1 - t) ** 0.9; return [0.26 * k + 0.005, 0.15 * k + 0.005]; }, { ref: [0, 1, 0], cap0: 0.1, cap1: 0, nv: 14, nu: 12, info: (p, u, v) => [0.85, clamp01(v * 3), -0.5] });
     return b.done();
   }),
   // Open chopping hand. Fingers point +X, the little-finger edge faces -Y, palm faces +Z.
   hand: () => once('hand', () => {
     const b = new Build();
-    b.blob([0, 0, 0], [0.42, 0.4, 0.15], { e: 0.7 });
-    const L = [0.5, 0.66, 0.72, 0.64];
-    for (let i = 0; i < 4; i++) { const y = -0.29 + i * 0.195; b.sweep([[0.2, y, 0], [0.3 + L[i] * 0.5, y * 1.02, 0.01], [0.32 + L[i], y * 1.04, 0.03]], (t) => [0.1 - t * 0.018, 0.095 - t * 0.015], { nv: 12, nu: 12 }); }
-    b.sweep([[-0.15, 0.3, 0.05], [0.12, 0.42, 0.16], [0.42, 0.36, 0.2]], (t) => 0.13 - t * 0.03, { nv: 12 });
-    b.sweep([[-0.3, 0, 0], [-0.8, 0.02, 0], [-1.4, 0.05, 0]], (t) => [0.26 * (1 - t * 0.6), 0.17 * (1 - t * 0.5)], { cap1: 0.1, info: fadeAlong('x', -0.55, -1.35) });
-    b.blob([-0.42, 0, 0], [0.1, 0.31, 0.22], { e: 0.6, acc: 1 });
+    b.blob([0.02, 0, 0], [0.44, 0.39, 0.15], { e: 0.65 });
+    const L = [0.52, 0.68, 0.74, 0.66];
+    for (let i = 0; i < 4; i++) { const y = -0.285 + i * 0.19; b.sweep([[0.2, y, 0], [0.3 + L[i] * 0.5, y * 1.01, 0.01], [0.34 + L[i], y * 1.02, 0.02]], (t) => [0.097 - t * 0.015, 0.09 - t * 0.015], { nv: 14, nu: 12 }); }
+    b.blob([-0.08, 0.2, 0.08], [0.26, 0.17, 0.12], { seg: [14, 10] });
+    b.sweep([[-0.12, 0.3, 0.08], [0.14, 0.43, 0.14], [0.44, 0.4, 0.15]], (t) => 0.12 - t * 0.03, { nv: 12 });
+    b.sweep([[-0.3, 0, 0], [-0.8, 0.01, 0], [-1.5, 0.03, 0]], (t) => [0.25 * (1 - t * 0.45), 0.17 * (1 - t * 0.4)], { cap1: 0.1, info: fadeAlong('x', -0.6, -1.4) });
+    b.blob([-0.42, 0, 0], [0.1, 0.3, 0.22], { e: 0.6, acc: 1 });
     return b.done();
   }),
-  // Fist punching toward +X, knuckles at x≈0.45.
+  // Fist punching toward +X, knuckles at x≈0.5.
   fist: () => once('fist', () => {
     const b = new Build();
-    b.blob([0, 0, 0], [0.42, 0.46, 0.36], { e: 0.65 });
-    for (let i = 0; i < 4; i++) { const y = -0.33 + i * 0.22; b.blob([0.36 - Math.abs(i - 1.8) * 0.03, y, 0.04], [0.17, 0.125, 0.34], { e: 0.8, seg: [14, 10] }); }
-    b.sweep([[-0.1, 0.42, 0.2], [0.18, 0.36, 0.42], [0.3, 0.05, 0.45]], (t) => 0.15 - t * 0.02, { nv: 12 });
-    b.blob([-0.45, 0, 0], [0.13, 0.4, 0.34], { e: 0.55, acc: 1 });
-    b.sweep([[-0.45, 0, 0], [-1.0, 0, 0], [-1.6, 0, 0]], (t) => [0.34 * (1 - t * 0.6), 0.3 * (1 - t * 0.6)], { cap1: 0.1, info: fadeAlong('x', -0.65, -1.55) });
+    b.blob([-0.04, 0, -0.02], [0.42, 0.45, 0.34], { e: 0.6 });
+    for (let i = 0; i < 4; i++) {
+      const y = -0.33 + i * 0.22, x = 0.34 - Math.abs(i - 2) * 0.025;
+      b.blob([x, y, 0.06], [0.17, 0.118, 0.33], { e: 0.85, seg: [16, 12] });
+      b.blob([x - 0.16, y, 0.3], [0.2, 0.11, 0.1], { e: 0.9, seg: [12, 8], shade: -0.15 });
+    }
+    b.sweep([[-0.22, 0.36, 0.22], [0.04, 0.4, 0.4], [0.2, 0.12, 0.44]], (t) => 0.14 - t * 0.025, { nv: 14, shade: 0.1 });
+    b.blob([-0.47, 0, 0], [0.12, 0.38, 0.33], { e: 0.55, acc: 1 });
+    b.sweep([[-0.45, 0, 0], [-1.0, 0, 0], [-1.7, 0, 0]], (t) => [0.32 * (1 - t * 0.45), 0.28 * (1 - t * 0.45)], { cap1: 0.1, info: fadeAlong('x', -0.7, -1.6) });
     return b.done();
   }),
   // Kicking leg. The shin runs along +X to the ankle at the origin; toes point +Y, sole faces +X.
   foot: () => once('foot', () => {
     const b = new Build();
-    b.sweep([[-1.8, 0.05, 0], [-0.9, 0.02, 0], [0.05, 0, 0]], (t) => 0.14 + 0.2 * Math.sin(Math.min(1, t * 1.25) * Math.PI) * 0.8 + t * 0.08, { cap0: 0.1, nv: 18, info: fadeAlong('x', -0.6, -1.75) });
-    b.blob([-0.36, 0.01, 0], [0.1, 0.27, 0.27], { e: 0.6, acc: 1 });
-    b.blob([0.14, -0.12, 0], [0.25, 0.26, 0.23]);
-    b.sweep([[0.12, -0.3, 0], [0.14, 0.15, 0], [0.24, 0.6, 0], [0.28, 0.95, 0]], (t) => [0.27 - t * 0.14, 0.21 + Math.sin(t * 2.6) * 0.1], { nv: 18, nu: 16 });
-    for (let i = 0; i < 4; i++) b.blob([0.3, 0.98 - i * 0.05, 0.17 - i * 0.115], [0.1, 0.12 - i * 0.012, 0.085 - i * 0.008], { seg: [10, 8] });
+    // calf swells behind the shin
+    b.sweep([[-1.9, -0.02, 0], [-1.2, -0.06, 0], [-0.6, -0.01, 0], [0.1, 0, 0]], (t) => { const c = Math.sin(Math.min(1, t * 1.15) * Math.PI); return [0.17 + 0.12 * c * (1 - t * 0.4) + 0.04 * (1 - t), 0.17 + 0.08 * c]; }, { cap0: 0.1, nv: 20, nu: 14, info: fadeAlong('x', -0.75, -1.8) });
+    b.blob([-0.3, 0, 0], [0.09, 0.23, 0.23], { e: 0.6, acc: 1, seg: [16, 10] });
+    b.blob([0.14, -0.15, 0], [0.22, 0.22, 0.2], { seg: [16, 12] }); // heel
+    // instep slopes down to the ball of the foot
+    b.sweep([[0.15, -0.2, 0], [0.16, 0.15, 0], [0.21, 0.5, 0], [0.25, 0.8, 0]], (t) => [0.22 - t * 0.09, 0.19 + t * 0.07], { nv: 18, nu: 16, e: 0.85 });
+    for (let i = 0; i < 4; i++) b.blob([0.26, 0.84 - i * 0.035 - (i ? 0.02 : 0), 0.15 - i * 0.1], [0.09 - i * 0.008, 0.11 - i * 0.012, 0.075 - i * 0.008], { seg: [10, 8] });
     return b.done();
   }),
   // Toy mallet. The grip is at the origin, the handle runs along +X and the head strikes along Y.
@@ -189,20 +207,16 @@ export const G = {
     b.sweep([[-0.2, 0, 0], [0.6, 0, 0], [1.2, 0, 0]], 0.1, { acc: 1, nv: 10 });
     b.blob([-0.22, 0, 0], [0.14, 0.14, 0.14], { seg: [12, 10] });
     b.blob([1.3, 0, 0], [0.46, 0.62, 0.46], { e: 0.45, e2: 1, seg: [28, 20] });
-    for (const s of [-1, 1]) b.blob([1.3, s * 0.36, 0], [0.49, 0.1, 0.49], { e: 0.6, e2: 1, acc: 1, seg: [28, 10] });
+    for (const s of [-1, 1]) {
+      b.blob([1.3, s * 0.36, 0], [0.49, 0.1, 0.49], { e: 0.6, e2: 1, acc: 1, seg: [28, 10] });
+      b.blob([1.3, s * 0.58, 0], [0.36, 0.1, 0.36], { e: 0.7, e2: 1, acc: 0.6, seg: [20, 8] });
+    }
     return b.done();
   }),
-  brick: () => once('brick', () => new Build().blob([0, 0, 0], [0.5, 0.25, 0.25], { e: 0.28, seg: [12, 8] }).done()),
-  rock: () => once('rock', () => new Build().blob([0, 0, 0], [1, 0.75, 0.85], { e: 0.7, seg: [10, 8], warp: ([x, y, z]) => { const k = 1 + 0.18 * Math.sin(x * 3.1 + y * 2.3 + 1) + 0.12 * Math.sin(z * 4 + x * 2); return [x * k, y * k, z * k]; } }).done()),
-  // Curved armor plate in the XY plane, bulging toward +Z, tapering toward -Y.
-  plate: () => once('plate', () => new Build().blob([0, 0, 0], [0.4, 0.62, 0.12], { e: 0.6, seg: [16, 12], warp: ([x, y, z]) => {
-    const t = clamp01(0.5 - y / 1.24), w = (1 - Math.max(0, t - 0.35) * 1.2) * (0.8 + 0.2 * Math.min(1, t * 4));
-    return [x * w, y, z - x * x * 0.8 + (z > 0 ? 0.1 * Math.max(0, 1 - Math.abs(x) * 3) : 0)];
-  } }).done()),
+  brick: () => once('brick', () => new Build().blob([0, 0, 0], [0.5, 0.25, 0.25], { e: 0.3, seg: [16, 10] }).done()),
+  rock: () => once('rock', () => new Build().blob([0, 0, 0], [1, 0.75, 0.85], { e: 0.8, seg: [12, 9], warp: ([x, y, z]) => { const k = 1 + 0.16 * Math.sin(x * 2.6 + y * 2.1 + 1) + 0.1 * Math.sin(z * 3.2 + x * 1.8); return [x * k, y * k, z * k]; } }).done()),
   // Upturned slab of ground.
-  slab: () => once('slab', () => new Build().blob([0, 0, 0], [0.6, 0.22, 0.45], { e: 0.45, seg: [14, 10], warp: ([x, y, z]) => [x * (1 + 0.15 * Math.sin(z * 6)), y, z * (1 + 0.2 * Math.sin(x * 5 + 1))] }).done()),
-  // Bow shock for energy: a paraboloid opening toward -Z, nose at the origin. uv.y runs nose to tail.
-  bow: () => once('bow', () => grid(40, 16, (u, v) => { const a = u * TAU, r = Math.sqrt(v); return [Math.cos(a) * r, Math.sin(a) * r, -v * 1.6]; })),
+  slab: () => once('slab', () => new Build().blob([0, 0, 0], [0.6, 0.2, 0.45], { e: 0.55, seg: [18, 10], warp: ([x, y, z]) => [x * (1 + 0.12 * Math.sin(z * 5)), y, z * (1 + 0.15 * Math.sin(x * 4 + 1))], info: (p) => [p.y > 0.1 ? 0.6 : 0, 1, 0] }).done()),
   // Straight tapered spike along +Y.
   spike: () => once('spike', () => grid(10, 8, (u, v) => { const a = u * TAU, r = (1 - v) ** 1.2; return [Math.cos(a) * r, v, Math.sin(a) * r]; })),
 };

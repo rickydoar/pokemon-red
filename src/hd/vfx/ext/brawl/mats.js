@@ -3,8 +3,8 @@ import { shader } from '../../../shared.js';
 import { PREMUL, COMMON } from '../../mats.js';
 import { vfxTex } from '../../tex.js';
 
-// Materials for the brawl moves: sculpted props (with an ink outline) and flat graphic cards.
-// Both keep the uEro layout of the shared effects so they can live in the stage's list.
+// Materials for the brawl moves: sculpted props (with an ink outline), flat graphic cards and a tiled armor shell.
+// All keep the uEro layout of the shared effects so they can live in the stage's list.
 
 const UNI = /* glsl */`
 uniform vec4 uEro; // erosion, opacity, time, glow
@@ -45,45 +45,47 @@ void main(){
 const PROP_FS = UNI + COMMON + /* glsl */`
 varying vec3 vN; varying vec3 vW; varying vec3 vL; varying vec3 vI; varying vec3 vTint;
 void main(){
-  // uExt: flash, sheen position, style (0 energy, 1 matte, 2 metal), seed
+  // uExt: flash, unused, style (0 energy, 1 matte), seed
   float T = uEro.z; float style = uExt.z;
   vec2 nuv = vL.xy*.55 + vec2(vL.z*.37, vL.z*.21) + uExt.w;
-  vec4 nz = texture2D(uTex, nuv + vec2(0., style<.5 ? -T*.5 : 0.));
-  float solid = vI.y;
-  float f = solid*1.25 - .25 + (nz.b-.5)*.9*(1.-solid*.8) - uEro.x*1.5;
-  if (uEro.x > 0.) f = min(f, 1.05 - uEro.x*1.6 + (nz.r-.5)*1.1);
-  if (f < 0.) discard;
-  float burn = (1.-smoothstep(0.,.12,f)) * step(.001, uEro.x + (1.-solid));
+  vec4 nz = texture2D(uTex, nuv);
+  // trailing limbs thin out smoothly along streaks; erosion eats the whole prop
+  float tail = smoothstep(0., 1., vI.y*1.15 + (nz.b-.5)*.35*(1.-vI.y));
+  float f = uEro.x > 0. ? 1.05 - uEro.x*1.6 + (nz.r-.5)*1.1 - (1.-vI.y)*.6 : 1.;
+  if (f < 0. || tail < .01) discard;
+  float burn = (1.-smoothstep(0.,.12,f)) * step(.001, uEro.x);
   if (uExt2.x > 0.) { // ink outline
-    vec3 oc = style>.5 && style<1.5 ? uC0*.35 : mix(uC0*.55, uC1, .25);
+    vec3 oc = style>.5 ? uC0*.35 : mix(uC0*.55, uC1, .25);
     oc = mix(oc, uC2, burn);
-    gl_FragColor = outc(oc, uEro.y*.95, uC1*uEro.w*.25*uEro.y);
+    gl_FragColor = outc(oc, uEro.y*.9*tail*tail, uC1*uEro.w*.25*uEro.y*tail);
     return;
   }
   vec3 V = snorm(cameraPosition-vW); vec3 N = snorm(vN);
-  if (!gl_FrontFacing) N = -N;
+  
   vec3 vn = snorm((viewMatrix*vec4(N,0.)).xyz);
   float ndv = clamp(dot(N,V),0.,1.); float fr = 1.-ndv;
   // key light fixed to the view so props read the same from either side
   float key = dot(vn, normalize(vec3(-.45,.7,.55)));
-  float lit = mix(key, dot(N,uSunDir), style>.5&&style<1.5 ? .6 : .2) + vI.z;
+  float lit = mix(key, dot(N,uSunDir), style>.5 ? .6 : .2) + vI.z;
   vec3 base = mix(uC1, uAcc, vI.x)*vTint;
-  vec3 shade = mix(uC0, uAcc*mix(vec3(.55,.55,.72), uC1, .35), vI.x)*vTint;
+  vec3 shade = mix(uC0, uAcc*mix(vec3(.5,.48,.68), uC1, .4), vI.x)*vTint;
   vec3 light = mix(uC2, mix(uAcc, vec3(1.), .6), vI.x)*vTint;
   vec3 c; vec3 g = vec3(0.); float a = uExt2.y;
   float sp = dot(vn, normalize(vec3(-.4,.55,.73)));
   if (style < .5) {
-    c = mix(shade, base, smoothstep(-.05,.08,lit));
-    c = mix(c, light, smoothstep(.55,.66,lit)*.85);
-    float rim = smoothstep(.55,.7,fr);
-    c = mix(c, mix(light,uC3,.4), rim*.8);
-    float hl = aa(.955, sp);
+    c = mix(shade, base, smoothstep(.02,.14,lit));
+    c = mix(c, light, smoothstep(.62,.72,lit)*.7);
+    float rim = smoothstep(.6,.74,fr);
+    c = mix(c, mix(light,uC3,.35), rim*.75);
+    float hl = aa(.975, sp);
     c = mix(c, uC3, hl);
-    float flow = aa(.8, nz.b*.8+nz.r*.35)*(1.-vI.x*.7);
-    c = mix(c, light, flow*.2);
-    g = (uC2*rim*.7 + uC3*hl*.6 + base*.12 + uC2*flow*.2)*uEro.w;
+    // faint streaks of energy running back along the limb
+    float flow = smoothstep(.72,.9, texture2D(uTex, vec2(vL.y*.9+vL.z*.5+uExt.w, vL.x*.25+T*.8)).b)*(1.-vI.x*.8);
+    c = mix(c, light, flow*.18);
+    c = mix(c, uC2, (1.-tail)*.5);
+    g = (uC2*rim*.6 + uC3*hl*.5 + base*.1 + uC2*flow*.15 + uC1*(1.-tail)*.4)*uEro.w;
     a = mix(a, 1., max(rim, hl));
-  } else if (style < 1.5) {
+  } else {
     float m = smoothstep(.0,.14,lit);
     c = mix(shade*.95, base*1.08, m);
     c = mix(c, light, smoothstep(.6,.75,lit)*.5);
@@ -92,28 +94,10 @@ void main(){
     c = mix(c, hdFog(c, vW), .6);
     c = mix(c, hdDim(c), .6);
     g = uC2*uEro.w*(.1+fr*.5);
-  } else {
-    // polished plate: banded reflection
-    float r = reflect(-V,N).y;
-    float band = vn.y*.9 + vn.x*.35 + r*.3;
-    c = mix(shade, base, smoothstep(-.3,-.24,band));
-    c = mix(c, light, smoothstep(-.05,.03,band));
-    c = mix(c, base*.95, smoothstep(.35,.42,band)*.7);
-    c = mix(c, light, smoothstep(.62,.68,band));
-    float rim = smoothstep(.6,.72,fr);
-    c = mix(c, uC3, rim*.6);
-    float hl = aa(.95, sp);
-    c = mix(c, vec3(1.1), hl);
-    g = (uC2*rim*.5 + uC3*hl*.7)*uEro.w;
   }
-  // travelling sheen
-  float sd = (vW.y*.8 + vW.x*.3 + vW.z*.3) - uExt.y;
-  float sh = aa(0., .1-abs(sd)) + aa(0., .05-abs(sd+.34))*.7;
-  sh *= step(-50., uExt.y);
-  c = mix(c, vec3(1.15), sh*.85); g += vec3(1.)*sh*.8;
   c = mix(c, mix(uC2,uC3,.5), burn); g += uC2*burn*(.3+uEro.w*.6);
   c = mix(c, vec3(1.1), uExt.x*.6); g += uC2*uExt.x*.35;
-  float o = uEro.y;
+  float o = uEro.y*tail;
   gl_FragColor = outc(c, a*o, g*o);
 }`;
 
@@ -321,27 +305,47 @@ void main(){
     vec3 fill = mix(uC1,uC2,aa(0.,-q.x+q.y*.3));
     fill = mix(fill,vec3(1.2),aa(0.,.1-length(q-vec2(-.15,.05))));
     ink(d,.08,fill,c,a,g);
-  } else if (kind==16) { // ki aura silhouette behind a fighter
+  } else if (kind==16) { // ki aura: a teardrop of rising tongues. uExt: opacity, hollowness
     vec2 q = p;
-    vec4 n = texture2D(uTex, vec2(q.x*.6+uExt.w, q.y*.4-T*1.2));
-    vec4 n2 = texture2D(uTex, vec2(q.x*1.1-uExt.w, q.y*.6-T*1.8));
+    float n = texture2D(uTex, vec2(q.x*.7+uExt.w, q.y*.4-T*1.2)).r;
+    float n2 = texture2D(uTex, vec2(q.x*.55-uExt.w, q.y*.3-T*1.6)).b;
     float up = clamp(q.y*.5+.5,0.,1.);
-    vec2 e = vec2(q.x/(1.-max(q.y+.2,0.)*.55), (q.y+.25)*(q.y<-.25?1.25:.75));
-    float body = (.62-length(e))*1.8;
-    float f = body + (n.r-.5)*.5*(.3+up) + (n2.r-.5)*.3*up - uEro.x*1.3;
-    f = min(f, (1.-abs(p.y))*4.-.2); f = min(f,(1.-abs(p.x))*4.-.2);
+    float x = q.x + (n-.5)*.12*up;
+    // width profile: round base tapering to a point
+    float yb = q.y+.5;
+    float wid = yb<0. ? .66*sqrt(max(1.-yb*yb/.18,0.)) : .66*pow(max(1.-yb/1.3,0.),.65);
+    float body = (wid-abs(x))*1.5 - max(-yb-.4,0.)*4. - max(yb-1.1,0.)*3.;
+    float lick = (n2-.5)*(.3+up*1.1) + (n-.5)*.3;
+    float f = body + lick - uEro.x*1.2;
+    f = min(f, (.98-abs(p.y))*3.); f = min(f,(.98-abs(p.x))*3.);
     a = aa(0.,f);
-    c = mix(uC0,uC1,aa(.12,f)); c = mix(c,uC2,aa(.4,f+ (n2.r-.5)*.3)); float core=aa(.75,f); c=mix(c,uC3,core*.7);
-    g = c*a*uEro.w*(.25+core*.5); a *= uExt.x;
+    c = mix(uC0,uC1,aa(.07,f)); c = mix(c,uC2,aa(.28,f));
+    float core = aa(.6, f+(n2-.5)*.3); c = mix(c,uC3,core*.8);
+    float hollow = mix(1., .4, uExt.y*smoothstep(.2,.7,f));
+    g = c*a*uEro.w*(.2+core*.3)*hollow; a *= uExt.x*hollow;
   } else if (kind==17) { // shield emblem
     vec2 q = vec2(abs(p.x), p.y);
-    float wdt = .62*(1.-(1.-smoothstep(-.85,.1,q.y))*.98);
-    float top = .68 - .12*cos(q.x*5.);
+    float wdt = .6*sqrt(clamp((q.y+.85)/1.05,0.,1.));
+    float top = .66 - .14*(1.-smoothstep(0.,.6,q.x));
     float d = max(q.x-wdt, max(q.y-top, -.85-q.y));
     vec3 fill = mix(uC1,uC2,step(p.x,0.));
-    fill = mix(fill,uC3,aa(0.,.03-abs(d+.13)));
-    float ch = abs(q.y+q.x*.7-.12)-.08; fill = mix(fill,uC3,aa(0.,-max(ch,q.x-.3)));
+    fill = mix(fill,uC3,aa(0.,.03-abs(d+.12)));
+    float ch = abs(q.y+q.x*.7-.15)-.08; fill = mix(fill,uC3,aa(0.,-max(ch,q.x-.28)));
     ink(d,.07,fill,c,a,g);
+  } else if (kind==18) { // bow wave: a crescent bulging toward +x with trailing streaks
+    float n = texture2D(uTex, vec2(p.y*.8+uExt.w, p.x*.3+T*1.6)).b;
+    float n2 = texture2D(uTex, vec2(p.y*.5-uExt.w, p.x*.25+T*1.1)).r;
+    float y = abs(p.y)/.85;
+    float front = .75 - 1.2*y*y;
+    float th = .36*max(1.-y*y,0.) + .05;
+    float d = front-p.x;
+    float f = min(d*6., (th + (n-.45)*.8*(.5+y) + (n2-.5)*.2 - d)*2.2) - uEro.x*1.2;
+    f = min(f, (1.-y)*4.); f = min(f, (p.x+1.)*2.);
+    a = aa(0.,f);
+    float heat = 1.-d/(th*1.2);
+    c = mix(uC0,uC1,aa(.12,f)); c = mix(c,uC2,aa(.2,heat+(n-.5)*.4)); float core = aa(.6,heat); c = mix(c,uC3,core);
+    g = c*a*uEro.w*(.35+core*.6) + uC1*exp(-max(-d,0.)*10.)*step(d,0.)*max(1.-y,0.)*.4*uEro.w*(1.-uEro.x);
+    a *= .92;
   }
   float o = uEro.y;
   gl_FragColor = outc(c, a*o, g*o*edgeFade);
@@ -396,7 +400,7 @@ void main(){
   gl_FragColor = outc(c, a*o, g*o);
 }`;
 
-export const ICON = { burst: 0, lines: 1, anger: 2, star: 3, print: 4, cleave: 5, crater: 6, reticle: 7, bolt: 8, pool: 9, cloud: 10, thrust: 11, halves: 12, pierce: 13, fissure: 14, sweat: 15, aura: 16, shield: 17 };
+export const ICON = { burst: 0, lines: 1, anger: 2, star: 3, print: 4, cleave: 5, crater: 6, reticle: 7, bolt: 8, pool: 9, cloud: 10, thrust: 11, halves: 12, pierce: 13, fissure: 14, sweat: 15, aura: 16, shield: 17, bow: 18 };
 
 const v4 = () => ({ value: new THREE.Vector4() });
 const col = () => ({ value: new THREE.Color() });

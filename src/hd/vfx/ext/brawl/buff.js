@@ -1,15 +1,17 @@
-import { V, UP, TAU, cnt, seg, rdir, ease, clamp, lerp, rand, SH, PAL } from '../../stage.js';
-import { snd, faceCam, ring, groundRing, flare, glowAt, sparks, glints, dust, gather, streak, pillar, chevrons } from '../../kit.js';
+import { V, TAU, cnt, seg, rdir, ease, lerp, rand, SH, PAL } from '../../stage.js';
+import { snd, faceCam, ring, groundRing, flare, sparks, glints, gather, streak, pillar, chevrons } from '../../kit.js';
 import { vortex } from '../../water.js';
 import { ICON } from './mats.js';
-import { P, shell, icon, view, lift, scaleOf, frame, heroShot, squash, spring, sticker, lines, bolt, pool, cleave, debris, dustWave, shockSkirt, aura, surgeOn } from './kit.js';
+import { P, shell, icon, view, lift, scaleOf, fit, heroShot, squash, spring, sticker, lines, bolt, pool, debris, dustWave, shockSkirt, aura, surgeOn } from './kit.js';
 
 // ---------- Harden: armor tiles lock into a shell and take a polish ----------
 export async function harden(C) {
   const S = C.S, A = C.A, sg = C.surge, pal = sg ? P.steelG : P.steel, K = scaleOf(A) * (sg ? 1.3 : 1);
   const H = Math.max(A.h * 1.12 + 0.2, Math.min(A.r, 2.8) + 0.3), R = Math.max(Math.min(A.r, 2.8) + 0.5, H * 0.75);
   const top = H * (sg ? 1.3 : 1) + 0.6 * K;
-  frame(C, C.home.clone().setY((top + 0.5 * K) * 0.5), (top + 0.6 * K) * 1.3, { ang: 130, fov: 40, h: 0.5, push: 0.06, wide: R * (sg ? 4.4 : 3.6) });
+  const rim = R * (sg ? 1.6 : 1.35), pts = [C.home.clone().setY(top + 0.6 * K)];
+  for (let i = 0; i < 8; i++) pts.push(C.home.clone().add(V(Math.cos(i * 0.785) * rim, 0, Math.sin(i * 0.785) * rim)));
+  fit(C, pts, { ang: 130, fov: 40, h: 0.4, push: 0.05, fill: 0.9 });
   surgeOn(C, pal);
   C.play('charge', 0.6); snd('buff');
   const lock = 0.5, life = sg ? 1.9 : 1.5, c0 = C.home.x * 0.3 + C.home.z * 0.3;
@@ -27,7 +29,7 @@ export async function harden(C) {
   await C.tw(lock, (k) => { if (!C.acted) squash(A, 0.1 * k); C.lunge(-0.4 * k); }, ease.out);
   C.hit(); snd('coin'); S.shake(0.25);
   const c = C.mid(), [q] = lift(S, c, R);
-  flare(S, q.clone().addScaledVector(view(S).r, R * 0.6).add(V(0, H * 0.3, 0)), 0.9 * K, { pal, life: 0.4, sx: 1.4, glow: 1 });
+  flare(S, q.clone().addScaledVector(view(S).r, R * 0.6).add(V(0, H * 0.3, 0)), 0.6 * K, { pal, life: 0.35, sx: 1.4, glow: 0.9 });
   ring(S, c, R * 2, { pal, face: 'cam', life: 0.35, w: 0.15 });
   sparks(S, c, 18, 10 * K, { pal: PAL.gold, s: 0.04 });
   const at = C.home.clone().setY(top);
@@ -43,7 +45,7 @@ export async function harden(C) {
 // ---------- Focus Energy: draw everything inward, then ignite ----------
 export async function focusenergy(C) {
   const S = C.S, A = C.A, sg = C.surge, pal = sg ? P.kiG : P.ki, K = scaleOf(A) * (sg ? 1.4 : 1);
-  heroShot(C, { room: 3, min: 1.5, up: 0.3, ang: 140, h: -0.3, push: 0.08 });
+  heroShot(C, { room: 3.2, min: 1.5, up: 0.4, ang: 140, h: -0.3, push: 0.08 });
   surgeOn(C, pal); S.setDim(sg ? 0.75 : 0.55); S.setVig(0.55);
   const R = Math.min(A.r, 2.6) + 0.3, c = C.mid(), ch = sg ? 0.8 : 0.6;
   C.play('charge', ch + 0.2); snd('surge');
@@ -66,7 +68,7 @@ export async function focusenergy(C) {
   const hold = sg ? 1.3 : 1.0;
   flare(S, C.mouth().add(V(0, A.h * 0.1, 0)), 0.7 * K, { pal: PAL.gold, life: 0.35, sx: 2.4, glow: 1 });
   S.post({ flash: 0.15, col: pal[2], blur: 0.4, shock: 0.6, at: c }); S.shake(0.5);
-  aura(S, () => C.home, A, pal, hold + 0.2, sg ? 1.4 : 1.1, { glow: 0.7, n: sg ? 11 : 8 });
+  aura(S, () => C.home, A, pal, hold + 0.2, sg ? 1.4 : 1.15, { glow: 0.8, n: sg ? 8 : 6 });
   vortex(S, C.home, R + 0.4, A.h + 1.2 * K, hold, { energy: true, pal: PAL.gold, n: 2, w: 0.12 * K, spin: 10, turns: 1, r1: R * 0.7, glow: 0.9 });
   pool(S, C.home, R * 3, { pal, dark: 0, life: hold + 0.2, glow: 0.7, core: 0, fn: (f, k) => { f.op = Math.sin(Math.PI * Math.min(1, k * 1.2 + 0.2)); } });
   groundRing(S, C.home, 4.5 * K, { pal, life: 0.5 }); shockSkirt(S, C.home, 3.5 * K, 0.8 * K, pal, 0.45);
@@ -76,7 +78,7 @@ export async function focusenergy(C) {
   // pebbles float up in the pressure
   for (let i = 0, N = cnt(14); i < N; i++) { const a = rand(0, TAU), r = R + rand(0.3, 1.5); S.P.add(SH.shard, V(C.home.x + Math.cos(a) * r, 0.1, C.home.z + Math.sin(a) * r), V(0, rand(1, 2.5), 0), { c: 0x8a7a80, s: rand(0.06, 0.12), s1: 0.05, life: hold, spin: 3, I: 0, wob: 3 }); }
   for (let i = 0; i < (sg ? 8 : 4); i++) S.after(0.1 + i * 0.14, () => bolt(S, c.clone().add(rdir(R)), 0.7 * K, { pal, life: 0.18 }));
-  chevrons(S, A, true, PAL.gold, 4);
+  chevrons(S, { home: A.home, h: A.h, r: R * 1.3 + 0.2 }, true, PAL.gold, 4);
   if (sg) { pillar(S, C.home, R * 1.3, 12, { pal, life: 1.2, glow: 1.2 }); debris(S, C.home.clone().setY(0.2), 12, { r: R, up: 9, s: 0.2 }); }
   await C.tw(hold * 0.75, (k, t) => { if (!C.acted) squash(A, -0.08 * spring(t, 20, 5)); A.c.flash(pal[1], 0.4 * (1 - seg(t, 0, 0.25)) + 0.15 * (1 - t) * (0.7 + 0.3 * Math.sin(t * 40))); S.light(c, pal[1], 100); S.shake(0.08); }, ease.lin);
   A.c.flash(); C.o.scale.setScalar(A.s); S.setDim(0, 4);

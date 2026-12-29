@@ -3,7 +3,7 @@ import { GEO } from '../../geo.js';
 import { V, UP, TAU, cnt, seg, rdir, ease, clamp, lerp, rand, SH, PAL } from '../../stage.js';
 import { snd, faceCam, ring, groundRing, sparks, dust, gather, streak, pillar } from '../../kit.js';
 import { takeMat, giveMat, ICON } from './mats.js';
-import { G } from './geo.js';
+import { G, mirror } from './geo.js';
 
 export const P = {
   scuffle: [0x8a1c3a, 0xf0503c, 0xffa070, 0xfff0e0],
@@ -17,8 +17,8 @@ export const P = {
   severG: [0x6a0a6a, 0xe03ad0, 0xffa0f0, 0xffffff],
   steel: [0x4a5c90, 0x98b4d8, 0xdcecff, 0xffffff],
   steelG: [0x8a5a20, 0xe8b860, 0xfff0b8, 0xffffff],
-  ki: [0xd8302a, 0xff6a2a, 0xffc040, 0xfff4c8],
-  kiG: [0xd06a00, 0xffb020, 0xfff080, 0xffffff],
+  ki: [0xd0500c, 0xff9a14, 0xffd040, 0xfffbe0],
+  kiG: [0xc01830, 0xff4a3a, 0xffb050, 0xfff8e0],
   sky: [0x3a6ad8, 0x78b0ff, 0xc8e4ff, 0xffffff],
   chop: [0xb0202a, 0xff5a30, 0xffb070, 0xfff6e8],
   kick: [0xc0401a, 0xff8a1a, 0xffd860, 0xffffff],
@@ -26,7 +26,6 @@ export const P = {
   clay: [0x7a3040, 0xc85a3a, 0xe8905e, 0xffe0c0],
   earth: [0x6a5070, 0xb08868, 0xe0c098, 0xfff0d8],
   sweat: [0x1a4a9a, 0x58b0ff, 0xb0e4ff, 0xffffff],
-  gold: PAL.gold,
 };
 
 // ---------- stage-managed objects ----------
@@ -59,14 +58,14 @@ class Item {
   }
 }
 const go = (f) => { f.fn?.(f, 0, 0); return f; };
-const STYLE = { energy: 0, matte: 1, metal: 2 };
+const STYLE = { energy: 0, matte: 1 };
 
 // A sculpted prop. `n` makes it instanced. Held props (no life) wait for release().
 export function prop(S, geo, o = {}) {
   const mk = (m) => (o.n ? new THREE.InstancedMesh(geo, m, o.n) : new THREE.Mesh(geo, m));
   const f = new Item(S, 'prop', mk, { life: 8, order: 16, ...o });
   const st = STYLE[o.style || 'energy'];
-  f.u.uExt.value.set(0, -99, st, rand(0, 5)); f.u.uExt2.value.set(0, o.alpha ?? (st ? 1 : 0.94), o.over || 0, 0);
+  f.u.uExt.value.set(0, 0, st, rand(0, 5)); f.u.uExt2.value.set(0, o.alpha ?? (st ? 1 : 0.94), o.over || 0, 0);
   if (o.n) { f.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); const c = new THREE.Color(); for (let i = 0; i < o.n; i++) f.mesh.setColorAt(i, c.setScalar(rand(0.86, 1.1))); }
   const ink = o.ink ?? (o.n ? 0 : 0.022);
   if (ink > 0) {
@@ -104,11 +103,11 @@ export function lift(S, p, d) {
   return [p.clone().addScaledVector(to, dd / L), (L - dd) / L];
 }
 // Orient a prop in the view plane: local +X along screen angle `ang`, local +Z toward the camera.
-// flip mirrors it so that +X runs the other way while +Y stays up. yaw/pitch turn it for depth.
+// flip mirrors it so that +X runs the other way while +Y stays up and the same face shows. yaw/pitch turn it for depth.
 const _e = new THREE.Euler(), _q = new THREE.Quaternion();
 export function orient(S, m, ang, s, { flip = false, yaw = 0, pitch = 0 } = {}) {
   m.quaternion.copy(S.cam.quaternion);
-  if (flip) { m.rotateY(Math.PI); m.rotateZ(-ang); } else m.rotateZ(ang);
+  if (flip) { if (!m.userData.mirrored) { m.userData.mirrored = true; m.geometry = mirror(m.geometry); for (const c of m.children) c.geometry = m.geometry; } m.rotateY(Math.PI); m.rotateZ(-ang); } else m.rotateZ(ang);
   if (yaw || pitch) m.quaternion.multiply(_q.setFromEuler(_e.set(pitch, flip ? -yaw : yaw, 0, 'YXZ')));
   if (s !== undefined) m.scale.setScalar(Math.max(0.001, s));
   return m;
@@ -121,9 +120,9 @@ export const scaleOf = (s) => clamp(bulk(s) / 1.8, 0.8, 1.9);
 
 // Frame `at` so that `size` meters fill the height. ang: 0 looks from the attacker's end, 90 is side-on.
 export function frame(C, at, size, o = {}) {
-  const { ang = 60, fov = 42, h = 0, push = -0.06, k = 3, cut = true, wide = 0, drift = 0 } = o;
-  const cam = C.S.cam, asp = Math.max(1.6, cam.aspect || 1.78), tv = Math.tan((fov * Math.PI) / 360);
-  let d = Math.max(size / (2 * tv), wide / (2 * tv * asp));
+  const { ang = 60, fov = 42, h = 0, push = -0.06, k = 3, cut = true, drift = 0 } = o;
+  const tv = Math.tan((fov * Math.PI) / 360);
+  let d = size / (2 * tv);
   const a = (ang * Math.PI) / 180;
   const dirv = C.dir.clone().multiplyScalar(-Math.cos(a)).add(V(Math.sin(a), 0, 0)).normalize();
   const pos = at.clone().addScaledVector(dirv, d); pos.y = Math.max(0.6, at.y + h * d * 0.1 + d * 0.06);
@@ -144,37 +143,56 @@ export function heroShot(C, o = {}) {
   const s = Math.max(bulk(C.A), o.min || 0), at = C.home.clone().setY(Math.max(C.A.cy, s * 0.5) + (o.up || 0) * s);
   return frame(C, at, s * (o.room ?? 2.1) * (C.surge ? 1.25 : 1), { ang: 135, fov: 40, push: 0.08, ...o });
 }
-// Both fighters in frame, with `top` meters of headroom. Solves for perspective so neither end is cropped.
-export function twoShot(C, o = {}) {
-  const s = Math.max(bulk(C.A), bulk(C.D)), top = o.top ?? s * 1.6, fov = 44, ang = o.ang ?? 70;
-  const a = (ang * Math.PI) / 180, asp = Math.max(1.6, C.S.cam.aspect || 1.78), tv = Math.tan((fov * Math.PI) / 360), th = tv * asp;
-  const dirv = C.dir.clone().multiplyScalar(-Math.cos(a)).add(V(Math.sin(a), 0, 0)).normalize(), right = V(dirv.z, 0, -dirv.x);
-  const at = C.at(C.dist * (o.bias ?? 0.5), 0, Math.max(s * 0.55, top * 0.5));
-  const ends = [[C.home, bulk(C.A) * 0.6 + 0.9 + (o.back || 0)], [C.dh, bulk(C.D) * 0.6 + 0.4]];
-  let d = (top * 1.25) / (2 * tv);
-  for (let it = 0; it < 3; it++) {
-    let lo = 0, hi = 0;
-    for (const [p, m] of ends) { const rel = p.clone().sub(at).setY(0), z = rel.dot(dirv), x = rel.dot(right); lo = Math.min(lo, x - m); hi = Math.max(hi, x + m); d = Math.max(d, z + (Math.abs(x) + m) / (th * 0.95)); }
-    if (it < 2) { at.addScaledVector(right, (lo + hi) / 2 * 0.7); d = (top * 1.25) / (2 * tv); }
+// Fit a set of world points in frame from the given angle. `fill` is the share of the frame they may use.
+export function fit(C, pts, o = {}) {
+  const { ang = 70, fov = 44, fill = 0.86, h = 0.3, min = 3 } = o;
+  const asp = Math.max(1.6, C.S.cam.aspect || 1.78), tv = Math.tan((fov * Math.PI) / 360), th = tv * asp;
+  const a = (ang * Math.PI) / 180, el = Math.atan(h * 0.1 + 0.06);
+  const back = C.dir.clone().multiplyScalar(-Math.cos(a)).add(V(Math.sin(a), 0, 0)).normalize().multiplyScalar(Math.cos(el)).setY(Math.sin(el));
+  const right = V().crossVectors(UP, back).normalize(), up = V().crossVectors(back, right);
+  const at = V(); for (const p of pts) at.add(p); at.multiplyScalar(1 / pts.length);
+  const rel = V(), kx = th * fill, ky = tv * fill;
+  // each point bounds where the camera may sit; the bounds meet at the tightest fit
+  let x0 = -1e9, x1 = 1e9, y0 = -1e9, y1 = 1e9;
+  for (const p of pts) {
+    rel.subVectors(p, at); const x = rel.dot(right), y = rel.dot(up), z = rel.dot(back);
+    x0 = Math.max(x0, x + z * kx); x1 = Math.min(x1, x - z * kx);
+    y0 = Math.max(y0, y + z * ky); y1 = Math.min(y1, y - z * ky);
   }
-  return frame(C, at, d * 2 * tv, { fov, push: 0.03, drift: 0.6, ...o, ang });
+  at.addScaledVector(right, (x0 + x1) / 2).addScaledVector(up, (y0 + y1) / 2);
+  const d = Math.max(min / (2 * tv), (x0 - x1) / 2 / kx, (y0 - y1) / 2 / ky);
+  return frame(C, at, d * 2 * tv, { push: 0.03, ...o, ang, fov, h });
+}
+// Points bounding a fighter standing at p.
+export function bounds(s, p, pad = 0.3, top = s.h) {
+  const r = Math.min(s.r, 2.6) * 0.8 + pad;
+  return [V(p.x - r, p.y, p.z), V(p.x + r, p.y, p.z), V(p.x, p.y, p.z - r), V(p.x, p.y, p.z + r), V(p.x - r, p.y + top, p.z), V(p.x + r, p.y + top, p.z), V(p.x, p.y + top, p.z - r), V(p.x, p.y + top, p.z + r)];
+}
+// Both fighters in frame, with `top` meters of headroom.
+export function twoShot(C, o = {}) {
+  const s = Math.max(bulk(C.A), bulk(C.D)), top = o.top ?? s * 1.5;
+  const pts = [...bounds(C.A, C.at(-(o.back || 0)), 0.4), ...bounds(C.D, C.dh, 0.4)];
+  pts.push(C.at(C.dist * 0.8, 0, top), C.at(C.dist * 0.3, 0, Math.max(C.A.h, top * 0.8)));
+  return fit(C, pts, { drift: 0.5, fill: 0.84, ...o });
 }
 
 // ---------- body motion ----------
 const _ax = V(), _off = V(), _q0 = new THREE.Quaternion();
-// Tilt a fighter about its middle. pitch > 0 leans along `fwd`; roll > 0 rolls about fwd. Call after placing.
+// Tilt the attacker about its middle. pitch > 0 leans forward. Call after placing.
 export function tilt(C, s, pitch, roll = 0, yaw = 0) {
-  const o = s.c.obj, mine = s === C.A, fwd = mine ? C.dir : _fw.copy(C.dir).negate();
-  _q0.setFromEuler(mine ? C.rot0 : C.drot0);
-  _ax.crossVectors(UP, fwd).normalize();
-  _q.setFromAxisAngle(_ax, pitch);
-  if (roll) _q.premultiply(_q2.setFromAxisAngle(fwd, roll));
+  const o = s.c.obj, ln = lean(s);
+  _q0.setFromEuler(C.rot0);
+  _ax.crossVectors(UP, C.dir).normalize();
+  _q.setFromAxisAngle(_ax, pitch * ln);
+  if (roll) _q.premultiply(_q2.setFromAxisAngle(C.dir, roll * ln));
   if (yaw) _q.premultiply(_q2.setFromAxisAngle(UP, yaw));
   o.quaternion.copy(_q).multiply(_q0);
   _off.set(0, s.cy, 0).applyQuaternion(_q);
   o.position.x -= _off.x; o.position.y += s.cy - _off.y; o.position.z -= _off.z;
 }
-const _fw = V(), _q2 = new THREE.Quaternion();
+// Large creatures lean less.
+export const lean = (s) => clamp(2.2 / bulk(s), 0.4, 1);
+const _q2 = new THREE.Quaternion();
 export const squash = (s, k) => s.c.obj.scale.set(s.s * (1 + k * 0.6), s.s * (1 - k), s.s * (1 + k * 0.6));
 // Damped spring wobble starting at 1.
 export const spring = (t, f = 30, d = 9) => Math.exp(-t * d) * Math.cos(t * f);
@@ -185,8 +203,6 @@ export function spot(C, gap = 0.3, off = 0.7) {
   return C.at(Math.max(1, C.dist - (ra * 0.75 + rd * 0.75 + gap)), -off * Math.min(ra, 1.8), 0);
 }
 // Height that brings a small attacker's middle up toward a tall defender.
-// Large creatures lean less.
-export const lean = (s) => clamp(2.2 / bulk(s), 0.4, 1);
 export const reach = (C, k = 0.7) => clamp((C.D.cy - C.A.cy) * k, 0, 2.2);
 
 export function trails(C, a, b, pal, d, o = {}) {
@@ -199,13 +215,11 @@ export function trails(C, a, b, pal, d, o = {}) {
 export async function dash(C, to, o = {}) {
   const { w = 0.22, d = 0.24, hop = 0.4, pal = PAL.hit, back = 0.6, cam = true } = o, S = C.S;
   if (cam) {
-    const a = bulk(C.A), d = bulk(C.D);
+    const a = bulk(C.A), b = bulk(C.D);
     if (C.surge) heroShot(C, { ang: 60, room: 2.2 });
-    else if (Math.max(a, d) > 2.6 || Math.max(a, d) / Math.min(a, d) > 1.5) {
-      // the stock chase shot crops mismatched or very large fighters
-      const at = C.at(C.dist * 0.45, 0, Math.max(C.A.cy, C.D.cy * 0.8));
-      frame(C, at, Math.max(a, d) * 2.6, { ang: 40, fov: 46, h: 0.6, push: 0.12, k: 4 });
-    } else C.shot('chase');
+    // the stock chase shot crops mismatched or very large fighters
+    else if (Math.max(a, b) > 2.6 || Math.max(a, b) / Math.min(a, b) > 1.5) twoShot(C, { ang: 55, fov: 46, push: 0.1, k: 4, back: 0.5 });
+    else C.shot('chase');
   }
   if (w) await C.windup(w, back, (k) => { if (!C.A.c.hd) squash(C.A, 0.12 * k); });
   C.o.scale.setScalar(C.A.s);
@@ -325,7 +339,7 @@ export function debris(S, p, n, o = {}) {
 export function heave(S, p, r, o = {}) {
   const n = Math.max(5, cnt(o.n || 9)), s = o.s || 0.8, life = o.life || 1.8, bits = [];
   for (let i = 0; i < n; i++) { const a = (i / n) * TAU + rand(-0.15, 0.15); bits.push({ a, r: r * rand(0.9, 1.1), s: s * rand(0.7, 1.2), t: rand(0.5, 0.9) }); }
-  return prop(S, G.slab(), { n, pal: earthPal(S), style: 'matte', glow: 0, life, order: 12, fn: (f, k) => {
+  return prop(S, G.slab(), { n, pal: earthPal(S), acc: S.indoor ? 0xb0a8b8 : 0x6a9a40, style: 'matte', glow: 0, life, order: 12, fn: (f, k) => {
     const up = ease.back(seg(f.t, 0, 0.14)) * (1 - ease.in(seg(k, 0.7, 1)));
     bits.forEach((b, i) => {
       _off.set(p.x + Math.cos(b.a) * b.r, (up - 0.75) * 0.4 * b.s, p.z + Math.sin(b.a) * b.r);
@@ -368,7 +382,7 @@ export function impact(C, p, K, pal, o = {}) {
   burst(S, p, 1.35 * K, { pal, life: 0.3, ...o });
   ring(S, p, 2.3 * K, { pal, face: 'cam', life: 0.32, w: 0.22, depthTest: false, order: 23 });
   sparks(S, p, 22 * Math.min(K, 2), 15 * Math.sqrt(K), { pal, s: 0.05 * Math.sqrt(K) });
-  S.post({ ab: 0.3 * (o.post ?? 1), blur: 0.25 * (o.post ?? 1), shock: 0.4 * (o.post ?? 1), at: p });
+  S.post({ ab: 0.2 * (o.post ?? 1), blur: 0.25 * (o.post ?? 1), shock: 0.4 * (o.post ?? 1), at: p });
   S.grassWave(p, 5 * K, 0.6); S.light(p, pal[1], 90 * K);
 }
 export function surgeOn(C, pal) {
@@ -376,7 +390,7 @@ export function surgeOn(C, pal) {
   S.setDim(0.65); S.setVig(0.45);
   gather(S, () => C.mid(), 44, 3.5 * K, { pal, over: 0.3, s: 0.06 });
   groundRing(S, C.home, 6, { pal, life: 0.6 });
-  aura(S, () => C.o.position, C.A, pal, 0.45, 0.95, { n: 6, a: 0.4 });
+  aura(S, () => C.o.position, C.A, pal, 0.45, 0.9, { n: 4, a: 0.6 });
 }
 export function surgeHit(C, pal, p = C.target(), o = {}) {
   if (!C.surge) return; const S = C.S;
@@ -390,26 +404,28 @@ export function surgeHit(C, pal, p = C.target(), o = {}) {
   sparks(S, p, 50, 24, { pal, s: 0.07, l: 1.5 });
   S.setDim(0, 2.5);
 }
-// Flame-like aura wrapped around a fighter: a soft backing and licking tongues.
+// Ki aura wrapped around a fighter: layered silhouettes behind it and a few rising tongues at its sides.
 export function aura(S, follow, s, pal, life, K = 1, o = {}) {
-  const R = (Math.max(Math.min(s.r, 2.6) * 0.75, Math.min(s.h, 5) * 0.4) + 0.15) * K, h = (Math.min(s.h, 6) + 0.5) * (0.8 + K * 0.3);
-  const glow = o.glow ?? 0.8;
-  const back = icon(S, ICON.aura, { pal, life, glow: glow * 0.6, order: 8, depthTest: true, ext: [o.a ?? 0.6], fn: (f, k) => {
-    const q = follow(), d = _off.set(q.x - S.cam.position.x, 0, q.z - S.cam.position.z).normalize(), g = ease.out(seg(f.t, 0, 0.2));
-    const H = h * 0.95 * g + 0.01;
-    f.mesh.position.set(q.x, q.y + H * 0.55, q.z).addScaledVector(d, R * 0.8);
+  const R = (Math.max(Math.min(s.r, 2.6) * 0.8, Math.min(s.h, 5) * 0.42) + 0.2) * K, h = (Math.min(s.h, 6) + 0.4) * (0.75 + K * 0.35);
+  const glow = o.glow ?? 0.8, a = o.a ?? 0.85;
+  const layer = (m, op, order, depth) => icon(S, ICON.aura, { pal, life, glow: glow * 0.8, order, depthTest: true, ext: [op, 0.5], fn: (f, k) => {
+    const q = follow(), d = _off.set(q.x - S.cam.position.x, 0, q.z - S.cam.position.z).normalize(), g = ease.back(seg(f.t, 0, 0.25));
+    const H = h * 0.78 * m * g + 0.01, pulse = 1 + Math.sin(f.t * 30 + m) * 0.03;
+    f.mesh.position.set(q.x, q.y + H * 0.9, q.z).addScaledVector(d, R * depth);
     f.mesh.rotation.set(0, Math.atan2(-d.x, -d.z), 0);
-    f.mesh.scale.set(R * 2.1, H, 1); f.ero = seg(k, 0.7, 1);
+    f.mesh.scale.set(R * 2.1 * m * pulse * (0.5 + 0.5 * g), H, 1); f.ero = seg(k, 0.7, 1);
   } });
-  // tongues stand around the far side so the fighter stays readable
-  const n = Math.max(4, cnt(o.n || 9)), q0 = follow(), away = Math.atan2(q0.z - S.cam.position.z, q0.x - S.cam.position.x);
+  const back = layer(1.2, a * 0.7, 7, 0.9);
+  layer(0.95, a, 8, 0.7);
+  // tongues stand at the sides so the fighter stays readable
+  const n = Math.max(2, cnt(o.n || 6)), q0 = follow(), away = Math.atan2(q0.z - S.cam.position.z, q0.x - S.cam.position.x);
   for (let i = 0; i < n; i++) {
-    const u = (i / (n - 1)) * 2 - 1, a = away + u * 1.9 + rand(-0.1, 0.1), ca = Math.cos(a), sa = Math.sin(a), L = h * (1.35 - Math.abs(u) * 0.5) * rand(0.85, 1.15), w = Math.min(R, h * 0.6) * rand(0.3, 0.42), dl = rand(0, 0.08);
+    const sg = i % 2 ? 1 : -1, an = away + sg * rand(1.0, 1.6), ca = Math.cos(an), sa = Math.sin(an), L = h * rand(0.7, 1.2), w = Math.min(R, h * 0.6) * rand(0.16, 0.24), dl = rand(0, 0.1);
     const A = V(), B = V(), M = V();
-    S.tube('fire', { lo: true, a: V(), b: V(0, 1, 0), pal, life, r0: w * 0.8, r1: w * 0.25, bulge: w * 0.35, taper: 0.15, cap: 0.5, round: 0, wob: [w * 0.35, 1, 11, 0.5], flow: [1, 0.5, 0.1, -2.2], mask: [0, 0.1, 0.8, 0], ext: [0.2, 0.5, 0, 0], glow, op: 0.9, order: 11, fn: (f, k) => {
+    S.band('energy', { a: V(), b: V(0, 1, 0), pal, life, r0: w, r1: w * 0.3, bulge: w * 0.4, taper: 0.2, cap: 0.6, round: 0, wob: [w * 0.5, 1, 12, 0.5], flow: [0.6, 0.4, 0.1, -2.4], mask: [1, 0.15, 0.7, 0.7], ext: [0, 0.85, 0, 0], glow, order: 11, fn: (f, k) => {
       const q = follow();
-      A.set(q.x + ca * R, q.y, q.z + sa * R); B.set(q.x + ca * R * 0.55, q.y + L, q.z + sa * R * 0.55); M.set(q.x + ca * R * 1.35, q.y + L * 0.4, q.z + sa * R * 1.35);
-      f.path(A, B, M); f.win(0, ease.out(seg(f.t, dl, dl + 0.22))); f.ero = 0.1 + seg(k, 0.65, 1);
+      A.set(q.x + ca * R * 0.8, q.y, q.z + sa * R * 0.8); B.set(q.x + ca * R * 0.6, q.y + L, q.z + sa * R * 0.6); M.set(q.x + ca * R * 1.3, q.y + L * 0.4, q.z + sa * R * 1.3);
+      f.path(A, B, M); f.win(0, ease.out(seg(f.t, dl, dl + 0.22))); f.ero = seg(k, 0.65, 1);
     } });
   }
   return back;

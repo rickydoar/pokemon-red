@@ -1,8 +1,8 @@
-import { V, TAU, cnt, seg, rdir, ease, clamp, lerp, rand, SH, PAL } from '../../stage.js';
-import { snd, faceCam, ring, groundRing, star, flare, glowAt, sparks, glints, dust, gather, leaves, slash, streak } from '../../kit.js';
+import { V, cnt, seg, rdir, ease, lerp, rand, SH, PAL } from '../../stage.js';
+import { snd, faceCam, ring, flare, glowAt, sparks, dust, gather, leaves, streak } from '../../kit.js';
 import { ICON } from './mats.js';
 import { G } from './geo.js';
-import { P, prop, icon, view, side, orient, bulk, scaleOf, frame, closeUp, heroShot, twoShot, tilt, squash, spring, spot, reach, dash, retreat, jolt, burst, lines, thrust, cleave, pierce, fissure, impact, surgeOn, surgeHit } from './kit.js';
+import { P, prop, icon, view, side, orient, bulk, scaleOf, frame, closeUp, heroShot, twoShot, tilt, squash, spring, spot, reach, dash, retreat, jolt, burst, thrust, cleave, pierce, fissure, impact, surgeOn, surgeHit } from './kit.js';
 
 const PI = Math.PI;
 const chips = (S, p, n, sp, s, cols = [0xfff6e0, 0xffe0b0]) => { for (let i = 0, N = cnt(n); i < N; i++) S.P.add(SH.shard, p, rdir(sp * rand(0.4, 1)), { c: cols[i % cols.length], s: s * rand(0.6, 1.3), s1: s * 0.4, life: rand(0.4, 0.7), g: 14, drag: 2, spin: rand(-12, 12), I: 0.4 }); };
@@ -90,16 +90,15 @@ export async function superfang(C) {
     f.mesh.position.copy(p); faceCam(S, f.mesh); f.mesh.scale.setScalar(Math.max(0.001, 2.8 * K * ease.back(seg(f.t, 0, 0.2))));
     f.k = split < 0 ? 0 : ease.out(seg(f.t - split, 0, 0.7)) * 0.6 + seg(f.t - split, 0, 0.7) * 0.4; f.op = split < 0 ? 0.7 : 1;
   } });
-  const J = jaws(C, G.greatFangs(), p, 0.95 * K, pal, { lower: 0.85, acc: 0xf4ecff, glow: 1 });
+  const J = jaws(C, G.greatFangs(), p, 0.95 * K, pal, { lower: 0.85, acc: 0xf6f0ff, glow: 1, yaw: 0.25 * side(C) });
   gather(S, p, 24, 3 * K, { pal, over: 0.15 });
   await J.bite(wind, 0.08, 2.2, 1.45);
   const landed = C.hit();
   if (landed) split = disc.t; else disc.kill();
-  J.done(0.36);
-  S.post({ ab: 0.6, blur: 0.4, shock: 0.6, at: p }); S.shake(0.8);
+  J.done(0.34, 0.3);
+  S.post({ ab: 0.35, blur: 0.3, shock: 0.6, at: p }); S.shake(0.8);
   cleave(S, q, 4.5 * K, 0.26 * K, 0, { pal, life: 0.55, glow: 1.1 });
-  cleave(S, q, 2 * K, 0.14 * K, PI / 2, { pal, life: 0.35 });
-  flare(S, q, 1.3 * K, { pal, life: 0.3, sx: 2.2, glow: 1 });
+    flare(S, q, 1.0 * K, { pal, life: 0.25, sx: 2.4, glow: 1 });
   const v = view(S);
   for (const d of [1, -1]) sparks(S, p, 18, 20, { pal, dir: v.r.clone().multiplyScalar(d), spread: 0.25 });
   chips(S, p, 14, 8, 0.13 * kd, [pal[1], pal[2]]);
@@ -133,7 +132,7 @@ function jab(C, p, s, pal, o = {}) {
 export async function peck(C) {
   const S = C.S, A = C.A, D = C.D, sg = C.surge, pal = sg ? [0x4a3ad0, 0x8a7aff, 0xd0c8ff, 0xffffff] : P.sky, K = scaleOf(D) * (sg ? 1.35 : 1.05);
   surgeOn(C, pal);
-  const to = spot(C, 1.3 * scaleOf(D), 1.1).setY(reach(C, 0.8) + 0.3);
+  const to = spot(C, 1.6 * scaleOf(D), 1.1).setY(reach(C, 0.8) + 0.3);
   await dash(C, to, { w: 0.18, d: 0.24, hop: 1.0, pal });
   closeUp(C, { room: sg ? 3.2 : 2.6, ang: 68, lead: 0.6 });
   const v = view(S), n = sg ? 7 : 2;
@@ -145,7 +144,7 @@ export async function peck(C) {
     const mv = poke(sg ? 0.08 : 0.13); await C.wait(j.go);
     pierce(S, o, 0.9 * K, { pal }); thrust(S, o, 1.2 * K, j.ang, { pal, n: 4, spread: 0.35, life: 0.22 });
     sparks(S, o, 8, 10, { pal }); jolt(C, 0.6); snd('weak');
-    leaves(S, o, 2, 3, { sh: SH.feather, cols: FEATHER, s: 0.16 });
+    leaves(S, o, 2, 3, { sh: SH.feather, cols: FEATHER, s: 0.22 });
     await mv;
   }
   const p = C.target(), j = jab(C, p, 1.15 * K, pal, { a: -0.25, go: 0.09, hold: 0.24 });
@@ -154,7 +153,7 @@ export async function peck(C) {
   impact(C, p, K, pal, { n: 8, inner: 0.25 });
   pierce(S, p, 1.3 * K, { pal: PAL.gold, life: 0.3 });
   thrust(S, p, 2.2 * K, j.ang, { pal, n: 6, spread: 0.35 });
-  leaves(S, p, sg ? 24 : 10, 5, { sh: SH.feather, cols: FEATHER, s: 0.18 });
+  leaves(S, p, sg ? 24 : 10, 5, { sh: SH.feather, cols: FEATHER, s: 0.26 * Math.sqrt(K) });
   surgeHit(C, pal, p, { dust: false, crater: false });
   if (sg) {
     // a drilling lance of wind bores straight through

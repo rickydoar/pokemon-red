@@ -1,16 +1,16 @@
 import * as THREE from 'three';
 import { V, TAU, cnt, seg, rdir, ease, clamp, lerp, rand, SH, PAL } from '../../stage.js';
-import { snd, faceCam, ring, groundRing, star, flare, glowAt, sparks, glints, dust, gather, leaves, slash, streak } from '../../kit.js';
+import { snd, faceCam, ring, groundRing, flare, sparks, glints, dust, gather, leaves, slash, streak } from '../../kit.js';
 import { ICON } from './mats.js';
 import { G } from './geo.js';
-import { P, prop, icon, view, side, lift, orient, bulk, scaleOf, frame, closeUp, heroShot, twoShot, tilt, squash, spring, spot, reach, lean, trails, dash, retreat, jolt, burst, lines, thrust, bolt, popStars, sticker, crater, pool, debris, heave, dustWave, shockSkirt, spikes, impact, surgeOn, surgeHit } from './kit.js';
+import { P, prop, icon, view, side, lift, orient, bulk, scaleOf, frame, closeUp, heroShot, twoShot, tilt, squash, spring, spot, reach, lean, trails, dash, retreat, jolt, burst, thrust, bolt, popStars, sticker, crater, pool, debris, heave, dustWave, shockSkirt, spikes, impact, surgeOn, surgeHit } from './kit.js';
 
 const PI = Math.PI;
 
 // ---------- Struggle: a frantic, sweaty flail that hurts both sides ----------
 export async function struggle(C) {
   const S = C.S, A = C.A, D = C.D, sg = C.surge, pal = sg ? P.ki : P.scuffle, ka = scaleOf(A), K = scaleOf(D) * (sg ? 1.6 : 1);
-  twoShot(C, { ang: 75, top: Math.max(bulk(A), bulk(D)) * 1.5, push: 0 });
+  twoShot(C, { ang: 75, top: Math.max(bulk(A), bulk(D)) + 1 * ka, push: 0 });
   surgeOn(C, pal);
   const v0 = view(S);
   sticker(S, ICON.anger, () => C.o.position.clone().addScaledVector(v0.r, 0.5 * ka).setY(C.o.position.y + A.h + 0.35 * ka), 0.6 * ka * (sg ? 1.4 : 1), { pal: PAL.red, life: 0.7, pulse: 0.15 });
@@ -28,7 +28,7 @@ export async function struggle(C) {
     if (i > last) { last = i; dust(S, C.o.position.clone().setY(0), 4, { r: 0.3, s: 0.4 * ka }); }
     C.o.position.lerpVectors(C.home, to, t); C.o.position.x += Math.sin(ph * PI) * 0.5 * (1 - t);
     C.o.position.y = Math.sin(u * PI) * 0.45 * ka;
-    tilt(C, A, 0.25 * lean(A), Math.sin(ph * PI) * 0.35 * lean(A));
+    tilt(C, A, 0.25, Math.sin(ph * PI) * 0.35);
   }, ease.lin);
   closeUp(C, { room: sg ? 3.4 : 2.5 });
   const p = C.target(), [q] = lift(S, p, 0.6);
@@ -38,8 +38,8 @@ export async function struggle(C) {
   icon(S, ICON.cloud, { pal, life: brawl + 0.12, glow: 0.3, order: 25, fn: (f, k) => { f.mesh.position.copy(mid); faceCam(S, f.mesh, Math.sin(f.t * 30) * 0.08); f.mesh.scale.setScalar(Math.max(0.001, 1.4 * K * ease.back(seg(f.t, 0, 0.1)) * (1 - ease.in(seg(k, 0.75, 1))))); } });
   S.after(brawl, () => { for (let i = 0; i < cnt(9); i++) { const o = rdir(0.8 * K); S.P.add(SH.puff, p.clone().add(o), o.clone().multiplyScalar(3), { c: 0xf8f0e4, s: 0.4 * K, s1: 0.65 * K, grow: 1, life: rand(0.4, 0.6), drag: 4, a: 0.8, spin: 2 }); } });
   for (let i = 0; i < n; i++) S.after((i / n) * brawl, () => {
-    const o = mid.clone().add(rdir(1.1 * K));
-    burst(S, o, 0.7 * K, { pal, life: 0.18, n: 8, order: 27 });
+    const vv = view(S), an = i * 2.4 + 0.6, o = mid.clone().addScaledVector(vv.r, Math.cos(an) * 0.95 * K).addScaledVector(vv.u, Math.sin(an) * 0.8 * K);
+    burst(S, o, 0.6 * K, { pal, life: 0.18, n: 8, order: 27 });
     if (i) { jolt(C, 0.7); snd('weak'); }
     if (sg) slash(S, o, 2.2, { pal, roll: i * 2.3, w: 0.3, life: 0.25, flip: i % 2 === 1 });
   });
@@ -70,10 +70,12 @@ function mallet(C, p, s, pal, o = {}) {
   const f = prop(S, G.mallet(), { pal, acc: 0xfff0c8, glow: 0.7, order: 26, over: 3 });
   const st = { a: 1.9, g: 0, sq: 0 };
   f.fn = () => { f.mesh.position.copy(grip); orient(S, f.mesh, st.a, size * st.g, { flip: sd < 0, yaw: -0.25 }); f.mesh.scale.y *= 1 - st.sq; f.mesh.scale.x *= 1 + st.sq * 0.4; };
-  f.st = st; f.hitA = hitA; f.fn(f);
+  f.fn(f);
   f.swing = async (up, down) => {
     await C.tw(up, (k) => { st.g = ease.back(k); st.a = lerp(0.8, 1.5, k); }, ease.lin);
     snd('whoosh');
+    const head = (a, m = 1) => grip.clone().addScaledVector(v.r, sd * Math.cos(a) * L * m).addScaledVector(v.u, Math.sin(a) * L * m);
+    streak(S, head(1.5), head(hitA), { c1: head((1.5 + hitA) / 2, 1.6), pal, r: 0.35 * size, life: down + 0.22, len: 1, ease: ease.in, order: 24 });
     await C.tw(down, (k) => { st.a = lerp(1.5, hitA, k); }, (t) => t * t);
     st.sq = 0.25;
   };
@@ -83,9 +85,9 @@ function mallet(C, p, s, pal, o = {}) {
 export async function pound(C) {
   const S = C.S, A = C.A, D = C.D, sg = C.surge, pal = sg ? [0xc0306a, 0xff6a8a, 0xffc890, 0xffffff] : P.bonk, K = scaleOf(D) * (sg ? 1.4 : 1.05);
   surgeOn(C, pal);
-  const to = spot(C, 0.7, 0.9);
+  const to = spot(C, 1.0 * scaleOf(D), 0.9);
   await dash(C, to, { w: 0.2, d: 0.26, hop: 1.1, pal });
-  closeUp(C, { room: sg ? 4.2 : 3, up: sg ? 0.8 : 0.5, lead: 0.55 });
+  closeUp(C, { room: sg ? 4.2 : 3.1, up: sg ? 0.8 : 0.5, lead: 0.6 });
   const p = C.target().setY(Math.max(D.cy, D.h * 0.7));
   if (sg) for (let i = 0; i < 2; i++) {
     const o = C.target().addScaledVector(view(S).r, (i ? 1 : -1) * 0.3);
@@ -127,30 +129,35 @@ export async function headbutt(C) {
   surgeOn(C, pal);
   const ch = sg ? 0.5 : 0.32; C.play('charge', ch);
   const R = clamp(Math.max(A.h * 0.5, Math.min(A.r, 1.8) * 0.9), 0.7, 1.8) * (sg ? 1.4 : 1);
-  const nose = () => C.mid().addScaledVector(C.dir, Math.min(A.r, 2) * 0.9 + R * 0.7).add(V(0, A.h * 0.05, 0));
+  let bow = [];
+  const nose = () => C.mid().addScaledVector(C.dir, Math.min(A.r, 2.2) * 1.2 + R * (0.8 + 0.5 * (bow[0]?.stretch || 0))).add(V(0, A.h * 0.05, 0));
   // paw the ground twice
   for (let i = 0; i < 2; i++) S.after(i * ch * 0.45, () => dust(S, C.o.position, 5, { r: 0.4, sp: 4, dir: C.dir.clone().negate(), s: 0.45 * ka }));
   gather(S, () => C.mid(), 18, 1.6 * ka, { pal, over: ch * 0.5 });
   let grow = 0;
-  const bow = [1, 0.8].map((m, i) => S.shape('energy', G.bow(), { pal, life: 6, glow: 1, order: 14 + i, flow: [3, 0.7, 0.1, -2.5], mask: [0, 0, 0.85, 0.9], ext: [0, 0.75, 1, 0], fn: (f) => {
-    f.mesh.position.copy(nose()).addScaledVector(C.dir, -i * 0.3 * R); f.mesh.lookAt(f.mesh.position.clone().add(C.dir));
-    f.mesh.visible = grow > 0.02; const s = Math.max(0.01, R * m * grow); f.mesh.scale.set(s, s, s * (0.6 + 0.6 * f.stretch)); f.mesh.rotateZ(f.t * 6);
-  } }));
-  bow.forEach((b) => { b.stretch = 0; b.fn(b); });
-  await C.tw(ch, (k) => { grow = k * 0.4; C.o.position.copy(C.home).addScaledVector(C.dir, -0.7 * k); tilt(C, A, 0.4 * k * lean(A)); C.lunge(0.6 * k); if (!A.c.hd) squash(A, 0.1 * k); }, ease.out);
-  flare(S, nose(), 1.2 * ka, { pal, life: 0.25 });
+  bow = [1, 0.7].map((m, i) => {
+    const place = (f, g) => {
+      const s = Math.max(0.01, R * 1.4 * m * g), sd = side(C);
+      f.mesh.visible = g > 0.02; f.mesh.position.copy(nose()).addScaledVector(C.dir, i * 0.5 * R);
+      faceCam(S, f.mesh, sd > 0 ? 0 : PI); f.mesh.translateX(-s * 0.75 * (1 + 0.3 * f.stretch)); f.mesh.scale.set(s * (1 + 0.3 * f.stretch), s, 1);
+    };
+    const b = icon(S, ICON.bow, { pal, life: 6, glow: 1, order: 14 + i, op: i ? 0.6 : 0.9 });
+    b.stretch = 0; b.place = place; b.fn = (f) => place(f, grow); b.fn(b); return b;
+  });
+  await C.tw(ch, (k) => { grow = k * 0.4; C.o.position.copy(C.home).addScaledVector(C.dir, -0.7 * k); tilt(C, A, 0.4 * k); C.lunge(0.6 * k); if (!A.c.hd) squash(A, 0.1 * k); }, ease.out);
+  flare(S, nose(), 0.9 * ka, { pal, life: 0.15 });
   // charge
-  twoShot(C, { ang: 72, top: Math.max(bulk(A), bulk(D)) * (sg ? 2.4 : 1.6), push: 0, back: 1.2 });
+  twoShot(C, { ang: 72, top: Math.max(bulk(A), bulk(D)) * (sg ? 2.2 : 1.4), push: 0, back: 1.2 });
   snd('whoosh'); C.play('attack', 0.6); C.A.c.move = 1; C.o.scale.setScalar(A.s);
   const from = C.home.clone().addScaledVector(C.dir, -0.7), to = spot(C, -0.1, 0.35).setY(reach(C, 0.8)), fly = sg ? 0.3 : 0.24;
-  trails(C, from.clone().setY(A.cy), to.clone().setY(to.y + A.cy), pal, fly, { n: 6, r: 0.1, e: ease.lin });
+  trails(C, from.clone().setY(A.cy), to.clone().setY(to.y + A.cy), pal, fly, { n: 5, r: 0.08, e: ease.lin });
   if (sg) for (let i = 0; i < 3; i++) streak(S, from.clone().setY(A.cy), to.clone().setY(to.y + A.cy), { pal, r: 0.3, life: fly + 0.3, len: 0.9, hel: [R, R * 1.3, 1, i * 2.1], ease: ease.lin });
   for (let i = 0; i < (sg ? 4 : 2); i++) S.after((i / (sg ? 4 : 3)) * fly, () => ring(S, nose(), R * 2, { pal, face: C.dir, life: 0.3, w: 0.2 }));
   S.emit(fly, 40, () => dust(S, C.o.position.clone().setY(0), 1.5, { r: 0.4, s: 0.5 * ka, sp: 2 }));
-  S.post({ blur: 0.35, at: C.target() });
-  await C.tw(fly, (k) => { grow = 0.6 + 0.4 * Math.min(1, k * 3); C.o.position.lerpVectors(from, to, k); tilt(C, A, 0.45 * lean(A)); bow.forEach((b) => (b.stretch = k)); }, (t) => t * (0.4 + 0.6 * t));
+  S.post({ blur: 0.25, at: C.target() });
+  await C.tw(fly, (k) => { grow = 0.6 + 0.4 * Math.min(1, k * 3); C.o.position.lerpVectors(from, to, k); tilt(C, A, 0.45); bow.forEach((b) => (b.stretch = k)); }, (t) => t * (0.4 + 0.6 * t));
   C.A.c.move = 0;
-  bow.forEach((b) => { b.t = 0; b.life = 0.25; b.fn = (f, k) => { const s = R * (1 + k); f.mesh.scale.set(s, s, s * 0.6); f.ero = k; }; });
+  bow.forEach((b) => { const at = b.mesh.position.clone(), s0 = b.mesh.scale.clone(); b.release(0.25, (f, k) => { f.mesh.position.copy(at); f.mesh.scale.set(s0.x * (1 - k * 0.4), s0.y * (1 + k), 1); f.ero = k; }); });
   closeUp(C, { room: sg ? 3.6 : 2.7, ang: 72, lead: 0.1 });
   const p = C.front(0.4).setY(Math.min(D.cy, to.y + A.cy + 0.3 * ka)), sd = side(C), ang = sd > 0 ? 0 : PI;
   C.hit();
@@ -169,7 +176,7 @@ export async function headbutt(C) {
   }
   if (C.landed) dizzy(C, sg ? 5 : 3, 1.1, K);
   const back = to.clone().addScaledVector(C.dir, -1.1).setY(0);
-  await C.tw(0.28, (k, t) => { C.o.position.lerpVectors(to, back, k); C.o.position.y += Math.sin(t * PI) * 0.35; tilt(C, A, lerp(0.45, -0.15, k) * lean(A)); C.lunge(0); }, ease.out);
+  await C.tw(0.28, (k, t) => { C.o.position.lerpVectors(to, back, k); C.o.position.y += Math.sin(t * PI) * 0.35; tilt(C, A, lerp(0.45, -0.15, k)); C.lunge(0); }, ease.out);
   await C.wait(sg ? 0.45 : 0.12);
   await retreat(C, 0.36, 0.4);
 }
@@ -180,7 +187,7 @@ export async function bodyslam(C) {
   const K = Math.max(scaleOf(D), ka * 0.9) * (sg ? 1.7 : 1.15), ln = lean(A);
   surgeOn(C, pal); if (!sg) S.setDim(0.25);
   const H = (sg ? 5.5 : 3.2) + C.big * 0.5;
-  twoShot(C, { top: (H + A.h) * (sg ? 1.4 : 1.3), ang: 72, bias: 0.5, push: 0, drift: 0 });
+  twoShot(C, { top: H + A.h + 0.4, ang: 72, push: 0, drift: 0 });
   C.play('charge', 0.25);
   await C.tw(0.22, (k) => { squash(A, 0.22 * k); C.lunge(-k); }, ease.out);
   snd('whoosh'); C.play('attack', 0.9);
@@ -193,18 +200,18 @@ export async function bodyslam(C) {
   streak(S, C.home.clone().add(up), apex.clone().add(up), { c1: ctrl.clone().add(up), pal, r: 0.4 * ka, life: 0.55, len: 0.6 });
   let sh = 0;
   const shadow = pool(S, C.dh, 1, { dark: 0.55, core: 0.5, fn: (f) => { f.mesh.scale.setScalar((Math.min(A.r, 2.5) + 0.8) * (0.5 + sh * 0.8) * (sg ? 1.5 : 1)); f.op = sh; } });
-  await C.tw(0.36, (k, t) => { cu.getPoint(k, C.o.position); squash(A, -0.15 * (1 - t)); tilt(C, A, lerp(-0.3, -0.5, k) * ln - (sg && ln > 0.8 ? TAU * k : 0)); sh = k * 0.6; }, ease.out);
+  await C.tw(0.36, (k, t) => { cu.getPoint(k, C.o.position); squash(A, -0.15 * (1 - t)); tilt(C, A, lerp(-0.3, -0.5, k) - (sg && ln === 1 ? TAU * k : 0)); sh = k * 0.6; }, ease.out);
   // hang at the top
   flare(S, C.mid(), 1.5 * ka, { pal, life: 0.3 });
   if (sg) { frame(C, C.mid(), bulk(A) * 3.4, { ang: 110, h: -2, push: 0.1 }); gather(S, C.mid(), 40, 4, { pal, over: 0.1 }); ring(S, C.mid(), 4, { pal, face: 'cam' }); }
-  await C.tw(sg ? 0.3 : 0.14, (k, t) => { C.o.position.copy(apex); C.o.position.y += Math.sin(t * PI) * 0.15; tilt(C, A, lerp(-0.5, 1.1, k) * ln); squash(A, -0.05); });
+  await C.tw(sg ? 0.3 : 0.14, (k, t) => { C.o.position.copy(apex); C.o.position.y += Math.sin(t * PI) * 0.15; tilt(C, A, lerp(-0.5, 1.1, k)); squash(A, -0.05); });
   // drop
   const top = land.clone().setY(Math.max(0, D.h * 0.45 - A.cy * 0.5));
   const fall = 0.13;
-  if (sg) twoShot(C, { top: (H + A.h) * 1.3, ang: 72, push: 0, drift: 0 });
+  if (sg) twoShot(C, { top: H + A.h + 0.4, ang: 72, push: 0, drift: 0 });
   for (let i = 0; i < 7; i++) { const a = (i / 7) * TAU, o = V(Math.cos(a), 0, Math.sin(a)).multiplyScalar(Math.min(A.r, 2) + 0.3); streak(S, apex.clone().add(o).add(V(0, 3, 0)), top.clone().add(o), { pal, r: 0.1 * ka, life: 0.35, len: 0.8, ease: ease.in }); }
   if (sg) S.tube('fire', { a: apex.clone().add(V(0, 6, 0)), b: top, pal, life: 0.4, r0: 0.5, r1: Math.min(A.r, 2) + 1, cap: 0.3, mask: [0, 0.8, 0, 0], ext: [-0.2, -0.5, 0, 0], flow: [2, 0.3, 0.2, 2.5], fn: (f, k) => { const h = C.mid(); f.path(h.clone().add(V(0, 8, 0)), h.clone().add(V(0, -1.2, 0))); f.ero = 0.15 + seg(f.t, fall, 0.4); } });
-  await C.tw(fall, (k) => { C.o.position.lerpVectors(apex, top, k); tilt(C, A, 1.1 * ln); squash(A, -0.15); sh = 0.6 + k * 0.4; }, (t) => t * t);
+  await C.tw(fall, (k) => { C.o.position.lerpVectors(apex, top, k); tilt(C, A, 1.1); squash(A, -0.15); sh = 0.6 + k * 0.4; }, (t) => t * t);
   shadow.kill();
   closeUp(C, { room: sg ? 4.4 : 3.1, up: 0.2, lead: 0.1, h: 2.2, ang: 60 });
   const p = C.target();
@@ -213,7 +220,7 @@ export async function bodyslam(C) {
   S.shake(1.1); snd('rock');
   const R = (Math.max(Math.min(D.r, 2.5), Math.min(A.r, 2.5)) + 1.2) * (sg ? 1.5 : 1);
   crater(S, C.dh, R * 1.9, { pal, heat: sg ? 1.5 : 0.9, life: 3.5 });
-  heave(S, C.dh, R * 1.05, { n: sg ? 14 : 10, s: Math.min(R * 0.38, 0.9) });
+  heave(S, C.dh, R * 1.1, { n: sg ? 14 : 10, s: Math.min(R * 0.34, 0.85) });
   debris(S, C.dh.clone().setY(0.3), sg ? 20 : 14, { r: R * 0.7, sp: 5 * K, up: 8 * Math.sqrt(K), s: 0.2 * Math.sqrt(K) });
   dustWave(S, C.dh, R * 1.1, { n: 14, s: 0.6 * Math.min(K, 1.7), sp: 7 * K, a: 0.6, l: 0.8 });
   shockSkirt(S, C.dh, R * 2.6, 1.1 * K, pal, 0.5);
@@ -228,7 +235,7 @@ export async function bodyslam(C) {
   S.setDim(0, 3);
   const hold = sg ? 0.5 : 0.3;
   await C.tw(hold, (k, t) => {
-    C.o.position.lerpVectors(top, land, Math.min(1, t * 3)); tilt(C, A, lerp(1.1, 0.2, ease.out(seg(t, 0.4, 1))) * ln);
+    C.o.position.lerpVectors(top, land, Math.min(1, t * 3)); tilt(C, A, lerp(1.1, 0.2, ease.out(seg(t, 0.4, 1))));
     squash(A, 0.25 * spring(t * hold, 25, 8)); if (landed) squash(D, 0.5 * (1 - ease.in(seg(t, 0.5, 1))));
   }, ease.lin);
   D.c.obj.scale.setScalar(D.s);
