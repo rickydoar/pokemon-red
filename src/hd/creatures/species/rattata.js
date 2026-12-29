@@ -1,6 +1,6 @@
 // Rattata: a cautious, quick little rodent that never stops sniffing.
 import * as THREE from 'three';
-import { ratCreature, add, mix, norm, cross, g2, f5, surf, keys, boneChain, chainSkin, radial, gape, eyeGLSL, full, clip, fastClip, Spring, Leg, Chain, poser, euler, step, Motion, poseTail, keepAbove, burst, clamp, lerp, smooth } from '../families/rattata.js';
+import { ratCreature, OWN_GAIT, add, mix, norm, cross, g2, f5, surf, keys, boneChain, chainSkin, radial, gape, eyeGLSL, full, clip, fastClip, Spring, Leg, Chain, poser, euler, step, Motion, poseTail, keepAbove, burst, clamp, lerp, smooth } from '../families/rattata.js';
 
 // Tail: rises behind the rump and curls forward into a thick, tight spiral.
 const TAIL = (() => {
@@ -66,16 +66,16 @@ const def = {
       S.bone('earL', 'skull', [0.15, 0.72, 0.22]);
       S.bone('wkL', 'skull', F.wk.p);
       S.with({ group: 'limb' }, () => {
-        const sh = [0.1, 0.34, 0.1], el = [0.13, 0.2, 0.07], wr = [0.135, 0.075, 0.14];
+        const sh = [0.1, 0.34, 0.12], el = [0.13, 0.2, 0.1], wr = [0.135, 0.075, 0.16];
         S.bone('fUpL', 'torso', sh); S.bone('fLoL', 'fUpL', el); S.bone('fPawL', 'fLoL', wr);
-        S.limb(sh, el, 0.08, 0.058, { bone: 'fUpL', k: 0.05 });
-        S.limb(el, wr, 0.058, 0.046, { bone: 'fLoL', k: 0.02 });
-        S.ball([0.135, 0.042, 0.16], [0.052, 0.042, 0.06], { bone: 'fPawL', k: 0.025 });
+        S.limb(sh, el, 0.075, 0.055, { bone: 'fUpL', k: 0.045 });
+        S.limb(el, wr, 0.055, 0.046, { bone: 'fLoL', k: 0.02 });
+        S.ball([0.135, 0.042, 0.18], [0.052, 0.042, 0.06], { bone: 'fPawL', k: 0.025 });
 
-        const hp = [0.12, 0.34, -0.22], kn = [0.175, 0.22, -0.1], an = [0.175, 0.075, -0.23];
+        const hp = [0.12, 0.34, -0.22], kn = [0.175, 0.22, -0.13], an = [0.175, 0.075, -0.24];
         S.bone('hUpL', 'pelvis', hp); S.bone('hLoL', 'hUpL', kn); S.bone('hPawL', 'hLoL', an);
-        S.ball([0.15, 0.3, -0.19], [0.105, 0.155, 0.135], { bone: 'hUpL', k: 0.05, rot: [-0.6, 0, 0] });
-        S.limb(kn, an, 0.068, 0.046, { bone: 'hLoL', k: 0.04 });
+        S.ball([0.15, 0.3, -0.21], [0.105, 0.15, 0.125], { bone: 'hUpL', k: 0.045, rot: [-0.5, 0, 0] });
+        S.limb(kn, an, 0.065, 0.046, { bone: 'hLoL', k: 0.035 });
         S.ball([0.175, 0.042, -0.2], [0.054, 0.042, 0.07], { bone: 'hPawL', k: 0.025 });
       });
     });
@@ -94,7 +94,20 @@ const def = {
       if (w > 0.004) v.skin = [...v.weights.map(([b, k]) => [b, k * (1 - w)]), ['maw', w]];
     }
   },
-  soften: { iters: 14, amount: 0.6, mask: (p) => (p[1] < 0.06 ? 0.2 : 1 - smooth(0.36, 0.46, p[2]) * 0.8) },
+  soften: {
+    iters: 14, amount: 0.6, mask: (p) => (p[1] < 0.06 ? 0.2 : 1 - smooth(0.36, 0.46, p[2]) * 0.8),
+    // hand leg influence back to the body along the midline and between the front and hind legs
+    adjust([x, y, z], W, bi) {
+      const hi = smooth(0.1, 0.17, y);
+      for (const [s, sg] of [['L', 1], ['R', -1]]) {
+        const side = lerp(1, smooth(0, 0.08, x * sg), hi);
+        const give = (b, to, k) => { const d = W[bi[b + s]] * (1 - k); W[bi[b + s]] -= d; W[bi[to]] += d; };
+        const kf = side * lerp(1, smooth(-0.06, 0.06, z), hi), kh = side * lerp(1, 1 - smooth(-0.1, 0.02, z), hi);
+        give('fUp', 'torso', kf); give('fLo', 'torso', kf * lerp(1, 0.5, smooth(0.16, 0.24, y)));
+        give('hUp', 'pelvis', kh); give('hLo', 'pelvis', kh * lerp(1, 0.5, smooth(0.18, 0.26, y)));
+      }
+    },
+  },
   mesh(M) {
     M.tube(TAIL, tailR, { id: 1, seg: 100, nu: 12, up: [1, 0, 0], flat: 0.8, skin: (t) => chainSkin(TL.names, t * 12, 'pelvis', 0.8), ao: (t) => lerp(0.8, 1, smooth(0, 0.15, t)) });
     M.both(() => {
@@ -106,7 +119,7 @@ const def = {
       const w = add(F.wk.p, F.wk.n, -0.02);
       M.tube([w, add(w, [0.1, 0.01, -0.02]), add(w, [0.21, 0.02, -0.07]), add(w, [0.3, 0.02, -0.13])], (t) => lerp(0.022, 0.005, t), { id: 3, skin: 'wkL', seg: 12, nu: 8, line: 0.6, flat: 0.8 });
       M.tooth(G.U(0.285, 0.035, 0.029), { w: 0.058, h: 0.135, d: 0.034, yaw: 0.12, lean: -0.08, curl: 0.06, taper: 0.8, slant: 0.1, id: 4, skin: 'skull', line: 0.7 });
-      for (const [b, at, s] of [['fPawL', [0.135, 0.036, 0.18], 1], ['hPawL', [0.175, 0.036, -0.17], 1.1]]) {
+      for (const [b, at, s] of [['fPawL', [0.135, 0.036, 0.2], 1], ['hPawL', [0.175, 0.036, -0.17], 1.1]]) {
         for (const i of [-1, 0, 1]) {
           const a = i * 0.5, L = (i ? 0.09 : 0.105) * s, d = [Math.sin(a), 0, Math.cos(a)];
           M.tube([at, add(add(at, d, L * 0.55), [0, 0.004, 0]), add(add(at, d, L), [0, -0.024, 0])], (t) => lerp(0.028, 0.007, t ** 1.6) * s, { id: 3, skin: b, seg: 6, nu: 8, cap1: 2 });
@@ -124,7 +137,6 @@ function glsl() {
   float id = floor(vX.w+.5);
   gSpec = 0.;
   if (id < .5) {
-    float limbK = cLayer(vP0.z);
     vec2 gu = gU(p), gl = gL(p), gc = gC(p);
     float edge = max(${f5(e[1] - 0.05)} - .3*max(p.z-${f5(e[2] + 0.03)},0.) - .15*max(${f5(e[2])}-p.z,0.), p.y - gu.y + .036);
     float back = ${f5(e[2] - 0.19)} + .8*max(${f5(e[1] - 0.15)}-p.y, 0.) + .8*max(p.y-${f5(e[1] - 0.1)},0.);
@@ -134,11 +146,14 @@ function glsl() {
     float dThroat = rEll3(p-vec3(0.,.36,.2), vec3(.11,.17,.13));
     float d = cSmin(cSmin(dFace, dBelly, .05), dThroat, .06);
     float sock = cFill(p.y-.1);
-    d = rSmax(d, min(min((.5-vP0.z)*.12 + .01, q.x-.07), .42-p.y), .03);
+    float legTop = mix(.3, .36, smoothstep(.0,-.15,p.z));
+    float legIn = rSmax(mix(.075,.1,smoothstep(.2,.32,p.y))-q.x, p.y-legTop, .04);
+    d = rSmax(d, -legIn, .03);
     col = mix(fur, cream, max(cFill(d), sock));
     float lw = mix(.115, .07, smoothstep(.06,.24,gc.x));
-    float cav = max(max(gu.y-.008, -gl.y-.036), max((length(vec2(q.x/lw, max(gc.x-.19,0.)/.07))-1.)*.07, .0-gc.x));
-    float ck = cFill(cav)*(1.-limbK);
+    float deep = .05*(1.-smoothstep(.14,.22,gc.x));
+    float cav = max(max(gu.y-.008-deep, -gl.y-.036-deep*.25), max((length(vec2(q.x/lw, max(gc.x-.19,0.)/.07))-1.)*.07, .0-gc.x));
+    float ck = cFill(cav);
     col = mix(col, uMouth*mix(.55,1.25,smoothstep(.03,.3,gc.x)), ck); gIn = ck;
   } else if (id < 1.5) col = fur;
   else if (id < 2.5) {
@@ -178,7 +193,7 @@ const brace = { hy: -0.07, hz: -0.04, lean: 0.2, hp: 0.15, sq: 0.1, fx: 0.05, fz
 const focus = { hy: -0.08, lean: 0.1, hp: 0.05, sq: 0.08, fx: 0.04, angry: 1, mouth: 0.2, flap: 1, ear: -0.6, glow: 0.8, shake: 0.8, tLift: 0.8, wag: 0.5 };
 
 def.anim = {
-  plan: 'quad', fall: 'custom', energy: 1.2, breath: 4.5, squash: 0.7,
+  plan: 'quad', ...OWN_GAIT, fall: 'custom', energy: 1.2, breath: 4.5, squash: 0.7,
   battle: full({ hy: -0.04, lean: 0.1, hp: -0.08, fzL: 0.06, fzR: -0.02, fx: 0.02, angry: 0.55, mouth: 0.25, tLift: 0.3, wag: 0.4, ear: 0.2 }),
   windup: full(wind), strike: full({ ...strike, hy: 0, fy: 0.05, by: 0, mouth: 1.1 }),
   clips: {
@@ -199,7 +214,7 @@ def.anim = {
   },
   fidgets: [
     // stand up and sniff the air
-    clip(3.2, [[0, {}], [0.15, { aux: 0.85, hp: -0.25, aux2: 1, ear: 0.6 }, 'back'], [0.35, { aux: 0.85, hp: -0.2, hyaw: 0.6, aux2: 1, ear: 0.6 }], [0.5, { aux: 0.85, hp: -0.2, hyaw: 0.6, aux2: 0.3, ear: 0.6 }], [0.65, { aux: 0.85, hp: -0.25, hyaw: -0.6, aux2: 1, ear: 0.6 }], [0.82, { aux: 0.85, hp: -0.1, hyaw: -0.5, aux2: 1, ear: 0.4 }], [1, {}]]),
+    clip(3.2, [[0, {}], [0.15, { aux: 0.75, hp: -0.25, aux2: 1, ear: 0.6 }, 'out'], [0.35, { aux: 0.75, hp: -0.2, hyaw: 0.6, aux2: 1, ear: 0.6 }], [0.5, { aux: 0.75, hp: -0.2, hyaw: 0.6, aux2: 0.3, ear: 0.6 }], [0.65, { aux: 0.75, hp: -0.25, hyaw: -0.6, aux2: 1, ear: 0.6 }], [0.82, { aux: 0.75, hp: -0.1, hyaw: -0.5, aux2: 1, ear: 0.4 }], [1, {}]]),
     // gnaw at the ground
     clip(2.4, [[0, {}], [0.15, { hy: -0.03, lean: 0.15, hp: 0.28, flap: 1, mouth: 0.1, ear: 0.2 }], [0.5, { hy: -0.03, lean: 0.15, hp: 0.28, hr: 0.2, flap: 1, mouth: 0.1 }], [0.8, { hy: -0.03, lean: 0.15, hp: 0.26, hr: -0.2, flap: 1, mouth: 0.1, wag: 0.6 }], [1, {}]]),
     // nervous glance
@@ -233,7 +248,7 @@ function pose(r, ctx, o) {
   r.mo.update(ctx);
   const run = smooth(2.5, 7, r.mo.speed);
   r.gait += dt * lerp(2.6, 3.6, run) * (mv > 0.01 ? 1 : 0);
-  r.wag += dt * (2.5 + o.wag * 7 + mv * 6);
+  r.wag += dt * (2.5 + o.wag * 7 + mv * 9);
   r.chat += dt * 38;
   const g = r.gait * Math.PI * 2, gs = Math.sin(g), gc = Math.cos(g);
   const rear = clamp(o.aux, 0, 1.2) * live;
@@ -253,17 +268,17 @@ function pose(r, ctx, o) {
   const bound = mv * (0.5 + 0.5 * run);
   const P = B.pelvis;
   P.position.x += o.hx; P.position.y += o.hy - rear * 0.03 + (0.01 + 0.035 * gs) * bound; P.position.z += o.hz - rear * 0.02;
-  const pitch = o.lean * 0.6 - rear * 0.65 + gc * 0.12 * bound;
+  const pitch = (o.lean + 0.06 * mv) * 0.6 - rear * 0.65 + gc * 0.12 * bound;
   r.rot(P, pitch * live, o.twist * 0.4 + gs * 0.04 * mv, o.side * 0.5 + dn * 1.45);
   r.rot(B.torso, (o.lean * 0.5 - rear * 0.2 - gc * 0.08 * bound) * live + dn * 0.15, o.twist * 0.6 - gs * 0.06 * mv, o.side * 0.5);
 
   // head
-  const hp = o.hp + sh + rear * 0.7 - o.lean * 0.5 * 0.6 + sn * 0.025 - gc * 0.08 * bound - 0.05 * mv;
+  const hp = o.hp + sh + rear * 0.7 - o.lean * 0.5 * 0.6 + sn * 0.025 - gc * 0.08 * bound - 0.12 * mv;
   r.rot(B.skull, hp * live + dn * 0.1, clamp(o.hyaw, -1.2, 1.2) * live, o.hr * live - dn * 0.45);
 
   // jaw
   const chat = Math.max(o.flap, ctx.bat * burst(t, 2.3, 0.5) * 0.8) * live;
-  const open = clamp(0.52 + o.mouth * 0.6 + Math.sin(r.chat) * 0.22 * chat + 0.1 * mv + sn * 0.03, 0.12, 1.15);
+  const open = clamp(0.68 + o.mouth * 0.6 + Math.sin(r.chat) * 0.22 * chat + 0.15 * mv + sn * 0.03, 0.12, 1.15);
   r.rot(B.maw, G.rot(lerp(open, 0.3, dn)), 0, 0);
 
   // ears and whiskers
@@ -287,14 +302,14 @@ function pose(r, ctx, o) {
   for (const L of r.legs) {
     const par = L.up.parent;
     r.fk(L.up);
-    let fz = L.hind ? o.bz : o['fz' + L.s], fy = Math.max(0, L.hind ? o.by : o['fy' + L.s]);
+    let fz = (L.hind ? o.bz : o['fz' + L.s]) * (1 - 0.8 * mv * ctx.bat), fy = Math.max(0, L.hind ? o.by : o['fy' + L.s]);
     // bounding gait: front pair and hind pair alternate, slightly offset left/right
     const off = (L.hind ? 0.5 : 0) + (L.sg > 0 ? 0 : lerp(0.5, 0.12, run));
     const [st, lf] = step(r.gait + off, 0.45);
-    const stride = lerp(0.08, 0.11, run);
+    const stride = lerp(0.1, 0.12, run);
     const gm = mv * (1 - clamp(Math.abs(o.hz) * 10, 0, 0.6));
-    fz += st * stride * gm; fy += lf * 0.07 * gm;
-    L.t.copy(L.rest); L.t.x += L.sg * o.fx; L.t.y += fy; L.t.z += fz;
+    fz += st * stride * gm; fy += lf * 0.08 * gm;
+    L.t.copy(L.rest); L.t.x += L.sg * o.fx * (1 - 0.8 * mv * ctx.bat); L.t.y += fy; L.t.z += fz;
     euler(L.q, clamp((fy - 0.02) * 5, 0, 0.45), 0, 0);
     _q3.identity();
     if (L.hind) _q3.slerp(P.userData.wq, 0.6 * Math.min(rear, 1));
@@ -303,7 +318,7 @@ function pose(r, ctx, o) {
     if (L.hind) _t.set(L.rest.x, L.rest.y + 0.1, L.rest.z - 0.08); else _t.set(L.rest.x, L.rest.y + 0.12, L.rest.z + 0.1);
     if (!L.hind && rear > 0.01) {
       free = Math.max(free, smooth(0, 0.7, rear));
-      _t.set(0.1 * L.sg, 0.2, 0.28 + Math.sin(t * 5 + L.sg) * 0.01);
+      _t.set(0.11 * L.sg, 0.18, 0.27 + Math.sin(t * 5 + L.sg) * 0.01);
     }
     if (dn > 0.01) { free = Math.max(free, smooth(0, 0.6, dn)); _t.set(L.rest.x * 1.1, 0.13, L.rest.z + (L.hind ? -0.06 : 0.08)); }
     if (free > 0) {
@@ -316,12 +331,12 @@ function pose(r, ctx, o) {
   }
 
   // tail
-  r.tq.slerpQuaternions(ID, P.userData.wq, 0.35 * live + dn);
+  r.tq.slerpQuaternions(ID, P.userData.wq, 0.35 * (1 - Math.min(rear, 1) * 0.7) * live + dn);
   const n = r.tail.n;
   poseTail(r.tail, r.tq, (i, f, b) => {
     const base = i < 6 ? 1 : 0.25;
-    b.yaw = (Math.sin(r.wag - i * 0.6) * (0.05 + 0.16 * o.wag + 0.06 * mv) + o.tCurl * 0.22 + sy * 0.25) * base * live;
-    b.pitch = i < 5 ? (-0.1 * mv * run - 0.12 * rear + o.tLift * 0.08 + sp * 0.12 + Math.sin(g - i * 0.7) * 0.05 * mv) * live : 0;
+    b.yaw = (Math.sin(r.wag - i * 0.6) * (0.05 + 0.16 * o.wag + 0.1 * mv) + o.tCurl * 0.22 + sy * 0.25) * base * live;
+    b.pitch = i < 5 ? (-0.08 * mv * run + 0.03 * rear + o.tLift * 0.08 + sp * 0.12 + Math.sin(g - i * 0.7) * 0.05 * mv) * live : 0;
     if (dn > 0) { r.flat.set(-0.3 - f * 0.6, -0.25 + f * 0.3, -1 + f * 0.8).normalize(); b.mixTo = r.flat; b.mix = dn * (i < 6 ? 0.8 : 0.15); }
   }, (i) => tailR(i / n) * 0.9 - lift);
 }

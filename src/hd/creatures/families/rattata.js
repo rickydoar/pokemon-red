@@ -141,10 +141,10 @@ class Mesher {
     const se = (v, e = 0.4) => Math.sign(v) * Math.abs(v) ** e;
     this.grid(16, 10, (u, v) => {
       const a = u * Math.PI * 2, c0 = Math.cos(a), s0 = Math.sin(a), ca = se(c0), sa = se(s0, 0.7);
-      const t = Math.min(1, v / 0.75), e = clamp((v - 0.75) / 0.25, 0, 1), k = Math.cos(e * Math.PI / 2);
-      const ww = (w / 2) * lerp(1, taper, t * t) * (e >= 1 ? 0 : 0.55 + 0.45 * k);
-      const dd = (d / 2) * lerp(1, 0.8, t) * k;
-      const along = h * (0.93 * t + 0.07 * Math.sin(e * Math.PI / 2)) * (1 - slant * (c0 * 0.5 + 0.5) * t);
+      const t = Math.min(1, v / 0.6), e = clamp((v - 0.6) / 0.4, 0, 1), k = e >= 1 ? 0 : Math.cos(e * Math.PI / 2);
+      const ww = (w / 2) * lerp(1, taper, t * t) * k ** 0.6;
+      const dd = (d / 2) * lerp(1, 0.75, t) * k ** 0.6;
+      const along = h * (0.86 * t + 0.14 * Math.sin(e * Math.PI / 2)) - slant * h * (ca * (ww / (w / 2)) * 0.5 + 0.5) * t;
       const l = new THREE.Vector3(ca * ww, dir * along, sa * dd - curl * h * t * t).applyQuaternion(q);
       return { p: [l.x + top[0], l.y + top[1], l.z + top[2]], x: [c0, v, s0], ao: lerp(0.7, 1, smooth(0.1, 0.5, v)) };
     }, { base: o, flip: dir > 0 });
@@ -228,8 +228,8 @@ function merge(geo, M, S, def) {
   geo.userData.merged = true;
 }
 
-/** Diffuse skin weights over the baked surface to remove hard seams between unrelated bones. */
-function soften(geo, S, n, si, sw, pos, { iters = 8, amount = 0.5, mask }) {
+/** Diffuse skin weights over the baked surface to remove hard seams between unrelated bones. `adjust(p, W, bi)` may rebalance them. */
+function soften(geo, S, n, si, sw, pos, { iters = 8, amount = 0.5, mask, adjust }) {
   const nb = S.bones.length, I = geo.index.array;
   let W = new Float32Array(n * nb), W2 = new Float32Array(n * nb);
   for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++) W[i * nb + si[i * 4 + k]] += sw[i * 4 + k] / 255;
@@ -253,7 +253,9 @@ function soften(geo, S, n, si, sw, pos, { iters = 8, amount = 0.5, mask }) {
   const top = [0, 0, 0, 0];
   for (let i = 0; i < n; i++) {
     if (M[i] <= 0) continue;
-    const o = i * nb, best = used.slice().sort((a, b) => W[o + b] - W[o + a]);
+    const o = i * nb;
+    if (adjust) adjust([pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]], W.subarray(o, o + nb), S.bi);
+    const best = used.slice().sort((a, b) => W[o + b] - W[o + a]);
     let tot = 0; for (let k = 0; k < 4; k++) { top[k] = best[k] ?? 0; tot += best[k] !== undefined ? W[o + top[k]] : 0; }
     let acc = 0;
     for (let k = 0; k < 4; k++) { const w = best[k] !== undefined ? Math.round((W[o + top[k]] / tot) * 255) : 0; si[i * 4 + k] = w ? top[k] : 0; sw[i * 4 + k] = w; acc += w; }
@@ -269,10 +271,12 @@ export function ratCreature(def) {
   def.glslHead = `varying vec4 vX; varying vec4 vY;\n${GLSL_LIB}\n${def.glslHead || ''}`;
   def.attach = (ctx) => {
     const S = mod.sculpt(), geo = ctx.mesh.geometry;
+    ctx.anim = def.anim; ctx.clips = def._p.clips;
     if (!geo.userData.merged) { const M = new Mesher(S); def.mesh?.(M, S); merge(geo, M, S, def); }
+    if (def.bounds) { geo.boundingBox.set(V(def.bounds[0]), V(def.bounds[1])); geo.boundingBox.getBoundingSphere(geo.boundingSphere); }
     ctx.mesh.boundingBox.copy(geo.boundingBox); ctx.mesh.boundingSphere.copy(geo.boundingSphere); ctx.mesh.boundingSphere.radius *= 1.8;
     const mat = ctx.mesh.material, prev = mat.onBeforeCompile;
-    mat.customProgramCacheKey = () => 'ratfam-' + def.id;
+    const key = mat.customProgramCacheKey(); mat.customProgramCacheKey = () => 'ratfam-' + key;
     mat.onBeforeCompile = (s) => {
       prev(s);
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aX; attribute vec4 aY; varying vec4 vX; varying vec4 vY;')
@@ -289,7 +293,9 @@ export function ratCreature(def) {
     }
     return null;
   };
-  const mod = creature(def);
+  const mod = creature(def), make = mod.make;
+  // the kit measures zoff from the bind pose, which may not match the posed body
+  if (def.bounds) mod.make = (shiny) => { const c = make(shiny); if (c) c.zoff = ((def.bounds[0][2] + def.bounds[1][2]) / 2) * c.scale; return c; };
   return mod;
 }
 
@@ -489,9 +495,29 @@ export class Chain {
 /** Wraps a per-instance rig factory into an anim.pose callback. */
 export function poser(setup, pose) {
   return (ctx) => {
-    if (!ctx.rig) { ctx.rig = new Rig(ctx); setup(ctx.rig, ctx); }
-    const r = ctx.rig; r.reset(); r.fk(r.bones[0]); pose(r, ctx, ctx.o);
+    if (!ctx.rig) { ctx.rig = new Rig(ctx); ctx.rig.o = { ...NEUTRAL }; setup(ctx.rig, ctx); }
+    const r = ctx.rig; r.reset(); r.fk(r.bones[0]);
+    pose(r, ctx, stripGait(r.o, ctx));
   };
+}
+
+/** Settings for anim that silence the kit's own footsteps; poser() removes the rest of its gait. */
+export const OWN_GAIT = { stride: 1e-6, lift: 1e-6, waddle: 0 };
+
+/** Copy the pose channels without the procedural gait the kit layers on while moving. */
+function stripGait(out, ctx) {
+  Object.assign(out, ctx.o);
+  const m0 = ctx.mv; if (m0 <= 0.001) return out;
+  const A = ctx.anim || {}, k = ctx.k, cl = ctx.clip && ctx.clips?.[ctx.clip];
+  const act = !ctx.clip || ctx.clip === 'fidget' ? 0 : cl?.hold ? 1 : smooth(0, 0.08, k) * (1 - smooth(0.85, 1, k));
+  const m = m0 * (1 - act), s = Math.sin(ctx.gait), co = Math.cos(ctx.gait);
+  if (A.plan === 'serpent') { out.lean -= 0.1 * m; out.beat -= m; }
+  else {
+    out.hy -= (-0.02 + Math.abs(co) * 0.03) * m; out.lean -= (A.plan === 'quad' ? 0.08 : 0.25) * m; out.hp += 0.15 * m;
+    out.twist -= s * 0.25 * m; out.fwL += s * 0.7 * m; out.fwR -= s * 0.7 * m; out.bend -= 0.4 * m;
+  }
+  out.wag -= 0.6 * m; out.mouth -= 0.2 * m; out.tLift -= 0.1 * m;
+  return out;
 }
 
 /** Periodic burst 0..1 used for twitches and sniffs. */
@@ -569,12 +595,12 @@ export class Motion {
   }
 }
 
+const _tq = new THREE.Quaternion(), _td = new THREE.Vector3(), _ta = new THREE.Vector3(), _tb = { yaw: 0, pitch: 0, mixTo: null, mix: 0 };
+const UP = new THREE.Vector3(0, 1, 0), XA = new THREE.Vector3(1, 0, 0);
 /**
  * Pose a tail chain. Each segment keeps its bind direction relative to `frameQ`, then is bent by
  * fn(i, f, out) which fills out.{yaw, pitch} as per-segment increments.
  */
-const _tq = new THREE.Quaternion(), _td = new THREE.Vector3(), _ta = new THREE.Vector3(), _tb = { yaw: 0, pitch: 0, mixTo: null, mix: 0 };
-const UP = new THREE.Vector3(0, 1, 0), XA = new THREE.Vector3(1, 0, 0);
 export function poseTail(ch, frameQ, fn, floor) {
   const root = ch.b[0]; ch.rig.fk(root); ch.p[0].copy(root.userData.wp);
   _tq.copy(frameQ);

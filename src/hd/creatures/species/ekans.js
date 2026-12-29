@@ -9,14 +9,14 @@ const bodyR = keys([[0, 0.112], [0.08, 0.112], [0.2, 0.12], [0.45, 0.124], [0.7,
 const FLAT = 0.9;
 const bindAt = (s) => [0, J0[1], J0[2] - s];
 
-const G = gape({ hinge: [0, 0.775, 0.07], pitch: 0.05, open: 0.45, len: 0.29 });
+const G = gape({ hinge: [0, 0.775, 0.07], pitch: 0.05, open: 0.55, len: 0.29 });
 const F = {};
 const names = Array.from({ length: NB }, (_, i) => 'sp' + i);
 
 const def = {
-  id: 'ekans', size: 0.9, height: 1.0, radius: 0.45, center: 0.45,
-  res: 0.0045, tris: 7000, blend: 0.04, skinSoft: 0.02, aoReach: 0.1,
-  base: { c: 0xa874cc, c2: 0x9a68c2, lo: 0, hi: 1, spec: 0.05 },
+  id: 'ekans', size: 0.9, bounds: [[-0.6, 0, -0.6], [0.6, 1.1, 0.6]], height: 1.0, radius: 0.45, center: 0.45,
+  res: 0.0045, tris: 8000, blend: 0.04, skinSoft: 0.02, aoReach: 0.1,
+  base: { c: 0xa874cc, c2: 0x9a68c2, lo: 0, hi: 1 },
   colors: { gold: { c: 0xf6d23a, c2: 0xe8b82c, lo: 0, hi: 1 }, rattle: { c: 0xf8d84a, spec: 0.15 } },
   shiny: { base: { c: 0xa9b88a, c2: 0x9cac7e }, gold: { c: 0xe8d49a, c2: 0xd8c088 }, rattle: 0xeedcaa },
   shinyEyes: { color: 0xf6e2a0, color2: 0xfff2c8, color3: 0xd8b870 },
@@ -30,20 +30,20 @@ const def = {
     S.bone('rattle', 'root', bindAt(LEN));
     S.on('skull');
     // cranium flowing into the neck
-    S.limb([0, 0.8, -0.14], [0, 0.8, 0.0], 0.112, 0.112, { flat: 0.9 });
-    S.limb([0, 0.8, -0.02], [0, 0.825, 0.1], 0.112, 0.15, { flat: 0.9, k: 0.05 });
-    S.ball([0, 0.84, 0.12], [0.17, 0.14, 0.17], { k: 0.07 });
-    S.limb([0, 0.845, 0.16], [0, 0.815, 0.32], 0.15, 0.1, { k: 0.07, flat: 0.75 });
+    S.limb([0, 0.8, -0.22], [0, 0.8, -0.05], 0.112, 0.112, { flat: 0.9 });
+    S.limb([0, 0.8, -0.14], [0, 0.83, 0.12], 0.112, 0.165, { flat: 0.9, k: 0.08 });
+    S.ball([0, 0.845, 0.13], [0.172, 0.145, 0.19], { k: 0.1 });
+    S.limb([0, 0.85, 0.17], [0, 0.815, 0.31], 0.155, 0.105, { k: 0.08, flat: 0.78 });
     S.both(() => {
-      S.ball([0.07, 0.8, 0.11], [0.1, 0.1, 0.12], { k: 0.07 }); // jaw hinge bulge
-      S.ball([0.1, 0.89, 0.18], [0.065, 0.05, 0.09], { k: 0.05 }); // brow
+      S.ball([0.06, 0.8, 0.1], [0.105, 0.1, 0.14], { k: 0.1 }); // jaw hinge bulge
+      S.ball([0.095, 0.885, 0.18], [0.07, 0.055, 0.1], { k: 0.07 }); // brow
     });
     // lower jaw
-    S.limb(G.L(0.0, -0.03), G.L(0.23, -0.035), 0.11, 0.085, { flat: 0.72, k: 0.07 });
-    S.ball([0, 0.75, 0.04], [0.1, 0.07, 0.1], { k: 0.06 }); // throat
-    G.wedge(S, { from: 0.08, k: 0.016, half: 0.4 });
-    S.carve(() => S.ball(G.C(0.1, 0), [0.1, 0.055, 0.09], { rot: [G.md.a, 0, 0] }), 0.02);
-    S.carve(() => S.ball(G.L(0.15, 0.005), [0.078, 0.025, 0.1], { rot: [G.lo.a, 0, 0] }), 0.01);
+    S.limb(G.L(-0.02, -0.02), G.L(0.21, -0.03), 0.115, 0.092, { flat: 0.68, k: 0.08 });
+    S.limb([0, 0.795, -0.12], G.L(0.12, -0.03), 0.105, 0.1, { flat: 0.8, k: 0.1 }); // throat
+    G.wedge(S, { from: 0.09, k: 0.02, half: 0.4 });
+    S.carve(() => S.ball(G.C(0.11, 0), [0.1, 0.055, 0.09], { rot: [G.md.a, 0, 0] }), 0.02);
+    S.carve(() => S.ball(G.L(0.15, 0.008), [0.08, 0.025, 0.1], { rot: [G.lo.a, 0, 0] }), 0.012);
 
     F.eye = surf(S, [0, 0.86, 0.14], [0.85, 0.25, 0.6]);
     F.nose = surf(S, [0, 0.815, 0.27], [0, 0.1, 1]).p;
@@ -55,12 +55,12 @@ const def = {
   },
   edit(v) {
     const s = J0[2] - v.p[2];
-    const w = G.weight(v.p, { reach: 0.14, behind: 0.08 }) * (1 - smooth(-0.1, -0.03, s));
-    const b = smooth(-0.08, 0.02, s);
+    const w = G.weight(v.p, { reach: 0.14, behind: 0.12 }) * (1 - smooth(-0.1, 0.0, s));
+    const b = smooth(-0.08, 0.12, s);
     // conform the back of the skull onto the body tube so the join is seamless
-    const c = smooth(-0.06, 0.03, s);
+    const c = smooth(0.0, 0.14, s);
     if (c > 0) {
-      const x = v.p[0], y = (v.p[1] - J0[1]) / FLAT, l = Math.hypot(x, y) || 1e-4, rr = bodyR(Math.max(0, s) / LEN) * (1 - 0.08 * smooth(0.08, 0.14, s));
+      const x = v.p[0], y = (v.p[1] - J0[1]) / FLAT, l = Math.hypot(x, y) || 1e-4, rr = bodyR(Math.max(0, s) / LEN) * (1 - 0.1 * smooth(0.17, 0.22, s));
       v.p[0] = lerp(x, (x / l) * rr, c); v.p[1] = J0[1] + lerp(y, (y / l) * rr, c) * FLAT;
       const n = norm(mix(v.n, norm([x / l, y / l / FLAT, 0]), c)); v.n[0] = n[0]; v.n[1] = n[1]; v.n[2] = n[2];
       v.ao = lerp(v.ao, 1, c);
@@ -68,26 +68,26 @@ const def = {
     const sk = [['skull', (1 - w) * (1 - b)], ['maw', w * (1 - b)]];
     if (b > 0) for (const [n, k] of chainSkin(names, Math.max(0, s) / SEG)) sk.push([n, k * b]);
     v.skin = sk;
-    v.y[0] = 1 - smooth(0.02, 0.08, s);
+    v.y[0] = 1 - smooth(0.13, 0.17, s);
   },
   mesh(M) {
-    const pts = []; const s0 = -0.04, S_ = (t) => s0 + t * (LEN - s0);
+    const pts = []; const s0 = 0.06, S_ = (t) => s0 + t * (LEN - s0);
     for (let i = 0; i <= 20; i++) pts.push(bindAt(S_(i / 20)));
-    M.tube(pts, (t) => bodyR(Math.max(0, S_(t)) / LEN) * lerp(0.9, 0.995, smooth(-0.04, 0.04, S_(t))), {
-      id: 1, seg: 250, nu: 18, up: [0, 1, 0], flat: FLAT, cap1: 3,
-      skin: (t) => { const s = S_(t), b = smooth(-0.08, 0.02, s); return [['skull', 1 - b], ...chainSkin(names, Math.max(0, s) / SEG).map(([n, k]) => [n, k * b])]; },
+    M.tube(pts, (t) => bodyR(Math.max(0, S_(t)) / LEN) * lerp(0.9, 1.0, smooth(0.06, 0.14, S_(t))), {
+      id: 1, seg: 250, nu: 22, up: [0, 1, 0], flat: FLAT, cap1: 3,
+      skin: (t) => { const s = S_(t), b = smooth(-0.08, 0.12, s); return [['skull', 1 - b], ...chainSkin(names, Math.max(0, s) / SEG).map(([n, k]) => [n, k * b])]; },
     });
     // rattle: five beads
-    let s = LEN - 0.01;
-    const beads = [0.062, 0.058, 0.052, 0.044, 0.034];
+    let s = LEN + 0.01;
+    const beads = [0.058, 0.055, 0.049, 0.041, 0.032];
     beads.forEach((r, i) => {
-      const c = bindAt(s + r * 0.7);
-      M.ball(c, [r, r * 0.9, r * 1.05], { id: 2, skin: 'rattle', nu: 14, seg: 10 });
-      s += r * 1.55;
+      const c = bindAt(s + r * 0.8);
+      M.ball(c, [r, r * 0.95, r * 1.08], { id: 2, skin: 'rattle', nu: 16, seg: 12 });
+      s += r * 1.8;
     });
     // tongue
     const t0 = G.L(0.1, -0.008), t1 = G.L(0.2, 0.0);
-    M.ball(G.L(0.14, -0.01), [0.066, 0.02, 0.095], { id: 3, skin: 'maw', rot: [G.lo.a, 0, 0], line: 0 });
+    M.ball(G.L(0.15, -0.006), [0.068, 0.022, 0.1], { id: 3, skin: 'maw', rot: [G.lo.a, 0, 0], line: 0 });
     M.tube([t0, t1, G.L(0.36, 0.01)], (t) => lerp(0.016, 0.012, t), { id: 4, skin: 'tongue', seg: 8, nu: 6, flat: 0.6, line: 0.5 });
     for (const sg of [1, -1]) M.tube([G.L(0.35, 0.01), G.L(0.4, 0.012, sg * 0.018), G.L(0.45, 0.005, sg * 0.042)], (t) => lerp(0.011, 0.004, t), { id: 4, skin: 'tongue', seg: 5, nu: 6, line: 0.5 });
   },
@@ -103,7 +103,7 @@ function glsl() {
     col = skin;
     vec2 gu = gU(p), gl = gL(p), gc = gC(p);
     float lw = mix(.1, .068, smoothstep(.06,.26,gc.x));
-    float cav = max(max(gu.y-.006, -gl.y-.03), max((length(vec2(q.x/lw, max(gc.x-.2,0.)/.075))-1.)*.07, .01-gc.x));
+    float cav = max(max(gu.y-.006, -gl.y-.03), max((length(vec2(q.x/lw, max(gc.x-.19,0.)/.075))-1.)*.07, .01-gc.x));
     float ck = cFill(cav);
     col = mix(col, uMouth*mix(.55,1.25,smoothstep(.02,.25,gc.x)), ck); gIn = ck; gSpec *= 1.-ck;
     // brow line sweeping from the eye down the snout
@@ -115,12 +115,12 @@ function glsl() {
     float s = ${f5(J0[2])}-p.z;
     float up = (p.y-${f5(J0[1])})/max(length(vec2(p.x,(p.y-${f5(J0[1])})/${f5(FLAT)})),1e-4);
     float band = abs(s-.27)-.06;
-    float belly = max((up+.5+.3*(1.-smoothstep(.8,1.2,s)))*.1, .8-s);
+    float belly = max((up+.4+.5*(1.-smoothstep(.95,1.4,s)))*.1, .95-s);
     float g = cFill(min(band, belly));
     col = mix(skin, gold, g);
     float ring = abs(fract(s/.24)-.5)*.24;
     float rk = cFill(ring-.004)*smoothstep(.6,.7,s)*(1.-smoothstep(3.4,3.7,s));
-    col = mix(col, col*vec3(.72,.66,.78), rk*.8);
+    col = mix(col, col*vec3(.72,.66,.78), rk*.65);
   } else if (id < 2.5) { col = uPal[2]; gSpec = uMat[2].x; }
   else if (id < 3.5) { col = uTongue; gIn = .8; gSpec = 0.; }
   else { col = vec3(.75,.08,.15); gIn = .5; gSpec = 0.; }`;
@@ -133,16 +133,14 @@ function faceGLSL() {
     vec2 np = vec2(q.x, p.y) - ${g2(0.03, nose[1] + 0.005)};
     if (p.z > ${f5(nose[2] - 0.06)}) col = mix(col, uLine*.6, cFill(cEll(cRot(.6)*np, vec2(.006,.011))));
   }
-  ${eyeGLSL({ at: eye.p, n: norm(mix(eye.n, [0.5, 0.2, 1], 0.25)), w: 0.056, h: 0.047, tilt: -0.15, depth: 0.07, blush: false, angryK: 0.45,
-    shape: 'rSmax(cEll(e, er), dot(e, vec2(-.3,.954)) - er.y*.8, .01)', ir: [0.064, 0.056], io: [0, 0], pr: [0.16, 0.85], slit: true, py: 0, gx: 0.4, gy: 0.4, glint: 0.9, line: 1.1 })}`;
+  ${eyeGLSL({ at: eye.p, n: norm(mix(eye.n, [0.5, 0.2, 1], 0.25)), w: 0.054, h: 0.05, tilt: -0.1, depth: 0.07, blush: false, angryK: 0.45,
+    shape: 'rSmax(cEll(e, er), dot(e, vec2(-.3,.954)) - er.y*.95, .015)', ir: [0.066, 0.062], io: [0, 0], pr: [0.16, 0.85], slit: true, py: 0, gx: 0.4, gy: 0.4, glint: 0.9, line: 1.1 })}`;
 }
-
-
 
 // ---------- body shapes ----------
 const NN = 9, NR = NB - NN;
 const R = (i) => bodyR(i / NB);
-const floorAt = (i) => R(i) * FLAT;
+const floorAt = (i) => R(i) * 0.96;
 const NECK_LEN = NN * SEG;
 
 /** Fit NR equal segments along a curve through pts. */
@@ -164,18 +162,19 @@ function headings(P) {
 }
 
 // Coiled: from the base of the neck the body winds down through two loops and the tail rises at the back.
-const A0 = Math.PI * 1.1, TURNS = 1.8;
+const TURNS = 1.74, A0 = Math.PI * (1.1 + 2 * (1.8 - TURNS));
 function coilShape({ spread = 1, lift = 1, tail = 1, turns = TURNS } = {}) {
   const pts = [], n = 100;
   for (let i = 0; i <= n; i++) {
     const u = i / n, a = A0 + u * turns * Math.PI * 2;
-    const rad = (lerp(0.08, 0.2, smooth(0, 0.25, u)) + 0.1 * smooth(0.28, 0.62, u)) * spread;
-    const y = 0.11 + (lerp(0.19, 0, smooth(0.32, 0.62, u)) + 0.08 * (1 - smooth(0, 0.18, u))) * lift;
+    const rad = (lerp(0.1, 0.21, smooth(0, 0.3, u)) + 0.09 * smooth(0.28, 0.62, u)) * spread;
+    const rise = Math.max(0, 1 - u / 0.24);
+    const y = 0.11 + (lerp(0.19, 0, smooth(0.32, 0.62, u)) + 0.13 * rise * rise) * lift;
     pts.push([Math.sin(a) * rad, y, Math.cos(a) * rad]);
   }
   const e = pts[n], a = A0 + turns * Math.PI * 2, tx = Math.cos(a), tz = -Math.sin(a), ox = Math.sin(a), oz = Math.cos(a);
   const T = (f, o, y, f2) => pts.push([e[0] + tx * lerp(f2, f, tail) + ox * o, lerp(0.08, y, tail), e[2] + tz * lerp(f2, f, tail) + oz * o]);
-  T(0.12, 0.06, 0.1, 0.14); T(0.22, 0.12, 0.14, 0.3); T(0.27, 0.15, 0.26, 0.45); T(0.28, 0.15, 0.42, 0.6); T(0.26, 0.13, 1.5, 1.6);
+  T(0.1, 0.06, 0.1, 0.14); T(0.18, 0.11, 0.15, 0.3); T(0.22, 0.14, 0.27, 0.45); T(0.23, 0.14, 0.42, 0.6); T(0.21, 0.12, 1.5, 1.6);
   return fit(pts);
 }
 const COIL = coilShape(), COIL_H = headings(COIL);
@@ -270,10 +269,10 @@ function pose(r, ctx, o) {
   if (!r.init) { r.sx.x = tx; r.sy.x = ty; r.sz.x = tz; r.init = true; }
   const hx = r.sx.step(tx, dt), hy = r.sy.step(ty, dt), hz = r.sz.step(tz, dt);
   const H = r.H.set(hx, 0.82 + hy + Math.sin(t * 2.2) * 0.012, 0.04 + hz);
-  if (dn > 0) { _w.set(-0.1, 0.19, 0.62); H.lerp(_w, smooth(0, 1, dn)); H.y += Math.sin(dn * Math.PI) * 0.08; }
+  if (dn > 0) { _w.set(-0.1, 0.21, 0.62); H.lerp(_w, smooth(0, 1, dn)); H.y += Math.sin(dn * Math.PI) * 0.08; }
   _d.subVectors(H, base); const dist = _d.length(), lim = clamp(dist, NECK_LEN * 0.62, NECK_LEN * 0.94);
   if (lim !== dist) H.copy(base).addScaledVector(_d, lim / dist);
-  H.y = Math.max(H.y, 0.17);
+  H.y = Math.max(H.y, 0.2);
 
   const yawH = (clamp(o.hyaw, -1, 1) * 0.8 + o.twist * 0.6 - sw * 2.5 + hx * 0.8) * live - dn * 0.5;
   euler(r.hq, (o.hp + 0.1 + o.lean * 0.15) * live, yawH, o.hr * live + dn * 0.7);
@@ -281,7 +280,7 @@ function pose(r, ctx, o) {
   // ---- neck: an S-bend whose slack is taken up by pushing the middle backward ----
   const back = r.back.set(0, -0.2, -1).normalize().applyQuaternion(r.hq);
   const inDir = r.inDir.subVectors(P[NN], P[NN + 2]).normalize();
-  inDir.y = Math.max(inDir.y, lerp(1.2, 0.8, dn)); inDir.normalize();
+  inDir.y = Math.max(inDir.y, lerp(0.7, 0.6, dn)); inDir.normalize();
   const chord = H.distanceTo(base);
   _c.set(0, 0, -1).applyAxisAngle(UP, yawH * 0.5).lerp(UP, dn * 0.8).normalize();
   let slack = 0.12;
@@ -301,6 +300,12 @@ function pose(r, ctx, o) {
     P[i].lerpVectors(r.bez[m], r.bez[m + 1], clamp((want - r.acc[m]) / Math.max(r.acc[m + 1] - r.acc[m], 1e-6), 0, 1));
   }
 
+  // round off the bend where the neck meets the coil
+  for (let it = 0; it < 3; it++) for (let i = NN - 3; i <= NN + 4; i++) {
+    _w.addVectors(P[i - 1], P[i + 1]).multiplyScalar(0.5); P[i].lerp(_w, 0.5);
+    P[i].y = Math.max(P[i].y, floorAt(i));
+  }
+
   // ---- frames ----
   _n.set(0, 1, 0).applyQuaternion(r.hq);
   for (let i = 0; i < NB; i++) {
@@ -311,7 +316,7 @@ function pose(r, ctx, o) {
     if (i >= 3) {
       const horiz = 1 - smooth(0.5, 0.9, Math.abs(_d.y));
       _w.set(-P[i].x, 0, -P[i].z); const rl = _w.length(); if (rl > 1e-3) _w.divideScalar(rl);
-      _s.copy(UP).addScaledVector(_w, 0.35);
+      _s.copy(UP).addScaledVector(_w, 0.5);
       _s.lerp(_w.negate(), 1 - horiz);
       _s.addScaledVector(_d, -_s.dot(_d));
       if (_s.lengthSq() > 1e-4) {
@@ -328,7 +333,7 @@ function pose(r, ctx, o) {
   if (rattle > 0.01) rb.rotateY(Math.sin(r.rat) * 0.18 * rattle);
 
   B.skull.position.copy(H); B.skull.quaternion.copy(r.hq);
-  const open = clamp(0.8 + o.mouth * 0.7 + Math.sin(t * 2.2) * 0.04 * live, 0.04, 1.55);
+  const open = clamp(1.0 + o.mouth * 0.55 + Math.sin(t * 2.2) * 0.04 * live, 0.04, 1.45);
   euler(B.maw.quaternion, G.rot(open), 0, 0);
   const flick = clamp(Math.max(o.flap, burst(t, 3.4, 0.7) * (ctx.clip ? 0 : 1)), 0, 1) * live;
   B.tongue.scale.setScalar(Math.max(0.01, flick));
