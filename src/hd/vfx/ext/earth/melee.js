@@ -121,28 +121,28 @@ function rake(S, c, L, roll, o = {}) {
   // hot grinding sparks
   for (let i = 0; i < 4; i++) S.after((i / 4) * sweep, () => sparks(S, c.clone().addScaledVector(dn, lerp(-L * 0.7, L * 0.7, i / 3)), 10, 14, { pal: PAL.hit, dir: dn, spread: 0.7, g: 14, l: 1.4, s: 0.04 }));
   for (let i = 0, N = cnt(10); i < N; i++) S.P.add(SH.shard, c.clone().addScaledVector(dn, rand(-L, L) * 0.7), rdir(6), { c: pal[1 + (i % 2)], s: rand(0.06, 0.11), s1: 0.03, life: rand(0.4, 0.7), g: 12, drag: 2, spin: 14, I: 0.8 });
-  S.after(sweep, () => flare(S, c.clone().addScaledVector(dn, L * 0.3), L * 0.7, { pal, life: 0.28, sx: 1.8 }));
+  if (o.talons !== false) S.after(sweep, () => flare(S, c.clone().addScaledVector(dn, L * 0.6), Math.min(1.3, L * 0.5), { pal, life: 0.25, sx: 1.8, glow: 1 }));
 }
 
 async function metalclaw(C) {
   const S = C.S, A = C.A, D = C.D, G = C.surge, pal = G ? EP.steelS : EP.steel, L = (0.7 + sizeOf(D) * 0.8) * (G ? 1.6 : 1);
   setGlow('talon', pal[1]); surgeOn(C, pal); if (!G) S.setDim(0.2);
   const w = G ? 0.45 : 0.32, ts = (0.7 + sizeOf(A) * 0.6) * (G ? 1.5 : 1);
-  shotA(C, { pad: 0.6, pts: [C.at(radOf(A) + ts * 1.3, 0, A.cy + ts * 0.8)] });
+  shotA(C, { pad: 0.6, pts: [C.at(radOf(A) + ts * 1.6, 0, A.cy + ts * 0.8), C.at(radOf(A) + ts, ts * 0.8, A.cy)] });
   // talons gleam into being in front of the attacker
-  const B = camBasis(S), mir = screenDir(C), base = towardCam(S, C.mid(), radOf(A) * 0.7 + 0.3).addScaledVector(B.r, mir * (radOf(A) * 0.6 + ts * 0.2)).addScaledVector(B.u, -ts * 0.45);
+  const B = camBasis(S), mir = screenDir(C), base = towardCam(S, C.mid(), Math.min(radOf(A), 1.5) * 0.7 + 0.3).addScaledVector(B.r, mir * (Math.min(radOf(A), 1.5) * 0.6 + ts * 0.2)).addScaledVector(B.u, -ts * 0.45);
   for (let i = 0; i < 3; i++) {
     const q = B.q.clone().multiply(new THREE.Quaternion().setFromAxisAngle(Z, -mir * (0.1 + i * 0.3)));
     const p = base.clone().addScaledVector(B.r, mir * (i - 1) * ts * 0.3).addScaledVector(B.u, (1 - i) * ts * 0.12), len = ts * (i === 1 ? 1.15 : 1);
     solid(S, 'talon', { pos: p, quat: q, life: w + 0.02, col: 0xe4ecff, fn: (it) => { const g = Math.max(0.001, ease.back(seg(it.t, i * 0.04, i * 0.04 + 0.14))) * len; it.scale.set(g * mir, g, g * 1.6); it.glow = lerp(-0.2, 1.3, seg(it.t, 0.1 + i * 0.03, w)); } });
   }
-  S.after(w * 0.7, () => flare(S, base.clone().addScaledVector(B.u, ts * 0.95).addScaledVector(B.r, mir * ts * 0.5), ts * 0.9, { pal, life: 0.3, sx: 1.8 }));
+  S.after(w * 0.7, () => flare(S, base.clone().addScaledVector(B.u, ts * 0.95).addScaledVector(B.r, mir * ts * 0.5), Math.min(1.2, ts * 0.7), { pal, life: 0.3, sx: 1.8, glow: 1 }));
   snd('grass');
   await C.windup(w, 0.5, (k) => aFlash(C, 0xc0d8ff, Math.sin(k * Math.PI) * 0.25));
   aFlash(C);
   const spot = C.meleeSpot(0.7, 1.4);
   await dash(C, spot, { pal, hop: 0.7, d: 0.24 });
-  shotD(C, { pts: [...hull(C.dh, L * 1.3, 0, D.cy + L * 1.3), ...body({ ...A, home: spot }, 0)], yaw: 1.0, pitch: 0.08, push: 0.1, k: 4 });
+  shotD(C, { pts: [...hull(C.dh, L * (G ? 1.8 : 1.3), 0, D.cy + L * (G ? 1.6 : 1.3)), ...body({ ...A, home: spot }, 0)], yaw: 1.0, pitch: 0.08, push: 0.1, k: 4 });
   const c = towardCam(S, C.target(), Math.min(radOf(D), 1.6) + 0.5), m = screenDir(C);
   snd('whoosh'); rake(S, c, L, 0.6 * m, { pal, flip: m < 0, life: 0.5 });
   await C.wait(0.08);
@@ -152,9 +152,8 @@ async function metalclaw(C) {
   if (G) {
     for (let i = 1; i < 5; i++) { await C.wait(0.11); snd('grass'); rake(S, c.clone().add(rdir(0.6)), L * 0.9, i * 1.3, { pal, flip: !!(i % 2), talons: i % 2 === 0, life: 0.45 }); D.c.wobble = 1; S.shake(0.6); }
     await C.wait(0.12); snd('bighit');
-    rake(S, c, L * 1.5, 0.75, { pal, life: 0.8 }); rake(S, c, L * 1.5, -0.75, { pal, flip: true, life: 0.8 });
-    slash(S, c, L * 2.2, { pal, roll: 0.8, w: 0.25 }); slash(S, c, L * 2.2, { pal, roll: 2.3, w: 0.25, flip: true });
-    flare(S, c, L * 2.5, { pal, life: 0.4, sx: 2 }); S.post({ flash: 0.25, col: pal[2], shock: 1, at: p });
+    rake(S, c, L * 1.4, 0.75, { pal, life: 0.8, talons: false }); rake(S, c, L * 1.4, -0.75, { pal, flip: true, life: 0.8, talons: false });
+    slash(S, c, L * 2, { pal, roll: 0.8, w: 0.2, glow: 0.7 }); slash(S, c, L * 2, { pal, roll: 2.3, w: 0.2, flip: true, glow: 0.7 }); S.post({ flash: 0.25, col: pal[2], shock: 1, at: p });
     crater(S, C.dh, 5, { pal, glow: 1.2 }); sparks(S, p, 50, 22, { pal: PAL.hit, g: 12, l: 1.8 });
   } else {
     await C.wait(0.22); snd('whoosh'); rake(S, c, L * 0.95, -0.65 * m, { pal, flip: m > 0, life: 0.5 }); D.c.wobble = 1; S.shake(0.4);

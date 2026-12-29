@@ -58,7 +58,7 @@ void main(){
     float off = kink(y*asp*1.3,3.)*.8 + kink(y*asp*4.,9.)*.25;
     float n = texture2D(uTex, vec2(x*.3, y*asp*.4)+sd).r;
     float env = smoothstep(0.,.06,y)*(1.-smoothstep(.8,1.,y));
-    float w = (.2+.16*n)*env*clamp((k-y)*8.,0.,1.)*uB.w;
+    float w = (.26+.16*n)*env*clamp((k-y)*8.,0.,1.)*uB.w;
     float dx = x-off;
     float f = y>k ? -1. : w-abs(dx);
     float cy = y*asp*1.4; float ci = floor(cy); float side = h1(ci)>.5?1.:-1.;
@@ -135,7 +135,7 @@ void main(){
     c = mix(c,uC1*1.2,berm*.8);
     c = dimG(c);
     a = smoothstep(0.,.1,f-uB.y*.9)*.8;
-    g = uC2*aa(.62,n.g)*uB.x*a*1.5;
+    g = uC2*aa(.8,n.g)*uB.x*a*1.5;
   } else if (kind==7) { // crackling shock ring
     float t = floor(uTime*16.);
     float s = u*24.; float i0=mod(floor(s),24.), i1=mod(i0+1.,24.);

@@ -31,6 +31,8 @@ async function chargeUp(C, dur, pal, K = 1, lift = 0) {
   aFlash(C);
 }
 const get = (x) => (typeof x === 'function' ? x() : x);
+// Where current leaves the body: in front of the chest, or near the head of a tall creature.
+const emitAt = (C, k = 0.8) => { const A = C.A, tall = seg(A.h, 2.4, 3.8); return C.mid().addScaledVector(C.dir, Math.min(radOf(A), 2) * k).add(_v.set(0, A.h * lerp(0.08, 0.3, tall), 0)); };
 // A sustained torrent of intertwined bolts.
 function beam(S, a, b, w, life, pal, o = {}) {
   const L = get(a).distanceTo(b), n = o.n || 3, grow = o.grow ?? 0.06, jag = o.jag ?? Math.min(0.8, L * 0.09);
@@ -61,18 +63,18 @@ function voltPillar(S, p, r, h, dur, pal) {
 // ---------- Thunder Shock ----------
 async function thundershock(C) {
   const S = C.S, G = C.surge, pal = G ? EP.voltS : EP.volt, K = G ? 1.7 : 1, z = Math.sqrt(sizeOf(C.A) * sizeOf(C.D)), sd = side(C);
-  surgeOn(C, pal); C.camA({ d: G ? 1.4 : 1 });
+  surgeOn(C, pal); if (G) shotA(C, { pad: 1.2 }); else C.camA();
   await chargeUp(C, G ? 0.5 : 0.32, pal, K);
   C.play('shoot', 0.6); C.lunge(1.1); snd('electric');
-  shot2(C, { pts: G ? hull(C.dh, 3, 0, 8) : [], yaw: 1.25, fov: G ? 48 : 40 });
-  const src = () => C.mid().addScaledVector(C.dir, radOf(C.A) * 0.75).add(_v.set(0, C.A.h * 0.1, 0)), to = C.front(0.4);
+  shot2(C, { pts: G ? [...hull(C.dh, 3, 0, 8), C.at(C.dist / 2, 0, 6)] : [], yaw: 1.25, fov: G ? 48 : 40 });
+  const src = () => emitAt(C, 0.75), to = C.front(0.4);
   flare(S, src(), 1.2 * K, { pal, life: 0.25 });
   // the classic bold zigzag
   const zap = (w, life, off = 0) => bolt(S, src, to.clone().add(V(0, off, 0)), { w: w * z, life, pal, zig: true, n: 7, jag: 0.55 * K * z, every: 0.09, grow: 0.06, branches: 2, brLen: 0.5, glow: 1.1, prof: (u) => 0.65 + 0.6 * u });
   zap(0.15 * K, 0.42);
   bolt(S, src, to, { w: 0.04 * K, life: 0.4, pal, jag: 0.7, levels: 4, every: 0.04 });
   if (G) {
-    for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU, ctl = C.at(C.dist * 0.5, 0, 3.5).addScaledVector(sd, Math.cos(a) * 6).add(V(0, Math.sin(a) * 3.5 + 1, 0)); bolt(S, src, to, { ctl, w: 0.12, life: 0.7, delay: i * 0.03, pal, grow: 0.1, branches: 3, jag: 0.6, glow: 1.1 }); }
+    for (let i = 0; i < 5; i++) { const a = (i / 4) * Math.PI, ctl = C.at(C.dist * 0.5, 0, 2).addScaledVector(sd, Math.cos(a) * 7).add(V(0, Math.sin(a) * 7, 0)); bolt(S, src, to, { ctl, w: 0.13, life: 0.7, delay: i * 0.03, pal, grow: 0.1, branches: 2, jag: 0.6, glow: 1.1 }); }
     beam(S, src, to, 0.18, 0.7, pal, { n: 2 });
   }
   C.recoil(0.3, 0.4);
@@ -87,14 +89,14 @@ async function thundershock(C) {
 
 // ---------- Thunder Wave ----------
 async function thunderwave(C) {
-  const S = C.S, D = C.D, G = C.surge, pal = EP.wave, K = G ? 1.5 : 1, R = bodyR(D) + 0.4;
+  const S = C.S, D = C.D, G = C.surge, pal = EP.wave, K = G ? 1.5 : 1, R = Math.min(bodyR(D), 2.2) + 0.4;
   surgeOn(C, pal); S.setDim(G ? 0.55 : 0.2);
   shot2(C, { pts: hull(C.dh, R * 1.3 * K, 0, D.h + 0.5), yaw: 0.8, pitch: 0.16 });
   C.play('shoot', 0.7, C.A, { windup: true }); snd('electric');
   crackle(S, () => C.mid(), bodyR(C.A), 0.3, { pal, rate: 30, w: 0.045 });
   await C.windup(0.25, 0.3, (k) => aFlash(C, pal[1], k * 0.22));
   aFlash(C); C.lunge(1);
-  const a = C.mid().addScaledVector(C.dir, radOf(C.A)), b = C.target(), fly = 0.48, n = G ? 6 : 4, gap = 0.09;
+  const a = emitAt(C, 1), b = C.target(), fly = 0.48, n = G ? 6 : 4, gap = 0.09;
   const q = new THREE.Quaternion().setFromUnitVectors(V(0, 0, 1), C.dir);
   for (let i = 0; i < n; i++) {
     const c = a.clone(), d = i * gap;
@@ -129,15 +131,15 @@ async function thunderwave(C) {
 
 // ---------- Spark ----------
 async function spark(C) {
-  const S = C.S, A = C.A, G = C.surge, pal = G ? EP.voltS : EP.volt, K = G ? 1.7 : 1, R = bodyR(A) * (G ? 1.3 : 1), sd = side(C);
-  surgeOn(C, pal); C.camA({ d: G ? 1.4 : 1 });
+  const S = C.S, A = C.A, G = C.surge, pal = G ? EP.voltS : EP.volt, K = G ? 1.7 : 1, R = Math.min(bodyR(A), 1.8) * (G ? 1.3 : 1), sd = side(C);
+  surgeOn(C, pal); if (G) shotA(C, { pad: 1.2 }); else C.camA();
   await chargeUp(C, G ? 0.45 : 0.28, pal, K);
   C.play('attack', 0.6); snd('electric'); snd('whoosh');
   shot2(C, { pts: G ? [C.at(C.dist + 4.5, 0, 1), ...hull(C.dh, 3, 0, 8)] : [], yaw: 1.2, fov: G ? 48 : 42 });
   const pts = G ? [C.at(C.dist * 0.3, -2.5), C.at(C.dist * 0.55, 2), C.at(C.dist * 0.75, -1.5), C.at(C.dist + 3.5)] : [C.meleeSpot(-0.1, 0.4)];
   const dur = G ? 0.4 : 0.28, life = dur + 0.12, mid = () => C.mid(), parts = [];
   // a comet of charge wrapped around the runner
-  parts.push(S.tube('energy', { a: mid(), b: mid().add(C.dir), pal, life, r0: R * 0.15, r1: R * 1.1, cap: 0.3, flow: [2, 0.3, 0.5, 3], mask: [0, 0.8, 0, 1.0], ext: [0, 0.5, 1, 0], glow: 1, order: 12, fn: (f) => { const m = mid(); f.path(m.clone().addScaledVector(C.dir, -3.2 * K), m.clone().addScaledVector(C.dir, R * 1.15)); f.ero = seg(f.t, dur, life); } }));
+  parts.push(S.tube('energy', { a: mid(), b: mid().add(C.dir), pal, life, r0: R * 0.15, r1: R * 1.1, cap: 0.3, flow: [2, 0.3, 0.5, 3], mask: [0, 0.8, 0, 1.0], ext: [0, 0.35, 1, 0], glow: 0.8, order: 12, fn: (f) => { const m = mid(); f.path(m.clone().addScaledVector(C.dir, -3.2 * K - R), m.clone().addScaledVector(C.dir, R * 1.15)); f.ero = 0.3 + seg(f.t, dur, life); } }));
   for (let i = 0; i < 4; i++) { const ph = i * 1.57; const b = arcPath(S, (u, out) => { const an = ph + u * 5 + b.t * 30, r = R * (0.25 + u * 0.95) * (u > 0.85 ? 1 - (u - 0.85) * 4 : 1); return out.copy(mid()).addScaledVector(C.dir, lerp(-3.4 * K, R, u)).addScaledVector(sd, Math.cos(an) * r).add(_v.set(0, Math.sin(an) * r, 0)); }, { n: 18, jag: 0.1, w: 0.055 * K, life, pal }); parts.push(b); }
   crackle(S, mid, R, dur, { pal, rate: 45, out: true, w: 0.05 });
   S.emit(dur, 80, () => sparks(S, mid().add(rdir(R * 0.6)), 1.4, 4, { pal, g: 2 }));
@@ -171,7 +173,7 @@ async function thunderbolt(C) {
   const S = C.S, A = C.A, D = C.D, G = C.surge, pal = G ? EP.voltS : EP.volt, K = G ? 1.5 : 1, zd = Math.sqrt(sizeOf(D)), R = bodyR(A);
   S.setDim(G ? 0.85 : 0.7, 7); S.setVig(G ? 0.5 : 0.4); surgeOn(C, pal);
   const ch = G ? 0.75 : 0.6, lift = G ? 1.4 : 0, oR = (G ? 1.1 : 0.42) * Math.sqrt(sizeOf(A));
-  const orbAt = G ? C.at(0.5, 0, A.h + lift + 1.8) : C.at(radOf(A) + 0.5, 0, A.cy + A.h * 0.08);
+  const orbAt = G ? C.at(0.5, 0, A.h + lift + 1.8) : emitAt(C, 1).addScaledVector(C.dir, 0.5);
   shotA(C, { pad: 1.0, lift, pts: hull(orbAt, oR * 2, orbAt.y - oR, orbAt.y + oR * 2), pitch: -0.06, fov: 46, push: 0.15, orbit: -0.2 });
   const orb = chargeOrb(S, orbAt, 3, pal, { loops: G ? 3 : 2, w: 0.045 * K, jag: 0.08 * K });
   voltWeb(S, C.home, R * 3 * K, { pal, life: ch + 0.4 });
@@ -184,16 +186,16 @@ async function thunderbolt(C) {
   // release
   C.play('shoot', 1.2); C.lunge(1.2); snd('electric'); snd('bighit');
   const dur = G ? 1.15 : 1.0, travel = 0.1, skyY = (G ? 8.5 : 6.2) + D.h * 0.4, skyR = G ? 4.8 : 3.2;
-  const pts = [...body(A, 0.6, lift), ...hull(C.dh, 2.2 * K, 0, skyY + skyR * 0.45), ...(G ? hull(orbAt, 2, orbAt.y, orbAt.y + 2) : [])];
-  dolly(C, pts, { yaw: 0.85, pitch: 0.04, fov: 48, fill: 0.95 }, { yaw: 1.2, pitch: 0.06, fov: 48, fill: 0.98 }, dur + 0.6);
-  const to = C.front(0.3), src = G ? () => orbAt : () => C.mid().addScaledVector(C.dir, radOf(A) * 0.8);
+  const pts = [...body(A, 0.6, lift), ...hull(C.dh, 2.2 * K, 0, skyY + skyR * 0.45), ...(G ? [...hull(orbAt, 2, orbAt.y, orbAt.y + 2), C.at(C.dist * 0.7, 0, skyY)] : [])];
+  dolly(C, pts, { yaw: G ? 1.0 : 0.85, pitch: 0.04, fov: 48, fill: 0.95 }, { yaw: G ? 1.3 : 1.2, pitch: 0.06, fov: 48, fill: 0.98 }, dur + 0.6);
+  const to = C.front(0.3), src = G ? () => orbAt : () => emitAt(C);
   if (!G) orb.kill();
-  const ctl = G ? C.at(C.dist * 0.55, 0, orbAt.y + 2.5) : undefined;
+  const ctl = G ? C.at(C.dist * 0.8, 0, Math.max(orbAt.y + 3, skyY)) : undefined;
   S.post({ flash: 0.2, col: pal[2], blur: 0.5, ab: 0.5, at: src() });
   flare(S, src(), 2 * K, { pal, life: 0.3, sx: 1.6 });
   const core = chargeOrb(S, src(), dur, pal, { loops: 1, w: 0.04 }); core.r = 0.35 * K;
   if (G) core.kill(); else S.task(dur, () => core.pos.copy(src()));
-  beam(S, src, to, 0.28 * K * zd, dur, pal, { n: G ? 3 : 2, branches: 5, helix: G ? 0 : 1, ctl, grow: travel, jag: 0.6 * K });
+  beam(S, src, to, 0.28 * K * zd, dur, pal, { n: G ? 3 : 2, branches: 5, helix: G ? 0 : 1, ctl, grow: travel, jag: 0.55 * K });
   S.tube('energy', { a: src(), b: to, c1: ctl, pal, life: dur, r: 0.6 * K * zd, taper: 0.15, cap: 0.05, flow: [2, 0.15, 0.5, -4], mask: [0, 0.1, 0.1, 1.2], ext: [0, 0.25, 1, 0], glow: 0.8, order: 12, fn: (f, k) => { f.path(src(), to, ctl); f.win(0, seg(f.t, 0, travel)); f.ero = 0.35 + seg(k, 0.7, 1); } });
   if (!G) for (let i = 0; i < 3; i++) S.after(0.05 + i * 0.28, () => ring(S, src().clone().lerp(to, 0.2 + i * 0.25), 1.5, { pal, face: C.dir, life: 0.28, w: 0.12 }));
   glowAt(S, C.at(C.dist / 2), 8 * K, { pal, ground: true, life: dur, glow: 0.5 });

@@ -118,11 +118,12 @@ void main(){
       float seam = aa(.7, n.g*.9 + n2.r*.2)*(1.-smoothstep(.2,1.6,vL.y));
       g = uGlow*(rune*3.4 + halo*.6 + seam*1.6 + bev*.15 + fr*.35)*vG.x*pulse + vec3(1.,.9,.7)*rune*vG.x*.8;
     } else {
-      float seam = aa(.66, n.g*.9 + n2.r*.22);
-      float soft = smoothstep(.35,.7,n.g)*.25;
-      if (uStyle > 1.5) { float low = 1.-smoothstep(-.5,-.1,vL.y); seam *= mix(.35,1.,low); soft += low*.35; }
-      g = uGlow*(seam*2.6 + soft + bev*.4 + fr*.7)*vG.x*pulse;
-      c *= 1.-seam*min(vG.x,1.)*.6;
+      float web = n.g + (n2.r-.5)*.25;
+      float seam = aa(.8, web);
+      float soft = smoothstep(.55,.85,web)*.18;
+      if (uStyle > 1.5) { float low = 1.-smoothstep(-.6,-.15,vL.y); seam *= mix(.2,1.,low); soft = soft*.5 + low*smoothstep(-.2,-1.2,vL.y)*.5; }
+      g = uGlow*(seam*2.4 + soft + bev*.12 + fr*.3)*vG.x*pulse;
+      c *= 1.-.3*min(vG.x,1.);
     }
   }
   if (vC.a > 0.) g += mix(vec3(1.,.8,.5), uGlow, .5)*smoothstep(-.08,0.,dis)*1.2;
@@ -143,7 +144,7 @@ void main(){
   float fr = 1.-max(dot(N,V),0.);
   c += uSkyHorizon*smoothstep(.65,.95,fr)*.14 + alb*sheen*.25;
   c = mix(c, vec3(1.15,1.,.85), sp*.8);
-  c += uGlow*vG.x*(smoothstep(.55,.95,fr)*1.4 + aa(.72,n.g)*1.4);
+  c += uGlow*vG.x*(smoothstep(.6,.95,fr)*1.2 + aa(.84,n.g)*1.2);
   gl_FragColor = vec4(min(hdFog(c,vW),vec3(12.)),1.);
 }`;
 

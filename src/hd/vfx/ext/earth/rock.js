@@ -113,9 +113,9 @@ async function rocktomb(C) {
   await C.tw(0.08, (k) => { C.o.position.y = 0.45 * (1 - k); C.lunge(1); }, ease.in);
   slam(S, C.home, 1, { pal, crater: false }); S.shake(0.5);
 
-  const R = radOf(D) + (G ? 2.1 : 1.55), H = clamp(D.h * 1.15 + 1.0, 3.0, 5.2) * (G ? 1.4 : 1);
-  const sc = H / 3.4, wid = clamp(R * 0.42, 0.8, 1.6);
-  shoot(C, [...hull(C.dh, R + 0.9 * wid, 0, H * 1.08)], { yaw: 1.0, pitch: 0.26, fov: 44, fill: 0.86, orbit: 0.12, push: 0.1, k: 1.6 });
+  const R = radOf(D) * 0.95 + (G ? 2.1 : 1.55), H = clamp(D.h * 1.15 + 1.0, 3.0, 5.2) * (G ? 1.4 : 1);
+  const sc = H / 3.4, wid = clamp(R * 0.42, 0.8, 1.8);
+  shoot(C, [...hull(C.dh, R + 0.9 * wid + (G ? 1.5 : 0), 0, H * 1.08)], { yaw: 1.0, pitch: 0.26, fov: 44, fill: 0.86, orbit: 0.12, push: 0.1, k: 1.6 });
   const ca = camAngle(S, C.dh);
   const n = G ? 7 : 6, fall = 0.22, gap = G ? 0.055 : 0.075, pre = 0.1, squeezeAt = pre + fall + (n - 1) * gap + 0.1, hold = G ? 0.65 : 0.5, sink = 0.4;
   const total = squeezeAt + hold + sink;
@@ -152,7 +152,7 @@ async function rocktomb(C) {
   });
   // low rubble closes the front without hiding the prisoner
   for (const s of [-1, 1]) { const a = ca + s * 0.5; erupt(S, 'rock', around(C.dh, a, R * 1.05, 0.0), { s: 0.3 * wid, h: 1.5, delay: squeezeAt - 0.1, hold: hold + 0.05, sink: 0.35 }); }
-  if (G) spireRing(S, C.dh, R + 2.4, 11, { s: 0.9, glow: 1, delay: 0.2, hold: squeezeAt + hold - 0.5, tilt: 0.45 });
+  if (G) spireRing(S, C.dh, R + 2.0, 10, { s: 0.85, glow: 0.8, delay: 0.2, hold: squeezeAt + hold - 0.5, tilt: 0.4 });
   await C.wait(squeezeAt);
   C.o.position.copy(C.home); C.lunge(0);
   const p = C.target(), landed = C.hit();
@@ -172,7 +172,7 @@ async function rocktomb(C) {
   if (G) {
     for (let i = 0; i < n; i++) bolt(S, tops[i], p, { pal, w: 0.07, life: hold, every: 0.08, jag: 0.3, grow: 0.1 });
     pillar(S, C.dh, R * 0.7, 13, { pal, life: 1, glow: 1.2 });
-    vortex(S, C.dh, R + 0.8, H * 1.5, 1, { energy: true, pal, n: 3, w: 0.3, glow: 1 });
+    vortex(S, C.dh, R + 0.6, H * 1.3, 1, { energy: true, pal, n: 2, w: 0.2, glow: 1 });
     glowAt(S, C.dh, R * 3, { pal, ground: true, glow: 0.8, life: 1 });
   }
   if (landed) chevrons(S, D, false, PAL.down, 5);
@@ -218,7 +218,7 @@ async function rockslide(C) {
     const to = direct ? C.target().add(last || i === 0 ? V() : rdir(0.5 * zd)) : C.dh.clone().addScaledVector(across, rand(-1, 1) * spread).addScaledVector(C.dir, rand(-1.6, 1.6)).setY(r * 0.6);
     if (!direct && to.x > C.dh.x + 0.3) to.x = C.dh.x - (to.x - C.dh.x) * 0.8; // keep the near side clearer
     const from = to.clone().addScaledVector(chute, L).addScaledVector(across, rand(-1, 1));
-    const dir = to.clone().sub(from).normalize(), ax = rdir(1).normalize(), glow = G ? 0.8 : 0;
+    const dir = to.clone().sub(from).normalize(), ax = rdir(1).normalize(), glow = G ? 0.7 : 0;
     shadow(S, d + fall, (k) => [to, r * 1.4, seg(k * (d + fall), d, d + fall)]);
     if (direct || i % 2) S.after(d, () => trail(S, from, null, to, r * 0.8, fall, { ease: accel, pal: G ? pal : undefined, glow: 0.7 }));
     solid(S, 'rock', { pos: from, s: r, delay: d, life: fall, glow, fn: (it, k, dt) => { it.pos.lerpVectors(from, to, accel(k)); spin(it, ax, dt * 10); }, end: () => {

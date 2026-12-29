@@ -23,7 +23,7 @@ vec3 mudShade(vec3 N, vec3 V, vec4 n, float glow){
   float fr = 1.-abs(dot(N,V));
   c += uSkyHorizon*smoothstep(.7,.95,fr)*.12;
   c = mix(c, hdDim(c), .4);
-  return c + vec3(1.,.45,.08)*glow*(smoothstep(.55,.95,fr)*1.4 + aa(.72,n.g)*1.4);
+  return c + vec3(1.,.45,.08)*glow*(smoothstep(.6,.95,fr)*1.2 + aa(.84,n.g)*1.2);
 }`;
 
 const TUBE_VS = VARY + /* glsl */`
@@ -131,18 +131,20 @@ void main(){
 }`;
 const WAVE_FS = VARY + COMMON + /* glsl */`
 void main(){
-  vec4 n = texture2D(uTex, vUv*.35+uS.y);
+  vec4 n = texture2D(uTex, vUv*.45+uS.y);
+  vec4 n2 = texture2D(uTex, vUv*vec2(.9,.5)+uS.y*2.);
   float edge = min(min(vL.y*5., (1.-vL.y)*8.), (1.-abs(vL.x*2.-1.))*6.);
   if (edge + (n.r-.5)*1.2 - .4 - uS.z*2. < 0.) discard;
-  vec3 N = snorm(snorm(vN)+(n.rga-vec3(.5,.2,.4))*.5);
-  float crest = smoothstep(.4,.6,vL.y)*(1.-smoothstep(.62,.78,vL.y));
-  vec3 alb = mix(vec3(.26,.14,.09), vec3(.42,.25,.15), smoothstep(.35,.6,n.a*.6+n.r*.5));
-  alb = mix(alb, vec3(.6,.42,.27), aa(.55, crest+(n.r-.5)*.8));
-  float nl = dot(N,uSunDir), ramp = smoothstep(-.05,.3,nl);
+  vec3 N = snorm(snorm(vN)+(n.rga-vec3(.5,.2,.4))*.6+(n2.r-.5)*.4);
+  float crest = smoothstep(.5,.6,vL.y)*(1.-smoothstep(.6,.7,vL.y));
+  vec3 alb = mix(vec3(.2,.11,.08), vec3(.34,.2,.13), smoothstep(.4,.6,n.a*.7+n.r*.4));
+  alb *= 1.-.35*aa(.7,n2.g);
+  alb = mix(alb, vec3(.5,.34,.22), aa(.6, crest+(n.r-.5)*.9));
+  float nl = dot(N,uSunDir), ramp = smoothstep(.05,.35,nl);
   vec3 c = alb*(hdAmbient(N)*vec3(.95,.9,1.1) + uSunCol*ramp + uCharFill*.6);
   c *= mix(.6,1.,smoothstep(0.,.8,vW.y));
   c = mix(c,hdDim(c),.4);
-  c += vec3(1.,.35,.05)*uS.w*aa(.68,n.g)*2.5;
+  c += vec3(1.,.35,.05)*uS.w*aa(.82,n.g)*2.2;
   gl_FragColor = vec4(hdFog(c,vW),1.);
 }`;
 defMat('ewave', () => shader({ side: THREE.DoubleSide, vertexShader: WAVE_VS, fragmentShader: WAVE_FS, uniforms: { uTex: utex(), uS: u4(), uWv: u4() } }));

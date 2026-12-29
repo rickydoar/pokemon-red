@@ -1,5 +1,5 @@
 import { V, UP, TAU, cnt, seg, rdir, ease, clamp, lerp, rand, PAL } from '../../stage.js';
-import { snd, ring, groundRing, star, glowAt, sparks, chevrons, streak, pillar, embers } from '../../kit.js';
+import { snd, ring, groundRing, star, glowAt, sparks, chevrons, pillar, embers } from '../../kit.js';
 import { solid, setGlow, EP, SOIL } from './core.js';
 import { crater, fissure, furrow, splat } from './cards.js';
 import { mudTube, mudStreak, mudTendrils, mudCrown, earthWave } from './shapes.js';
@@ -30,7 +30,7 @@ function lob(S, a, c, b, r, fly, o = {}) {
 }
 function mudGeyser(S, p, r, h, dur) {
   const a = V(p.x, -0.3, p.z), b = V(p.x, h, p.z), c = V(p.x + 0.4, h * 0.5, p.z);
-  mudTube(S, a, c, b, { r0: r * 1.3, r1: r * 0.85, life: dur, taper: 0.01, cap: 0.12, lump: 0.8, glow: 0.5 }, (f, k) => { f.win(0, ease.out(seg(k, 0, 0.25)) * (1 - 0.6 * ease.in(seg(k, 0.5, 1)))); f.ero = seg(k, 0.55, 1) * 0.9; f.U.uW.value.z = r * 1.3 * (1 - k * 0.4); });
+  mudTube(S, a, c, b, { r0: r * 1.3, r1: r * 0.8, life: dur, taper: 0.01, cap: 0.15, lump: 0.45, glow: 0.4 }, (f, k) => { f.win(0, ease.out(seg(k, 0, 0.25)) * (1 - 0.6 * ease.in(seg(k, 0.5, 1)))); f.ero = seg(k, 0.55, 1) * 0.9; f.U.uW.value.z = r * 1.3 * (1 - k * 0.4); });
   mudCrown(S, V(p.x, 0, p.z), r * 3, r * 2, { life: dur, glow: 0.4 });
   S.after(dur * 0.2, () => { const t = V(p.x, h * 0.9, p.z); globs(S, t, 28, 8, { s: 0.16, up: 5, mark: true, r }); mudTendrils(S, t, 8, r * 3.5, { r: r * 0.35, life: 0.8, up: 0.4, glow: 0.4 }); });
   S.emit(dur * 0.6, 30, () => globs(S, V(p.x, rand(1, h), p.z), 1.4, 6, { s: 0.12, r }));
@@ -40,7 +40,7 @@ function mudGeyser(S, p, r, h, dur) {
 async function mudslap(C) {
   const S = C.S, A = C.A, D = C.D, G = C.surge, pal = G ? EP.geo : EP.mud, za = sizeOf(A), zd = sizeOf(D), sd = side(C);
   setGlow('mud', 0xffa040); surgeOn(C, pal);
-  const src = C.at(radOf(A) * 0.8 + 0.5, 0, 0.1), face = C.front(0.75).setY(D.cy + D.h * 0.15);
+  const src = C.at(Math.min(radOf(A), 2) * 0.8 + 0.5, 0, 0.1), face = C.front(0.75).setY(D.cy + D.h * 0.15);
   if (G) {
     const R = 1.5, c = C.at(1.0, 0, A.h + 2.2);
     shotA(C, { pts: hull(c, R * 1.6, c.y, c.y + R * 1.3), fov: 48 });
@@ -69,9 +69,9 @@ async function mudslap(C) {
   C.play('attack', 0.7, A, { windup: true });
   await C.windup(0.22, 0.4);
   snd('water'); C.lunge(1.2);
-  mudCrown(S, src.clone().setY(0), 1.2 * za, 1.0 * za, { life: 0.55 });
+  mudCrown(S, src.clone().setY(0), 1.1 * Math.sqrt(za), 0.9 * Math.sqrt(za), { life: 0.55 });
   globs(S, src.clone().setY(0.3), 10, 5, { dir: C.dir, s: 0.08 });
-  splat(S, src, 1.4 * za);
+  splat(S, src, 1.3 * Math.sqrt(za));
   // one heavy slap flanked by a fan of smaller clods
   const n = 5, fly = 0.4, gap = 0.06, r = 0.38 * Math.sqrt(za * zd);
   for (let i = 0; i < n; i++) {
@@ -83,7 +83,7 @@ async function mudslap(C) {
         C.hit(); snd('hit'); hitPost(C, p, 0.7);
         mudTendrils(S, p, 6, 1.5 * zd, { r: 0.14 * zd, life: 0.45, dir: C.dir.clone().multiplyScalar(-0.4) });
         const toCam = S.cam.position.clone().sub(C.target()).setY(0).normalize();
-        splat(S, C.target().addScaledVector(toCam, Math.min(radOf(D), 1.6) * 0.8).setY(face.y), 1.0 * zd, { face: true, life: 0.6 });
+        splat(S, C.target().addScaledVector(toCam, Math.min(radOf(D), 1.6) * 0.8).setY(face.y), Math.min(1.5, 1.0 * zd), { face: true, life: 0.6 });
         splat(S, C.dh, 2.4 * zd); mudCrown(S, C.dh, 1.5 * zd, 0.7 * zd, { life: 0.6 });
         ring(S, p, 1.9 * zd, { pal, face: 'cam', life: 0.3, glow: 0.15, w: 0.2 });
       } else D.c.wobble = 0.9;
@@ -99,17 +99,18 @@ async function mudslap(C) {
 async function bulldoze(C) {
   const S = C.S, A = C.A, D = C.D, G = C.surge, pal = G ? EP.magma : EP.earth, za = sizeOf(A), K = G ? 1.6 : 1, sd = side(C);
   setGlow('slab', pal[1], 0xb89878); setGlow('rock0', pal[1]); surgeOn(C, pal);
-  const W = Math.max(1.8, radOf(A) + 1.1) * (G ? 1.7 : 1), H = (0.8 + za * 0.6) * (G ? 1.8 : 1);
+  const W = Math.max(1.8, Math.min(radOf(A), 2) + 1.1) * (G ? 1.7 : 1), H = (0.8 + Math.min(za, 1.4) * 0.6) * (G ? 1.6 : 1);
   shot2(C, { pts: [C.at(C.dist / 2, W, H + 0.6), C.at(C.dist / 2, -W, 0), C.at(-1.5, 0, A.h)], yaw: 1.95, pitch: 0.2, orbit: -0.15 });
   C.play('charge', 0.35); snd('rock');
   const w = G ? 0.45 : 0.3;
   S.emit(w, 16, () => puff(S, C.o.position, 1.5, { dir: C.dir.clone().negate(), sp: 4, s: 0.5 }));
   await C.windup(w, 0.8, (k, t) => { S.shake(0.12); C.o.position.x += Math.sin(t * 50) * 0.03; });
   C.play('attack', 0.8); A.c.move = 1; snd('whoosh');
-  const stop = C.meleeSpot(1.6 * K, 0.2), run = G ? 0.6 : 0.52, lead = radOf(A) + H * 1.1;
-  const f0 = -0.8 + lead, f1 = stop.clone().sub(C.home).dot(C.dir) + lead, bow = W * 0.35;
+  // The crest stops at the target's feet; the charger stays behind it but always covers some ground.
+  const run = G ? 0.6 : 0.52, lead = Math.min(radOf(A), 2) + H * 1.2, f1 = C.dist - Math.min(radOf(D), 1.6) * 0.8 - H * 0.5;
+  const f0 = Math.min(-0.8 + lead, f1 - 3), stop = C.at(Math.max(2.5, f1 - lead), -0.2 * Math.min(A.r, 1.5)), bow = W * 0.35;
   const st = { f: f0, h: 0 };
-  const trench = furrow(S, C.at(0), C.at(f1 + 0.5), W * 0.75, { life: 3.5, pal, glow: G ? 1 : 0 }); trench.manual = true;
+  const trench = furrow(S, C.at(0), C.at(f1 + 0.5), W * 0.7, { life: 3.5, pal, glow: G ? 1 : 0 }); trench.manual = true;
   const wave = earthWave(S, C.dir, run + 0.4, { glow: G ? 1 : 0 }, (f, k, u) => { const out = seg(f.t, run, run + 0.4); f.mesh.position.copy(C.at(st.f + out * 1.5)); u.set(W, Math.max(0.02, H * st.h * (1 - out * 0.8)), bow, st.f); f.ero = out; });
   const crest = (x, out = V()) => out.copy(C.at(st.f - x * x * bow + H * 0.1)).addScaledVector(sd, x * W).setY(H * Math.pow(Math.max(0, 1 - x * x), 0.55) * st.h);
   // broken crust riding the crest
@@ -123,19 +124,19 @@ async function bulldoze(C) {
     } }));
   }
   // clods tumbling ahead of the toe
-  for (let i = 0; i < n; i++) {
+  for (let i = 0; i < n + 3; i++) {
     const x = rand(-0.7, 0.7), ph = rand(0, 6), r = rand(0.14, 0.24) * K * Math.sqrt(za);
     solid(S, 'rock', { s: r, col: pick(SOIL), life: run + 0.05, glow: G ? 0.8 : 0, fn: (it) => { const a = it.t * 14 + ph; it.pos.copy(C.at(st.f - x * x * bow + H * 0.8 + Math.cos(a) * 0.3 * K)).addScaledVector(sd, x * W); it.pos.y = (r * 0.6 + Math.abs(Math.sin(a)) * 0.5 * K) * st.h; it.quat.setFromAxisAngle(sd, a); } });
   }
   // berms left along both edges of the trench
   const steps = 5;
   for (let i = 0; i < steps; i++) for (const s of [-1, 1]) {
-    const u = (i + 0.5) / steps, q = C.at(lerp(1, f1 - 0.5, u)).addScaledVector(sd, s * W * 0.8), z = 0.4 * K * rand(0.8, 1.2);
+    const u = (i + 0.5) / steps, q = C.at(lerp(1, f1 - 0.5, u)).addScaledVector(sd, s * W * 0.8), z = 0.32 * K * rand(0.8, 1.2);
     erupt(S, 'slab', q.setY(0.22 * K), { s: V(z, z, z), h: 2, delay: run * (0.15 + u * 0.8), hold: 0.7, sink: 0.4, quat: lean(sd.clone().multiplyScalar(s), 0.5), col: pick(SOIL), glow: G ? 0.8 : 0 });
   }
   S.emit(run, 40 * K, () => debris(S, crest(rand(-0.8, 0.8)), 1.4, 4, { dir: C.dir, s: 0.11 * K, cols: SOIL, up: 5 * K, life: 0.8 }));
   S.emit(run, 12, () => { const s = rand() < 0.5 ? -1 : 1; cloud(S, C.at(st.f - bow - 0.5).addScaledVector(sd, s * W).setY(0.3), 1.4, { s: 0.45 * K, v: sd.clone().multiplyScalar(s * 3), life: 0.6, a: 0.4 }); });
-  if (G) for (let i = 0; i < 4; i++) { const o = sd.clone().multiplyScalar((i - 1.5) * W * 0.5).setY(H * rand(0.8, 1.4)); streak(S, C.at(0).add(o), C.at(f1).add(o), { pal, r: 0.25, life: run * 1.5, len: 0.5, ease: accel }); }
+  if (G) S.emit(run, 40, () => embers(S, crest(rand(-0.8, 0.8)), 1.5, 4, { r: 0.3 }));
   await C.moveTo(stop, run, { e: accel, l1: 1.4, fn: (k, t) => { st.f = lerp(f0, f1, k); st.h = ease.out(seg(t, 0, 0.3)); trench.rev = clamp(st.f / (f1 + 0.5), 0, 1); S.shake(0.25 * K); } });
   trench.rev = 1.1; A.c.move = 0;
   if (!G) shotD(C, { pts: body({ ...A, home: stop }, 0.4), pad: 1.8, yaw: 1.6, pitch: 0.18 });
@@ -171,24 +172,24 @@ async function earthquake(C) {
   snd('rock'); snd('bighit'); S.shake(1.1);
   const R = radOf(D) + 1.3 * K;
   // raised view so the fractures read
-  dolly(C, [...body(A, 1), ...hull(C.dh, R + 1.5 * K, 0, D.h + 2 * K)], { yaw: 0.6, pitch: 0.5, fov: 46 }, { yaw: 0.9, pitch: 0.36, fov: 46, fill: 0.95 }, 2);
+  dolly(C, [...body(A, 1), ...hull(C.dh, R + 1.5 * K * (G ? 1.4 : 1), 0, D.h + 2 * K * (G ? 1.6 : 1))], { yaw: 0.6, pitch: 0.5, fov: 46 }, { yaw: 0.9, pitch: 0.36, fov: 46, fill: 0.95 }, 2);
   S.post({ shock: 0.8, ab: 0.4, blur: 0.4, at: C.home });
   slam(S, C.home, 1.4 * K, { pal, crater: false }); crater(S, C.home, 3 * K, { pal, glow: G ? 1.5 : 0 });
   for (let i = 0; i < 3; i++) S.after(i * 0.16, () => { groundRing(S, C.home, (8 + i * 5) * K, { pal, life: 0.8, w: 0.08, glow: 0.3, op: 0.45 }); });
   S.grassWave(C.home, 18, 1.2);
 
   const run = 0.5, gl = G ? 1.5 : 0, L = C.dist + 4 * K;
-  fissure(S, C.at(0.3), C.at(L), 2.1 * K, { pal, glow: gl, grow: run * (L / C.dist) * 1.15, hold: 1.4, life: 4.2 });
+  fissure(S, C.at(0.3), C.at(L), 2.4 * K, { pal, glow: gl, grow: run * (L / C.dist) * 1.15, hold: 1.4, life: 4.2 });
   for (const s of [-1, 1]) {
     S.after(0.15, () => fissure(S, C.at(C.dist * 0.35), C.at(C.dist * 0.9).addScaledVector(sd, s * 5 * K), 1.0 * K, { pal, glow: gl, grow: 0.4, hold: 1.2 }));
     if (G) S.after(0.28, () => fissure(S, C.at(C.dist * 0.65), C.at(C.dist + 3).addScaledVector(sd, s * 8), 1.2, { pal, glow: gl, grow: 0.4, hold: 1.2 }));
   }
   // fault lips heave up along the crack
-  const m = 5;
+  const m = 4;
   for (let i = 0; i < m; i++) {
-    const u = (i + 0.5) / m, f = lerp(radOf(A) + 1.4, C.dist - R - 0.3, u);
+    const u = (i + 0.5) / m, f = lerp(Math.min(radOf(A), 2) + 1.4, Math.max(C.dist - R - 0.3, 4.5), u);
     for (const s of [-1, 1]) {
-      const nearS = sd.x * s > 0 ? 0.6 : 1, z = rand(0.6, 0.8) * K * (0.5 + 0.5 * nearS), q = C.at(f + rand(-0.2, 0.2)).addScaledVector(sd, s * (0.85 * K + z * 0.8)).setY(rand(0.5, 0.85) * K * nearS);
+      const nearS = sd.x * s > 0 ? 0.55 : 1, z = rand(0.75, 1.0) * K * (0.5 + 0.5 * nearS), q = C.at(f + rand(-0.3, 0.3) + s * 0.3).addScaledVector(sd, s * (0.9 * K + z * 0.85)).setY(rand(0.45, 0.9) * K * nearS);
       erupt(S, 'slab', q, { s: V(z, z * 1.3, z), h: 2.4, delay: (f / C.dist) * run, hold: 1.35 - u * 0.45, sink: 0.45, quat: lean(sd.clone().multiplyScalar(s), rand(0.4, 0.6)), col: pick(SOIL), glow: G ? 1 : 0, quake: 1 });
     }
     S.after(u * run, () => { const q = C.at(f, 0, 0.3); debris(S, q, 4, 3, { s: 0.12 * K, cols: SOIL, up: 7 }); cloud(S, q, 1.5, { s: 0.6 * K, up: 1.5, a: 0.4 }); if (G) embers(S, q, 6, 4); });
@@ -206,11 +207,11 @@ async function earthquake(C) {
   slam(S, C.dh, 1.8 * K, { pal, crater: false });
   ripple(C.dh, R + 1.5, R + 5.5 * K, 12, 0.05);
   // the ground under the target splits into great tilted shelves
-  for (let i = 0; i < 7; i++) {
-    const a = ca + ((i + 0.5) / 7) * TAU, near = 1 - seg(angDiff(a, ca), 0.7, 1.7), z = (0.8 + zd * 0.3) * K;
+  for (let i = 0; i < 6; i++) {
+    const a = ca + ((i + 0.5) / 6) * TAU, near = 1 - seg(angDiff(a, ca), 0.7, 1.7), z = (0.8 + zd * 0.3) * K;
     erupt(S, 'slab', around(C.dh, a, R + 0.3, lerp(0.9, 0.1, near) * K), { s: V(z, z * 1.5, z), h: 2.4, delay: i * 0.02, hold: 0.85, sink: 0.45, quat: lean(V(Math.cos(a), 0, Math.sin(a)), 0.5), col: pick(SOIL), glow: G ? 1.1 : 0, quake: 1.5 });
   }
-  spireRing(S, C.dh, R + 1.3 * K, G ? 10 : 7, { s: (G ? 1.5 : 1.05) * zd, cols: SOIL, glow: G ? 1.1 : 0, hold: 0.8, delay: 0.06, tilt: 0.35 });
+  spireRing(S, C.dh, R + 1.3 * K, G ? 9 : 7, { s: (G ? 1.3 : 1.05) * zd, cols: SOIL, glow: G ? 0.9 : 0, hold: 0.8, delay: 0.06, tilt: 0.35 });
   debris(S, C.dh.clone().setY(0.5), 12 * K, 7 * K, { s: 0.22 * K, up: 11, cols: SOIL, r: R * 0.7, kind: 'rock', life: 1.3 });
   star(S, p, 1.7 * zd, { pal, life: 0.22, glow: 0.6 });
   if (G) {

@@ -155,7 +155,7 @@ class Bolt {
       if (ctl) { const s = 1 - u; p.addScaledVector(a, s * s).addScaledVector(ctl, 2 * s * u).addScaledVector(b, u * u); } else p.lerpVectors(a, b, u);
       const e = this.jag * (o.zig ? Math.sqrt(Math.max(0, Math.sin(Math.PI * u))) : 1);
       p.addScaledVector(_x, this.off[i][0] * e).addScaledVector(_y, this.off[i][1] * e * (o.flat ?? 1));
-      if (o.ground) p.y = Math.max(0.06, o.ground === true ? 0.08 : p.y);
+      p.y = o.ground ? 0.08 : Math.max(0.04, p.y);
       pts.push(p);
     }
     this.strokes = [{ pts, w: 1, u0: 0, u1: 1 }];
