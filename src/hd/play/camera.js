@@ -16,10 +16,10 @@ function spring(cur, target, s, time, dt) {
 }
 const S = () => ({ v: 0 });
 
-/** Distance the camera can travel from `o` along `d` before terrain or a building blocks it. */
 // Enclosed caves with a low follow camera are framed like the outdoors.
 const cavern = (A) => A.cave && A.caveD && A.cam && A.cam.pitch < 0.5;
 
+/** Distance the camera can travel from `o` along `d` before terrain or a building blocks it. */
 export function clearance(A, o, dx, dy, dz, want, min = 2.2) {
   if (cavern(A)) {
     for (let d = 1; d <= want + 0.4; d += 0.35) if (A.caveD(o.x + dx * d, o.z + dz * d) > -0.5 || o.y + dy * d > 4) return Math.max(min, Math.min(want, d - 0.5));
@@ -44,7 +44,7 @@ export class CameraRig {
     this.yaw = 0; this.pitch = 0; this.lead = new THREE.Vector3(); this.sprint = 0;
     this.base = new THREE.Vector3(); this.look = new THREE.Vector3();
     this.shot = null; this.blend = 0; this.shotPos = new THREE.Vector3(); this.shotLook = new THREE.Vector3(); this.shotFov = 45; this.shotDof = 0;
-    this.push = 0; this.pushT = 0; this.roll = 0; this.idle = 0; this.ownDof = false; this.hold = 0;
+    this.push = 0; this.pushT = 0; this.roll = 0; this.idle = 0; this.lift = 0; this.ownDof = false; this.hold = 0;
   }
 
   /** Frame a conversation between the player and `n`. */
@@ -115,7 +115,7 @@ export class CameraRig {
   update(A, dt, snap) {
     const { cam, C, P } = this, room = A.indoor && !A.cave;
     if (snap) this.reset();
-    const sp = Math.hypot(P.vx, P.vz), y = A.ground(P.x, P.z) + 1.45;
+    const sp = Math.hypot(P.vx, P.vz), y = A.ground(P.x, P.z) + 1.45 + this.lift * 0.3;
     // look a little way into the direction of travel
     const lk = A.indoor ? 0.06 : 0.07;
     this.lead.x = damp(this.lead.x, P.vx * lk, 2.5, dt); this.lead.z = damp(this.lead.z, P.vz * lk, 2.5, dt);

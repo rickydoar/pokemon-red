@@ -117,19 +117,25 @@ function hop(f, h = 0.28) { if (!f.c.float) { f.hop = 1; f.hopH = h; } }
 export function updateFollower(f, dt, ctx) {
   const A = G.area, P = G.player, C = G.cam, c = f.c, room = A.indoor && !A.cave;
   const psp = Math.hypot(P.vx, P.vz), moving = psp > 0.5;
-  const off = 1.1 + f.r, ahead = 0.5 + Math.min(1.2, psp * 0.25), cx = Math.cos(C.yaw), cz = -Math.sin(C.yaw);
+  // while the camera swings round, line up with where it is going
+  const cy = moving && ctx.chase ? ctx.chase.aim : C.yaw, fx = Math.sin(cy), fz = Math.cos(cy);
+  const off = 1.1 + f.r, ahead = 0.5 + Math.min(1.2, psp * 0.25), cx = fz, cz = -fx;
   const dist = Math.hypot(f.x - P.x, f.z - P.z);
   const tired = f.m.hp < f.m.stats.hp * 0.4;
   let want = null, keep = 0.25, pace = 14, face = null, look = null;
 
   // preferred slot beside the player, sticky to the current side
   let slot = null;
+  // after a sharp turn take the nearer side instead of crossing the player's path
+  const across = (f.x - P.x) * cx + (f.z - P.z) * cz;
+  if (moving && across * f.side < -0.6) f.side = -f.side;
   for (const sd of [f.side, -f.side]) {
-    const x = P.x + cx * off * sd - Math.sin(C.yaw) * ahead, z = P.z + cz * off * sd - Math.cos(C.yaw) * ahead;
+    const x = P.x + cx * off * sd - fx * ahead, z = P.z + cz * off * sd - fz * ahead;
     if (free(A, x, z)) { slot = { x, z }; f.side = sd; break; }
   }
-  const lateral = Math.abs((f.x - P.x) * cx + (f.z - P.z) * cz), between = (f.x - P.x) * Math.sin(C.yaw) + (f.z - P.z) * Math.cos(C.yaw) > 0.3 && lateral < off * 0.8;
+  const lateral = Math.abs((f.x - P.x) * Math.cos(C.yaw) - (f.z - P.z) * Math.sin(C.yaw)), between = (f.x - P.x) * Math.sin(C.yaw) + (f.z - P.z) * Math.cos(C.yaw) > 0.3 && lateral < off * 0.8;
   f.busyT -= dt;
+  if (f.echo > 0 && (f.echo -= dt) <= 0 && !tired && f.hop <= 0) hop(f, 0.35);
 
   if (moving) {
     if (f.idle > 4 && !tired) hop(f, 0.3);

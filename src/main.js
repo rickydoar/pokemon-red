@@ -22,6 +22,8 @@ import { runBattle } from './battle.js';
 import { openMenu, MENUS, drawMinimap, warmMap, openPC, openShop, badgeCase } from './menus.js';
 import { findPath } from './nav.js';
 import { createPlay, initNpc, initFollower } from './hd/play/index.js';
+import { FollowCam, canFollow } from './hd/play/controls.js';
+import { detour } from './hd/play/detour.js';
 
 // ================= renderer =================
 const params = new URLSearchParams(location.search), LOW = params.has('low');
@@ -45,7 +47,7 @@ document.getElementById('loading').remove();
 // ================= HUD =================
 const hud = el(`<div class="tl"><div class="obj panel"><div class="arrow">➤</div><div><small>Objective</small><b class="ot"></b><span class="os"></span></div></div><div class="hparty"></div></div>
 <div class="tr"><div class="mini"><canvas width="320" height="320"></canvas><span>N</span></div><div class="zone panel"></div><div class="btns"><button data-m="menu" title="Menu (Esc)">☰</button><button data-m="team" title="Pokémon (P)">✦</button><button data-m="bag" title="Bag (B)">🎒</button><button data-m="map" title="Map (M)">🗺</button><button data-m="mute" title="Mute (N)">♪</button></div></div>
-<div class="prompt panel"></div><div class="hint">WASD move · Shift sprint · Drag camera · E interact · Esc menu · U unstick</div>`, 'hud');
+<div class="prompt panel"></div><div class="hint">WASD move · Shift sprint · Space jump · Drag camera · E interact · Esc menu · U unstick</div>`, 'hud');
 root.prepend(hud); for (const l of ['toasts', 'banner', 'floats', 'flash', 'fade']) layer(l);
 const $ = (s) => hud.querySelector(s), mini = $('canvas'), promptEl = $('.prompt');
 const mute = () => { const m = toggleMute(); $('[data-m=mute]').textContent = m ? '×' : '♪'; toast(m ? 'Sound off' : 'Sound on'); };
@@ -60,12 +62,13 @@ const C = (G.cam = { yaw: 0, pitch: 0.3, dist: 6.5, cur: 6.5, look: V3() });
 const align = (o, y = P.yaw) => { o.position.set(P.x, G.area.ground(P.x, P.z), P.z); o.rotation.y = y; };
 let fol = null, safe = [], grassD = 0, navT = 0, graceT = 0, path = [], doorLock = false;
 G.npcs = []; G.wilds = [];
-const play = createPlay({ camera, C, P, hud, follower: () => fol });
+const chase = new FollowCam(C);
+const play = createPlay({ camera, C, P, hud, chase, follower: () => fol });
 G.onLine = play.line; G.onFade = play.fade; G.ownsFlash = play.ownsFlash; G.celebrate = play.reward;
 
 function script(fn) {
   if (G.busy) return Promise.resolve();
-  G.busy = true; P.vx = P.vz = 0; P.h.speed = 0; promptEl.classList.remove('on'); input.pressed.clear();
+  G.busy = true; P.vx = P.vz = 0; P.h.speed = 0; promptEl.classList.remove('on'); input.pressed.clear(); chase.reset(); play.jump.cancel(); play.jump.block(held('Space'));
   return (async () => { try { await fn(); } catch (e) { console.error(e); G.errors = (G.errors || []).concat(String(e.stack || e)); } G.busy = false; navT = 0; play.disengage(); if (G.mode === 'play') { G.refreshNpcs(); G.refreshHud(); if (G.dirty) { G.dirty = false; saveGame(); } } input.pressed.clear(); })();
 }
 
@@ -86,7 +89,7 @@ function freeSpot(area, x, z, r = 0.6) {
 }
 function place(id, x, z, yaw) {
   clearEnts(); const A = (G.area = getArea(id)); A.fx ||= id === 'world' ? wfx : new FX(A.scene); A.fx.clear();
-  P.x = x; P.z = z; P.yaw = yaw ?? 0; P.vx = P.vz = 0; A.scene.add(P.h.obj); play.enter(A); align(P.h.obj);
+  P.x = x; P.z = z; P.yaw = yaw ?? 0; P.vx = P.vz = 0; A.scene.add(P.h.obj); chase.reset(); play.enter(A); align(P.h.obj);
   C.yaw = P.yaw + Math.PI; C.pitch = A.cave ? 0.85 : A.indoor ? 0.72 : 0.17; C.dist = A.cave ? 13 : A.indoor ? 9.5 : 5.6; if (A.cam) { C.pitch = A.cam.pitch ?? C.pitch; C.dist = A.cam.dist ?? C.dist; } if (A.indoor) C.yaw = 0; else if (G.exitCam) { G.exitCam = false; C.yaw = P.yaw + 1.1; C.pitch = 0.35; } C.cur = C.dist; C.look.set(x, A.ground(x, z) + 1.4, z);
   safe = [{ x, z }]; doorLock = true; graceT = 3; grassD = -10; G.zone = null; navT = 0; path = [];
   if (A.out?.kind === 'center') setFlag('v_' + id);
@@ -101,7 +104,7 @@ G.warp = async (id, x, z, yaw) => {
 G.nudge = (dx, dz) => { const s = freeSpot(G.area, P.x + dx, P.z + dz); P.x = s.x; P.z = s.z; align(P.h.obj); };
 G.warpFlash = (c = '#fff') => flashScreen(c, 0.85);
 G.save = () => saveGame(); G.openPC = openPC; G.openShop = openShop; G.tell = (t) => say('', t);
-G.afterBattle = () => { C.look.set(P.x, G.area.ground(P.x, P.z) + 1.4, P.z); updateCam(1, true); music(zoneMusic()); G.refreshHud(); graceT = 4; grassD = -12; };
+G.afterBattle = () => { play.jump.reset(); align(P.h.obj); C.look.set(P.x, G.area.ground(P.x, P.z) + 1.4, P.z); updateCam(1, true); music(zoneMusic()); G.refreshHud(); graceT = 4; grassD = -12; };
 
 G.fight = async ({ team, foes, trainer, biome, noWhiteout }) => {
   foes ||= team.map(([id, lv, moves]) => makeMon(id, lv, { iv: 8, shiny: false, moves }));
@@ -242,21 +245,30 @@ function unstick() { const s = safe.length > 1 ? safe[Math.max(0, safe.length - 
 
 function updateWorld(dt) {
   const A = G.area; G.S.time += dt; let moving = 0;
+  let steerOn = false;
+  if (G.busy || uiOpen()) play.jump.block(held('Space'));
   if (!G.busy && !uiOpen()) {
     if (hit('KeyN')) mute();
     if (hit('Escape', 'Tab')) return void script(openMenu);
     for (const [k, m] of [['KeyP', 'team'], ['KeyB', 'bag'], ['KeyX', 'dex'], ['KeyM', 'map'], ['KeyH', 'help']]) if (hit(k)) return void script(() => MENUS[m]());
-    if (hit('KeyU')) unstick();
+    if (hit('KeyU')) { unstick(); play.jump.reset(); }
     const room = A.indoor && !A.cave;
-    C.yaw -= input.dragX * 0.006 + ((held('KeyR') ? 1 : 0) - (held('KeyQ') ? 1 : 0)) * dt * 2.2; C.pitch = clamp(C.pitch + input.dragY * 0.004, 0.08, 1.2); if (room) { const my = A.cam?.maxYaw ?? 0.6; C.yaw = clamp(C.yaw, -my, my); C.pitch = Math.max(C.pitch, A.cam?.minPitch ?? 0.5); }
+    const orbit = input.dragX * 0.006 + ((held('KeyR') ? 1 : 0) - (held('KeyQ') ? 1 : 0)) * dt * 2.2;
+    const follow = canFollow(A) && !G.freeCam && !G.showcase && !G.trailer && !G.steer;
+    C.yaw -= orbit; if (follow && (orbit || input.dragY)) chase.manual(-orbit); if (follow && input.wheel) chase.zoomed();
+    C.pitch = clamp(C.pitch + input.dragY * 0.004, 0.08, 1.2); if (room) { const my = A.cam?.maxYaw ?? 0.6; C.yaw = clamp(C.yaw, -my, my); C.pitch = Math.max(C.pitch, A.cam?.minPitch ?? 0.5); }
     C.dist = clamp(C.dist + input.wheel * 0.01, 3.5, A.cam?.maxDist ?? (A.indoor ? 16 : 13));
     const ax = G.steer || axis(); let fx = -Math.sin(C.yaw), fz = -Math.cos(C.yaw), mx = 0, mz = 0;
-    if (G.steer) { mx = ax.x; mz = ax.z; } else if (ax.x || ax.y) { const l = Math.hypot(ax.x, ax.y); mx = (fx * ax.y - fz * ax.x) / l; mz = (fz * ax.y + fx * ax.x) / l; }
+    if (G.steer) { mx = ax.x; mz = ax.z; } else if (follow) { const s = chase.steer(ax, dt); if (s) { mx = s.x; mz = s.z; } } else if (ax.x || ax.y) { const l = Math.hypot(ax.x, ax.y); mx = (fx * ax.y - fz * ax.x) / l; mz = (fz * ax.y + fx * ax.x) / l; }
     const run = held('ShiftLeft', 'ShiftRight') || G.steer, sp = (A.indoor && !A.cave ? (run ? 6 : 4.2) : run ? 11 : 6);
-    P.vx = damp(P.vx, mx * sp, mx || mz ? 9 : 14, dt); P.vz = damp(P.vz, mz * sp, mx || mz ? 9 : 14, dt);
+    play.jump.input(hit('Space'), held('Space'), Math.hypot(P.vx, P.vz));
+    // in the air, steering is gentler and momentum carries on
+    const air = play.jump.airborne, acc = air ? (mx || mz ? 3.5 : 0.8) : mx || mz ? 9 : 14;
+    P.vx = damp(P.vx, mx * sp, acc, dt); P.vz = damp(P.vz, mz * sp, acc, dt);
     const ox = P.x, oz = P.z; A.move(P, P.vx * dt, P.vz * dt, 0.4);
     for (const n of G.npcs) if (n.solid) { const d = dTo(n), r = n.solid + 0.4; if (d < r && d > 1e-4) A.move(P, ((P.x - n.x) / d) * (r - d), ((P.z - n.z) / d) * (r - d), 0.4); }
-    moving = Math.hypot(P.x - ox, P.z - oz) / Math.max(dt, 1e-4); if (mx || mz) P.yaw += angDiff(P.yaw, Math.atan2(mx, mz)) * Math.min(1, dt * 12);
+    moving = Math.hypot(P.x - ox, P.z - oz) / Math.max(dt, 1e-4); if (mx || mz) P.yaw += angDiff(P.yaw, Math.atan2(mx, mz)) * Math.min(1, dt * (air ? 6 : 12));
+    steerOn = follow;
     graceT -= dt;
     const grass = A.id === 'world' && inGrass(P.x, P.z);
     if (moving > 0.5) {
@@ -268,8 +280,11 @@ function updateWorld(dt) {
     if (!G.busy && graceT < 2.5) for (const n of G.npcs) if (alertable(n)) { const d = dTo(n); if (d < n.sight && (d < 4 || n.trigger || Math.abs(angDiff(n.yaw, Math.atan2(P.x - n.x, P.z - n.z))) < 1.6)) { let clear = true; for (let i = 1; i < 6; i++) if (A.blocked(lerp(n.x, P.x, i / 6), lerp(n.z, P.z, i / 6), 0)) clear = false; if (clear) { script(() => approach(n)); break; } } }
     G.target = G.busy ? null : findTarget();
     promptEl.classList.toggle('on', !!G.target);
-    if (G.target) { const l = labelOf(G.target); if (promptEl.dataset.l !== l) { promptEl.dataset.l = l; promptEl.innerHTML = `<kbd>E</kbd> ${esc(l)}`; } if (hit('KeyE', 'Enter', 'Space')) interact(G.target); }
+    if (G.target) { const l = labelOf(G.target); if (promptEl.dataset.l !== l) { promptEl.dataset.l = l; promptEl.innerHTML = `<kbd>E</kbd> ${esc(l)}`; } if (hit('KeyE', 'Enter')) interact(G.target); }
   }
+  chase.update(dt, moving, steerOn && !G.busy && !uiOpen() && !play.rig.shot);
+  if (G.busy || uiOpen()) play.jump.cancel();
+  play.jump.update(dt, moving);
   $('.hint').classList.toggle('gone', G.S.time > 40 || G.busy); P.h.speed = moving; align(P.h.obj); play.update(dt, moving); P.h.update(dt); play.afterPlayer(dt);
   for (const n of G.npcs) {
     const d = dTo(n); if (n.obj) n.obj.visible = d < 90; if (d > 90) continue;
@@ -286,7 +301,7 @@ function updateWorld(dt) {
     n.c?.update(dt);
   }
   updFollower(dt); updWilds(dt); updateZone();
-  setPusher(0, P.x, P.h.obj.position.y, P.z, play.pushRadius());
+  setPusher(0, P.x, P.h.obj.position.y - play.jump.y, P.z, play.pushRadius());
   if (fol) setPusher(1, fol.x, fol.c.obj.position.y, fol.z, 0.6 + fol.r); else setPusher(1, 0, 0, 0, 0);
   for (let i = 0; i < 2; i++) { const w = G.wilds[i]; if (w) setPusher(2 + i, w.x, w.c.obj.position.y, w.z, 0.9); else setPusher(2 + i, 0, 0, 0, 0); }
   if (A.follow) A.follow.position.set(P.x, 4, P.z + 1);
@@ -403,13 +418,13 @@ if (params.has('showcase') || params.has('trailer')) {
 if (params.has('debug')) {
   const flush = () => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); });
   const D = (window.DBG = {
-    G, clock, audio, flag, topUI, uiOpen, waypoint, findPath, makeMon, addMon, give, draw, POST, U, place, start, newState, popUI, get fol() { return fol; }, play, talk: (id) => { interact(G.npcs.find((n) => n.id === id) || fol); }, run: (fn) => { script(fn); }, enterQuietly, trailer, shot: (name) => { G.trailer = true; G.trailerShot = name; document.body.className = 'cinematic'; playShot(world, camera, trailerShots().find((s) => s.name === name), () => clock.t).then(() => (G.trailerShot = 'done')); },
+    G, clock, audio, flag, topUI, uiOpen, waypoint, findPath, makeMon, addMon, give, draw, POST, U, place, start, newState, popUI, get fol() { return fol; }, play, chase, talk: (id) => { interact(G.npcs.find((n) => n.id === id) || fol); }, run: (fn) => { script(fn); }, enterQuietly, trailer, shot: (name) => { G.trailer = true; G.trailerShot = name; document.body.className = 'cinematic'; playShot(world, camera, trailerShots().find((s) => s.name === name), () => clock.t).then(() => (G.trailerShot = 'done')); },
     async adv(sec, dt = 0.05) { G.manual = true; for (let t = 0; t < sec; t += dt) { step(dt); await flush(); } },
     resume() { G.manual = false; },
     press(code) { input.pressed.add(code); },
     async skip(max = 2000) { for (let i = 0; i < max && G.busy && !topUI(); i++) await D.adv(0.05); },
     warp: (id, x, z, yaw) => { script(() => G.warp(id, x, z, yaw)); },
-    tp(x, z, yaw = C.yaw) { Object.assign(P, { x, z }); C.yaw = yaw; navT = 0; syncFollower(true); updateCam(1, true); },
+    tp(x, z, yaw = C.yaw) { Object.assign(P, { x, z }); C.yaw = yaw; chase.reset(); play.jump.reset(); navT = 0; syncFollower(true); updateCam(1, true); },
     fight: (o) => { script(() => G.fight(o)); },
     engage: (id) => { script(() => G.engage(id)); },
     heal: () => G.S.party.forEach(healMon),
@@ -417,7 +432,7 @@ if (params.has('debug')) {
     quick(lv = 20) { while (topUI()) popUI(topUI()); const S = newState(); G.S = S; S.starter = 'charmander'; S.money = 9000; Object.assign(S.flags, { mom: 1, oakmet: 1, rival1: 1, parcel: 1, dex: 1, brock: 1, fossil: 1, v_v_center: 1, v_p_center: 1 }); S.badges = ['boulder']; S.pos = { x: 0, z: 1.5 }; addMon(makeMon('charizard', lv, { shiny: false })); addMon(makeMon('pikachu', lv, { shiny: false })); addMon(makeMon('wartortle', lv, { shiny: false })); give('pokeball', 10); give('helix'); S.area = 'v_center'; start(S); },
     // Steer the player along the objective path for up to `sec` seconds.
     async auto(sec = 60) {
-      G.manual = true; const start = G.area.id; let t = 0, pth = [], k = 0, stuck = 0, lx = 0, lz = 0, chk = 0;
+      G.manual = true; const start = G.area.id; let t = 0, pth = [], k = 0, stuck = 0, lx = 0, lz = 0, chk = 0, around = [];
       while (t < sec) {
         if (G.busy || G.area.id !== start) break;
         if (G.wpArea !== G.area) updateObjective(0); if (!pth.length || k % 20 === 0) { const o = objective(), w = D.goal || waypoint(o, G.area, P); pth = findPath(G.area, P, w); pth.push(w); D.cur = w; }
@@ -428,10 +443,13 @@ if (params.has('debug')) {
         }
         if (w.area === G.area.id && !D.goal && dTo(w) < 3.6) { const cand = G.npcs.find((n) => dTo(n, w) < 0.6); if (cand && dTo(cand) < cand.r - 0.2) { G.steer = null; interact(cand); break; } }
         while (pth.length > 1 && dTo(pth[0]) < 0.8) pth.shift();
-        const n = pth[0], l = dTo(n) || 1; G.steer = { x: (n.x - P.x) / l, z: (n.z - P.z) / l };
+        while (around.length && dTo(around[0]) < 0.5) { around.shift(); if (!around.length) pth = []; }
+        const n = around[0] || pth[0] || w, l = dTo(n) || 1; G.steer = { x: (n.x - P.x) / l, z: (n.z - P.z) / l };
         if (!G.area.indoor && k % 2) C.yaw += angDiff(C.yaw, Math.atan2(-G.steer.x, -G.steer.z)) * 0.1;
         step(0.05); t += 0.05; await flush();
-        if ((chk += 0.05) > 1.5) { if (Math.hypot(P.x - lx, P.z - lz) < 0.5) { stuck++; if (stuck > 2) { G.steer = null; return 'stuck'; } G.area.move(P, 1, 0.5, 0.4); } lx = P.x; lz = P.z; chk = 0; }
+        if ((chk += 0.05) > 1.5) { if (Math.hypot(P.x - lx, P.z - lz) < 0.5) { stuck++; if (stuck > 2) { G.steer = null; return 'stuck'; }
+          around = detour(G.area, P, pth.filter((q) => dTo(q) > 3 + stuck * 3 && dTo(q) < 13), G.npcs.filter((q) => q.solid));
+          if (!around.length) G.area.move(P, 1, 0.5, 0.4); } lx = P.x; lz = P.z; chk = 0; }
       }
       G.steer = null; return G.busy ? 'busy' : 'moved';
     },

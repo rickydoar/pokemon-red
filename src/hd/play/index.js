@@ -12,6 +12,7 @@ import { CameraRig } from './camera.js';
 import { initNpc, updateNpc, speak, doGesture, pat, applyPat, headY, initFollower, updateFollower, cheer } from './actors.js';
 import { wipeIn, wipeOut, clearWipe } from './wipe.js';
 import { describe, showReward, hideReward } from './celebrate.js';
+import { Jump, JUMP } from './controls.js';
 
 export { initNpc, initFollower, cheer };
 
@@ -37,13 +38,13 @@ function surface(A, x, z) {
   return { dust: 0xd8dcb0, k: 0.45, leaves, turf: true };
 }
 
-export function createPlay({ camera, C, P, hud, follower }) {
+export function createPlay({ camera, C, P, hud, chase, follower }) {
   const fx = new PlayFX(), emotes = new Emotes(), beacon = makeBeacon(), rig = new CameraRig(camera, C, P);
   const look = new THREE.Vector3(), foot = new THREE.Vector3();
   let staged = null, flying = [], stepD = 0, side = 0, wasFast = 0, inG = false, rustle = 0, reward = null, rewardSeen = false, pending = null, walk = null, faceYaw = 0, still = true;
 
   const ctx = {
-    fx, emotes, rig, partner: null,
+    fx, emotes, rig, chase, partner: null,
     step(f, sp) { if (quiet() || f.c.float) return; const s = surface(G.area, f.x, f.z); if (!s) return; const y = G.area.ground(f.x, f.z);
       if (G.area.id === 'world' && inGrass(f.x, f.z)) fx.leaves(f.x, y, f.z, f.vx, f.vz, s.leaves || LEAVES.green, 2, 0.7);
       else if (sp > 7 && s.k > 0.6) fx.dust(f.x, y, f.z, f.vx, f.vz, s.dust, 0.4); },
@@ -53,21 +54,37 @@ export function createPlay({ camera, C, P, hud, follower }) {
   const screen = (x, y, z) => { _v.set(x, y, z).project(camera); return _v.z > 1 ? [0.5, 0.5] : [_v.x * 0.5 + 0.5, 0.5 - _v.y * 0.5]; };
   const here = () => screen(P.x, P.h.obj.position.y + 1, P.z);
 
+  const puff = (n, sp, leaves) => {
+    if (quiet() || !G.area) return;
+    const s = surface(G.area, P.x, P.z) || { dust: 0xf2ece2, k: 0.2 };
+    const y = G.area.ground(P.x, P.z);
+    if (G.area.id === 'world' && inGrass(P.x, P.z)) { fx.leaves(P.x, y, P.z, P.vx, P.vz, s.leaves || LEAVES.green, leaves, 1.2); rustle = 1; sfx('rustle'); return; }
+    fx.dustRing(P.x, y, P.z, s.dust, Math.round(n * (0.6 + 0.4 * s.k)), sp, 0.9 + 0.5 * s.k);
+    if (s.turf) fx.leaves(P.x, y - 0.5, P.z, P.vx * 0.5, P.vz * 0.5, s.leaves, 2, 0.6);
+  };
+  const jump = new Jump(P, {
+    onTakeoff(run) { if (!quiet()) sfx('jump'); puff(run > 0.5 ? 6 : 8, 2, 6); },
+    onLand(run) {
+      if (!quiet()) sfx('land'); puff(run > 0.5 ? 8 : 11, 2.8, 12); stepD = 0;
+      const f = follower(); if (f && !G.busy && !quiet() && rand() < 0.35) f.echo = 0.15;
+    },
+  });
+
   function endReward() {
     if (!reward) return; if (reward.big) fx.fadeOut(); reward = null; rewardSeen = false; ctx.cheer = false; hideReward();
     if (ctx.partner && !ctx.partner.gone) rig.converse(G.area, ctx.partner); else rig.release();
   }
 
   const api = {
-    fx, emotes, beacon, rig, ctx,
+    fx, emotes, beacon, rig, ctx, jump,
 
     enter(A) {
       for (const p of flying) p.obj.removeFromParent(); flying = [];
       fx.attach(A.scene); emotes.attach(A.scene); A.scene.add(beacon.obj); beacon.snap();
-      ctx.partner = null; walk = null; wasFast = 0; inG = false; faceYaw = P.yaw; P.h.lookAt = null; P.h.patT = 0;
+      jump.reset(); ctx.partner = null; walk = null; wasFast = 0; inG = false; faceYaw = P.yaw; P.h.lookAt = null; P.h.patT = 0;
       hud.classList.remove('talking');
     },
-    leave() { for (const p of flying) p.obj.removeFromParent(); flying = []; fx.clear(); fx.mesh.removeFromParent(); emotes.clear(); beacon.obj.removeFromParent(); rig.reset(); hideReward(true); reward = null; ctx.cheer = false; ctx.partner = null; hud.classList.remove('talking'); },
+    leave() { jump.reset(); for (const p of flying) p.obj.removeFromParent(); flying = []; fx.clear(); fx.mesh.removeFromParent(); emotes.clear(); beacon.obj.removeFromParent(); rig.reset(); hideReward(true); reward = null; ctx.cheer = false; ctx.partner = null; hud.classList.remove('talking'); },
 
     // ----- props -----
     prop(n, A, item) {
@@ -96,7 +113,8 @@ export function createPlay({ camera, C, P, hud, follower }) {
       faceYaw = G.busy ? faceYaw + angDiff(faceYaw, P.yaw) * (1 - Math.exp(-12 * dt)) : P.yaw;
       P.h.obj.rotation.y = faceYaw;
 
-      if (!quiet()) {
+      P.h.obj.position.y = y + jump.y; rig.lift = jump.y / JUMP.height;
+      if (!quiet() && !jump.airborne) { // no footsteps in the air
         const s = moving > 0.5 || wasFast > 0 ? surface(A, P.x, P.z) : null;
         const grass = A.id === 'world' && inGrass(P.x, P.z);
         if (grass && !inG && moving > 2) { fx.leaves(P.x, y, P.z, P.vx, P.vz, s?.leaves || LEAVES.green, 12, 1.25); rustle = 1; sfx('rustle'); }
@@ -219,7 +237,8 @@ export function createPlay({ camera, C, P, hud, follower }) {
 
     // ----- transitions -----
     async doorOut(to) {
-      if (quiet()) return false;
+      if (quiet()) { jump.reset(); return false; }
+      jump.cancel(); // drop to the ground while the wipe closes
       const A = G.area, style = to === 'cave' ? 'cave' : to === 'world' && A.cave ? 'outside' : 'door';
       rig.release(); rig.pushT = 0.5; rig.roll = 0;
       if (api.walkDir) { const [dx, dz] = api.walkDir; P.yaw = Math.atan2(dx, dz); walk = { x0: P.x, z0: P.z, x1: P.x + dx * 0.9, z1: P.z + dz * 0.9, t: 0, dur: 0.36 }; }
@@ -238,7 +257,7 @@ export function createPlay({ camera, C, P, hud, follower }) {
       await wipeOut(...here());
       if (walk) { P.x = walk.x1; P.z = walk.z1; walk = null; P.h.speed = 0; }
     },
-    beforeBattle(trainer) { staged = null; pending = { style: trainer ? (trainer.boss ? 'boss' : 'trainer') : 'wild', stage: 0 }; },
+    beforeBattle(trainer) { if (quiet()) jump.reset(); else jump.cancel(); staged = null; pending = { style: trainer ? (trainer.boss ? 'boss' : 'trainer') : 'wild', stage: 0 }; },
     afterBattle(won) {
       staged = won ? pending?.badge : null;
       if (won && ctx.partner?.ai) ctx.partner.ai.lost = true;

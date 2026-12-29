@@ -147,9 +147,9 @@ export class PlayFX {
       vx: -vx * 0.1 + rand(-0.9, 0.9), vy: rand(0.4, 1.1) * power, vz: -vz * 0.1 + rand(-0.9, 0.9), drag: 4,
       c, s: 0.12 + 0.05 * power, s1: (0.28 + 0.14 * power) * rand(0.7, 1.2) * (1 - i * 0.18), a: 0.35 + 0.3 * power, life: rand(0.4, 0.65), delay: i * 0.03, fout: 0.7 });
   }
-  dustRing(x, y, z, c, n = 8, sp = 2.2) {
+  dustRing(x, y, z, c, n = 8, sp = 2.2, k = 1) {
     n = count(n, 4);
-    for (let i = 0; i < n; i++) { const a = (i / n) * 6.283 + rand(0.3); this.spawn('dust', x + Math.cos(a) * 0.25, y + 0.15, z + Math.sin(a) * 0.25, { vx: Math.cos(a) * sp, vy: 0.4, vz: Math.sin(a) * sp, drag: 4, c, s: 0.16, s1: 0.4, a: 0.55, life: rand(0.45, 0.65), fout: 0.5 }); }
+    for (let i = 0; i < n; i++) { const a = (i / n) * 6.283 + rand(0.3); this.spawn('dust', x + Math.cos(a) * 0.25, y + 0.15, z + Math.sin(a) * 0.25, { vx: Math.cos(a) * sp, vy: 0.4, vz: Math.sin(a) * sp, drag: 4, c, s: 0.16 * k, s1: 0.4 * k, a: Math.min(0.75, 0.55 * k), life: rand(0.45, 0.65) * (0.5 + 0.5 * k), fout: 0.5 }); }
   }
   leaves(x, y, z, vx, vz, cols, n = 4, power = 1) {
     n = count(n);
