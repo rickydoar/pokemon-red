@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { clamp, damp, lerp, smooth } from '../../../core.js';
 import { clip } from '../kit/index.js';
 import { NEUTRAL } from '../kit/clips.js';
+import { toon } from '../../shared.js';
 
 export { clamp, damp, lerp, smooth };
 
@@ -69,6 +70,34 @@ export function place(pivot, c, x, y, z, rx, ry, rz) {
   pivot.position.set(x + c[0] - _v.x, y + c[1] - _v.y, z + c[2] - _v.z);
 }
 
+// ---------- target-driven limbs ----------
+const _s = new THREE.Vector3(), _t = new THREE.Vector3(), _d = new THREE.Vector3(), _p = new THREE.Vector3(), _k = new THREE.Vector3(), _u = new THREE.Vector3(), _w = new THREE.Vector3();
+const _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion(), _qi = new THREE.Quaternion();
+/**
+ * Two-bone limb whose end points along `aim`. Targets are in the parent bone's bind space.
+ * Build L with limb().
+ */
+export function reach(L, target, aim) {
+  const { up, lo, end } = L;
+  _s.copy(up.userData.bind);
+  _t.copy(target); _d.subVectors(_t, _s);
+  let d = _d.length(); _d.divideScalar(d || 1);
+  d = clamp(d, Math.abs(L.l1 - L.l2) + 0.01, (L.l1 + L.l2) * 0.995);
+  _t.copy(_s).addScaledVector(_d, d);
+  const a = (L.l1 * L.l1 - L.l2 * L.l2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, L.l1 * L.l1 - a * a));
+  _p.copy(L.pole).addScaledVector(_d, -L.pole.dot(_d)).normalize();
+  _k.copy(_s).addScaledVector(_d, a).addScaledVector(_p, h);
+  _qa.setFromUnitVectors(L.d1, _u.subVectors(_k, _s).normalize());
+  _qb.setFromUnitVectors(L.d2, _w.subVectors(_t, _k).normalize());
+  up.quaternion.copy(_qa);
+  lo.quaternion.copy(_qi.copy(_qa).invert()).multiply(_qb);
+  end.quaternion.setFromUnitVectors(L.d3, _u.copy(aim).normalize()).premultiply(_qi.copy(_qb).invert());
+}
+export function limb(up, lo, end, dir, pole) {
+  const a = up.userData.bind, b = lo.userData.bind, c = end.userData.bind, V = (x) => new THREE.Vector3(...x);
+  return { up, lo, end, l1: a.distanceTo(b), l2: b.distanceTo(c), d1: b.clone().sub(a).normalize(), d2: c.clone().sub(b).normalize(), d3: V(dir).normalize(), pole: V(pole).normalize() };
+}
+
 // ---------- grounding ----------
 const hulls = new WeakMap();
 const DIRS = [];
@@ -123,6 +152,13 @@ export function stinger(S, a, b, r, o = {}) {
   }
   return S.spike(a, b, r, { radii, nu: o.nu || 20, seg: n, color: 'sting', ...o });
 }
+/** Stores the 0..1 position along a part in a spare paint layer; the channel reads back as 0..1. */
+export const alongMark = (color2) => ({ color2, mark: (u, v) => (v * 2 - 1) * 0.04 });
+/** Straight rigid rod with rounded joints, for insect limbs and antennae. */
+export function rod(S, a, b, r0, r1, o = {}) {
+  S.spike(a, b, r0, { r1, nu: 8, seg: 2, ...o });
+  S.gem(a, r0 * 1.05, { nu: 8, seg: 6, color: o.color, bone: o.bone });
+}
 
 // ---------- GLSL ----------
 export const f = (v) => (v < 0 ? `(${(+v).toFixed(5)})` : (+v).toFixed(5));
@@ -165,3 +201,76 @@ float wChev(vec2 e, float R, float w){ return min(cSeg(e, vec2(R*.8,R*.62), vec2
 float wShut(vec2 e, float R, float w){ float u = clamp(e.x/R,-1.,1.); return max(abs(e.y + R*.15*(1.-u*u)) - w*(1.-.5*u*u), abs(e.x)-R); }
 float wSmax(float a, float b, float k){ return -cSmin(-a,-b,k); }
 `;
+
+// ---------- insect wings ----------
+const wingGeos = new Map();
+/** Wing membrane lying along +X from the origin, chord along Y. Leading edge at +Y. */
+function wingGeo(key, len, wid, sweep) {
+  if (wingGeos.has(key)) return wingGeos.get(key);
+  const NU = 14, NV = 6, pos = [], uv = [], idx = [], nor = [];
+  for (let i = 0; i <= NU; i++) {
+    const u = i / NU;
+    // narrow root, broad rounded tip
+    const w = wid * Math.max(0.04, Math.pow(Math.sin(Math.PI * Math.pow(u, 1.5)), 0.62) * (0.35 + 0.65 * Math.min(1, u * 2.2)));
+    const mid = -sweep * len * u * u;
+    for (let j = 0; j <= NV; j++) {
+      const v = j / NV, c = (v - 0.68) * w;
+      pos.push(u * len, mid + c, Math.sin(Math.PI * v) * 0.012 * Math.sin(Math.PI * u) + u * u * 0.03);
+      uv.push(u, v); nor.push(0, 0, 1);
+    }
+  }
+  for (let i = 0; i < NU; i++) for (let j = 0; j < NV; j++) { const a = i * (NV + 1) + j, b = a + NV + 1; idx.push(a, b, b + 1, a, b + 1, a + 1); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+  g.computeVertexNormals(); g.computeBoundingBox(); g.computeBoundingSphere();
+  wingGeos.set(key, g); return g;
+}
+
+/** Translucent veined wings. list: [{ bone, sg, key, len, wid, sweep, dir, up }]. */
+export function makeWings(ctx, list, tint, vein) {
+  const u = { uTint: { value: new THREE.Color(tint) }, uVein: { value: new THREE.Color(vein) }, uW: { value: new THREE.Vector4(0, 0, 0, 0) }, uWF: { value: new THREE.Vector4() } };
+  const mat = toon({
+    key: 'weedle-wing', character: true, side: THREE.DoubleSide, transparent: true, depthWrite: false, soft: 0.5, amb: 1.4, uniforms: u,
+    vhead: 'varying vec2 vW;', vert: 'vW = uv;',
+    fhead: 'varying vec2 vW; uniform vec3 uTint, uVein; uniform vec4 uW, uWF; float gVein = 0.; float ln(float d, float w){ float a = max(fwidth(d), 1e-4); return 1.-smoothstep(w-a, w+a, abs(d)); }',
+    frag: `{
+      float x = vW.x, y = vW.y;
+      float edge = min(min(y, 1.-y), (1.-x)*1.6);
+      float rim = 1.-smoothstep(.03, .07, edge);
+      rim = max(rim, 1.-smoothstep(.06, .1, 1.-y)); // heavier leading edge
+      // longitudinal veins fanning from the root, with a few cross veins
+      float v1 = ln(y - mix(.7, .62, x) - .05*sin(x*4.), .018)*step(x, .93);
+      float v2 = ln(y - mix(.62, .3, smoothstep(.05,.8,x)), .016)*step(x, .9);
+      float v3 = ln(y - mix(.5, .12, smoothstep(.0,.5,x)), .014)*step(x, .55);
+      float c1 = ln(x - .42 - (y-.5)*.12, .008)*step(.42, y);
+      float c2 = ln(x - .66 + (y-.5)*.15, .008)*step(.3, y);
+      float c3 = ln(x - .82 - (y-.5)*.2, .007)*step(.32, y)*step(y, .66);
+      float c4 = ln(x - .3 - (y-.3)*.2, .008)*step(y, .5);
+      gVein = max(max(max(rim, v1), max(v2, v3)), max(max(c1, c2), max(c3, c4)));
+      vec3 sheen = .5+.5*cos(6.283*(x*1.2+y*.6+vec3(0.,.33,.67)));
+      diffuseColor.rgb = mix(mix(uTint, uTint*(.8+.35*sheen), .35), uVein, gVein);
+      diffuseColor.a = mix(mix(.66, .46, x), .92, gVein)*mix(1., .8, uW.x);
+    }`,
+    outc: `outgoingLight = mix(outgoingLight, diffuseColor.rgb*1.05, .45*(1.-gVein*.6)) + uW.y*vec3(.5,.45,.3) + uWF.rgb*uWF.a; diffuseColor.a = max(diffuseColor.a, min(uWF.a, 1.));`,
+  });
+  const wings = [], probes = [];
+  for (const w of list) {
+    const b = ctx.B[w.bone], g = wingGeo(w.key, w.len, w.wid, w.sweep);
+    const X = new THREE.Vector3(w.dir[0] * w.sg, w.dir[1], w.dir[2]).normalize(), Y = new THREE.Vector3(w.up[0] * w.sg, w.up[1], w.up[2]);
+    Y.addScaledVector(X, -Y.dot(X)).normalize();
+    const Z = new THREE.Vector3().crossVectors(X, Y);
+    const m = new THREE.Mesh(g, mat); m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z)); m.renderOrder = 2; m.raycast = () => {};
+    b.add(m); m.updateMatrix();
+    const P = g.attributes.position, pts = [], v = new THREE.Vector3();
+    for (let i = 0; i < P.count; i += 6) { v.fromBufferAttribute(P, i).applyMatrix4(m.matrix); pts.push(v.x, v.y, v.z); }
+    probes.push([ctx.bones.indexOf(b), new Float32Array(pts)]);
+    wings.push({ ...w, b, m });
+  }
+  return {
+    wings, probes, u: u.uW.value,
+    flash(col, a) { if (a > 0) { _col.set(col); u.uWF.value.set(_col.r, _col.g, _col.b, a); } else u.uWF.value.w = 0; },
+    dispose() { mat.dispose(); },
+  };
+}
+const _col = new THREE.Color();
