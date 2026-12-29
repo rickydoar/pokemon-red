@@ -142,7 +142,7 @@ function model() {
   })();
   M.sdf('arm', 'limb', armF, {
     lo: [0.03, 0.3, -0.05], hi: [0.42, 0.58, 0.25], res: 0.0035, tris: 1500, mirror: true, cross: 0.5,
-    skin: (x, y, z) => { const t = dot(sub([x, y, z], SH), AD), f = ss(0.06, 0.14, t), h = ss(0.14, 0.19, t); return [['armL', 1 - f], ['foreL', f * (1 - h)], ['handL', f * h]]; },
+    skin: (x, y, z) => { const t = dot(sub([x, y, z], SH), AD), f = ss(0.045, 0.145, t), h = ss(0.12, 0.2, t); return [['armL', 1 - f], ['foreL', f * (1 - h)], ['handL', f * h]]; },
   });
   M.mesh('claws', 'claw', merge(...DIG.map(([u, v]) => claw(ap(u * 0.031, v * 0.037, AL + 0.018), norm(madd(AD, U, u * 0.3, W2, v * 0.3)), 0.05, 0.021, { bend: norm(madd(U, W2, -v * 0.5)), curve: 0.25 }))), { skin: 'handL', mirror: true });
 
@@ -160,7 +160,7 @@ function model() {
   })();
   M.sdf('leg', 'limb', legF, {
     lo: [0.0, -0.012, -0.1], hi: [0.3, 0.34, 0.24], res: 0.0035, tris: 1700, mirror: true, cross: 0.5,
-    skin: (x, y) => { const s = ss(KNEE[1] + 0.04, KNEE[1] - 0.04, y), f = ss(ANK[1] + 0.035, ANK[1] - 0.02, y); return [['legL', 1 - s], ['shinL', s * (1 - f)], ['footL', s * f]]; },
+    skin: (x, y) => { const s = ss(KNEE[1] + 0.06, KNEE[1] - 0.05, y), f = ss(ANK[1] + 0.05, ANK[1] - 0.035, y); return [['legL', 1 - s], ['shinL', s * (1 - f)], ['footL', s * f]]; },
   });
 
   // ears
@@ -254,7 +254,7 @@ vec3 paintFace(vec3 col, vec3 p, float px){
     ec=mix(ec,vec3(1.05),max(h1,h2*.8));
     col=mix(col,INK,outer); col=mix(col,ec,inner);
     gFlat=max(gFlat,max(inner*.8,outer*.5)); gEmit=max(gEmit,max(h1,h2*.6)*inner);
-    col=exprEyes(col,e-vec2(0.,-.004),side,1.,w,smoothstep(.72,.95,blink)*(1.-smoothstep(.3,.7,special)));
+    col=exprEyes(col,e-vec2(0.,-.004),side,.9,w,smoothstep(.72,.95,blink)*(1.-smoothstep(.3,.7,special)));
   }
   vec2 fc=vec2(atan(q.x,q.z)*.19,q.y), fm=vec2(abs(fc.x),fc.y);
   const float MY=-.088; float rnd=uMouth.w;
@@ -335,14 +335,14 @@ vec3 paint(int part, vec3 p, vec3 col, vec2 D, vec4 A, float px){
 
 // ---------------------------------------------------------------- animation
 const { out, back, snap } = E, ein = E.in;
-const WIND = { hz: -0.07, hy: -0.05, sq: 0.1, pitch: -0.18, yaw: -0.5, hyaw: 0.4, hp: 0.1, azR: -0.2, elR: 0.1, bdR: 1.0, twR: 1.3, azL: 1.0, elL: -0.1, bdL: 0.5, fzL: 0.06, fzR: -0.06, det: 1, smile: -0.2, open: 0.1, tpitch: 0.2, tyaw: -0.4, ear: -0.6 };
-const STRIKE = { hz: 0.16, hy: -0.02, y: 0.03, sq: -0.08, pitch: 0.4, yaw: 0.55, hyaw: -0.45, hp: -0.25, hfwd: 0.02, azR: 1.55, elR: 0.05, bdR: 0.15, twR: 1.5, wrR: 0.3, azL: -0.1, elL: -0.4, bdL: 0.6, fzL: 0.1, fzR: -0.1, fyR: 0.04, fpR: 0.4, det: 1, open: 0.8, smile: 0.1, tpitch: 0, tyaw: 0.5, ear: -0.3 };
-const FOLLOW = { hz: 0.14, y: 0, sq: 0.06, pitch: 0.32, yaw: 0.7, hyaw: -0.55, azR: 1.9, elR: -0.35, bdR: 0.4, fyR: 0, fpR: 0, open: 0.5 };
+const WIND = { hz: -0.07, hy: -0.05, sq: 0.1, pitch: -0.18, yaw: -0.5, hyaw: 0.4, hp: 0.1, azR: 0.0, elR: 0.1, bdR: 1.0, twR: 1.3, azL: 1.0, elL: -0.1, bdL: 0.5, fzL: 0.06, fzR: -0.06, det: 1, smile: -0.2, open: 0.1, tpitch: 0.2, tyaw: -0.4, ear: -0.6 };
+const STRIKE = { hz: 0.16, hy: -0.02, y: 0.03, sq: -0.08, pitch: 0.4, yaw: 0.55, hyaw: -0.45, hp: -0.25, hfwd: 0.02, azR: 1.4, elR: 0.05, bdR: 0.15, twR: 1.5, wrR: 0.3, azL: 0.1, elL: -0.4, bdL: 0.6, fzL: 0.1, fzR: -0.1, fyR: 0.04, fpR: 0.4, det: 1, open: 0.8, smile: 0.1, tpitch: 0, tyaw: 0.5, ear: -0.3 };
+const FOLLOW = { hz: 0.14, y: 0, sq: 0.06, pitch: 0.32, yaw: 0.6, hyaw: -0.5, azR: 1.6, elR: -0.35, bdR: 0.4, fyR: 0, fpR: 0, open: 0.5 };
 const RECOIL = { hz: 0.05, hy: -0.03, sq: 0, pitch: 0.1, yaw: 0.1, hyaw: -0.1, hp: -0.08, hfwd: 0, az: 0.6, el: -0.4, bd: 0.6, wrR: 0, tw: 0.8, fz: 0, open: 0.1, tyaw: -0.2, ear: 0 };
 const attack = track([[0, null], [0.28, WIND, out], [0.42, STRIKE, snap], [0.55, FOLLOW, out], [0.78, RECOIL], [1, null]]);
 const attackFast = track([[0, WIND], [0.18, STRIKE, snap], [0.38, FOLLOW, out], [0.7, RECOIL], [1, null]]);
 const INHALE = { hz: -0.05, hy: 0, sq: -0.08, puff: 1, cheek: 1, pitch: -0.2, hp: -0.15, az: 0.2, el: -0.1, bd: 0.6, open: 0.25, round: 1, smile: 0, det: 0.8, tpitch: 0.25, fzL: 0.06, fzR: -0.06, ear: 0.4 };
-const FIRE = { hz: 0.07, hy: -0.04, sq: -0.05, puff: -0.3, cheek: 0.2, pitch: 0.3, hp: -0.28, hfwd: 0.04, az: -0.25, el: -0.3, bd: 0.2, open: 1, round: 0.85, smile: 0, det: 1, tpitch: 0.1, fzL: 0.08, fzR: -0.08, tyaw: 0, ear: -0.8 };
+const FIRE = { hz: 0.07, hy: -0.04, sq: -0.05, puff: -0.3, cheek: 0.2, pitch: 0.3, hp: -0.28, hfwd: 0.04, az: 0.05, el: -0.35, bd: 0.3, open: 1, round: 0.85, smile: 0, det: 1, tpitch: 0.1, fzL: 0.08, fzR: -0.08, tyaw: 0, ear: -0.5 };
 const HOLD = { hz: 0.02, sq: 0.02, pitch: 0.22, hp: -0.22, hfwd: 0.035, puff: 0, cheek: 0 };
 const shoot = track([[0, null], [0.26, INHALE], [0.36, FIRE, out], [0.48, HOLD], [0.78, { hz: 0 }], [1, null]]);
 const shootFast = track([[0, { ...FIRE, open: 0.6, pitch: 0.1 }], [0.08, FIRE, out], [0.25, HOLD], [0.8, { hz: 0 }], [1, null]]);
@@ -364,7 +364,7 @@ const charge = track([
 ]);
 const hit = track([
   [0, null],
-  [0.1, { hz: -0.1, hy: 0, sq: 0.14, pitch: -0.35, roll: 0.12, hp: -0.28, hroll: 0.15, az: 0.8, el: 0.2, bd: 0.4, fzL: 0.08, fyL: 0.05, fpL: -0.3, hurt: 1, open: 0.55, smile: -0.8, wide: 0.8, det: 0, tpitch: -0.2, ear: -0.9 }, out],
+  [0.1, { hz: -0.1, hy: 0, sq: 0.14, pitch: -0.35, roll: 0.12, hp: -0.28, hroll: 0.15, az: 0.8, el: 0.2, bd: 0.4, fzL: 0.08, fyL: 0.05, fpL: -0.3, hurt: 1, open: 0.55, smile: -0.8, wide: 0.8, det: 0, tpitch: -0.2, ear: -0.6 }, out],
   [0.4, { hz: -0.08, sq: -0.04, pitch: -0.22, hp: -0.12, el: 0 }],
   [0.7, { hz: -0.02, hy: -0.04, sq: 0.05, pitch: 0.1, roll: 0, hp: 0.1, hroll: 0, az: 0.5, el: -0.5, fzL: 0, fyL: 0, fpL: 0, hurt: 0, det: 0.6, open: 0.1, smile: -0.2, ear: 0 }],
   [1, null],
@@ -426,7 +426,7 @@ const clips = {
 };
 
 const look = track([[0, null], [0.15, { hyaw: 0.7, yaw: 0.15, hroll: 0.08, hp: -0.06, ex: 0.9, ear: 0.4 }], [0.4, { hyaw: 0.75 }], [0.58, { hyaw: -0.7, yaw: -0.15, hroll: -0.1, ex: -0.9 }], [0.82, { hyaw: -0.75 }], [1, null]]);
-const groom = track([[0, null], [0.2, { spin: 0.5, yaw: 0.4, hyaw: 0.9, hp: 0.25, hroll: 0.1, tyaw: -1.3, tpitch: 0.1, azL: -0.5, elL: -0.3, bdL: 0.8, twL: 1.4, smile: 0.9, shut: 0 }], [0.45, { happy: 1, open: 0.2 }], [0.8, {}], [1, null]]);
+const groom = track([[0, null], [0.2, { spin: 0.5, yaw: 0.4, hyaw: 0.9, hp: 0.25, hroll: 0.1, tyaw: -1.3, tpitch: 0.1, azL: 0.0, elL: -0.3, bdL: 0.8, twL: 1.4, smile: 0.9, shut: 0 }], [0.45, { happy: 1, open: 0.2 }], [0.8, {}], [1, null]]);
 const shadow = track([[0, null], [0.15, { hy: -0.04, pitch: 0.12, az: 0.9, el: -0.2, bd: 1.2, tw: 1.2, det: 0.9, smile: 0.2, fx: 0.03 }],
   [0.28, { yaw: -0.4, hyaw: 0.35, azL: 1.5, elL: 0.05, bdL: 0.1, hz: 0.04, open: 0.3 }, snap], [0.4, { yaw: 0, hyaw: 0, azL: 0.9, elL: -0.2, bdL: 1.2, hz: 0, open: 0 }],
   [0.52, { yaw: 0.4, hyaw: -0.35, azR: 1.5, elR: 0.05, bdR: 0.1, hz: 0.04, open: 0.3 }, snap], [0.64, { yaw: 0, hyaw: 0, azR: 0.9, elR: -0.2, bdR: 1.2, hz: 0, open: 0 }],
@@ -462,7 +462,7 @@ function loco(P, { t, m, b, idle, ph, sd, turn, lead, rear }) {
     P.pitch += 0.2 * m; P.hp -= (0.16 + sin(ph * 2 - 1) * 0.04) * m; P.hroll -= sin(ph - 0.6) * 0.08 * m; P.hyaw -= s * 0.12 * m;
     P.fzL += co * 0.085 * m; P.fzR -= co * 0.085 * m; P.fyL += max(0, -s) * 0.06 * m; P.fyR += max(0, s) * 0.06 * m;
     P.fpL -= co * 0.3 * m; P.fpR += co * 0.3 * m;
-    P.azL += (0.2 - co * 0.6) * m; P.azR += (0.2 + co * 0.6) * m; P.elL += 0.4 * m; P.elR += 0.4 * m; P.bdL += 0.5 * m; P.bdR += 0.5 * m;
+    P.azL += (0.1 - co * 0.45) * m; P.azR += (0.1 + co * 0.45) * m; P.elL += 0.4 * m; P.elR += 0.4 * m; P.bdL += 0.5 * m; P.bdR += 0.5 * m;
     P.tyaw += (0.35 - sin(ph - 1) * 0.3) * m; P.tpitch += (-0.1 + sin(ph * 2 - 1.2) * 0.1) * m; P.ear -= 0.5 * m;
     P.open += 0.2 * m; P.smile += 0.3 * m;
   }
@@ -474,6 +474,6 @@ export default turtle({
     normal: { skin: 0x93a6f2, deep: 0x6a7cdc, shell: 0xa35e36, shell2: 0xbf7a46, groove: 0x55291a, rim: 0xf6efdc, belly: 0xf3dc94, bellyLine: 0xa98448, iris: 0x9a4a1c, iris2: 0xe08a3a, claw: 0xfbf8f0, acc: 0xf2f8ff, acc2: 0xb4d8f4, acc3: 0x6f94c8, line: 0x2c3270, lineShell: 0x4a2418, line3: 0x4a5c96 },
     shiny: { skin: 0xb09ae8, deep: 0x8670c8, shell: 0x8a7a4a, shell2: 0xa89860, groove: 0x443a20, belly: 0xf6c896, bellyLine: 0xb07a50, acc: 0xeefaf0, acc2: 0xa8e0c0, acc3: 0x5c9c80, line: 0x3c2c6a, lineShell: 0x3a3018, line3: 0x3c7060 },
   },
-  rig: { pivot: SC, armDir: AD, armBend: AB, maxEl: 0.7, tailW: [0.3, 0.3, 0.2, 0.1, 0.05, 0.05], curlW: [0, 0, 0.05, 0.1, 0.15, 0.2], tailLay: [0, 1.3, 1.4] },
+  rig: { pivot: SC, armDir: AD, armBend: AB, maxEl: 0.7, wrist: 0.3, tailLen: 0.4, tailW: [0.3, 0.3, 0.2, 0.1, 0.05, 0.05], curlW: [0, 0, 0.05, 0.1, 0.15, 0.2], tailLay: [0, 1.3, 1.4] },
   anim: { rest: { az: 0.5, el: -0.62, bd: 0.4, tw: 0.9, tyaw: -0.35, smile: 0.5 }, cadence: [8, 13], loco, clips, fidgets },
 });

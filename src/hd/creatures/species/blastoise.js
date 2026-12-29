@@ -1,2 +1,470 @@
-// Not built yet. Replace with: export default creature({...})
-export default null;
+// Blastoise. Bake with: node tools/bake/blastoise.mjs blastoise
+import { cannonJets, turtle, Model, makeShell, shellGLSL, eyeGLSL, v3, v2, f5, ell, smin, smax, ss, mix, sat, clamp, cone, ellipsoid, rbox, cyl, tube, sweep, claw, lathe, merge, grid,
+  add, sub, mul, dot, cross, len, norm, lerp3, madd, frame, chainW, onSurf, cast, normalAt, track, E, env, arc, ring } from '../families/blastoise.js';
+
+const { sin, cos, PI, abs, max, min, atan2, hypot, pow, sqrt, exp } = Math;
+
+// ---------------------------------------------------------------- layout
+const HC = [0, 0.8, 0.15];
+const SC = [0, 0.43, -0.04], TILT = -0.38;
+const SA = 0.3, SB = 0.32;
+const SH = [0.225, 0.56, 0.11], AD = norm([0.7, -0.55, 0.45]), AL = 0.26;
+const AB = norm(add([-0.35, 0.45, 1], AD, -dot([-0.35, 0.45, 1], AD)));
+const HIP = [0.17, 0.24, 0.0], KNEE = [0.22, 0.145, 0.065], ANK = [0.228, 0.065, 0.04];
+const TB = [0, 0.19, -0.2];
+
+const angD = (a, b) => atan2(sin(a - b), cos(a - b));
+const bump = (a, c, w) => exp(-((angD(a, c) / w) ** 2));
+const shoulders = (ang) => bump(ang, 0.6, 0.5) + bump(ang, PI - 0.6, 0.5);
+const SHELL = makeShell({
+  c: SC, a: SA, b: SB, back: 0.28, front: 0.21, tilt: TILT, rimR: 0.032, egg: -0.03, swell: [0.1, 0.07], swellD: 0.1, uvk: 0.27, relief: 0.01, reliefW: 0.09, rimSq: 0.85,
+  rimZ: (x, y) => { const u = x / SA, v = y / SB; return 0.07 * u * u - 0.02 * v; },
+  shape: (ang) => 1 - 0.08 * bump(ang, -PI / 2, 0.26) + 0.03 * shoulders(ang),
+  scutes: [[0, 0.02], [0, 0.36], [0, -0.31], [0.29, 0.19], [-0.29, 0.19], [0.29, -0.15], [-0.29, -0.15]],
+});
+const S = SHELL;
+
+// cannons
+const GUN0 = [0.2, 0.72, -0.07], GD = norm([0.4, 0.4, 1]), GL = 0.25, GR = 0.055;
+
+// ---------------------------------------------------------------- head
+const HS = 1.18; // head scale
+const hp = (x, y, z) => [HC[0] + x * HS, HC[1] + y * HS, HC[2] + z * HS];
+// mouth seam height in head space: high in the middle, dipping at the jowls, hooking up at the corner
+const seam = (x, z) => -0.03 - 0.022 * ss(0.02, 0.085, abs(x)) + 0.035 * ss(0.075, 0.015, z);
+const HINGE = hp(0, -0.03, -0.015);
+const CUTZ = 0.0;
+
+// Ears are built in a frame facing forward and outward.
+const EO = [0.086, 0.06, 0.0], EN = norm([0.4, 0.15, 1]), EU = norm(cross([0, 1, 0], EN)), EV = cross(EN, EU);
+const triD = (px, py, a, b, c) => {
+  const e = (p, q) => { const ex = q[0] - p[0], ey = q[1] - p[1], l = hypot(ex, ey); return ((px - p[0]) * ey - (py - p[1]) * ex) / l; };
+  return smax(smax(e(a, b), e(b, c), 0.01), e(c, a), 0.01);
+};
+const ET = [[-0.035, -0.03], [0.04, -0.035], [0.042, 0.04]];
+const earD = (X, Y, Z) => {
+  const x = X - EO[0], y = Y - EO[1], z = Z - EO[2];
+  const u = x * EU[0] + y * EU[1] + z * EU[2], v = x * EV[0] + y * EV[1] + z * EV[2], w = x * EN[0] + y * EN[1] + z * EN[2];
+  return smax(triD(u, v, ...ET), abs(w + 0.008) - 0.016 + v * 0.12, 0.014) - 0.006;
+};
+function skullL(X, Y, Z) {
+  let d = ell(X, Y - 0.01, Z + 0.012, 0.118, 0.095, 0.118);
+  // brow
+  d = smin(d, ell(X - 0.05, Y - 0.05 - (X - 0.05) * 0.3, Z - 0.064, 0.046, 0.02, 0.04), 0.035);
+  // snout
+  d = smin(d, ell(X, Y - 0.008, Z - 0.1, 0.072, 0.046, 0.08), 0.045);
+  // upper lip and jowls
+  d = smin(d, ell(X, Y + 0.02, Z - 0.095, 0.098, 0.036, 0.092), 0.03);
+  d = smin(d, ell(X - 0.062, Y + 0.038, Z - 0.085, 0.04, 0.035, 0.058), 0.025);
+  d = smin(d, earD(X, Y, Z), 0.018);
+  return d;
+}
+function jawL(X, Y, Z) {
+  let d = ell(X, Y + 0.052, Z - 0.085, 0.087, 0.052, 0.088);
+  return smin(d, ell(X, Y + 0.062, Z - 0.01, 0.092, 0.062, 0.1), 0.04);
+}
+const L3 = (f) => (x, y, z) => f(abs(x - HC[0]) / HS, (y - HC[1]) / HS, (z - HC[2]) / HS) * HS;
+const skull = L3(skullL);
+const neckF = cone(hp(0, -0.06, -0.04), [0, 0.62, 0.05], 0.1, 0.11);
+const upperL = L3((X, Y, Z) => {
+  const s = skullL(X, Y, Z), sm = seam(X, Z);
+  let d = smax(s, sm - Y, 0.01);
+  const back = smax(smin(s, jawL(X, Y, Z), 0.02), Z - CUTZ - 0.012, 0.02);
+  return smin(d, back, 0.02);
+});
+const upperF = (x, y, z) => smin(upperL(x, y, z), neckF(x, y, z), 0.035);
+const jawF = L3((X, Y, Z) => smax(smax(jawL(X, Y, Z), Y - seam(X, Z) - 0.006, 0.008), CUTZ - 0.03 - Z, 0.02));
+
+const EYE = onSurf(skull, hp(0, 0.02, 0.02), [0.6, 0.1, 0.8]);
+const EYEN = norm(lerp3(normalAt(skull, EYE, 0.008), [0.5, 0.1, 0.86], 0.5));
+const NOSE = onSurf(skull, hp(0, 0.0, 0.05), [0, 0.15, 1]);
+
+// ---------------------------------------------------------------- model
+function model() {
+  const M = new Model(); M.aoReach = 0.16;
+  M.bone('hips', 'root', SC).bone('head', 'hips', [0, 0.68, 0.09]).bone('jaw', 'head', HINGE);
+  const F = frame(AD, AB), [U, W2] = F;
+  const ap = (u, v, w) => madd(SH, U, u, W2, v, AD, w);
+  M.bone2('armL', 'hips', SH).bone2('foreL', 'armL', ap(0, 0, 0.125)).bone2('handL', 'foreL', ap(0, 0, 0.205));
+  M.bone2('legL', 'root', HIP).bone2('shinL', 'legL', KNEE).bone2('footL', 'shinL', ANK);
+  M.bone2('gunL', 'hips', GUN0);
+  const TAIL = [TB, [0, 0.15, -0.29], [0, 0.115, -0.36], [0, 0.095, -0.42]];
+  for (let i = 0; i < 3; i++) M.bone('tail' + i, i ? 'tail' + (i - 1) : 'hips', TAIL[i]);
+
+  // head
+  const hl = (x, y, z) => [(x - HC[0]) / HS, (y - HC[1]) / HS, (z - HC[2]) / HS];
+  M.sdf('head', 'head', upperF, {
+    lo: [-0.2, 0.49, -0.1], hi: [0.2, 0.98, 0.4], res: 0.0038, tris: 4400, skin: 'head', cross: 0.6,
+    attr: (x, y, z) => { const [X, Y, Z] = hl(x, y, z); return [max(ell(X, 0, Z - 0.085, 0.07, 1, 0.08), Y - seam(X, Z) - 0.012, seam(X, Z) - Y - 0.015, 0.01 - Z)]; },
+  });
+  M.sdf('jaw', 'head', jawF, {
+    lo: [-0.14, 0.61, 0.09], hi: [0.14, 0.84, 0.39], res: 0.0038, tris: 1300, skin: 'jaw', cross: 0.6,
+    attr: (x, y, z) => { const [X, Y, Z] = hl(x, y, z); return [max(ell(X, 0, Z - 0.08, 0.07, 1, 0.078), seam(X, Z) - 0.008 - Y), undefined, 1]; },
+  });
+  // mouth lining stretching between skull and jaw: back wall and cheeks
+  const sac = grid(24, 6, (u, v) => {
+    const a = mix(-2.0, 2.0, u); // 0 = back of the throat
+    const x = sin(a) * 0.07, z = 0.07 - cos(a) * 0.062, sm = seam(x, z);
+    const y = mix(sm + 0.014, sm - 0.01, v), pinch = 1 - 0.12 * sin(v * PI);
+    return { p: hp(x * pinch, y, 0.07 + (z - 0.07) * pinch), w: [['head', 1 - v], ['jaw', v]], d: [undefined, undefined, v, 0, abs(a) / 2.0] };
+  }, { wrap: false });
+  const sac2 = { ...sac, N: sac.N.map((n) => -n), T: sac.T.map((_, i, T) => T[i - (i % 3) + [0, 2, 1][i % 3]]) };
+  const tongue = sweep([hp(0, -0.03, 0.05), hp(0, -0.026, 0.09), hp(0, -0.027, 0.13)], { w: (t) => 0.042 * sqrt(max(0.02, 1 - pow(t, 3) * 0.95)), h: (t) => 0.014 * (1 - 0.6 * t), nu: 12, nv: 8, d: () => [undefined, undefined, 0, 1], w8: () => [['jaw', 1]] });
+  M.mesh('mouth', 'mouth', merge(sac, sac2, tongue), { noAO: true });
+  const fang = (x, z, up, L) => claw(hp(x, seam(x, z) + 0.004, z), [0, up ? 1 : -1, 0.1], L, 0.01, { bend: [0, 0, -1], curve: 0.1, nu: 8, nv: 4 });
+  M.mesh('fangsU', 'claw', fang(0.052, 0.135, false, 0.026), { skin: 'head', mirror: true, noAO: true });
+  M.mesh('fangsL', 'claw', fang(0.034, 0.148, true, 0.02), { skin: 'jaw', mirror: true, noAO: true });
+
+  // shell with cannon housings: raised scutes that hood each barrel
+  const [GU, GV] = frame(GD, [0, 1, 0]); // GU up, GV sideways
+  const hoodF = (x, y, z) => {
+    x = abs(x) - GUN0[0]; y -= GUN0[1]; z -= GUN0[2];
+    const t = x * GD[0] + y * GD[1] + z * GD[2], u = x * GU[0] + y * GU[1] + z * GU[2], v = x * GV[0] + y * GV[1] + z * GV[2];
+    // raised scute forming a cowl around the barrel, sinking back into the carapace
+    const k = 1 + 2.2 * max(0, 0.06 - t), R0 = 0.08 * k;
+    const au = abs(u - 0.005), av = abs(v);
+    let h = smax(au * 0.8 + av * 0.6, max(av * 0.95, au * 1.08), 0.015) - R0;
+    h = smax(h * 0.75, t - 0.075 - u * 0.45, 0.01); // slanted mouth, longer on top
+    h = smax(h, u - 0.1 + max(0, -t) * 0.5, 0.03);
+    return smax(h, -t - 0.1, 0.07);
+  };
+  const bore = cyl(add(GUN0, GD, -0.03), GD, 0.4, GR + 0.012, 0.004);
+  const boreF = (x, y, z) => bore(abs(x), y, z);
+  const front = (x, y, z) => {
+    const zz = z - S.rimZ(x, y), v = y / SB;
+    let d = ell(x, y + 0.01, zz, SA * (0.96 - 0.1 * v * v), SB * 0.97, zz < 0 ? 0.08 : S.front);
+    return smin(d, ell(x, y - 0.17, zz - 0.04, 0.2, 0.13, 0.15), 0.06); // chest
+  };
+  const domeW = S.world((x, y, z) => S.dome(x, y, z)), frontW = S.world(front);
+  const body = (x, y, z) => smin(smax(smin(domeW(x, y, z), hoodF(x, y, z), 0.04), -boreF(x, y, z), 0.008), frontW(x, y, z), 0.02);
+  const hoodD = (x, y, z) => (hoodF(x, y, z) - min(domeW(x, y, z), frontW(x, y, z))) * 0.5;
+  M.sdf('shell', 'shell', body, {
+    lo: [-0.42, 0.03, -0.5], hi: [0.42, 0.95, 0.36], res: 0.005, tris: 7000, skin: 'hips', cross: 0.55,
+    keep: (x, y, z) => [clamp(boreF(x, y, z), -0.02, 0.02) * 5, clamp(hoodD(x, y, z), -0.02, 0.02) * 5], keepW: 0.5,
+    attr: (x, y, z) => {
+      const q = S.toL(x, y, z), hd = hoodD(x, y, z);
+      return [min(q[2] - S.rimZ(q[0], q[1]), hd), max(boreF(x, y, z) - 0.005, 0.004 - frontW(x, y, z)), sat(0.5 - hd * 12.5)];
+    },
+  });
+  M.mesh('rim', 'rim', S.rimGeo(96, 12, (ang) => { const sh = shoulders(ang); return [0.032 + 0.006 * sh, 0.038 + 0.016 * sh]; }, (ang) => [0.004, 0.01 * shoulders(ang)]), { skin: 'hips', occ: S.world(S.rimF) });
+
+  // cannons
+  const r = GR, L = GL, D = (a, b = 0, c = 0) => [undefined, undefined, a, b, c];
+  const gun = lathe(GUN0, GD, [
+    [0.001, -0.08, D(0, 1)], [r * 0.88, -0.08, D(0, 1)], [r * 0.88, 0.115, D(0.3, 1)],
+    [r * 0.98, 0.122, D(0.35)], [r * 1.05, 0.128, D(0.37)], [r * 1.05, 0.146, D(0.42)], [r, 0.154, D(0.45)],
+    [r, L - 0.012, D(0.95)], [r * 0.97, L - 0.003, D(1)], [r * 0.9, L, D(1)], [r * 0.76, L, D(1)], [r * 0.7, L - 0.005, D(1, 0, 0.3)],
+    [r * 0.68, L - 0.03, D(0.9, 0, 1), 0.6], [r * 0.66, L - 0.12, D(0.5, 0, 1), 0.3], [0.001, L - 0.13, D(0.5, 0, 1), 0.2],
+  ], { nu: 28 });
+  M.mesh('gun', 'metal', gun, { skin: 'gunL', mirror: true, occ: cyl(GUN0, GD, GL, GR) });
+
+  // arm: three bulging segments
+  const seg = (w, l, rr) => ellipsoid(ap(0, 0, w), [rr, rr, l], F);
+  const a0 = cone(ap(0, 0, -0.08), ap(0, 0, 0.03), 0.07, 0.09), core = cone(ap(0, 0, 0.03), ap(0, 0, AL - 0.05), 0.08, 0.07);
+  const b1 = seg(0.055, 0.07, 0.106), b2 = seg(0.145, 0.06, 0.1), b3 = ellipsoid(ap(0, 0, 0.222), [0.08, 0.094, 0.06], F);
+  const armF = (x, y, z) => smin(smin(smin(smin(a0(x, y, z), core(x, y, z), 0.02), b1(x, y, z), 0.01), b2(x, y, z), 0.01), b3(x, y, z), 0.01);
+  M.sdf('arm', 'limb', armF, {
+    lo: [0.05, 0.28, -0.08], hi: [0.54, 0.74, 0.37], res: 0.004, tris: 1700, mirror: true, cross: 0.5,
+    skin: (x, y, z) => { const t = dot(sub([x, y, z], SH), AD), f = ss(0.06, 0.18, t), h = ss(0.16, 0.25, t); return [['armL', 1 - f], ['foreL', f * (1 - h)], ['handL', f * h]]; },
+  });
+  M.mesh('claws', 'claw', merge(...[-1, 0, 1].map((i) => claw(ap(-0.01 + abs(i) * 0.012, i * 0.052, AL + 0.002 - abs(i) * 0.014), norm(madd(AD, W2, i * 0.42, U, 0.15)), 0.075, 0.03, { bend: U, curve: 0.25, nu: 10, nv: 6 }))), { skin: 'handL', mirror: true });
+
+  // leg
+  const yaw = 0.3, LF = [[cos(yaw), 0, -sin(yaw)], [0, 1, 0], [sin(yaw), 0, cos(yaw)]];
+  const fp = (x, y, z) => [ANK[0] + cos(yaw) * x + sin(yaw) * z, y, ANK[2] - sin(yaw) * x + cos(yaw) * z];
+  const l0 = cone(add(HIP, [-0.05, 0.07, -0.03]), HIP, 0.08, 0.115);
+  const thigh = ellipsoid(add(lerp3(HIP, KNEE, 0.5), [0.015, -0.005, 0.015]), [0.138, 0.135, 0.148], LF);
+  const shin = cone(KNEE, ANK, 0.115, 0.1);
+  const foot = ellipsoid(fp(0, 0.05, 0.015), [0.11, 0.07, 0.12], LF);
+  const legF = (x, y, z) => smax(smin(smin(smin(l0(x, y, z), thigh(x, y, z), 0.04), shin(x, y, z), 0.03), foot(x, y, z), 0.04), -y, 0.015);
+  M.sdf('leg', 'limb', legF, {
+    lo: [0.0, -0.015, -0.2], hi: [0.42, 0.45, 0.26], res: 0.0045, tris: 1700, mirror: true, cross: 0.5,
+    attr: () => [undefined, undefined, 0, 1],
+    skin: (x, y) => { const s = ss(KNEE[1] + 0.08, KNEE[1] - 0.07, y), f = ss(ANK[1] + 0.09, ANK[1] - 0.02, y); return [['legL', 1 - s], ['shinL', s * (1 - f)], ['footL', s * f]]; },
+  });
+  const toe = (a, rr, L, w) => { const d = [sin(a + yaw), 0, cos(a + yaw)]; return claw([ANK[0] + d[0] * rr, 0.03, ANK[2] + d[2] * rr + 0.012], norm([d[0], -0.3, d[2]]), L, w, { bend: [0, -1, 0], curve: 0.1, flat: 0.8, wide: 1.15, pow: 0.6, nv: 6 }); };
+  M.mesh('toes', 'claw', merge(toe(-0.6, 0.1, 0.065, 0.036), toe(0, 0.112, 0.07, 0.038), toe(0.6, 0.1, 0.065, 0.036), toe(PI + 0.3, 0.085, 0.055, 0.032)), { skin: 'footL', mirror: true });
+
+  // tail
+  const tail = tube([add(TB, [0, 0.05, 0.08]), ...TAIL], [0.08, 0.095, 0.08, 0.055, 0.026], { n: 30 });
+  M.sdf('tail', 'tail', tail, {
+    lo: [-0.12, 0.02, -0.52], hi: [0.12, 0.36, -0.02], res: 0.005, tris: 900,
+    skin: (x, y, z) => { tail(x, y, z); return chainW(['tail0', 'tail1', 'tail2'], (tail.t - 0.3) / 0.25); },
+  });
+  return M;
+}
+
+// ---------------------------------------------------------------- shading
+const F0 = frame(AD, AB);
+const glsl = shellGLSL(S) + eyeGLSL(EYE, EYEN) + /* glsl */`
+const vec3 HC = ${v3(HC)}, SH = ${v3(SH)}, AD = ${v3(AD)}, AU = ${v3(F0[0])}, AV = ${v3(F0[1])}, KNEE = ${v3(KNEE)}, HIP = ${v3(HIP)}, NOSE = ${v3(NOSE)};
+const vec3 GUN0 = ${v3(GUN0)}, GD = ${v3(GD)};
+const float HS = ${f5(HS)};
+float seamY(float x, float z){ return -.03-.022*smoothstep(.02,.085,abs(x))+.035*(1.-smoothstep(.015,.075,z)); }
+const vec2 ES = vec2(.03, .017);
+float eyeShape(vec2 e){
+  // narrowed, determined eye under a heavy brow
+  float t = clamp(e.x/ES.x*.5+.5,0.,1.);
+  float top = mix(.008, .015, smoothstep(0.,.55,t)) - .016*smoothstep(.55,1.,t);
+  float bot = -.013 + .009*t*t;
+  float d = max(e.y-top, bot-e.y);
+  d = smaxf(d, -e.x-ES.x*.88-e.y*.2, .007);
+  return smaxf(d, e.x-ES.x, .012);
+}
+vec3 paintFace(vec3 col, vec3 p, vec2 D, vec4 A, float px){
+  vec3 q=(p-HC)/HS; float ax=abs(q.x); px/=HS;
+  float open=uMouth.x, det=uEye.w, sur=uMisc.z;
+  float sy=seamY(q.x,q.z);
+  // cream jaw and throat; it climbs a little behind the corner of the mouth
+  float lim = sy + .004;
+  float jawC = A.x>.5 ? -1. : max(q.y-lim, -q.z-.06-(sy-q.y)*.8);
+  col=mix(col,uAcc,aaW(jawC,px));
+  // mouth line, curling up past the corner
+  vec2 mc=vec2(q.z,q.y);
+  float ml=max(abs(q.y-sy-.004)-.003, .02-q.z);
+  float hook=seg(mc,vec2(.02,seamY(.09,.02)),vec2(.014,seamY(.09,.02)+.018))-.002;
+  ml=min(ml,max(hook,.07-ax));
+  col=mix(col,vec3(.03,.04,.1),aaW(ml,px)*.85*(A.x>.5?1.-smoothstep(.05,.25,open):1.));
+  // inner ear
+  vec3 er=vec3(ax,q.y,q.z)-${v3(EO)};
+  vec2 ie=vec2(dot(er,${v3(EU)}),dot(er,${v3(EV)}));
+  float ear=tri(ie,vec2(-.006,-.004),vec2(.028,-.012),vec2(.03,.024))-.003;
+  col=mix(col,vec3(.03,.035,.06),aaW(max(ear,-dot(er,${v3(EN)})-.002),px));
+  float pal=aaW(D.x,px);
+  if(pal>0.){ col=mix(col,A.x>.5?vec3(.5,.1,.14):vec3(.28,.05,.08),pal); gFlat=pal*.5; }
+
+  float side=q.x<0.?-1.:1.;
+  vec3 m=(vec3(abs(p.x),p.y,p.z)-EYE)/HS;
+  vec2 e=vec2(dot(m,EX),dot(m,EY))/1.2;
+  float near=step(abs(dot(m,EN)),.05);
+  vec2 bq=(e-vec2(.0,-.03))/vec2(.025,.01);
+  col=mix(col, vec3(.95,.40,.50), exp(-dot(bq,bq))*uMisc.y*near*.35);
+  float special=max(max(uExpr.x,uExpr.y),max(uExpr.z,uExpr.w));
+  if(near>.5 && abs(e.x)<.06 && abs(e.y)<.05){
+    float w=px/1.1;
+    float blink=max(uEye.z, smoothstep(0.,.6,special));
+    vec2 es=e/(1.+.12*sur);
+    float d=eyeShape(es);
+    float lidLine=mix(.024-.012*det+.01*sur,-.008,blink)+(.2+det*.3)*es.x*(1.-blink);
+    float lid=es.y-lidLine, low=-(es.y-(-.02+det*.007+blink*.012));
+    float vis=max(d,max(lid,low)), show=1.-smoothstep(.85,.98,blink);
+    float ow=mix(.0016,.0045,smoothstep(-.008,.01,es.y));
+    float outer=aaW(vis-ow,w)*show, inner=aaW(vis,w)*show;
+    vec3 ec=vec3(.96,.96,1.)*mix(.75,1.,smoothstep(0.,.008,-vis));
+    vec2 ip=es-vec2(-.008,-.001)-vec2(uEye.x*side,uEye.y)*vec2(.007,.003);
+    float isc=1.-.2*sur;
+    float id=ell(ip,vec2(.0105,.014)*isc);
+    vec3 iris=mix(uIris2,uIris,smoothstep(-.012,.004,ip.y));
+    ec=mix(ec,iris,aaW(id,w));
+    ec=mix(ec,vec3(.015,.008,.01),aaW(ell(ip-vec2(0.,.002),vec2(.0065,.0095)*isc),w));
+    vec2 hp=vec2(ip.x*side,ip.y);
+    float h1=aaW(length(hp-vec2(.003,.005))-.0032,w), h2=aaW(length(hp-vec2(-.003,-.006))-.0016,w);
+    ec=mix(ec,vec3(1.05),max(h1,h2*.8));
+    col=mix(col,INK,outer); col=mix(col,ec,inner);
+    gFlat=max(gFlat,max(inner*.8,outer*.5)); gEmit=max(gEmit,h1*inner);
+    col=exprEyes(col,e,side,.62,w,smoothstep(.72,.95,blink)*(1.-smoothstep(.3,.7,special)));
+  }
+  if(q.z>.1){
+    vec2 n=vec2(ax,q.y-(NOSE.y-HC.y)/HS);
+    float nd=min(strokeArc(n-vec2(.024,.0),.007,.005,.002), seg(n,vec2(.017,0.),vec2(0.,-.004))-.0016);
+    col=mix(col,uSkinDeep*.25,aaW(nd,px)*.8);
+  }
+  return col;
+}
+float bellyLines(vec2 b){
+  float x=abs(b.x), y=b.y;
+  float c=1.1*x*x;
+  return min(min(abs(y-(.12+c)),abs(y-(-.01+c))),abs(y-(-.14+c*1.2)));
+}
+vec3 paint(int part, vec3 p, vec3 col, vec2 D, vec4 A, float px){
+  if(part==0) return paintFace(col,p,D,A,px);
+  if(part==1){
+    vec3 q=shellL(p);
+    if(D.x<0.){
+      col=paintScutes(q,px,.004,1.-smoothstep(.3,.6,A.x));
+      col=mix(col,mix(uShell,uShell2,.6),smoothstep(.4,.6,A.x));
+      col=mix(col,uGroove,aaW(abs(A.x-.5)/25.-.003,px)*.8);
+    } else {
+      vec2 b=q.xy;
+      // cream plastron framed by white shoulders and flanks
+      float wdt=.25-1.3*max(b.y,0.)*max(b.y,0.);
+      float pl=smaxf(abs(b.x)-wdt, b.y-(.25+1.2*b.x*b.x), .05);
+      float d=bellyLines(b);
+      vec3 bc=uBelly*mix(.84,1.03,smoothstep(0.,.035,d));
+      float ln=aaW(d-.0032,px); bc=mix(bc,uBellyLine,ln);
+      vec2 gb=vec2(bellyLines(b+vec2(.002,0.))-d,bellyLines(b+vec2(0.,.002))-d)/.002;
+      float k=aaW(pl,px);
+      col=mix(uRimC,bc,k);
+      col=mix(col,uBellyLine*.8,aaW(abs(pl)-.003,px)*.8);
+      gBump=shellW(vec3(-gb*(1.-smoothstep(0.,.018,d))*.6,0.))*k; gGloss=.14*(1.-ln); gGlossP=18.; gSheen=.25;
+    }
+    float hole=aaW(D.y,px);
+    col=mix(col,vec3(.06,.04,.035),hole); gGloss*=1.-hole; gSheen*=1.-hole; gBump*=1.-hole;
+    return col;
+  }
+  if(part==2){ gGloss=.25; gGlossP=24.; gSheen=.4; return uRimC*mix(.9,1.,A.x); }
+  if(part==4){
+    vec3 m=vec3(abs(p.x),p.y,p.z); float d=1.;
+    if(A.y<.5){
+      vec3 r=m-SH; float t=dot(r,AD), u=dot(r,AU), v=dot(r,AV);
+      float bow=.25*u;
+      d=min(abs(t-.102-bow*.3),abs(t-.186-bow*.3));
+      d+= .01*smoothstep(.02,.07,u);
+    } else {
+      // vertical crease down the outside of the thigh
+      vec3 r=m-KNEE; float a=atan(r.x,r.z);
+      d=abs(a-1.7-r.y*1.5)*.13 + max(0.,-r.y-.03)*.25 + max(0.,r.y-.12)*.25;
+      
+    }
+    col=mix(col,uSkinDeep*.85,(1.-smoothstep(0.,.015,d))*.5);
+    return mix(col,uSkinDeep*.3,aaW(d-.0022,px)*.8);
+  }
+  if(part==5){ gGloss=.5; gGlossP=40.; gSheen=.6; return uClaw*mix(.78,1.05,A.x); }
+  if(part==8){
+    col=mix(uAcc2,uAcc3,A.y);
+    gMetal=.8; gGloss=.9; gGlossP=50.; gSheen=1.;
+    float bore=smoothstep(.2,.8,A.z);
+    col=mix(col,vec3(.04,.045,.06),bore); gMetal*=1.-bore; gGloss*=1.-bore; gSheen*=1.-bore;
+    float g=max(uX.y,uX.z);
+    gAdd=uGlowC*g*bore*(1.5+2.*uX.z)*(1.2-A.x*.5)+uGlowC*uX.z*smoothstep(.93,1.,A.x)*.25;
+    return col;
+  }
+  if(part==10){ gFlat=.7; gGloss=0.; gSheen=0.; return A.y>.5?vec3(.85,.28,.32):mix(mix(vec3(.14,.02,.04),vec3(.3,.05,.08),A.x),vec3(.5,.1,.14),smoothstep(.5,1.,A.z)); }
+  return col;
+}`;
+
+// ---------------------------------------------------------------- animation
+const { out, back, snap } = E, ein = E.in;
+const BRACE = { hy: -0.04, fx: 0.03, fzL: 0.06, fzR: -0.07 };
+const WIND = { hz: -0.06, hy: -0.04, sq: 0.06, pitch: -0.12, yaw: -0.55, hyaw: 0.45, hp: 0.08, azR: -0.25, elR: -0.05, bdR: 1.2, twR: 1.2, azL: 1.0, elL: -0.15, bdL: 0.6, twL: 1.2, fzL: 0.06, fzR: -0.06, det: 1, open: 0.2, tyaw: -0.5 };
+const STRIKE = { hz: 0.14, hy: -0.03, sq: -0.05, pitch: 0.32, yaw: 0.6, hyaw: -0.5, hp: -0.22, hfwd: 0.02, azR: 1.45, elR: 0.0, bdR: 0.1, twR: 1.2, azL: 0.0, elL: -0.45, bdL: 0.9, fzL: 0.1, fzR: -0.1, fyR: 0.03, fpR: 0.25, det: 1, open: 0.9, tyaw: 0.6 };
+const FOLLOW = { hz: 0.13, sq: 0.05, pitch: 0.28, yaw: 0.65, hyaw: -0.55, azR: 1.65, elR: -0.25, bdR: 0.3, fyR: 0, fpR: 0, open: 0.6 };
+const RECOIL = { hz: 0.04, hy: -0.03, sq: 0, pitch: 0.08, yaw: 0.1, hyaw: -0.1, hp: -0.06, hfwd: 0, az: 0.6, el: -0.5, bd: 0.7, tw: 0.8, fz: 0, open: 0.1, tyaw: 0 };
+const attack = track([[0, null], [0.3, WIND, out], [0.44, STRIKE, snap], [0.58, FOLLOW, out], [0.8, RECOIL], [1, null]]);
+const attackFast = track([[0, WIND], [0.18, STRIKE, snap], [0.4, FOLLOW, out], [0.72, RECOIL], [1, null]]);
+
+const AIM = { ...BRACE, hz: -0.03, pitch: 0.05, hp: 0.05, tuck: 0.4, az: 0.5, el: -0.6, bd: 0.9, tw: 1.3, aim: 1, ext: 1, chg: 1, det: 1, open: 0.15, puff: 0.8, tpitch: -0.1 };
+const FIRE = { ...BRACE, hz: -0.06, pitch: -0.08, hp: 0.12, tuck: 0.6, az: 0.2, el: -0.6, bd: 0.5, tw: 1.3, aim: 1, ext: 1, kick: 1, chg: 0.6, fire: 1, det: 1, open: 0.8, puff: 0, sq: 0.04, tpitch: -0.15 };
+const HOLD = { hz: -0.03, pitch: 0.02, hp: 0.05, kick: 0.3, sq: 0, open: 0.6 };
+const shoot = track([[0, null], [0.28, AIM, out], [0.36, FIRE, snap], [0.5, HOLD, out], [0.8, { hz: -0.02 }], [1, null]]);
+const shootFast = track([[0, { ...AIM, fire: 0.5 }], [0.07, FIRE, snap], [0.25, HOLD, out], [0.82, { hz: -0.02 }], [1, null]]);
+
+const intro = track([
+  [0, { y: 0.2, sq: -0.06, pitch: -0.05, az: 0.3, el: 0.1, bd: 0.4, fy: 0.04, fp: 0.2, ext: -1, tuck: 0.6, blink: 1 }],
+  [0.12, { y: 0, sq: -0.04, fy: 0, fp: 0, el: -0.3 }, ein],
+  [0.2, { sq: 0.12, hy: -0.07, pitch: 0.2, hp: 0.15, az: 0.5, el: -0.7, fx: 0.04, blink: 0.6 }, out],
+  [0.34, { sq: 0.03, hy: -0.05, pitch: 0.15, hp: -0.05, blink: 0, det: 1, tuck: 0, ext: 1, aim: 0.6, chg: 0.6 }, back],
+  [0.5, { sq: -0.05, hy: -0.01, pitch: -0.18, hp: -0.3, az: 0.25, el: 0.05, bd: 1.1, tw: 0.2, open: 1.1, puff: 1, aim: 0, chg: 0.3, kick: 0, tpitch: 0.2, twag: 0.6 }, back],
+  [0.82, { sq: 0, open: 0.9, el: 0.1 }],
+  [1, null],
+]);
+const charge = track([
+  [0, null],
+  [0.3, { ...AIM, chg: 0.5, glow: 0.5, pitch: 0.1, az: 0.6, el: -0.5, bd: 1.2 }, out],
+  [0.8, { hy: -0.05, chg: 1, glow: 1, puff: 1, open: 0.3, pitch: 0.06 }],
+  [1, { ...AIM, glow: 0.8 }],
+]);
+const hit = track([
+  [0, null],
+  [0.1, { hz: -0.08, hy: -0.01, sq: 0.1, pitch: -0.25, roll: 0.08, yaw: 0.15, hp: -0.25, hroll: 0.12, az: 0.7, el: -0.1, bd: 0.5, fzL: 0.06, fyL: 0.03, hurt: 1, open: 0.6, det: 0, kick: 0.6, tpitch: -0.1 }, out],
+  [0.4, { hz: -0.06, sq: -0.03, pitch: -0.16, hp: -0.1, el: -0.3, kick: 0 }],
+  [0.7, { hz: -0.02, hy: -0.04, sq: 0.04, pitch: 0.1, roll: 0, yaw: 0, hp: 0.1, hroll: 0, az: 0.5, el: -0.6, fzL: 0, fyL: 0, hurt: 0, det: 0.8, open: 0.2 }],
+  [1, null],
+]);
+// Topples forward onto its belly, too heavy to get back up.
+const DOWN = { y: -0.3, z: 0.02, flip: 0.95, spin: 0.2, sq: 0, hx: 0, hy: 0, hz: 0, pitch: 0, roll: 0, yaw: 0, free: 1, hp: -0.6, hyaw: 0.3, hroll: 0.15, hfwd: 0.05, hup: 0.02, az: 0.55, el: 0.1, bd: 0.3, tw: 0.6, fx: 0.03, fy: 0.02, fz: -0.04, fp: 0.5, tyaw: 0.2, tpitch: -0.1, tcurl: 0, twag: 0, dizzy: 1, hurt: 0, det: 0, open: 0.4, aim: 0, ext: -0.6, chg: 0, tuck: 0 };
+const faint = track([
+  [0, null],
+  [0.1, { pitch: -0.18, hp: -0.25, sq: 0.06, hurt: 1, det: 0, open: 0.6, el: -0.1, az: 0.6 }, out],
+  [0.45, { pitch: 0.12, hy: -0.05, hp: 0.2, sq: 0, hurt: 0, dizzy: 1, el: -0.9, az: 0.4, bd: 0.2, open: 0.4, ext: -0.6, aim: 0, chg: 0 }],
+  [0.76, { ...DOWN, sq: -0.04, az: 0.8, el: 0.2 }, ein],
+  [0.82, { sq: 0.08, az: 0.55, el: 0.1 }, out],
+  [0.9, { sq: -0.02, y: -0.14, flip: 0.9 }],
+  [1, DOWN],
+]);
+// Withdraw: hunker down, pull the head in and cross the arms over the chest.
+const GUARD = { hy: -0.06, fx: 0.04, pitch: 0.22, hp: 0.12, tuck: 0.6, az: 1.05, el: -0.3, bd: 1.2, tw: 1.3, ext: -1, det: 1, blink: 0.3, glow: 0.4, sq: 0.05, tpitch: -0.1 };
+const guard = track([[0, null], [0.18, GUARD, back], [0.3, { sq: 0.02, glow: 0.6 }], [0.75, { glow: 0.2 }], [1, null]]);
+const taunt = track([
+  [0, null],
+  [0.2, { pitch: -0.12, hp: -0.15, yaw: 0.25, hyaw: -0.2, azL: 1.1, elL: 0.0, bdL: 0.5, twL: 0.2, azR: 0.2, elR: -0.6, bdR: 1.2, twR: 1.6, det: 0.6, open: 0.5, ext: 1, aim: 0.7 }, back],
+  [0.8, { open: 0.3 }],
+  [1, null],
+]);
+// Victory: two heavy stomps and a flexing roar.
+const happy = track([
+  [0, null],
+  [0.12, { hy: -0.05, sq: 0.08, pitch: 0.12, az: 0.4, el: -0.7, bd: 0.8, happy: 1, det: 0, open: 0.4, blush: 0.6, twag: 1 }],
+  [0.25, { y: 0.1, hy: 0, sq: -0.06, pitch: -0.1, hp: -0.2, az: 0.3, el: 0.2, bd: 0.9, tw: 0.2, fy: 0.03, open: 0.9, ext: 1 }, out],
+  [0.38, { y: 0, hy: -0.06, sq: 0.1, fy: 0, el: -0.3, pitch: 0.08, hp: 0 }, ein],
+  [0.52, { hy: -0.01, sq: -0.04, pitch: -0.15, hp: -0.25, az: 0.2, el: 0.1, bd: 1.4, tw: 0.1, open: 1, puff: 1, kick: 0.8, chg: 0.8 }, back],
+  [0.82, { kick: 0, chg: 0.3, open: 0.8 }],
+  [1, null],
+]);
+
+const clips = {
+  intro: { dur: 1.6, fn: (P, u, t) => { intro(P, u); P.sq += 0.03 * ring(u, 0.2, 40, 10); P.y = max(0, P.y); const k = env(u, 0.5, 0.55, 0.78, 0.85); P.hyaw += sin(t * 30) * 0.05 * k; P.open += sin(t * 40) * 0.06 * k; P.elL += sin(t * 35) * 0.04 * k; P.elR += cos(t * 35) * 0.04 * k; } },
+  attack: { dur: 0.9, fn: (P, u, t, o) => (o.fast ? attackFast : attack)(P, u) },
+  shoot: { dur: 1.2, fn: (P, u, t, o) => {
+    (o.fast ? shootFast : shoot)(P, u);
+    const a = o.fast ? 0.07 : 0.36, k = env(u, a, a + 0.05, 0.78, 0.86);
+    P.hz += sin(t * 55) * 0.004 * k; P.kick += sin(t * 38) * 0.2 * k; P.roll += sin(t * 47) * 0.012 * k; P.open += sin(t * 30) * 0.06 * k;
+  } },
+  charge: { dur: 1.0, fn: (P, u, t) => { charge(P, u); const k = env(u, 0.2, 0.35, 0.85, 1); P.hx += sin(t * 70) * 0.004 * k; P.roll += sin(t * 53) * 0.015 * k; P.glow *= 0.8 + 0.2 * sin(t * 20); P.chg *= 0.85 + 0.15 * sin(t * 25); } },
+  hit: { dur: 0.65, fn: (P, u, t, o) => { hit(P, u); P.roll += sin(t * 40) * 0.05 * (1 - u) * (0.5 + o.power); } },
+  faint: { dur: 1.5, hold: true, fn: (P, u, t) => { faint(P, u); const k = env(u, 0.1, 0.2, 0.45, 0.6); P.roll += sin(u * 22) * 0.1 * k; P.hroll += cos(u * 22) * 0.15 * k; P.hx += sin(u * 22) * 0.025 * k; if (u >= 1) { P.fzL += max(0, sin(t * 2)) * 0.015; P.puff = sin(t * 1.8) * 0.4; } } },
+  happy: { dur: 2.0, fn: (P, u, t) => { happy(P, u); P.sq += 0.03 * ring(u, 0.38, 50, 14); const k = env(u, 0.52, 0.58, 0.8, 0.88); P.bdL += sin(t * 14) * 0.2 * k; P.bdR += sin(t * 14 + 2) * 0.2 * k; P.roll += sin(t * 7) * 0.05 * k; } },
+  guard: { dur: 1.4, fn: (P, u, t) => { guard(P, u); P.roll += sin(t * 30) * 0.015 * env(u, 0.2, 0.3, 0.6, 0.75); } },
+  taunt: { dur: 1.5, fn: (P, u, t) => { taunt(P, u); const k = env(u, 0.2, 0.3, 0.75, 0.85), w = max(0, sin(t * 11)); P.bdL += w * 0.9 * k; P.wrL += w * 0.4 * k; P.kick += max(0, sin(t * 11 + 1)) * 0.4 * k; } },
+};
+
+const look = track([[0, null], [0.18, { hyaw: 0.55, yaw: 0.15, hp: -0.05, ex: 0.9 }], [0.42, { hyaw: 0.6 }], [0.6, { hyaw: -0.55, yaw: -0.15, ex: -0.9 }], [0.82, { hyaw: -0.6 }], [1, null]]);
+const check = track([[0, null], [0.2, { hyaw: 0.6, hp: -0.15, hroll: -0.1, ex: 1, ey: 0.6, ext: 1, aim: 0.5 }], [0.35, { aim: 1, kick: 0.7 }, snap], [0.45, { kick: 0, aim: 0.2 }], [0.6, { hyaw: -0.6, hroll: 0.1, ex: -1, aim: 0.8 }], [0.72, { kick: 0.7 }, snap], [0.82, { kick: 0, aim: 0 }], [1, null]]);
+const flex = track([[0, null], [0.25, { pitch: -0.12, hp: -0.1, puff: 1, az: 0.3, el: 0.05, bd: 1.5, tw: 0.1, det: 0.5, open: 0.3, yaw: 0.2 }, back], [0.55, { yaw: -0.2 }], [0.8, { yaw: 0, open: 0.5 }], [1, null]]);
+const yawn = track([[0, null], [0.3, { pitch: -0.15, hp: -0.3, az: 0.2, el: 0.2, bd: 0.5, tw: 0.3, shut: 1, open: 1, puff: 1, tpitch: 0.2 }], [0.65, { open: 1.05, el: 0.3 }], [0.8, { open: 0, shut: 0, blink: 0.5 }], [1, null]]);
+const fidgets = {
+  look: { dur: 3.6, fn: look },
+  check: { dur: 3.0, fn: check },
+  flex: { dur: 2.8, fn: (P, u, t) => { flex(P, u); P.bdL += sin(t * 10) * 0.1 * env(u, 0.25, 0.3, 0.75, 0.8); P.bdR -= sin(t * 10) * 0.1 * env(u, 0.25, 0.3, 0.75, 0.8); } },
+  yawn: { dur: 3.0, fn: yawn },
+};
+
+function loco(P, { t, m, b, idle, ph, sd, turn, lead, rear }) {
+  const br = sin(t * 1.8), sh = sin(t * 0.6) * 0.7 + sin(t * 0.27 + 1) * 0.3;
+  P.sq += br * 0.006 * idle; P.puff += br * 0.4 * idle; P.hy += br * 0.004;
+  P.hx += sh * 0.01 * idle; P.roll -= sh * 0.02 * idle; P.hroll += sh * 0.03 * idle;
+  P.hp += sin(t * 1.8 - 0.8) * 0.02; P.hyaw += sin(t * 0.4) * 0.08 * idle;
+  P.elL += sin(t * 1.8 - 1) * 0.04; P.elR += sin(t * 1.8 - 1.3) * 0.04;
+  P.tyaw += sin(t * 1.1) * 0.2;
+  if (b > 0.001) {
+    const bb = sin(t * 3.2), tb = sd * b * turn;
+    P.hy += (-0.025 + bb * 0.006) * b; P.pitch += 0.08 * b; P.hp -= 0.08 * b;
+    P.yaw += 0.25 * tb; P.hyaw += 0.25 * tb; P.ex -= 0.8 * tb;
+    P['az' + lead] += 0.4 * b; P['az' + rear] += 0.1 * b;
+    P['el' + lead] += (0.4 + bb * 0.04) * b; P['el' + rear] += (0.3 + bb * 0.04) * b; P.bdL += 0.4 * b; P.bdR += 0.4 * b; P.twL += 0.6 * b; P.twR += 0.6 * b;
+    P.fxL += 0.02 * b; P.fxR += 0.02 * b; P['fz' + lead] += 0.05 * b; P['fz' + rear] -= 0.05 * b;
+    P.det += 0.5 * b; P.ext += 0.6 * b; P.aim += 0.5 * b; P.tyaw += 0.3 * sd * b;
+  }
+  if (m > 0.001) {
+    // heavy stomping gait
+    const s = sin(ph), co = cos(ph), st = abs(co);
+    P.hy += (-0.025 + st * 0.025) * m; P.sq += (0.04 - st * 0.06) * m;
+    P.roll += s * 0.08 * m; P.hx -= s * 0.025 * m; P.yaw += s * 0.14 * m;
+    P.pitch += 0.14 * m; P.hp -= (0.12 + sin(ph * 2 - 1) * 0.04) * m; P.hroll -= sin(ph - 0.6) * 0.05 * m; P.hyaw -= s * 0.12 * m;
+    P.fzL += co * 0.08 * m; P.fzR -= co * 0.08 * m; P.fyL += max(0, -s) * 0.055 * m; P.fyR += max(0, s) * 0.055 * m;
+    P.fpL -= co * 0.2 * m; P.fpR += co * 0.2 * m;
+    P.azL += (0.1 - co * 0.45) * m; P.azR += (0.1 + co * 0.45) * m; P.elL += 0.1 * m; P.elR += 0.1 * m; P.bdL += 0.1 * m; P.bdR += 0.1 * m; P.twL += 0.6 * m; P.twR += 0.6 * m;
+    P.tyaw -= sin(ph - 1) * 0.4 * m; P.tpitch += 0.1 * m;
+  }
+}
+
+export default turtle({
+  id: 'blastoise', size: 2.1, height: 0.95, radius: 0.4, center: 0.47, mouth: add(GUN0, GD, GL), mouthBone: 'gunL',
+  setup: (c, an, B) => cannonJets(c, an, B, { muzzle: GL - 0.02, dir: GD, r: GR * 0.75, reach: 0.45 }), model, glsl,
+  pal: {
+    normal: { skin: 0x5f9ee6, deep: 0x3f74c8, shell: 0x9a6238, shell2: 0xb47c4a, groove: 0x4e2c18, rim: 0xf4f1e8, belly: 0xf0d898, bellyLine: 0xa88650, iris: 0x5a2a18, iris2: 0xa85a30, claw: 0xfbf8f0, acc: 0xf0dca8, acc2: 0xd8dee8, acc3: 0x9aa4b4, line: 0x1e2e60, lineShell: 0x44261a, line3: 0x3a4258 },
+    shiny: { skin: 0xa48ae0, deep: 0x7a62c0, shell: 0x6a8a50, shell2: 0x88a868, groove: 0x2e4222, belly: 0xf0dca8, line: 0x34286a, lineShell: 0x26381c },
+  },
+  rig: { pivot: SC, armDir: AD, armBend: AB, maxEl: 0.3, liftRelax: 0.1, jaw: 0.4, jawPow: 1.4, gunDir: GD, puff: 0.03, stretch: 1.12, liftOut: 0.02, wrist: 0.25, headTuck: [0, -0.05, -0.04], gunExt: 0.035, gunKick: 0.04, converge: 0.35, aimY: 0.12, aimComp: 0.6, wagRate: 10 },
+  anim: { rest: { az: 0.5, el: -0.75, bd: 0.6, tw: 0.35 }, cadence: [6, 9], stiff: 0.8, jiggle: 0.6, look: 0.6, loco, clips, fidgets },
+});

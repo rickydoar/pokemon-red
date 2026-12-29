@@ -2,7 +2,7 @@
 // material and a full-body animator. Geometry is baked by tools/bake/blastoise.mjs into the kit format.
 import * as THREE from 'three';
 import { creature } from '../kit/index.js';
-import { toon } from '../../shared.js';
+import { toon, shader } from '../../shared.js';
 
 // ---------------------------------------------------------------- math
 export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -332,7 +332,7 @@ mat2 rot(float a){ float c=cos(a), s=sin(a); return mat2(c,s,-s,c); }
 float strokeArc(vec2 e, float w, float h, float th){
   float s = h<0. ? -1. : 1.; float H = abs(h); vec2 p = vec2(abs(e.x), e.y*s);
   float R = (w*w+H*H)/(2.*H); vec2 c = vec2(0., H-R); vec2 v = p-c;
-  float d = (v.x*H > v.y*w) ? length(p-vec2(w,0.)) : abs(length(v)-R);
+  float d = (v.x*(0.-c.y) > v.y*w) ? length(p-vec2(w,0.)) : abs(length(v)-R);
   return d - th*(1.-.35*clamp(p.x/w,0.,1.));
 }
 // Closed, happy, hurt and dizzy eyes. k scales the Squirtle-sized strokes.
@@ -500,18 +500,27 @@ const _a = V(), _b = V(), _c = V(), _d = V(), _t = V(), _k = V(), _x = V(), _y =
 const XA = V([1, 0, 0]);
 function basis(out, d, pole) { _z.copy(d).normalize(); _x.crossVectors(pole, _z); if (_x.lengthSq() < 1e-8) _x.set(1, 0, 0); _x.normalize(); _y.crossVectors(_z, _x); return out.setFromRotationMatrix(_m4.makeBasis(_x, _y, _z)); }
 
-/** Extreme points per bone, used to keep the body above the ground. */
+/** Extreme vertices per bone, skinned on the CPU to keep the body above the ground. */
 function hull(geo, bones) {
   if (geo.userData.hull) return geo.userData.hull;
   const P = geo.attributes.position, I = geo.attributes.skinIndex, W = geo.attributes.skinWeight, dirs = [];
-  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (let k = -1; k <= 1; k++) if (i || j || k) dirs.push(norm([i, j, k]));
-  const best = bones.map(() => dirs.map(() => ({ d: -1e9, i: -1 })));
+  for (let i = 0; i < 64; i++) { const y = 1 - (2 * (i + 0.5)) / 64, r = sqrt(1 - y * y), a = i * 2.39996; dirs.push([r * cos(a), y, r * sin(a)]); }
+  dirs.push([0, -1, 0], [0, 1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]);
+  const best = bones.map(() => new Float32Array(dirs.length).fill(-1e9)), pick = bones.map(() => new Int32Array(dirs.length).fill(-1));
   for (let i = 0; i < P.count; i++) {
-    if (W.getX(i) < 0.6) continue; const B = best[I.getX(i)], x = P.getX(i), y = P.getY(i), z = P.getZ(i);
-    for (let k = 0; k < dirs.length; k++) { const d = x * dirs[k][0] + y * dirs[k][1] + z * dirs[k][2]; if (d > B[k].d) { B[k].d = d; B[k].i = i; } }
+    const b = I.getX(i), x = P.getX(i), y = P.getY(i), z = P.getZ(i), B = best[b], K = pick[b];
+    for (let k = 0; k < dirs.length; k++) { const d = x * dirs[k][0] + y * dirs[k][1] + z * dirs[k][2]; if (d > B[k]) { B[k] = d; K[k] = i; } }
   }
-  const out = [];
-  best.forEach((B, b) => { const s = new Set(B.map((q) => q.i).filter((i) => i >= 0)); if (s.size) out.push({ b, pts: [...s].map((i) => V().fromBufferAttribute(P, i).sub(bones[b].userData.bind)) }); });
+  const seen = new Set(), out = [];
+  pick.forEach((K, b) => {
+    const pts = [];
+    for (const i of K) {
+      if (i < 0 || seen.has(i)) continue; seen.add(i);
+      const w = []; for (let k = 0; k < 4; k++) { const v = W.getComponent(i, k); if (v > 0) w.push([I.getComponent(i, k), v]); }
+      pts.push([P.getX(i), P.getY(i), P.getZ(i), w]);
+    }
+    if (pts.length) out.push({ b, name: bones[b].name, pts });
+  });
   return (geo.userData.hull = out);
 }
 
@@ -523,7 +532,8 @@ class Solver {
     this.sides = [['L', 1], ['R', -1]].map(([s, sg]) => {
       const g = (n) => B[n + s], m = (a) => V([a[0] * sg, a[1], a[2]]).normalize();
       const leg = g('leg'), shin = g('shin'), foot = g('foot'), u = shin.userData.rest.clone(), l = foot.userData.rest.clone();
-      const ad = m(R.armDir), ab = m(R.armBend), pole = m(R.pole || [0.35, 0, 1]);
+      const ad = m(R.armDir), ab = m(R.armBend), ax = u.clone().add(l).normalize();
+      const pole = R.pole ? m(R.pole) : u.clone().addScaledVector(ax, -u.dot(ax)).normalize(); // the bind-pose knee bend
       const ears = []; for (let i = 0; g('ear' + i); i++) ears.push(g('ear' + i));
       return { s, sg, arm: g('arm'), fore: g('fore'), hand: g('hand'), leg, shin, foot, u, l, lu: u.length(), ll: l.length(), pole, ears, gun: g('gun'),
         ad, ai: basis(new THREE.Quaternion(), ad, ab).invert(), bax: V().crossVectors(ad, ab).normalize(),
@@ -535,14 +545,18 @@ class Solver {
     this.tlay = R.tailLay ? new THREE.Quaternion().setFromEuler(new THREE.Euler(...R.tailLay, 'YXZ')) : null;
   }
 
-  lowest(filter) {
+  lowest(only) {
     const bs = this.bones, M = this.mats;
     for (let i = 0; i < bs.length; i++) { const b = bs[i]; b.updateMatrix(); if (i === 0) M[0].copy(b.matrix); else M[i].multiplyMatrices(M[b.userData.pi], b.matrix); }
     let lo = 1e9;
     for (const h of this.hull) {
-      if (filter && !filter(bs[h.b].name)) continue;
-      const e = M[h.b].elements; if (abs(e[0]) + abs(e[1]) + abs(e[2]) < 0.3) continue;
-      for (const p of h.pts) { const y = e[1] * p.x + e[5] * p.y + e[9] * p.z + e[13]; if (y < lo) lo = y; }
+      if (only && !h.name.startsWith(only)) continue;
+      const e0 = M[h.b].elements; if (abs(e0[0]) + abs(e0[1]) + abs(e0[2]) < 0.5) continue;
+      for (const [x, y, z, w] of h.pts) {
+        let s = 0;
+        for (const [b, k] of w) { const e = M[b].elements, o = bs[b].userData.bind; s += k * (e[1] * (x - o.x) + e[5] * (y - o.y) + e[9] * (z - o.z) + e[13]); }
+        if (s < lo) lo = s;
+      }
     }
     return lo;
   }
@@ -569,12 +583,12 @@ class Solver {
     head.quaternion.setFromEuler(_e.set(P.hp + S.head + hk * 0.3, P.hyaw + S.headY, P.hroll, 'YXZ'));
     const hs = max(0.05, 1 - hide * 0.95) * (1 - tuck * 0.08);
     head.scale.set(hs * (1 + P.cheek * 0.06), hs, hs * (1 + P.cheek * 0.03));
-    if (b.jaw) b.jaw.rotation.set(clamp(P.open, 0, 1.2) * (R.jaw ?? 0.14), 0, 0);
+    if (b.jaw) b.jaw.rotation.set(pow(clamp(P.open, 0, 1.2), R.jawPow || 1) * (R.jaw ?? 0.14), 0, 0);
 
     const free = max(P.free, hk);
     for (const L of this.sides) {
       const s = L.s, sg = L.sg;
-      const az = P['az' + s], tw = P['tw' + s];
+      const az = clamp(P['az' + s], R.minAz ?? -0.1, 1.9), tw = P['tw' + s];
       let el = min(P['el' + s] + S.arm, R.maxEl ?? 0.8), bd = P['bd' + s];
       const lift = sat((el + 0.1) / 0.8); bd *= 1 - (R.liftRelax ?? 0.5) * lift;
       _d.set(cos(el) * cos(az) * sg, sin(el), cos(el) * sin(az));
@@ -609,7 +623,8 @@ class Solver {
       basis(_q2, _b, pole).multiply(L.i2);
       L.shin.quaternion.copy(L.leg.quaternion).invert().multiply(_q2);
       L.shin.position.copy(L.u).multiplyScalar(stc); L.foot.position.copy(L.l).multiplyScalar(stc);
-      _q.setFromAxisAngle(XA, P['fp' + s]);
+      // planted feet stay flat; pitch only comes in as the foot lifts
+      _q.setFromAxisAngle(XA, P['fp' + s] * max(free, sat(P['fy' + s] / 0.04)));
       if (free > 0) _q.premultiply(_q3.identity().slerp(hips.quaternion, free));
       L.foot.quaternion.copy(_q2).invert().multiply(_q);
 
@@ -624,7 +639,7 @@ class Solver {
         const g = L.gun, aim = P.aim;
         // level the barrel against body pitch and swing it toward the target
         _a.copy(L.gd); _b.set(L.gd.x * (1 - (R.converge ?? 0.8)), R.aimY ?? 0.05, 1).normalize();
-        _b.applyAxisAngle(XA, -P.pitch * 0.9);
+        _b.applyAxisAngle(XA, -P.pitch * (R.aimComp ?? 0.9));
         _a.lerp(_b, sat(aim)).normalize();
         g.quaternion.setFromUnitVectors(L.gd, _a);
         const slide = P.ext * (R.gunExt ?? 0.04) - P.kick * (R.gunKick ?? 0.05) + S.gun * 0.01 - hk * 0.1 + (P.fire > 0 ? sin(t * 70 + sg) * 0.003 * P.fire : 0);
@@ -646,6 +661,12 @@ class Solver {
       t0.scale.setScalar(max(0.05, 1 - hide * 0.95));
     }
     R.post?.(this, P, t);
+
+    // raise the tail rather than let it dig into the floor
+    if (n && hk < 0.5 && P.tlay < 0.5) for (let i = 0; i < 4; i++) {
+      const d = -(P.y + this.lowest('tail') * sy) + 0.004; if (d <= 0.004) break;
+      this.tail[0].quaternion.multiply(_q.setFromAxisAngle(XA, min(0.6, d / (R.tailLen || 0.3))));
+    }
 
     // keep everything above the floor
     const lo = this.lowest();
@@ -758,6 +779,7 @@ class Animator {
     u.uMouth.value.set(clamp(C.open, 0, 1.1), C.wide, clamp(C.smile, -1, 1.2), sat(C.round));
     u.uMisc.value.set(this.t % 100, C.blush, sat(C.sur), max(0, C.glow));
     u.uX.value.set(ss(0.1, 0.6, C.hide), max(0, C.chg), max(0, C.fire), 0);
+    this.after?.(C, dt);
   }
 
   secondary(C, dt) {
@@ -826,4 +848,71 @@ export function turtle(spec) {
       return c;
     },
   };
+}
+
+// ---------------------------------------------------------------- cannon streams
+let jetGeo = null;
+/**
+ * Battle effects leave from the muzzle of the cannon on the camera side; both muzzles throw a short
+ * pressurized plume while firing.
+ */
+export function cannonJets(c, an, B, { muzzle, dir, r, reach }) {
+  if (!jetGeo) {
+    const NU = 12, NV = 16, a = [], idx = [];
+    for (let s = 0; s < 2; s++) {
+      const o = s * (NU + 1) * (NV + 1);
+      for (let j = 0; j <= NV; j++) for (let i = 0; i <= NU; i++) a.push(i / NU, j / NV, s);
+      for (let j = 0; j < NV; j++) for (let i = 0; i < NU; i++) { const p = o + j * (NU + 1) + i; idx.push(p, p + NU + 1, p + 1, p + 1, p + NU + 1, p + NU + 2); }
+    }
+    jetGeo = new THREE.BufferGeometry();
+    jetGeo.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(a.length), 3));
+    jetGeo.setAttribute('aJ', new THREE.Float32BufferAttribute(a, 3)); jetGeo.setIndex(idx);
+    jetGeo.boundingBox = new THREE.Box3(V([-0.05, 0.4, -0.05]), V([0.05, 0.5, 0.05])); jetGeo.boundingSphere = new THREE.Sphere(V([0, 0.5, 0]), 1.5);
+  }
+  const u = { uA: { value: [V(), V()] }, uC: { value: [V(), V()] }, uB: { value: [V(), V()] }, uJ: { value: new THREE.Vector4(0, r, 0, 0) } };
+  const mat = shader({
+    uniforms: u, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    vertexShader: `attribute vec3 aJ; uniform vec3 uA[2]; uniform vec3 uC[2]; uniform vec3 uB[2]; uniform vec4 uJ; varying vec3 vJ; varying vec3 vN; varying vec3 vV; varying vec3 vW;
+void main(){
+  int s = int(aJ.z+.5); vec3 A=uA[s], C=uC[s], B=uB[s]; float t=aJ.y*uJ.z;
+  vec3 p=mix(mix(A,C,t),mix(C,B,t),t), T=normalize(mix(C-A,B-C,t)+1e-5);
+  vec3 X=normalize(cross(T,vec3(0.,1.,0.))), Y=cross(X,T);
+  float an=aJ.x*6.2831853; vec3 n=X*cos(an)+Y*sin(an);
+  float w=uJ.y*(.85+.8*t)*(1.+.1*sin(t*22.-uTime*45.+an*2.))*smoothstep(0.,.3,uJ.x);
+  vec4 wp=modelMatrix*vec4(p+n*w,1.); vW=wp.xyz; vN=normalize(mat3(modelMatrix)*n); vV=normalize(cameraPosition-wp.xyz); vJ=vec3(aJ.x,t,aJ.z);
+  gl_Position=projectionMatrix*viewMatrix*wp;
+}`,
+    fragmentShader: `uniform vec4 uJ; varying vec3 vJ; varying vec3 vN; varying vec3 vV; varying vec3 vW;
+void main(){
+  float n=texture2D(uNoise,vec2(vJ.x+vJ.z*.3,vJ.y*.35-uTime*2.5)).r, m=texture2D(uNoise,vec2(vJ.x*2.,vJ.y*.5-uTime*3.5)).g;
+  float f=abs(dot(normalize(vN),normalize(vV)));
+  vec3 col=mix(vec3(.12,.45,1.),vec3(.45,.8,1.2),smoothstep(.35,.6,n));
+  col=mix(col,vec3(1.2,1.35,1.5),smoothstep(.62,.72,m*.55+n*.5+(1.-f)*.25));
+  float a=smoothstep(0.,.4,f)*smoothstep(0.,.25,uJ.x)*(1.-smoothstep(.4,1.,vJ.y+(n-.5)*.4));
+  gl_FragColor=vec4(hdFog(col,vW),a*.92);
+}`,
+  });
+  const mesh = new THREE.Mesh(jetGeo, mat); mesh.visible = false; mesh.frustumCulled = false; mesh.renderOrder = 10; mesh.raycast = () => {};
+  B.hips.add(mesh);
+  const guns = [B.gunL, B.gunR], dirs = [V(dir), V([-dir[0], dir[1], dir[2]])], d = V();
+  let len0 = 0;
+  const main = () => (cos(c.obj.rotation.y) < 0 ? 1 : 0);
+  c.mouth = (target = V()) => {
+    const i = main(); c.obj.updateMatrixWorld(true);
+    return target.copy(dirs[i]).multiplyScalar(muzzle + 0.03).applyMatrix4(guns[i].matrixWorld);
+  };
+  an.after = (P, dt) => {
+    const k = sat(P.fire); mesh.visible = k > 0.02;
+    len0 = k > 0.02 ? min(1, len0 + dt * 6) : 0;
+    if (!mesh.visible) return;
+    u.uJ.value.set(k, r, max(0.05, len0), 0);
+    guns.forEach((g, i) => {
+      d.copy(dirs[i]).applyQuaternion(g.quaternion);
+      const A = u.uA.value[i].copy(g.position).addScaledVector(d, muzzle);
+      const L = i === main() ? reach * 0.5 : reach * 1.6; // the free cannon fires alongside the main jet
+      u.uC.value[i].copy(A).addScaledVector(d, L * 0.35);
+      u.uB.value[i].copy(A).addScaledVector(d, L); u.uB.value[i].x *= 0.5;
+    });
+  };
+  const dispose = c.dispose; c.dispose = () => { mat.dispose(); dispose(); };
 }
