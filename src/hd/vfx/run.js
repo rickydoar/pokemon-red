@@ -37,7 +37,7 @@ export async function runMove(B, A, D, mv, surge, impact, outcome) {
   let C, ok = true;
   try {
     C = new Ctx(stageOf(B), B, A, D, mv, surge, impact, outcome);
-    await MOVES[id](C);
+    await C.S.during(MOVES[id](C));
   } catch (e) {
     console.error('vfx', id, e); ok = false;
     if (!C) return false;

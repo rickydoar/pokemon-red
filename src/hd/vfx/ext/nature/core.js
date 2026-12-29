@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { shader, U } from '../../../shared.js';
-import { PREMUL, COMMON } from '../../mats.js';
+import { U } from '../../../shared.js';
+import { PREMUL, COMMON, shader } from '../../mats.js';
 import { GEO } from '../../geo.js';
 import { vfxTex } from '../../tex.js';
 import { V, TAU, rand, clamp } from '../../stage.js';

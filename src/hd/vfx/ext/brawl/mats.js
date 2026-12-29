@@ -1,6 +1,5 @@
 import * as THREE from 'three';
-import { shader } from '../../../shared.js';
-import { PREMUL, COMMON } from '../../mats.js';
+import { PREMUL, COMMON, shader } from '../../mats.js';
 import { vfxTex } from '../../tex.js';
 
 // Materials for the brawl moves: sculpted props (with an ink outline), flat graphic cards and a tiled armor shell.

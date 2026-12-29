@@ -1,15 +1,37 @@
 import * as THREE from 'three';
-import { shader } from '../shared.js';
+import { shader as hdShader } from '../shared.js';
 import { vfxTex } from './tex.js';
 
 // Premultiplied output: rgb = body*a + glow, a = coverage. One blend state serves both.
 export const PREMUL = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor, forceSinglePass: true };
 
+// Per-arena grading shared by every effect: x = extra body for bright backdrops, y = glow restraint for dark ones.
+export const GRADE = { value: new THREE.Vector2() };
+export const shader = (o) => hdShader({ ...o, uniforms: { uFxGrade: GRADE, ...o.uniforms } });
+
 export const COMMON = /* glsl */`
+uniform vec2 uFxGrade;
 uniform sampler2D uTex;
 vec3 snorm(vec3 v){ float l = length(v); return l > 1e-5 ? v/l : vec3(0.,1.,0.); }
 float aa(float e, float x){ float w = clamp(fwidth(x)*.75, .002, .08); return smoothstep(e-w, e+w, x); }
-vec4 outc(vec3 c, float a, vec3 g){ a = clamp(a,0.,1.); return vec4(clamp(c*a+g, 0., 12.), a); }
+vec4 outc(vec3 c, float a, vec3 g){
+  a = clamp(a,0.,1.);
+  if (uFxGrade.x > 0.) {
+    // On a pale backdrop, deepen the body, firm up coverage and back additive glow with a darker halo.
+    float k = uFxGrade.x;
+    float l = dot(c, vec3(.3,.59,.11));
+    vec3 deep = max(mix(vec3(l), c, 1.5), 0.) * mix(.72, .92, smoothstep(.75, 1.1, l));
+    c = mix(c, deep, k);
+    a = mix(a, 1.-(1.-a)*(1.-a), k);
+    float gl = max(g.r, max(g.g, g.b));
+    float back = (1.-a) * clamp(gl*1.1, 0., .6) * k;
+    vec3 hue = g / max(gl, 1e-3);
+    vec3 halo = hue*hue*.32;
+    return vec4(clamp(c*a + halo*back + g*(1.-.25*k), 0., 12.), a+back);
+  }
+  g *= 1.-uFxGrade.y;
+  return vec4(clamp(c*a+g, 0., 12.), a);
+}
 `;
 
 const VARY = /* glsl */`

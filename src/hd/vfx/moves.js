@@ -152,7 +152,7 @@ async function scratch(C) {
     for (let i = 1; i < 4; i++) { await C.wait(0.13); snd('grass'); claws(C, p.clone().add(rdir(0.4)), i % 2 ? 0.7 : -0.9 + i * 0.2, K, pal); C.D.c.wobble = 1; S.shake(0.6); }
     slash(S, p, 4, { pal, roll: 0.8, w: 0.3 }); slash(S, p, 4, { pal, roll: 2.3, w: 0.3, flip: true });
   }
-  leaves(S, C.dh.clone().setY(0.3), 6, 3);
+  if (!S.indoor) leaves(S, C.dh.clone().setY(0.3), 6, 3);
   dust(S, C.dh, 5, { s: 0.45 });
   await C.wait(G ? 0.5 : 0.35);
   await C.back(0.36, 0.5);

@@ -13,5 +13,5 @@ export const MOVES = { struggle, pound, headbutt, bodyslam, hyperfang, superfang
 export function prewarm(S, ids) {
   icon(S, 0);
   if (ids.includes('harden')) shell(S);
-  if (ids.some((i) => i !== 'harden')) { prop(S, G.rock()); prop(S, G.rock(), { n: 1 }); }
+  if (ids.some((i) => i !== 'harden')) { prop(S, G.rock()); prop(S, G.rock(), { n: 1, ink: 0.02 }); }
 }

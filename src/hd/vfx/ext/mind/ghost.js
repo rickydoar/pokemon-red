@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { shader, QUALITY } from '../../../shared.js';
-import { PREMUL, COMMON } from '../../mats.js';
+import { QUALITY } from '../../../shared.js';
+import { PREMUL, COMMON, shader } from '../../mats.js';
 import { driver, layer } from './core.js';
 
 const VS = /* glsl */`

@@ -1,11 +1,11 @@
 // Move effects: confusion psybeam agility nastyplot leer bite fairywind moonblast sing supersonic screech recover swift
 // Each entry is async (C) => { ... C.hit(); }. See ../moves.js and ../kit.js.
 import { V } from '../stage.js';
-import { spawn } from './mind/core.js';
+import { spawn, untint } from './mind/core.js';
 import { spr } from './mind/sprites.js';
 import { ribbon, line } from './mind/ribbons.js';
+import { hoop } from './mind/solids.js';
 import { warmGhost } from './mind/ghost.js';
-import { untint } from './mind/core.js';
 import { unexpr, unhide, measure } from './mind/common.js';
 import * as psychic from './mind/psychic.js';
 import * as dark from './mind/dark.js';
@@ -32,5 +32,6 @@ export function prewarm(S, ids) {
   if (has('leer', 'moonblast')) kinds.push('sky');
   if (ids.some((i) => psychic[i] || dark[i])) kinds.push('aura');
   for (const k of kinds) spawn(S, k, null);
+  hoop(S); // double-sided glass
   if (has('agility')) warmGhost(S);
 }

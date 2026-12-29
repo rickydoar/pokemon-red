@@ -75,6 +75,8 @@ class Battle {
   shake(v) { this.sh = Math.max(this.sh, v); }
   // Stir the crowd in arenas that have one.
   cheer(v = 1) { if (!clock.skip) this.arena.cheer?.(v); }
+  // The trainer behind a fighter calls out its move. Short, so the automatic reactions to the hit still get through.
+  command(s, dur = 0.8) { const h = this.humans?.[s.mine ? 0 : 1]; if (h && !clock.skip && !h.playing && !(h.cheer > 0)) h.play?.('command', { dur }); }
   light(p, c, i) { const L = this.arena.fxLight; L.position.copy(p); L.position.x += 2; L.position.y += 2; L.color.set(c); L.intensity = Math.min(i, 160) * 0.3; }
   // ---------- camera ----------
   shot(kind, A, D, cut = true) { return this.director.shot(kind, A, D, cut); }
@@ -231,7 +233,7 @@ class Battle {
   }
   async loop() {
     if (this.leader && !clock.skip) { (G.log ||= []).push(`${this.trainer.name} wants to battle!`); await leaderIntro(this, this.leader, G); }
-    else if (this.trainer) { const f = this.humans[1]; this.director.trainerShot(f); f.cheer = 0; if (!f.play?.('point', { dur: 1.2 })) f.reach = 1; await this.msg(`${this.trainer.name} wants to battle!`, 1.1); f.reach = 0; }
+    else if (this.trainer) { const f = this.humans[1]; this.director.trainerShot(f); f.cheer = 0; if (!f.play?.('command', { dur: 1.3 }) && !f.play?.('point', { dur: 1.2 })) f.reach = 1; await this.msg(`${this.trainer.name} wants to battle!`, 1.1); f.reach = 0; }
     await this.sendOut(this.foes[0], false, !this.trainer); await this.sendOut(lead(), true);
     this.msgEl.classList.remove('on'); await this.director.faceOff();
     for (let turn = 0; ; turn++) {
@@ -398,10 +400,11 @@ class Battle {
     document.body.classList.add('cine');
     if (surge) {
       this.shot('attack', A, D); sfx('surge'); this.note(`${nm} unleashes a SURGE!`);
-      this.cheer(1);
+      this.cheer(1); this.command(A, 1.1);
       if (!clock.skip) { surgeCard(this, A, mv); document.body.classList.add('surging', 'surge-typed'); await this.piece('surgeCharge', A, mv); A.c.flash(); }
     }
     this.note(`${nm} used ${surge ? 'Surge ' : ''}${mv.name}!`);
+    if (!surge && mv.pow) this.command(A);
     const forced = script?.dmg ?? null;
     const immune = !mv.self && effectiveness(mv.type, DEX[d.m.id].types) === 0 && mv.id !== 'struggle' && !(forced > 0);
     const acc = (mv.acc / 100) * (mv.always || mv.self ? 1 : clamp(stageMul(a.st.acc) * 0.5 + 0.5, 0.6, 1.3)) + (A.mine && mv.acc < 100 ? 0.05 : 0);

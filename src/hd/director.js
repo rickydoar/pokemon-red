@@ -298,9 +298,9 @@ export class Director {
         const at = midOf(A, 0.1);
         // Tall serpents carry their head high and forward.
         const hd = A.c && headAt(A);
-        if (hd) { at.copy(hd); at.y = e.hi * 0.64; at.z += fwd.z * 0.4; const dd = distFor(e.hi * 0.8, 0.8, fov) + e.front * 0.4; pos.set(at.x + Math.sin(0.75) * dd, at.y - 0.4, at.z + fwd.z * Math.cos(0.75) * dd); }
+        if (hd) { at.copy(hd); at.y = e.hi * 0.62; at.z += fwd.z * 0.6; const dd = distFor(e.hi * 0.85, 0.8, fov) + e.front * 0.5; pos.set(at.x + Math.sin(0.8) * dd, at.y - 0.4, at.z + fwd.z * Math.cos(0.8) * dd); }
         else if (A.c && e.h > 3 && e.len > e.w * 3.4) { at.set(A.home.x, e.h * 0.72, A.home.z + fwd.z * e.front * 0.3); pos.y = e.h * 0.62; pos.z = at.z + fwd.z * Math.cos(0.55) * d; }
-        let look = frame(pos, at, mine ? 0.36 : 0.64, 0.5, fov, asp);
+        let look = frame(pos, at, hd ? (mine ? 0.44 : 0.56) : mine ? 0.36 : 0.64, 0.5, fov, asp);
         if (A.c && (hd || e.winged)) { const b = bounds(pos, look, fov, asp, hull(A)); if (b.y0 < 0.08) look = frame(pos, look, 0.5, 0.5 + Math.min(0.2, 0.08 - b.y0), fov, asp); }
         Object.assign(S, { pos, look, fov, ap: 0.8, focus: at, roll: (mine ? 1 : -1) * 0.06, zoom: -2.5, hand: 1, life: 0.9 });
         S.move.set(fwd.x, 0, fwd.z).multiplyScalar(d * 0.07); S.move.x -= d * 0.05; break;

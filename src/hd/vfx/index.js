@@ -43,15 +43,15 @@ export function prewarmVFX(B, moves) {
   } catch (e) { console.warn('vfx prewarm failed', e); }
 }
 
-const guard = (fn) => (B, s, ...rest) => {
+const guard = (fn, veil = false) => (B, s, ...rest) => {
   if (clock.skip || !B?.scene || !s?.c?.obj) return null;
-  try { stageOf(B); return fn(B, s, ...rest).catch((e) => { console.error('vfx', e); }); } catch (e) { console.error('vfx', e); return null; }
+  try { const S = stageOf(B), p = fn(B, s, ...rest).catch((e) => { console.error('vfx', e); }); return veil ? S.during(p) : p; } catch (e) { console.error('vfx', e); return null; }
 };
 
 // Optional set pieces. Each returns a promise when handled, or null to use the classic version.
 // B = Battle, s = side ({ c, home, h, r, cy, s, mine, b }).
 export const setPieces = {
-  sendOut: guard(P.sendOut),      // ball has arrived; reveal s.c.obj (currently hidden) at scale s.s
+  sendOut: guard(P.sendOut, true),      // ball has arrived; reveal s.c.obj (currently hidden) at scale s.s
   surgeCharge: guard(P.surgeCharge), // ~1s charge-up before a Surge move
   impact: (B, A, D, info) => { if (clock.skip || !B?.scene || !A?.c || !D?.c) return; try { P.impact(B, A, D, info || {}); } catch (e) { console.error('vfx', e); } },
   faint: guard(P.faint),
@@ -59,13 +59,13 @@ export const setPieces = {
   toss: guard(CAP.toss),          // (B, s, { show }) trainer throws; resolves when the ball lands
   recall: guard(CAP.recall),
   capture: guard(CAP.capture),    // (B, s, { item, ok, n }) resolves to a cleanup fn on success
-  status: guard(ST.status),       // (B, s, 'par'|'psn'|'brn'|'slp'|'conf'|'flinch'|'wake'|'calm', 'on'|'tick')
-  stat: guard(ST.stat),           // (B, s, statKey, delta)
-  heal: guard(ST.heal),           // (B, s, kind, drainSource)
-  levelUp: guard(ST.levelUp),
+  status: guard(ST.status, true),       // (B, s, 'par'|'psn'|'brn'|'slp'|'conf'|'flinch'|'wake'|'calm', 'on'|'tick')
+  stat: guard(ST.stat, true),           // (B, s, statKey, delta)
+  heal: guard(ST.heal, true),           // (B, s, kind, drainSource)
+  levelUp: guard(ST.levelUp, true),
   miss: guard(ST.miss),           // (B, defender, attacker, mv)
-  immune: guard(ST.immune),
-  shiny: guard(ST.shiny),
+  immune: guard(ST.immune, true),
+  shiny: guard(ST.shiny, true),
   escape: guard(ST.escape),
   arrive: guard(ST.arrive),
   land: guard(ST.land),

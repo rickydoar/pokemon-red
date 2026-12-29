@@ -13,8 +13,7 @@ export const MOVES = { ...ROCK, ...GROUND, ...VOLT, ...MELEE };
 // Spawn samples of the materials these moves use. See ../../run.js.
 export function prewarm(S, ids) {
   const has = (...l) => l.some((i) => ids.includes(i)), any = (g) => ids.some((i) => g[i]);
-  const solids = new Set(), mats = new Set(['ecard']);
-  if (any(ROCK) || any(GROUND) || any(MELEE)) solids.add('rock0');
+  const solids = new Set(['rock0']), mats = new Set(['ecard']);
   if (has('rocktomb')) solids.add('tomb');
   if (has('bulldoze', 'earthquake')) { solids.add('slab'); mats.add('ewave'); }
   if (has('mudslap')) { solids.add('mud'); mats.add('mudtube'); mats.add('mudcrown'); }
