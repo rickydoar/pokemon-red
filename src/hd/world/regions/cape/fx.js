@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { shader, U } from '../../../shared.js';
+import { shader } from '../../../shared.js';
 import { rng } from '../../../../core.js';
 import { Q, TAU } from './kit.js';
 
@@ -7,17 +7,17 @@ import { Q, TAU } from './kit.js';
 export class Foam {
   constructor(wy) { this.wy = wy; this.p = []; this.d = []; this.i = []; }
   /** ring(a) -> [x, z] of the shoreline at angle a. */
-  add(cx, cz, ring, width = 1.6, n = 32) {
+  add(cx, cz, ring, width = 1.6, n = 32, k = 1) {
     const base = this.p.length / 3;
     for (let i = 0; i <= n; i++) {
       const a = (i / n) * TAU, [x, z] = ring(a), dx = x - cx, dz = z - cz, l = Math.hypot(dx, dz) || 1;
-      for (const v of [0, 1]) { const o = -0.4 + v * (width + 0.4); this.p.push(x + (dx / l) * o, this.wy + 0.04, z + (dz / l) * o); this.d.push(v, (i / n) * l * TAU); }
+      for (const v of [0, 1]) { const o = -0.4 + v * (width + 0.4); this.p.push(x + (dx / l) * o, this.wy + 0.04, z + (dz / l) * o); this.d.push(v, k); }
       if (i) { const k = base + i * 2; this.i.push(k - 2, k - 1, k + 1, k - 2, k + 1, k); }
     }
   }
-  ellipse(cx, cz, rx, rz, width, ry = 0) {
+  ellipse(cx, cz, rx, rz, width, ry = 0, k = 1) {
     const c = Math.cos(ry), s = Math.sin(ry);
-    this.add(cx, cz, (a) => { const x = Math.cos(a) * rx, z = Math.sin(a) * rz; return [cx + x * c + z * s, cz - x * s + z * c]; }, width, 24);
+    this.add(cx, cz, (a) => { const x = Math.cos(a) * rx, z = Math.sin(a) * rz; return [cx + x * c + z * s, cz - x * s + z * c]; }, width, 24, k);
   }
   build() {
     const g = new THREE.BufferGeometry();
@@ -29,17 +29,19 @@ export class Foam {
       vertexShader: `attribute vec2 aD; varying vec2 vD; varying vec3 vW; void main(){ vD=aD; vW=position; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`,
       fragmentShader: `varying vec2 vD; varying vec3 vW;
       void main(){
-        float v = vD.x;
-        float n = texture2D(uNoise, vW.xz*.18 + vec2(uTime*.02, 0.)).r;
-        float n2 = texture2D(uNoise, vW.xz*.5 - uTime*.03).b;
-        float edge = 1.-smoothstep(.28,.36, v + (n-.5)*.4 - n2*.08);
-        float w = fract(v*1.6 - uTime*.22 + n*.6);
-        float lap = smoothstep(.0,.06,w)*(1.-smoothstep(.1,.18,w))*(1.-v)*smoothstep(.35,.6,n);
-        float a = max(edge*.85, lap*.8)*(1.-smoothstep(.8,1.,v));
+        float v = vD.x, k = vD.y;
+        float n = texture2D(uNoise, vW.xz*.09 + vec2(uTime*.015, uTime*.005)).r;
+        float n2 = texture2D(uNoise, vW.xz*.35 - uTime*.02).g;
+        float n3 = texture2D(uNoise, vW.xz*.8 + uTime*.03).a;
+        float br = smoothstep(.3,.6,n*.7+n2*.4);
+        float edge = (1.-smoothstep(.2,.32, v + (n-.5)*.4 + (n3-.5)*.12)) * (.25+.75*br);
+        float w = fract(v*1.8 + uTime*.18 + n*.8);
+        float lap = smoothstep(.0,.08,w)*(1.-smoothstep(.1,.22,w))*(1.-v)*smoothstep(.42,.62,n2*.6+n*.5);
+        float a = clamp(max(edge*.7, lap*.65)*k, 0., 1.)*(1.-smoothstep(.75,1.,v));
         // soft turquoise shallows
-        float sh = (1.-v)*.35;
-        vec3 light = uAmbSky + uSunCol*.75;
-        vec3 c = mix(vec3(.25,.8,.78)*light, vec3(1.)*light, a);
+        float sh = (1.-smoothstep(.1,1.,v))*.3;
+        vec3 light = uAmbSky + uSunCol*.7;
+        vec3 c = mix(vec3(.2,.72,.72)*light, vec3(.95)*light, clamp(a*1.4,0.,1.));
         gl_FragColor = vec4(hdDim(hdFog(c, vW)), max(a, sh));
       }`,
     }));
@@ -51,7 +53,7 @@ export class Foam {
 /** Slowly sweeping lighthouse beams and a halo. */
 export function beacon(pos) {
   const g = new THREE.Group(); g.position.copy(pos);
-  const L = 46, geo = new THREE.CylinderGeometry(5, 0.6, L, 16, 1, true).translate(0, L / 2, 0).rotateZ(-HP2);
+  const L = 46, geo = new THREE.CylinderGeometry(5, 0.6, L, 16, 1, true).translate(0, L / 2, 0).rotateZ(-Math.PI / 2);
   const mat = shader({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
     vertexShader: `varying float vT; varying float vF; void main(){ vT = position.x/${L}.; vec4 mv = modelViewMatrix*vec4(position,1.); vF = abs(dot(normalize(normalMatrix*normal), normalize(-mv.xyz))); gl_Position = projectionMatrix*mv; }`,
@@ -72,7 +74,6 @@ export function beacon(pos) {
   g.add(spin, halo); g.userData.noReflect = true;
   return { object: g, update(t) { const a = t * 0.5; spin.rotation.y = a; halo.material.uniforms.uA.value = a; } };
 }
-const HP2 = Math.PI / 2;
 
 /** Gulls wheeling over fixed spots: [[x,y,z,radius,count]]. */
 export function gulls(spots) {
@@ -109,7 +110,7 @@ export function gulls(spots) {
 
 /** Faint curling wind streaks drifting over the cape. */
 export function breeze(x0, z0, x1, z1) {
-  const R = rng(31), n = Math.round(16 * Q), seg = 20, P = [], I = [];
+  const R = rng(31), n = Math.round(18 * Q), seg = 20, P = [], I = [];
   for (let i = 0; i <= seg; i++) { P.push(i / seg, -1, 0, i / seg, 1, 0); if (i) { const k = i * 2; I.push(k - 2, k - 1, k + 1, k - 2, k + 1, k); } }
   const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I);
   const A = new Float32Array(n * 4); for (let i = 0; i < n * 4; i++) A[i] = R();
@@ -133,9 +134,34 @@ export function breeze(x0, z0, x1, z1) {
       vA = taper*sin(t*3.1416)*smoothstep(4.,10.,distance(c,cameraPosition));
       gl_Position = projectionMatrix*viewMatrix*vec4(c,1.);
     }`,
-    fragmentShader: `varying float vA; void main(){ gl_FragColor = vec4(hdDim(vec3(1.1)), vA*.4); }`,
+    fragmentShader: `varying float vA; void main(){ gl_FragColor = vec4(hdDim(vec3(1.1)), vA*.3); }`,
   }));
   m.frustumCulled = false; m.renderOrder = 5; m.userData.noReflect = true;
   return m;
 }
-export { U };
+
+/** Wake trailing behind a moving boat, in the boat's frame. */
+let wakeMat;
+export function wake(len = 14, w = 1.3) {
+  wakeMat ||= shader({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    vertexShader: `varying vec2 vQ; varying vec3 vW; void main(){ vQ=uv; vec4 p=modelMatrix*vec4(position,1.); vW=p.xyz; gl_Position=projectionMatrix*viewMatrix*p; }`,
+    fragmentShader: `varying vec2 vQ; varying vec3 vW; void main(){
+      float x = abs(vQ.x*2.-1.), t = vQ.y;
+      float n = texture2D(uNoise, vec2(vQ.x*1.5, t*2.-uTime*.25)).g;
+      float arm = 1.-smoothstep(.02,.12, abs(x-.8)+(n-.5)*.15);
+      float mid = (1.-smoothstep(.0,.35,x))*(1.-t)*smoothstep(.35,.6,n);
+      float a = max(arm*.6, mid*.7)*(1.-t)*smoothstep(0.,.1,t);
+      gl_FragColor = vec4(hdDim(hdFog(vec3(.95)*(uAmbSky+uSunCol*.7), vW)), a);
+    }`,
+  });
+  const g = new THREE.BufferGeometry(), P = [], UV = [], I = [];
+  for (let i = 0; i <= 6; i++) {
+    const t = i / 6, hw = w + t * len * 0.35;
+    P.push(-hw, 0.02, 2 - t * len, hw, 0.02, 2 - t * len); UV.push(0, t, 1, t);
+    if (i) { const k = i * 2; I.push(k - 2, k - 1, k + 1, k - 2, k + 1, k); }
+  }
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); g.setIndex(I);
+  const m = new THREE.Mesh(g, wakeMat); m.renderOrder = 2; m.userData.noReflect = true;
+  return m;
+}

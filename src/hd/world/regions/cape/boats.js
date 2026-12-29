@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { C, FX, HP, TAU, seg, gold, glow, curve, sag, lamp, capeMesh } from './kit.js';
 import { sailMat, motionDepth } from './mat.js';
+import { wake } from './fx.js';
 import { barrel, crate, flag } from '../../../town/props.js';
 
 // Boats for the river and the bay. Hulls run along local Z with the bow at +Z.
@@ -108,9 +109,9 @@ export function buoy(K, c = 0xe8503a) {
 
 /** Floating paper lantern on a little raft. */
 export function floatLamp(K) {
-  K.mat(0x8a5a38, 'wood'); K.box(0, 0.03, 0, 0.6, 0.08, 0.6, { b: 0 });
-  glow(K, 0xffa848); K.box(0, 0.3, 0, 0.36, 0.44, 0.36, { b: 0.03 });
-  K.mat(0xc8402e); K.box(0, 0.54, 0, 0.42, 0.05, 0.42, { b: 0 });
+  K.mat(0x4a8a4a, 'leaf'); K.cyl(0, -0.02, 0, 0.42, 0.42, 0.08, 8, { b: 0 });
+  glow(K, 0xff9a38); K.lathe(0, 0.07, 0, [[0.16, 0, 0.8], [0.22, 0.25, 1.1], [0.17, 0.45, 0.9]], 8);
+  K.mat(0xc8402e); K.lathe(0, 0.5, 0, [[0.2, 0], [0.2, 0.05], [0, 0.14]], 8);
 }
 
 /** Collects moored craft into one bobbing batch. */
@@ -126,14 +127,18 @@ export function makeFleet(B) {
     },
     /** A boat that sails a slow ellipse. */
     cruise(cx, cz, rx, rz, speed, phase, fn, s = 1) {
-      const k = B.kit(), w = B.kit(); fn(k, w);
-      const g = new THREE.Group(), sm = capeMesh(w, { mat: sailMat() }); sm.customDepthMaterial = motionDepth();
-      g.add(capeMesh(k), sm); g.scale.setScalar(s); g.rotation.order = 'YXZ';
+      // hull and sails share one double-sided mesh
+      const k = B.kit(); fn(k, k);
+      const g = new THREE.Group(), hullG = capeMesh(k, { mat: sailMat() });
+      hullG.customDepthMaterial = motionDepth(); hullG.rotation.order = 'YXZ';
+      const wk = wake(12, 1.3); wk.position.y = -0.04; g.add(hullG, wk); g.scale.setScalar(s);
       const dir = Math.sign(speed), om = speed / ((rx + rz) / 2);
       B.anim((dt, t) => {
         const a = phase + t * om;
-        g.position.set(cx + Math.cos(a) * rx, B.wy + 0.1 + Math.sin(t * 0.9 + phase) * 0.08, cz + Math.sin(a) * rz);
-        g.rotation.set(Math.sin(t * 0.7 + phase) * 0.02, Math.atan2(-Math.sin(a) * rx * dir, Math.cos(a) * rz * dir), 0.07 * dir + Math.sin(t) * 0.03);
+        g.position.set(cx + Math.cos(a) * rx, B.wy + 0.1, cz + Math.sin(a) * rz);
+        g.rotation.y = Math.atan2(-Math.sin(a) * rx * dir, Math.cos(a) * rz * dir);
+        hullG.position.y = Math.sin(t * 0.9 + phase) * 0.08;
+        hullG.rotation.set(Math.sin(t * 0.7 + phase) * 0.02, 0, 0.06 * dir + Math.sin(t) * 0.03);
       });
       B.object(g, 450, new THREE.Sphere(new THREE.Vector3(cx, 0, cz), Math.max(rx, rz)));
       for (let i = 0; i < 16; i++) { const a = (i / 16) * TAU; B.take(cx + Math.cos(a) * rx, cz + Math.sin(a) * rz, 5); }
