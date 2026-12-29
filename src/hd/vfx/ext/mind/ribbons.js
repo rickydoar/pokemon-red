@@ -5,70 +5,98 @@ import { vfxTex } from '../../tex.js';
 import { V, clamp, ease, rand, seg } from '../../stage.js';
 import { LIB, driver, MP } from './core.js';
 
-export const R = { silk: 0, line: 1, staff: 2, prism: 3, smoke: 4, beam: 5, neon: 6 };
+export const R = { silk: 0, line: 1, staff: 2, prism: 3, smoke: 4, beam: 5, neon: 6, wisp: 7, air: 8 };
 
 const VS = /* glsl */`
-attribute vec4 aT; attribute vec4 aS; attribute vec4 aC; attribute vec4 aD; attribute vec3 aX;
-varying vec4 vS; varying vec4 vC; varying vec4 vD; varying float vL;
+attribute vec4 aT; attribute vec4 aS; attribute vec4 aC; attribute vec4 aD; attribute vec4 aX;
+varying vec4 vS; varying vec4 vC; varying vec4 vD; varying vec2 vL;
 void main(){
   vec3 V = cameraPosition-position; float dist = length(V); V/=max(dist,1e-4);
   vec3 W = cross(aT.xyz, V); float l = length(W); W = l>1e-4 ? W/l : vec3(0.,1.,0.);
-  if (dot(aX,aX)>.1) W = aX;
-  vS = aS; vC = aC; vD = aD; vL = uv.y;
+  float face = 1.;
+  if (dot(aX.xyz,aX.xyz)>.1) W = aX.xyz;
+  if (aX.w!=0.) { // twist the ribbon about its tangent
+    vec3 B = cross(aT.xyz, W); float cs = cos(aX.w), sn = sin(aX.w);
+    W = W*cs + B*sn; face = cs;
+  }
+  vS = aS; vC = aC; vD = aD; vL = vec2(uv.y, face);
   vS.w *= smoothstep(.4,1.8,dist);
   gl_Position = projectionMatrix*viewMatrix*vec4(position+W*aS.x*aT.w,1.);
 }`;
 const FS = LIB + /* glsl */`
-varying vec4 vS; varying vec4 vC; varying vec4 vD; varying float vL;
+varying vec4 vS; varying vec4 vC; varying vec4 vD; varying vec2 vL;
 void main(){
   float x = vS.x, l = vS.y; int st = int(vS.z+.5); float I = vC.a; float ero = vD.a;
-  vec3 c1 = vC.rgb, c2 = vD.rgb; float ax = abs(x);
-  vec4 n = texture2D(uTex, vec2(x*.22+c1.r*3.1, vL*.12-uTime*1.2));
+  vec3 c1 = vC.rgb, c2 = vD.rgb; float ax = abs(x); float L = vL.x;
+  vec4 n = texture2D(uTex, vec2(x*.2+c1.g*3.1, L*.1-uTime*1.1));
   vec3 c = c1; float a = 0.; vec3 g = vec3(0.);
-  float ends = smoothstep(0.,.08,l)*smoothstep(1.,.94,l);
-  if (st==0) { // silk: soft cel bands with a bright edge
-    float f = (1.-ax)*.9 + (n.b-.5)*.5 - .25 - ero;
-    a = aa(0.,f)*.85;
-    float s = x*.5+.5 + (n.r-.5)*.3;
-    c = mix(c1, c2, aa(.55,s)); c = mix(c, vec3(1.), aa(.82,s)*.7);
-    g = c*a*I*.4;
+  float ends = smoothstep(0.,.1,l)*smoothstep(1.,.93,l);
+  if (st==0) { // silk: translucent body, one bright hem, fine threads
+    float f = (1.-ax) + (n.b-.5)*.25 - .12 - ero;
+    float cov = aa(0.,f);
+    float s = x*.5+.5;
+    float back = step(vL.y, 0.);
+    float hem = aa(.72, s)*cov;
+    float thr = aa(.62, texture2D(uTex, vec2(x*.6+c1.r, L*.05-uTime*.8)).b);
+    c = mix(c1, c2, smoothstep(.1,.9,s)*.8);
+    c = mix(c, c1*.8+c2*.1, back*.5);
+    c = mix(c, vec3(1.), hem*.55+thr*.2);
+    a = cov*mix(.55,.95,max(hem, s*.6));
+    g = c*cov*I*(.25+.45*hem+.2*thr);
   } else if (st==1) { // clean energy line
     float f = 1.-ax - ero*.8 - (n.b-.5)*ero;
-    a = aa(.35,f);
-    c = mix(c1, c2, aa(.7,f));
-    g = (c1*smoothstep(0.,.6,f)*.5 + c2*a*.4)*I; a*=.9;
+    a = aa(.4,f);
+    c = mix(c1, c2, aa(.72,f));
+    g = (c1*smoothstep(0.,.7,f)*.55 + c2*a*.4)*I; a*=.88;
   } else if (st==2) { // five-line music staff
     float s = (x*.5+.5)*5.; float d = abs(fract(s)-.5);
-    float ln = fill(d-.11);
-    float wash = .16*(1.-ax*ax*.5);
+    float ln = fill(d-.1);
+    float wash = .2*(1.-ax*ax*.6);
     float keep = aa(0., n.r+.6-ero*1.7);
-    c = mix(c1, c2, ln*.6); a = max(ln*.9, wash)*ends*keep; g = c1*ln*I*.7*ends*keep;
+    c = mix(c1, c2, ln*.7); a = max(ln*.92, wash)*ends*keep; g = c1*(ln*.7+wash*.5)*I*ends*keep;
   } else if (st==3) { // prismatic ribbon
-    float f = (1.-ax) + (n.b-.5)*.35 - .2 - ero;
+    float f = (1.-ax) + (n.b-.5)*.3 - .15 - ero;
     a = aa(0.,f);
-    vec3 pc = prism(vL*.08 - uTime*1.5 + x*.15 + c1.r);
-    c = mix(pc, vec3(1.), aa(.55,f)*.75);
+    vec3 pc = spec(L*.07 - uTime*1.4 + x*.12 + c1.r);
+    c = mix(pc, vec3(1.), aa(.6,f)*.7);
     g = pc*a*I*.6; a*=.92;
-  } else if (st==4) { // shadow smoke with a lit rim
-    float f = (1.-ax)*1.1 + (n.r-.5)*.9 + (n.b-.5)*.4 - .35 - ero;
-    a = aa(0.,f);
-    float rim = 1.-aa(.14,f);
-    c = mix(c1, c2, rim); c = mix(c, c2*.35, aa(.5,f)*.5);
-    g = c2*rim*a*I*.8; a*=.93;
+  } else if (st==4) { // shadow smoke: dark body, soft lit rim
+    vec4 m = texture2D(uTex, vec2(x*.3+c2.r, L*.16-uTime*.7));
+    float f = (1.-ax)*1.2 + (n.r-.5)*.8 + (m.b-.5)*.5 - .4 - ero;
+    a = smoothstep(0.,.12,f);
+    float rim = 1.-smoothstep(.05,.3,f);
+    c = mix(c1, c1*2.2+c2*.08, aa(.55, f+(m.r-.5)*.5)*.6);
+    c = mix(c, c2, rim*.85);
+    g = c2*rim*a*I*.6; a*=.88;
   } else if (st==5) { // thick beam with flowing bands
     float f = (1.-ax) + (n.b-.5)*.3 - .12 - ero;
     a = aa(0.,f);
-    float bands = fract(vL*.35-uTime*4.+ax*.6);
-    float k = f*1.2 + step(.6,bands)*.15;
-    c = mix(c1, c2, aa(.4,k)); c = mix(c, vec3(1.), aa(.72,k));
+    float bands = fract(L*.3-uTime*4.+ax*.6);
+    float k = f*1.2 + step(.6,bands)*.12;
+    c = mix(c1, c2, aa(.4,k)); c = mix(c, vec3(1.), aa(.75,k));
     g = c*a*I*.5; a*=.95;
-  } else { // neon: outlined stroke
+  } else if (st==6) { // neon stroke with a deeper outline for contrast
     float f = 1.-ax-ero;
     a = aa(.3,f);
-    c = mix(c1*.35, c1, aa(.45,f)); c = mix(c, c2, aa(.72,f));
-    g = c1*smoothstep(0.,.5,f)*I*.5; a*=.95;
+    c = mix(c1*.45, c1, aa(.42,f)); c = mix(c, c2, aa(.7,f));
+    g = c1*smoothstep(0.,.6,f)*I*.55; a*=.95;
+  } else if (st==7) { // aura flame lick: l=0 at the root
+    vec4 m = texture2D(uTex, vec2(x*.2+c2.g*2., L*.2-uTime*1.1));
+    float f = (1.-ax)*1.2 + (m.r-.5)*.5 + (m.b-.5)*.25 - .3 - l*.4 - ero;
+    a = aa(0.,f)*smoothstep(0.,.3,l);
+    float rim = 1.-aa(.16,f);
+    c = mix(c1, mix(c1,c2,.3), aa(.4,f)*.7);
+    c = mix(c, c2, rim*.9);
+    g = c2*rim*a*I*.6; a*=.88;
+  } else { // airy wind streak
+    float thr = texture2D(uTex, vec2(x*.5+c1.b*2., L*.06-uTime*1.5)).b;
+    float f = (1.-ax)*.9 + (thr-.5)*.8 - .3 - ero;
+    float cov = smoothstep(0.,.2,f);
+    c = mix(c1, c2, smoothstep(.1,.6,f));
+    a = cov*(.35+.5*smoothstep(.2,.7,f));
+    g = c*cov*I*.35;
   }
-  float o = vS.w*(1.-smoothstep(.94,1.,ax));
+  float o = vS.w*(1.-smoothstep(.92,1.,ax));
   gl_FragColor = outc(c, a*o, g*o);
 }`;
 
@@ -81,7 +109,7 @@ class Batch {
   constructor(S) {
     const g = (this.geo = new THREE.BufferGeometry());
     const mk = (n, s) => { const b = new THREE.BufferAttribute(new Float32Array(MAXV * s), s); b.setUsage(THREE.DynamicDrawUsage); g.setAttribute(n, b); return b; };
-    this.P = mk('position', 3); this.T = mk('aT', 4); this.S = mk('aS', 4); this.C = mk('aC', 4); this.D = mk('aD', 4); this.X = mk('aX', 3); this.U = mk('uv', 2);
+    this.P = mk('position', 3); this.T = mk('aT', 4); this.S = mk('aS', 4); this.C = mk('aC', 4); this.D = mk('aD', 4); this.X = mk('aX', 4); this.U = mk('uv', 2);
     this.all = [this.P, this.T, this.S, this.C, this.D, this.X, this.U];
     this.I = new THREE.BufferAttribute(new Uint16Array(MAXV * 3), 1); this.I.setUsage(THREE.DynamicDrawUsage); g.setIndex(this.I);
     g.setDrawRange(0, 0);
@@ -112,7 +140,7 @@ class Batch {
         if (j) len += p.distanceTo(pts[j - 1]);
         _t.subVectors(p1, p0); if (_t.lengthSq() < 1e-10) _t.set(0, 1, 0); else _t.normalize();
         const l = j / seg, u = a + (b - a) * l;
-        const w = r.w * r.prof(l, u, r);
+        const w = r.w * r.prof(l, u, r), tw = r.twist ? r.twist * (u * 6.283 + r.seed) + r.t * r.roll : 0;
         for (let s = 0; s < 2; s++, v++) {
           const i3 = v * 3, i4 = v * 4;
           P[i3] = p.x; P[i3 + 1] = p.y; P[i3 + 2] = p.z;
@@ -120,7 +148,8 @@ class Batch {
           S[i4] = s ? 1 : -1; S[i4 + 1] = l; S[i4 + 2] = r.st; S[i4 + 3] = r.op;
           C[i4] = r.c1.r; C[i4 + 1] = r.c1.g; C[i4 + 2] = r.c1.b; C[i4 + 3] = r.I;
           D[i4] = r.c2.r; D[i4 + 1] = r.c2.g; D[i4 + 2] = r.c2.b; D[i4 + 3] = r.ero;
-          if (r.axis) { X[i3] = r.axis.x; X[i3 + 1] = r.axis.y; X[i3 + 2] = r.axis.z; } else X[i3] = X[i3 + 1] = X[i3 + 2] = 0;
+          if (r.axis) { X[i4] = r.axis.x; X[i4 + 1] = r.axis.y; X[i4 + 2] = r.axis.z; } else X[i4] = X[i4 + 1] = X[i4 + 2] = 0;
+          X[i4 + 3] = tw;
           U[v * 2] = s; U[v * 2 + 1] = len + r.seed;
         }
         if (j < seg) { const q = base + j * 2; I[ix++] = q; I[ix++] = q + 1; I[ix++] = q + 2; I[ix++] = q + 1; I[ix++] = q + 3; I[ix++] = q + 2; }
@@ -142,6 +171,7 @@ export const PROF = {
   comet: (l) => Math.pow(l, 0.7) * Math.sqrt(Math.min(1, (1 - l) / 0.12 + 0.05)),
   leaf: (l) => Math.pow(Math.max(0, Math.sin(Math.PI * l)), 0.7),
   flat: () => 1,
+  lick: (l) => Math.pow(Math.max(0, Math.sin(Math.PI * Math.pow(l, 0.6))), 0.8),
   soft: (l) => Math.min(1, l * 8 + 0.3, (1 - l) * 8 + 0.3),
 };
 
@@ -155,12 +185,11 @@ export function ribbon(S, path, o = {}) {
   const pal = o.pal || MP.psy, n = o.n || 40, win = o.win ?? 0.6, e = o.ease || ease.out;
   const st = o.st ?? R.silk;
   const r = { path, n, st, pts: Array.from({ length: n + 1 }, () => V()), t: -(o.delay || 0), life: o.life || 0.6, a: 0, b: 1, w: o.w ?? 0.2, w0: o.w ?? 0.2, op: o.op ?? 1, ero: 0,
-    c1: new THREE.Color(o.c1 ?? (st === R.smoke ? pal[0] : pal[1])), c2: new THREE.Color(o.c2 ?? pal[2]), I: o.I ?? 0.8,
-    prof: o.prof || PROF.comet, axis: o.axis || null, seed: rand(0, 20), len: o.len || 8, dead: false,
+    c1: new THREE.Color(o.c1 ?? (st === R.smoke || st === R.wisp ? pal[0] : pal[1])), c2: new THREE.Color(o.c2 ?? pal[2]), I: o.I ?? 0.8,
+    prof: o.prof || PROF.comet, axis: o.axis || null, twist: o.twist || 0, roll: o.roll ?? 3, seed: rand(0, 20), len: o.len || 8, dead: false,
     fn: o.fn || ((r, k) => { const h = e(k) * (1 + win); r.a = h - win; r.b = h; r.ero = seg(k, 0.55, 1) * 0.8; }) };
   B.list.push(r); return r;
 }
-export const kill = (r) => { if (r) r.dead = true; };
 
 // ---- path builders ----
 export const bez = (a, c, b) => (u, out) => { const s = 1 - u; return out.set(0, 0, 0).addScaledVector(a, s * s).addScaledVector(c, 2 * s * u).addScaledVector(b, u * u); };
@@ -170,7 +199,7 @@ export function basis(a, b) {
   const T = V().subVectors(b, a).normalize(); const X = V().crossVectors(Math.abs(T.y) > 0.95 ? V(1, 0, 0) : V(0, 1, 0), T).normalize(); const Y = V().crossVectors(T, X);
   return { T, X, Y };
 }
-// Helix around a base path. ph may be a function of the ribbon.
+// Helix around a base path running from a to b.
 export function helix(base, a, b, r0, r1, turns, ph = 0, spin = 0) {
   const { X, Y } = basis(a, b);
   return (u, out, r) => { base(u, out, r); const an = ph + u * turns * Math.PI * 2 + (r ? r.t : 0) * spin, rr = r0 + (r1 - r0) * u; return out.addScaledVector(X, Math.cos(an) * rr).addScaledVector(Y, Math.sin(an) * rr); };

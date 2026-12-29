@@ -7,25 +7,27 @@ import { V, rand } from '../../stage.js';
 
 // Palettes: deep, body, light, core.
 export const MP = {
-  psy: [0x5a1a9e, 0xd23cc8, 0xff8ae6, 0xfff0fc],
-  psy2: [0x3a1c9a, 0x8a4cf0, 0xc8a0ff, 0xf6f0ff],
-  prism: [0x6a20c0, 0xff40b0, 0x60e0ff, 0xffffff],
-  swiftmind: [0x5a3ad8, 0xff6ac8, 0x8ae8ff, 0xffffff],
-  swiftmind2: [0x2a50c8, 0x40b8ff, 0xa8f0ff, 0xffffff],
-  dark: [0x12061f, 0x3a1468, 0x9a48f0, 0xf0c8ff],
-  plot: [0x160822, 0x4a1a78, 0xc050ff, 0xffd0ff],
-  leer: [0x2a0410, 0xd01838, 0xff6a50, 0xfff0c0],
-  fang: [0x2a1040, 0x8a3ad0, 0xe0c8ff, 0xffffff],
-  fairy: [0xc8409a, 0xff7ac0, 0xffc0e4, 0xffffff],
-  lilac: [0x7a50d0, 0xb890ff, 0xe0d0ff, 0xffffff],
-  moon: [0x6a48c8, 0xe878d0, 0xffc8ec, 0xfffbe8],
-  song: [0x5a48c8, 0x9a80ff, 0xd8ccff, 0xffffff],
-  sonic: [0x1a50b8, 0x20b8e8, 0xa0f4ff, 0xffffff],
-  sonic2: [0x6a30c0, 0xb060ff, 0xe0b8ff, 0xffffff],
-  screech: [0x8a1030, 0xf03a40, 0xffb030, 0xfffbe0],
-  heal: [0x10906a, 0x40d890, 0xb0f8c0, 0xfbffe8],
-  heal2: [0xd88a20, 0xffc840, 0xfff0a0, 0xffffff],
-  star: [0xd86a08, 0xffb020, 0xffe860, 0xfffff0],
+  psy: [0x6a1aa8, 0xe040c0, 0xff9ae8, 0xfff2fc],
+  psy2: [0x3a22b0, 0x8c58ff, 0xc8b0ff, 0xf6f0ff],
+  agile: [0x8a2ab0, 0xff5cb8, 0xffb8e4, 0xffffff],
+  agile2: [0x2a48c8, 0x48a8ff, 0xa8e4ff, 0xffffff],
+  dark: [0x1c0c34, 0x4a2488, 0xa060ff, 0xe8d0ff],
+  plot: [0x1e0c38, 0x5a2a9a, 0xc070ff, 0xffe0ff],
+  hex: [0x4a1a90, 0xa850ff, 0xe0b0ff, 0xffffff],
+  leer: [0x30060f, 0xe0203a, 0xff7a50, 0xfff0c8],
+  fang: [0x1e0c38, 0x6a30c0, 0xc8a0ff, 0xffffff],
+  fairy: [0xd0409a, 0xff78c0, 0xffc4e6, 0xffffff],
+  lilac: [0x7a58d8, 0xb090ff, 0xe0d4ff, 0xffffff],
+  mint: [0x30a0b8, 0x78d8f0, 0xd0f4ff, 0xffffff],
+  moon: [0x7a50d0, 0xf080d0, 0xffd0ee, 0xfffbe8],
+  night: [0x0c0c34, 0x2c2470, 0x8a5ac8, 0xffe8f8],
+  song: [0x5a48c8, 0x9c84ff, 0xdcd2ff, 0xffffff],
+  sonic: [0x1850c0, 0x28b4f0, 0xa8f0ff, 0xffffff],
+  sonic2: [0x6030c8, 0xa868ff, 0xe0c4ff, 0xffffff],
+  screech: [0x901838, 0xff4a48, 0xffb848, 0xfffbe0],
+  heal: [0x14906e, 0x48dc98, 0xb8f8c8, 0xfbffe8],
+  heal2: [0xd88a20, 0xffc848, 0xfff0a8, 0xffffff],
+  star: [0xe07010, 0xffb424, 0xffe868, 0xfffff0],
   down: [0x2a2aa0, 0x5a6cff, 0xa0b4ff, 0xeef2ff],
 };
 
@@ -51,11 +53,11 @@ float sdHeart(vec2 p){
 }
 float smin(float a, float b, float k){ float h=clamp(.5+.5*(b-a)/k,0.,1.); return mix(b,a,h)-k*h*(1.-h); }
 float hsh(float n){ return fract(sin(n*127.1+17.3)*43758.5453); }
-// Saturated prism ramp, kept in the pink-violet-cyan-gold family.
-vec3 prism(float t){
+// Psychic spectrum: magenta, violet, azure, aqua, gold.
+vec3 spec(float t){
   t = fract(t)*5.;
-  vec3 a=vec3(1.,.12,.55), b=vec3(.45,.12,1.), c=vec3(.08,.6,1.), d=vec3(.15,.95,.6), e=vec3(1.,.7,.1);
-  float f=smoothstep(.25,.75,fract(t));
+  vec3 a=vec3(1.,.1,.5), b=vec3(.5,.1,1.), c=vec3(.1,.35,1.), d=vec3(.1,.85,.9), e=vec3(1.,.62,.12);
+  float f=smoothstep(.3,.7,fract(t));
   if(t<1.) return mix(a,b,f); if(t<2.) return mix(b,c,f); if(t<3.) return mix(c,d,f); if(t<4.) return mix(d,e,f); return mix(e,a,f);
 }
 vec3 ramp4(float k, vec3 a, vec3 b, vec3 c, vec3 d){
@@ -125,8 +127,7 @@ export const camUp = (S, out = V()) => out.set(0, 1, 0).applyQuaternion(S.cam.qu
 export const camBack = (S, out = V()) => out.set(0, 0, 1).applyQuaternion(S.cam.quaternion);
 // Offset a point in screen space.
 export const scr = (S, p, x, y, z = 0) => p.clone().addScaledVector(camRight(S, _r), x).addScaledVector(camUp(S, _u), y).addScaledVector(camBack(S, _f), z);
-// Screen angle of a world direction.
-export const scrAng = (S, d) => { _f.copy(d).transformDirection(S.cam.matrixWorldInverse); return Math.atan2(_f.y, _f.x); };
+// Horizontal direction from p toward the camera.
 export const flatToCam = (S, p) => { const d = V(S.cam.position.x - p.x, 0, S.cam.position.z - p.z); return d.lengthSq() < 1e-6 ? d.set(1, 0, 0) : d.normalize(); };
 
 // Gentle sustained screen tint, restored by the wrapper in mind.js.

@@ -5,7 +5,7 @@ import { vfxTex } from '../../tex.js';
 import { V, ease, rand, clamp } from '../../stage.js';
 import { LIB, driver } from './core.js';
 
-export const G = { note: 0, notes: 1, star: 2, z: 3, plus: 4, heart: 5, petal: 6, moon: 7, fly: 8, mote: 9, swirl: 10, wisp: 11, bolt: 12, bloom: 13, ring: 14, glint: 15, drop: 16 };
+export const G = { note: 0, notes: 1, star: 2, z: 3, plus: 4, heart: 5, petal: 6, moon: 7, fly: 8, mote: 9, swirl: 10, wisp: 11, bolt: 12, bloom: 13, ring: 14, glint: 15, drop: 16, puff: 17, shard: 18, orb: 19 };
 
 const VS = /* glsl */`
 attribute vec4 iP; attribute vec4 iC; attribute vec4 iD; attribute vec4 iE;
@@ -43,7 +43,7 @@ void main(){
   int sh = int(vD.x+.5); float k = vD.y; float par = vD.w; float I = vE.x; float seed = vE.w;
   vec2 q = vQ; float r = length(q);
   vec3 base = vC.rgb; vec3 c = base; float a = 0.; vec3 g = vec3(0.);
-  float d = 1.; float line = .09; bool glyph = true;
+  float d = 1.; float line = .08; bool glyph = true;
   if (sh==0) d = note(q*1.05)/1.05;
   else if (sh==1) d = notes(q*1.1)/1.1;
   else if (sh==2) d = sdStar(q, .62, .5)-.07;
@@ -60,7 +60,7 @@ void main(){
   else glyph = false;
   if (glyph) {
     float body = fill(d), outer = fill(d-line);
-    vec3 deep = base*base*.55 + base*.12;
+    vec3 deep = base*base*.5 + base*.1;
     float lit = q.y*.8 - q.x*.4;
     vec3 inner = mix(base*.82, base*1.08, aa(-.15, lit));
     inner = mix(inner, mix(base, vec3(1.), .65), aa(.3, lit)*.8);
@@ -98,18 +98,17 @@ void main(){
     d = max(f-.075, r-.78);
     float body = fill(d), outer = fill(d-.05);
     c = mix(base*.3, mix(base,vec3(1.),.35), body); a = outer*.95; g = base*body*I*.5;
-  } else if (sh==11) { // curling wisp of shadow or spirit flame
-    vec4 n = texture2D(uTex, vec2(q.x*.25, q.y*.22-k*.6)+seed*5.1);
-    float x = q.x + (n.r-.5)*.7*smoothstep(-.6,1.,q.y) + sin(q.y*4.-k*8.+seed*9.)*.12*(q.y+1.)*.5;
-    float w = .62*(1.-smoothstep(-.3,1.,q.y)*.95)*sqrt(smoothstep(-1.,-.35,q.y));
-    float f = (w-abs(x))*1.6 + (n.b-.5)*.55 - k*.75;
-    f = min(f, (1.-abs(q.y))*5.); f = min(f, (1.-abs(q.x))*5.);
+  } else if (sh==11) { // curling shadow lick
+    vec4 n = texture2D(uTex, vec2(q.x*.3, q.y*.3-k*.8)+seed*5.1);
+    float h = q.y*.5+.5;
+    float x = q.x + sin(h*5.-k*7.+seed*9.)*.3*h + (n.r-.5)*.5*h;
+    float w = .5*pow(max(0.,1.-h),.9)*smoothstep(0.,.25,h);
+    float f = (w-abs(x))*2. + (n.b-.5)*.6 - k*.8;
+    f = min(f, (1.-abs(q.x))*5.);
     a = aa(0., f);
-    // bright rim, dark heart
-    float rim = 1.-aa(.16, f);
-    c = mix(base*.12, base, rim);
-    c = mix(c, base*.4, aa(.4,f)*.6);
-    g = base*rim*a*I*.8; a *= .92;
+    float rim = 1.-aa(.18, f);
+    c = mix(base*.1+vec3(.01,0.,.02), base, rim*.9);
+    g = base*rim*a*I*.7; a *= .9;
   } else if (sh==13) { // five-petal blossom
     float an = atan(q.y,q.x+1e-6); float sec = TAU/5.;
     vec2 p = rot(floor(an/sec+.5)*-sec)*q;
@@ -121,6 +120,24 @@ void main(){
   } else if (sh==14) { // thin ring
     float w = .07*(1.-k*.7)+.015;
     a = fill(abs(r-.85)-w)*.9; c = mix(base,vec3(1.),.4); g = base*a*I;
+  } else if (sh==17) { // soft cloud puff
+    float n = texture2D(uTex, q*.35+seed*3.7+k*.1).r;
+    float f = 1.-r+(n-.5)*.5;
+    a = smoothstep(.1,.7,f)*.8;
+    c = mix(base*vec3(.75,.72,.95), base, smoothstep(-.5,.4,q.y+(n-.5)));
+    g = base*a*I*.3;
+  } else if (sh==18) { // crystal shard
+    float d = abs(q.x)*2.4+abs(q.y)-.95;
+    a = fill(d); c = mix(base, mix(base,vec3(1.),.6), step(0.,q.x)); g = c*a*I*.6; a*=.92;
+  } else if (sh==19) { // glossy orb
+    float d = r-.55;
+    float body = fill(d);
+    float l = dot(q/.55, vec2(-.5,.7));
+    c = mix(base*.7, base, aa(-.2,l)); c = mix(c, mix(base,vec3(1.),.5), aa(.35,l));
+    c = mix(c, vec3(1.), fill(length(q-vec2(-.2,.22))-.12));
+    a = body*.95;
+    float halo = max(0.,1.-r);
+    g = (base*halo*halo*1.2 + base*body*.3)*I;
   } else { // four-point glint
     vec2 b = abs(q); float s = 1.-(pow(b.x+.001,.5)+pow(b.y+.001,.5))*1.02;
     a = aa(0., s); c = mix(base, vec3(1.), smoothstep(.05,.35,s)); g = (c*a + base*exp(-r*6.)*.4)*I; a*=.85;
