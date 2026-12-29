@@ -11,17 +11,16 @@ export const WATER_PALETTES = {
   tropical: { clear: 0x8af0e0, shallow: 0x40dcc8, mid: 0x14b4c8, deep: 0x0c84c0, abyss: 0x0a5aa0, clarity: 1.3 },
   forest: { clear: 0x6ab89a, shallow: 0x3f9a84, mid: 0x24786e, deep: 0x16564e, abyss: 0x0e3a3a, clarity: 0.8, waves: 0.7, sparkle: 0.6 },
   autumn: { clear: 0x7cc0b0, shallow: 0x4aa4a4, mid: 0x2a7c94, deep: 0x1e5a7c, abyss: 0x163e60, clarity: 0.9 },
-  swamp: { clear: 0x8a9a58, shallow: 0x6a7e44, mid: 0x4a6038, deep: 0x34482e, abyss: 0x24321f, foam: 0xc8c8a0, clarity: 0.45, waves: 0.4, caustics: 0.2, sparkle: 0.3 },
+  swamp: { clear: 0x8a9a58, shallow: 0x6a7e44, mid: 0x4a6038, deep: 0x34482e, abyss: 0x24321f, foam: 0xc8c8a0, clarity: 0.45, reflectivity: 0.6, waves: 0.4, caustics: 0.2, sparkle: 0.3 },
   cave: { clear: 0x4a8ab0, shallow: 0x2e6c9c, mid: 0x1e4c80, deep: 0x16346a, abyss: 0x0e2050, foam: 0xa8c8e8, clarity: 0.7, waves: 0.5, caustics: 0.3, sparkle: 0.5, reflectivity: 1.2 },
   crystal: { clear: 0x90e8ff, shallow: 0x58c8ff, mid: 0x3a90f0, deep: 0x4a58d8, abyss: 0x3a2ca0, glow: 0.35, clarity: 1.2, sparkle: 1.6, waves: 0.6 },
   pool: { clear: 0x80e8f8, shallow: 0x50d0f0, mid: 0x30b0e8, deep: 0x2090d8, abyss: 0x1870c0, clarity: 1.8, waves: 0.6, caustics: 1.6, shoreFoam: 0.4 },
   alpine: { clear: 0x90d8e0, shallow: 0x60b8d0, mid: 0x3a8cb8, deep: 0x2a64a0, abyss: 0x1e4680, clarity: 1.2 },
   murky: { clear: 0x9a9070, shallow: 0x80785c, mid: 0x6a6450, deep: 0x565244, abyss: 0x44403a, foam: 0xd8d0c0, clarity: 0.4, caustics: 0 },
   poison: { clear: 0xc890e0, shallow: 0xa860d0, mid: 0x8040b0, deep: 0x5c2c90, abyss: 0x3c1c68, foam: 0xe0c0f0, clarity: 0.5, glow: 0.2, waves: 0.5 },
-  lava: { clear: 0xffd060, shallow: 0xffa030, mid: 0xff6a18, deep: 0xe04010, abyss: 0xa02008, foam: 0xffc040, clarity: 0.2, glow: 1.6, caustics: 0, sparkle: 0, reflectivity: 0, waves: 0.6, speed: 0.3 },
 };
 
-const STYLE = { clarity: 1, depth: 1, waves: 1, scale: 1, speed: 1, flowSpeed: 1, shoreFoam: 1, caustics: 1, sparkle: 1, reflectivity: 1, glow: 0, opacity: 1, swell: 1 };
+const STYLE = { clarity: 1, depth: 1, waves: 1, scale: 1, speed: 1, flowSpeed: 1, shoreFoam: 1, caustics: 1, sparkle: 1, reflectivity: 1, glow: 0, opacity: 1 };
 
 const toCol = (v) => (Array.isArray(v) ? new THREE.Color().setRGB(v[0], v[1], v[2]) : new THREE.Color(v));
 

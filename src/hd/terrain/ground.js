@@ -72,34 +72,6 @@ function chamferBoth(ins, nx, nz, cap) {
   return D;
 }
 
-// Cheaper stand-in for traceSlope on very large fields. Each cell points at its fall-line
-// neighbour and the extremes are propagated along those links in a few ordered sweeps.
-function sweepSlope(H, NX, NZ, steep, nx, nz, maxSteps) {
-  const n = nx * nz, top = new Float32Array(H), foot = new Float32Array(H);
-  const up = new Int32Array(n).fill(-1), dn = new Int32Array(n).fill(-1), lu = new Uint8Array(n), ld = new Uint8Array(n);
-  for (let j = 1; j < nz - 1; j++) for (let i = 1, k = j * nx + 1; i < nx - 1; i++, k++) {
-    if (!steep[k]) continue;
-    const dx = -NX[k], dz = -NZ[k], ax = Math.abs(dx), az = Math.abs(dz);
-    if (ax + az < 1e-4) continue;
-    const sx = ax > az * 0.4142 ? (dx > 0 ? 1 : -1) : 0, sz = az > ax * 0.4142 ? (dz > 0 ? nx : -nx) : 0, o = sx + sz;
-    if (H[k + o] >= H[k]) { up[k] = k + o; top[k] = H[k + o]; lu[k] = 1; }
-    if (H[k - o] <= H[k]) { dn[k] = k - o; foot[k] = H[k - o]; ld[k] = 1; }
-  }
-  const lim = Math.min(250, maxSteps);
-  const run = (link, E, len) => {
-    for (let pass = 0; pass < 4; pass++) {
-      const fwd = pass & 1, st = fwd ? 1 : -1;
-      for (let k = fwd ? 0 : n - 1; k >= 0 && k < n; k += st) {
-        const m = link[k]; if (m < 0 || link[m] < 0) continue;
-        const l = len[m];
-        if (l < lim) { E[k] = E[m]; len[k] = l + 1; } else { E[k] = H[m] + (E[m] - H[m]) * (1 - 1 / lim); len[k] = lim; }
-      }
-    }
-  };
-  run(up, top, lu); run(dn, foot, ld);
-  return [top, foot];
-}
-
 function boxBlur(src, nx, nz, r) {
   const tmp = new Float32Array(src.length), out = new Float32Array(src.length), inv = 1 / (2 * r + 1);
   for (let j = 0; j < nz; j++) {
@@ -149,15 +121,34 @@ const cache = new WeakMap();
  * uGroundE: r height of the cliff lip above, g height of the cliff foot below
  * uGroundM: conditioned path, sand, rock masks (edge at 0.5) and ao
  */
-export function groundData(F) {
-  let G = cache.get(F);
-  if (G) return G;
+const b8 = (v) => (v <= 0 ? 0 : v >= 1 ? 255 : (v * 255 + 0.5) | 0);
+
+function normals(F, steep) {
+  const { nx, nz, H, A, step } = F, n = nx * nz;
+  const NX = new Float32Array(n), NZ = new Float32Array(n), NY = new Float32Array(n);
+  for (let j = 0; j < nz; j++) {
+    const up = j > 0 ? nx : 0, dn = j < nz - 1 ? nx : 0, iz = ((up + dn) / nx) * step;
+    for (let i = 0; i < nx; i++) {
+      const k = j * nx + i, l = i > 0 ? 1 : 0, r = i < nx - 1 ? 1 : 0;
+      const dx = (H[k + r] - H[k - l]) / ((r + l) * step), dz = (H[k + dn] - H[k - up]) / iz;
+      const inv = 1 / Math.sqrt(dx * dx + 1 + dz * dz);
+      NX[k] = -dx * inv; NY[k] = inv; NZ[k] = -dz * inv;
+      if (steep) steep[k] = dx * dx + dz * dz > 0.36 || A[k * 4 + 2] / 255 > 0.2 ? 1 : 0;
+    }
+  }
+  return { NX, NY, NZ };
+}
+
+/** The costly per-field channels. tools/bake/env.mjs stores these for the overworld. */
+export function deriveGround(F) {
   const { nx, nz, H, A, B, step } = F, n = nx * nz;
   const cells = (m) => Math.max(1, Math.round(m / step));
+  const steep = new Uint8Array(n);
+  const { NX, NZ } = normals(F, steep);
 
   // path wear: distance from the edge, normalised by the local half width
-  const inPath = new Uint8Array(n), steep = new Uint8Array(n), rock = new Float32Array(n);
-  for (let k = 0; k < n; k++) { inPath[k] = A[k * 4] > 100 ? 1 : 0; rock[k] = A[k * 4 + 2] / 255; }
+  const inPath = new Uint8Array(n);
+  for (let k = 0; k < n; k++) inPath[k] = A[k * 4] > 100 ? 1 : 0;
   const dist = chamfer(inPath, nx, nz, 40 / step);
   for (let k = 0; k < n; k++) dist[k] *= step;
   // local maximum of the distance, approximated by a dilated + blurred copy
@@ -177,26 +168,13 @@ export function groundData(F) {
   for (let k = 0; k < n; k++) if (inPath[k]) wear[k] = Math.min(1, dist[k] / Math.min(2.6, Math.max(0.9, mx2[k])));
   const wearS = boxBlur(wear, nx, nz, cells(0.5));
 
-  // normals and steepness
-  const NX = new Float32Array(n), NZ = new Float32Array(n), NY = new Float32Array(n);
-  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
-    const k = j * nx + i, l = i > 0 ? k - 1 : k, r = i < nx - 1 ? k + 1 : k, u = j > 0 ? k - nx : k, d = j < nz - 1 ? k + nx : k;
-    const dx = (H[r] - H[l]) / ((r - l) * step), dz = (H[d] - H[u]) / (((d - u) / nx) * step);
-    const inv = 1 / Math.sqrt(dx * dx + 1 + dz * dz);
-    NX[k] = -dx * inv; NY[k] = inv; NZ[k] = -dz * inv;
-    steep[k] = dx * dx + dz * dz > 0.36 || rock[k] > 0.2 ? 1 : 0;
-  }
-  const [topS, footS] = n > 250000 ? sweepSlope(H, NX, NZ, steep, nx, nz, cells(12)) : [traceSlope(H, NX, NZ, steep, nx, nz, 1, cells(12)), traceSlope(H, NX, NZ, steep, nx, nz, -1, cells(12))];
+  const topS = traceSlope(H, NX, NZ, steep, nx, nz, 1, cells(12)), footS = traceSlope(H, NX, NZ, steep, nx, nz, -1, cells(12));
   // dilate one cell outward so bilinear lookups at the rim stay valid
   const topD = new Float32Array(topS), footD = new Float32Array(footS), nb = [-1, 1, -nx, nx];
   for (let j = 1; j < nz - 1; j++) for (let i = 1; i < nx - 1; i++) {
     const k = j * nx + i; if (steep[k] || !(steep[k - 1] | steep[k + 1] | steep[k - nx] | steep[k + nx])) continue;
     for (let q = 0; q < 4; q++) { const m = k + nb[q]; if (steep[m]) { topD[k] = Math.max(topD[k], topS[m]); footD[k] = Math.min(footD[k], footS[m]); } }
   }
-  const E = new Uint16Array(n * 2), half = THREE.DataUtils.toHalfFloat;
-  for (let k = 0; k < n; k++) { const a = half(topD[k]); E[k * 2] = a; E[k * 2 + 1] = footD[k] === topD[k] ? a : half(footD[k]); }
-  const eTex = new THREE.DataTexture(E, nx, nz, THREE.RGFormat, THREE.HalfFloatType); eTex.magFilter = eTex.minFilter = THREE.LinearFilter; eTex.needsUpdate = true;
-  const broad = boxBlur(boxBlur(H, nx, nz, cells(3)), nx, nz, cells(3));
 
   // Grass permission: where the field removed grass for reasons other than a surface mask
   // (buildings, decks), keep it removed. Elsewhere grass follows the shared surface edges.
@@ -223,8 +201,6 @@ export function groundData(F) {
     const sw = front; front = next; next = sw; nf = nn;
   }
 
-  const C = new Uint8Array(n * 4), D = new Uint8Array(n * 4);
-  const b8 = (v) => (v <= 0 ? 0 : v >= 1 ? 255 : (v * 255 + 0.5) | 0);
 
   // Conditioned masks: very wide transitions are tightened toward a fixed-width ramp so that
   // edge noise has a similar reach in meters everywhere.
@@ -246,11 +222,32 @@ export function groundData(F) {
       M[k * 4 + c] = b8(0.5 + tight * 0.75 + raw * 0.35);
     }
   }
-  for (let k = 0; k < n; k++) {
-    C[k * 4] = b8(wearS[k]);
-    C[k * 4 + 3] = b8(0.5 + (H[k] - broad[k]) / 6);
-    D[k * 4] = b8(NX[k] * 0.5 + 0.5); D[k * 4 + 1] = b8(NZ[k] * 0.5 + 0.5);
-    D[k * 4 + 2] = b8(allow[k]);
+  const wearB = new Uint8Array(n), allowB = new Uint8Array(n);
+  for (let k = 0; k < n; k++) { wearB[k] = b8(wearS[k]); allowB[k] = b8(allow[k]); }
+  return { wear: wearB, allow: allowB, M, top: topD, foot: footD };
+}
+
+let prebaked = null;
+/** Supplies a lookup (F) => derived channels or null. */
+export function setGroundSource(fn) { prebaked = fn; }
+
+export function groundData(F) {
+  let G = cache.get(F);
+  if (G) return G;
+  const { nx, nz, H, step } = F, n = nx * nz;
+  const cells = (m) => Math.max(1, Math.round(m / step));
+  const { NX, NY, NZ } = normals(F);
+  const { wear, allow, M, top, foot } = prebaked?.(F) || deriveGround(F);
+  const E = new Uint16Array(n * 2), half = THREE.DataUtils.toHalfFloat;
+  for (let k = 0; k < n; k++) { const a = half(top[k]); E[k * 2] = a; E[k * 2 + 1] = foot[k] === top[k] ? a : half(foot[k]); }
+  const eTex = new THREE.DataTexture(E, nx, nz, THREE.RGFormat, THREE.HalfFloatType); eTex.magFilter = eTex.minFilter = THREE.LinearFilter; eTex.needsUpdate = true;
+  const broad = boxBlur(boxBlur(H, nx, nz, cells(3)), nx, nz, cells(3));
+  const C = new Uint8Array(n * 4), D = new Uint8Array(n * 4);
+  for (let k = 0, q = 0; k < n; k++, q += 4) {
+    C[q] = wear[k];
+    C[q + 3] = b8(0.5 + (H[k] - broad[k]) / 6);
+    D[q] = b8(NX[k] * 0.5 + 0.5); D[q + 1] = b8(NZ[k] * 0.5 + 0.5);
+    D[q + 2] = allow[k];
   }
   const tex = (data) => { const t = new THREE.DataTexture(data, nx, nz); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; };
   G = {

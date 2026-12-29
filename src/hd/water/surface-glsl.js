@@ -497,7 +497,7 @@ export function outerOut(src) {
   if (p.x > uCutRect.x && p.y > uCutRect.y && p.x < uCutRect.z && p.y < uCutRect.w) discard;
   vec4 O = wOuter(p);
   float o = smoothstep(0., 30., outD);
-  depth0 = mix(max(depth0, 0.), O.g, o); sd = mix(max(sd,0.), O.r, o);
+  depth0 = mix(depth0, O.g, o); sd = mix(max(sd,0.), O.r, o);
   sea = mix(sea, O.b, o); wide = mix(wide, mix(6.,40.,O.b), o); flowK = 0.;
 }
 ` + src.slice(b);

@@ -25,7 +25,7 @@ export const MOODS = {
   autumn: {
     sunDir: [0.78, 0.44, 0.46], sunColor: 0xffd8a4, sunPower: 2.8,
     ambSky: [0.44, 0.42, 0.6], ambGround: [0.4, 0.32, 0.28],
-    zenith: 0x3c6cc0, horizon: 0xffd2a0, fog: 0xeec8a4, fogDensity: 0.0024,
+    zenith: 0x3474c8, horizon: 0xffdca8, fog: 0xeed0aa, fogDensity: 0.0024,
     cloudShadow: 0.25, wind: 1.2, bloom: 1.2, shafts: 1.5, vignette: 0.05, autumn: 1,
   },
   moon: {

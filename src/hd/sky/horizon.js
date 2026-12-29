@@ -207,11 +207,9 @@ void main(){
   gl_FragColor = vec4(hdDim(c),1.);
 }`;
 
-// Height of the raised fringe that world.js wraps around its terrain grid.
-function overworldGround(x, z) {
-  const r = Math.max(Math.abs(x - 130), Math.abs(z + 80)) - 360;
-  return r <= 0 ? 0 : (25 + fbm(x * 0.006, z * 0.006) * 70) * (1 - smooth(150, 200, z)) * smooth(0, 140, r);
-}
+// Height of the land that world/backdrop.js wraps around the terrain grid.
+let overworldGround = () => 0;
+export function setOverworldGround(fn) { overworldGround = fn; }
 
 function build({ x, z, radius, height, openSouth, gap }) {
   const R = rng(openSouth ? 4242 : 977);

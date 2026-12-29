@@ -18,7 +18,7 @@ vec3 skyBase(vec3 d){
   vec3 mid = mix(uSkyHorizon, uSkyZenith, .62)*vec3(.72,1.0,1.1);
   if (uSkyK.y > 0.) {
     // warm horizons hold their color higher and pass through a soft rose band
-    g = mix(g, pow(h,.62), uSkyK.x);
+    g = mix(g, pow(h,.55), uSkyK.x);
     mid = mix(mid, uSkyMid, uSkyK.y);
   }
   vec3 c = mix(uSkyHorizon, uSkyZenith, g);
@@ -68,11 +68,11 @@ export function syncAtmos(A, e) {
   // shaded side follows ambient and sky
   t1.copy(e.ambSky).lerp(e.zenith, 0.3); t2.copy(DEF.ambSky).lerp(DEF.zenith, 0.3);
   ratio(shade, t1, t2, 0.8);
-  shade.lerp(t3.setRGB(shade.r * 1.35, shade.g * 0.95, shade.b * 0.85), K.x);
+  shade.lerp(t3.setRGB(shade.r * 1.2, shade.g * 1.0, shade.b * 0.92), K.x);
   // mid sky: keep the cool bias for blue skies, go through a luminous rose-peach for warm ones
   const mid = A.uSkyMid.value.copy(e.horizon).lerp(e.zenith, 0.62);
   mid.setRGB(mid.r * 0.72, mid.g, mid.b * 1.1);
   t3.copy(e.horizon).lerp(e.zenith, 0.4);
-  const l = lum(t3); t3.setRGB(t3.r * 1.25 + l * 0.1, t3.g * 0.92, t3.b * 1.0);
+  const l = lum(t3); t3.setRGB(t3.r * 1.12 + l * 0.12, t3.g * 1.02 + l * 0.08, t3.b * 0.95);
   mid.lerp(t3, K.x);
 }

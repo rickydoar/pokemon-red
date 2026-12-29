@@ -59,12 +59,12 @@ function blur(src, nx, nz, r, passes = 2) {
   return a;
 }
 
-function smoothLine(pts) {
+function smoothLine(pts, spacing = 1.5) {
   const P = pts.map((p) => (Array.isArray(p) ? [p[0], p[1]] : [p.x, p.z ?? p.y])).filter((p) => Number.isFinite(p[0]) && Number.isFinite(p[1]));
   if (P.length < 2) return null;
   const curve = new THREE.CatmullRomCurve3(P.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'centripetal');
   const len = curve.getLength(); if (len < 0.5) return null;
-  const n = Math.max(2, Math.ceil(len / 1.5));
+  const n = Math.max(2, Math.ceil(len / spacing));
   const out = curve.getSpacedPoints(n).map((v, i) => ({ x: v.x, z: v.z, s: (i / n) * len }));
   return { pts: out, len };
 }
@@ -85,7 +85,7 @@ function flowList(flow, more) {
   return out;
 }
 
-export function bakeWater(F, { flow, flows: more, open, fresh, sea: seaOpt }) {
+export function deriveWater(F, { flow, flows: more, open, fresh, sea: seaOpt }) {
   const stride = Math.max(1, Math.round(0.5 / F.step));
   const nx = Math.floor((F.nx - 1) / stride) + 1, nz = Math.floor((F.nz - 1) / stride) + 1, n = nx * nz;
   const cs = F.w / (nx - 1), csz = F.d / (nz - 1);
@@ -161,10 +161,10 @@ export function bakeWater(F, { flow, flows: more, open, fresh, sea: seaOpt }) {
 
   // river coordinates
   const flows = flowList(flow, more);
-  let B = null, river = null;
+  let B = null, fm = 0, fn = 0;
   const rivers = [];
   for (const f of flows) {
-    const line = smoothLine(f.pts); if (!line) continue;
+    const line = smoothLine(f.pts, more || flows.length > 1 || f.width ? Math.max(1.5, (f.width || 3) * 0.5) : 1.5); if (!line) continue;
     const P = line.pts, segs = [];
     for (let i = 0; i < P.length - 1; i++) { const a = P[i], b = P[i + 1], dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1e-6; segs.push({ x: a.x, z: a.z, dx: dx / l, dz: dz / l, l, s: a.s }); }
     // measure the half width of the channel
@@ -178,8 +178,8 @@ export function bakeWater(F, { flow, flows: more, open, fresh, sea: seaOpt }) {
     rivers.push({ len: line.len, hw, pts: P, segs, R, minX: minX - R, maxX: maxX + R, minZ: minZ - R, maxZ: maxZ + R, strength: f.strength ?? 1, basin: f.basin });
   }
   if (rivers.length) {
-    river = rivers[0];
-    const fx = Math.max(1, Math.round(1 / cs)), mx = Math.floor((nx - 1) / fx) + 1, mz = Math.floor((nz - 1) / fx) + 1;
+    const single = rivers.length === 1 && !rivers[0].basin && rivers[0].strength === 1 && !flows[0].width;
+    const fx = Math.max(1, Math.round((!single && n > 250000 ? 2 : 1) / cs)), mx = Math.floor((nx - 1) / fx) + 1, mz = Math.floor((nz - 1) / fx) + 1;
     const bx = F.w / (mx - 1), bz = F.d / (mz - 1);
     B = new Float32Array(mx * mz * 4);
     const put = (rv, x, z, k, inc) => {
@@ -195,36 +195,39 @@ export function bakeWater(F, { flow, flows: more, open, fresh, sea: seaOpt }) {
       B[k] = g.s + t; B[k + 1] = clamp(c, -rv.R, rv.R); B[k + 2] = g.dx; B[k + 3] = g.dz;
       return best;
     };
-    const single = rivers.length === 1 && !rivers[0].basin && rivers[0].strength === 1 && !flows[0].width;
     if (single) {
-      const rv = river;
+      const rv = rivers[0];
       for (let j = 0; j < mz; j++) for (let i = 0; i < mx; i++) {
         const x = F.x0 + i * bx, z = F.z0 + j * bz;
         put(rv, x, z, (j * mx + i) * 4, x < rv.minX || x > rv.maxX || z < rv.minZ || z > rv.maxZ ? 6 : 1);
       }
     } else {
       // each texel belongs to the nearest river, measured in channel widths
-      const own = new Float32Array(mx * mz).fill(1e18), tmp = [0, 0, 0, 0];
+      const own = new Float32Array(mx * mz).fill(1e18);
       for (let k = 0; k < mx * mz; k++) B[k * 4 + 2] = 1;
       for (const rv of rivers) {
-        const m = 12;
-        const i0 = clamp(Math.floor((rv.minX - m - F.x0) / bx), 0, mx - 1), i1 = clamp(Math.ceil((rv.maxX + m - F.x0) / bx), 0, mx - 1);
-        const j0 = clamp(Math.floor((rv.minZ - m - F.z0) / bz), 0, mz - 1), j1 = clamp(Math.ceil((rv.maxZ + m - F.z0) / bz), 0, mz - 1);
-        for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-          const c = j * mx + i, k = c * 4;
-          for (let q = 0; q < 4; q++) tmp[q] = B[k + q];
-          const d = put(rv, F.x0 + i * bx, F.z0 + j * bz, k, 1) / (rv.hw * rv.hw);
-          if (d < own[c]) own[c] = d; else for (let q = 0; q < 4; q++) B[k + q] = tmp[q];
+        const R = rv.hw * 3.2 + 4, inv = 1 / (rv.hw * rv.hw), segs = rv.segs;
+        for (let q = 0; q < segs.length; q++) {
+          const g = segs[q];
+          const i0 = clamp(Math.floor((g.x - R - F.x0) / bx), 0, mx - 1), i1 = clamp(Math.ceil((g.x + R - F.x0) / bx), 0, mx - 1);
+          const j0 = clamp(Math.floor((g.z - R - F.z0) / bz), 0, mz - 1), j1 = clamp(Math.ceil((g.z + R - F.z0) / bz), 0, mz - 1);
+          for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+            const ox = F.x0 + i * bx - g.x, oz = F.z0 + j * bz - g.z, tr = ox * g.dx + oz * g.dz, t = tr < 0 ? 0 : tr > g.l ? g.l : tr;
+            const ex = ox - g.dx * t, ez = oz - g.dz * t, d = (ex * ex + ez * ez) * inv, c = j * mx + i;
+            if (d >= own[c]) continue;
+            own[c] = d; const k = c * 4;
+            B[k] = g.s + ((q === 0 && tr < 0) || (q === segs.length - 1 && tr > g.l) ? tr : t);
+            B[k + 1] = clamp(-ox * g.dz + oz * g.dx, -rv.R, rv.R); B[k + 2] = g.dx; B[k + 3] = g.dz;
+          }
         }
       }
     }
     // soften kinks in the direction field
-    for (const ch of [2, 3]) { const src = new Float32Array(mx * mz); for (let k = 0; k < src.length; k++) src[k] = B[k * 4 + ch]; const o = blur(src, mx, mz, 3, 2); for (let k = 0; k < src.length; k++) B[k * 4 + ch] = o[k]; }
-    B = halfTex(B, mx, mz);
-    river.texel = new THREE.Vector2(1 / mx, 1 / mz);
+    for (const ch of [2, 3]) { const src = new Float32Array(mx * mz); for (let k = 0; k < src.length; k++) src[k] = B[k * 4 + ch]; const o = blur(src, mx, mz, bx > 1.5 ? 2 : 3, 2); for (let k = 0; k < src.length; k++) B[k * 4 + ch] = o[k]; }
+    fm = mx; fn = mz;
     // flow strength lives in A.a: full in the channel, fading into wide basins and past the ends
     for (const rv of rivers) {
-      const { segs, hw, R, len } = rv;
+      const { segs, hw, len } = rv, R = single ? rv.R : hw * 3.2;
       const i0 = clamp(Math.ceil((rv.minX - F.x0) / cs), 0, nx - 1), i1 = clamp(Math.floor((rv.maxX - F.x0) / cs), 0, nx - 1);
       const j0 = clamp(Math.ceil((rv.minZ - F.z0) / csz), 0, nz - 1), j1 = clamp(Math.floor((rv.maxZ - F.z0) / csz), 0, nz - 1);
       const W = i1 - i0 + 1, Hh = j1 - j0 + 1; if (W <= 0 || Hh <= 0) continue;
@@ -251,13 +254,23 @@ export function bakeWater(F, { flow, flows: more, open, fresh, sea: seaOpt }) {
     }
   }
 
+  return { A, nx, nz, B, mx: fm, mz: fn, hasSea, seaward, seaStart };
+}
+
+let prebaked = null;
+/** Supplies a lookup (F, opts) => derived water data or null. */
+export function setWaterSource(fn) { prebaked = fn; }
+
+export function bakeWater(F, opts) {
+  const { A, nx, nz, B, mx, mz, hasSea, seaward, seaStart } = prebaked?.(F, opts) || deriveWater(F, opts);
+  const cs = F.w / (nx - 1), csz = F.d / (nz - 1);
   // coarse occupancy for visibility tests
   const tiles = [], T = 16;
   for (let z = F.z0; z < F.z0 + F.d; z += T) for (let x = F.x0; x < F.x0 + F.w; x += T) {
     let any = false;
-    for (let j = 0; j < T && !any; j += 2) for (let i = 0; i < T; i += 2) { const a = Math.min(nx - 1, Math.round((x + i - F.x0) / cs)), b = Math.min(nz - 1, Math.round((z + j - F.z0) / csz)); if (wet[b * nx + a]) { any = true; break; } }
+    for (let j = 0; j < T && !any; j += 2) for (let i = 0; i < T; i += 2) { const a = Math.min(nx - 1, Math.round((x + i - F.x0) / cs)), b = Math.min(nz - 1, Math.round((z + j - F.z0) / csz)); if (A[(b * nx + a) * 4] > 0) { any = true; break; } }
     if (any) tiles.push(new THREE.Box3(new THREE.Vector3(x, F.waterY - 0.5, z), new THREE.Vector3(x + T, F.waterY + 0.5, z + T)));
   }
   const at = (x, z, ch) => A[(clamp(Math.round((z - F.z0) / csz), 0, nz - 1) * nx + clamp(Math.round((x - F.x0) / cs), 0, nx - 1)) * 4 + ch];
-  return { data: A, nx, nz, tex: halfTex(A, nx, nz), texel: new THREE.Vector2(1 / nx, 1 / nz), flowTex: B, river, hasSea, seaward, seaStart, tiles, at };
+  return { tex: halfTex(A, nx, nz), texel: new THREE.Vector2(1 / nx, 1 / nz), flowTex: B ? halfTex(B, mx, mz) : null, river: B ? { texel: new THREE.Vector2(1 / mx, 1 / mz) } : null, hasSea, seaward, seaStart, tiles, at };
 }

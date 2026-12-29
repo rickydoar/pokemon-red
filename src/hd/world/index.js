@@ -9,6 +9,7 @@ import { createSite } from '../town.js';
 import { buildCivic } from './civic.js';
 import { createMood } from './mood.js';
 import { buildBackdrop } from './backdrop.js';
+import { worldWaterOpts, splitWater } from './env/water.js';
 import * as viridian from './regions/viridian.js';
 import * as forest from './regions/forest.js';
 import * as pewter from './regions/pewter.js';
@@ -85,7 +86,7 @@ export function buildWorld(area) {
   const terrain = createTerrain(F, { lod: true, far: true, join: area.slice && { field: area.slice.F, rect: [-108, 46, 108] } }); root.add(terrain);
   const grass = createGrass(F), nature = createNature(items, { F });
   const falls = Object.values(G.FALLS);
-  const water = createWater(F, { extent: F.w, falls, fresh: true });
+  const water = createWater(F, worldWaterOpts(area, F, G)); splitWater(area);
   const amb = createAmbient(F);
   const always = [grass, nature, water, amb, ...falls.map((f) => createWaterfall(f))];
   for (const p of always) root.add(p.object);

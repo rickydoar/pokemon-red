@@ -20,21 +20,21 @@ vec3 bLeafAutumn(float t){
   return mix(c, ${glc(0x9a5a30)}, smoothstep(.86,.95,t));
 }
 vec3 bLeafForest(float t){
-  vec3 c = mix(${glc(0x6a5038)}, ${glc(0x86683e)}, smoothstep(.2,.5,t));
-  return mix(c, ${glc(0x5f6a3a)}, smoothstep(.65,.85,t));
+  vec3 c = mix(${glc(0x8a6a40)}, ${glc(0xa8844a)}, smoothstep(.2,.5,t));
+  return mix(c, ${glc(0x7c8a48)}, smoothstep(.65,.85,t));
 }
 // Leaf litter over a surface. far blends to the average tint.
 vec3 bLitter(vec3 col, vec2 xz, vec2 dx, vec2 dy, float dens, float near){
   if (dens <= .001) return col;
   float au = gBio.y/max(gBio.x+gBio.y, 1e-3);
-  vec3 avg = mix(${glc(0x6c5a3c)}, ${glc(0xc8742e)}, au);
+  vec3 avg = mix(${glc(0x6e6040)}, ${glc(0xc8742e)}, au);
   vec3 farC = mix(col, avg, dens*.5);
   if (near <= 0.) return farC;
   const mat2 R = mat2(.6,.8,-.8,.6);
   vec3 a = bLeaves(xz, dx, dy, 5.4, dens);
   vec3 b = bLeaves(R*xz+1.7, R*dx, R*dy, 3.9, dens*.7);
   vec3 L = a.x > .5 ? a : b;
-  vec3 lc = mix(bLeafForest(L.y), bLeafAutumn(L.y), au)*(.72+.5*L.z);
+  vec3 lc = mix(bLeafForest(L.y), bLeafAutumn(L.y), au)*(.8+.35*L.z);
   return mix(farC, mix(col, lc, max(a.x,b.x)*.9), near);
 }
 
@@ -151,20 +151,22 @@ export const BIOME_MEADOW = /* glsl */`
       float dens = 0.;
       if (gBio.x > 0.) {
         // cushions of moss between pockets of dark loam
-        float cush = p1.a*.55 + p2.a*.45 + (textureLod(uNoise, xz/9., 0.).b-.4)*.5;
-        vec3 moss = mix(${glc(0x2a5636)}, ${glc(0x5e8e40)}, smoothstep(.35,.75,cush));
-        float loam = smoothstep(.58,.66, gPatch + (p1.g-.5)*.3);
-        vec3 soil = mix(${glc(0x54483a)}, ${glc(0x66563f)}, p1.g);
+        float cell = textureLod(uNoise, xz/7., 0.).b;
+        float cush = cell*.6 + p1.a*.25 + p2.g*.3 - .1;
+        vec3 moss = mix(${glc(0x2c5a38)}, ${glc(0x46783c)}, smoothstep(.3,.42,cush));
+        moss = mix(moss, ${glc(0x6a9644)}, smoothstep(.55,.68,cush));
+        float loam = smoothstep(.57,.63, gPatch + (p1.g-.5)*.2 + (cell-.4)*.1);
+        vec3 soil = mix(${glc(0x5c4c3a)}, ${glc(0x6e5c44)}, smoothstep(.4,.6,p1.g));
         vec3 fl = mix(moss, soil, loam*.7);
-        col = mix(col, fl, bOpen*gBio.x);
-        dens = gBio.x*mix(.03, .4, loam*bOpen);
+        col = mix(col, fl, smoothstep(.2,.8,bOpen + (p1.g-.5)*.4)*gBio.x);
+        dens = gBio.x*mix(.02, .22, loam*bOpen);
       }
       if (gBio.z > 0.) {
-        col = mix(col, bGravel(xz, dPx.xz, dPy.xz, p1, p2, ln), smoothstep(.3,.6,bOpen + (p1.a-.5)*.5)*smoothstep(0.,.3,gBio.z));
+        col = mix(col, bGravel(xz, dPx.xz, dPy.xz, p1, p2, ln), smoothstep(.35,.55,bOpen + (p1.g-.5)*.5)*smoothstep(0.,.3,gBio.z));
       }
       if (gBio.y > 0.) {
         col = mix(col, ${glc(0x8a6a40)}*(.9+.2*p1.g), bOpen*gBio.y*(1.-gBio.z)*.8);
-        dens = max(dens, gBio.y*(.02 + .45*smoothstep(.55,.75,gPatch)));
+        dens = max(dens, gBio.y*(.015 + .3*smoothstep(.56,.72,gPatch)));
       }
       col = bLitter(col, xz, dPx.xz, dPy.xz, dens*turf, ln);
     }
@@ -181,7 +183,7 @@ export const BIOME_PATH = /* glsl */`
       d = mix(d, d*vec3(.56,.5,.46), gBio.x*.85);
       d = mix(d, d*vec3(1.02,.9,.8), gBio.y*.6);
       if (gBio.z > 0.) { d = mix(d, bGravel(xz, dPx.xz, dPy.xz, p1, p2, ln)*1.08, gBio.z*.6); }
-      float dens = (gBio.x*.4 + gBio.y*.5)*(.04 + .96*max(fringe*smoothstep(.3,.6,p2.g+.1), smoothstep(.6,.8,gPatch)*.6));
+      float dens = (gBio.x*.3 + gBio.y*.5)*(.015 + .985*max(fringe*smoothstep(.35,.65,p2.g), smoothstep(.62,.8,gPatch)*.5));
       d = bLitter(d, xz, dPx.xz, dPy.xz, min(dens,1.), ln);
     }
 `;

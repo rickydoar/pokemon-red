@@ -35,10 +35,10 @@ void main(){
   float a;
   {
     float x = abs(vUv.x);
-    float core = 1.-smoothstep(0., 1., x); core *= core;
+    float core = 1.-smoothstep(.0, 1., x); core = core*core*(3.-2.*core);
     float streak = textureLod(uNoise, vec2(vUv.x*.12 + vI.x*7., vUv.y*.05 + uTime*.01), 0.).a;
     float along = smoothstep(0., .15, vUv.y)*(1.-smoothstep(.3, .9, vUv.y));
-    a = core*(.55+.9*streak)*along*smoothstep(.1,.5,vI.z);
+    a = core*(.7+.6*streak)*along*smoothstep(.1,.5,vI.z);
   }
   a *= fade*breathe*uAmt*(1.-uDim);
   gl_FragColor = vec4(uCol*a, 1.);
@@ -47,7 +47,7 @@ void main(){
 /**
  * spots: [[x, y, z, radius], ...]. Returns { object, set(amount), update(camera) }.
  */
-export function createShafts(spots, { color = [0.13, 0.125, 0.07], length = 26 } = {}) {
+export function createShafts(spots, { color = [0.12, 0.115, 0.065], length = 26 } = {}) {
   const R = rng(311), n = spots.length;
   const pos = [], B = [], S = [], idx = [];
   for (const [x, y, z, r] of spots) {
@@ -72,11 +72,11 @@ export function createShafts(spots, { color = [0.13, 0.125, 0.07], length = 26 }
 export function forestSpots(F, box, accept = () => true) {
   const R = rng(77), out = [], [x0, z0, x1, z1] = box, cell = 13 / Math.sqrt(Math.min(1.2, QUALITY.k + 0.2));
   for (let z = z0; z < z1; z += cell) for (let x = x0; x < x1; x += cell) {
-    const px = x + R() * cell, pz = z + R() * cell, r = 1.1 + R() * 1.8, keep = R();
+    const px = x + R() * cell, pz = z + R() * cell, r = 1.8 + R() * 2.2, keep = R();
     if (keep > 0.45 || F.mask('forest', px, pz) < 0.6 || !accept(px, pz)) continue;
     const y = Math.max(F.height(px, pz), F.waterY);
     out.push([px, y - 0.5, pz, r]);
-    if (R() < 0.5) out.push([px + (R() - 0.5) * 5, y - 0.5, pz + (R() - 0.5) * 5, r * 0.45]);
+    if (R() < 0.4) out.push([px + (R() - 0.5) * 6, y - 0.5, pz + (R() - 0.5) * 6, r * 0.5]);
   }
   return out;
 }

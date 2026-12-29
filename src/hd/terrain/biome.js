@@ -67,7 +67,7 @@ void groundBiome(vec2 xz){
   if (b.x + b.y + b.z <= 0.) return;
   float n = textureLod(uNoise, xz/37. + vec2(.41,.17), 0.).g - .5;
   float m = textureLod(uNoise, mat2(.6,.8,-.8,.6)*xz/11., 0.).r - .5;
-  gPatch = textureLod(uNoise, mat2(.8,-.6,.6,.8)*xz/19. + .3, 0.).r*.65 + textureLod(uNoise, xz/6.3, 0.).a*.35;
+  gPatch = textureLod(uNoise, mat2(.8,-.6,.6,.8)*xz/27. + .3, 0.).r*.5 + textureLod(uNoise, xz/71. + .6, 0.).g*.3 + textureLod(uNoise, xz/9., 0.).a*.2;
   // break up the broad transitions
   vec3 e = b.xyz + (n*.7 + m*.35)*smoothstep(0.,.25,b.xyz)*smoothstep(1.,.75,b.xyz);
   gBio.xyz = smoothstep(.1,.9,e);
@@ -75,8 +75,8 @@ void groundBiome(vec2 xz){
 }
 // How much of the ground is open floor (moss and litter, or gravel) rather than turf. 0..1.
 float groundOpen(){
-  float f = gBio.x*smoothstep(.36,.5,gPatch);
-  float r = gBio.z*smoothstep(.7-.3*gBio.z, .78-.3*gBio.z, gPatch);
+  float f = gBio.x*smoothstep(.4,.52,gPatch);
+  float r = gBio.z*smoothstep(.74-.22*gBio.z, .79-.22*gBio.z, gPatch);
   float a = gBio.y*smoothstep(.66,.74,gPatch)*.8;
   return max(max(f, r), a);
 }
