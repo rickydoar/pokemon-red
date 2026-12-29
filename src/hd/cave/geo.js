@@ -188,7 +188,7 @@ export function surfaceNets(M, { x0, y0, z0, w, h, d, s }, sdf, near, color) {
     if (in0 !== (F[b + sy] < 0)) q4(b, b - 1, b - 1 - sz, b - sz);
     if (in0 !== (F[b + sz] < 0)) q4(b, b - 1, b - 1 - sy, b - sy);
   }
-  // one relaxation pass removes voxel stair-stepping
+  // two relaxation passes remove voxel stair-stepping
   const cnt = M.n - v0, acc = new Float32Array(cnt * 4);
   for (let pass = 0; pass < 2; pass++) {
     acc.fill(0);

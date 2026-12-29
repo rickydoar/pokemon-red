@@ -17,17 +17,17 @@ const glow = (K, c, fx = FX.glow) => K.mat(c, 'plain', fx);
 
 /** Hanging oil lantern centered at local (x,y,z). */
 export function lamp(C, x, y, z, s = 1.3, o = {}) {
-  const K = C.K, col = o.col ?? 0xffa848;
+  const K = C.K, col = 0xffa848;
   K.push(x, y, z, 0, 0, 0, s);
   glow(K, col); K.lathe(0, -0.13, 0, [[0.06, 0], [0.11, 0.08], [0.11, 0.16], [0.06, 0.26]], 8);
-  metal(K, o.metal ?? 0x5a4a48);
+  metal(K, 0x5a4a48);
   K.lathe(0, -0.22, 0, [[0, 0], [0.12, 0.02], [0.13, 0.07], [0.08, 0.11], [0, 0.11]], 8);
   K.lathe(0, 0.11, 0, [[0.07, 0], [0.14, 0.02], [0.06, 0.1], [0.04, 0.15], [0, 0.15]], 8);
   for (let i = 0; i < 4; i++) { const a = i * 1.5708 + 0.78, c = Math.cos(a), q = Math.sin(a); K.tube([[c * 0.1, -0.12, q * 0.1], [c * 0.135, 0, q * 0.135], [c * 0.1, 0.13, q * 0.1]], 0.012, 3); }
   K.torus(0, 0.31, 0, 0.06, 0.012, 8, 3);
   const w = K.world(0, 0, 0); K.pop();
-  C.lightAt(w.x, w.y, w.z, o.light ?? WARM, o.power ?? 2.4, o.reach ?? 8.5);
-  C.halo(w.x, w.y, w.z, 1.3 * s, o.light ?? WARM, 0.4, { flicker: 1 });
+  C.lightAt(w.x, w.y, w.z, WARM, o.power ?? 2.4, o.reach ?? 8.5);
+  C.halo(w.x, w.y, w.z, 1.3 * s, WARM, 0.4, { flicker: 1 });
   C.refl.push({ x: w.x, y: w.y, z: w.z, col: WARM, size: 0.8, k: 1.3 });
   return w;
 }
@@ -52,7 +52,7 @@ export function support(C, x, z, ry, w, h = 5, o = {}) {
     wood(K); K.beam([s * (hw + 0.05), h - 1.5, 0], [s * (hw - 1.3), h - 0.1, 0], 0.26, 0.26);
     metal(K); K.box(s * hw, h - 0.35, 0, 0.5, 0.14, 0.5, { b: 0.02 }); K.box(s * (hw + 0.22), 0.5, 0, 0.5, 0.14, 0.5, { b: 0.02 });
     for (const q of [-1, 1]) K.ball(s * hw + q * 0.12, h + 0.15, 0.25, 0.05, 0.05, 0.03, 6, 3);
-    const p = K.world(s * (hw + 0.2), 0, 0); if (o.collide !== false) C.A.circ(p.x, p.z, 0.35);
+    const p = K.world(s * (hw + 0.2), 0, 0); C.A.circ(p.x, p.z, 0.35);
   }
   wood(K); K.box(0, h + 0.15, 0, w + 1.6, 0.48, 0.48, { b: 0.05 });
   if (o.roof) for (let i = -3; i <= 3; i++) { wood(K, WOOD_D); K.box(i * (w / 7), h + 0.48, 0, 0.5, 0.12, o.roof, { b: 0.02 }); }
@@ -215,7 +215,7 @@ export function rocketStash(C, x, z, ry) {
 }
 
 /** Tripod work light shining along local +Z. */
-export function floodlight(C, x, z, ry, col = 0xd8ecff, o = {}) {
+export function floodlight(C, x, z, ry, col = 0xd8ecff) {
   const K = C.K; K.push(x, 0, z, ry);
   metal(K, RK.dark);
   for (let i = 0; i < 3; i++) { const a = i * 2.094 + 0.5; K.rod([0, 1.1, 0], [Math.cos(a) * 0.7, 0, Math.sin(a) * 0.7], 0.035, 0.03, 5); }
@@ -229,7 +229,7 @@ export function floodlight(C, x, z, ry, col = 0xd8ecff, o = {}) {
   C.beamL.push({ a: w.toArray(), b: tgt.toArray(), r0: 0.3, r1: 2.2, col, k: 0.07, fade: 0.7 });
   C.halo(w.x, w.y, w.z, 1.4, col, 0.45);
   const mid = w.clone().lerp(tgt, 0.55);
-  C.lightAt(mid.x, mid.y + 0.5, mid.z, col, o.power ?? 1.5, 8);
+  C.lightAt(mid.x, mid.y + 0.5, mid.z, col, 1.5, 8);
   C.A.circ(x, z, 0.5);
 }
 
@@ -380,7 +380,7 @@ export function scaffold(C, x, z, ry, w = 5, h = 3.4) {
 /** Ring of stones around a small campfire with a kettle. */
 export function campfire(C, x, z) {
   const K = C.K; K.push(x, 0, z, 0);
-  for (let i = 0; i < 9; i++) { const a = (i / 9) * 6.283; boulder(C.decor, C.R, x + Math.cos(a) * 0.6, 0.08, z + Math.sin(a) * 0.6, 0.2, 0.16, 0.18, 0x8a8498); }
+  for (let i = 0; i < 9; i++) { const a = (i / 9) * 6.283; boulder(C.small, C.R, x + Math.cos(a) * 0.6, 0.08, z + Math.sin(a) * 0.6, 0.2, 0.16, 0.18, 0x8a8498); }
   wood(K, 0x5a3a2a); for (let i = 0; i < 4; i++) { const a = i * 1.57 + 0.4; K.rod([Math.cos(a) * 0.45, 0.05, Math.sin(a) * 0.45], [0, 0.4, 0], 0.07, 0.05, 5); }
   glow(K, 0xff7020); K.ball(0, 0.1, 0, 0.35, 0.1, 0.35, 8, 4);
   for (let i = 0; i < 5; i++) { const a = i * 1.26, d = i ? 0.14 : 0, h = i ? 0.4 : 0.65; glow(K, i ? 0xff8030 : 0xffc050); K.lathe(Math.cos(a) * d, 0.12, Math.sin(a) * d, [[0.05, 0], [0.14, h * 0.3], [0.08, h * 0.65], [0, h]], 6); }

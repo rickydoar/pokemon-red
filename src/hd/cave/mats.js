@@ -50,7 +50,7 @@ vec4 cPebble(vec2 p, float dens, float rmax, float aa){
 // vD: x = worn path (on rock: smoothness of the form), y = floor-ness, z = crystal veins, w = water caustics
 const ROCK_FRAG = /* glsl */`
 {
-  vec3 P = vHdW; vec3 N0 = normalize(vN);
+  vec3 P = vHdW; vec3 N0 = normalize(vN+vec3(0.,1e-5,0.));
   vec3 dPx = dFdx(P), dPy = dFdy(P);
   float px = max(length(dPx), length(dPy));
   float dist = length(P-cameraPosition);
@@ -133,7 +133,7 @@ const ROCK_FRAG = /* glsl */`
     if (uCvRing.z > 0.) {
       vec2 o = xz-uCvRing.xy; float rr = length(o);
       if (rr < uCvRing.z+1.) {
-        float ang = atan(o.y,o.x)/6.2832+.5;
+        float ang = atan(o.y,o.x+1e-5)/6.2832+.5;
         float band = floor(rr/1.5), bf = fract(rr/1.5);
         float nseg = 6.+band*6.; float sa = ang*nseg+band*.37; float sf = fract(sa);
         float e = min(min(bf,1.-bf)*1.5, min(sf,1.-sf)*6.2832*rr/nseg);
@@ -153,7 +153,7 @@ const ROCK_FRAG = /* glsl */`
     }
     if (uCvArena > 0.) {
       // faint inlaid boundary of the fighting ground
-      float rr = length(xz), ang = atan(xz.y,xz.x)/6.2832+.5;
+      float rr = length(xz), ang = atan(xz.y,xz.x+1e-5)/6.2832+.5;
       float w = .05+px;
       // broad worn paving laid in rings, half buried in dust
       float rb = floor(rr/2.5), rf = fract(rr/2.5), ns = 5.+rb*7., sa = ang*ns+rb*.41, sf = fract(sa);
@@ -296,7 +296,7 @@ export function crystalMat(U) {
       uniform float uCvGem; varying vec3 vW; varying vec3 vN; varying vec3 vC; varying vec4 vD;
       void main(){
         CV_DISSOLVE(vW, 0.)
-        vec3 N = normalize(vN), V = normalize(cameraPosition-vW);
+        vec3 N = normalize(vN+vec3(0.,1e-5,0.)), V = normalize(cameraPosition-vW);
         float h = vD.x, u = vD.y, seed = fract(vD.z), bev = step(1.5,vD.w), fr = fract(vD.w);
         float ndv = max(dot(N,V),0.);
         float fres = pow(1.-ndv, 2.5);

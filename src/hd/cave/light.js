@@ -62,7 +62,6 @@ export class LightBake {
       t.wrapS = t.wrapT = t.wrapR = THREE.ClampToEdgeWrapping; t.unpackAlignment = 1; t.needsUpdate = true;
       return t;
     };
-    this.cpu = { C, nx, ny, nz };
     const sh = [], sc = [];
     for (let i = 0; i < MAX_SHAFTS; i++) {
       const S = this.shafts[i];
@@ -75,12 +74,6 @@ export class LightBake {
       uCvSh: { value: sh }, uCvShC: { value: sc }, uCvShDir: { value: (this.shafts[0]?.dir || new THREE.Vector3(0, 1, 0)).clone() },
     };
     return this.uniforms;
-  }
-  /** CPU lookup of baked irradiance, for tinting effects. */
-  sample(x, y, z) {
-    const { x0, y0, z0, s } = this.box, { C, nx, ny, nz } = this.cpu;
-    const o = ((clamp(((z - z0) / s) | 0, 0, nz - 1) * ny + clamp(((y - y0) / s) | 0, 0, ny - 1)) * nx + clamp(((x - x0) / s) | 0, 0, nx - 1)) * 3;
-    return [C[o], C[o + 1], C[o + 2]];
   }
 }
 

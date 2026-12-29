@@ -34,10 +34,10 @@ function tex(data) {
 }
 
 // Periodic voronoi. cb(i, edge, id, ox, oy, ex, ey): edge distance in cell units, (ox,oy) from site to pixel, (ex,ey) toward the edge.
-function cells(cx, cy, R, warp, jit, cb, aspect = 1) {
+function cells(cx, cy, R, warp, jit, cb) {
   const S = new Float32Array(cx * cy * 2);
   for (let i = 0; i < cx * cy; i++) { S[i * 2] = 0.5 + (R() - 0.5) * jit; S[i * 2 + 1] = 0.5 + (R() - 0.5) * jit; }
-  const ky = (cx / cy) * aspect;
+  const ky = cx / cy;
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
     const i = y * N + x, u = (x / N) * cx + warp[0][i], v = (y / N) * cy + warp[1][i], gx = Math.floor(u), gy = Math.floor(v);
     let d1 = 1e9, d2 = 1e9, id = 0, ax = 0, ay = 0, bx = 0, by = 0;

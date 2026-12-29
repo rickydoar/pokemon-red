@@ -16,8 +16,8 @@ export const WARM = 0xff9a48;
 /** Collects geometry, lights and effects for one cave scene, then bakes and assembles it. */
 export class CaveScene {
   constructor(A, { seed = 1, box, waterY = -0.35, env = {}, key = 0.38, rock = 0x8a86a8, lightStep = 1 }) {
-    this.A = A; this.S = A.scene; this.R = rng(seed); this.box = box; this.waterY = waterY; this.rock = rock;
-    this.shell = new Mesh3(32768); this.forms = new Mesh3(16384); this.decor = new Mesh3(32768); this.gems = new Mesh3(8192);
+    this.A = A; this.S = A.scene; this.R = rng(seed); this.waterY = waterY; this.rock = rock;
+    this.shell = new Mesh3(32768); this.forms = new Mesh3(16384); this.decor = new Mesh3(32768); this.small = new Mesh3(8192); this.gems = new Mesh3(8192);
     this.K = new Kit(seed + 1); this.G = new Kit(seed + 2); this.movers = []; this.extra = []; this.ups = [];
     this.bake = new LightBake({ ...box, s: lightStep });
     this.haloL = []; this.moteL = []; this.mistL = []; this.beamL = []; this.refl = []; this.threadL = []; this.water = null; this.pools = null;
@@ -45,7 +45,7 @@ export class CaveScene {
   gemsAt(x, y, z, size, col, dir = [0, 1, 0], o = {}) {
     const d = new THREE.Vector3(...dir).normalize(), b = new THREE.Vector3(x, y, z);
     const c = cluster(this.gems, this.R, b, d, size, col, o.n ?? 7, o.alt);
-    if (o.base !== false) boulder(this.forms, this.R, x - d.x * size * 0.08, y - d.y * size * 0.1, z - d.z * size * 0.08, size * 0.42, size * 0.22, size * 0.4, this.rock, { vein: 0.8 });
+    if (o.base !== false) boulder(size > 3 ? this.forms : this.decor, this.R, x - d.x * size * 0.08, y - d.y * size * 0.1, z - d.z * size * 0.08, size * 0.42, size * 0.22, size * 0.4, this.rock, { vein: 0.8 });
     const lp = b.clone().addScaledVector(d, size * 0.7 + 0.5);
     if (o.power !== 0) this.lightAt(lp.x, lp.y, lp.z, col, o.power ?? 1.4 + size * 0.35, o.reach ?? 4.5 + size * 2.6);
     this.halo(c.x, c.y, c.z, size * 1.3 + 0.4, col, o.glow ?? 0.16);
@@ -109,18 +109,21 @@ export class CaveScene {
   finish({ chunkSize = 0, shadowTop = 3.4, shadows = true } = {}) {
     Object.assign(this.U, this.bake.bake());
     const rock = rockMat(this.U), prop = propMat(this.U), gem = crystalMat(this.U), depth = lowShadow(shadowTop);
-    const add = (g, mat, cast, recv = true, mirror = true) => {
+    const parts = [];
+    const add = (g, mat, cast, recv = true, mirror = true, far = 60) => {
       cast = cast && shadows;
       for (const part of chunkSize ? chunk(g, chunkSize) : [g]) {
         const m = new THREE.Mesh(part, mat); m.castShadow = cast; m.receiveShadow = recv; if (cast) m.customDepthMaterial = depth;
         m.matrixAutoUpdate = false; if (!mirror) m.userData.noReflect = true; this.S.add(m);
+        if (chunkSize) parts.push([m, far + part.boundingSphere.radius]);
       }
     };
     if (this.shell.n) add(this.shell.geometry(), rock, false);
     if (this.forms.n) add(this.forms.geometry(), rock, !QUALITY.low);
     if (this.decor.n) add(this.decor.geometry(), rock, false);
+    if (this.small.n) add(this.small.geometry(), rock, false, true, false, 35);
     if (this.K.n) add(this.K.geometry(), prop, true, true, false);
-    if (this.G.n) add(this.G.geometry(), prop, false, false, false);
+    if (this.G.n) add(this.G.geometry(), prop, false, false, false, 45);
     if (this.gems.n) add(this.gems.geometry(), gem, false, false);
     for (const m of this.movers) m.material = prop;
     if (this.pools) {
@@ -140,8 +143,11 @@ export class CaveScene {
     if (this.moteL.length) this.S.add(FX.motes(this.U, this.moteL, this.R));
     if (this.mistL.length) { const m = FX.mist(this.U, this.mistL, this.R); m.userData.noReflect = true; this.S.add(m); }
     if (this.threadL.length) this.S.add(FX.threads(this.U, this.threadL, this.R));
-    this.A.updaters.push((dt, t, cam) => { for (const u of this.ups) u(dt, t, cam); });
-    this.shell = this.forms = this.decor = this.gems = this.K = this.G = null;
+    this.A.updaters.push((dt, t, cam) => {
+      if (cam) for (const [m, far] of parts) m.visible = m.geometry.boundingSphere.center.distanceToSquared(cam.position) < far * far;
+      for (const u of this.ups) u(dt, t, cam);
+    });
+    this.shell = this.forms = this.decor = this.small = this.gems = this.K = this.G = null;
   }
   ripple(x, z, s) { this.water?.ripple(x, z, s, GU.uTime.value); }
 }

@@ -87,8 +87,8 @@ export function shard(M, R, p, len, col) {
  */
 export function spire(M, base, dir, len, prof, col, o = {}) {
   const { X, Y, Z } = frame(dir);
-  const sides = o.sides || seg(12, 7), rings = o.rings || seg(12, 6), sd = o.seed ?? base.x * 1.7 + base.z * 3.1;
-  const rough = o.rough ?? 0.22, flute = o.flute ?? 0.12, c = rgb(col), top = o.top ? rgb(o.top) : c;
+  const sides = o.sides || seg(12, 7), rings = o.rings || seg(12, 6), sd = base.x * 1.7 + base.z * 3.1;
+  const rough = 0.22, flute = o.flute ?? 0.12, c = rgb(col), top = o.top ? rgb(o.top) : c;
   const v0 = M.n, i0 = M.ni, bend = o.bend || V(), nf = o.flutes || 5;
   for (let j = 0; j <= rings; j++) {
     const t = j / rings, r0 = prof(t);
@@ -153,8 +153,7 @@ export function crag(M, R, x, y, z, rx, h, rz, col, o = {}) {
     ring.push([lerp(p[0], a[0], w), lerp(p[1], a[1], w)], [lerp(p[0], b[0], w), lerp(p[1], b[1], w)]);
   }
   const m = ring.length, bh = Math.min(0.3, (bev * Math.min(rx, rz)) / h + 0.02);
-  const prof = o.simple ? [[1.08, 0, 0.6], [taper, 1 - bh, 1.05], [taper * (1 - bev * 1.4), 1, 1.15]]
-    : [[1.12, -0.05, 0.55], [1.02, 0.2, 0.82], [lerp(1, taper, 0.6) * 1.03, 0.55, 0.98], [taper, 1 - bh, 1.06], [taper * (1 - bev * 0.6), 1 - bh * 0.25, 1.18], [taper * (1 - bev * 1.6), 1, 1.15]];
+  const prof = [[1.12, -0.05, 0.55], [1.02, 0.2, 0.82], [lerp(1, taper, 0.6) * 1.03, 0.55, 0.98], [taper, 1 - bh, 1.06], [taper * (1 - bev * 0.6), 1 - bh * 0.25, 1.18], [taper * (1 - bev * 1.6), 1, 1.15]];
   const v0 = M.n, i0 = M.ni, bulge = Array.from({ length: m }, () => 1 + (R() - 0.5) * 0.08);
   const W = (px, py, pz) => [x + px * cr + pz * sr, y + py, z - px * sr + pz * cr];
   prof.forEach(([k, t, ao], j) => {
@@ -178,7 +177,7 @@ export function crag(M, R, x, y, z, rx, h, rz, col, o = {}) {
 /** Rounded chiseled boulder: a sphere clipped by random planes. Centered near y. */
 export function boulder(M, R, x, y, z, sx, sy, sz, col, o = {}) {
   const big = sx > 1.2, small = sx < 0.35;
-  const sides = o.sides || (small ? 6 : seg(big ? 18 : 11, 7)), rings = o.rings || (small ? 4 : seg(big ? 11 : 7, 4));
+  const sides = o.sides || (small ? 6 : seg(big ? 16 : 10, 7)), rings = o.rings || (small ? 4 : seg(big ? 10 : 6, 4));
   const planes = [], np = o.planes || 8;
   for (let i = 0; i < np; i++) { const a = (i / np) * 6.283 + R() * 0.8, e = i % 2 ? 0.5 + R() * 0.5 : (R() - 0.3) * 0.6; planes.push([Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e), 0.7 + R() * 0.18]); }
   planes.push([0.1, 0.99, 0.05, 0.8]);
@@ -207,11 +206,11 @@ export function boulder(M, R, x, y, z, sx, sy, sz, col, o = {}) {
 export function buttress(M, R, x, y, z, h, r, col, o = {}) {
   const dx = o.dx || 0, dz = o.dz || 0, n = o.n || 3;
   for (let i = 0; i < n; i++) {
-    const k = n === 1 ? 0 : i / (n - 1), side = (i - (n - 1) / 2) * r * 1.1 + (R() - 0.5) * r * 0.5;
+    const side = (i - (n - 1) / 2) * r * 1.1 + (R() - 0.5) * r * 0.5;
     const back = (i === 1 ? 0.5 : 0) * r + R() * 0.4 * r;
     const hh = h * (i === 1 || n === 1 ? 1 : 0.45 + R() * 0.35), rr = r * (i === 1 ? 1 : 0.7 + R() * 0.25);
     const c = mul(col, 0.92 + R() * 0.16);
-    crag(M, R, x - dz * side + dx * back, y - 0.6, z + dx * side + dz * back, rr, hh + 0.6, rr * 0.9, c, { taper: 0.7 + R() * 0.2, lean: [(R() - 0.5) * 0.12, (R() - 0.5) * 0.12], form: 0.45, vein: o.vein, caus: o.caus, tilt: 0.3 + k * 0.1 });
+    crag(M, R, x - dz * side + dx * back, y - 0.6, z + dx * side + dz * back, rr, hh + 0.6, rr * 0.9, c, { taper: 0.7 + R() * 0.2, lean: [(R() - 0.5) * 0.12, (R() - 0.5) * 0.12], form: 0.45, vein: o.vein, caus: o.caus, tilt: 0.35 });
   }
 }
 
@@ -228,7 +227,7 @@ export function glowcap(K, x, y, z, s, col, fx) {
 
 /** Tuft of luminous cave grass. */
 export function glowgrass(K, x, y, z, s, col, fx) {
-  const n = 5 + ((K.R() * 4) | 0); K.phase = K.R();
+  const n = 4 + ((K.R() * 3) | 0); K.phase = K.R();
   for (let i = 0; i < n; i++) {
     const a = K.R() * 6.28, h = s * (0.6 + K.R() * 0.7), lean = 0.3 + K.R() * 0.5, ca = Math.cos(a), sa = Math.sin(a), w = s * 0.07;
     const bx = x + ca * s * 0.15, bz = z + sa * s * 0.15;

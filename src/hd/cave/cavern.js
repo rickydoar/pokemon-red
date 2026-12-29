@@ -55,7 +55,7 @@ export class Cavern {
       o[0] = c[0] * ao; o[1] = c[1] * ao; o[2] = c[2] * ao;
       o[3] = 0; o[4] = 0; o[5] = vein(x, y, z); o[6] = (1 - smooth(0, 6, wet(x, z))) * (1 - smooth(0.5, 5 * this.rough, y));
     });
-    const v1 = heightGrid(M, { x0, z0, w, d, s: fs }, this.floor, (x, z) => this.W.at(x, z) < 5 * this.rough, [1, 1, 1]);
+    const v1 = heightGrid(M, { x0, z0, w, d, s: fs }, this.floor, (x, z) => this.W.at(x, z) < 4 * this.rough, [1, 1, 1]);
     paint(M, v1, (x, y, z, nx, ny, nz, o) => {
       const e = this.W.at(x, z), ao = lerp(1, 0.6, smooth(-3.5, 1, e));
       const c = floorCol(x, y, z);

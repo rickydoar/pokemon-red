@@ -140,7 +140,7 @@ export function beams(U, list) {
       varying vec3 vW; varying vec3 vN; varying vec3 vC; varying vec4 vD;
       void main(){
         vec3 toC = cameraPosition-vW; float d = length(toC); vec3 V = toC/max(d,1e-3);
-        float f = abs(dot(normalize(vN),V)); f = f*f*(.5+.5*f);
+        float f = abs(dot(normalize(vN+1e-5),V)); f = f*f*(.5+.5*f);
         float an = vD.x*6.2832; vec2 ring = vec2(cos(an),sin(an))*.35;
         float s1 = texture2D(uNoise, ring+vD.z+vec2(uTime*.006, vD.y*.05)).r;
         float s2 = texture2D(uNoise, ring*2.3+vD.z*2.-vec2(0.,uTime*.01)).g;
@@ -376,7 +376,7 @@ export function nightSky(U, radius, moon = [0.05, 0.12, 0.25]) {
         float cm = smoothstep(.5,.72,cl)*smoothstep(uMoon.y+.25,uMoon.y-.2,q.y)*.75;
         c = mix(c, mix(${glc(0x3a4a98)}, vec3(1.,1.1,1.6), exp(-md*2.5)), cm);
         // distant ridge
-        float ridge = uMoon.y-.27+.05*sin(q.x*9.+1.)+.1*texture2D(uNoise, vec2(q.x*1.2,.2)).r;
+        float ridge = uMoon.y-.24+.03*sin(q.x*11.+1.)+.12*texture2D(uNoise, vec2(q.x*2.2,.2)).r;
         c = mix(c, ${glc(0x46509a)}, 1.-smoothstep(ridge-.004,ridge+.004,q.y));
         float ridge2 = uMoon.y-.34+.04*sin(q.x*13.+3.)+.08*texture2D(uNoise, vec2(q.x*1.7,.7)).g;
         c = mix(c, ${glc(0x262c68)}, 1.-smoothstep(ridge2-.004,ridge2+.004,q.y));

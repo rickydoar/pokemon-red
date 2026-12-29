@@ -5,8 +5,8 @@ import { QUALITY, U } from '../shared.js';
 import { FX } from '../town/kit.js';
 import { CaveScene, MOON } from './scene.js';
 import { Cavern, tint } from './cavern.js';
-import { smin, Field2 } from './geo.js';
-import { stalagmite, stalactite, column, boulder, crystal, buttress, crag } from './forms.js';
+import { smin, smax, Field2 } from './geo.js';
+import { stalagmite, stalactite, boulder, crystal, buttress, crag } from './forms.js';
 import * as P from './props.js';
 import { CFX } from './mats.js';
 import * as fx from './fx.js';
@@ -27,7 +27,6 @@ const POOLS = [[-25.5, 11.5, 7, 7, 0x30c0f0], [-23.5, 0.5, 5.5, 5.5, 0x30c0f0], 
 
 const ell = (x, z, [cx, cz, rx, rz]) => (Math.hypot((x - cx) / rx, (z - cz) / rz) - 1) * Math.min(rx, rz);
 const segD = (x, z, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz), 0, 1); return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t); };
-const smax = (a, b, k) => -smin(-a, -b, k);
 
 // The worn trail bends around the pedestal.
 const TRAIL = [[0, 60], [0, 40], [-0.5, 27], [-8, 20], [-11.5, 13], [-7, 3], [-2, -2], [6, -6], [11, -11], [10.5, -23], [4, -28.5], [-1.5, -32.5], [-0.6, -38], [-3, -43.5], [-4, -64]];
@@ -54,7 +53,7 @@ export function build(A) {
   });
   const poolD = (x, z) => PF.at(x, z);
   const flatK = (x, z) => Math.max(1 - smooth(5, 9, Math.hypot(x - 3.5, z - 18)), 1 - smooth(6, 10, Math.hypot(x + 2, z + 13)));
-  const exitK = (x, z) => Math.max(flatK(x, z), Math.max(z > 44 ? 1 - smooth(4, 7, Math.abs(x)) : 0, z < -50 ? 1 - smooth(4, 7, Math.abs(x + 4)) : 0));
+  const exitK = (x, z) => Math.max(flatK(x, z), z > 44 ? 1 - smooth(4, 7, Math.abs(x)) : z < -50 ? 1 - smooth(4, 7, Math.abs(x + 4)) : 0);
   const wall = (x, z) => {
     let d = caveD(x, z) - 1.4;
     for (const a of ALCOVES) d = smin(d, ell(x, z, a), 3.5);
@@ -105,12 +104,12 @@ export function build(A) {
     const [bx, bz] = cav.cast(x, 1.5, z, dx, dz);
     // start from whichever is nearer so the sheet clears the rock
     const near = Math.min(Math.hypot(wx - x, wz - z), Math.hypot(bx - x, bz - z)) - 0.8;
-    const fx_ = x + dx * near, fz = z + dz * near;
-    C.falls(fx_, top, fz, w, -dx, -dz, col);
-    boulder(C.decor, R, fx_ + dx * 2.2, top - 1.1, fz + dz * 2.2, w * 0.75, 1.2, 2.6, C.rock, { rot: Math.atan2(dx, dz) });
-    boulder(C.decor, R, fx_ + dx * 3, top + 1.6, fz + dz * 3, w * 0.9, 1.3, 2.4, C.rock, { rot: Math.atan2(dx, dz) });
-    for (const s of [-1, 1]) buttress(C.decor, R, fx_ - dz * s * (w * 0.5 + 1.6) + dx, -1.5, fz + dx * s * (w * 0.5 + 1.6) + dz, top + 2, 1.6, C.rock, { dx, dz, n: 2, caus: 0.6 });
-    claim(fx_, fz, w + 2);
+    const px = x + dx * near, fz = z + dz * near;
+    C.falls(px, top, fz, w, -dx, -dz, col);
+    boulder(C.decor, R, px + dx * 2.2, top - 1.1, fz + dz * 2.2, w * 0.75, 1.2, 2.6, C.rock, { rot: Math.atan2(dx, dz) });
+    boulder(C.decor, R, px + dx * 3, top + 1.6, fz + dz * 3, w * 0.9, 1.3, 2.4, C.rock, { rot: Math.atan2(dx, dz) });
+    for (const s of [-1, 1]) buttress(C.decor, R, px - dz * s * (w * 0.5 + 1.6) + dx, -1.5, fz + dx * s * (w * 0.5 + 1.6) + dz, top + 2, 1.6, C.rock, { dx, dz, n: 2, caus: 0.6 });
+    claim(px, fz, w + 2);
   };
 
   // ---------- entrance mine ----------
@@ -182,8 +181,7 @@ export function build(A) {
   put(1.2, P.tank, 4.3, -15.2, MOON.violet); put(1.2, P.tank, 3.2, -17.4, MOON.cyan);
   P.cable(C, [[0.3, -12.8], [3, -14], [5.8, -15.8]]);
   put(2.6, P.rocketStash, 12.5, -0.4, 0.25);
-  put(1.2, P.banner, 15.4, -1.4, 0.1); put(1.2, P.banner, 8.6, -0.2, 0.4);
-  put(1, P.floodlight, 15.5, -4, -2.2, 0xffe0d0);
+  put(1.2, P.banner, 15.6, -0.6, 0.1); put(1.2, P.banner, 8.6, -0.2, 0.4);
 
   // ---------- great lake ----------
   hero(27, -17, 10, MOON.violet, [-0.35, 1, 0.3], { n: 14, alt: MOON.azure });
@@ -230,13 +228,13 @@ export function build(A) {
     } else if (roll < 0.6 && nS < 34) {
       const h = r(1.4, 4) * (mine ? 0.6 : 1), rad = h * r(0.2, 0.27);
       stalagmite(C.forms, x, y, z, h, rad, C.rock);
-      for (let k = 0; k < 3; k++) { const a = r(0, 6.28), q = rad * r(1.4, 2.2), px = x + Math.cos(a) * q, pz = z + Math.sin(a) * q; stalagmite(C.forms, px, floor(px, pz), pz, h * r(0.25, 0.55), rad * 0.5, C.rock); }
+      for (let k = 0; k < 2; k++) { const a = r(0, 6.28), q = rad * r(1.4, 2.2), px = x + Math.cos(a) * q, pz = z + Math.sin(a) * q; stalagmite(C.small, px, floor(px, pz), pz, h * r(0.25, 0.55), rad * 0.5, C.rock); }
       if (cd < 0.4) A.circ(x, z, rad * 1.1);
       claim(x, z, 1.6); nS++;
     } else if (roll < 0.8 && nC < 20 && !mine) {
       C.caps(x - gx * 0.6, z - gz * 0.6, z < -27 ? 0xff90d0 : z < -3 ? 0xb090ff : MOON.teal, 6, r(0.25, 0.45)); claim(x, z, 1.8); nC++;
     } else {
-      const s = r(0.5, 1.2); boulder(C.forms, R, x + gx * 0.4, y + s * 0.2, z + gz * 0.4, s * 1.2, s * 0.8, s, C.rock); claim(x, z, s);
+      const s = r(0.5, 1.2); boulder(C.decor, R, x + gx * 0.4, y + s * 0.2, z + gz * 0.4, s * 1.2, s * 0.8, s, C.rock); claim(x, z, s);
     }
   }
   // glowing grass along the foot of the walls and shores
@@ -246,7 +244,7 @@ export function build(A) {
     C.grass(x, z, z < -27 ? 0xe080ff : z < -3 ? 0x8090ff : 0x40e0d0, r(0.35, 0.7)); n++;
   }
   // buttresses break up the walls
-  for (let i = 0, n = 0; i < 5000 && n < 40; i++) {
+  for (let i = 0, n = 0; i < 5000 && n < 34; i++) {
     const x = r(-37, 38), z = r(-54, 46), w = cav.W.at(x, z);
     if (w < -0.6 || w > 0.8 || caveD(x, z) < 1.4 || !free(x, z, 0.8) || z > 27) continue;
     const [gx, gz] = cav.W.grad(x, z), h = r(3.5, 9);
@@ -277,20 +275,20 @@ export function build(A) {
   for (let i = 0, n = 0, max = fx.count(220); i < 4000 && n < max; i++) {
     const x = r(-24, 24), z = r(-50, 44), cd = caveD(x, z);
     if (cd > 0 || poolD(x, z) < 1.5 || trailD(x, z) < 2.4 || Math.hypot(x + 4, z + 38) < 6.5) continue;
-    const s = r(0.06, 0.22); boulder(C.decor, R, x, 0.02, z, s * 1.3, s * 0.7, s, 0x9a94b0, { planes: 4 }); n++;
+    const s = r(0.06, 0.22); boulder(C.small, R, x, 0.02, z, s * 1.3, s * 0.7, s, 0x9a94b0, { planes: 4 }); n++;
   }
   // shore stones
   for (let i = 0, n = 0; i < 8000 && n < 90; i++) {
     const x = r(-34, 36), z = r(-50, 24), pd = poolD(x, z);
     if (pd < -0.2 || pd > 0.7 || cav.W.at(x, z) > -0.5) continue;
-    const s = r(0.2, 0.65); boulder(C.decor, R, x, floor(x, z) + 0.05, z, s * 1.3, s * 0.6, s, 0x8a88a8, { sides: 8, rings: 5 }); n++;
+    const s = r(0.2, 0.65); boulder(C.small, R, x, floor(x, z) + 0.05, z, s * 1.3, s * 0.6, s, 0x8a88a8, { sides: 8, rings: 5 }); n++;
   }
 
   // ---------- shell ----------
   const veinAt = (x, y, z) => { let v = 0; for (const [a, b, q] of veins) { const d = Math.hypot(a - x, b - z); if (d < q) v = Math.max(v, 1 - d / q); } return v * (1 - smooth(6, 12, y)); };
   const q = clamp(Math.sqrt(QUALITY.k), 0.7, 1.1);
   cav.build(C, {
-    s: 0.72 / q, fs: 0.7, top: 24,
+    s: 0.78 / q, fs: 0.8, top: 24,
     color: (x, y, z) => tint(tint(0x8e8aac, 0xae9aa4, smooth(22, 34, z)), 0x66689a, smooth(5, 18, y)),
     floorCol: (x, y, z) => tint(tint(0x8a86a2, 0x9e94a8, fbm(x * 0.08, z * 0.08, 2) * 1.6 - 0.3), 0xa89898, smooth(24, 34, z) * 0.6),
     path: (x, z) => 1 - smooth(1.3, 3.4, trailD(x, z)),
@@ -310,7 +308,7 @@ export function build(A) {
     const x = r(-32, 34), z = r(-60, 56); if (cav.W.at(x, z) > -1) continue;
     C.mote(x, r(0.6, 7), z, z > 27 ? 0xffc080 : R() < 0.5 ? zoneColor(z) : 0xb0c8ff, { rise: 1.5, drift: 1, k: 1.8 }); n++;
   }
-  C.finish({ chunkSize: 36 });
+  C.finish({ chunkSize: 48 });
 
   // ---------- camera ----------
   A.cam = { pitch: 0.27, dist: 8.5, minPitch: 0.12, maxDist: 12 };

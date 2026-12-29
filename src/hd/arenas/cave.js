@@ -15,7 +15,6 @@ const MOON_DIR = [0.15, 1, -0.35];
 // Axis from the idle camera through the foe, toward the landmark.
 const AX = -0.3, AZ = -0.954;
 const along = (d, s = 0) => [AX * d - AZ * s, AZ * d + AX * s]; // s > 0 is screen right
-const ell = (x, z, cx, cz, rx, rz) => (Math.hypot((x - cx) / rx, (z - cz) / rz) - 1) * Math.min(rx, rz);
 const polar = (a, d) => [Math.cos(a) * d, Math.sin(a) * d];
 
 export function build(A) {
@@ -63,7 +62,7 @@ export function build(A) {
   const sky = [];
   const moon = (x, y, z, rad, col, o = {}) => { const len = (cav.ceil(x + D.x * 30, z + D.z * 30) - y) / D.y + 2; sky.push([x + D.x * len, z + D.z * len]); C.moonShaft(x, y, z, rad, MOON_DIR, len, col, { inset: 5, moteK: 2.2, k: 0.16, ...o }); };
   const isle = (x, z, s, h = 2.6) => {
-    boulder(C.decor, R, x, -1.4, z, s, h, s * 0.85, C.rock, { vein: 0.8, caus: 0.4, form: 0.5 });
+    boulder(C.decor, R, x, -1.4, z, s, h, s * 0.85, 0x6e6c94, { vein: 0.6, caus: 0.3, form: 0.5 });
     for (let i = 0; i < 7; i++) { const a = (i / 7) * 6.28 + r(0, 0.6); crag(C.decor, R, x + Math.cos(a) * s * 0.85, -3.5, z + Math.sin(a) * s * 0.75, s * 0.28, r(3.6, 6), s * 0.26, C.rock, { caus: 0.4, form: 0.5 }); }
   };
   const giant = (x, z, size, col, alt, o = {}) => {
@@ -86,14 +85,14 @@ export function build(A) {
 
   // ---------- the heart of the mountain ----------
   const [hx, hz] = HEART;
-  boulder(C.decor, R, hx, -1.6, hz, 11, 3.6, 9, C.rock, { vein: 1, caus: 0.4, form: 0.4 });
+  boulder(C.decor, R, hx, -1.6, hz, 11, 3.6, 9, 0x6e6c94, { vein: 0.6, caus: 0.3, form: 0.4 });
   for (const [dd, s, h, w] of [[4, -7, 7, 2.6], [5, 6, 5, 2.4], [1, -10, 4.5, 2.2], [0, 10, 4.2, 2], [-6, -5, 3.4, 2.4], [-7, 4, 3.2, 2.2], [7, -2, 6, 3]]) {
     const [x, z] = along(54 + dd, -3 + s); crag(C.decor, R, x, -2.5, z, w, h, w * 0.9, C.rock, { form: 0.5, vein: 1, caus: 0.3 });
   }
-  // rocks framing the breach
-  for (let i = 0; i < 14; i++) {
-    const a = 0.15 + (i / 13) * (Math.PI - 0.3), [x, z] = along(84 + r(-3, 3), 4 + Math.cos(a) * 25);
-    boulder(C.decor, R, x, 12 + Math.sin(a) * 16, z, r(5, 8), r(4, 6), r(5, 7), C.rock, { form: 0.2 });
+  // stalactites hanging across the lip of the breach
+  for (let i = 0; i < 12; i++) {
+    const s = -14 + i * 3.2 + r(-1, 1), [x, z] = along(86 + r(-2, 2), s), c = cav.ceil(x, z);
+    if (c < 40) stalactite(C.decor, x, c + 1, z, r(2.5, 6), r(0.8, 1.3), C.rock, { form: 0.5 });
   }
   veins.push([hx, hz, 30]); taken.push([hx, hz, 14]);
   C.gemsAt(hx, 2, hz, 14, MOON.cyan, [-0.12, 1, 0.05], { n: 15, alt: MOON.azure, power: 4, reach: 50, glow: 0.12, base: false });
@@ -112,15 +111,15 @@ export function build(A) {
 
   // framing columns and a natural bridge across the lake
   for (const [d, s, rad] of [[38, -36, 3], [34, 30, 3]]) { const [x, z] = along(d, s); column(C.decor, x, z, 40, rad, C.rock, { y: -4, form: 0.3 }); taken.push([x, z, rad * 2.5]); }
-  for (const [a, s] of [[2.3, 1], [0.5, 0.8]]) {
-    const [x, z] = along(83, 4 + Math.cos(a) * 21);
-    C.gemsAt(x, 12 + Math.sin(a) * 12.5, z, 5 * s, MOON.cyan, [0.3, -1, 0.6], { base: false, n: 7, power: 2, reach: 20 });
+  for (const s of [-6, 14]) {
+    const [x, z] = along(84, s), c = cav.ceil(x, z);
+    if (c < 40) C.gemsAt(x, c + 0.5, z, 4.5, MOON.cyan, [0.2, -1, 0.4], { base: false, n: 7, power: 2, reach: 20 });
   }
 
   // cascades down stepped cliffs on both flanks of the lake
   const cascade = (d, s, side, top, w, col) => {
-    const [x, z] = along(d, s), [fx_, fz] = along(-0.55, -side);
-    const l = Math.hypot(fx_, fz), dx = fx_ / l, dz = fz / l, rot = Math.atan2(dx, dz);
+    const [x, z] = along(d, s), [px, fz] = along(-0.55, -side);
+    const l = Math.hypot(px, fz), dx = px / l, dz = fz / l, rot = Math.atan2(dx, dz);
     // cliff mass behind the falls
     crag(C.decor, R, x - dx * 6, -4, z - dz * 6, w * 1.1, top + 4, 6.5, C.rock, { rot, taper: 0.85, tilt: 0.03, lean: [0, 0], form: 0.3, caus: 0.3 });
     crag(C.decor, R, x - dx * 13, -4, z - dz * 13, w * 1.5, top + 14, 8, C.rock, { rot, taper: 0.8, form: 0.3 });
@@ -212,7 +211,7 @@ export function build(A) {
     color: (x, y, z) => tint(0x8684a8, 0x565c98, smooth(8, 36, y)),
     floorCol: (x, y, z) => tint(0x807c98, 0x9a8ea0, fbm(x * 0.06, z * 0.06, 2) * 1.6 - 0.3),
     path: (x, z) => (1 - smooth(4, 12, Math.hypot(x * 1.2, z * 0.9))) * 0.62,
-    wet: lakeD, vein: veinAt,
+    wet: (x, z) => lakeD(x, z) + 3, vein: veinAt,
   });
   C.pool([{ x0: -80, z0: -110, w: 120, d: 120, s: 1.5 }], (x, z) => ((cav.W.at(x, z) > 8 && loc(x, z)[0] < 70) || lakeD(x, z) > 2.5 ? -1 : WATER_Y - floor(x, z)), () => 0x3888f0);
   for (let i = 0; i < 14; i++) { const [x, z] = along(r(28, 80), r(-28, 24)); C.mist(x, r(1, 3), z, r(10, 18), 0x5080ff, 0.07); }
