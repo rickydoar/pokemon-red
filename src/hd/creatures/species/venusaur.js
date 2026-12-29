@@ -29,7 +29,7 @@ export default saur({
   },
   shiny: { skin: 0x8cc878, skin2: 0x62a464, spot: 0x72ae68, ear: 0xf0902a, ink: 0x1e3420, iris: 0xe0b020, iris2: 0xffe060, iris3: 0x8a5a10, bloom: 0xffd84a, bloom2: 0xe09a2a, bloom3: 0xfff0a0, crown: 0xf4d8a0, trunk: 0xb08a30, leaf: 0x5cb04a, leaf2: 0x2e7a40, leaf3: 0xa0d860 },
   outline: 0x16384a,
-  rig: { drop: 0.075, stride: 0.09, step: 0.06, cadence: 1.25, bob: 0.014, sway: 0.05, jaw: 0.2, walk: true, duty: 0.68, head: 0.8 },
+  rig: { drop: 0.072, stride: 0.09, step: 0.06, cadence: 1.25, bob: 0.014, sway: 0.05, jaw: 0.2, walk: true, duty: 0.68, head: 0.8 },
   style: {
     hop: 0.4, rear: 0.7, heavy: 1, slow: 1.15, crouch: 0.04,
     custom({ clips, fast, fidgets, c, inhale, exhale }) {
@@ -90,23 +90,17 @@ export default saur({
     // trunk
     const tb = base.clone().add(V(0, 0.02, 0)), th = 0.36, tw = K.chainW(['plant', 'trunk'], [0, 0.4]);
     K.sway('trunk', 'plant', tb, { amp: 0.2, grow: 0.0, lift: 0.02, breathe: 0, damp: 10, steady: 0.6 });
-    K.lathe(tb, (t) => [0.12 - 0.012 * t + 0.018 * Math.sin(t * Math.PI) + Math.max(0, 0.25 - t) * 0.2 + Math.max(0, t - 0.85) * 0.3, t * th], { mat: MAT.trunk, nu: 20, nv: 8, w: (u, v) => tw(v), ao: (u, v) => 0.65 + 0.35 * Math.sin(v * Math.PI) });
+    K.lathe(tb, (t) => [0.12 - 0.012 * t + 0.02 * Math.sin(t * Math.PI) + 0.005 * Math.sin(t * Math.PI * 8) + Math.max(0, 0.25 - t) * 0.2 + Math.max(0, t - 0.85) * 0.3, t * th], { mat: MAT.trunk, nu: 20, nv: 16, w: (u, v) => tw(v), ao: (u, v) => 0.65 + 0.35 * Math.sin(v * Math.PI) });
     const top = tb.clone().add(V(0, th, 0));
     K.sway('bloom', 'trunk', top, { amp: 0.25, grow: 0.07, lift: 0.03, damp: 10 });
     for (let i = 0; i < 5; i++) {
       const az = (i / 5) * Math.PI * 2 + Math.PI / 5;
       K.petal({ name: 'pt' + i, parent: 'bloom', at: top.clone().add(V(Math.sin(az) * 0.07, 0, Math.cos(az) * 0.07)), az, len: 0.5, width: 0.29, seed: ((i * 2) % 5) / 5 + 0.05,
-        path: [[0, -0.02], [0.25, 0.13], [0.55, 0.17], [0.82, 0.08], [1, -0.12]], phase: i * 2, nu: 20, nv: 14,
-        prof: (t) => (t < 0.6 ? 0.2 + 0.8 * Math.sin((t / 0.6) * 1.5708) : Math.max(0.02, Math.pow(Math.max(0, 1 - ((t - 0.6) / 0.4) ** 2.4), 0.55))), cup: -0.22, tilt: 0.11, thick: 0.018 });
+        path: [[0, -0.02], [0.25, 0.13], [0.55, 0.17], [0.82, 0.08], [1, -0.12]], phase: i * 2, nu: 20, nv: 18,
+        prof: (t) => (t < 0.6 ? 0.2 + 0.8 * Math.sin((t / 0.6) * 1.5708) : Math.pow(Math.max(0, 1 - ((t - 0.6) / 0.4) ** 2.4), 0.55)), cup: -0.22, tilt: 0.11, thick: 0.018, wilt: 0.12 });
     }
     // crown
-    const cw = K.rigid('bloom');
-    K.lathe(top, (t, u) => {
-      const k = 14, ph = (u * k) % 1, tooth = 1 - Math.abs(ph * 2 - 1);
-      if (t < 0.5) { const s = t * 2; return [0.1 + 0.05 * s, -0.03 + s * (0.13 + 0.05 * tooth * s)]; }
-      const s = (t - 0.5) * 2; return [0.15 - 0.04 * s - 0.006, 0.1 + 0.05 * tooth * (1 - s) - s * 0.07];
-    }, { mat: MAT.crown, nu: 56, nv: 4, w: cw, uv: (u, v) => [u, v <= 0.5 ? v * 2 : 2 - v * 2, 1, 0, 0] });
-    K.lathe(top, (t) => [0.12 * Math.cos(t * 1.5708), 0.04 + 0.07 * Math.sin(t * 1.5708)], { mat: MAT.crown, nu: 16, nv: 4, w: cw, ex: 1 });
+    K.crown(top, { n: 12, r: 0.14, h: 0.15, w: K.rigid('bloom') });
     K.plant = { petalSpots: petalSpots(), zig: 12, rows: 4 };
     K.occluders = [[0, 0.62, -0.1, 0.45, 0.7]];
   },

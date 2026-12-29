@@ -12,7 +12,7 @@ export default saur({
   },
   shiny: { skin: 0xa8d070, skin2: 0x80b45c, spot: 0x5c963a, spot2: 0x5c963a, ink: 0x24361a, leaf: 0x4aa83a, leaf2: 0x2a7034, leaf3: 0x9ccc48, bloom: 0xffb02a, bloom2: 0xd8601a, bloom3: 0xffe070, glow: 0xfff0a0 },
   outline: 0x1a3c50,
-  rig: { drop: 0.105, stride: 0.1, step: 0.065, cadence: 1.8, bob: 0.018, sway: 0.05, jaw: 0.14 },
+  rig: { drop: 0.105, koDrop: 0.04, stride: 0.1, step: 0.065, cadence: 1.8, bob: 0.018, sway: 0.05, jaw: 0.14 },
   style: {
     hop: 0.75, rear: 0.9, slow: 1.05,
     custom({ clips, fidgets, c }) {
@@ -45,10 +45,10 @@ export default saur({
       irisAt: [-0.01, -0.004], irisR: [0.034, 0.05], pupilAt: [-0.003, 0.0], pupilR: [0.012, 0.021], glintAt: [0.012, 0.012], glintR: [0.0065, 0.0065],
       closeY: -0.35, lidTop: 1.1, angryAt: 0.25, angrySlope: 0.6,
     });
-    K.mouth({ y: -0.058, cz: 0.04, rx: 0.32, rz: 0.23, ang: 1.08, open: 0.07, rest: 0, smile: 0.012, curl: 0.008, beak: 0.012, beakW: 0.35, teeth: [[0.7, 0.017, 0.04, false, true]], nose: [0.032, 0.04, 0.01, 0.004, 0.5] });
+    K.mouth({ y: -0.058, cz: 0.04, rx: 0.32, rz: 0.23, ang: 1.08, open: 0.07, rest: 0, smile: 0.012, curl: 0.008, beak: 0.012, beakW: 0.35, teeth: [[0.7, 0.017, 0.04, true]], nose: [0.032, 0.04, 0.01, 0.004, 0.5] });
 
-    K.mark([0.1, 1.2, 1], [[-1, -0.2], [-0.3, -0.8], [1, -0.3], [0.6, 0.7], [-0.5, 0.7]], { r: 0.07, stretch: [1.2, 0.9], rot: -0.2 });
-    K.mark([-0.1, 0.62, 1], [[-0.9, -0.6], [0.9, -0.6], [0.1, 1]], { r: 0.03, rot: 0.4 });
+    K.mark([0.14, 1.45, 1], [[-1, -0.2], [-0.3, -0.8], [1, -0.3], [0.6, 0.7], [-0.5, 0.7]], { r: 0.066, stretch: [1.25, 0.85], rot: -0.2 });
+    K.mark([-0.06, 0.56, 1], [[-0.9, -0.6], [0.9, -0.6], [0.1, 1]], { r: 0.028, rot: 0.4 });
     K.stroke(K.H.c, [0.32, 0.55, 1], [-0.012, -0.02], [0.014, 0.022], 0.0042, { bend: 0.004, alpha: 0.8 });
     K.legMark('F', 1, 0.2, [0.4, 0, 1], [[-0.9, 0.7], [0.9, 0.5], [0.6, -0.6], [-0.2, -1]], { r: 0.055 });
     K.legMark('F', 1, 0.12, [0.1, 0, 1], 3, { r: 0.026 });
@@ -62,11 +62,11 @@ export default saur({
     const base = V(0, 0.45, -0.17);
     K.sway('plant', 'chest', base, { amp: 0.5, grow: 0.03, lift: 0.06 });
     const axis = V(0, 1, -0.18).normalize();
-    K.sway('bud', 'plant', base, { amp: 0.8, grow: 0.12, lift: 0.1 });
-    const bb = base.clone().add(V(0, 0.02, 0)), prof = curve([[0, 0.4], [0.12, 0.8], [0.36, 1], [0.6, 0.92], [0.8, 0.66], [0.93, 0.34], [1, 0.03]]);
+    K.sway('bud', 'plant', base, { amp: 0.8, grow: 0.12, lift: 0.1, wilt: 0.25 });
+    const bb = base.clone().add(V(0, 0.02, 0)), prof = curve([[0, 0.4], [0.12, 0.8], [0.36, 1], [0.6, 0.91], [0.8, 0.62], [0.92, 0.3], [1, 0.03]]);
     const bw = K.rigid('bud');
     K.pod({ base: bb, axis, h: 0.54, r: 0.2, n: 3, mat: MAT.bud, inner: true, twist: 0.5, groove: 0.06, phase: 0.3, prof, w: bw, nu: 10, nv: 16 });
-    K.bulb({ base: bb, axis, h: 0.54, r: 0.212, n: 3, mat: MAT.bud, twist: 0.3, overlap: 1.15, dome: 0.03, lapAt: (x) => 0.025 + 0.075 * (x * 0.5 + 0.5), thick: 0.12, core: 0, phase: 1.35, prof,
+    K.bulb({ base: bb, axis, h: 0.54, r: 0.212, n: 3, mat: MAT.bud, twist: 0.3, overlap: 1.15, dome: 0.03, lapAt: (x) => 0.025 + 0.075 * (x * 0.5 + 0.5), thick: 0.12, phase: 1.35, prof,
       shape: curve([[0, 0.7], [0.3, 0.98], [0.5, 1], [0.7, 0.8], [0.86, 0.45], [0.97, 0.03], [1, 0.02]]), t1: 0.97, w: bw, nu: 14, nv: 18 });
     const L = [
       [1.45, 0.62, [[0, 0], [0.3, 0.26], [0.65, 0.5], [1, 0.62]], [0, 1, 0.7]],
@@ -74,7 +74,7 @@ export default saur({
     ];
     let i = 0;
     for (const [az, len, path, up] of L) for (const sg of [1, -1]) {
-      K.leaf({ name: 'lf' + i, parent: 'plant', at: base.clone().add(V(Math.sin(az * sg) * 0.1, 0.03, Math.cos(az * sg) * 0.1)), az: az * sg, len, path, up, width: 0.22, n: 8, blunt: 0.5, phase: i * 1.7, droop: 0.15, lift: az < 2 ? 0.1 : 0.18, droopK: az < 2 ? 0.8 : 0.5 });
+      K.leaf({ name: 'lf' + i, parent: 'plant', at: base.clone().add(V(Math.sin(az * sg) * 0.1, 0.03, Math.cos(az * sg) * 0.1)), az: az * sg, len, path, up, width: 0.22, n: 8, blunt: 0.5, phase: i * 1.7, droop: 0.15, lift: az < 2 ? 0.1 : 0.18, droopK: az < 2 ? 0.8 : 0.5, wilt: az < 2 ? 0.25 : 0.05 });
       i++;
     }
     K.occluders = [[0, 0.5, -0.17, 0.25, 0.6]];
