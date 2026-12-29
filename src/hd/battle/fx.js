@@ -5,6 +5,7 @@ import { GEO } from '../vfx/geo.js';
 import { faceCam } from '../vfx/kit.js';
 import { vortex } from '../vfx/water.js';
 import { extents } from './framing.js';
+import { boltPath } from './glyphs.js';
 
 export { V, TAU, cnt, seg, rdir, anim, wait, ease, clamp, lerp, rand, SH, PAL, CARD, GEO };
 
@@ -72,15 +73,12 @@ export function beam(S, a, b, r0, r1, pal, life, o = {}) {
   return S.tube('energy', { lo: true, a: get(a, A), b: get(b, B), c1: o.c1, pal, life, r0, r1, glow: o.glow ?? 1.1, flow: [1, 0.3, 0.3, o.rev ? 3 : -3], mask: [0, 0.05, 0.15, 0.6], ext: [0, o.a ?? 0.75, 0, 0], hel: o.hel, order: 16,
     fn: (f, k) => { f.path(get(a, A), get(b, B), o.c1); if (o.hel) f.u.uHel.value.w = o.hel[3] + f.t * 12; f.win(0, ease.out(seg(k, 0, o.grow ?? 0.2))); f.ero = seg(k, 0.7, 1) * 0.9; } });
 }
-// Jagged lightning made of short segments.
+// Jagged lightning.
 export function bolt(S, a, b, o = {}) {
   const { pal = TPAL.electric, n = 5, jit = 0.18, r = 0.07, life = 0.16 } = o;
-  const L = a.distanceTo(b); let prev = a.clone();
-  for (let i = 1; i <= n; i++) {
-    const q = a.clone().lerp(b, i / n); if (i < n) q.add(rdir(L * jit * rand(0.5, 1)));
-    S.band('energy', { a: prev, b: q, pal, life, r0: r, r1: r * (i === n ? 0.4 : 1), glow: 1.6, mask: [1, 0, 0, 0.15], ext: [0, 1, 0, 0], order: 27, depthTest: o.depthTest ?? false, fn: (f, k) => { f.op = (1 - k * k) * (Math.sin(f.t * 70) > -0.7 ? 1 : 0.5); } });
-    prev = q;
-  }
+  const L = a.distanceTo(b), pts = [a.clone()];
+  for (let i = 1; i < n; i++) pts.push(a.clone().lerp(b, i / n).add(rdir(L * jit * rand(0.5, 1))));
+  pts.push(b.clone()); boltPath(S, pts, pal[1], r, life);
 }
 // Ring that travels vertically.
 export function sweep(S, p, r, y0, y1, pal, life = 0.6, o = {}) {

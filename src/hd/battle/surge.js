@@ -1,7 +1,7 @@
 import { stageOf } from '../vfx/stage.js';
-import { V, TAU, cnt, seg, rdir, anim, ease, clamp, lerp, rand, SH, PAL, CARD, GEO, TPAL, play, mid, size, rad, typePal, sigil, helices, aura, bolt, sweep, shield, implode, camRight, camUp, orbit, unpulse } from './fx.js';
-import { snd, ring, groundRing, star, flare, glowAt, cracks, scorch, groundPatch, sparks, glints, dust, drops, mist, embers, flames, smoke, leaves, gather, crown, tendrils, fireBloom, burn, slash, streak, pillar, faceCam } from '../vfx/kit.js';
-import { vortex, feed, halo } from '../vfx/water.js';
+import { V, TAU, cnt, seg, rdir, anim, ease, lerp, rand, SH, PAL, GEO, TPAL, play, mid, size, rad, typePal, sigil, helices, aura, bolt, sweep, shield, implode, camRight, camUp, orbit, unpulse } from './fx.js';
+import { snd, ring, groundRing, star, flare, glowAt, cracks, scorch, groundPatch, sparks, dust, drops, mist, embers, flames, leaves, gather, crown, fireBloom, burn, slash, streak, pillar } from '../vfx/kit.js';
+import { vortex } from '../vfx/water.js';
 import { GL, glyph, rays, solids } from './glyphs.js';
 
 // Surge charge-ups, one motif per type.
@@ -60,8 +60,8 @@ const MOTIF = {
   },
   electric(S, s, { c, R, K, pal, H }) {
     snd('electric');
-    for (let i = 0; i < 4; i++) S.after(0.1 + i * 0.22, () => { const a = around(s, R + 1.3, 0, i * 1.7 + 0.5); bolt(S, a.clone().add(V(rand(-2, 2), 14, rand(-2, 2))), a, { n: 7, r: 0.16, life: 0.2, jit: 0.08, depthTest: true }); star(S, a.clone().setY(0.4), 1.2, { pal }); sparks(S, a, 12, 10, { pal, up: 2 }); S.post({ flash: 0.08, col: 0xfff0a0 }); if (i === 2) snd('electric'); });
-    S.emit(1, 22, () => bolt(S, around(s, R + 0.3, rand(0.3, s.h)), around(s, R + rand(1.2, 2.4), rand(0.1, s.h + 1)), { n: 4, r: 0.1, life: 0.18 }));
+    for (let i = 0; i < 4; i++) S.after(0.1 + i * 0.22, () => { const a = around(s, R + 1.3, 0, i * 1.7 + 0.5); bolt(S, a.clone().add(V(rand(-2, 2), 14, rand(-2, 2))), a, { n: 7, r: 0.16, life: 0.2, jit: 0.08 }); star(S, a.clone().setY(0.4), 1.2, { pal }); sparks(S, a, 12, 10, { pal, up: 2 }); S.post({ flash: 0.08, col: 0xfff0a0 }); if (i === 2) snd('electric'); });
+    S.emit(1, 30, () => bolt(S, around(s, R + 0.3, rand(0.3, s.h)), around(s, R + rand(1.2, 2.4), rand(0.1, s.h + 1)), { n: 4, r: 0.1, life: 0.18 }));
     swirl(S, s, SH.spark, 50, R + 1, { pal, s: 0.04, w: 12, I: 2.5 });
     cracks(S, s.home, R + 2.5, { pal, life: 1.8 });
     return () => { for (let i = 0; i < 6; i++) bolt(S, c, c.clone().add(rdir(4 * K).setY(rand(-0.5, 3))), { n: 4, r: 0.1, life: 0.25 }); };
@@ -153,7 +153,7 @@ const MOTIF = {
   ghost(S, s, { c, R, K, pal, H }) { S.setDim(0.9, 6); helices(S, s.home, R + 0.8, H, 1.3, pal, 3, 0.25, { spin: -4 }); for (let i = 0; i < 6; i++) glyph(S, GL.orb, c, { c: pal[2], life: 1.1, I: 1.3, fn: (it, k) => { const a = it.t * 4 + i; it.p.set(c.x + Math.cos(a) * (R + 1.4), c.y + Math.sin(it.t * 5 + i * 2), c.z + Math.sin(a) * (R + 1.4)); it.size = 0.7 * Math.sin(Math.PI * k); } }); },
   dragon(S, s, { c, R, K, pal, H }) { fireHelix(S, s, R + 0.9, H + 1, 2, pal); helices(S, s.home, R + 1.2, H, 1.3, pal, 3, 0.2); return () => slash(S, c, 3.2 * K, { pal, roll: 1 }); },
 };
-const NO_DUST = new Set(['water', 'fire', 'poison', 'psychic', 'fairy', 'dark', 'ghost', 'ice', 'ground']);
+const NO_DUST = new Set(['water', 'fire', 'poison', 'psychic', 'fairy', 'dark', 'ghost', 'ice', 'ground', 'electric']);
 
 export async function surgeCharge(B, s, mv) {
   const S = stageOf(B), K = size(s), type = mv?.type || 'normal', pal = typePal(type), c = mid(s), R = rad(s);

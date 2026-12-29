@@ -174,7 +174,7 @@ export async function badgeMoment(B, L, G) {
     const hideP = P?.c.obj.visible;
     if (hideP) { const e = extents(P); P.c.obj.position.set(1.25 + Math.min(e.w, 2) * 0.6, 0, -0.4 - Math.min(e.front, 2) * 0.5); P.c.obj.rotation.y = -0.4; play(P, 'happy', { dur: 2 }); }
     badge = makeBadge(id); badge.position.copy(at); S.root.add(badge);
-    S.setDim(0.55, 3); S.setVig(0.45);
+    S.setDim(0.45, 3); S.setVig(0.4);
     const camAt = (a, d, y) => V(at.x + Math.sin(a) * d, y, at.z + Math.cos(a) * d);
     const wide = hideP ? clamp(P.h - 1.8, 0, 2) * 0.8 : 0;
     S.camSet(camAt(0.3, 4.2, 1.4), at, 38);
@@ -196,7 +196,7 @@ export async function badgeMoment(B, L, G) {
       if (landed) return; landed = true;
       snd('badge'); S.post({ flash: 0.35, col: 0xfff0c8, ab: 0.4, shock: 0.7, at });
       flare(S, at, 1.1, { pal: gold, life: 0.4, sx: 1.6, glow: 0.9 });
-      ring(S, at, 1.4, { pal: gold, face: 'cam', life: 0.6, w: 0.15 }); S.after(0.12, () => ring(S, at, 1.9, { pal, face: 'cam', life: 0.7, w: 0.12 }));
+      ring(S, at, 1.4, { pal: gold, face: 'cam', life: 0.6, w: 0.15 }); 
       groundRing(S, spot, 7, { pal: gold, life: 0.9 });
       sparks(S, at, 50, 9, { pal: gold, g: 2, l: 2, s: 0.03 });
       for (let i = 0; i < 10; i++) { const a = (i / 10) * TAU; glyph(S, GL.star, at, { c: i % 2 ? 0xffd040 : pal[2], s: 0.13, v: camRight(S).multiplyScalar(Math.cos(a) * 4.5).addScaledVector(camUp(S), Math.sin(a) * 4.5), drag: 3, life: 1.1, spin: 5 }); }

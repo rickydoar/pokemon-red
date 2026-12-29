@@ -101,7 +101,7 @@ export async function status(B, s, kind, mode = 'on') {
     case 'flinch': {
       react(s, 0.5); pulse(S, s, 0xffffff, 0.5, 0.3, 1);
       const Rt = camRight(S), h = head(s, 0);
-      for (const d of [-1, 1]) for (let i = 0; i < 3; i++) { const dir = Rt.clone().multiplyScalar(d).setY(0.1 + i * 0.55).normalize(); S.P.add(SH.spark, h.clone().addScaledVector(dir, 0.6 * K), dir.multiplyScalar(3 * K), { c: 0xfff0a0, c2: 0xffa040, s: 0.06 * K, s1: 0.03, life: 0.45, str: 0.12, drag: 4, I: 1.5 }); }
+      for (const d of [-1, 1]) for (let i = 0; i < 3; i++) { const dir = Rt.clone().multiplyScalar(d).setY(0.1 + i * 0.55).normalize(); S.P.add(SH.spark, h.clone().addScaledVector(dir, 0.45 * K).setY(h.y - 0.2 * K + dir.y * 0.3 * K), dir.multiplyScalar(1.6 * K), { c: 0xfff0a0, c2: 0xffa040, s: 0.08 * K, s1: 0.05, life: 0.5, str: 0.2, drag: 3, I: 1.5 }); }
       glyph(S, GL.drop, h.clone().addScaledVector(Rt, 0.55 * K).setY(h.y - 0.3 * K), { c: 0x80c8ff, s: 0.32 * K, v: V(0, -0.3, 0), life: 0.7, I: 0.3 });
       hold = 0.25; break;
     }

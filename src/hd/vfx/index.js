@@ -8,7 +8,7 @@ import { runMove, hasMove } from './run.js';
 import * as P from './pieces.js';
 import * as ST from '../battle/status.js';
 import * as CAP from '../battle/capture.js';
-import { glyphsOf } from '../battle/glyphs.js';
+import { glyphsOf, boltPath } from '../battle/glyphs.js';
 import { takeBall } from '../battle/ball.js';
 
 export const hasHDMove = hasMove;
@@ -28,7 +28,7 @@ export function prewarmVFX(B) {
     for (const k of Object.keys(GEO)) GEO[k]();
     if (!r || !B.camera) return;
     const g = new THREE.Group(), mats = MAT_KINDS.map((k) => { const m = getMat(k), mesh = new THREE.Mesh(GEO.quad(), m); mesh.frustumCulled = false; g.add(mesh); return m; });
-    glyphsOf(S);
+    glyphsOf(S); boltPath(S, [], 0, 0, 0);
     const ball = takeBall('pokeball'); g.add(ball.obj);
     const prev = r.getRenderTarget();
     warmRT ||= new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType });

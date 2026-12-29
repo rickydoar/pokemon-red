@@ -34,7 +34,7 @@ body.surging.surge-typed::after { background: radial-gradient(ellipse at center,
 .clash-vs { position: absolute; left: 58%; top: 48%; font: italic 800 9em/1 var(--punch); color: #ffe08a; -webkit-text-stroke: 0.04em #5a1c06; paint-order: stroke fill; text-shadow: 0 0.05em 0 #5a1c06, 0 0 0.4em rgba(255, 170, 50, 0.8); animation: bcerSlam 0.4s 0.2s var(--ease) both; }
 
 /* badge and catch */
-.bcer.award, .bcer.gotcha { left: 0; right: 0; display: flex; flex-direction: column; align-items: center; text-align: center; padding: 1.6em 0; background: linear-gradient(90deg, transparent 15%, rgba(10, 14, 32, 0.72) 38%, rgba(10, 14, 32, 0.72) 62%, transparent 85%); -webkit-mask-image: linear-gradient(transparent, #000 18%, #000 82%, transparent); mask-image: linear-gradient(transparent, #000 18%, #000 82%, transparent); }
+.bcer.award, .bcer.gotcha { left: 0; right: 0; display: flex; flex-direction: column; align-items: center; text-align: center; padding: 1.6em 0; background: linear-gradient(90deg, transparent 15%, rgba(10, 14, 32, 0.85) 36%, rgba(10, 14, 32, 0.85) 64%, transparent 85%); -webkit-mask-image: linear-gradient(transparent, #000 18%, #000 82%, transparent); mask-image: linear-gradient(transparent, #000 18%, #000 82%, transparent); }
 .bcer.award { bottom: 4vh; padding: 1.4em 0; }
 .bcer.award h1 { font-size: 3.6em; background: linear-gradient(180deg, #fffbe6 25%, #ffd76a 60%, #e8a23a); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; filter: drop-shadow(0 2px 3px rgba(40, 20, 0, 0.7)); padding: 0 0.3em; }
 .bcer.gotcha { top: 4vh; padding: 1.2em 0; }
@@ -42,11 +42,11 @@ body.surging.surge-typed::after { background: radial-gradient(ellipse at center,
 .bcer.gotcha p span { font: 800 0.6em var(--sans); color: var(--gold); margin-left: 0.4em; }
 
 /* surge cut-in */
-.bcer.surgecut { left: -5%; right: -5%; top: 64%; display: flex; justify-content: center; padding: 0.7em 0; transform: skewY(-4deg); background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--c) 55%, rgba(10, 12, 30, 0.9)) 25%, color-mix(in srgb, var(--c) 30%, rgba(10, 12, 30, 0.9)) 75%, transparent); animation: bcerCut 1.5s var(--ease) both; }
+.bcer.surgecut { left: -5%; right: -5%; top: 72%; display: flex; justify-content: center; padding: 0.7em 0; transform: skewY(-4deg); background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--c) 55%, rgba(10, 12, 30, 0.9)) 25%, color-mix(in srgb, var(--c) 30%, rgba(10, 12, 30, 0.9)) 75%, transparent); animation: bcerCut 1.5s var(--ease) both; }
 .bcer.surgecut.foe { transform: skewY(4deg); }
 .bcer.surgecut .bcer-in { display: flex; flex-direction: column; align-items: center; }
 .bcer.surgecut small { color: #fff; }
-.bcer.surgecut h1 { font-size: 4em; display: flex; align-items: center; gap: 0.25em; animation: none; text-shadow: 0 0.05em 0 rgba(0, 0, 0, 0.4); }
+.bcer.surgecut h1 { font-size: 3.4em; display: flex; align-items: center; gap: 0.25em; animation: none; text-shadow: 0 0.05em 0 rgba(0, 0, 0, 0.4); }
 .bcer.surgecut h1 .ico { width: 0.7em; height: 0.7em; }
 @keyframes bcerCut { 0% { opacity: 0; translate: -30% 0; clip-path: inset(0 100% 0 0); } 18% { opacity: 1; translate: 0 0; clip-path: inset(0 0 0 0); } 80% { opacity: 1; translate: 2% 0; } 100% { opacity: 0; translate: 20% 0; } }
 .bhud:has(.surgecut) .bmsg { visibility: hidden; }

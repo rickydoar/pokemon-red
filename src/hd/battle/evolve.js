@@ -6,7 +6,7 @@ import { el, esc, types, fade } from '../../ui.js';
 import { shader, POST, QUALITY, ctx } from '../shared.js';
 import { createIndoorLight } from '../light.js';
 import { stageOf, dropStage } from '../vfx/stage.js';
-import { V, TAU, cnt, seg, rdir, anim, wait, ease, clamp, lerp, rand, SH, play, typePal, helices, sweep, implode } from './fx.js';
+import { V, TAU, cnt, seg, rdir, anim, wait, ease, clamp, lerp, rand, SH, play, typePal, helices, implode } from './fx.js';
 import { snd, ring, groundRing, flare, sparks, glints, gather, streak, pillar, leaves, drops, embers } from '../vfx/kit.js';
 import { GL, glyph, rays, shaft } from './glyphs.js';
 import { extents } from './framing.js';
@@ -17,7 +17,7 @@ import { CREST } from './ceremony.js';
 let stage;
 function buildStage() {
   const scene = new THREE.Scene();
-  const light = createIndoorLight(scene, { background: 0x050818, sunDir: [0.5, 0.7, 0.6], sunColor: 0xfff2e4, sunPower: 2.6, ambSky: [0.7, 0.74, 0.95], ambGround: [0.42, 0.4, 0.55], charFill: [0.2, 0.2, 0.26], bloom: 1.25, vignette: 0.15, ao: 0.5, grade: 0.7, far: 30 });
+  const light = createIndoorLight(scene, { background: 0x050818, sunDir: [0.5, 0.7, 0.6], sunColor: 0xfff2e4, sunPower: 2.8, ambSky: [0.85, 0.88, 1.05], ambGround: [0.5, 0.48, 0.6], charFill: [0.25, 0.25, 0.3], bloom: 1.25, vignette: 0.15, ao: 0.5, grade: 0.7, far: 30 });
   const U = { uA: { value: new THREE.Color() }, uB: { value: new THREE.Color() }, uE: { value: new THREE.Vector4() } }; // uE: energy, reveal, time, burst
   const dome = new THREE.Mesh(new THREE.SphereGeometry(120, 48, 24), shader({ side: THREE.BackSide, depthWrite: false, uniforms: U,
     vertexShader: 'varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
@@ -245,7 +245,7 @@ export async function playEvolution({ G, A, Bm, to, old, commit }) {
     S.P.clear();
     doCommit();
     snd('bighit');
-    E.x = 0.15; E.y = 1; E.w = 1; R.roll = 0; R.lift = 0; ob.rotation.y = 0; ob.scale.setScalar(Bm.s);
+    E.x = 0.15; E.y = 1; E.w = 1; R.roll = 0; R.lift = 0; ob.rotation.y = eb.len > eb.w * 3 ? -0.6 : 0; ob.scale.setScalar(Bm.s);
     Object.assign(R, { a: 0.75, d: sb * 3.4 + 2, y: 0.5 + sb * 0.25, ly: Bm.cy * 0.95, fov: 42 });
     view.update(0);
     const cb = V(0, Bm.cy, 0);
@@ -265,7 +265,6 @@ export async function playEvolution({ G, A, Bm, to, old, commit }) {
     cry(DEX[to].no);
     play(Bm, 'intro', { dur: 1.6 });
     glints(S, cb, 50, sb * 1.3, { pal, over: 3, rise: 0.8, s: 0.25 });
-    sweep(S, V(), sb * 0.6, 0.1, Bm.h * 0.9, pal, 0.8, { grow: 1.3 });
     await move(1.3, { a: 0.4, d: sb * 2.6 + 1.2, y: Bm.cy + 0.25, ly: Bm.cy * 0.85, fov: 38 }, ease.out, (k, r) => {
       Bm.c.flash(pal[2], (1 - ease.out(seg(r, 0, 0.7))) * 3);
       ob.scale.setScalar(Bm.s * (0.9 + 0.1 * ease.back(seg(r, 0, 0.5))));
