@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { BONES, B } from './rig.js';
 import { U } from '../shared.js';
 import { CLIPS, ALIASES, STANCES, GRIPS, chatter } from './clips.js';
+import { makeJumpLayer } from './jump.js';
 
 const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v);
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -140,6 +141,7 @@ export function makeAnimator(h, L, bones, u) {
   if (grip) { propUp.set(...grip.up).normalize(); propZ.set(0, 0, 1); if (grip.face) propZ.set(-0.2, 0.4, 1); propX.crossVectors(propUp, propZ).normalize(); propZ.crossVectors(propX, propUp); }
   const qProp = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(propX, propUp, propZ));
   let talk = 0, focus = 0;
+  let jump = null;
 
   const seed = (seedN++ * 0.618) % 1;
   let t = seed * 20, ph = 0.15, v = 0, mv = 0, reach = 0, cheer = 0, cheerT = 0;
@@ -193,6 +195,8 @@ export function makeAnimator(h, L, bones, u) {
     // advance phase with the true ground speed so planted feet stay put
     const adv = sp > 0.05 ? sp : v;
     if (mv > 0.001) ph = (ph + (adv * dt) / S) % 1;
+    if (h.jump && !jump) jump = makeJumpLayer({ fkArm, mixArm, tmp, LX });
+    if (jump) { const r = jump.step(h.jump, dt, ph); if (r >= 0) ph = r; }
     const travel = duty * S;
 
     // ---------- action envelopes ----------
@@ -383,6 +387,11 @@ export function makeAnimator(h, L, bones, u) {
       ikArm(tmp, grip.at[0], grip.at[1] + 0.12 * cheerA, grip.at[2] + bulkZ, 0.5, -1, -0.6, grip.palm, 1); mixArm(AL.A, tmp, 1);
     }
     focus = pose.focus;
+    if (jump?.active) {
+      Object.assign(pose, { hx, hy, hz, hipYaw, hipRoll, hipPitch, chYaw, chPitch, chRoll, hdPitch, hdYaw, mouth, brow });
+      jump.apply(pose, sides);
+      ({ hx, hy, hz, hipYaw, hipRoll, hipPitch, chYaw, chPitch, chRoll, hdPitch, hdYaw, mouth, brow } = pose);
+    }
 
     // ---------- solve legs ----------
     eul(qHip, hipPitch, hipYaw, hipRoll);
@@ -464,11 +473,12 @@ export function makeAnimator(h, L, bones, u) {
 
     // ---------- secondary motion ----------
     if (dt > 0) { hipVel = damp(hipVel, (hy - prevHipY) / dt, 20, dt); prevHipY = hy; }
+    const jLag = jump ? jump.lag : 0;
     const wind = Math.sin(t * 2.3) * 0.5 + Math.sin(t * 3.7 + 1) * 0.3;
     const drag = clamp(v / 11, 0, 1.2);
     // x: pitch back (positive = trailing backward), y: vertical lag, z: lateral
-    const hs = sHair.step(drag * 0.35 + accel * 0.012 + wind * 0.03 * (U.uWind.value.z || 0), clamp(-hipVel * 0.5, -0.4, 0.4), yawRate * 0.06 - hx * 2, dt, 0.6);
-    const hs2 = sHair2.step(drag * 0.5 + accel * 0.015 + wind * 0.04, clamp(-hipVel * 0.4, -0.4, 0.4), yawRate * 0.08 + wind * 0.03, dt, 0.8);
+    const hs = sHair.step(drag * 0.35 + accel * 0.012 + wind * 0.03 * (U.uWind.value.z || 0), clamp(-hipVel * 0.5 + jLag, -0.4, 0.4), yawRate * 0.06 - hx * 2, dt, 0.6);
+    const hs2 = sHair2.step(drag * 0.5 + accel * 0.015 + wind * 0.04, clamp(-hipVel * 0.4 + jLag, -0.4, 0.4), yawRate * 0.08 + wind * 0.03, dt, 0.8);
     // rotating +X moves a point below the pivot toward -Z
     eul(hairB.quaternion, hs.x * 0.8 - hs.y * 0.8, 0, hs.z);
     eul(hairT.quaternion, -hs.x * 0.6 + hs.y * 0.4, 0, -hs.z * 0.6);
@@ -476,7 +486,7 @@ export function makeAnimator(h, L, bones, u) {
     eul(hairL.quaternion, hs.x * 0.8, 0, hs.z + Math.max(0, -hs.y) * 0.6 + 0.05);
     eul(hairR.quaternion, hs.x * 0.8, 0, hs.z - Math.max(0, -hs.y) * 0.6 - 0.05);
     eul(hairX.quaternion, Math.max(-0.05, hs2.x - chPitch * 0.5 - hdPitch) - hs2.y * 0.3, 0, hs2.z);
-    const ps = sPack.step(drag * 0.03 + accel * 0.004, clamp(-hipVel * 0.04, -0.02, 0.02), yawRate * 0.02 - chYaw * 0.1, dt, 0.2);
+    const ps = sPack.step(drag * 0.03 + accel * 0.004, clamp(-hipVel * 0.04 + jLag * 0.04, -0.02, 0.02), yawRate * 0.02 - chYaw * 0.1, dt, 0.2);
     eul(pack.quaternion, Math.min(0.12, Math.max(-0.02, ps.x) + Math.max(0, -ps.y) * 2), ps.z, ps.z * 0.8);
     pack.position.y = packRest.y + ps.y * 0.5;
     const cs = sCharm.step(drag * 0.8 + accel * 0.04, 0, yawRate * 0.15 + Math.sin(cyc) * 0.3 * mv + wind * 0.05, dt, 1.2);

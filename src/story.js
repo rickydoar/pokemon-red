@@ -6,7 +6,8 @@ import { ZONE, BUILDING, CAVES, RESERVED } from './world.js';
 import { wait } from './core.js';
 
 const healed = () => { G.S.party.forEach(healMon); G.refreshHud(); };
-const gotItem = async (id, n = 1) => { give(id, n); sfx('item'); await say('', `${G.S.name} received ${n > 1 ? n + '× ' : ''}${ITEMS[id].name}!`); };
+const gotBadge = async (id, name) => { if (await G.celebrate?.('badge', id)) return; sfx('badge'); await say('', `You earned the ${name} Badge!`); };
+const gotItem = async (id, n = 1) => { give(id, n); sfx('item'); await G.celebrate?.('item', id, n); await say('', `${G.S.name} received ${n > 1 ? n + '× ' : ''}${ITEMS[id].name}!`); };
 const along = (zid, t, off = 0) => {
   const p = ZONE[zid].pts, L = []; let tot = 0;
   for (let i = 0; i < p.length - 1; i++) { const l = Math.hypot(p[i + 1][0] - p[i][0], p[i + 1][1] - p[i][1]); L.push(l); tot += l; }
@@ -49,7 +50,7 @@ npc('lab', 'oak', 'Professor Oak', 'oak', 0, -3.5, { talk: async () => {
   setFlag('oakmet'); setFlag('mom');
   if (!G.S.starter) return say('Professor Oak', 'Welcome, {name}. Fifty years of studying Pokémon taught me one thing: you learn most with one at your side.', 'Three partners wait on the table beside me. Choose the one that feels right.');
   if (count('parcel')) {
-    await say('Professor Oak', 'Is that my parcel? Splendid! Custom-tuned sensors, fresh off the ferry.'); give('parcel', -1); setFlag('dex'); sfx('item');
+    await say('Professor Oak', 'Is that my parcel? Splendid! Custom-tuned sensors, fresh off the ferry.'); give('parcel', -1); setFlag('dex'); sfx('item'); await G.celebrate?.('item', 'dex');
     await say('', 'Professor Oak handed you a Pokédex!', 'Professor Oak|It records every Pokémon you meet. Fill its pages and you will help finish my life\'s work.', '{rival}|Hey, Gramps! Saving the best gadgets for {name} again?', 'Professor Oak|Patience. There is one for each of you, and a starter kit of Poké Balls.');
     await gotItem('pokeball', 10); await gotItem('potion', 5);
     await say('Professor Oak', 'Weaken a wild Pokémon before you throw. North of Viridian Forest waits the Pewter Gym, and your first real test.'); healed(); return;
@@ -62,7 +63,7 @@ npc('lab', 'oak', 'Professor Oak', 'oak', 0, -3.5, { talk: async () => {
   const blurb = { bulbasaur: 'A calm Grass-type with a budding seed on its back.', charmander: 'A spirited Fire-type. Oak notes it has trained to crack stone with Metal Claw.', squirtle: 'A sturdy Water-type that can take a hit.' }[id];
   await say('Professor Oak', `${DEX[id].name}. ${blurb}`);
   if (!await ask('Professor Oak', `Take ${DEX[id].name} as your partner?`)) return;
-  G.S.starter = id; setFlag('oakmet'); setFlag('mom'); addMon(makeMon(id, 5, { iv: 31, shiny: false, met: 'Pallet Town' })); sfx('catch'); G.refreshNpcs(); G.refreshHud();
+  G.S.starter = id; setFlag('oakmet'); setFlag('mom'); addMon(makeMon(id, 5, { iv: 31, shiny: false, met: 'Pallet Town' })); sfx('catch'); G.refreshNpcs(); G.refreshHud(); await G.celebrate?.('mon', id);
   await say('', `${G.S.name} received ${DEX[id].name}! Your lead Pokémon now follows you around.`, `{rival}|Then this one's mine. ${DEX[rivalStarter()].name} looks tougher anyway.`, 'Professor Oak|When the Surge gauge fills in battle, unleash it for a strike that never misses.');
 } }));
 npc('lab', 'rival1', '{rival}', 'blue', -2, -1.5, { yaw: 1, when: () => !flag('rival1'), talk: () => (G.S.starter ? rival1() : say('{rival}', 'Took you long enough. Go on, pick first. I\'ll just take whatever beats yours.')) });
@@ -103,7 +104,7 @@ npc('museum', 'museumguy', 'Dr. Vale', 'vale', 2, -3.5, { yaw: -0.3, talk: async
   const f = count('helix') ? ['helix', 'omanyte'] : count('dome') ? ['dome', 'kabuto'] : null;
   if (!f) return say('Dr. Vale', flag('revived') ? 'How is our ancient friend adjusting to the modern world?' : 'Bring me any fossil and my revival chamber will do the rest. Mt. Moon is rich with them.');
   if (!await ask('Dr. Vale', `A genuine ${ITEMS[f[0]].name}! Shall I revive it?`)) return;
-  give(f[0], -1); setFlag('revived'); sfx('surge'); G.area.onEvent?.('revive'); await wait(0.8); sfx('catch'); const b = addMon(makeMon(f[1], 15, { iv: 25, met: 'Pewter Museum' })); G.refreshHud();
+  give(f[0], -1); setFlag('revived'); sfx('surge'); G.area.onEvent?.('revive'); await wait(0.8); sfx('catch'); const b = addMon(makeMon(f[1], 15, { iv: 25, met: 'Pewter Museum' })); G.refreshHud(); await G.celebrate?.('mon', f[1]);
   await say('', `The ${ITEMS[f[0]].name} hummed with light… and ${DEX[f[1]].name} emerged!${b ? ' It was sent to your PC.' : ''}`);
 } });
 trainer('p_gym', 'g1', 'Jr. Trainer Flint', 'camper2', { x: 2.5, z: 1.8, yaw: -2.2 }, [['geodude', 9, ['tackle', 'rockthrow', 'harden']], ['sandshrew', 10, ['scratch', 'mudslap', 'harden']]], 'Nobody reaches Brock without going through me!', 'I\'m out of steam.', 'Brock is tougher than I am. Way tougher.', { sight: 5, biome: 'rock', heal: 1 });
@@ -111,7 +112,7 @@ npc('p_gym', 'brock', 'Brock', 'brock', 0, -9.5, { talk: async () => {
   if (flag('brock')) return say('Brock', 'The road east leads through Mt. Moon. Stay steady.');
   await say('Brock', 'I\'m Brock, leader of the Pewter Gym. My Pokémon and I were shaped by this mountain stone.', 'Show me whether your resolve is harder than rock.');
   if (!await G.fight({ team: [['geodude', 10, ['tackle', 'rockthrow', 'harden']], ['onix', 12, ['tackle', 'rocktomb', 'screech', 'harden']]], trainer: { name: 'Leader Brock', look: 'brock', smart: 0.45, boss: true, soft: 0.65, prize: 1500 }, biome: 'rock' })) return;
-  setFlag('brock'); G.S.badges.push('boulder'); await say('Brock', 'I misjudged you. Your team bends where mine would break.'); sfx('badge'); await say('', 'You earned the Boulder Badge!');
+  setFlag('brock'); G.S.badges.push('boulder'); await say('Brock', 'I misjudged you. Your team bends where mine would break.'); await gotBadge('boulder', 'Boulder');
   await gotItem('tm_bomb'); await gotItem('revive', 1); healed(); await say('Brock', 'Use that disc from your bag to teach Rock Tomb. Marts will now stock better supplies for you.');
 } });
 
@@ -151,7 +152,7 @@ npc('c_gym', 'misty', 'Misty', 'misty', 0, -9.5, { talk: async () => {
   if (flag('misty')) return say('Misty', 'Cross Nugget Bridge and find Bill. He\'s odd, but brilliant.');
   await say('Misty', 'So you\'re the new challenger. I\'m Misty, and my strategy is simple: all-out attack with Water types.', 'Ready to get soaked?');
   if (!await G.fight({ team: [['staryu', 17, ['waterpulse', 'swift', 'tackle', 'harden']], ['starmie', 20, ['waterpulse', 'swift', 'watergun', 'confusion']]], trainer: { name: 'Leader Misty', look: 'misty', smart: 0.55, boss: true, surge: true, prize: 2500 }, biome: 'water' })) return;
-  setFlag('misty'); G.S.badges.push('cascade'); await say('Misty', 'Whoa. You really rode that wave. Take this, you earned it.'); sfx('badge'); await say('', 'You earned the Cascade Badge!'); await gotItem('tm_pulse'); await gotItem('superpotion', 3); healed();
+  setFlag('misty'); G.S.badges.push('cascade'); await say('Misty', 'Whoa. You really rode that wave. Take this, you earned it.'); await gotBadge('cascade', 'Cascade'); await gotItem('tm_pulse'); await gotItem('superpotion', 3); healed();
 } });
 // ---------------- Nugget Bridge ----------------
 const bridge = [['Bug Catcher Sol', 'bug4', [['butterfree', 15], ['beedrill', 15]], 'Bridge rule number one: nobody crosses for free!', 'Rule two: lose gracefully.'],

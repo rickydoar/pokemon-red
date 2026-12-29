@@ -2,7 +2,7 @@ import './hd/ui.css';
 import { input, hit, held, clock, wait, clamp } from './core.js';
 import { sfx, audio } from './audio.js';
 import { G } from './state.js';
-import { typeColor, STATUS, nameOf, DEX, ITEMS } from './data.js';
+import { typeColor, STATUS, nameOf, DEX } from './data.js';
 
 // ---------- fonts ----------
 const FONTS = [['HD Sans', 'figtree-latin-wght-normal', '300 900', 'normal'], ['HD Punch', 'barlow-condensed-latin-800-italic', '800', 'italic'], ['HD Serif', 'cormorant-garamond-latin-wght-normal', '300 700', 'normal'], ['HD Serif', 'cormorant-garamond-latin-wght-italic', '300 700', 'italic'], ['HD Logo', 'lilita-one-latin-400-normal', '400', 'normal']];
@@ -48,6 +48,14 @@ const ICONS = {
   help: 'M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zm0 4.5c-2.2 0-3.7 1.3-3.8 3.3h2.2c.1-.9.7-1.4 1.6-1.4s1.5.5 1.5 1.3c0 1.4-2.6 1.6-2.6 4v.6h2.2v-.5c0-1.6 2.7-1.9 2.7-4.2 0-1.9-1.6-3.1-3.8-3.1zm0 9a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6z',
   pin: 'M12 2a7.5 7.5 0 0 1 7.5 7.5C19.5 15 12 22 12 22S4.5 15 4.5 9.5A7.5 7.5 0 0 1 12 2zm0 4.7a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6z',
   diamond: 'M12 2l10 10-10 10L2 12z',
+  plus: 's:M12 5v14M5 12h14',
+  minus: 's:M5 12h14',
+  target: 's:M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM12 2v4M12 18v4M2 12h4M18 12h4',
+  heal: 'M9 3h6v6h6v6h-6v6H9v-6H3V9h6z',
+  key: 'M8 6a6 6 0 0 1 5.7 4.2H22v3.6h-2V17h-3.4v-3.2h-2.9A6 6 0 1 1 8 6zm-1 4a2 2 0 1 0 0 4 2 2 0 0 0 0-4z',
+  grid: 'M3 3h8v8H3zm10 0h8v8h-8zM3 13h8v8H3zm10 0h8v8h-8z',
+  coin: 'M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zm0 4a6 6 0 1 0 0 12 6 6 0 0 0 0-12z',
+  rotate: 's:M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4',
   // types
   normal: 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zm0 5a4 4 0 1 0 0 8 4 4 0 0 0 0-8z',
   fire: 'M13 1.5c.8 4.5 6.5 7 6.5 13a7.5 7.5 0 0 1-15 0c0-3 1.6-5 3-6.5.2 2 1 3 2 3.5C9 7.5 10.5 4 13 1.5zM12 13c-1.5 2-3 3-3 5a3 3 0 0 0 6 0c0-2-1.5-3-3-5z',
@@ -94,7 +102,6 @@ export function el(html, cls = '', parent = root, tag = 'div') { const d = docum
 
 // Swap the text glyphs authored in main.js and menus.js for drawn icons.
 const HUD_ICONS = { menu: 'menu', team: 'ball', bag: 'bag', map: 'map', mute: 'sound' };
-const MENU_ICONS = { team: 'ball', bag: 'bag', dex: 'dex', map: 'map', card: 'medal', save: 'save', help: 'help', title: 'run' };
 function dressHud(h) {
   const ar = h.querySelector('.arrow'); if (ar) ar.innerHTML = icon('nav');
   for (const b of h.querySelectorAll('.btns button[data-m]')) {
@@ -107,14 +114,6 @@ function dressHud(h) {
   }
   const hint = h.querySelector('.hint');
   if (hint && !hint.children.length) hint.innerHTML = hint.textContent.split(' · ').map((s) => { const [k, ...w] = s.split(' '); return `<span><kbd>${esc(k)}</kbd>${esc(w.join(' '))}</span>`; }).join('');
-}
-function dressModal(body, cls) {
-  if (cls.includes('mainmenu')) for (const b of body.querySelectorAll('button[data-i]')) {
-    const k = b.dataset.i, name = k === 'mute' ? (audio.muted ? 'mute' : 'sound') : MENU_ICONS[k], t = b.firstChild;
-    if (!name || t?.nodeType !== 3) continue;
-    t.textContent = t.textContent.replace(/^\S+\s/, ''); b.insertAdjacentHTML('afterbegin', icon(name));
-  }
-  for (const b of body.querySelectorAll('button.it[data-i]')) { const s = b.firstElementChild; if (ITEMS[b.dataset.i] && s?.tagName === 'SPAN' && !s.firstElementChild) s.innerHTML = itemIcon(b.dataset.i); }
 }
 export const types = (ts) => ts.map((t) => `<span class="type t-${t}" style="--c:${typeColor(t)}">${icon(t)}${t}</span>`).join('');
 export const statusTag = (s) => (s ? `<span class="st" style="--c:${STATUS[s][1]}">${STATUS[s][0]}</span>` : '');
@@ -129,8 +128,11 @@ export const topUI = () => stack[stack.length - 1];
 export function pushUI(h) { stack.push(h); input.pressed.clear(); return h; }
 export function popUI(h) { const i = stack.indexOf(h); if (i >= 0) stack.splice(i, 1); h.el?.remove(); }
 export function closeAllUI() { while (stack.length) stack.pop().el?.remove(); }
+const tickers = [];
+export const onUITick = (fn) => tickers.push(fn);
 export function tickUI(dt) {
   topUI()?.tick?.(dt);
+  for (const f of tickers) f(dt);
   for (let i = live.length - 1; i >= 0; i--) { const a = live[i]; a.t += dt; if (a.fn?.(a.t, dt) === false || a.t >= a.dur) { live.splice(i, 1); a.end?.(); } }
   syncAnimations(dt);
 }
@@ -195,6 +197,7 @@ export async function say(who, ...lines) {
     let w = who; const k = line.indexOf('|'); if (k >= 0) { w = line.slice(0, k); line = line.slice(k + 1); }
     line = fmt(line); (G.log ||= []).push(line);
     if (G.autoDialog) { await null; continue; }
+    G.onLine?.(fmt(w || ''), line);
     await new Promise((res) => {
       setDlg(w, ''); let n = 0, shown = -1, done = false; dlg.classList.remove('done');
       // The unrevealed tail keeps its space so words never jump between lines.
@@ -212,7 +215,7 @@ export async function say(who, ...lines) {
 export function choose(who, text, opts, { back } = {}) {
   opts = opts.map((o) => (typeof o === 'string' ? { label: o, value: o } : o));
   if (G.autoDialog) return Promise.resolve(opts[G.autoChoice ?? 0].value);
-  if (text) { setDlg(who, fmt(text)); dlg.classList.add('done'); }
+  if (text) { G.onLine?.(fmt(who || ''), fmt(text)); setDlg(who, fmt(text)); dlg.classList.add('done'); }
   return new Promise((res) => {
     const box = el(opts.map((o, i) => `<button data-i="${i}" class="${o.off ? 'off' : ''}">${o.html || esc(o.label)}</button>`).join(''), 'choice panel');
     const fin = (v) => { popUI(h); hideDlg(); res(v); };
@@ -227,20 +230,22 @@ const layers = {};
 export function layer(id) { return (layers[id] ||= Object.assign(el('', id), { id })); }
 const CREST = '<svg class="crest" viewBox="0 0 320 24" aria-hidden="true"><path d="M0 12h128M192 12h128" stroke="currentColor" stroke-width="1"/><path d="M160 2l10 10-10 10-10-10z" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M160 7l5 5-5 5-5-5zM140 9l3 3-3 3-3-3zM180 9l3 3-3 3-3-3z" fill="currentColor"/></svg>';
 export function banner(title, sub = '') { const L = layer('banner'); L.innerHTML = `<div><span class="kick">Kanto</span><h1>${esc(title)}</h1>${CREST}<p>${esc(sub)}</p></div>`; const d = L.firstChild; uiAfter(4.6, () => d.remove()); }
-export async function fade(to, color = '#000', ms = 280) { const L = layer('fade'); L.style.background = color; L.style.transitionDuration = (clock.skip ? 0 : ms) + 'ms'; L.style.opacity = to; await wait(ms / 1000); }
+export async function fade(to, color = '#000', ms = 280) { const own = G.onFade?.(to); if (own) return own; const L = layer('fade'); L.style.background = color; L.style.transitionDuration = (clock.skip ? 0 : ms) + 'ms'; L.style.opacity = to; await wait(ms / 1000); }
 
 // Generic modal. build(body, close, refresh) renders content with data-i buttons; onPick(i, close, refresh)
-export function modal(title, cls, build, onPick, { closable = true, onFocus, keys, empty } = {}) {
+export function modal(title, cls, build, onPick, { closable = true, onFocus, keys, empty, ico, kicker, foot, after, tick } = {}) {
   return new Promise((res) => {
-    const ov = el(`<div class="modal panel ${cls}"><header><h2>${title}</h2>${closable ? `<button class="close" aria-label="Close">${icon('close')}</button>` : ''}</header><div class="body"></div></div>`, 'overlay');
+    const ov = el(`<div class="modal panel ${cls}"><header>${ico ? `<span class="mico">${icon(ico)}</span>` : ''}<div class="mttl">${kicker ? `<span class="mkick">${kicker}</span>` : ''}<h2>${title}</h2></div>${closable ? `<button class="close" aria-label="Close">${icon('close')}</button>` : ''}</header><div class="body"></div>${foot ? `<footer>${foot.map(([k, l]) => `<span><kbd>${k}</kbd>${l}</span>`).join('')}</footer>` : ''}</div>`, 'overlay' + (ico || cls.includes('screen') ? ' scr' : ''));
     const body = ov.querySelector('.body');
     let closed = false;
     const close = (v) => { if (closed) return; closed = true; popUI(h); res(v ?? null); };
-    const refresh = () => { const st = [...body.querySelectorAll('.scroll')].map((s) => s.scrollTop); body.innerHTML = build(); dressModal(body, cls); [...body.querySelectorAll('.scroll')].forEach((s, i) => (s.scrollTop = st[i] || 0)); h?.refresh(); api.after?.(); };
-    const api = { body, close, refresh, ov };
-    body.innerHTML = build(api); dressModal(body, cls);
+    const refresh = () => { const st = [...body.querySelectorAll('.scroll')].map((s) => s.scrollTop); body.innerHTML = build(); [...body.querySelectorAll('.scroll')].forEach((s, i) => (s.scrollTop = st[i] || 0)); h?.refresh(); api.after?.(); };
+    const api = { body, close, refresh, ov, after };
+    body.innerHTML = build(api);
     var h = nav(body, (i, b) => { if (!closed) onPick(i, api, b); }, { start: Math.max(0, [...body.querySelectorAll('button[data-i]')].findIndex((b) => b.classList.contains('start'))), onBack: closable ? () => close(null) : null, onFocus: onFocus && ((b) => onFocus(b.dataset.i, api)), keys: keys && ((n) => keys(n, api)) });
     h.el = ov; h.api = api; h.title = title;
+    if (tick) { const t0 = h.tick; h.tick = (dt) => { t0(dt); if (!closed) tick(dt, api); }; }
+    after?.(api);
     ov.querySelector('.close')?.addEventListener('click', () => { if (topUI() === h) { sfx('back'); close(); } });
     pushUI(h);
   });
@@ -269,5 +274,5 @@ export function floatText(pos, text, cls, cam) {
     d.style.opacity = Math.min(1, t / 0.04 + 0.3, (1 - k) / 0.22);
   }, () => d.remove());
 }
-export function flashScreen(c = '#fff', a = 0.6) { if (clock.skip) return; const L = layer('flash'); L.style.background = c; L.animate([{ opacity: a }, { opacity: 0 }], { duration: 400, easing: 'ease-out' }); }
+export function flashScreen(c = '#fff', a = 0.6) { if (clock.skip || G.ownsFlash?.()) return; const L = layer('flash'); L.style.background = c; L.animate([{ opacity: a }, { opacity: 0 }], { duration: 400, easing: 'ease-out' }); }
 export const dexNo = (id) => '#' + String(DEX[id].no).padStart(3, '0');

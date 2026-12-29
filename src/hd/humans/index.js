@@ -102,7 +102,7 @@ export function createHuman(look, def) {
     // Scenes lit by createSky carry a mist hook; anything else is an enclosed or legacy scene.
     mat.userData.u.uIndoor.value = outdoorScenes.get(s)?.mist ? 0 : 1;
   };
-  const h = { obj, speed: 0, reach: 0, cheer: 0, talking: false, auto: true, hd: true, lookAt: null, bones: Object.fromEntries(bones.map((bn) => [bn.name, bn])), mesh, look: L, height: 1.62 * L.scale };
+  const h = { obj, speed: 0, reach: 0, cheer: 0, jump: null, talking: false, auto: true, hd: true, lookAt: null, bones: Object.fromEntries(bones.map((bn) => [bn.name, bn])), mesh, look: L, height: 1.62 * L.scale };
   const A = makeAnimator(h, L, bones, mat.userData.u);
   const react = makeReactor(h, A);
   h.update = (dt) => {
