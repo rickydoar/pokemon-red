@@ -12,10 +12,11 @@ export const v3 = (a) => `vec3(${f(a[0] ?? a.x)},${f(a[1] ?? a.y)},${f(a[2] ?? a
 export const curve = (pts) => new THREE.CatmullRomCurve3(pts.map(V), false, 'centripetal');
 export const ch = (i) => `vP${i >> 2}.${'xyzw'[i & 3]}`;
 
-/** Piecewise-linear lookup over evenly spaced keys. */
+/** Smooth (Catmull-Rom) lookup over evenly spaced keys. */
 export function keys(k, t) {
-  const x = clamp(t, 0, 1) * (k.length - 1), i = Math.min(k.length - 2, Math.floor(x)), u = x - i;
-  return k[i] + (k[i + 1] - k[i]) * (u * u * (3 - 2 * u));
+  const n = k.length - 1, x = clamp(t, 0, 1) * n, i = Math.min(n - 1, Math.floor(x)), u = x - i;
+  const a = k[Math.max(0, i - 1)], b = k[i], c = k[i + 1], d = k[Math.min(n, i + 2)];
+  return b + 0.5 * u * (c - a + u * (2 * a - 5 * b + 4 * c - d + u * (3 * (b - c) + d - a)));
 }
 
 /** Tangent frame matching the kit's face projection. */
@@ -85,7 +86,39 @@ export class Surfaces {
       return { p, ...attr(v, a, x, y, p, F[j]) };
     }, { wrap: true });
   }
+  /** Surface of revolution. prof: [[r, y], ...] running bottom to top; placed by matrix M. */
+  lathe(prof, nu, M, attr, o = {}) {
+    const c = new THREE.CatmullRomCurve3(prof.map(([r, y]) => new THREE.Vector3(r, y, 0)), false, 'centripetal');
+    const nv = o.nv || (prof.length - 1) * 3, nm = new THREE.Matrix3().getNormalMatrix(M);
+    return this.grid(nu, nv, (u, v) => {
+      const q = c.getPoint(v), a = u * Math.PI * 2, r = Math.max(0, q.x);
+      const l = new THREE.Vector3(Math.cos(a) * r, q.y, -Math.sin(a) * r);
+      const t = c.getTangent(clamp(v, 0.001, 0.999));
+      const n = new THREE.Vector3(Math.cos(a) * t.y, -t.x, -Math.sin(a) * t.y).normalize().applyMatrix3(nm).normalize();
+      const p = l.clone().applyMatrix4(M);
+      return { p, n, ...attr(v, a, l, p) };
+    }, { wrap: true });
+  }
+  /** Ellipsoid. attr(dir) where dir is the unit direction in local space. */
+  ball(c, r, nu, nv, attr, q = new THREE.Quaternion()) {
+    const C0 = V(c), R = typeof r === 'number' ? new THREE.Vector3(r, r, r) : V(r);
+    return this.grid(nu, nv, (u, v) => {
+      const a = u * Math.PI * 2, b = (v - 0.5) * Math.PI;
+      const d = new THREE.Vector3(Math.cos(a) * Math.cos(b), Math.sin(b), -Math.sin(a) * Math.cos(b));
+      const p = d.clone().multiply(R).applyQuaternion(q).add(C0), n = d.clone().divide(R).normalize().applyQuaternion(q);
+      return { p, n, ...attr(d, p) };
+    }, { wrap: true });
+  }
 }
+
+/** Matrix placing local +Y along `up` at `at`. */
+export function place(at, up, spin = 0, s = 1) {
+  const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), V(up).normalize());
+  q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), spin));
+  return new THREE.Matrix4().compose(V(at), q, new THREE.Vector3(s, s, s));
+}
+/** Quaternion turning local +Z toward dir. */
+export const facing = (dir) => new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(V(dir), new THREE.Vector3(), new THREE.Vector3(0, 1, 0)));
 
 /** Parallel-transported frames along a curve. */
 export function frames(c, nv, up, twist) {
@@ -213,8 +246,8 @@ export function lowest(ctx) {
 /** Lift the body out of the floor; `settle` also pulls it down onto the floor. */
 export function ground(ctx, settle = 0, slack = 0.004) {
   const lo = lowest(ctx);
-  if (settle > 0) ctx.pivot.position.y -= lo * settle;
-  else if (lo < -slack) ctx.pivot.position.y -= lo + slack;
+  if (lo < -slack) ctx.pivot.position.y -= lo + slack * (1 - settle);
+  else if (settle > 0) ctx.pivot.position.y -= lo * settle;
 }
 
 /** Rotate the pivot about a point instead of the origin. */
