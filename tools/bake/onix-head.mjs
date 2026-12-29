@@ -22,6 +22,7 @@ export function headShells(K) {
   // ---------- cranium ----------
   const IN = [0.04, 0.02, -0.02], UP = [0.05, 0.3, -0.05];
   const bw = 0.024;
+  // Underside of the brow.
   const under = through(T(-2, 0.1, 0), T(2, 0.1, 0), T(0, 0.75, 0.1), UP);
   // The forehead is one broad shield that runs straight down into the brow.
   const fore = through(T(-1, 0.55, bw), T(1, 0.55, bw), [0.03, 0.15, 0.075], IN);
@@ -43,6 +44,7 @@ export function headShells(K) {
     P(0, 0.14, 0.08, 0, 1, 0.55),
   ];
   const cranium = solid([...DOME, fore, off(EYE, bw), P(0, 0.0, 0.19, 0, 0.45, 1), LIP, P(0.15, -0.1, 0.0, 0.5, -1, 0.2)], r);
+  // Socket: everything in front of the eye plane below the brow line, fading out past the temple.
   const sIn = E(0, -0.3, 0.05);
   const sock = poly([flip(EYE), flip(under), P(-0.05, 0, 0, -1, 0, 0), off(EYE, 0.3), P(0, -0.4, 0, 0, -1, 0),
     through(E(1.2, 0.6, 0), E(1.15, -0.5, 0), E(3.4, 0, 0.04), sIn)], 0.006);
@@ -81,6 +83,7 @@ export function headShells(K) {
     P(0.0, lipY(0.25) - 0.008, 0.25, 0.3, -1, 0), P(0, lipY(0.26) - 0.004, 0.262, 0, -0.8, 1)], 0.009);
 
   // ---------- horn ----------
+  // A tall blade with a flat front and a flared collar at its foot.
   const blade = (w, z0, z1, y, taper, top, lean = 0) => solid([
     P(w, y, (z0 + z1) / 2 + 0.01, 1, taper, 0.3),
     P(w, y, (z0 + z1) / 2 - 0.012, 1, taper, -0.3),
@@ -101,8 +104,10 @@ export function headShells(K) {
   ], 0.005);
 
   // ---------- mouth ----------
+  // Cavities leave a thick stone rim.
   const cav = (y0, y1, g = 0, back = 0.0) => poly([...grow(both(SIDE), -0.028 - g), P(0, 0, back, 0, 0, -1), flip(LIP, y1), off(LIP, -y0)], 0.012);
   const palate = cav(-0.06, 0.035);
+  // The back of the throat hangs below the lip and hides the hinge.
   const throat = ell([0, HINGE[1] + 0.005, HINGE[2] + 0.015], [0.1, 0.04, 0.05]);
 
   const skull = group(add(group(add(cranium), sub(mir(sock), 0.007))), add(mir(plate), 0.012), add(snout, 0.008), add(keel, 0.006), add(collar, 0.005), add(horn, 0.004), sub(palate, 0.005), add(throat, 0.01));
@@ -114,6 +119,7 @@ export function headShells(K) {
     P(0, lipY(0.225) - 0.055, 0.225, 0, -0.6, 1),
     P(0, lipY(0.05) - 0.065, 0.05, 0, -1, -0.6),
     P(0, -0.12, HINGE[2], 0, 0, -1)], 0.009)),
+  // rounded knuckle about the hinge stays tucked inside the skull at any gape
   add(cone([-0.075, HINGE[1] - 0.012, HINGE[2] + 0.01], [0.075, HINGE[1] - 0.012, HINGE[2] + 0.01], 0.035), 0.015));
   const troughCut = cav(-0.03, 0.055, 0.012, 0.01);
   const tongue = ell([0, lipY(0.11) - 0.036, 0.1], [0.056, 0.018, 0.08]);

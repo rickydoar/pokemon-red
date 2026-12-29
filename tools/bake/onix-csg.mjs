@@ -11,7 +11,6 @@ import { MeshoptSimplifier } from 'three/addons/libs/meshopt_simplifier.module.j
 const here = path.dirname(fileURLToPath(import.meta.url));
 export const V = (a) => (a.isVector3 ? a.clone() : new THREE.Vector3(a[0], a[1], a[2]));
 export const A3 = (v) => [v.x, v.y, v.z];
-export const sym = (pts) => pts.flatMap((p) => (Math.abs(p[0]) < 1e-7 ? [p] : [p, [-p[0], p[1], p[2]]]));
 
 const T = { GROUP: 0, POLY: 1, ELL: 2, CONE: 3, BOX: 4, PLANE: 5 };
 const node = (type, o) => ({ type, op: 0, mirror: 0, k: 0, round: 0, grow: 0, a: [0, 0, 0], b: [0, 0, 0], r: [0, 0, 0], ax: [1, 0, 0], ay: [0, 1, 0], az: [0, 0, 1], ...o });
@@ -46,7 +45,6 @@ export function hullPlanes(pts) {
 
 export const poly = (planes, round = 0.01) => node(T.POLY, { planes, round });
 export const hull = (pts, round = 0.01, extra = []) => poly([...hullPlanes(pts), ...extra], round);
-export const hullS = (pts, round = 0.01, extra = []) => hull(sym(pts), round, extra);
 export const ell = (c, r, dir, up) => node(T.ELL, { a: c, r: typeof r === 'number' ? [r, r, r] : r, ...(dir ? basis(dir, up) : {}) });
 /** Tapered capsule. With `flat` < 1 it is squashed along `up`. */
 export function cone(a, b, r0, r1 = r0, flat = 0, up = [0, 1, 0]) {
@@ -170,15 +168,6 @@ export async function meshShells(shells, { draft = false } = {}) {
   return out;
 }
 
-/** Intersection point of three planes. */
-export function meet(a, b, c) {
-  const m = new THREE.Matrix3().set(...a[0], ...b[0], ...c[0]).invert();
-  return A3(new THREE.Vector3(a[1], b[1], c[1]).applyMatrix3(m));
-}
-/** z on a plane at (x, y). */
-export const zAt = ([n, d], x, y) => (d - n[0] * x - n[1] * y) / n[2];
-export const yAt = ([n, d], x, z) => (d - n[0] * x - n[2] * z) / n[1];
-export const xAt = ([n, d], y, z) => (d - n[1] * y - n[2] * z) / n[0];
 export const flip = ([n, d], off = 0) => [[-n[0], -n[1], -n[2]], -d + off];
 
 // Averages a per-vertex value with its neighbours, across split vertices too.

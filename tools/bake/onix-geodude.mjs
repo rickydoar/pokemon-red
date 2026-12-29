@@ -96,11 +96,11 @@ fistParts.push(add(cone(at(0.03, 0.0, 0.07), at(0.065, 0.05, 0.1), 0.048 * fk, 0
 const mix = (a, b, t, o = [0, 0, 0]) => a.map((v, i) => v + (b[i] - v) * t + o[i]);
 const ua = A3(V(EL).sub(V(SH))), fa = A3(V(WR).sub(V(EL)));
 const arm = group(
-  add(cone(mix(SH, EL, -0.45), EL, 0.07, 0.058)),
-  add(ell(mix(SH, EL, 0.6, [0, 0.028, 0.012]), [0.068, 0.068, 0.1], ua), 0.03),
-  add(ell(mix(SH, EL, 0.5, [0, -0.024, -0.012]), [0.06, 0.052, 0.09], ua), 0.03),
-  add(ell(EL, 0.062), 0.025),
-  add(cone(EL, mix(EL, WR, 1.1), 0.062, 0.09), 0.03),
+  add(cone(mix(SH, EL, -0.45), EL, 0.078, 0.066)),
+  add(ell(mix(SH, EL, 0.6, [0, 0.028, 0.012]), [0.076, 0.076, 0.11], ua), 0.035),
+  add(ell(mix(SH, EL, 0.5, [0, -0.024, -0.012]), [0.066, 0.058, 0.1], ua), 0.035),
+  add(ell(EL, 0.068), 0.03),
+  add(cone(EL, mix(EL, WR, 1.1), 0.068, 0.092), 0.03),
   add(ell(mix(EL, WR, 0.48, [0.016, 0, 0]), [0.086, 0.086, 0.105], fa), 0.045),
   ...fistParts,
 );
@@ -114,7 +114,7 @@ const out = new Pack(), hips = S.idx('hips');
 const get = (M, i) => [M[i * 3], M[i * 3 + 1], M[i * 3 + 2]];
 for (let i = 0; i < B.n; i++) {
   const p = get(B.pos, i);
-  const bw = 1 - smooth(-0.005, 0.04, B.paint[0][i]);
+  const bw = 1 - smooth(-0.005, 0.055, B.paint[0][i]);
   // the chin below the mouth line follows the jaw bone
   const t = Math.abs(Math.atan2(p[0], p[2])) * MR / MW, below = mouthY(Math.min(t, 1.3)) - p[1];
   const jw = smooth(0.0, 0.05, below) * (1 - smooth(0.9, 1.6, t)) * smooth(0.0, 0.15, p[2]);
@@ -128,7 +128,7 @@ for (const [s, sg] of [['L', 1], ['R', -1]]) {
   for (let i = 0; i < A.n; i++) {
     const p = V(get(A.pos, i)), n = get(A.nor, i);
     const e = p.clone().sub(el).dot(bis), w = p.clone().sub(wr).dot(d2);
-    const lo = smooth(-0.05, 0.05, e), fi = smooth(-0.03, 0.05, w);
+    const lo = smooth(-0.075, 0.075, e), fi = smooth(-0.05, 0.05, w);
     out.vert([p.x * sg, p.y, p.z], [n[0] * sg, n[1], n[2]], [1 - (1 - A.ao[i]) * 1.8, 0, 0.5 + (A.curv[i] - 0.25) * 0.8, 0], [[bu, 1 - lo], [bl, lo * (1 - fi)], [bf, lo * fi]]);
   }
   for (let t = 0; t < A.idx.length; t += 3) {

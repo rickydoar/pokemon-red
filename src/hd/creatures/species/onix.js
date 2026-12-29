@@ -80,28 +80,29 @@ function guideLen(a, d0, d1, d, h) {
 
 /** Lays the neck chain along a curve from `a` to `target`, keeping every link length. */
 function solveNeck(out, a, target, d0, d1) {
-  const T = _t4.subVectors(target, a); const dist = T.length(), max = NECK_LEN * 0.95, min = NECK_LEN * 0.55;
+  const T = _t4.subVectors(target, a); const dist = T.length(), max = NECK_LEN * 0.93, min = NECK_LEN * 0.58;
   if (dist > max) T.multiplyScalar(max / dist); else if (dist < min) T.multiplyScalar(min / Math.max(dist, 1e-4));
   T.add(a);
-  let lo = 0.02, hi = 1.0;
-  for (let i = 0; i < 14; i++) { const h = (lo + hi) / 2; if (guideLen(a, d0, d1, T, h) > NECK_LEN * 1.01) hi = h; else lo = h; }
-  guideLen(a, d0, d1, T, lo);
+  let lo = 0.05, hi = 0.9;
+  for (let i = 0; i < 14; i++) { const h = (lo + hi) / 2; if (guideLen(a, d0, d1, T, h) > NECK_LEN * 1.03) hi = h; else lo = h; }
+  const total = guideLen(a, d0, d1, T, (lo + hi) / 2);
+  // Walk the guide by arc length, which stays continuous however the curve bends.
   out[0].copy(a);
-  let g = 0;
+  let g = 0, acc = 0, seg = _g[0].distanceTo(_g[1]), want = 0;
   for (let j = 1; j <= NL.length; j++) {
-    const p = out[j - 1], L = NL[j - 1];
-    while (g < 24 && _g[g + 1].distanceTo(p) < L) g++;
-    if (g >= 24) { _t3.subVectors(_g[24], _g[22]).normalize(); out[j].copy(p).addScaledVector(_t3, L); continue; }
-    // chord intersection on this guide span
-    const A = _g[g], B = _g[g + 1]; let s0 = 0, s1 = 1;
-    for (let k = 0; k < 10; k++) { const s = (s0 + s1) / 2; if (_t3.lerpVectors(A, B, s).distanceTo(p) < L) s0 = s; else s1 = s; }
-    out[j].lerpVectors(A, B, s1);
+    want += (NL[j - 1] / NECK_LEN) * total;
+    while (g < 23 && acc + seg < want) { acc += seg; g++; seg = _g[g].distanceTo(_g[g + 1]); }
+    out[j].lerpVectors(_g[g], _g[g + 1], clamp((want - acc) / Math.max(seg, 1e-6), 0, 1));
   }
-  for (let it = 0; it < 4; it++) {
-    out[NL.length].copy(T);
+  out[NL.length].copy(T);
+  // Restore exact link lengths with both ends pinned.
+  for (let it = 0; it < 10; it++) {
     for (let j = NL.length - 1; j > 0; j--) { _t3.subVectors(out[j], out[j + 1]).normalize(); out[j].copy(out[j + 1]).addScaledVector(_t3, NL[j]); }
-    for (let j = 1; j <= NL.length; j++) { _t3.subVectors(out[j], out[j - 1]).normalize(); out[j].copy(out[j - 1]).addScaledVector(_t3, NL[j - 1]); }
+    for (let j = 1; j < NL.length; j++) { _t3.subVectors(out[j], out[j - 1]).normalize(); out[j].copy(out[j - 1]).addScaledVector(_t3, NL[j - 1]); }
   }
+  // The socket link is short; keep it pointing along the neck.
+  _t3.subVectors(out[NL.length], out[NL.length - 1]).normalize();
+  out[NL.length].copy(out[NL.length - 1]).addScaledVector(_t3, NL[NL.length - 1]);
 }
 
 const D0 = new THREE.Vector3(-0.9, 1, 0.1).normalize(), D1 = new THREE.Vector3(0.55, 0.2, 1).normalize();
@@ -117,7 +118,7 @@ function layout(S, c) {
   // neck
   const T = _tg.copy(REST_T); T.x += c.bx + c.x; T.y += c.y; T.z += c.bz + c.z;
   const d0 = _d0.copy(D0); d0.z -= c.arch * 0.6; d0.x += c.bend; d0.normalize();
-  const d1 = _d1.copy(D1); d1.y += c.reach - c.arch * 0.5; d1.x += c.x * 1.5; d1.normalize();
+  const d1 = _d1.copy(D1); d1.y += c.reach - c.arch * 0.5; d1.x += clamp(c.x, -0.2, 0.2) * 1.2; d1.normalize();
   solveNeck(S.neck, a, T, d0, d1);
   if (c.down > 0) {
     // topple link by link, the upper links trailing slightly, so the chain never folds
@@ -133,7 +134,7 @@ function layout(S, c) {
     p.x += c.wave * Math.sin(c.ph - j * 0.9) * (j / NA) * (1 - (j / NA) * 0.5);
   }
   // tail leaves the anchor continuing the neck's sweep
-  let th = c.turn0 + 1.5 * (1 - c.mv * 0.75) + c.down * 0.3;
+  let th = 1.5 * (1 - c.mv * 0.75) + c.down * 0.3;
   for (let i = NA + 1; i < N; i++) {
     const j = i - NA - 1, u = j / (N - NA - 2);
     const rest = CURL[j] * (1 + c.curl), run = 0.06 + Math.sin(c.gait - j * 0.75) * (0.12 + 0.3 * u);
@@ -158,12 +159,12 @@ function carry(S, i, from) {
   _tq.setFromUnitVectors(_t2, _t1); S.q[i].copy(S.q[from]).premultiply(_tq);
 }
 
-const CTRL = { x: 0, y: 0, z: 0, bx: 0, bz: 0, arch: 0, bend: 0, reach: 0, down: 0, wave: 0, ph: 0, turn0: 0, curl: 0, gait: 0, mv: 0, wag: 0, tail: 0, ripple: 0 };
+const CTRL = { x: 0, y: 0, z: 0, bx: 0, bz: 0, arch: 0, bend: 0, reach: 0, down: 0, wave: 0, ph: 0, curl: 0, gait: 0, mv: 0, wag: 0, tail: 0, ripple: 0 };
 const BIND = makeSpine(); layout(BIND, CTRL);
 
 // ---------- animation ----------
 const SET = clipSet(
-  ['x', 'y', 'z', 'bx', 'bz', 'arch', 'bend', 'reach', 'pitch', 'yaw', 'roll', 'curl', 'wag', 'tail', 'ripple', 'wave', 'jaw', 'nod'],
+  ['x', 'y', 'z', 'bz', 'arch', 'bend', 'reach', 'pitch', 'yaw', 'roll', 'curl', 'wag', 'tail', 'ripple', 'wave', 'jaw', 'nod'],
   {},
   (clip) => {
     const wind = { z: -0.22, y: 0.08, x: -0.04, arch: 0.9, reach: 0.5, pitch: -0.22, angry: 1, mouth: 0.3, curl: 0.2, tail: 0.3 };
@@ -185,7 +186,7 @@ const SET = clipSet(
       windup: wind, strike,
       clips: {
         intro: clip(1.4, [[0, { ...low, blink: 1 }], [0.12, { ...low, angry: 0.6 }], [0.4, { ...roar, y: 0.16 }, 'out'], [0.5, { ...roar, shake: 1 }], [0.8, { ...roar, shake: 0.3, yaw: 0.15 }], [1, {}]]),
-        attack: clip(0.9, [[0, {}], [0.28, wind, 'out'], [0.35, { ...wind, z: -0.21 }], [0.5, strike, 'out'], [0.58, { ...follow, shake: 0.7 }], [0.72, follow, 'out'], [1, {}]]),
+        attack: clip(0.9, [[0, {}], [0.26, wind, 'out'], [0.31, { ...wind, z: -0.21 }], [0.5, strike, 'swing'], [0.58, { ...follow, shake: 0.7 }], [0.72, follow, 'out'], [1, {}]]),
         shoot: clip(1.0, [[0, {}], [0.28, inhale, 'out'], [0.4, roarOut, 'snap'], [0.78, { ...roarOut, z: 0.16, shake: 0.4 }], [1, {}]]),
         charge: clip(1.1, [[0, {}], [0.25, strain, 'out'], [0.82, { ...strain, y: -0.16, mouth: 0.45, glow: 1, shake: 1.2, ripple: 1, tail: 0.6, sheen: 1 }, 'lin'], [1, { sheen: 1 }]]),
         hit: clip(0.7, [[0, { ...hit, z: -0.1 }], [0.18, hit, 'out'], [0.55, { z: -0.04, y: -0.05, pitch: 0.15, yaw: -0.15, angry: 0.8, blink: 0.4 }], [1, {}]], { scaled: true }),
@@ -213,6 +214,7 @@ const SET = clipSet(
 );
 
 const _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _v = new THREE.Vector3();
+const FLOOR = 0.006;
 const SOCK_V = new THREE.Vector3(...SOCK).multiplyScalar(HK);
 
 function attach(ctx) {
@@ -250,12 +252,12 @@ function apply(ctx, st) {
   const g = Math.sin(R.gait), br = Math.sin(t * 1.6);
 
   // the head's target trails on heavy springs
-  const tx = o.x + Math.sin(t * 0.8) * 0.04 * calm + Math.sin(t * 1.7) * 0.035 * bat * calm + g * 0.03 * mv - mv * 0.12;
+  const tx = o.x + Math.sin(t * 0.8) * 0.04 * calm + Math.sin(t * 1.7) * 0.035 * bat * calm + g * 0.03 * mv - mv * 0.08;
   const ty = o.y + br * 0.014 * calm - mv * 0.1 + Math.abs(g) * 0.025 * mv;
   const tz = o.z + Math.sin(t * 1.6 + 1) * 0.01 * calm + mv * 0.22 - st.wobble * 0.05;
   const lag = (s, v) => v + s.lag(v, dt, 0.06, st.fresh) * 0.6;
   c.x = lag(R.sx, tx); c.y = lag(R.sy, ty); c.z = lag(R.sz, tz);
-  c.bx = o.bx + mv * 0.16; c.bz = o.bz + mv * 0.12; c.arch = o.arch - mv * 0.3; c.bend = o.bend + Math.sin(t * 0.8 - 1) * 0.15 * calm + mv * 0.5; c.reach = o.reach;
+  c.bx = mv * 0.16; c.bz = o.bz + mv * 0.12; c.arch = o.arch - mv * 0.3; c.bend = o.bend + Math.sin(t * 0.8 - 1) * 0.15 * calm + mv * 0.3; c.reach = o.reach;
   c.down = dn; c.wave = (o.wave + 0.012 * calm) * live; c.ph = R.ph;
   // the heavy tail answers a beat late
   c.curl = (st.fresh ? R.sc.reset(o.curl) : R.sc.step(o.curl, dt)) + Math.sin(t * 0.9) * 0.04 * live;
@@ -291,13 +293,12 @@ function apply(ctx, st) {
   lo = Math.min(lo, lowY(R.jawPts, _m)) + sk.position.y;
   if (lo < FLOOR) sk.position.y += FLOOR - lo;
 }
-const FLOOR = 0.006;
 
 const mod = creature({
   id: 'onix', size: SIZE, height: 1.22, center: 0.6, radius: 0.48, mouthBone: 'skull',
   base: { c: 0xaeaba6, c2: 0x929092, lo: 0, hi: 0.9 },
   colors: { maw: 0x3a2a33, tongue: 0x6e424c },
-  shiny: { base: { c: 0xc4c25a, c2: 0x8f9a3c } },
+  shiny: { base: { c: 0xbcc45a, c2: 0x849a3a } },
   line: 0x2a2834, ao: 0x7e7a90, glow: 0xffc070,
   shade: { ramp: 0.12, soft: 0.14, rim: 0.4, spec: 0, shade: 0xf0ecf8, amb: 1.0 },
   glslHead: ROCK_HEAD, glsl: TONE, glslFace: face,

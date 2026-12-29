@@ -1,5 +1,6 @@
-// CSG distance-field mesher for Onix's sculpted head. Driven by tools/bake/onix.mjs.
+// CSG distance-field mesher for Onix's head and Geodude. Driven by tools/bake/onix-csg.mjs.
 //   onix mesh <scene> <out>        dense surface-nets mesh per shell
+//   onix norm <scene> <in> <out>   normal at each probe point
 //   onix attr <scene> <in> <out>   normal, occlusion, curvature and paint per vertex
 #include <cmath>
 #include <cstdio>
@@ -34,7 +35,7 @@ struct Shell { int root; float h, reach; V lo, hi; vector<int> paint; };
 vector<Node> nodes; vector<Shell> shells;
 
 static float ell(V q, V r) { V s = q / r; float k0 = len(s), k1 = len(s / r); return k1 < 1e-6f ? -min(r.x, min(r.y, r.z)) : k0 * (k0 - 1) / k1; }
-// Round cone. Evaluated in double: the quartic terms overflow float on longer segments.
+// Round cone, evaluated in double precision so the quartic terms stay accurate.
 static float cone(V p, V a, V b, float ra, float rb) {
   double bx = b.x - a.x, by = b.y - a.y, bz = b.z - a.z, l2 = bx * bx + by * by + bz * bz;
   if (l2 < 1e-12) return len(p - a) - max(ra, rb);
@@ -48,8 +49,8 @@ static float cone(V p, V a, V b, float ra, float rb) {
   return (sqrt(x2 * a2 * il2) + y * rr) * il2 - ra;
 }
 
-// Convex polyhedron with rounded edges. A smooth maximum keeps the field continuous; the
-// slight inset it adds on flat faces is negligible away from the edges.
+// Convex polyhedron with rounded edges. An exponential smooth maximum keeps the field
+// continuous; the slight inset it adds on flat faces is negligible away from the edges.
 static float poly(const Node &N, V p) {
   int n = N.planes.size(); float m = -1e3f, d[96];
   for (int i = 0; i < n; i++) { d[i] = dot(N.planes[i].n, p) - N.planes[i].d; m = max(m, d[i]); }
