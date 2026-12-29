@@ -139,16 +139,30 @@ export function supplies(C, x, z, ry) {
 }
 
 /** Hiker's tent with a bedroll. Opening faces +Z. */
-export function tent(C, x, z, ry, col = 0xd8783c) {
+export function tent(C, x, z, ry, col = 0xe0803c) {
   const K = C.K; K.push(x, 0, z, ry);
-  K.mat(col, 'cloth');
-  for (const s of [-1, 1]) K.grid(4, 6, (u, v) => [s * (1.3 * (1 - u)) * (1 - 0.08 * Math.sin(v * Math.PI)), 1.9 * u - 0.12 * Math.sin(u * Math.PI) * Math.sin(v * Math.PI), (v - 0.5) * 3, 0.75 + u * 0.3], { two: true, su: 2, sv: 3 });
-  K.col(mul(col, 0.8)); K.face([[-1.3, 0, -1.5], [1.3, 0, -1.5], [0, 1.9, -1.5]], [0, 0, -1]); K.face([[-1.3, 0, -1.5], [1.3, 0, -1.5], [0, 1.9, -1.5]], [0, 0, 1], 0.5);
-  K.col(mul(col, 0.9)); for (const s of [-1, 1]) K.face([[s * 1.3, 0, 1.5], [s * 0.7, 0, 1.55], [0, 1.9, 1.5]], [0, 0, 1]);
-  wood(K); K.rod([0, 0, 1.52], [0, 2.05, 1.52], 0.04); K.rod([0, 1.92, -1.7], [0, 1.92, 1.8], 0.04);
-  K.mat(0x4a78b0, 'cloth'); K.box(0.3, 0.08, 0.2, 0.8, 0.14, 1.9, { b: 0.06 });
-  K.mat(0x5a8a50, 'cloth'); K.box(-1.7, 0.4, 1.0, 0.6, 0.8, 0.4, { b: 0.12 }); K.mat(0xc84a40, 'cloth'); K.rod([-2.1, 0.92, 1.0], [-1.3, 0.92, 1.0], 0.16, 0.16, 8, { bottom: true });
-  K.pop(); C.A.circ(x, z, 1.7);
+  const H = 2, W = 1.45, L = 3.2;
+  const S = (s, u, v) => { const sagk = Math.sin(u * Math.PI) * Math.sin(v * Math.PI); return [s * W * (1 - u) * (1 - 0.1 * sagk), H * u - 0.18 * sagk - 0.1 * Math.sin(v * Math.PI) * u, (v - 0.5) * L]; };
+  for (const s of [-1, 1]) {
+    K.mat(col, 'cloth'); K.grid(5, 6, (u, v) => [...S(s, 0.25 + u * 0.75, v), 0.85 + u * 0.2], { two: true, su: 2, sv: 3 });
+    K.mat(0x3e6a8a, 'cloth'); K.grid(1, 6, (u, v) => [...S(s, u * 0.25, v), 0.8], { two: true, su: 0.6, sv: 3 });
+  }
+  K.mat(mul(col, 0.75), 'cloth'); K.face([[-W, 0, -L / 2], [W, 0, -L / 2], [0, H, -L / 2]], [0, 0, -1]);
+  K.col(mul(col, 0.4)); K.face([[-W, 0, -L / 2 + 0.01], [W, 0, -L / 2 + 0.01], [0, H, -L / 2 + 0.01]], [0, 0, 1]);
+  for (const s of [-1, 1]) {
+    K.mat(mul(col, 0.92), 'cloth'); K.grid(3, 3, (u, v) => [s * W * (1 - v) * (1 - u * 0.45), H * v, L / 2 + u * 0.25 * (1 - v)], { two: true });
+    K.mat(0xd8b888, 'rope'); K.tube([[0, H, s * L / 2], [0, 0, s * (L / 2 + 1.2)]], 0.015, 3);
+    wood(K); K.cyl(0, -0.1, s * (L / 2 + 1.2), 0.04, 0.04, 0.3, 5);
+  }
+  wood(K); K.rod([0, 0, L / 2], [0, H + 0.15, L / 2], 0.045); K.rod([0, 0, -L / 2], [0, H + 0.15, -L / 2], 0.045);
+  K.mat(0x5a8ac0, 'cloth'); K.box(0.35, 0.1, 0.1, 0.85, 0.18, 2, { b: 0.08 }); K.mat(0xf0e8d8, 'cloth'); K.box(0.35, 0.22, -0.7, 0.6, 0.12, 0.35, { b: 0.05 });
+  // backpack
+  K.push(-1.9, 0, 1.1, 0.5);
+  K.mat(0x5a8a50, 'cloth'); K.box(0, 0.42, 0, 0.62, 0.84, 0.42, { b: 0.14, ao: 0.3 }); K.mat(0x4a7a48, 'cloth'); K.box(0, 0.3, 0.22, 0.42, 0.36, 0.14, { b: 0.06 });
+  K.mat(0xc84a40, 'cloth'); K.rod([-0.42, 0.98, 0], [0.42, 0.98, 0], 0.17, 0.17, 10, { bottom: true });
+  K.pop();
+  lamp(C, 0, 1.45, L / 2 + 0.15, 0.9, { power: 1.2, reach: 5 });
+  K.pop(); C.A.circ(x, z, 1.8);
 }
 
 /** String of small bulbs between two world points. */
@@ -297,13 +311,14 @@ export function drillRig(C, x, z, ry) {
     K.pop();
   }
   metal(K, RK.dark); K.box(0, 1.2, 0, 2.6, 0.8, 4, { b: 0.1 });
-  metal(K, RK.light); K.box(0, 2.4, -0.6, 2.8, 1.8, 2.8, { b: 0.25, ao: 0.2 });
+  metal(K, RK.light); K.box(0, 2.4, -0.6, 2.8, 1.8, 2.8, { b: 0.3, ao: 0.2 });
+  metal(K, RK.dark); for (const s of [-1, 1]) for (let i = 0; i < 4; i++) K.box(s * 1.41, 2.3 + i * 0.18, 0.4, 0.05, 0.08, 0.5, { b: 0 });
   metal(K, RK.red); K.box(0, 1.85, -0.6, 2.86, 0.35, 2.86, { b: 0.1 });
   for (const s of [-1, 1]) { K.push(s * 1.41, 0, -0.6, (s * Math.PI) / 2); metal(K, RK.dark); K.extrude(roundRect(1.1, 1.0, 0.15).map(([a, b]) => [a, b + 2.6]), 0, 0.03, { b: 0, back: false }); emblem(K, 0, 2.6, 0.035, 0.75); K.pop(); }
   K.push(0, 0, -2.01, Math.PI); metal(K, RK.dark); K.box(0, 2.6, 0, 1.3, 1.0, 0.05, { b: 0 }); emblem(K, 0, 2.6, 0.03, 0.8); K.pop();
   // cab
-  metal(K, RK.mid); K.box(0, 3.7, -0.9, 1.6, 0.9, 1.5, { b: 0.15 });
-  glow(K, 0xff5040, CFX.soft); K.box(0, 3.75, -0.14, 1.2, 0.4, 0.05, { b: 0 });
+  metal(K, RK.mid); K.lathe(0, 3.25, -0.8, [[1.0, 0], [1.0, 0.2], [0.9, 0.6], [0.6, 0.95], [0, 1.05]], 16);
+  glow(K, 0xff5040, CFX.soft); K.lathe(0, 3.5, -0.8, [[1.0, 0], [0.95, 0.25]], 12, { a0: 0.5, arc: 2.14 });
   for (const s of [-1, 1]) { metal(K, STEEL); K.cyl(s * 1.05, 3.2, -1.6, 0.14, 0.12, 1.5, 8); metal(K, RK.dark); K.cyl(s * 1.05, 4.6, -1.6, 0.17, 0.17, 0.15, 8); }
   K.phase = 0.6; glow(K, 0xff8020, CFX.blink); K.ball(0, 4.3, -0.9, 0.2, 0.2, 0.2, 8, 5); K.phase = 0;
   // hazard collar and arm
@@ -339,4 +354,94 @@ export function barricade(C, x, z, ry) {
   const w = K.world(1.1, 1.25, 0); K.pop();
   C.halo(w.x, w.y, w.z, 0.8, 0xff9020, 0.5, { blink: ph });
   C.A.rect(x, z, 1.4, 0.4, ry);
+}
+
+// ---------------- camp and excavation ----------------
+
+/** Timber scaffold against a wall. Front faces +Z. */
+export function scaffold(C, x, z, ry, w = 5, h = 3.4) {
+  const K = C.K, hw = w / 2; K.push(x, 0, z, ry);
+  for (const s of [-1, 1]) for (const q of [-1, 1]) { wood(K, WOOD_D); K.box(s * hw, h / 2 + 0.5, q * 0.9, 0.24, h + 1.4, 0.24, { ao: 0.3 }); }
+  for (const q of [-1, 1]) {
+    wood(K); K.box(0, h - 0.15, q * 0.9, w + 0.6, 0.24, 0.2); K.box(0, h + 1.05, q * 0.9, w + 0.4, 0.12, 0.12);
+    K.beam([-hw, 0.3, q * 0.9], [hw, h - 0.3, q * 0.9], 0.14, 0.16); K.beam([hw, 0.3, q * 0.95], [-hw, h - 0.3, q * 0.95], 0.14, 0.16);
+  }
+  for (let i = 0; i < Math.floor(w / 0.4) + 1; i++) { wood(K, 0xc08a58); K.box(-hw + i * 0.4, h + 0.02, K.rnd(-0.05, 0.05), 0.37, 0.08, 2.3, { b: 0.015 }); }
+  // ladder
+  wood(K, 0xc08a58); for (const s of [-0.3, 0.3]) K.beam([hw * 0.5 + s, 0, 2.0], [hw * 0.5 + s, h + 0.8, 1.05], 0.08, 0.1);
+  for (let i = 1; i < 10; i++) { const t = i / 10; K.box(hw * 0.5, t * (h + 0.8), 2.0 - 0.95 * t, 0.6, 0.06, 0.06, { b: 0 }); }
+  K.at(-hw * 0.5, h + 0.06, 0, 0.3, () => crate(K, 0.7, 0xc08a55));
+  K.at(-hw * 0.5 + 0.9, h + 0.06, -0.3, 0, () => barrel(K, 0.8));
+  wood(K); K.box(-hw - 0.4, h + 1.2, 0.9, 1.2, 0.14, 0.14);
+  lamp(C, -hw - 0.8, h + 0.65, 0.9, 1.3);
+  K.pop(); C.A.rect(x, z, hw + 0.2, 1.1, ry);
+}
+
+/** Ring of stones around a small campfire with a kettle. */
+export function campfire(C, x, z) {
+  const K = C.K; K.push(x, 0, z, 0);
+  for (let i = 0; i < 9; i++) { const a = (i / 9) * 6.283; boulder(C.decor, C.R, x + Math.cos(a) * 0.6, 0.08, z + Math.sin(a) * 0.6, 0.2, 0.16, 0.18, 0x8a8498); }
+  wood(K, 0x5a3a2a); for (let i = 0; i < 4; i++) { const a = i * 1.57 + 0.4; K.rod([Math.cos(a) * 0.45, 0.05, Math.sin(a) * 0.45], [0, 0.4, 0], 0.07, 0.05, 5); }
+  glow(K, 0xff7020); K.ball(0, 0.1, 0, 0.35, 0.1, 0.35, 8, 4);
+  for (let i = 0; i < 5; i++) { const a = i * 1.26, d = i ? 0.14 : 0, h = i ? 0.4 : 0.65; glow(K, i ? 0xff8030 : 0xffc050); K.lathe(Math.cos(a) * d, 0.12, Math.sin(a) * d, [[0.05, 0], [0.14, h * 0.3], [0.08, h * 0.65], [0, h]], 6); }
+  metal(K); for (let i = 0; i < 3; i++) { const a = i * 2.09; K.rod([Math.cos(a) * 0.75, 0, Math.sin(a) * 0.75], [0, 1.5, 0], 0.025, 0.025, 4); }
+  K.rod([0, 1.5, 0], [0, 1.15, 0], 0.012, 0.012, 3); K.lathe(0, 0.85, 0, [[0, 0], [0.16, 0.02], [0.2, 0.15], [0.17, 0.28], [0.15, 0.28]], 10);
+  wood(K, WOOD_D); K.rod([1.3, 0.22, -0.8], [1.5, 0.22, 0.8], 0.24, 0.22, 8, { bottom: true });
+  K.pop();
+  C.lightAt(x, 0.9, z, 0xff8a40, 3, 9); C.halo(x, 0.5, z, 2.2, 0xff8a40, 0.45, { flicker: 1 });
+  for (let i = 0; i < 16; i++) C.mote(x + C.r(-0.2, 0.2), C.r(0.8, 2.4), z + C.r(-0.2, 0.2), 0xff9040, { rise: 1.2, drift: 0.3, k: 4, s: 0.03 });
+  C.A.circ(x, z, 0.8);
+}
+
+/** Collector's field table with maps, tools and a lantern. */
+export function digTable(C, x, z, ry) {
+  const K = C.K; K.push(x, 0, z, ry);
+  wood(K, 0xb88050); K.box(0, 0.95, 0, 2.4, 0.1, 1.2, { b: 0.02 });
+  wood(K, WOOD_D); for (const s of [-1, 1]) { K.beam([s, 0, -0.5], [s, 0.92, 0.4], 0.1); K.beam([s, 0, 0.5], [s, 0.92, -0.4], 0.1); }
+  K.box(0, 0.45, 0, 2, 0.08, 0.08);
+  K.mat(0xeadcb8, 'plain'); K.rbox(-0.3, 1.01, 0.05, 1.1, 0.02, 0.8, 0, 0.15, 0, { b: 0 });
+  K.mat(0x6a8ab0); for (let i = 0; i < 4; i++) K.rbox(-0.6 + i * 0.2, 1.025, (i % 2) * 0.2 - 0.1, 0.25, 0.01, 0.04, 0, i, 0, { b: 0 });
+  K.mat(0xd8c8a0); K.rod([0.5, 1.07, -0.3], [0.5, 1.07, 0.3], 0.07, 0.07, 8, { bottom: true });
+  K.mat(0x8a3a40); K.box(0.85, 1.06, 0.2, 0.35, 0.1, 0.45, { b: 0.01 }); K.mat(0x3a6a8a); K.rbox(0.85, 1.15, 0.2, 0.3, 0.08, 0.4, 0, 0.3, 0, { b: 0.01 });
+  lamp(C, -0.95, 1.3, -0.3, 1.2);
+  K.at(1.8, 0, 0.2, 0.4, () => crate(K, 0.8, 0xb07a4a));
+  // sieve and bucket
+  metal(K, 0x7a8494); K.lathe(-1.7, 0, 0.3, [[0.2, 0], [0.27, 0.45], [0.24, 0.45], [0.2, 0.1], [0, 0.1]], 10);
+  K.pop(); C.A.rect(x, z, 1.3, 0.7, ry);
+}
+
+/** Low rope fence on stakes. */
+export function ropeFence(C, pts) {
+  const K = C.K;
+  pts.forEach(([x, z], i) => {
+    wood(K, WOOD_D); K.cyl(x, -0.1, z, 0.07, 0.06, 1.1, 6);
+    if (i) { const [a, b] = pts[i - 1]; K.mat(0xd8b888, 'rope'); K.tube(sag([a, 0.9, b], [x, 0.9, z], 0.25, 8), 0.025, 4); }
+  });
+}
+
+/** Spiral ammonite relief set into rock, facing along ry. */
+export function ammonite(C, x, y, z, ry, s = 2) {
+  const K = C.K; K.push(x, y, z, ry, 0, 0, s);
+  K.mat(0x9a90a8, 'stone'); K.ball(0, 0, -0.25, 1.25, 1.2, 0.4, 14, 8, { wob: 0.08 });
+  const pts = []; for (let i = 0; i <= 60; i++) { const t = i / 60, a = t * Math.PI * 5.5, r = 0.06 + 0.85 * t * t; pts.push([Math.cos(a) * r, Math.sin(a) * r, 0.12]); }
+  K.mat(0xe0cca8, 'stone'); K.tube(pts, (t) => 0.03 + 0.24 * t * t, 8, { cap: true });
+  K.mat(0xc0a888, 'stone');
+  for (let i = 20; i < 60; i += 3) { const t = i / 60, p = pts[i], r = 0.03 + 0.24 * t * t; K.ball(p[0], p[1], p[2] + 0.01, r * 1.08, r * 1.08, r * 1.05, 6, 4); }
+  K.pop();
+}
+
+/** Carved standing stone with a glowing crescent. */
+export function menhir(C, x, z, ry, h = 3.4, col = 0x90c0ff) {
+  const K = C.K; K.push(x, 0, z, ry);
+  K.mat(0xa09ab8, 'stone');
+  K.extrude([[-0.6, -0.2], [0.6, -0.2], [0.5, h - 0.6], [0.15, h], [-0.25, h - 0.1], [-0.5, h - 0.7]], -0.3, 0.3, { b: 0.1 });
+  K.mat(0x8a84a4, 'stone'); K.box(0, 0.15, 0, 1.5, 0.5, 0.9, { b: 0.08 });
+  const moon = []; for (let i = 0; i <= 12; i++) { const a = 0.9 + (i / 12) * 4.48; moon.push([Math.cos(a) * 0.32, h - 1.1 + Math.sin(a) * 0.32]); }
+  for (let i = 12; i >= 0; i--) { const a = 1.25 + (i / 12) * 3.78; moon.push([0.13 + Math.cos(a) * 0.25, h - 1.1 + Math.sin(a) * 0.25]); }
+  K.phase = K.R(); glow(K, col, CFX.soft); K.extrude(moon, 0.3, 0.33, { b: 0, back: false });
+  for (let i = 0; i < 3; i++) K.box(0, h - 1.75 - i * 0.3, 0.31, 0.4 - i * 0.1, 0.06, 0.03, { b: 0 });
+  K.phase = 0;
+  const w = K.world(0, h - 1.1, 0.8); K.pop();
+  C.lightAt(w.x, w.y, w.z, col, 0.9, 5); C.halo(w.x, w.y, w.z, 1.2, col, 0.2);
+  C.A.circ(x, z, 0.7);
 }

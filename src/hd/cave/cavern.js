@@ -8,24 +8,29 @@ import { paint } from './scene.js';
  * `floor(x,z)` the ground height. `limit(x,z)` optionally caps how far rock may intrude.
  */
 export class Cavern {
-  constructor(box, { wall, roof, floor, limit, rough = 1, shoulder = 3.5, fieldStep = 0.5 }) {
-    Object.assign(this, { box, floor, limit, rough, shoulder });
+  constructor(box, { wall, roof, floor, limit, carve, rough = 1, shoulder = 3.5, fieldStep = 0.5 }) {
+    Object.assign(this, { box, floor, limit, carve, rough, shoulder });
     this.W = new Field2(box.x0, box.z0, box.w, box.d, fieldStep, wall);
     this.H = new Field2(box.x0, box.z0, box.w, box.d, fieldStep * 2, roof).blur(2, 2);
   }
   sdf(x, y, z) {
     const w = this.W.at(x, z), h = this.H.at(x, z), k = this.rough;
+    if (this.carve) return this.carve(x, y, z, this.base(x, y, z, w, h, k));
+    return this.base(x, y, z, w, h, k);
+  }
+  base(x, y, z, w, h, k) {
     if (w > 6 * k) return w;
     if (w < -9 * k && y < h - 6 * k) return Math.max(w, y - h);
-    // broad bulges, stacked ledges and vertical fluting
-    const big = f3(x * 0.11 / k, y * 0.16 / k, z * 0.11 / k) - 0.5;
-    const flute = n3(x * 0.38 / k + 9, y * 0.07 / k, z * 0.38 / k) - 0.5;
-    const ly = y / (2.6 * k) + big * 1.5, f = ly - Math.floor(ly);
-    const ledge = (smooth(0.55, 0.8, f) - smooth(0.8, 1, f)) * 0.5 * smooth(0.35, 0.6, n3(x * 0.15 + 3, ly * 0.5, z * 0.15));
-    const disp = (big * 4.2 + flute * 1.5 + ledge * 0.8) * k;
-    // walls lean in toward the roof
-    const lean = smooth(h * 0.35, h, y) * 2.5 * k;
-    let d = smax(w + disp + lean, (y - h) + big * 3 * k + flute * 1.2 * k, this.shoulder * k);
+    const X = x / k, Y = y / k, Z = z / k;
+    // broad masses, vertical ribs and stepped terraces
+    const big = f3(X * 0.09, Y * 0.1, Z * 0.09) - 0.5;
+    const rib = 1 - Math.abs(n3(X * 0.3 + 9, Y * 0.06, Z * 0.3) * 2 - 1);
+    const ly = Y / 3.4 + big * 1.6 + X * 0.03, f = ly - Math.floor(ly);
+    const step = (smooth(0.0, 0.25, f) * (1 - f)) * smooth(0.3, 0.55, n3(X * 0.12 + 3, ly * 0.4, Z * 0.12));
+    const disp = (big * 4.5 + (rib - 0.55) * 1.8 + step * 0.9) * k;
+    // walls curve in toward the roof
+    const lean = smooth(h * 0.3, h, y) * 3 * k;
+    let d = smax(w + disp + lean, (y - h) + big * 3.5 * k + (rib - 0.5) * 1.2 * k, this.shoulder * k);
     if (this.limit) d = Math.min(d, this.limit(x, y, z));
     return d;
   }
@@ -37,17 +42,17 @@ export class Cavern {
   }
   ceil(x, z) { let y = 2; for (let i = 0; i < 60; i++) { const d = this.sdf(x, y, z); if (d > -0.05) break; y += Math.max(0.2, -d * 0.7); } return y; }
 
-  build(C, { s = 0.6, fs = 0.6, y0 = -2.4, top, color, path = () => 0, wet = () => 99, vein = () => 0, floorCol }) {
+  build(C, { s = 0.6, fs = 0.6, y0 = -2.4, top, near, color, path = () => 0, wet = () => 99, vein = () => 0, floorCol }) {
     const { x0, z0, w, d } = this.box, M = C.shell;
-    const v0 = surfaceNets(M, { x0, y0, z0, w, h: top - y0, d, s }, (x, y, z) => this.sdf(x, y, z), (x, z) => this.W.at(x, z) < 7 * this.rough, [1, 1, 1]);
+    const v0 = surfaceNets(M, { x0, y0, z0, w, h: top - y0, d, s }, (x, y, z) => this.sdf(x, y, z), (x, z) => this.W.at(x, z) < 7 * this.rough || (near && near(x, z)), [1, 1, 1]);
     paint(M, v0, (x, y, z, nx, ny, nz, o) => {
       // cavity occlusion from the field itself
       const a1 = -this.sdf(x + nx * 1.2 * this.rough, y + ny * 1.2 * this.rough, z + nz * 1.2 * this.rough) / (1.2 * this.rough);
       const a2 = -this.sdf(x + nx * 3 * this.rough, y + ny * 3 * this.rough, z + nz * 3 * this.rough) / (3 * this.rough);
-      const ao = lerp(0.5, 1.08, clamp(a1 * 0.5 + a2 * 0.6, 0, 1)) * lerp(0.72, 1, smooth(-0.5, 2.5, y - this.floor(x, z)));
+      const ao = lerp(0.45, 1.1, clamp(a1 * 0.5 + a2 * 0.6, 0, 1)) * lerp(0.72, 1, smooth(-0.5, 2.5, y - this.floor(x, z)));
       const c = color(x, y, z);
       o[0] = c[0] * ao; o[1] = c[1] * ao; o[2] = c[2] * ao;
-      o[3] = 0; o[4] = 0; o[5] = vein(x, y, z); o[6] = (1 - smooth(0, 7, wet(x, z))) * (1 - smooth(1, 7, y));
+      o[3] = 0; o[4] = 0; o[5] = vein(x, y, z); o[6] = (1 - smooth(0, 6, wet(x, z))) * (1 - smooth(0.5, 5 * this.rough, y));
     });
     const v1 = heightGrid(M, { x0, z0, w, d, s: fs }, this.floor, (x, z) => this.W.at(x, z) < 5 * this.rough, [1, 1, 1]);
     paint(M, v1, (x, y, z, nx, ny, nz, o) => {
