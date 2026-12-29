@@ -100,7 +100,7 @@ export async function victory(B, s) {
   const camAt = (a, k) => V(s.home.x + Math.sin(a) * d * k, s.cy * 0.9 + 0.3, s.home.z + fwd * Math.cos(a) * d * k);
   S.camSet(camAt(0.9, 1.15), c, 42);
   // Bring the trainer in beside the winner so they cheer together.
-  const coach = B.arena?.hd && s.mine && B.humans?.[0];
+  const coach = (B.arena?.hd || B.director?.hd) && s.mine && B.humans?.[0];
   if (coach) {
     const a = 0.6, side = Math.max(Math.min(e.w, 2.6), 0.8) + 1.9, back = 2.6;
     const x = s.home.x + Math.cos(a) * side - Math.sin(a) * back, z = s.home.z + Math.sin(a) * side + Math.cos(a) * back;

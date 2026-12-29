@@ -58,7 +58,12 @@ export function hull(s, out = []) {
 }
 
 // ---------- arena limits ----------
-export const camLimit = (A) => (A && A.camLimit > 0 && Number.isFinite(+A.camLimit) ? Math.max(6, +A.camLimit) : 0);
+export const camLimit = (A) => {
+  if (!A) return 0;
+  if (A.camLimit > 0 && Number.isFinite(+A.camLimit)) return Math.max(6, +A.camLimit);
+  // Classic arenas ring the field with scenery from about r=20.
+  return !A.hd && A.biome ? 18 : 0;
+};
 export function floorAt(A, x, z) {
   if (!A || typeof A.floorAt !== 'function' || Math.hypot(x, z) < 15) return 0;
   const y = +A.floorAt(x, z); return Number.isFinite(y) ? y : 0;

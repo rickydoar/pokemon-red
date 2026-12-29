@@ -17,7 +17,6 @@ import { extents, hull, contain, camLimit, floorAt, toVec } from './battle/frami
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const UP = V(0, 1, 0);
 const RAD = Math.PI / 180;
-const FOCUS = V(-24, 7, -60);
 const smoother = (t) => { t = clamp(t, 0, 1); return t * t * t * (t * (t * 6 - 15) + 10); };
 const outQuint = (t) => 1 - (1 - clamp(t, 0, 1)) ** 5;
 const n1 = (x, s) => (noise(x, s * 7.31 + 0.5) - 0.5) * 2;
@@ -102,8 +101,9 @@ function spring(cur, goal, vel, key, time, dt) {
 function spring3(cur, goal, vel, time, dt) { cur.set(spring(cur.x, goal.x, vel, 'x', time, dt), spring(cur.y, goal.y, vel, 'y', time, dt), spring(cur.z, goal.z, vel, 'z', time, dt)); }
 
 export class Director {
-  constructor(B) {
-    this.B = B; this.hd = !!B.arena.hd;
+  // `always` directs classic arenas too.
+  constructor(B, { always = false } = {}) {
+    this.B = B; this.hd = !!B.arena.hd || always;
     this.t = 0; this.age = 0; this.n = 0; this.cur = null; this.blend = null; this.custom = null;
     this.vp = V(); this.vl = V(); this.vf = { v: 0 };
     this.ap = 0; this.apGoal = 0; this.focusAt = null; this.wrote = { f: POST.focus, a: POST.aperture }; this.yieldDof = false;
@@ -539,8 +539,15 @@ export class Director {
   placeTrainers() {
     const B = this.B, g = B.gap, [me, foe] = B.humans;
     // Both stand on the far (-X) side of the line, where the camera rarely goes.
-    me.obj.position.set(-4.5, 0, g + 7); me.obj.rotation.y = Math.atan2(4.5, -(2 * g + 7));
-    if (foe) { foe.obj.position.set(-7.5, 0, -g - 4.5); foe.obj.rotation.y = Math.atan2(7.5, 2 * g + 4.5); }
+    // The classic water court is a small island, so trainers stand closer there.
+    const tight = !B.arena.hd && B.arena.biome === 'water', lim = camLimit(B.arena);
+    const put = (h, x, z) => {
+      const r = Math.hypot(x, z), max = lim ? lim - 3 : Infinity; if (r > max) { x *= max / r; z *= max / r; }
+      h.obj.position.set(x, 0, z); h.obj.rotation.y = Math.atan2(-x, (z > 0 ? -g : g) - z);
+      if (h.hiddenByCam) { h.obj.visible = true; h.hiddenByCam = false; }
+    };
+    put(me, tight ? -3.5 : -4.5, g + (tight ? 4.5 : 7));
+    if (foe) put(foe, tight ? -5 : -7.5, -g - (tight ? 3 : 4.5));
   }
   clearTrainers() {
     const B = this.B, c = B.camera.position, at = this.subject;
@@ -563,7 +570,8 @@ export class Director {
   // Directly driven path: fn(k, pos, look) returns fov.
   async path(kind, dur, fn, { e = ease.io, ap = 0, focus = null, roll = 0, hand = 0.5, skip = false } = {}) {
     const B = this.B, S = { pos: V(), look: V(), fov: 45, ap, focus, subject: focus, roll, hand, move: V(), zoom: 0, k: 20, life: dur, direct: true };
-    S.fov = fn(0, S.pos, S.look); this.apply(kind, S, true);
+    const feat = kind === 'trainer' ? this.featured : null;
+    S.fov = fn(0, S.pos, S.look); this.apply(kind, S, true); this.featured = feat;
     let skipped = false;
     if (clock.skip) { B.tFov = fn(1, B.tPos, B.tLook); this.snap(); return; }
     await new Promise((res) => {
