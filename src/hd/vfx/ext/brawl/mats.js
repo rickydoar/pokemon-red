@@ -96,9 +96,10 @@ void main(){
     // polished plate: banded reflection
     float r = reflect(-V,N).y;
     float band = vn.y*.9 + vn.x*.35 + r*.3;
-    c = mix(shade, base, smoothstep(-.35,-.25,band));
-    c = mix(c, light, smoothstep(.15,.22,band));
-    c = mix(c, base*.9, smoothstep(.5,.56,band)*.6);
+    c = mix(shade, base, smoothstep(-.3,-.24,band));
+    c = mix(c, light, smoothstep(-.05,.03,band));
+    c = mix(c, base*.95, smoothstep(.35,.42,band)*.7);
+    c = mix(c, light, smoothstep(.62,.68,band));
     float rim = smoothstep(.6,.72,fr);
     c = mix(c, uC3, rim*.6);
     float hl = aa(.95, sp);
@@ -107,11 +108,11 @@ void main(){
   }
   // travelling sheen
   float sd = (vW.y*.8 + vW.x*.3 + vW.z*.3) - uExt.y;
-  float sh = aa(0., .16-abs(sd)) + aa(0., .05-abs(sd+.34))*.7;
+  float sh = aa(0., .1-abs(sd)) + aa(0., .05-abs(sd+.34))*.7;
   sh *= step(-50., uExt.y);
   c = mix(c, vec3(1.15), sh*.85); g += vec3(1.)*sh*.8;
-  c = mix(c, uC3, burn); g += uC2*burn*(.6+uEro.w);
-  c = mix(c, vec3(1.1), uExt.x*.8); g += uC2*uExt.x*.6;
+  c = mix(c, mix(uC2,uC3,.5), burn); g += uC2*burn*(.3+uEro.w*.6);
+  c = mix(c, vec3(1.1), uExt.x*.6); g += uC2*uExt.x*.35;
   float o = uEro.y;
   gl_FragColor = outc(c, a*o, g*o);
 }`;
@@ -155,7 +156,6 @@ void main(){
     float f = R-r;
     float hole = k*1.2*smoothstep(.2,1.,k)*(.75+.35*h1(i+7.));
     float body = aa(0., f)*(hole>0. ? aa(hole, r) : 1.);
-    float rim = aa(0., f+.0)*(1.-aa(.06,f));
     c = mix(uC0, uC1, aa(.035,f));
     c = mix(c, uC2, aa(.13, f + (1.-r)*.1));
     float core = aa(.26, f+(1.-r)*.25 - k*.3);
@@ -166,11 +166,11 @@ void main(){
     float N = uExt.x; float tick = floor(T*18.);
     float s = u*N; float i = floor(s); float fr = fract(s)-.5;
     float hh = h1(i+tick*3.1); float h2 = h1(i*1.7+tick);
-    float r0 = uExt.y + hh*.35;
-    float w = uExt.z*smoothstep(r0, 1.25, r)*(.4+h2);
+    float r0 = uExt.y + hh*.3;
+    float w = uExt.z*smoothstep(r0, .8, r)*(1.-smoothstep(.75,1.,r)*.8)*(.4+h2);
     float d = abs(fr+(h2-.5)*.4);
     a = aa(0., w-d)*step(.3,hh)*step(r0,r);
-    a *= 1.-smoothstep(.85,1.05,r);
+    a *= 1.-smoothstep(.7,.98,r);
     c = mix(uC2, uC3, step(.6,h2)); g = uC1*a*uEro.w*.6;
   } else if (kind==2) { // anger mark
     vec2 q = abs(p);
@@ -248,7 +248,7 @@ void main(){
   } else if (kind==9) { // soft shadow / light pool. uExt.x > 0 darkens
     float s = 1.-smoothstep(uExt.y, 1., r);
     if (uExt.x>0.) { c = uC0; a = s*uExt.x; } else { g = uC1*s*s*uEro.w; }
-  } else if (kind==10) { // scuffle cloud: boiling lobes with limbs poking out
+  } else if (kind==10) { // scuffle cloud: boiling lobes ringed by action ticks
     float tick = floor(T*12.);
     float d = length(p)-.42; float lit = 0.;
     for (int i=0;i<9;i++){
@@ -257,14 +257,15 @@ void main(){
       float e = length(p-o)-rr; if (e<d) { d=e; lit=(p.y-o.y)/rr; }
     }
     float limbs = 9.;
-    for (int i=0;i<4;i++){
-      float fi=float(i); float an = h1(fi*7.+tick*.7)*6.28; vec2 dir=vec2(cos(an),sin(an));
-      limbs = min(limbs, min(sdSeg(p, dir*.4, dir*.8)-.06, length(p-dir*.82)-.11));
+    for (int i=0;i<6;i++){
+      float fi=float(i); float an = fi*1.047+h1(fi*7.+tick)*.6; vec2 dir=vec2(cos(an),sin(an));
+      float t = clamp((dot(p,dir)-.7)/.25,0.,1.);
+      limbs = min(limbs, sdSeg(p, dir*.72, dir*.92)-.035*(1.-t*.8));
     }
-    vec3 fill = mix(vec3(.72,.68,.78), vec3(1.,.97,.92), aa(-.3, lit*.5+p.y*.8));
-    float swirl = aa(0., .018-abs(length(p-vec2(.1,.05))-.2))*step(0.,p.x-.05) + aa(0., .018-abs(length(p+vec2(.2,.12))-.13))*step(p.x,-.2);
-    fill = mix(fill, vec3(.6,.55,.68), clamp(swirl,0.,1.));
-    if (d < limbs+.04) ink(d, .035, fill, c, a, g); else ink(limbs, .035, uC1, c, a, g);
+    vec3 fill = mix(vec3(.78,.72,.8), vec3(1.,.97,.92), aa(-.3, lit*.5+p.y*.8));
+    float swirl = aa(0., .016-abs(length(p-vec2(.1,.05))-.2))*step(0.,p.x-.05) + aa(0., .016-abs(length(p+vec2(.2,.12))-.13))*step(p.x,-.2);
+    fill = mix(fill, vec3(.66,.6,.7), clamp(swirl,0.,1.));
+    if (d < limbs+.04) ink(d, .03, fill, c, a, g); else ink(limbs, .02, uC2, c, a, g);
     g *= .3;
   } else if (kind==11) { // directional thrust spikes fanning toward +x
     float N = uExt.x; float spread = uExt.y;
@@ -279,18 +280,21 @@ void main(){
     a = aa(0.,f)*inside;
     c = mix(uC1,uC2,aa(.25,f)); c = mix(c,uC3,aa(.55,f));
     g = c*a*uEro.w*.6;
-  } else if (kind==12) { // halving gauge: a bar whose right half breaks away
-    vec2 q = p*vec2(1.,.25);
-    vec2 b = abs(q)-vec2(.86,.1); float d = length(max(b,0.))+min(max(b.x,b.y),0.)-.04;
-    float right = step(0.,q.x);
-    vec2 q2 = q - vec2(.06,-.08)*k*right;
-    vec2 b2 = abs(q2)-vec2(.86,.1); float d2 = length(max(b2,0.))+min(max(b2.x,b2.y),0.)-.04;
-    float gap = .03*step(.001,k)-.2*(1.-step(.001,k)); float dl = max(d, q.x+gap); float dr = max(d2, -q2.x+gap);
-    float dd = min(dl,dr);
-    vec3 fill = dl<dr ? mix(uC1,uC2,step(.03,q.y)) : mix(mix(uC1,uC2,step(.03,q2.y)), uC3, smoothstep(0.,.3,k));
-    ink(dd, .035, fill, c, a, g);
-    g *= 1.-smoothstep(.12,.24,abs(q.y));
-    if (dr<dl) { a *= 1.-smoothstep(.3,1.,k); g *= 1.-k; }
+  } else if (kind==12) { // a disc split in two; the lower half slides off and breaks up
+    float top = step(0., p.y);
+    vec2 q = p - (top>.5 ? vec2(-.2,.06) : vec2(.22,-.12))*k;
+    float rr = length(q);
+    float gap = aa(.015+.02*k, abs(q.y));
+    float disc = aa(0., .62-rr)*gap;
+    float rimL = aa(0., .035-abs(rr-.6))*gap;
+    float inner = aa(0., .015-abs(rr-.45))*gap;
+    float cutL = aa(0., .03-abs(q.y-.03))*aa(0.,.62-rr);
+    vec4 n = texture2D(uTex, q*.8+uExt.w);
+    float keep = top>.5 ? 1.-smoothstep(.5,1.,k) : aa(0., n.r+.6-k*1.9)*(1.-smoothstep(.6,.9,k));
+    float m = max(max(rimL,inner),cutL);
+    c = mix(mix(uC0,uC1,.5+.5*(1.-smoothstep(0.,.6,rr))), uC3, m);
+    a = max(disc*.3, m*.95)*keep;
+    g = uC1*(m*.9+disc*.15)*keep*uEro.w;
   } else if (kind==13) { // puncture: tight cross-shaped pierce mark
     vec2 q = abs(p);
     float s = 1.-(pow(q.x+.001,.45)+pow(q.y+.001,.45));
@@ -309,7 +313,7 @@ void main(){
     float vis = step(p.x, uExt.y*2.-1.);
     float cr = aa(0., w-d)*vis;
     float keep = 1.-smoothstep(0.,1.,uEro.x*1.4-n.r*.4);
-    c = hdDim(uC0); a = max(cr*.9, smoothstep(w+.3,w,d)*.3*vis*along)*keep;
+    c = hdDim(uC0); a = max(cr*.9, (1.-smoothstep(w,w+.3,d))*.3*vis*along)*keep;
     g = mix(uC1,uC3,aa(0.,w*.4-d))*cr*uExt.x*uEro.w*1.6*keep;
   } else if (kind==15) { // sweat drop
     vec2 q = p; q.y += .25;
@@ -319,21 +323,19 @@ void main(){
     ink(d,.08,fill,c,a,g);
   } else if (kind==16) { // ki aura silhouette behind a fighter
     vec2 q = p;
-    vec4 n = texture2D(uTex, vec2(q.x*.45+uExt.w, q.y*.25-T*1.3));
-    vec4 n2 = texture2D(uTex, vec2(q.x*.8-uExt.w, q.y*.35-T*1.9));
+    vec4 n = texture2D(uTex, vec2(q.x*.6+uExt.w, q.y*.4-T*1.2));
+    vec4 n2 = texture2D(uTex, vec2(q.x*1.1-uExt.w, q.y*.6-T*1.8));
     float up = clamp(q.y*.5+.5,0.,1.);
-    // teardrop body, tongues licking upward
-    float yy = (q.y+.35)/1.3;
-    float width = .72*sqrt(max(0.,1.-yy*yy*(yy<0.?3.:.9)))*(1.-max(yy,0.)*.55);
-    float body = (width - abs(q.x+(n2.r-.5)*.25*up))*1.3;
-    float f = body*.8 + (n.b-.5)*.9*(.4+up) + (n.r-.5)*.6 - uEro.x*1.3 - step(width,.001) - .05;
+    vec2 e = vec2(q.x/(1.-max(q.y+.2,0.)*.55), (q.y+.25)*(q.y<-.25?1.25:.75));
+    float body = (.62-length(e))*1.8;
+    float f = body + (n.r-.5)*.5*(.3+up) + (n2.r-.5)*.3*up - uEro.x*1.3;
     f = min(f, (1.-abs(p.y))*4.-.2); f = min(f,(1.-abs(p.x))*4.-.2);
     a = aa(0.,f);
-    c = mix(uC0,uC1,aa(.1,f)); c = mix(c,uC2,aa(.38,f+ (n2.b-.5)*.3)); float core=aa(.7,f); c=mix(c,uC3,core);
+    c = mix(uC0,uC1,aa(.12,f)); c = mix(c,uC2,aa(.4,f+ (n2.r-.5)*.3)); float core=aa(.75,f); c=mix(c,uC3,core*.7);
     g = c*a*uEro.w*(.25+core*.5); a *= uExt.x;
   } else if (kind==17) { // shield emblem
     vec2 q = vec2(abs(p.x), p.y);
-    float wdt = .62*(1.-smoothstep(.1,-.85,q.y)*.98);
+    float wdt = .62*(1.-(1.-smoothstep(-.85,.1,q.y))*.98);
     float top = .68 - .12*cos(q.x*5.);
     float d = max(q.x-wdt, max(q.y-top, -.85-q.y));
     vec3 fill = mix(uC1,uC2,step(p.x,0.));
@@ -345,14 +347,63 @@ void main(){
   gl_FragColor = outc(c, a*o, g*o*edgeFade);
 }`;
 
-export const ICON = { burst: 0, lines: 1, anger: 2, star: 3, print: 4, cleave: 5, crater: 6, reticle: 7, bolt: 8, pool: 9, cloud: 10, thrust: 11, gauge: 12, pierce: 13, fissure: 14, sweat: 15, aura: 16, shield: 17 };
+// ---------- shell ----------
+// A dome of hexagonal armor tiles that lock in one by one. uK = assembly, uExt = flash, sheen, aspect, seed.
+const SHELL_VS = UNI + /* glsl */`
+varying vec2 vUv; varying vec3 vW; varying vec3 vN;
+void main(){ vUv = uv; vW = (modelMatrix*vec4(position,1.)).xyz; vN = mat3(modelMatrix)*normal; gl_Position = projectionMatrix*viewMatrix*vec4(vW,1.); }`;
+const SHELL_FS = UNI + COMMON + /* glsl */`
+uniform float uK;
+varying vec2 vUv; varying vec3 vW; varying vec3 vN;
+float hs(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
+void main(){
+  const float N = 10.;
+  vec2 R = vec2(1., 1.7320508);
+  float rows = N*.25*uExt.z; vec2 q = vec2(vUv.x*N, vUv.y*rows);
+  vec2 a1 = mod(q, R)-R*.5, b1 = mod(q-R*.5, R)-R*.5;
+  vec2 g0 = dot(a1,a1)<dot(b1,b1) ? a1 : b1;
+  vec2 id = floor((q-g0)*vec2(2.,1.1547)+.5); id.x = mod(id.x, N*2.);
+  vec2 aq = abs(g0);
+  float hd = max(dot(aq, vec2(.5,.8660254)), aq.x); // .5 at the edge
+  float h = hs(id+uExt.w);
+  float order = (q.y/rows)*.6 + h*.4;
+  float on = clamp((uK*1.25-order)/.25, 0., 1.);
+  float off = clamp((uEro.x*1.3-(1.-order))/ .3, 0., 1.);
+  float grow = on*(1.-off);
+  if (grow <= 0.) discard;
+  float e = .47*grow - hd;
+  float body = aa(0., e);
+  float rim = body*(1.-aa(.035, e));
+  float bevel = body*(1.-aa(.12, e));
+  vec3 V = snorm(cameraPosition-vW); vec3 Nn = snorm(vN);
+  float fr = 1.-abs(dot(Nn,V));
+  float front = gl_FrontFacing ? 1. : .35;
+  float lit = clamp(.5+g0.y*1.1-g0.x*.6,0.,1.);
+  vec3 c = mix(uC0, uC1, .3+.6*lit);
+  c = mix(c, uC2, aa(.62, lit+(h-.5)*.3)*.7);
+  c = mix(c, mix(uC0,uC2,step(0.,g0.y-g0.x*.5)), bevel*.8);
+  c = mix(c, uC3, rim);
+  float pop = (1.-on)*step(.001,on);
+  float sd = (vW.y*.8 + vW.x*.3 + vW.z*.3) - uExt.y;
+  float sh = (aa(0., .13-abs(sd)) + aa(0., .05-abs(sd+.3))*.7)*step(-50., uExt.y)*body;
+  float fres = smoothstep(.15,.85,fr);
+  float a = body*(.16+.6*fres+.1*h) + bevel*.35 + rim*.5;
+  a = max(a, body*max(pop, sh*.8));
+  a = clamp(a + uExt.x*.4*body, 0., 1.)*front;
+  c = mix(c, vec3(1.1), max(sh, uExt.x*.6));
+  vec3 g = (uC2*(rim*.5+bevel*.1) + uC1*body*fres*.35 + uC3*(sh*.6+pop*.8+uExt.x*.3*body))*uEro.w*front;
+  float o = uEro.y;
+  gl_FragColor = outc(c, a*o, g*o);
+}`;
+
+export const ICON = { burst: 0, lines: 1, anger: 2, star: 3, print: 4, cleave: 5, crater: 6, reticle: 7, bolt: 8, pool: 9, cloud: 10, thrust: 11, halves: 12, pierce: 13, fissure: 14, sweat: 15, aura: 16, shield: 17 };
 
 const v4 = () => ({ value: new THREE.Vector4() });
 const col = () => ({ value: new THREE.Color() });
 const DEFS = {
   prop: [PROP_VS, PROP_FS, { side: THREE.FrontSide, depthWrite: true }],
-  prop2: [PROP_VS, PROP_FS, { side: THREE.DoubleSide, depthWrite: true }],
   ink: [PROP_VS, PROP_FS, { side: THREE.BackSide, depthWrite: false }],
+  shell: [SHELL_VS, SHELL_FS, { side: THREE.DoubleSide, depthWrite: false, forceSinglePass: true }],
   card: [CARD_VS, CARD_FS, { side: THREE.DoubleSide }],
 };
 const pools = {};

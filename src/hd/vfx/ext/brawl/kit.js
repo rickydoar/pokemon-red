@@ -15,15 +15,15 @@ export const P = {
   fangG: [0xa01830, 0xff4a30, 0xffb050, 0xfff8e0],
   sever: [0x4a1a9a, 0x9a4aff, 0xd8a8ff, 0xffffff],
   severG: [0x6a0a6a, 0xe03ad0, 0xffa0f0, 0xffffff],
-  steel: [0x4a5a80, 0x9fb4d0, 0xe4f0ff, 0xffffff],
+  steel: [0x4a5c90, 0x98b4d8, 0xdcecff, 0xffffff],
   steelG: [0x8a5a20, 0xe8b860, 0xfff0b8, 0xffffff],
-  ki: [0xc0182a, 0xff5a2a, 0xffb83a, 0xfff4c8],
+  ki: [0xd8302a, 0xff6a2a, 0xffc040, 0xfff4c8],
   kiG: [0xd06a00, 0xffb020, 0xfff080, 0xffffff],
   sky: [0x3a6ad8, 0x78b0ff, 0xc8e4ff, 0xffffff],
   chop: [0xb0202a, 0xff5a30, 0xffb070, 0xfff6e8],
   kick: [0xc0401a, 0xff8a1a, 0xffd860, 0xffffff],
   brk: [0xa81a3a, 0xff4a48, 0xffa860, 0xfff4e0],
-  clay: [0x8a3a3a, 0xd8704a, 0xf0a878, 0xffe0c0],
+  clay: [0x7a3040, 0xc85a3a, 0xe8905e, 0xffe0c0],
   earth: [0x6a5070, 0xb08868, 0xe0c098, 0xfff0d8],
   sweat: [0x1a4a9a, 0x58b0ff, 0xb0e4ff, 0xffffff],
   gold: PAL.gold,
@@ -50,6 +50,8 @@ class Item {
   set sheen(v) { this.u.uExt.value.y = v; }
   // Let a held object run out over `d` seconds, calling fn(f, k).
   release(d, fn) { this.t = 0; this.life = d; this.fn = fn || ((f, k) => { f.ero = k; }); return this; }
+  // Dissolve out over the tail of a release.
+  fade(k, a = 0.4) { const u = seg(k, a, 1); this.ero = u * 0.8; this.op = 1 - u * u; }
   kill() {
     if (this.dead) return; this.dead = true; this.mesh.removeFromParent(); giveMat(this.mat);
     for (const m of this.extra) giveMat(m);
@@ -82,6 +84,13 @@ export function icon(S, kind, o = {}) {
   return go(f);
 }
 
+// Dome of hexagonal armor tiles. Set f.k to assemble and f.ero to break it up.
+export function shell(S, o = {}) {
+  const f = new Item(S, 'shell', (m) => new THREE.Mesh(GEO.dome(), m), { order: 15, ...o });
+  f.u.uExt.value.set(0, -99, o.aspect || 1, rand(0, 5));
+  return go(f);
+}
+
 // ---------- view helpers ----------
 export function view(S) {
   const q = S.cam.quaternion;
@@ -100,7 +109,7 @@ const _e = new THREE.Euler(), _q = new THREE.Quaternion();
 export function orient(S, m, ang, s, { flip = false, yaw = 0, pitch = 0 } = {}) {
   m.quaternion.copy(S.cam.quaternion);
   if (flip) { m.rotateY(Math.PI); m.rotateZ(-ang); } else m.rotateZ(ang);
-  if (yaw || pitch) m.quaternion.multiply(_q.setFromEuler(_e.set(pitch, yaw, 0, 'YXZ')));
+  if (yaw || pitch) m.quaternion.multiply(_q.setFromEuler(_e.set(pitch, flip ? -yaw : yaw, 0, 'YXZ')));
   if (s !== undefined) m.scale.setScalar(Math.max(0.001, s));
   return m;
 }
@@ -127,18 +136,28 @@ export function frame(C, at, size, o = {}) {
 }
 // Impact framing around the defender with room on the incoming side.
 export function closeUp(C, o = {}) {
-  const s = Math.max(bulk(C.D), bulk(C.A) * 0.8), room = o.room ?? 2.3;
+  const s = Math.max(bulk(C.D), bulk(C.A) * 0.8, 1.5), room = o.room ?? 2.3;
   const at = C.target().addScaledVector(C.dir, -s * (o.lead ?? 0.45)); at.y = Math.max(C.D.cy, s * 0.5) + (o.up || 0) * s;
-  return frame(C, at, s * room, { ang: 62, ...o });
+  return frame(C, at, s * room * 0.93, { ang: 62, ...o });
 }
 export function heroShot(C, o = {}) {
-  const s = bulk(C.A), at = C.home.clone().setY(Math.max(C.A.cy, s * 0.5) + (o.up || 0) * s);
-  return frame(C, at, s * (o.room ?? 2.1), { ang: 135, fov: 40, push: 0.08, ...o });
+  const s = Math.max(bulk(C.A), o.min || 0), at = C.home.clone().setY(Math.max(C.A.cy, s * 0.5) + (o.up || 0) * s);
+  return frame(C, at, s * (o.room ?? 2.1) * (C.surge ? 1.25 : 1), { ang: 135, fov: 40, push: 0.08, ...o });
 }
+// Both fighters in frame, with `top` meters of headroom. Solves for perspective so neither end is cropped.
 export function twoShot(C, o = {}) {
-  const s = Math.max(bulk(C.A), bulk(C.D)), top = o.top ?? s * 1.6;
+  const s = Math.max(bulk(C.A), bulk(C.D)), top = o.top ?? s * 1.6, fov = 44, ang = o.ang ?? 70;
+  const a = (ang * Math.PI) / 180, asp = Math.max(1.6, C.S.cam.aspect || 1.78), tv = Math.tan((fov * Math.PI) / 360), th = tv * asp;
+  const dirv = C.dir.clone().multiplyScalar(-Math.cos(a)).add(V(Math.sin(a), 0, 0)).normalize(), right = V(dirv.z, 0, -dirv.x);
   const at = C.at(C.dist * (o.bias ?? 0.5), 0, Math.max(s * 0.55, top * 0.5));
-  return frame(C, at, top * 1.25, { ang: 70, fov: 44, wide: C.dist + s * 2.2, push: 0.03, drift: 1, ...o });
+  const ends = [[C.home, bulk(C.A) * 0.6 + 0.9 + (o.back || 0)], [C.dh, bulk(C.D) * 0.6 + 0.4]];
+  let d = (top * 1.25) / (2 * tv);
+  for (let it = 0; it < 3; it++) {
+    let lo = 0, hi = 0;
+    for (const [p, m] of ends) { const rel = p.clone().sub(at).setY(0), z = rel.dot(dirv), x = rel.dot(right); lo = Math.min(lo, x - m); hi = Math.max(hi, x + m); d = Math.max(d, z + (Math.abs(x) + m) / (th * 0.95)); }
+    if (it < 2) { at.addScaledVector(right, (lo + hi) / 2 * 0.7); d = (top * 1.25) / (2 * tv); }
+  }
+  return frame(C, at, d * 2 * tv, { fov, push: 0.03, drift: 0.6, ...o, ang });
 }
 
 // ---------- body motion ----------
@@ -166,10 +185,12 @@ export function spot(C, gap = 0.3, off = 0.7) {
   return C.at(Math.max(1, C.dist - (ra * 0.75 + rd * 0.75 + gap)), -off * Math.min(ra, 1.8), 0);
 }
 // Height that brings a small attacker's middle up toward a tall defender.
+// Large creatures lean less.
+export const lean = (s) => clamp(2.2 / bulk(s), 0.4, 1);
 export const reach = (C, k = 0.7) => clamp((C.D.cy - C.A.cy) * k, 0, 2.2);
 
 export function trails(C, a, b, pal, d, o = {}) {
-  const n = o.n || 4, w = Math.min(C.A.r, 1.6) * 0.8;
+  const n = Math.max(2, cnt(o.n || 4)), w = Math.min(C.A.r, 1.6) * 0.8;
   for (let i = 0; i < n; i++) {
     const off = V(rand(-w, w), rand(-0.4, 0.5) * C.A.h, 0), A = a.clone().add(off), B = b.clone().add(off);
     streak(C.S, A, B, { c1: A.clone().lerp(B, 0.5).add(V(0, (o.hop || 0) * 2, 0)), pal, r: (o.r || 0.08) * scaleOf(C.A), life: d + 0.25, len: 0.7, ease: o.e || ease.in, glow: 0.7 });
@@ -177,7 +198,15 @@ export function trails(C, a, b, pal, d, o = {}) {
 }
 export async function dash(C, to, o = {}) {
   const { w = 0.22, d = 0.24, hop = 0.4, pal = PAL.hit, back = 0.6, cam = true } = o, S = C.S;
-  if (cam) C.shot('chase');
+  if (cam) {
+    const a = bulk(C.A), d = bulk(C.D);
+    if (C.surge) heroShot(C, { ang: 60, room: 2.2 });
+    else if (Math.max(a, d) > 2.6 || Math.max(a, d) / Math.min(a, d) > 1.5) {
+      // the stock chase shot crops mismatched or very large fighters
+      const at = C.at(C.dist * 0.45, 0, Math.max(C.A.cy, C.D.cy * 0.8));
+      frame(C, at, Math.max(a, d) * 2.6, { ang: 40, fov: 46, h: 0.6, push: 0.12, k: 4 });
+    } else C.shot('chase');
+  }
   if (w) await C.windup(w, back, (k) => { if (!C.A.c.hd) squash(C.A, 0.12 * k); });
   C.o.scale.setScalar(C.A.s);
   dust(S, C.o.position, 6, { r: 0.5, sp: 3, dir: C.dir.clone().negate() });
@@ -230,7 +259,7 @@ export function bolt(S, p, r, o = {}) {
 }
 // Cartoon stars flung outward.
 export function popStars(S, p, n, r, o = {}) {
-  const v = view(S), pal = o.pal || PAL.gold;
+  const v = view(S), pal = o.pal || PAL.gold; n = cnt(n);
   for (let i = 0; i < n; i++) {
     const a = (o.a0 ?? 0) + ((i + rand(0.2, 0.8)) / n) * (o.span ?? TAU), d = v.r.clone().multiplyScalar(Math.cos(a)).addScaledVector(v.u, Math.sin(a));
     const s = (o.s || 0.22) * rand(0.7, 1.25), sp = rand(-8, 8), L = r * rand(0.75, 1.1);
@@ -294,7 +323,7 @@ export function debris(S, p, n, o = {}) {
 }
 // Ring of ground slabs heaved up around an impact.
 export function heave(S, p, r, o = {}) {
-  const n = o.n || 9, s = o.s || 0.8, life = o.life || 1.8, bits = [];
+  const n = Math.max(5, cnt(o.n || 9)), s = o.s || 0.8, life = o.life || 1.8, bits = [];
   for (let i = 0; i < n; i++) { const a = (i / n) * TAU + rand(-0.15, 0.15); bits.push({ a, r: r * rand(0.9, 1.1), s: s * rand(0.7, 1.2), t: rand(0.5, 0.9) }); }
   return prop(S, G.slab(), { n, pal: earthPal(S), style: 'matte', glow: 0, life, order: 12, fn: (f, k) => {
     const up = ease.back(seg(f.t, 0, 0.14)) * (1 - ease.in(seg(k, 0.7, 1)));
@@ -322,7 +351,7 @@ export function shockSkirt(S, p, r, h, pal, life = 0.5) {
 }
 // Spikes of force erupting around a point.
 export function spikes(S, p, n, len, o = {}) {
-  const pal = o.pal || PAL.hit;
+  const pal = o.pal || PAL.hit; n = cnt(n);
   for (let i = 0; i < n; i++) {
     const a = (i / n) * TAU + rand(0, 0.4), d = V(Math.cos(a), o.up ?? rand(0.5, 1.4), Math.sin(a)).normalize();
     const base = p.clone().add(V(Math.cos(a), 0, Math.sin(a)).multiplyScalar(o.r || 0.5)), L = len * rand(0.6, 1.2), w = (o.w || 0.25) * rand(0.7, 1.2), dl = rand(0, 0.06), life = (o.life || 0.4) + dl;
@@ -347,29 +376,41 @@ export function surgeOn(C, pal) {
   S.setDim(0.65); S.setVig(0.45);
   gather(S, () => C.mid(), 44, 3.5 * K, { pal, over: 0.3, s: 0.06 });
   groundRing(S, C.home, 6, { pal, life: 0.6 });
-  aura(S, () => C.o.position, C.A, pal, 0.6, 1.2);
+  aura(S, () => C.o.position, C.A, pal, 0.45, 0.95, { n: 6, a: 0.4 });
 }
 export function surgeHit(C, pal, p = C.target(), o = {}) {
   if (!C.surge) return; const S = C.S;
   S.post({ impact: 0.6, flash: 0.3, col: pal[2], blur: 0.7, ab: 0.8, shock: 1, at: p }); S.shake(1.3);
   for (let i = 0; i < 3; i++) S.after(i * 0.08, () => { groundRing(S, p, 6 + i * 3, { pal, life: 0.7 }); if (i < 2) ring(S, p, 4.5 + i * 2, { pal, face: 'cam', life: 0.45, w: 0.2 }); });
-  lines(S, p, 9, { pal, life: 0.5, inner: 0.4 });
+  lines(S, p, 12, { pal, life: 0.45, inner: 0.4, a: 0.6 });
   if (o.crater !== false) crater(S, p, 4.5, { pal, heat: 1.4, cool: 1.6 });
   if (o.beam) pillar(S, p, 1.8, 12, { pal, life: 0.9, glow: 1.3 });
-  dustWave(S, p, 1.5, { n: 16, s: 1.1, sp: 10 });
+  if (o.dust !== false) dustWave(S, p, 1.5, { n: 12, s: 0.65, sp: 11, a: 0.5, l: 0.75 });
   S.grassWave(p, 16, 1.1);
   sparks(S, p, 50, 24, { pal, s: 0.07, l: 1.5 });
   S.setDim(0, 2.5);
 }
-// Flame-like aura standing behind a fighter.
+// Flame-like aura wrapped around a fighter: a soft backing and licking tongues.
 export function aura(S, follow, s, pal, life, K = 1, o = {}) {
-  const w = (Math.max(Math.min(s.r, 2.6), s.h * 0.45) + 0.4) * 1.5 * K, h = (s.h * 0.8 + 0.4) * K;
-  return icon(S, ICON.aura, { pal, life, glow: o.glow ?? 0.8, order: 8, depthTest: true, ext: [o.a ?? 0.85], fn: (f, k) => {
-    const q = follow(), back = V(q.x - S.cam.position.x, 0, q.z - S.cam.position.z).normalize();
-    const g = ease.back(seg(f.t, 0, 0.25));
-    f.mesh.position.set(q.x, q.y + h * 0.62 * g, q.z).addScaledVector(back, Math.min(s.r, 2.5) * 0.9);
-    f.mesh.rotation.set(0, Math.atan2(-back.x, -back.z), 0);
-    f.mesh.scale.set(w * (0.6 + 0.4 * g), h * g + 0.01, 1); f.ero = seg(k, 0.7, 1);
+  const R = (Math.max(Math.min(s.r, 2.6) * 0.75, Math.min(s.h, 5) * 0.4) + 0.15) * K, h = (Math.min(s.h, 6) + 0.5) * (0.8 + K * 0.3);
+  const glow = o.glow ?? 0.8;
+  const back = icon(S, ICON.aura, { pal, life, glow: glow * 0.6, order: 8, depthTest: true, ext: [o.a ?? 0.6], fn: (f, k) => {
+    const q = follow(), d = _off.set(q.x - S.cam.position.x, 0, q.z - S.cam.position.z).normalize(), g = ease.out(seg(f.t, 0, 0.2));
+    const H = h * 0.95 * g + 0.01;
+    f.mesh.position.set(q.x, q.y + H * 0.55, q.z).addScaledVector(d, R * 0.8);
+    f.mesh.rotation.set(0, Math.atan2(-d.x, -d.z), 0);
+    f.mesh.scale.set(R * 2.1, H, 1); f.ero = seg(k, 0.7, 1);
   } });
+  // tongues stand around the far side so the fighter stays readable
+  const n = Math.max(4, cnt(o.n || 9)), q0 = follow(), away = Math.atan2(q0.z - S.cam.position.z, q0.x - S.cam.position.x);
+  for (let i = 0; i < n; i++) {
+    const u = (i / (n - 1)) * 2 - 1, a = away + u * 1.9 + rand(-0.1, 0.1), ca = Math.cos(a), sa = Math.sin(a), L = h * (1.35 - Math.abs(u) * 0.5) * rand(0.85, 1.15), w = Math.min(R, h * 0.6) * rand(0.3, 0.42), dl = rand(0, 0.08);
+    const A = V(), B = V(), M = V();
+    S.tube('fire', { lo: true, a: V(), b: V(0, 1, 0), pal, life, r0: w * 0.8, r1: w * 0.25, bulge: w * 0.35, taper: 0.15, cap: 0.5, round: 0, wob: [w * 0.35, 1, 11, 0.5], flow: [1, 0.5, 0.1, -2.2], mask: [0, 0.1, 0.8, 0], ext: [0.2, 0.5, 0, 0], glow, op: 0.9, order: 11, fn: (f, k) => {
+      const q = follow();
+      A.set(q.x + ca * R, q.y, q.z + sa * R); B.set(q.x + ca * R * 0.55, q.y + L, q.z + sa * R * 0.55); M.set(q.x + ca * R * 1.35, q.y + L * 0.4, q.z + sa * R * 1.35);
+      f.path(A, B, M); f.win(0, ease.out(seg(f.t, dl, dl + 0.22))); f.ero = 0.1 + seg(k, 0.65, 1);
+    } });
+  }
+  return back;
 }
-
