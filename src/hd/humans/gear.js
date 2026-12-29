@@ -84,7 +84,8 @@ export function buildVest(b, body, L) {
   const O = L.outfit, c = O.vest, trim = O.vestTrim ?? 0xf4f0e8;
   const y0 = O.vestHem ?? 0.83, y1 = body.top - 0.012;
   const ow = O.vestOpen ?? 0.3;
-  const open = prof1([[0.83, ow], [0.95, ow], [1.08, ow + 0.06], [1.19, ow + 0.45]]);
+  const vee = O.vestV ?? 1;
+  const open = prof1([[0.83, ow], [0.95, ow], [1.08, ow + 0.06 * vee], [1.19, ow + 0.45 * vee]]);
   const puff = O.vestPuff ?? 0.016;
   shell(b, body, y0, y1, (y, th, t) => (puff + 0.01 * ss(1.0, 0.85, y) + 0.004 * Math.sin(t * Math.PI)) * (1 - 0.5 * ss(1.08, 1.15, y) * Math.abs(Math.sin(th))), {
     c, c2: trim, k: O.vestK ?? K.torso, e: O.vestPat ?? 1, open: (y) => open(y), lip: 0.012, f: y0,
@@ -120,11 +121,12 @@ export function hemW(p, top, len2) {
 export function buildSkirt(b, body, L) {
   const O = L.outfit, c = O.skirt, top = 0.92, bot = O.skirtHem ?? 0.58, flare = O.skirtFlare ?? 0.09;
   const [rx0, zf0, zb0] = body.dims(top);
-  const n = 16, nu = n * 4, nv = b.seg(10, 6);
-  const rows = nv + 3;
+  const n = 16, nu = n * 4, nv = b.seg(10, 6), dup = L.cast ? 1 : 0;
+  const rows = nv + 3 + dup;
   b.grid(nu, rows, (u, v, o, i, j) => {
     let t = Math.min(1, j / nv), inner = j > nv;
-    if (inner) t = 1 - (j - nv) * 0.12;
+    // Cast skirts repeat the hem row so the lining never blends surface kinds across a triangle.
+    if (inner) t = 1 - (j - nv - dup) * 0.12;
     const th = u * TAU;
     const pleat = (O.pleats ?? 1) * ((i % 4) / 3 - 0.5) * 0.016 * t;
     const grow = Math.pow(t, 0.8);

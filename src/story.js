@@ -117,7 +117,7 @@ npc('p_gym', 'brock', 'Brock', 'brock', 0, -9.5, { talk: async () => {
 
 // ---------------- Route 3 & Mt Moon ----------------
 route('route3', 0.18, 5, 'r31', 'Youngster Tobin', 'kid2', [['rattata', 10], ['ekans', 10]], 'New shorts, new route, new battle!', 'Even my shorts are sad.', 'I\'ll win next autumn.');
-route('route3', 0.45, 5, 'r32', 'Lass Maren', 'lass2', [['jigglypuff', 11], ['spearow', 11]], 'You\'re standing in my leaf pile. Duel!', 'Fair enough, you can keep a leaf.', 'Someone in black uniforms hiked into the cave this morning.');
+route('route3', 0.45, 5, 'r32', 'Lass Maren', 'lass', [['jigglypuff', 11], ['spearow', 11]], 'You\'re standing in my leaf pile. Duel!', 'Fair enough, you can keep a leaf.', 'Someone in black uniforms hiked into the cave this morning.');
 route('route3', 0.75, 5, 'r33', 'Youngster Ivo', 'kid3', [['mankey', 12], ['spearow', 11]], 'Last one to the mountain buys lunch!', 'Guess lunch is on me.', 'There\'s a Pokémon Center at the foot of Mt. Moon.', { heal: 1 });
 npc('world', 'karpguy', 'Fish Merchant', 'merchant', 150, -195, { yaw: -2, talk: async () => {
   if (flag('karp')) return say('Fish Merchant', 'No refunds. Be patient with that one.');

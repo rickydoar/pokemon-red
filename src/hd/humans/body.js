@@ -59,7 +59,7 @@ export function shell(b, body, y0, y1, off, o = {}) {
     let y = yb + dyoff;
     const of = (typeof off === 'function' ? off(yb, th, t) : off) + Math.min(dx, dy);
     q.p = body.at(y, th, of);
-    q.u = open ? Math.atan2(Math.sin(th), Math.cos(th)) : th - TAU; q.v = y;
+    q.u = open ? (o.k === K.garb ? th : Math.atan2(Math.sin(th), Math.cos(th))) : th - TAU; q.v = y;
     q.w = o.wfn ? o.wfn(q.p) : torsoW(y);
     if (dx < 0 || dy < 0) { q.c = tint(o.c, 0.6); q.ao = 0.7; }
     if (o.fn) o.fn(q, y, th, t, dx < 0 || dy < 0);
@@ -68,7 +68,7 @@ export function shell(b, body, y0, y1, off, o = {}) {
 
 // ---------- limbs ----------
 // Limb axis for the left side. t along the limb measured by y.
-export function limb(b, cx, y0, y1, rad, o = {}) {
+function limb(b, cx, y0, y1, rad, o = {}) {
   // rad(y) -> [rx, rz, dz, dx]
   const nu = o.nu ?? b.seg(16, 10), nv = o.nv ?? b.seg(Math.max(4, Math.abs(y1 - y0) * 70), 4);
   const rows = [];
@@ -130,7 +130,7 @@ export function buildBody(b, L) {
   // ---- base torso (shirt) ----
   const shirtY0 = O.shirtHem ?? 0.80;
   shell(b, body, shirtY0, body.top, (y, th, t) => 0.004 + (O.loose ?? 0.006) * ss(1.0, 0.82, y), {
-    c: O.shirt, c2: O.shirt2 ?? O.shirt, k: O.shirtK ?? K.torso, e: O.shirtPat ?? 0, f: shirtY0, g: O.shirtG ?? 0,
+    c: O.shirt, c2: O.shirt2 ?? O.shirt, k: O.shirtK ?? K.torso, e: O.shirtPat ?? 0, f: shirtY0,
     fn: (q, y) => { q.ao = 1 - 0.2 * ss(1.17, 1.2, y); },
   });
 
@@ -147,13 +147,13 @@ export function buildBody(b, L) {
   const lx = D.legX;
   const legR = (y, extra = 0) => { const r = LEG(y); return [r[0] * k + extra, r[1] * k + extra, r[2], (k - 1) * 0.03]; };
   const legEnd = O.legEnd ?? 0.13; // where trousers stop
-    if (legEnd < 0.7 && !O.bareLegs) {
+  if (legEnd < 0.7 && !O.bareLegs) {
     limb(b, lx, legEnd, 0.80, (y, th) => {
       const r = LEG(y);
       const tr = TROUSER(y);
       const fit = O.fit ?? 1;
       let rx = lerp(r[0] + 0.004, tr[0] + (O.cuffAdd ?? 0) * ss(0.5, 0.15, y), fit) * k, rz = lerp(r[1] + 0.004, tr[1] + (O.cuffAdd ?? 0) * ss(0.5, 0.15, y), fit) * k;
-      if (O.short) { const f = (O.shortFlare ?? 0.012) * ss(0.75, legEnd, y); rx += f; rz += f; }
+      if (O.short) { const f = 0.012 * ss(0.75, legEnd, y); rx += f; rz += f; }
       if (O.baggy) { const f = O.baggy * ss(0.78, 0.6, y) * (O.taper ? ss(legEnd, legEnd + 0.12, y) : 1); rx += f; rz += f; }
       const fold = (0.004 * Math.sin(y * 60 + th * 1.5) * gauss(y - D.kneeY, 0.05) + 0.005 * Math.sin(y * 75 + th * 1.2) * gauss(y - legEnd - 0.05, 0.045)) * (O.folds ?? 1);
       const tuck = ss(0.72, 0.81, y);
@@ -161,7 +161,7 @@ export function buildBody(b, L) {
       return [rx, rz, r[2] * 0.7, (k - 1) * 0.03 - tuck * 0.012];
     }, { c: O.pants, c2: O.pants2 ?? tint(O.pants, 1.35), k: O.pantsK ?? K.cloth, wfn: legW, lipB: true, lip: 0.012, nv: b.seg(L.hero || !L.cast ? 34 : Math.min(30, 8 + (0.8 - legEnd) * 40), 14), nu: b.seg(18, 12), e: O.pantsE ?? 0, f: legEnd,
       fn: (q, y) => { q.ao = 1 - 0.25 * ss(0.66, 0.74, y) * ss(lx, lx - 0.06, q.p[0]); } });
-    if (O.roll) limb(b, lx, legEnd - 0.005, legEnd + 0.04, (y) => { const tr = TROUSER(y); const f = (O.short ? (O.shortFlare ?? 0.012) : 0) + 0.007 + (O.cuffAdd ?? 0) + (O.baggy ?? 0); return [tr[0] * k + f, tr[1] * k + f, LEG(y)[2] * 0.7, (k - 1) * 0.03]; }, { c: O.roll, k: K.cloth, wfn: legW, lipB: true, lipT: true, lip: 0.014, nv: 2, nu: b.seg(18, 12) });
+    if (O.roll) limb(b, lx, legEnd - 0.005, legEnd + 0.04, (y) => { const tr = TROUSER(y); const f = (O.short ? 0.012 : 0) + 0.007 + (O.cuffAdd ?? 0) + (O.baggy ?? 0); return [tr[0] * k + f, tr[1] * k + f, LEG(y)[2] * 0.7, (k - 1) * 0.03]; }, { c: O.roll, k: K.cloth, wfn: legW, lipB: true, lipT: true, lip: 0.014, nv: 2, nu: b.seg(18, 12) });
   }
   const skinTop = O.bareLegs ? 0.78 : legEnd + 0.03;
   if (skinTop > 0.16) {
@@ -173,14 +173,14 @@ export function buildBody(b, L) {
   }
   if (O.bootTop) {
     const st = O.bootTop;
-    limb(b, lx, 0.1, st, (y) => legR(y, 0.016 + 0.012 * ss(0.15, st, y)), { c: O.bootC ?? O.shoe, c2: O.boot2 ?? O.shoe2 ?? tint(O.shoe, 0.8), k: K.limb, e: 6, wfn: legW, lipT: true, lip: 0.014, f: st, nv: b.seg(10, 6) });
+    limb(b, lx, 0.1, st, (y) => legR(y, 0.016 + 0.012 * ss(0.15, st, y)), { c: O.shoe, c2: O.boot2 ?? O.shoe2 ?? tint(O.shoe, 0.8), k: K.limb, e: 6, wfn: legW, lipT: true, lip: 0.014, f: st, nv: b.seg(10, 6) });
   }
 
   // ---- arms ----
   const ax = D.shX + (L.armOut ?? 0);
   const mus = L.muscle ?? 0;
   const armR = (y, extra = 0) => { const r = ARM(y), m = mus * (0.008 * gauss(y - 1.01, 0.05) + 0.006 * gauss(y - 0.86, 0.04) + 0.006 * gauss(y - 1.11, 0.04)); return [r[0] * k + extra + m, r[1] * k + extra + m, 0, 0]; };
-  body.armR = armR; body.ax = ax; body.legR = legR;
+  body.ax = ax;
   const sl = O.sleeve ?? 1.0; // y where sleeve ends
   limb(b, ax, D.wristY - 0.01, Math.min(1.135, sl + 0.04), (y) => armR(y), { c: skin, k: K.skin, wfn: armW, capT: sl > 1.1 ? 0.04 : 0, fn: (q, y) => { q.ao = 1 - 0.3 * ss(sl - 0.05, sl, y); } });
   if (sl < 1.12) {

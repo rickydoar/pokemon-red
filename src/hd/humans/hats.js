@@ -9,7 +9,7 @@ const C = (x, y, z) => [x, HC[1] + y, HC[2] + z];
 const SEAT = {
   straw: [0.065, -0.14, 0.15, 0.13], sun: [0.07, -0.2, 0.15, 0.13], bucket: [0.06, -0.12, 0.152, 0.13],
   peaked: [0.06, -0.16, 0.15, 0.12], ranger: [0.07, -0.12, 0.15, 0.13], fedora: [0.07, -0.1, 0.15, 0.12],
-  helmet: [0.05, -0.15, 0.16, 0.15], hardhat: [0.06, -0.12, 0.158, 0.14], beanie: [0.045, -0.18, 0.155, 0.15], swimcap: [0.02, -0.35, 0.15, 0.16],
+  helmet: [0.05, -0.15, 0.16, 0.15], hardhat: [0.06, -0.12, 0.158, 0.14], beanie: [0.045, -0.18, 0.155, 0.15],
 };
 const seat = (L) => { const s = SEAT[L.hatStyle]; return s && { c: C(0, s[0], -0.01), tilt: s[1], r: s[2], h: s[3], R: rotX(s[1]) }; };
 
@@ -69,18 +69,16 @@ const under = (q, a, v) => { if (v > 0.7) { q.ao = 0.7; } };
 
 const HATS = {
   straw(b, L, s) {
-    const c = L.hat ?? 0xeac878, w = L.brimW ?? 0.28;
+    const c = L.hat ?? 0xeac878, w = 0.28;
     lathe(b, s, [[0, 0.14], [0.09, 0.132], [0.145, 0.09], [0.162, 0.025], [0.172, 0], [w * 0.85, -0.006], [w, -0.022], [w + 0.003, -0.03], [w * 0.85, -0.016], [0.15, -0.01], [0.13, 0.03]],
       { c, c2: tint(c, 0.82), k: K.straw, fn: under, warp: (l, a, v, p) => [l[0], l[1] + 0.007 * Math.sin(a * 3) * ss(0.17, w, p[0]), l[2]] });
-    band(b, s, 0.168, 0.158, 0.004, 0.042, L.hat2 ?? 0x3a6ab0);
-    if (L.hatBow) bow(b, add(s.c, s.R([0.12, 0.03, -0.12])), 0.06, L.hat2, { rot: rotY(2.4), tails: 1.6 });
-    if (L.hatFlower) { flower(b, add(s.c, s.R([0.15, 0.035, 0.09])), 0.035, L.hatFlower, [0.8, 0.3, 0.5]); flower(b, add(s.c, s.R([0.172, 0.025, 0.03])), 0.026, 0xffffff, [1, 0.3, 0.1]); }
+    band(b, s, 0.178, 0.166, 0.004, 0.042, L.hat2 ?? 0x3a6ab0);
   },
   sun(b, L, s) {
     const c = L.hat ?? 0xf0dca0;
     lathe(b, s, [[0, 0.14], [0.1, 0.13], [0.15, 0.085], [0.163, 0.02], [0.18, 0], [0.26, -0.01], [0.32, -0.045], [0.322, -0.052], [0.26, -0.02], [0.15, -0.01], [0.13, 0.03]],
       { c, c2: tint(c, 0.85), k: K.straw, fn: under, warp: (l, a, v, p) => [l[0], l[1] + 0.01 * Math.sin(a * 4) * ss(0.17, 0.32, p[0]) + 0.03 * Math.max(0, Math.cos(a)) * ss(0.17, 0.32, p[0]), l[2]] });
-    band(b, s, 0.17, 0.16, 0.004, 0.045, L.hat2);
+    band(b, s, 0.182, 0.168, 0.006, 0.045, L.hat2);
     bow(b, add(s.c, s.R([-0.13, 0.03, -0.11])), 0.07, L.hat2, { rot: rotY(-2.3), tails: 2 });
     flower(b, add(s.c, s.R([0.14, 0.04, 0.1])), 0.04, L.hatFlower ?? 0xf06a80, [0.8, 0.3, 0.6]);
     flower(b, add(s.c, s.R([0.17, 0.03, 0.04])), 0.03, 0xfff4e0, [1, 0.3, 0.2]);
@@ -88,22 +86,22 @@ const HATS = {
   bucket(b, L, s) {
     const c = L.hat;
     lathe(b, s, [[0, 0.135], [0.1, 0.132], [0.145, 0.11], [0.165, 0.02], [0.172, 0], [0.21, -0.02], [0.235, -0.05], [0.232, -0.057], [0.2, -0.03], [0.15, -0.01], [0.13, 0.03]],
-      { c, fn: (q, a, v) => { under(q, a, v); if (v > 0.5 && v < 0.62 && L.hat3) q.c = L.hat3; } });
-    band(b, s, 0.172, 0.166, 0.006, 0.036, L.hat2 ?? tint(c, 0.75));
+      { c, fn: under });
+    band(b, s, 0.18, 0.172, 0.006, 0.036, L.hat2 ?? tint(c, 0.75));
     if (L.lure) { emblem(b, add(s.c, s.R([0.13, 0.025, 0.115])), 0.016, 12, 0xe84040, 0xffffff, { yaw: 0.85 }); emblem(b, add(s.c, s.R([0.165, 0.025, 0.05])), 0.013, 12, 0xf0c030, 0x40a060, { yaw: 1.3 }); }
   },
   ranger(b, L, s) {
     const c = L.hat;
     lathe(b, s, [[0, 0.15], [0.08, 0.14], [0.13, 0.1], [0.163, 0.02], [0.175, 0], [0.26, 0.0], [0.275, 0.004], [0.275, -0.006], [0.25, -0.01], [0.15, -0.01], [0.13, 0.03]],
       { c, fn: under, warp: (l, a, v, p) => { const k = ss(0.05, 0.15, p[1]) * (0.06 * Math.cos(a * 4)); return [l[0] * (1 + k), l[1], l[2] * (1 + k)]; } });
-    band(b, s, 0.17, 0.16, 0.005, 0.035, L.hat2 ?? 0x6a4028, { k: K.leather });
+    band(b, s, 0.18, 0.168, 0.005, 0.035, L.hat2 ?? 0x6a4028, { k: K.leather });
     emblem(b, add(s.c, s.R([0, 0.06, 0.165])), 0.022, 3, 0xe8b840, 0xfff0a0, { pitch: -0.3 });
   },
   fedora(b, L, s) {
     const c = L.hat;
     lathe(b, s, [[0, 0.115], [0.07, 0.14], [0.13, 0.12], [0.163, 0.02], [0.175, 0], [0.23, -0.005], [0.25, 0.005], [0.25, -0.004], [0.22, -0.014], [0.15, -0.01], [0.13, 0.03]],
       { c, fn: under, warp: (l, a, v, p) => { const k = ss(0.04, 0.13, p[1]) * 0.12 * Math.exp(-(((Math.abs(a) - 0.7) / 0.3) ** 2)); const dip = -0.02 * Math.max(0, Math.cos(a)) * ss(0.17, 0.25, p[0]); return [l[0] * (1 - k), l[1] + dip, l[2] * (1 - k)]; } });
-    band(b, s, 0.17, 0.162, 0.005, 0.038, L.hat2 ?? 0x222222);
+    band(b, s, 0.18, 0.168, 0.005, 0.038, L.hat2 ?? 0x222222);
   },
   peaked(b, L, s) {
     const c = L.hat, c2 = L.hat2 ?? 0x22242e;
@@ -147,11 +145,8 @@ const HATS = {
     band(b, s, 0.176, 0.176, -0.005, 0.045, L.hat2 ?? c, { k: K.knit });
     b.blob(add(s.c, s.R([0, 0.185, -0.01])), [0.042, 0.04, 0.042], { c: L.hat2 ?? 0xffffff, w: B.head, nu: 10, nv: 8 });
   },
-  swimcap(b, L, s) {
-    lathe(b, s, [[0, 0.17], [0.1, 0.15], [0.15, 0.08], [0.158, 0.0], [0.14, 0.0]], { c: L.hat, k: K.gloss, zs: 1.1, fn: (q, a, v, p, l) => { if (Math.abs(l[0]) < 0.03) q.c = L.hat2; } });
-  },
   nurse(b, L) {
-    const c0 = C(0, 0.15, 0.03), R = rotX(0.22);
+    const c0 = C(0, 0.165, 0.045), R = rotX(0.3);
     // rounded crown behind the folded front
     b.blob(add(c0, R([0, 0.02, -0.03])), [0.1, 0.045, 0.06], { c: 0xf4f0f0, w: B.head, nu: 18, nv: 10, e1: 0.7, rot: R });
     // folded front panel, taller in the middle
@@ -171,13 +166,12 @@ export function buildHat(b, L) {
   // headwear worn over hair
   if (L.headband) {
     const R = rotX(-0.22), c0 = C(0, 0.075, -0.01);
-    b.sweep((t) => { const a = t * TAU; return add(c0, R([Math.sin(a) * 0.162, 0, Math.cos(a) * (Math.cos(a) > 0 ? 0.185 : 0.172)])); }, () => [L.bandW ?? 0.02, 0.008], { nu: 8, nv: 36, shape: rrect(0.6), up: (t, p) => norm([p[0], 0, p[2]]), c: L.headband, w: B.head });
+    b.sweep((t) => { const a = t * TAU; return add(c0, R([Math.sin(a) * 0.168, 0, Math.cos(a) * (Math.cos(a) > 0 ? 0.188 : 0.182)])); }, () => [0.02, 0.008], { nu: 8, nv: 36, shape: rrect(0.6), up: (t, p) => norm([p[0], 0, p[2]]), c: L.headband, w: B.head });
     if (L.bandTails) for (const s of [1, -1]) b.sweep((t) => add(c0, R([s * (0.01 + 0.06 * t), -0.12 * t, -0.17 - 0.08 * t])), (t) => [0.016 * (1 - 0.5 * t), 0.004], { nu: 6, nv: 6, up: [0, 0.3, -1], c: L.headband, fn: (u, v, q) => (q.w = [[B.head, 1 - v], [B.hairX, v]]) });
   }
   if (L.alice) b.sweep((t) => { const a = lerp(-1.75, 1.75, t); return C(Math.sin(a) * 0.165, 0.01 + Math.cos(a) * 0.178, 0.04); }, () => [0.014, 0.008], { nu: 8, nv: 20, shape: rrect(0.6), up: (t, p) => norm([p[0], p[1] - HC[1], 0]), c: L.alice, w: B.head });
-  if (L.hairBow) bow(b, C(...(L.bowAt ?? [0, 0.185, 0.0])), L.bowSize ?? 0.1, L.hairBow, { rot: rotZ(L.bowAt ? -0.6 * Math.sign(L.bowAt[0]) : 0), tails: 0.9 });
-  if (L.hairFlower) flower(b, C(0.15, 0.09, 0.07), 0.04, L.hairFlower, [0.8, 0.3, 0.5]);
-  if (L.clipC) for (const i of [0, 1]) b.blob(C(-0.1, 0.06 - i * 0.025, 0.135 - i * 0.0), [0.022, 0.006, 0.008], { c: L.clipC, k: K.gloss, w: B.head, nu: 8, nv: 6, rot: (p) => rotY(-0.6)(rotZ(0.4)(p)) });
+  if (L.hairBow) bow(b, C(0, 0.185, 0.0), 0.1, L.hairBow, { tails: 0.9 });
+  if (L.clipC) for (const i of [0, 1]) b.blob(C(-0.1, 0.06 - i * 0.025, 0.135), [0.022, 0.006, 0.008], { c: L.clipC, k: K.gloss, w: B.head, nu: 8, nv: 6, rot: (p) => rotY(-0.6)(rotZ(0.4)(p)) });
   if (L.goggles) {
     const R = rotX(-0.25), c0 = C(0, 0.08, -0.01), g = L.goggleFit ?? 1;
     b.sweep((t) => { const a = t * TAU; return add(c0, R([Math.sin(a) * 0.158 * g, 0, Math.cos(a) * (Math.cos(a) > 0 ? 0.178 : 0.168) * g])); }, () => [0.01, 0.005], { nu: 6, nv: 32, up: (t, p) => norm([p[0], 0, p[2]]), c: L.goggleStrap ?? 0x303848, w: B.head });
@@ -188,10 +182,10 @@ export function buildHat(b, L) {
     }
   }
   if (L.shades) {
-    const y = L.shadesUp ? 0.1 : -0.04, z = L.shadesUp ? 0.185 : 0.145;
+    const y = -0.04, z = 0.145;
     for (const s of [1, -1]) {
-      emblem(b, C(s * 0.055, y, z), 0.034, 8, L.shades, L.lens ?? 0x6a80a0, { yaw: s * 0.25, pitch: L.shadesUp ? -0.5 : 0, tall: 0.7, sq: 1, line: 0.6 });
-      if (!L.shadesUp) b.sweep((t) => mix3(C(s * 0.088, y + 0.01, z - 0.01), C(s * 0.135, y + 0.01, 0), t), () => [0.004, 0.004], { nu: 4, nv: 2, c: 0x2a2a30, w: B.head, line: 0 });
+      emblem(b, C(s * 0.055, y, z), 0.034, 8, L.shades, L.lens ?? 0x6a80a0, { yaw: s * 0.25, tall: 0.7, sq: 1, line: 0.6 });
+      b.sweep((t) => mix3(C(s * 0.088, y + 0.01, z - 0.01), C(s * 0.135, y + 0.01, 0), t), () => [0.004, 0.004], { nu: 4, nv: 2, c: 0x2a2a30, w: B.head, line: 0 });
     }
     b.sweep((t) => C(lerp(-0.025, 0.025, t), y + 0.01, z), () => [0.004, 0.004], { nu: 4, nv: 2, c: 0x2a2a30, w: B.head, line: 0 });
   }

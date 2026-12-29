@@ -54,23 +54,21 @@ function entryFor(name, def) {
       console.error('human build failed', name, e);
       L = resolveLook('', {}); geo = buildGeometry(L, 0.7);
     }
-    entry = { L, geo, far: null };
+    entry = { L, geo };
     cache.set(key, entry);
   }
   return entry;
 }
 
-// Distant characters swap to a lighter mesh, generated on first need and at most one per frame.
-let farWait = 0;
-const FAR2 = (38 * Math.min(1.3, Math.max(0.7, QUALITY.k))) ** 2, NEAR2 = FAR2 * 0.8;
+// Beyond this distance characters animate at a reduced rate.
+const FAR2 = (40 * Math.min(1.3, Math.max(0.7, QUALITY.k))) ** 2;
 
 export function warmHuman(name) { if (typeof name === 'string' && castLook(name)) entryFor(name, null); }
 
 export function createHuman(look, def) {
   const name = typeof look === 'string' ? look : '';
   if (!def && !(name && castLook(name))) return null;
-  const entry = entryFor(name, def);
-  const { L, geo } = entry;
+  const { L, geo } = entryFor(name, def);
   const obj = new THREE.Group(); obj.name = 'human:' + name;
   const inner = new THREE.Group(); inner.scale.setScalar(L.scale); obj.add(inner);
   const bones = BONES.map((d) => { const bn = new THREE.Bone(); bn.name = d.n; return bn; });
@@ -96,7 +94,7 @@ export function createHuman(look, def) {
     inner.add(line);
   }
   const wp = new THREE.Vector3();
-  let far = false, acc = 0, d2 = 0;
+  let acc = 0, d2 = 0;
   mesh.onBeforeRender = (r, s, cam) => {
     wp.setFromMatrixPosition(mesh.matrixWorld);
     d2 = wp.distanceToSquared(cam.position);
@@ -109,13 +107,8 @@ export function createHuman(look, def) {
   const react = makeReactor(h, A);
   h.update = (dt) => {
     dt = dt > 0 ? Math.min(dt, 0.1) : 0;
-    if (L.cast) {
-      if (!far && d2 > FAR2) {
-        if (!entry.far && (farWait -= dt) <= 0) { farWait = 0.5; entry.far = buildGeometry(L, 0.4); }
-        if (entry.far) { far = true; mesh.geometry = entry.far; }
-      } else if (far && d2 < NEAR2) { far = false; mesh.geometry = geo; }
-    }
-    if (far && dt > 0) { acc += dt; if (acc < 0.06) return; dt = Math.min(acc, 0.1); acc = 0; }
+    if (L.cast && d2 > FAR2 && dt > 0) { acc += dt; if (acc < 0.06) return; dt = Math.min(acc, 0.1); }
+    acc = 0;
     react(dt); A.update(dt);
   };
   h.play = (n, o) => A.play(n, o || {});

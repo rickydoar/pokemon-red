@@ -12,7 +12,7 @@ export const chatter = (t) => clamp(0.45 + 0.4 * sin(t * 15) + 0.3 * sin(t * 9.3
 
 const IN = [-1, 0, 0], UP = [-0.3, 1, 0.2], FWD = [0, 0, 1], BACK = [0, 0, -1], DOWN = [0, -1, 0];
 
-// dur: seconds. loop: repeats while opts.loop. hold: stays on the last frame with opts.hold.
+// dur: seconds. loop: seamless when repeated with opts.loop. hold: a pose that fades out while walking.
 export const CLIPS = {
   talk: { dur: 2.4, loop: 1, fn(P, k, t, w) {
     const g1 = sin(t * 3.1), g2 = sin(t * 4.3 + 1), beat = Math.max(0, sin(t * 6.2));
@@ -45,14 +45,14 @@ export const CLIPS = {
   defeat: { dur: 2.4, hold: 1, fn(P, k, t, w) {
     const shock = pulse(0, 0.06, 0.14, 0.26, k), drop = ss(0.18, 0.42, k) * w, over = pulse(0.36, 0.44, 0.46, 0.6, k) * w;
     const sigh = sin(t * 2.2) * 0.015;
-    P.chPitch += -0.12 * shock + (0.38 + sigh) * drop + 0.1 * over;
+    P.chPitch += -0.12 * shock + (0.32 + sigh) * drop + 0.08 * over;
     P.hipPitch += 0.12 * drop;
-    P.hdPitch += -0.15 * shock + 0.35 * drop; P.hdYaw += 0.12 * sin(t * 1.6) * drop;
+    P.hdPitch += -0.15 * shock + 0.22 * drop; P.hdYaw += 0.12 * sin(t * 1.6) * drop;
     P.hy -= (0.3 + 0.03 * over) * drop; P.hz -= 0.04 * drop;
     // one knee down
     P.L.foot3.z += 0.2 * drop; P.R.foot3.z -= 0.3 * drop; P.R.pitch += 1.0 * drop;
-    P.ik(P.L, -0.04, -0.36, 0.22, [0.8, 0, -0.5], DOWN, 0.4, drop);
-    P.ik(P.R, 0.06, -0.4, 0.2, [0.5, 0, -1], IN, 0.7, drop, -0.1);
+    P.ik(P.L, -0.04, -0.36, 0.16, [0.8, 0, -0.5], DOWN, 0.4, drop);
+    P.ik(P.R, 0.08, -0.4, 0.08, [0.5, 0, -1], IN, 0.7, drop, -0.1);
     P.wide = shock; P.mouth = Math.max(P.mouth, 0.7 * shock);
     P.shut = 0.7 * drop; P.brow -= 0.3 * drop; P.smile -= 0.01 * drop; P.gloom = 0.8 * drop; P.focus = Math.max(shock, drop);
   } },
@@ -150,7 +150,7 @@ export const CLIPS = {
   } },
   look: { dur: 3.0, fn(P, k, t, w) {
     const y = sin(k * Math.PI * 2);
-    P.ik(P.R, -0.02, 0.3, 0.18, [1, 0.2, 0.2], DOWN, 0.1, w, 0.1);
+    P.ik(P.R, 0.02, 0.3, 0.24, [1, 0.2, 0.2], DOWN, 0.1, w, 0.1);
     P.hdYaw += 0.6 * y * w; P.chYaw += 0.3 * y * w; P.shut = 0.2 * w; P.focus = w;
   } },
 };
@@ -185,7 +185,7 @@ export const STANCES = {
 // How the left arm carries each prop: wrist target, palm, and the prop's up direction [out, up, fwd].
 const HOLD = { at: [0.1, -0.26, 0.2], palm: IN, up: [0.12, 1, 0.12] };
 const CARRY = { at: [0.14, -0.36, 0.06], palm: IN, up: [0, 1, 0] };
-const READ = { at: [0.02, -0.25, 0.24], palm: [-0.6, 0.6, -0.4], up: [-0.15, 0.75, -0.6], face: 1 };
+const READ = { at: [0.1, -0.25, 0.2], palm: [-0.8, 0.5, 0.2], up: [-0.1, 0.9, -0.4], face: 1 };
 const SHOW = { at: [0.06, -0.2, 0.26], palm: [-0.5, 0.8, 0], up: [0, 1, 0] };
-export const GRIPS = { net: { ...HOLD, up: [0.18, 1, 0.15] }, rod: { ...HOLD, up: [0.3, 1, 0.45] }, cane: { at: [0.1, -0.36, 0.14], palm: IN, up: [0, 1, -0.05] }, staff: { ...HOLD, up: [0.04, 1, 0.03] }, pole: { at: [0.12, -0.34, 0.16], palm: IN, up: [0, 1, 0.05] },
-  clip: READ, tablet: READ, book: READ, fossil: SHOW, nugget: SHOW, can: CARRY, basket: CARRY, bucket: CARRY, hammer: HOLD, baton: HOLD };
+export const GRIPS = { net: { ...HOLD, up: [0.14, 1, 0.2] }, rod: { ...HOLD, up: [0.2, 1, 0.3] }, cane: { at: [0.1, -0.36, 0.14], palm: IN, up: [0, 1, -0.05] }, staff: { ...HOLD, up: [0.04, 1, 0.03] }, pole: { at: [0.12, -0.34, 0.16], palm: IN, up: [0, 1, 0.05] },
+  clip: READ, book: READ, fossil: SHOW, nugget: SHOW, can: CARRY, bucket: CARRY, hammer: HOLD, baton: HOLD };

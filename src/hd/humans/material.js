@@ -383,9 +383,6 @@ else if (kind == 13) {
       float an = atan(st.y,st.x)/6.2831; float sp = fract(r*2.6-an);
       alb = mix(alb, vCol2, aa(abs(sp-.5)-.12)); alb *= 1.-.2*step(.5,fract(an*14.));
     }
-    else if (pat < 11.5) { // screen
-      alb = mix(alb, vCol2, aa(sdBox(st, vec2(.8,.62), .08))); gEmit = .5*aa(sdBox(st, vec2(.8,.62), .08));
-    }
     else { // ring badge
       alb = mix(alb, vCol2, aa(abs(r-.6)-.14)); alb = mix(alb, vCol2, aa(r-.25));
     }
@@ -400,14 +397,6 @@ else if (kind == 16) {
   else if (pat < 2.5) alb = mix(alb, vCol2, aa(abs(fract(st.y*18.)-.5)-.2));
   else if (pat < 3.5) alb = mix(alb, vCol2, aa(abs(abs(st.y-.5)-.28)-.03));
   else if (pat < 4.5) { alb = mix(alb, vCol2, aa(.9-st.y)); alb = mix(alb, vCol2, aa(abs(st.y-.82)-.015)); }
-  else if (pat < 5.5) { // gingham
-    vec2 g = vec2(st.x*6., st.y*9.); float cx = step(.5,fract(g.x)), cy = step(.5,fract(g.y));
-    alb = mix(alb, vCol2, (cx+cy)*.4);
-  }
-  else if (pat < 6.5) { // polka
-    vec2 g = vec2(st.x*4., st.y*6.); g.x += .5*mod(floor(g.y),2.);
-    alb = mix(alb, vCol2, aa(length(fract(g)-.5)-.16));
-  }
   else if (pat < 7.5) { // petals / scallop hem
     float sc = .86+.05*abs(sin(st.x*8.));
     alb = mix(alb, vCol2, aa(sc-st.y));
@@ -447,23 +436,23 @@ else if (kind == 19) {
   } else if (pt < 7.5) { // pressed crease
     if (!pel) { alb = mix(alb, alb*1.12, aa(abs(a)-.05)*.6); alb = mix(alb, alb*.85, aa(y-(f+.02))); }
     else alb = mix(alb, alb*.7, aa(abs(a)-.02)*step(.72,y));
-  } else if (pt < 8.5) { // swim panel
+  } else { // swim panel
     float d = (sa-1.57)*.06 + .012*sin(y*30.);
     alb = mix(alb, vCol2, aa(abs(d)-.014));
     if (!pel) alb = mix(alb, vCol2, aa(y-(f+.015)));
-  } else { // two-tone upper
-    if (!pel) { alb = mix(alb, vCol2, aa((f+.09)-y)); alb = mix(alb, vec3(.9), aa(abs(y-(f+.09))-.005)); }
   }
 }
 else if (kind == 20) { gEmit = 1.; }
 else if (kind == 22) {
   vec2 g = vec2(st.x+st.y, st.x-st.y)*vExt.z;
   vec2 d = abs(fract(g)-.5);
-  if (max(d.x,d.y) < .44) discard;
+  // thicken strands with distance so the net stays readable
+  float fw = clamp(fwidth(g.x)*.6, 0., .2);
+  if (max(d.x,d.y) < .43-fw) discard;
   gFlat = .3;
 }
 else if (kind == 21) {
-  float a = min(abs(st.x), 3.14159), y = st.y, x = a*.13, sx = st.x*.13, f = vExt.z;
+  float a = abs(st.x); a = min(a, 6.28319-a); float y = st.y, x = a*.13, sx = st.x*.13, f = vExt.z;
   float fr = step(a, 1.5);
   if (pat < 1.5) { // polo
     alb = mix(alb, alb*.8, aa(abs(sdBox(vec2(x,y-1.13), vec2(.013,.06), .003))-.0015)*fr);
@@ -496,8 +485,8 @@ else if (kind == 21) {
     alb = mix(alb, vCol2, aa(abs(a-1.57)*.13-.02));
     alb = mix(alb, uAcc, aa(abs(y-.93-.008*sin(st.x*4.))-.008));
   } else if (pat < 6.5) { // one-piece swimsuit: skin above the neckline
-    float neck = mix(1.1, 1.05, smoothstep(1.,2.2,a)) - .06*exp(-sq((a-1.57)/.4)) - .012*exp(-sq(a/.25));
-    float strap = abs(x-.065)-.014;
+    float neck = mix(1.11, 1.06, smoothstep(1.,2.2,a)) - .07*exp(-sq((a-1.57)/.4)) - .015*exp(-sq(a/.25));
+    float strap = abs(x-.06)-.018;
     float sk = aa(max(neck-y, -strap));
     alb = mix(alb, uAcc, aa(abs(a-1.57)*.13-.03+.02*sin(y*12.)));
     alb = mix(alb, uAcc, aa(abs(y-neck+.008)-.008));
@@ -514,11 +503,6 @@ else if (kind == 21) {
     alb = mix(alb, vCol2, (cx+cy)*.35);
     alb = mix(alb, alb*.7, aa(abs(x-.012)-.0015)*fr);
     alb = mix(alb, vec3(.9,.85,.75), aa(length(vec2(x,(fract(y*14.)-.5)/14.))-.004)*fr);
-  } else if (pat < 9.5) { // sweater with diamond band
-    vec2 g = vec2(fract(sx*16.)-.5, (y-1.06)*16.);
-    alb = mix(alb, vCol2, aa(abs(g.x)+abs(g.y)-.42));
-    alb = mix(alb, vCol2, aa(abs(abs(y-1.06)-.04)-.005));
-    alb = mix(alb*(.96+.04*sin(st.x*90.)), alb*.82, aa(y-(f+.035)));
   } else if (pat < 10.5) { // tee with emblem
     float r = length(vec2(sx,y-1.05));
     alb = mix(alb, vCol2, aa(r-.04)*fr);
@@ -567,10 +551,6 @@ else if (kind == 21) {
     alb = mix(alb, vCol2, aa(g-.014));
     alb = mix(alb, vCol2, aa(y-(f+.03)));
     alb = mix(alb, alb*.75, aa(abs(sdBox(vec2(g-.06,y-(f+.08)), vec2(.028,.028), .01))-.002));
-  } else if (pat < 17.5) { // dress bodice
-    alb = mix(alb, vCol2, aa(abs(y-.93)-.014));
-    alb = mix(alb, vCol2, aa(1.15-y));
-    alb = mix(alb, alb*.85, aa(abs(x-.06+.0)-.0015)*step(y,1.1));
   } else if (pat < 18.5) { // happi / open robe
     float g = vExt.w*.13;
     alb = mix(alb, vCol2, aa(g-.03));
@@ -581,8 +561,9 @@ else if (kind == 21) {
     alb = mix(alb, vCol2, aa(length(bp)-.02));
   } else if (pat < 19.5) { // bare chest shading
     float pc = abs(length((vec2(x,y)-vec2(.06,1.09))*vec2(1.,1.3))-.06)-.002;
-    alb *= 1.-.12*aaw(pc,.004)*step(y,1.07)*fr;
-    alb *= 1.-.1*aaw(sdSeg(vec2(x,y),vec2(0.,.92),vec2(0.,1.05))-.002,.005)*fr;
+    alb *= 1.-.16*aaw(pc,.004)*step(y,1.07)*fr;
+    alb *= 1.-.12*aaw(sdSeg(vec2(x,y),vec2(0.,.92),vec2(0.,1.05))-.002,.005)*fr;
+    alb *= 1.-.1*aaw(sdSeg(vec2(x,y),vec2(.012,.985),vec2(.035,.99))-.002,.004)*fr;
     kind = 1;
   } else if (pat < 20.5) { // suit jacket
     float g = vExt.w*.13;
@@ -722,8 +703,8 @@ const OUTC = /* glsl */`
   if (indoor > 0.) {
     float kl = max(dot(key, vec3(.333)), 1e-3);
     vec3 hue = kl > .01 ? mix(vec3(1.), key/kl, .65) : vec3(1.);
-    key = mix(key, hue*clamp(kl*1.1, .42, .72), indoor);
-    vec3 a2 = clamp(ambC, vec3(.32,.32,.36), vec3(.46));
+    key = mix(key, hue*clamp(kl*1.1, .36, .72), indoor);
+    vec3 a2 = clamp(ambC*mix(.85, 1., smoothstep(.1,.3,al)), vec3(.27,.27,.31), vec3(.46));
     #if NUM_SUN_LIGHTS > 0
       a2 += min(uCharFill, vec3(.4))*.3;
     #endif
@@ -813,7 +794,7 @@ export function outlineMaterial() {
         float wdt = clamp(d*.0016, .0009, .006)*aExt.x;
         transformed += normalize(objectNormal)*wdt; }`,
     fhead: 'varying float vK;',
-    outc: `outgoingLight = diffuseColor.rgb*diffuseColor.rgb*.35 + diffuseColor.rgb*.06 + vec3(.012,.008,.02);`,
+    outc: `if (vK > 21.5) discard; outgoingLight = diffuseColor.rgb*diffuseColor.rgb*.35 + diffuseColor.rgb*.06 + vec3(.012,.008,.02);`,
   });
   return outlineMat;
 }

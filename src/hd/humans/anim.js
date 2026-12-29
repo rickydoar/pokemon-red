@@ -137,7 +137,7 @@ export function makeAnimator(h, L, bones, u) {
   const prop = bn('prop'), grip = L.prop ? GRIPS[L.prop] : null;
   prop.position.x += armOut;
   const propUp = new THREE.Vector3(), propZ = new THREE.Vector3(), propX = new THREE.Vector3(), qBody = new THREE.Quaternion();
-  if (grip) { propUp.set(...grip.up).normalize(); propZ.set(0, 0, 1); if (grip.face) propZ.set(-0.3, 0.6, 1); propX.crossVectors(propUp, propZ).normalize(); propZ.crossVectors(propX, propUp); }
+  if (grip) { propUp.set(...grip.up).normalize(); propZ.set(0, 0, 1); if (grip.face) propZ.set(-0.2, 0.4, 1); propX.crossVectors(propUp, propZ).normalize(); propZ.crossVectors(propX, propUp); }
   const qProp = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(propX, propUp, propZ));
   let talk = 0, focus = 0;
 
@@ -200,7 +200,7 @@ export function makeAnimator(h, L, bones, u) {
       aK = act.loop ? (CLIPS[aN].loop ? aK % 1 : 0.2 + 0.6 * (1 - Math.abs(((aK % 1) * 2) - 1))) : Math.min(aK, 0.6);
       if (act.out) act.out += dt;
       aW = ss(0, 0.3, act.t) * (act.out ? 1 - ss(0, 0.35, act.out) : 1);
-      if (act.out > 0.35) { act = null; aN = ''; }
+      if (act.out > 0.35) { act = null; aN = ''; aW = 0; }
     } else if (act) { act.t += dt; aK = act.t / act.dur; aN = act.name; if (aK >= 1) { act = null; aN = ''; } else aW = ss(0, 0.15, aK) * ss(1, 0.82, aK); }
     const cheerA = Math.max(cheer, aN === 'cheer' ? aW : 0);
     const cT = aN === 'cheer' ? act.t : cheerT;
@@ -292,10 +292,15 @@ export function makeAnimator(h, L, bones, u) {
         for (const Sd of sides) { ikArm(tmp, -0.1, -0.36, 0.13, 1, 0, -0.5, [-1, 0, 0], 0.4); if (L.clasp) mixArm(Sd.A, tmp, idle); }
         hdRoll += 0.05 * shift * idle;
       } else if (stance === 'cross') {
-        const lo = L.cast ? 0.015 : 0;
-        ikArm(tmp, -0.24, -0.2 - lo, 0.19 + bulkZ, 0.6, -1, 0.2, [0, 0.3, -1], 0.6); mixArm(AL.A, tmp, idle);
-        ikArm(tmp2, -0.24, -0.17 - lo, 0.22 + bulkZ, 0.6, -1, 0.2, [0, 0.3, -1], 0.6); mixArm(AR.A, tmp2, idle);
-        if (L.cast) { AL.foot3.x += 0.04 * idle; AR.foot3.x -= 0.04 * idle; }
+        if (L.cast) {
+          // forearms stacked flat across the chest, hands tucked at the elbows
+          ikArm(tmp, -0.23, -0.2, 0.165 + bulkZ, 0.8, -1, 0.1, [0, 0.2, -1], 0.9); mixArm(AL.A, tmp, idle);
+          ikArm(tmp2, -0.23, -0.165, 0.205 + bulkZ, 0.8, -1, 0.1, [0, 0.2, -1], 0.9); mixArm(AR.A, tmp2, idle);
+          AL.foot3.x += 0.04 * idle; AR.foot3.x -= 0.04 * idle; chPitch -= 0.04 * idle;
+        } else {
+          ikArm(tmp, -0.24, -0.2, 0.19, 0.6, -1, 0.2, [0, 0.3, -1], 0.6); mixArm(AL.A, tmp, idle);
+          ikArm(tmp2, -0.24, -0.17, 0.22, 0.6, -1, 0.2, [0, 0.3, -1], 0.6); mixArm(AR.A, tmp2, idle);
+        }
       } else if (stance === 'hero') {
         chPitch -= 0.02 * idle;
       } else if (stanceFn) {

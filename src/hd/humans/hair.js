@@ -35,13 +35,14 @@ export function hairKit(b, L) {
       const sway = o.sway ?? 1, sharp = o.sharp ?? 1, full = o.full ?? 0.25, shade = o.shade ?? 1;
       const upf = o.up ? (typeof o.up === 'function' ? o.up : () => o.up) : (t, p) => out(p);
       const clip = kit.clip;
-      b.sweep((t) => bez(p0, p1, p2, p3, t), (t) => {
+      b.sweep(o.path || ((t) => bez(p0, p1, p2, p3, t)), (t) => {
         const grow = lerp(o.root ?? 0.75, 1, ss(0, full, t));
         const x = clamp((t - full * 0.7) / (1 - full * 0.7));
         const tp = Math.pow(Math.max(0, 1 - Math.pow(x, 1.5)), sharp);
+        if (o.sec) return o.sec(t);
         return [w * grow * tp, th * grow * Math.pow(tp, 0.8)];
       }, {
-        nu: lo ? 6 : 8, nv: o.nv ?? (lo ? 6 : 8), up: upf, shape: lens, twist: o.twist,
+        nu: o.nu ?? (lo ? 6 : 8), nv: o.nv ?? (lo ? 6 : 8), up: upf, shape: lens, twist: o.twist,
         c: tint(o.c ?? base, shade), c2: tint(o.c2 ?? tip, shade), k: K.hair, e: seed, line: o.line ?? 0.9,
         fn: (u, v, q, s) => {
           const f = ss(0.2, 1, v) * sway;

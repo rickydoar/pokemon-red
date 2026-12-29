@@ -20,7 +20,7 @@ function make(base, skin, hair, eyes, L, o = {}) {
   const B = BASE[base], [h1, h2] = Array.isArray(hair) ? hair : HAIR[hair], [c1, c2] = EYE[eyes];
   const outfit = { shirt: 0x888888, pants: 0x444a5a, shoe: 0x5a4034, sleeve: 1.0, ...B.o, ...o };
   if (outfit.crew === undefined) outfit.crew = outfit.coat || outfit.vest || outfit.shirtCollar || outfit.peterpan || outfit.sailor || outfit.scarf || outfit.sleeve > 1.12 ? 0 : hsl(outfit.shirt, 0, 0, -0.08);
-  if (outfit.skirt) Object.assign(outfit, { pants: outfit.pantsSet ?? outfit.skirt, bareLegs: outfit.pantsSet ? 0 : 1, fit: 0, folds: 0, shirtHem: 0.9, loose: 0 });
+  if (outfit.skirt) Object.assign(outfit, { pants: outfit.skirt, bareLegs: 1, fit: 0, folds: 0, shirtHem: 0.9, loose: 0 });
   if (outfit.coat) { outfit.sleeveC ??= outfit.coat; outfit.sleeve = o.sleeve ?? 0.745; }
   if (outfit.vest) { outfit.sleeveC ??= outfit.shirt; outfit.vestTrim ??= hsl(outfit.vest, 0, 0, -0.1); outfit.vestPat ??= 2; }
   if (outfit.belt) outfit.shirtHem ??= 0.86;
@@ -38,7 +38,7 @@ const denim = (c, c2 = hsl(c, 0, -0.1, 0.15)) => ({ pants: c, pants2: c2, pantsK
 const HEROES = {
   brock: () => make('strong', 0xc48a5e, [0x5a3a28, 0x8e6040], 'dark', { hero: 1, hairStyle: 'brock', scale: 1.12, stance: 'cross', seed: 31, fringe: 0, acc: 0xf0d080, jaw: 1.14,
     face: { style: 3, ew: 0.028, eh: 0.02, tilt: 0.14, lash: 1.35, bt: 0.0062, by: 0.03, brow: 0.1, smile: 0.004, mw: 0.02, blush: 0.06, lashC: 0x2a1810 } },
-  { shirt: 0x4e6a3a, vest: 0xf08a2c, vestTrim: 0x7aa040, vpat: 21, vestOpen: 0.24, vestPuff: 0.024, vestHem: 0.89, collarC2: 0x7aa040, collarH: 0.032, sleeve: 1.01, sleeveLoose: 0.008,
+  { shirt: 0x4e6a3a, vest: 0xf08a2c, vestTrim: 0x7aa040, vpat: 21, vestOpen: 0.17, vestV: 0.75, vestPuff: 0.024, vestHem: 0.895, collarC2: 0x7aa040, collarH: 0.03, sleeve: 1.01, sleeveLoose: 0.008,
     pants: 0x8a6444, pants2: 0x7a5638, legs: 3, baggy: 0.008, taper: 1, legEnd: 0.15, belt: 0x4a3024, buckle: 0xd8b050, balls: 2, pouches: 0x6a4a30,
     shoe: 0x6a7a58, shoe2: 0xf0ece0, shoeStyle: 'high' }),
   misty: () => make('girl', SK.fair, [0xf07a28, 0xffb050], 'teal', { hero: 1, hairStyle: 'misty', tie: 0x3a78d8, stance: 'hip', seed: 41, acc: 0xf0a830,
@@ -46,11 +46,11 @@ const HEROES = {
   { shirt: 0xf8d040, shirt2: SK.fair, pat: 7, shirtHem: 0.955, loose: 0.002, sleeve: 1.2, suspenders: 0xdc3438, ...denim(0x3a68b8, 0x7aa0dc), legEnd: 0.63, short: 1, roll: 0x8aaee0, waist: 0.9, waistband: 0x34589e,
     socks: WHITE, sockTop: 0.2, socks2: 0xdc3438, shoe: 0xdc3438, shoe2: WHITE, shoeStyle: 'high', sole: 0xf0ece4 }),
   oak: () => make('man', SK.light, [0xb4a48c, 0xdccfb8], 'dark', { hero: 1, hairStyle: 'oak', scale: 1.1, stance: 'behind', seed: 51, fringe: 0.1, jaw: 1.14,
-    face: { bt: 0.0075, by: 0.033, browC: 0x6e5e4e, smile: 0.006, mw: 0.021, age: 0.7, eh: 0.017, lid: 0.15, blush: 0.2 } },
+    face: { bt: 0.0075, by: 0.033, browC: 0x6e5e4e, smile: 0.006, mw: 0.022, age: 1, eh: 0.016, ew: 0.024, lid: 0.2, blush: 0.15 } },
   { coat: 0xf6f5f0, coat2: 0xb4b8c8, coatHem: 0.46, shirt: 0xb83a3a, shirt2: 0x9a2e30, pat: 1, shirtCollar: 0xa83232, pens: 1, pants: 0xb8a078, legs: 7, belt: 0x5a3a28, shoe: 0x7a4a30, shoe2: 0x6a3e28, cuffC: 0xe4e4e8 }),
   mom: () => make('woman', SK.fair, [0x8e4a2c, 0xc87a4c], 'brown', { hero: 1, hairStyle: 'mom', tie: 0xe86a80, stance: 'soft', clasp: 1, seed: 61, earrings: 0xf8f0e0,
     face: { smile: 0.006, blush: 0.5, lid: 0.08 } },
-  { shirt: 0xf8dc80, shirt2: WHITE, pat: 22, peterpan: WHITE, vest: 0xe87890, vestTrim: 0xf6a8b8, vpat: 16, vestOpen: 0.5, vestPuff: 0.014, collar: false, vestHem: 0.88, sleeveC: 0xe87890, sleeve: 0.86, cuffC: 0xf6a8b8, sash: 0x5e4488,
+  { shirt: 0xf8dc80, shirt2: WHITE, pat: 22, peterpan: WHITE, vest: 0xe87890, vestTrim: 0xf6a8b8, vpat: 16, vestOpen: 0.42, vestPuff: 0.014, collar: false, vestHem: 0.93, sleeveC: 0xe87890, sleeve: 0.86, cuffC: 0xf6a8b8, sash: 0x5e4488,
     skirt: 0x7a5aa8, skirtHem: 0.42, skirtFlare: 0.11, pleats: 0.6, skirt2: 0xa88ad0, skirtPat: 4, shoe: 0xc85a70, shoeStyle: 'mary', shoe2: SK.fair, sole: 0x7a4a50 }),
   nurse: () => make('woman', SK.fair, [0xf48aa8, 0xffc0d0], 'blue', { hero: 1, hairStyle: 'joy', hatStyle: 'nurse', stance: 'soft', clasp: 1, seed: 71, scale: 1.03,
     face: { browC: 0xd06a88, smile: 0.006, eh: 0.024, lid: 0.05, blush: 0.6 } },
@@ -77,7 +77,7 @@ const rocket = (base, skin, hair, L = {}, o = {}) => make(base, skin, hair, 'gre
 const nerd = (skin, hair, eyes, tie, L = {}, o = {}) => make('boy', skin, hair, eyes, { hairStyle: 'bowl', specs: 1, specsR: 0.036, stance: 'shy', scale: 1.02, ...L },
   { shirt: 0xf4f4f2, shirtPat: 5, shirt2: 0x9a9aa8, shirtCollar: 0xf4f4f2, tie, pens: 1, pants: 0x5a5a78, legs: 7, legEnd: 0.17, socks: WHITE, sockTop: 0.2, belt: 0x3a3038, waist: 0.93, shoe: 0x4a3a34, shoeStyle: 'loafer', shoe2: 0x3a2e2a, sole: 0x2a2424, ...o });
 const swimmer = (skin, hair, eyes, c, c2, L = {}, o = {}) => make('strong', skin, hair, eyes, { hairStyle: 'swept', goggles: c2, fringe: 0.1, acc: 0xffffff, ...L, face: { smile: 0.006, ...L.face } },
-  { shirt: SK[skin], pat: 19, shirtHem: 0.86, loose: 0, sleeve: 1.2, pants: c, pants2: c2, legs: 8, legEnd: 0.55, short: 1, shoe: c, shoeStyle: 'sandal', sole: 0xf0ece4, ...o });
+  { shirt: SK[skin] ?? skin, pat: 19, shirtHem: 0.86, loose: 0, sleeve: 1.2, pants: c, pants2: c2, legs: 8, legEnd: 0.55, short: 1, shoe: c, shoeStyle: 'sandal', sole: 0xf0ece4, ...o });
 const clerk = (base, skin, hair, eyes, L = {}) => make(base, skin, hair, eyes, { hairStyle: 'parted', hatStyle: 'cap', hat: 0x3a6ac0, hat2: WHITE, capLogo: 4, acc: 0x3a6ac0, stance: 'behind', ...L },
   { shirt: 0xf4f4f2, shirtCollar: 0xf4f4f2, sleeve: 1.0, cuffC: 0x3a6ac0, cuffH: 0.02, apron: 0x3a6ac0, apron2: 0x6a9ae0, apronMark: 4, markC: 0xe03030, markC2: 0xffffff, apronHem: 0.62, apronPocket: 0x2e58a8, apronW: 0.9, pants: 0x4a5068, legs: 7, shoe: 0x3a3a48 });
 const camper = (skin, hair, eyes, c, c2, L = {}, o = {}) => make('kid', skin, hair, eyes, { scale: 0.92, headScale: 1.04, hatStyle: 'bucket', hat: 0xd8c090, hat2: c, pack: 0x5a8a50, pack2: 0x3e6a40, flap: 0x4a7a48, strap: 0x6a4a30, ...L },
@@ -88,7 +88,7 @@ const CLASSES = {
     () => kid(SK.light, 'dark', 'brown', 0xf4c030, 0x3a6ad0, 0x3a5a9a),
     () => kid(SK.tan, 'black', 'dark', 0x58b868, 0xf08a30, 0x6a6a80, { hatStyle: 'redcap', hat2: WHITE, stance: 'proud', face: { bandage: 1 } }, { shirtPat: 10, arms: 5, sleeve2: 0xf08a30 }),
     () => kid(SK.fair, 'ginger', 'green', 0xe85a50, 0x3a4a7a, 0xb89a68, { capLogo: 4, hat2: WHITE, acc: 0xe85a50, face: { freckles: 0.8 } }, { pat: 10, pantsK: K.limb, legs: 3, pants2: 0xa88a58, wrist: WHITE }),
-    () => kid(SK.deep, 'black', 'amber', 0x40a8c8, 0xf4c030, 0x4a4a6a, { hatStyle: null, hairStyle: 'curly' }, { shirtPat: 11, sleeveC: 0xf4c030 }),
+    () => kid(SK.deep, 'black', 'amber', 0x40a8c8, 0xf4c030, 0x4a4a6a, { hatStyle: null, hairStyle: 'curly' }, { pat: 4, sleeveC: 0xf4c030 }),
     () => kid(SK.warm, 'brown', 'blue', 0x8a6ad0, 0xf4f0e8, 0x4a5a7a, { hat: 0x6a4ab0, hatStyle: 'beanie', hat2: 0xf4f0e8, acc: 0xf0c040 }, { pat: 12, hood: 0xf4f0e8, sleeve: 0.8, shoe: 0x6a4ab0, socks2: 0x8a6ad0 }),
   ],
   bug: [
@@ -105,12 +105,12 @@ const CLASSES = {
   ],
   hiker: [
     () => hiker(SK.tan, 'dark', 'brown', 0xd8a050, 0xa84a30),
-    () => hiker(SK.light, 'ginger', 'blue', 0x6a8ac0, 0x3a4a8a, { hatStyle: 'hardhat', hat: 0xf0c030, lamp: 1, pack: 0x5a8a60, pack2: 0x3e6a48, flap: 0x4a7a50, bigPack: 0xd8a040, prop: null, stance: 'cross' }),
+    () => hiker(SK.light, 'ginger', 'blue', 0x6a8ac0, 0x3a4a8a, { hatStyle: 'hardhat', hat: 0xf0c030, lamp: 1, pack: 0x5a8a60, pack2: 0x3e6a48, flap: 0x4a7a50, bigPack: 0xd8a040, prop: null, stance: 'proud' }),
     () => hiker(SK.deep, 'black', 'amber', 0x70a878, 0x3a6a50, { hatStyle: 'ranger', hat: 0xb89868, beardStyle: 'trim', pack: 0x4a78b0, pack2: 0x34588a, flap: 0x3e68a0, bigPack: 0xd86a50 }),
     () => hiker(SK.warm, 'grey', 'grey', 0xb87a9a, 0x6a4a7a, { hatStyle: 'beanie', hat: 0x6a4a7a, hat2: 0xe8d8c0, pack: 0xc89a40, pack2: 0x9a7030, flap: 0xb0843a, bigPack: 0x6a8a50, prop: null, stance: 'proud' }),
   ],
   rocket: [
-    () => rocket('man', SK.light, 'black'),
+    () => rocket('man', SK.light, 'black', { hairStyle: 'crop' }),
     () => rocket('woman', SK.fair, [0xa83a50, 0xe06a78], { hairStyle: 'pixie', stance: 'hip', face: { blush: 0.25, smile: 0.003 } }, { skirt: 0x3a3a48, skirtHem: 0.6, skirtFlare: 0.06, pleats: 0.3, bootTop: 0.45 }),
   ],
   nerd: [
@@ -159,7 +159,7 @@ const FOLK = {
   merchant: () => make('stout', SK.warm, 'dark', 'dark', { hairStyle: 'swept', headband: WHITE, bandTails: 1, beardStyle: 'walrus', prop: 'bucket', stance: 'neutral', fringe: 0.1, scale: 1.03, face: { lid: 0.3, smile: 0.008, asym: 0.004, age: 0.4 } },
     { shirt: 0xf0e8d8, coat: 0x2e4a8a, coat2: 0xf08a40, coatK: K.garb, coatPat: 18, coatHem: 0.62, lapels: false, coatCollar: 0xf08a40, sleeve: 0.88, sleeveLoose: 0.018, flare: 0.015, cuffC: 0xf08a40, sash: 0xe8b040, pants: 0x4a4a58, baggy: 0.01, taper: 1, legEnd: 0.18, shoe: 0x6a4a30, shoeStyle: 'sandal', sole: 0xc8a070 }),
   coral: () => make('girl', SK.tan, [0x3a2a40, 0x6a4a80], 'teal', { hairStyle: 'topbun', tie: 0xff7a6a, goggles: 0xff7a6a, goggleStrap: 0xffffff, goggleFit: 0.95, acc: 0xffe0a0, stance: 'hip', face: { smile: 0.007 } },
-    { shirt: 0xf0606a, shirt2: SK.tan, pat: 6, shirtHem: 0.8, loose: 0, sleeve: 1.2, pants: 0xf0606a, pants2: 0xffe0a0, legs: 8, skirt: 0x40b8c8, skirtHem: 0.68, skirtFlare: 0.04, pleats: 0.5, skirt2: WHITE, skirtPat: 7, sash: WHITE, shoe: 0xff7a6a, shoeStyle: 'sandal', sole: WHITE, wrist: 0xffe0a0 }),
+    { shirt: 0xf0606a, shirt2: SK.tan, pat: 6, shirtHem: 0.8, loose: 0, sleeve: 1.2, skirt: 0x40b8c8, skirtHem: 0.68, skirtFlare: 0.04, pleats: 0.5, skirt2: WHITE, skirtPat: 7, sash: WHITE, shoe: 0xff7a6a, shoeStyle: 'sandal', sole: WHITE, wrist: 0xffe0a0 }),
   elle: () => make('girl', SK.light, 'blond', 'green', { hairStyle: 'twintails', tailLen: 0.16, tie: 0xe85a40, hatStyle: 'bucket', hat: 0x6a9a58, hat2: 0xf0d060, pack: 0xe8803a, pack2: 0xb85a30, flap: 0xd06a34, strap: 0x6a4a30, bedroll: 0x5a90c0, scale: 0.93, stance: 'eager', face: { freckles: 0.7, smile: 0.007 } },
     { shirt: 0xf4ecd8, shirtCollar: 0xf4ecd8, scarf: 0xe85a40, ...denim(0x5a7ab0), legEnd: 0.58, short: 1, roll: 0x9ab4dc, belt: 0x7a4a2a, socks: 0xf4ecd8, socks2: 0x6a9a58, sockTop: 0.32, shoe: 0x9a6a40, shoeStyle: 'boot', shoe2: 0xd0a070, sole: 0x4a3a30 }),
   recruiter: () => make('man', SK.light, [0x4a3a6a, 0x8a70b0], 'violet', { hairStyle: 'swept', hatStyle: 'fedora', hat: 0x3a3a48, hat2: 0xd82838, shades: 0x1e1e28, lens: 0x6a4a7a, prop: 'nugget', stance: 'hip', acc: 0xf0c040, scale: 1.11, face: { smile: 0.006, asym: 0.005, brow: 0.2, blush: 0.05 } },
