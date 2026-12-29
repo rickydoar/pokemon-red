@@ -289,9 +289,10 @@ export function buildCoast(B, fleet) {
 
     // ---- path furniture ----
     const lant = (d, o) => { const [x, z] = A(d, o), [tx, tz] = A(d, 0); B.prop(K, x, z, face(x, z, tx, tz) - HP, 0.25, (k) => P.routeLantern(k), 0.2); };
-    lant(21.5, -3.9); lant(15.5, 3.9); lant(29.5, 3.9); lant(43, -3.9);
+    lant(21.5, -3.9); lant(15.5, 3.9); lant(29.5, 3.9); lant(48.5, -3.9);
     picnic(B, K, 309, -295.5, 0.5);
-    windPump(B, K, 300, -321);
+    windPump(B, K, 341, -325.5);
+    B.take(341, -325.5, 5);
     B.prop(K, 335.5, -316.5, 0, 0.2, (k) => { k.mat(0x9a6a44, 'wood'); k.cyl(0, -0.2, 0, 0.06, 0.05, 1.3, 5); B.banners.kite('kite2', k.world(0, 1.1, 0).toArray(), 18, 13, 1.9, -4); }, 0.1);
   }, { far: 200, reflect: false });
 
@@ -325,7 +326,7 @@ export function buildWilds(B) {
   const feeder = (x, z) => x < 222 && Math.abs(z + 272) < 13;
 
   // hand-placed trees inside the corridor (deterministic colliders)
-  for (const [k, x, z, s] of [['tree', 290, -312.5, 1.0], ['birch', 304, -293.5, 0.9], ['blossom', 325.5, -302.5, 0.85], ['tree', 333, -315.2, 0.8]]) {
+  for (const [k, x, z, s] of [['tree', 290, -312.5, 1.0], ['birch', 304, -293.5, 0.9], ['blossom', 325.5, -302.5, 0.85]]) {
     if (B.ok(x, z, 0.8)) ctx.add(k, x, z, s, { solid: 0.5, space: 2.5, r: R() * 6.28 }); else B.skipped.push([x, z]);
   }
   // woodland on the hills; the cape itself stays open to the breeze
@@ -359,7 +360,7 @@ export function buildWilds(B) {
   }
   // drifts of coastal wildflowers
   const pals = [3, 0, 1, 4, 6, 2, 7];
-  for (let i = 0, made = 0; i < 600 && made < 34; i++) {
+  for (let i = 0, made = 0; i < 600 && made < 28; i++) {
     const cx = 276 + D() * 100, cz = -330 + D() * 40;
     if (G.edgeDist(cx, cz) > 10 || F.mask('grass', cx, cz) < 0.8 || G.pathDist(cx, cz) < 1.5 || !ctx.free(cx, cz, 0.5)) continue;
     made++;

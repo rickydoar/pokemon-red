@@ -23,7 +23,7 @@ export function islet(B, K, cx, cz, r, h, { sx = 1, sz = 1, seed = 1, flat = 0 }
   for (let j = 0; j < rings.length; j++) for (let i = 0; i <= n; i++) {
     const f = rings[j], [x, z] = at((i / n) * TAU, f), Y = y(x, z), e = 0.4;
     const rel = Y - wy;
-    const grass = smooth(0.25, 0.55, rel) * smooth(0.92, 0.7, f);
+    const grass = smooth(0.2, 0.45, rel) * smooth(0.95, 0.78, f);
     K.rawUV(K.v(x, Y, z, y(x - e, z) - y(x + e, z), 2 * e, y(x, z - e) - y(x, z + e)), grass, smooth(0.3, 0, rel));
   }
   for (let j = 0; j < rings.length - 1; j++) for (let i = 0; i < n; i++) { const a = base + j * (n + 1) + i, b = a + n + 1; K.quad(a, a + 1, b + 1, b); }
