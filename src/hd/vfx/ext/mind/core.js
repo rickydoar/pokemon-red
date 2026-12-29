@@ -142,9 +142,6 @@ export const camUp = (S, out = V()) => out.set(0, 1, 0).applyQuaternion(S.cam.qu
 export const camBack = (S, out = V()) => out.set(0, 0, 1).applyQuaternion(S.cam.quaternion);
 // Offset a point in screen space.
 export const scr = (S, p, x, y, z = 0) => p.clone().addScaledVector(camRight(S, _r), x).addScaledVector(camUp(S, _u), y).addScaledVector(camBack(S, _f), z);
-// Horizontal direction from p toward the camera.
-export const flatToCam = (S, p) => { const d = V(S.cam.position.x - p.x, 0, S.cam.position.z - p.z); return d.lengthSq() < 1e-6 ? d.set(1, 0, 0) : d.normalize(); };
-
 // Gentle sustained screen tint, restored by the wrapper in mind.js.
 export function tint(C, hex, k) {
   if (!C._tint0) C._tint0 = POST.tint.clone();

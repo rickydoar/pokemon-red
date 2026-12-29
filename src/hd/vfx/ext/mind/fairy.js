@@ -6,7 +6,7 @@ import { G, spr } from './sprites.js';
 import { K as CARD, E, card, emblem, place, wave, arcs, seal, glintLine, rays, glow } from './cards.js';
 import { R, PROF, ribbon, bez, helix } from './ribbons.js';
 import { M, solid, hoop, orb, lightColumn, lotus, skyDome } from './solids.js';
-import { behind, strike, mouthOf, sizeOf, scaleOf, radOf, bodyH, baseOf, flash, onEnd, frame, two, inShot, surgeOn, impact, scatter, motes, orbiters, spiral, twinkles } from './common.js';
+import { behind, strike, mouthOf, scaleOf, radOf, bodyH, baseOf, flash, onEnd, frame, two, inShot, surgeOn, impact, scatter, motes, orbiters, spiral, twinkles } from './common.js';
 
 const PETALS = [0xff5aae, 0xff90cc, 0xb080ff, 0xffc0e4];
 const FLIES = [0xff60b8, 0xa070ff, 0x50c8ff];
@@ -44,8 +44,10 @@ export async function fairywind(C) {
   orbiters(S, G.petal, fa, 18 * K, radOf(A) + 0.6, { cols: PETALS, rise: bodyH(A) + 0.5, w: 8, life: ch + 0.3, over: 0.15, s: 0.17 * ka });
   await C.tw(ch, (k) => { C.o.position.y = lift * k; C.lunge(-0.6 * k); flash(A, pal[1], 0.2 * k); }, ease.out);
   flash(A); C.play('shoot', 0.8); C.lunge(1); snd('psychic');
-  const rd = radOf(D) + 0.4, fd = C.dh.clone().setY(baseOf(D) * 0.5), H = bodyH(D) + 1.6 * K * (Sg ? 2.2 : 1);
-  two(C, { top: Sg ? 3.5 : 1.8, ang: 0.4, extra: Sg ? 1 : 0.2, drift: 0.4, topD: Sg ? 3 : 0.8, pts: [C.dh.clone().addScaledVector(C.dir, Sg ? radOf(D) + 3.2 : rd * 1.5).setY(fd.y + H * 0.6)] });
+  const rd = radOf(D) + 0.4, fd = C.dh.clone().setY(baseOf(D) * 0.5), H = bodyH(D) + (Sg ? 3.6 : 1.6);
+  // hold the whirlwind that closes around the target
+  const crown = fd.clone().setY(fd.y + H * 0.95);
+  two(C, { top: Sg ? 3 : 1.6, ang: 0.4, extra: Sg ? 0.8 : 0.2, drift: 0.4, pts: [crown, crown.clone().addScaledVector(C.dir, rd * 1.8 + 0.6).add(V(rd, 0, 0)), fd.clone().addScaledVector(C.dir, Sg ? rd + 2.4 : rd * 1.5)] });
   const a = mouthOf(C), b = C.target(), fly = 0.55, n = Sg ? 9 : 6, pals = [pal, pal2, pal, MP.mint];
   for (let i = 0; i < n; i++) {
     const m = i / (n - 1) - 0.5, loop = i % 3 === 1;
@@ -72,8 +74,8 @@ export async function fairywind(C) {
   await C.tw(fly, (k) => { C.o.position.y = lift * (1 - k); });
   const hit = strike(C); impact(C, b, pal);
   spiral(S, fd, rd, H, 1.0, { n: Sg ? 7 : 4, pals, w: 0.2 * kd * K, r1: rd * 1.6, spin: 10, turns: 1.1, twist: 1 });
-  spiral(S, fd, rd * 1.2, H, 0.9, { n: 2, pal, st: R.air, w: 0.4 * kd, r1: rd * 1.8, spin: 8 });
-  orbiters(S, G.petal, fd, 28 * K, rd * 1.1, { cols: PETALS, rise: H, w: 9, r1: 1.7, life: 0.9, over: 0.2, s: 0.19 * kd });
+  spiral(S, fd, rd * 1.1, H, 0.9, { n: 2, pal, st: R.air, w: 0.4 * kd, r1: rd * 1.5, spin: 8 });
+  orbiters(S, G.petal, fd, 28 * K, rd, { cols: PETALS, rise: H, w: 9, r1: 1.5, life: 0.9, over: 0.2, s: 0.19 * kd });
   wave(S, b, 2.3 * kd * K, { pal, w: 0.05 });
   arcs(S, b, 2 * kd * K, { pal: pal2, life: 0.6, spin: 7 });
   glow(S, b, 2.6 * kd * K, 0.7, { pal, glow: 0.7 });

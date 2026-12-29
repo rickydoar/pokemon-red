@@ -5,7 +5,7 @@ import { vfxTex } from '../../tex.js';
 import { V, ease, rand, clamp } from '../../stage.js';
 import { LIB, driver } from './core.js';
 
-export const G = { note: 0, notes: 1, star: 2, z: 3, plus: 4, heart: 5, petal: 6, moon: 7, fly: 8, mote: 9, swirl: 10, wisp: 11, bolt: 12, bloom: 13, ring: 14, glint: 15, drop: 16, puff: 17, shard: 18, orb: 19 };
+export const G = { note: 0, notes: 1, star: 2, z: 3, plus: 4, heart: 5, petal: 6, moon: 7, fly: 8, mote: 9, bolt: 12, bloom: 13, glint: 15, drop: 16, puff: 17, shard: 18, orb: 19 };
 
 const VS = /* glsl */`
 attribute vec4 iP; attribute vec4 iC; attribute vec4 iD; attribute vec4 iE;
@@ -91,24 +91,6 @@ void main(){
     float halo = max(0.,1.-r); halo*=halo;
     c = mix(base, vec3(1.), .55); a = core*.9;
     g = (base*halo*.9 + c*core*.5)*I;
-  } else if (sh==10) { // dizzy swirl
-    float an = atan(q.y,q.x+1e-6);
-    float s = (r*3.2 - an/TAU);
-    float f = abs(fract(s)-.5)/3.2;
-    d = max(f-.075, r-.78);
-    float body = fill(d), outer = fill(d-.05);
-    c = mix(base*.3, mix(base,vec3(1.),.35), body); a = outer*.95; g = base*body*I*.5;
-  } else if (sh==11) { // curling shadow lick
-    vec4 n = texture2D(uTex, vec2(q.x*.3, q.y*.3-k*.8)+seed*5.1);
-    float h = q.y*.5+.5;
-    float x = q.x + sin(h*5.-k*7.+seed*9.)*.3*h + (n.r-.5)*.5*h;
-    float w = .5*pow(max(0.,1.-h),.9)*smoothstep(0.,.25,h);
-    float f = (w-abs(x))*2. + (n.b-.5)*.6 - k*.8;
-    f = min(f, (1.-abs(q.x))*5.);
-    a = aa(0., f);
-    float rim = 1.-aa(.18, f);
-    c = mix(base*.1+vec3(.01,0.,.02), base, rim*.9);
-    g = base*rim*a*I*.7; a *= .9;
   } else if (sh==13) { // five-petal blossom
     float an = atan(q.y,q.x+1e-6); float sec = TAU/5.;
     vec2 p = rot(floor(an/sec+.5)*-sec)*q;
@@ -117,9 +99,6 @@ void main(){
     c = mix(base, mix(base,vec3(1.),.5), aa(.4,r));
     c = mix(c, vec3(1.,.75,.2), fill(r-.17));
     g = base*a*I*.3;
-  } else if (sh==14) { // thin ring
-    float w = .07*(1.-k*.7)+.015;
-    a = fill(abs(r-.85)-w)*.9; c = mix(base,vec3(1.),.4); g = base*a*I;
   } else if (sh==17) { // soft cloud puff
     float n = texture2D(uTex, q*.35+seed*3.7+k*.1).r;
     float f = 1.-r+(n-.5)*.5;

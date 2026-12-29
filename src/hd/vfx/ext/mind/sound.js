@@ -1,4 +1,4 @@
-import { V, TAU, cnt, seg, rdir, ease, clamp, lerp, rand, SH } from '../../stage.js';
+import { V, TAU, seg, rdir, ease, clamp, lerp, rand, SH } from '../../stage.js';
 import { snd, groundRing, sparks, gather } from '../../kit.js';
 import { MP, scr, camRight, tint } from './core.js';
 import { G, spr } from './sprites.js';
@@ -164,13 +164,13 @@ export async function screech(C) {
   expr(C, A, null);
   if (!strike(C)) { S.setDim(0, 4); wave(S, b, sizeOf(D), { pal, life: 0.35, jag: 1, wob: 0.04, lobes: 24, op: 0.6 }); return C.wait(0.4); }
   const q = scr(S, b, 0, 0, radOf(D));
-  crackGlass(S, q, sizeOf(D) * 1.05 * K, { pal: [0, 0xff5040, 0xffd8b0, 0xffffff], life: 0.55 });
+  crackGlass(S, q, sizeOf(D) * 1.2 * K, { pal: [0, 0xff5040, 0xffd8b0, 0xffffff], life: 0.55, clear: 0.4 / K });
   burst(S, scr(S, b, 0, 0, -radOf(D) - 0.4), sizeOf(D) * 1.15 * K, { pal, life: 0.35, n: 16, depthTest: true, order: 7, pull: behind(F2, D) });
-  for (let i = 0; i < 2; i++) wave(S, b, sizeOf(D) * (1.1 + i * 0.35) * K, { pal: i ? pal2 : pal, life: 0.4, delay: i * 0.12, jag: 1, wob: 0.04, lobes: 24, w: 0.035 });
+  for (let i = 0; i < 2; i++) wave(S, b, sizeOf(D) * (1.1 + i * 0.35) * K, { pal: i ? pal2 : pal, life: 0.4, delay: i * 0.12, jag: 1, wob: 0.04, lobes: 24, w: 0.035, r0: 0.45 });
   scatter(S, G.bolt, headOf(D), 4 * K, 5 * kd, { cols: [0xffc030, 0xff6040], s: 0.36 * kd, life: 0.7, up: 1, over: 0.3 });
   shards(S, q, 22 * K, 6 * K, [0, 0xff9070, 0xffe0c0], { s: 0.18 * kd, r: kd, g: 12, drag: 1.5, life: 0.8, delay: 0.3 });
   sparks(S, q, 12 * K, 12, { pal });
   S.post({ ab: 0.8, shock: 0.6 * K, at: b }); S.shake(0.6 * K);
-  if (Sg) { for (let i = 0; i < 6; i++) { const an = (i / 6) * TAU; ribbon(S, jagPath(b, b.clone().add(V(Math.cos(an) * 5, rand(0, 4), Math.sin(an) * 5)), 0.5, 8), { st: R.neon, pal, w: 0.2, n: 8, life: 0.5, win: 1 }); } arcs(S, b, 4, { pal }); }
+  if (Sg) { for (let i = 0; i < 6; i++) { const an = (i / 6) * TAU; ribbon(S, jagPath(b.clone().add(V(Math.cos(an), 0, Math.sin(an)).multiplyScalar(radOf(D))), b.clone().add(V(Math.cos(an) * 5, rand(0, 4), Math.sin(an) * 5)), 0.5, 8), { st: R.neon, pal, w: 0.2, n: 8, life: 0.5, win: 1 }); } arcs(S, b, 4, { pal }); }
   await debuff(C, MP.down, 0.7);
 }

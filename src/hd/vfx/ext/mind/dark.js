@@ -5,8 +5,8 @@ import { G, spr } from './sprites.js';
 import { E, emblem, place, wave, arcs, seal, glintLine, veil, burst } from './cards.js';
 import { R, ribbon, bez, line } from './ribbons.js';
 import { skyDome } from './solids.js';
-import { aura, maw } from './shapes.js';
-import { headOf, behind, strike, emote, mouthOf, sizeOf, scaleOf, radOf, bodyH, baseOf, flash, expr, frame, surgeOn, impact, buff, debuff, shards, puffs, spiral } from './common.js';
+import { maw } from './shapes.js';
+import { blaze, hullOf, reachOf, headOf, behind, strike, emote, mouthOf, sizeOf, scaleOf, radOf, bodyH, baseOf, flash, expr, frame, two, surgeOn, impact, buff, debuff, shards, puffs, spiral } from './common.js';
 
 const foot = (s) => s.home.clone().setY(baseOf(s));
 
@@ -21,7 +21,7 @@ export async function nastyplot(C) {
   const at = scr(S, headOf(A).add(V(0, cs * 0.7, 0)), flip * cs * 0.7, 0, 0.3);
   veil(S, scr(S, C.mid(), 0, cs * 0.5, -radOf(A) - 1.5), sz * 3, life, { pal, alpha: 0.6, pull: behind(F, A) });
   groundPatch(S, C.home, radOf(A) + 1.6 * C.K, [0x1a0a2a, 0x3a1858, 0, 0], { a: 0.7, life: life + 0.6 });
-  aura(S, foot(A), radOf(A) + 0.4, bodyH(A) * 1.5, life, { pal: MP.dark });
+  blaze(S, A, radOf(A) + 0.4, bodyH(A) * 1.5, life, { pal: MP.dark });
   puffs(S, foot(A).add(V(0, 0.3, 0)), 8, { r: radOf(A), s: 0.7 * ka, c: 0x3a2060, over: 0.8, a: 0.5 });
   C.play('charge', 0.9); expr(C, A, 'determined'); snd('pop');
   const cloud = (pos, s, fl, d, L) => emblem(S, E.plot, { pal, life: L, delay: d, z: fl, order: 26, depthTest: false, glow: 1, fn: (f, k) => {
@@ -41,7 +41,7 @@ export async function nastyplot(C) {
   await C.wait(0.3);
   buff(C, bp); emote(C, A, 'determined', 'taunt', 0.75);
   arcs(S, C.mid(), sz * 1.2 * C.K, { pal: bp, spin: -5 });
-  if (Sg) { seal(S, C.home, radOf(A) + 3, 1.2, { pal: bp, n: 5, spin: -3 }); S.post({ ab: 0.5, shock: 0.6, at: C.mid() }); aura(S, foot(A), radOf(A) + 1.4, bodyH(A) * 2.1, 1.0, { pal: MP.hex, dark: 0.3, back: radOf(A) + 0.6, speed: 1.5 }); spiral(S, foot(A), radOf(A) + 0.8, bodyH(A) + 1.5, 0.9, { n: 3, pal: bp, st: R.line, w: 0.16 }); }
+  if (Sg) { seal(S, C.home, radOf(A) + 3, 1.2, { pal: bp, n: 5, spin: -3 }); S.post({ ab: 0.5, shock: 0.6, at: C.mid() }); blaze(S, A, radOf(A) + 1.4, bodyH(A) * 2.1, 1.0, { pal: MP.hex, dark: 0.3, back: radOf(A) + 0.6, speed: 1.5 }); spiral(S, foot(A), radOf(A) + 0.8, bodyH(A) + 1.5, 0.9, { n: 3, pal: bp, st: R.line, w: 0.16 }); }
   await C.tw(0.75, (k, t) => { // snickering bob
     const b = Math.abs(Math.sin(t * Math.PI * 4)) * (1 - t);
     C.o.position.y = b * 0.1 * ka; C.lunge(-0.6 * (1 - t)); flash(A, pal[2], 0.28 * Math.sin(Math.PI * t)); tint(C, 0xd8c0f0, 0.6 * (1 - t));
@@ -73,7 +73,7 @@ export async function leer(C) {
   veil(S, scr(S, back, 0, -es * 0.5, -1), es * 5, hold + 0.1, { pal, alpha: 0.75, glow: 0.7, out: 0.9, pull });
   eyes(S, back, es, hold, { pull });
   if (Sg) [[-2.9, -0.9], [2.9, -0.9], [-2.3, 1.1], [2.3, 1.1], [0, 1.6]].forEach(([x, y], i) => eyes(S, scr(S, back, x * es, y * es, -1), es * 0.48, hold - 0.3, { delay: 0.1 + i * 0.05, roll: -x * 0.06, pull }));
-  aura(S, foot(A), radOf(A) + 0.5, bodyH(A) * 1.2, hold + 0.1, { pal: [0x2a0612, 0xc01838, 0xff5040, 0], op: 0.8, dark: 0.4 });
+  blaze(S, A, radOf(A) + 0.5, bodyH(A) * 1.2, hold + 0.1, { pal: [0x2a0612, 0xc01838, 0xff5040, 0], op: 0.8, dark: 0.4 });
   S.after(hold * 0.42, () => { glintLine(S, mouthOf(C).add(V(0, bodyH(A) * 0.16, 0)), 1.3 * ka, { pal, life: 0.3 }); S.post({ ab: 0.4, at: back }); });
   await C.tw(hold, (k, t) => { C.lunge(0.5 * k); flash(A, pal[1], 0.12 * Math.sin(Math.PI * t)); }, ease.out);
   flash(A); C.lunge(0); expr(C, A, null);
@@ -99,18 +99,28 @@ export async function leer(C) {
 export async function bite(C) {
   const S = C.S, A = C.A, D = C.D, Sg = C.surge, bp = MP.hex, kd = scaleOf(D), ka = scaleOf(A);
   surgeOn(C, bp, 0.3);
-  C.shot('chase'); expr(C, A, 'determined');
-  aura(S, () => C.o.position.clone().setY(C.o.position.y + baseOf(A)), radOf(A) + 0.3, bodyH(A) * 1.3, Sg ? 0.6 : 0.48, { pal: MP.dark, speed: 1.6 });
+  // The stock chase shot crowds large or mismatched pairs, so those get a fitted two-shot.
+  const gap = sizeOf(A) - sizeOf(D), big = Math.max(sizeOf(A), sizeOf(D));
+  if (Math.abs(gap) > 1.2 || big > 2.8) two(C, { ang: 0.4, drift: 0.8, recoil: 0.8, extra: 0.3 }); else C.shot('chase');
+  expr(C, A, 'determined');
+  blaze(S, A, radOf(A) + 0.3, bodyH(A) * 1.3, Sg ? 0.6 : 0.48, { follow: true, pal: MP.dark, speed: 1.6 });
   puffs(S, foot(A).add(V(0, 0.3, 0)), 6, { r: radOf(A), s: 0.6 * ka, c: 0x3a2060, a: 0.5, l: 0.7 });
   await C.windup(Sg ? 0.35 : 0.22, 0.6);
   snd('whoosh'); C.play('attack', 0.6); A.c.move = 1;
-  const spot = C.meleeSpot(0.9 + radOf(A) * 0.3, 1.0).addScaledVector(C.dir, -Math.max(0, headOf(A, V()).dot(C.dir) - 0.4) + Math.max(0, sizeOf(A) - sizeOf(D)) * 0.5), a = C.mid(), b = spot.clone().setY(A.cy);
+  const s = clamp(sizeOf(D) * 0.72, 1.1, 2.6) * (Sg ? 1.35 : 1);
+  // Stop clear of the jaws, allowing for the lunge built into attack clips.
+  const back = C.dir.clone().negate(), reachA = reachOf(A, C.dir), reachD = Math.max(reachOf(D, back), s * 0.8);
+  const stop = Math.min(C.dist - 1, reachA + reachD + 0.3 + 0.2 * ka);
+  const spot = C.at(C.dist - stop, -Math.min(A.r, 1.5) * 0.8), a = C.mid(), b = spot.clone().setY(A.cy);
   for (let i = 0; i < 3; i++) { const o = rdir(0.4 * ka); ribbon(S, bez(a.clone().add(o), a.clone().lerp(b, 0.5).add(o).add(V(0, 1.2, 0)), b.clone().add(o)), { st: R.smoke, pal: MP.dark, w: 0.3 * ka * C.K, life: 0.5, win: 0.8, ease: ease.in }); }
   await C.moveTo(spot, 0.24, { hop: 0.6, e: ease.in, l1: 1.4 }); A.c.move = 0;
-  const s = clamp(sizeOf(D) * 0.72, 1.1, 2.6) * (Sg ? 1.35 : 1);
   const p = C.target().setY(Math.max(D.cy, s * 0.7));
   const ext = s * (Sg ? 1.6 : 1.35);
-  const F = frame(C, D, { ang: 1.05, lead: 0.5 * kd, pad: 0.3, push: 0.06, crowd: true, pts: [p.clone().setY(p.y + ext), p.clone().setY(Math.max(-0.5, p.y - ext)), p.clone().addScaledVector(C.dir, ext * 1.2), spot.clone().setY(A.cy), spot.clone().addScaledVector(C.dir, -radOf(A) * 0.9).setY(A.h * 0.8)] });
+  const retreat = spot.clone().addScaledVector(C.dir, Sg ? 0 : -0.5);
+  // A towering attacker may spill a little out of frame so the target stays the subject.
+  const held = hullOf(A, 0, 0.1, retreat).map((v) => (gap > 1 ? v.lerp(b, 0.15) : v));
+  const side = ext * 1.3 + (Sg ? 0.6 : 0.3);
+  const F = frame(C, D, { ang: 1.1 + clamp(gap * 0.12 + (sizeOf(A) - 2.2) * 0.15, -0.1, 0.3), pad: 0.25, push: 0.04, crowd: true, pts: [p.clone().setY(p.y + ext), p.clone().setY(Math.max(-0.5, p.y - ext)), p.clone().addScaledVector(C.dir, side), p.clone().addScaledVector(C.dir, side * 0.7).add(V(side * 0.7, 0, 0)), ...held] });
   const q = scr(S, p, 0, 0, Math.min(D.r, 2.5) * 0.4);
   const chomp = (sc, roll, first, open, hold = 0.28) => maw(S, q, sc, { roll, open, hold, pal: MP.fang, onSnap: () => {
     if (first) { C.hit(); impact(C, p, bp, 1.2); } else { snd('bighit'); S.shake(1); D.c.wobble = 1; }
@@ -127,7 +137,7 @@ export async function bite(C) {
     chomp(s, -0.12, true, 0.22);
     await C.wait(0.32);
     dust(S, C.dh, 6, { s: 0.45 * kd, r: radOf(D) * 0.7 });
-    await C.moveTo(C.o.position.clone().addScaledVector(C.dir, -0.5), 0.25, { hop: 0.3, e: ease.out, l1: -0.3 });
+    await C.moveTo(retreat, 0.25, { hop: 0.3, e: ease.out, l1: -0.3 });
     await C.wait(0.22);
   } else {
     chomp(s * 0.8, 0.5, true, 0.18, 0.12);
@@ -139,11 +149,12 @@ export async function bite(C) {
     S.post({ impact: 0.4, flash: 0.22, col: bp[2], shock: 1, ab: 0.8, at: p });
     cracks(S, C.dh, 4.5, { pal: bp, glow: 2.5 }); groundRing(S, C.dh, 10, { pal: bp, life: 0.7 });
     burst(S, p, s * 1.6, { pal: bp, life: 0.4, n: 16, order: 24 });
-    aura(S, foot(D), radOf(D) + 1.5, bodyH(D) * 2.4, 0.9, { pal: MP.dark, speed: 1.8 });
+    blaze(S, D, radOf(D) + 1.5, bodyH(D) * 2.4, 0.9, { pal: MP.dark, speed: 1.8 });
     spiral(S, C.dh, radOf(D) + 1, 8, 1, { n: 4, pal: bp, st: R.line, w: 0.25, spin: 8 });
     dust(S, C.dh, 12, { r: 1.5, sp: 7, s: 0.9 });
     S.setDim(0, 2.5);
     await C.wait(0.55);
   }
+  C.cam(F.pos.clone().addScaledVector(F.back, F.d * 0.35).addScaledVector(C.dir, -1), F.look.clone().addScaledVector(C.dir, -0.8), F.fov, false, 5);
   await C.back(0.36, 0.5);
 }

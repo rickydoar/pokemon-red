@@ -4,6 +4,7 @@ import { snd, groundRing, sparks, gather, chevrons } from '../../kit.js';
 import { MP, camRight, camUp } from './core.js';
 import { G, spr } from './sprites.js';
 import { R, ribbon, bez, line, helix, PROF } from './ribbons.js';
+import { aura } from './shapes.js';
 
 // ---------- body measures ----------
 const probes = new WeakMap();
@@ -27,7 +28,7 @@ function probe(s) {
       if (m.isSkinnedMesh && g.attributes.skinIndex && g.attributes.skinWeight) {
         const n = g.attributes.position.count, step = Math.max(1, Math.floor(n / 700));
         for (let i = 0; i < n; i += step) { m.getVertexPosition(i, v).applyMatrix4(m.matrixWorld); bb.expandByPoint(v); pts.push(v.x, v.y, v.z); }
-        headBone ||= m.skeleton?.bones.find((b) => b.name === 'head') || null;
+        headBone ||= m.skeleton?.bones.find((b) => b.name === 'head' || b.name === 'skull') || null;
         return;
       }
       if (!g.boundingBox) g.computeBoundingBox();
@@ -52,7 +53,20 @@ function probe(s) {
       P.hull = hull;
       let hd = null;
       if (ne) { eyes.divideScalar(ne).sub(o.position); hd = eyes.clone(); eyes.y -= Math.min(0.35, h * 0.1); P.eye = eyes; }
-      else if (headBone) hd = headBone.getWorldPosition(V()).sub(o.position);
+      else if (headBone) {
+        hd = headBone.getWorldPosition(V()).sub(o.position);
+        // Some models emit attacks from a stinger or a cannon. Voices and psychic force come from the face.
+        const mo = s.c.mouth?.(V())?.clone().sub(o.position), bh = hi - Math.max(0, lo);
+        if (mo && (hd.y - mo.y > bh * 0.45 || Math.abs(mo.x - hd.x) > bh * 0.28)) {
+          const yaw = o.rotation.y, fx = Math.sin(yaw), fz = Math.cos(yaw), near = clamp(bh * 0.18, 0.2, 0.8); let reach = 0;
+          for (let j = 0; j < pts.length; j += 3) {
+            const x = pts[j] - o.position.x - hd.x, z = pts[j + 2] - o.position.z - hd.z;
+            if (Math.abs(pts[j + 1] - o.position.y - hd.y) < near && Math.abs(x * fz - z * fx) < near) reach = Math.max(reach, x * fx + z * fz);
+          }
+          reach = clamp(reach, 0.15, near * 2.5);
+          P.face = headBone; P.faceOff = V(fx * reach, -near * 0.3, fz * reach);
+        }
+      }
       // Only long bodies, whose head leads well ahead of the origin, need a separate anchor.
       if (hd && Number.isFinite(hd.x + hd.y + hd.z) && h > 2.5 && Math.abs(hd.z) > 0.8) {
         // crown of the head: highest sample near the head's column
@@ -80,6 +94,11 @@ export const scaleOf = (s) => clamp(sizeOf(s) / 1.8, 0.72, 1.9);
 // Half width of the silhouette, wings included.
 export const spanOf = (s) => Math.max(radOf(s), probe(s).w || 0);
 export const radOf = (s) => clamp(Math.max(Math.min(s.r, 2.6), bodyH(s) * 0.4), 0.6, 2.6);
+// How far the silhouette reaches from its origin along the horizontal direction d.
+export function reachOf(s, d) {
+  const e = probe(s).ext; if (!e) return Math.min(s.r, 2.6);
+  return Math.max(0.3, (d.x > 0 ? e[1] : e[0]) * d.x + (d.z > 0 ? e[3] : e[2]) * d.z);
+}
 // Crown of the head in world space, for a fighter standing at `at`.
 export function headOf(s, at = s.home) {
   const hd = probe(s).head;
@@ -87,7 +106,8 @@ export function headOf(s, at = s.home) {
 }
 // Where projectiles leave the attacker.
 export function mouthOf(C) {
-  const e = !C.A.c.mouth && probe(C.A).eye;
+  const P = probe(C.A), e = !C.A.c.mouth && P.eye;
+  if (P.face) { C.o.updateMatrixWorld(); return P.face.getWorldPosition(V()).add(P.faceOff); }
   return e ? C.o.position.clone().add(e).addScaledVector(C.dir, 0.15) : C.mouth();
 }
 
@@ -103,13 +123,22 @@ export function onEnd(C, fn) { (C._end ||= []).push(fn); }
 
 // True when the battle follows a move with its own stat, status and healing beats.
 export const follows = (C) => typeof C.B.piece === 'function';
+// Whether the battle will refuse a status move because the target already suffers it or the stat is spent.
+function refused(C) {
+  const mv = C.mv, d = C.D?.b;
+  if (!mv || typeof mv !== 'object' || mv.pow || mv.self || !d?.m) return false;
+  if (mv.st) return !!d.m.status;
+  if (mv.conf) return !!d.conf;
+  if (mv.stat && d.st) { const [k, v] = mv.stat, o = d.st[k]; return Number.isFinite(o) && clamp(o + v, -4, 4) === o; }
+  return false;
+}
 // Fire the impact and report whether it connected. Status moves never set C.landed, so a miss is read off the battle's tag.
 export function strike(C) {
   if (C.fired) return C._hit ?? C.landed;
   const B = C.B, own = Object.prototype.hasOwnProperty.call(B, 'tag'), tag = B.tag; let miss = false;
   if (typeof tag === 'function') B.tag = function (s, t, ...rest) { if (t === 'Miss' || t === 'Immune') miss = true; return tag.call(this, s, t, ...rest); };
   try { C.hit(); } finally { if (typeof tag === 'function') { if (own) B.tag = tag; else delete B.tag; } }
-  return (C._hit = !miss);
+  return (C._hit = !miss && !refused(C));
 }
 
 // ---------- cameras (kept on the +X side like the director) ----------
@@ -159,7 +188,8 @@ function cut(C, F, o, subject) {
   return F;
 }
 const floorOf = (s) => Math.max(0, baseOf(s) - 0.6);
-const box = (s, pad = 0, top = 0, at = s.home) => {
+// Sample points around a fighter standing at `at`, for fitting cameras.
+export const hullOf = (s, pad = 0, top = 0, at = s.home) => {
   const P = probe(s), r = Math.min(s.r, 2.6), e = P.ext || [-r, r, -r, r], y0 = Math.max(0, baseOf(s) - pad * 0.5), y1 = topOf(s) + top;
   let pts;
   if (P.hull) {
@@ -192,7 +222,7 @@ export function frame(C, s, o = {}) {
   const { ang = 0.8, pitch = 0.05, fov = 40, pad = 0.35, top = 0, wide = 0, lead = 0, push = 0.07 } = o;
   const sz = sizeOf(s), fwd = s === C.A ? C.dir.clone() : C.dir.clone().negate(), other = s === C.A ? C.D : C.A;
   const P = sz * pad, mid = s.home.clone().setY(s.cy).addScaledVector(fwd, lead);
-  const fixed = [...box(s, 0, top), headOf(s).add(V(0, top + P, 0)), s.home.clone().setY(o.ground ? -P * 0.35 : floorOf(s) - P * 0.35), ...(o.pts || [])];
+  const fixed = [...hullOf(s, 0, top), headOf(s).add(V(0, top + P, 0)), s.home.clone().setY(o.ground ? -P * 0.35 : floorOf(s) - P * 0.35), ...(o.pts || [])];
   const solve = (a) => {
     const back = V(fwd.x * Math.cos(a) + Math.sin(a), 0, fwd.z * Math.cos(a)).normalize().setY(Math.tan(pitch)).normalize();
     const r = V().crossVectors(UP, back).normalize();
@@ -216,7 +246,7 @@ export function two(C, o = {}) {
   const back = V(Math.cos(ang), 0, 0).addScaledVector(C.dir, -Math.sin(ang)).setY(Math.tan(pitch)).normalize();
   unhide(C);
   // allow for the attacker's recoil and the defender's knockback
-  const pts = [...box(C.A, 0.3 + extra, o.topA ?? 0.2, C.home.clone().addScaledVector(C.dir, -(o.recoil ?? 0.3))), ...box(C.D, 0.3 + extra, o.topD ?? 0.2, C.dh.clone().addScaledVector(C.dir, C.surge ? 0.6 : 0.25)), C.at(C.dist / 2, 0, Math.max(topOf(C.A), topOf(C.D)) + top), C.at(C.dist / 2, 0, -0.3), ...(o.pts || [])];
+  const pts = [...hullOf(C.A, 0.3 + extra, o.topA ?? 0.2, C.home.clone().addScaledVector(C.dir, -(o.recoil ?? 0.3))), ...hullOf(C.D, 0.3 + extra, o.topD ?? 0.2, C.dh.clone().addScaledVector(C.dir, C.surge ? 0.6 : 0.25)), C.at(C.dist / 2, 0, Math.max(topOf(C.A), topOf(C.D)) + top), C.at(C.dist / 2, 0, -0.3), ...(o.pts || [])];
   const F = cut(C, fit(C, pts, back, fov, 0.92), o);
   if (drift) C.cam(F.pos.clone().addScaledVector(C.dir, drift), F.look.clone().addScaledVector(C.dir, drift * 0.5), F.fov, false, 1.5);
   return F;
@@ -232,7 +262,7 @@ export function inShot(F, x, y, depth) {
 // View depth just behind the given fighters, for backdrops that must clear the scenery.
 export function behind(F, ...who) {
   let d = 0;
-  for (const s of who) for (const p of box(s, 0.3)) d = Math.max(d, -p.sub(F.pos).dot(F.back));
+  for (const s of who) for (const p of hullOf(s, 0.3)) d = Math.max(d, -p.sub(F.pos).dot(F.back));
   return d + 0.4;
 }
 
@@ -272,6 +302,11 @@ export function buff(C, pal) {
 }
 
 // ---------- particle recipes ----------
+// Flame aura rising behind a fighter's whole body. o.follow keeps it under a moving fighter.
+export function blaze(S, s, r, h, life, o = {}) {
+  const y = baseOf(s), at = o.follow ? () => s.c.obj.position.clone().setY(s.c.obj.position.y + y) : s.home.clone().setY(y);
+  return aura(S, at, r, h, life, { ...o, clear: (d) => reachOf(s, d) + 0.3 });
+}
 export function scatter(S, sh, p, n, sp, o = {}) {
   const cols = o.cols || [o.c ?? 0xffffff];
   for (let i = 0, N = o.exact ? n : cnt(n); i < N; i++) {
@@ -287,17 +322,6 @@ export function puffs(S, p, n, o = {}) {
   for (let i = 0, N = cnt(n); i < N; i++) {
     const a = rand(0, TAU), r = (o.r ?? 0.8) * rand(0.5, 1.1), s = (o.s || 0.6) * rand(0.7, 1.3), sp = o.sp ?? 1;
     spr(S, G.puff, V(p.x + Math.cos(a) * r, p.y + rand(0, o.h ?? 0.3), p.z + Math.sin(a) * r), { v: V(Math.cos(a) * sp, o.up ?? 0.6, Math.sin(a) * sp), c: o.c ?? MP.dark[1], s: s * 0.6, s1: s * 1.3, life: rand(0.6, 1) * (o.l || 1), delay: rand(0, o.over || 0), pop: 0.2, shrink: false, fade: 0.6, a: o.a ?? 0.7, I: o.I ?? 0.2, drag: 2, rot: rand(-0.4, 0.4) });
-  }
-}
-// Curling aura licks rising around a point.
-export function licks(S, p, n, o = {}) {
-  const r = o.r ?? 0.8, h = o.h ?? 1.5, pal = o.pal || MP.dark;
-  for (let i = 0, N = cnt(n); i < N; i++) {
-    const an = (i / N) * TAU + rand(0.6), rr = r * rand(0.8, 1.15), hh = h * rand(0.7, 1.3), ph = rand(0, 6), sw = o.sway ?? 0.22;
-    const base = V(p.x + Math.cos(an) * rr, p.y + rand(0, o.y || 0), p.z + Math.sin(an) * rr), tx = -Math.sin(an), tz = Math.cos(an);
-    ribbon(S, (u, out, q) => { const w = Math.sin(u * 4 - q.t * 8 + ph) * sw * u * hh, inn = (o.inward ?? 0.25) * u * u * rr; return out.set(base.x + tx * w - Math.cos(an) * inn, base.y + u * hh, base.z + tz * w - Math.sin(an) * inn); },
-      { st: R.wisp, pal, w: (o.w || 0.3) * rand(0.8, 1.2), life: (o.life || 0.7) * rand(0.8, 1.2), delay: rand(0, o.over ?? 0.3), n: 12, prof: PROF.lick, I: o.I ?? 0.8,
-        fn: (q, k) => { q.b = ease.out(seg(k, 0, 0.4)); q.ero = seg(k, 0.45, 1) * 0.9; } });
   }
 }
 // Sprites spiralling up around a point (or a function returning one).

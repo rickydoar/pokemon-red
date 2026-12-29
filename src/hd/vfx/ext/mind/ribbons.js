@@ -5,7 +5,7 @@ import { vfxTex } from '../../tex.js';
 import { V, clamp, ease, rand, seg } from '../../stage.js';
 import { LIB, driver, MP } from './core.js';
 
-export const R = { silk: 0, line: 1, staff: 2, prism: 3, smoke: 4, beam: 5, neon: 6, wisp: 7, air: 8 };
+export const R = { silk: 0, line: 1, staff: 2, prism: 3, smoke: 4, beam: 5, neon: 6, air: 8 };
 
 const VS = /* glsl */`
 attribute vec4 aT; attribute vec4 aS; attribute vec4 aC; attribute vec4 aD; attribute vec4 aX;
@@ -80,14 +80,6 @@ void main(){
     a = aa(.3,f);
     c = mix(c1*.45, c1, aa(.42,f)); c = mix(c, c2, aa(.7,f));
     g = c1*smoothstep(0.,.6,f)*I*.55; a*=.95;
-  } else if (st==7) { // aura flame lick: l=0 at the root
-    vec4 m = texture2D(uTex, vec2(x*.2+c2.g*2., L*.2-uTime*1.1));
-    float f = (1.-ax)*1.2 + (m.r-.5)*.5 + (m.b-.5)*.25 - .3 - l*.4 - ero;
-    a = aa(0.,f)*smoothstep(0.,.3,l);
-    float rim = 1.-aa(.16,f);
-    c = mix(c1, mix(c1,c2,.3), aa(.4,f)*.7);
-    c = mix(c, c2, rim*.9);
-    g = c2*rim*a*I*.6; a*=.88;
   } else { // airy wind streak
     float thr = texture2D(uTex, vec2(x*.5+c1.b*2., L*.06-uTime*1.5)).b;
     float f = (1.-ax)*.9 + (thr-.5)*.8 - .3 - ero;
@@ -170,8 +162,6 @@ const _t = V();
 export const PROF = {
   comet: (l) => Math.pow(l, 0.7) * Math.sqrt(Math.min(1, (1 - l) / 0.12 + 0.05)),
   leaf: (l) => Math.pow(Math.max(0, Math.sin(Math.PI * l)), 0.7),
-  flat: () => 1,
-  lick: (l) => Math.pow(Math.max(0, Math.sin(Math.PI * Math.pow(l, 0.6))), 0.8),
   soft: (l) => Math.min(1, l * 8 + 0.3, (1 - l) * 8 + 0.3),
 };
 
@@ -185,7 +175,7 @@ export function ribbon(S, path, o = {}) {
   const pal = o.pal || MP.psy, n = o.n || 40, win = o.win ?? 0.6, e = o.ease || ease.out;
   const st = o.st ?? R.silk;
   const r = { path, n, st, pts: Array.from({ length: n + 1 }, () => V()), t: -(o.delay || 0), life: o.life || 0.6, a: 0, b: 1, w: o.w ?? 0.2, w0: o.w ?? 0.2, op: o.op ?? 1, ero: 0,
-    c1: new THREE.Color(o.c1 ?? (st === R.smoke || st === R.wisp ? pal[0] : pal[1])), c2: new THREE.Color(o.c2 ?? pal[2]), I: o.I ?? 0.8,
+    c1: new THREE.Color(o.c1 ?? (st === R.smoke ? pal[0] : pal[1])), c2: new THREE.Color(o.c2 ?? pal[2]), I: o.I ?? 0.8,
     prof: o.prof || PROF.comet, axis: o.axis || null, twist: o.twist || 0, roll: o.roll ?? 3, seed: rand(0, 20), len: o.len || 8, dead: false,
     fn: o.fn || ((r, k) => { const h = e(k) * (1 + win); r.a = h - win; r.b = h; r.ero = seg(k, 0.55, 1) * 0.8; }) };
   B.list.push(r); return r;

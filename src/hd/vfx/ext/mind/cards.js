@@ -101,7 +101,7 @@ const FX = PRE + /* glsl */`
     float w = clamp((r-st)*.9,0.,.22)*step(.45,hsh(i*3.1+floor(T*14.)));
     a = fill(f-w)*step(.001,w)*(1.-smoothstep(.85,1.,r))*.8;
     c = mix(uC1,uC3,h); g = c*a*I*.4;
-  } else if (kind==8) { // cracking glass. k growth, z seed
+  } else if (kind==8) { // cracking glass. k growth, z seed, w clear radius at the centre
     float N = 9.; float s = u*N + (texture2D(uTex, vec2(r*.8, .2+uA.z)).r-.5)*.5;
     float i = mod(floor(s),N); float f = fract(s);
     float d = min(f,1.-f)*r*TAU/N;
@@ -113,6 +113,8 @@ const FX = PRE + /* glsl */`
     float conc = fill(abs(fract(rr*4.)-.5)/4.-.008)*step(r,L*.85)*step(.4,hsh(i*7.+cell+uA.z));
     float m = clamp(rad+conc,0.,1.);
     float pane = step(r,L*.8)*(.05+.16*hsh(i+cell*13.))*(1.-r*.6);
+    float clear = uA.w>0. ? smoothstep(uA.w*.4, uA.w*1.3, r+(hsh(i*3.+uA.z)-.5)*.1) : 1.;
+    m *= mix(.25,1.,clear); pane *= clear;
     c = mix(uC2,uC3,m); a = max(m*.95,pane); g = uC1*m*I*.8;
   } else if (kind==9) { // forward sound arc, opening toward +x. z: half span, w: jag. uB.x width
     float t = an/uA.z; float env = max(0.,1.-t*t);
@@ -338,7 +340,7 @@ export function rays(S, p, r, life, o = {}) {
   } });
 }
 export function crackGlass(S, p, r, o = {}) {
-  return card(S, K.crack, { life: 0.6, order: 27, depthTest: false, ...o, z: rand(0, 9), fn: (f, k) => {
+  return card(S, K.crack, { life: 0.6, order: 27, depthTest: false, ...o, z: rand(0, 9), w: o.clear || 0, fn: (f, k) => {
     place(S, f.mesh, p, o.face); f.mesh.scale.setScalar(r); f.A.y = ease.out(seg(k, 0, 0.25)); f.op = 1 - seg(k, 0.5, 1);
   } });
 }

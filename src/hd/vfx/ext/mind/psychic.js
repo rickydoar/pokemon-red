@@ -1,13 +1,12 @@
 import { V, TAU, cnt, seg, rdir, ease, clamp, lerp, rand, SH } from '../../stage.js';
 import { snd, groundRing, star, flare, glowAt, cracks, sparks, dust, gather } from '../../kit.js';
 import { MP, scr, tint } from './core.js';
-import { G, spr } from './sprites.js';
+import { G } from './sprites.js';
 import { K as CARD, E, card, emblem, place, wave, arcs, ripples, seal, glintLine, glow, rays } from './cards.js';
 import { R, PROF, ribbon, bez3, line, helix, basis } from './ribbons.js';
 import { hoop, shell, orb, beam, lightColumn } from './solids.js';
-import { aura } from './shapes.js';
 import { ghostSource } from './ghost.js';
-import { strike, behind, topOf, mouthOf, sizeOf, scaleOf, radOf, spanOf, bodyH, baseOf, flash, expr, onEnd, frame, two, surgeOn, impact, buff, motes, shards, orbiters, spiral, feed, dizzy, twinkles } from './common.js';
+import { blaze, strike, behind, topOf, mouthOf, sizeOf, scaleOf, radOf, spanOf, bodyH, baseOf, flash, expr, onEnd, frame, two, surgeOn, impact, buff, motes, shards, orbiters, spiral, feed, dizzy, twinkles } from './common.js';
 
 const brow = (C) => mouthOf(C).add(V(0, bodyH(C.A) * 0.18, 0));
 const SPEC = [0xff4cb0, 0xa060ff, 0x4c90ff, 0x50e8f0, 0xffc040];
@@ -23,7 +22,7 @@ export async function confusion(C) {
   const lift = (Sg ? 0.8 : 0.3) * Math.min(ka, 1.3);
   flare(S, brow(C), 0.7 * ka, { pal, life: 0.3, glow: 1 });
   ripples(S, () => brow(C), 1.2 * ka * K, ch + 0.1, { pal, n: 3.5, speed: 3, depthTest: false, order: 26, op: 0.7 });
-  aura(S, () => C.o.position.clone().setY(C.o.position.y + baseOf(A)), radOf(A) + 0.2, bodyH(A) * 1.6, ch + 0.15, { pal, dark: 0, speed: 1.4 });
+  blaze(S, A, radOf(A) + 0.2, bodyH(A) * 1.6, ch + 0.15, { follow: true, pal, dark: 0, speed: 1.4 });
   feed(S, C.mid(), Sg ? 8 : 4, 2 * ka * K, ch, { pals: [pal, pal2], w: 0.1 * ka });
   seal(S, C.home, radOf(A) + 0.9 * K, ch + 0.5, { pal, spin: 3 });
   await C.tw(ch, (k) => { C.o.position.y = lift * k; flash(A, pal[1], 0.22 * k); tint(C, 0xe8c8ff, k * (Sg ? 0.8 : 0.5)); C.lunge(-0.5 * k); }, ease.out);
@@ -166,11 +165,11 @@ export async function psybeam(C) {
 export async function agility(C) {
   const S = C.S, A = C.A, Sg = C.surge, pal = MP.agile, pal2 = MP.agile2, ka = scaleOf(A);
   surgeOn(C, pal, 0.2);
-  const span = spanOf(A), reach = Math.min(4.5, (radOf(A) + (span - radOf(A)) * 0.5 + 1.1 * ka) * (Sg ? 1.3 : 1));
+  const span = spanOf(A), reach = Math.min(4.2, (radOf(A) + (span - radOf(A)) * 0.5 + 1.1 * ka) * (Sg ? 1.2 : 1));
   // Dash across the line of battle so the fighter never runs into its opponent.
   const across = V(-C.dir.z, 0, C.dir.x);
-  const F = frame(C, A, { ang: 0.4, swing: 0.75, pad: 0.4, top: Sg ? 1.2 : 0.2, push: 0.04, pts: [-1, 1].flatMap((s) => [0.1, topOf(A)].map((y) => C.home.clone().addScaledVector(across, s * (reach * (Sg ? 1.1 : 1.05) + span * 0.95)).setY(y))) });
-  const side = across.multiplyScalar(across.dot(F.r) < 0 ? -1 : 1), deep = C.dir.clone().negate();
+  const F = frame(C, A, { ang: 0.4, swing: 0.75, pad: 0.4, top: Sg ? 1.2 : 0.2, push: 0.04, pts: [-1, 1].flatMap((s) => [baseOf(A) + 0.1, topOf(A) + (Sg ? 1 : 0)].map((y) => C.home.clone().addScaledVector(across, s * (reach * (Sg ? 1.1 : 1.05) + span * 0.95)).setY(y))) });
+  const side = across.multiplyScalar(across.dot(F.r) < 0 ? -1 : 1), deep = F.back.clone().setY(0).normalize().negate(), right = F.r.clone().setY(0).normalize();
   const spot = (x, y = 0) => C.home.clone().addScaledVector(side, x * reach).setY(y);
   const src = ghostSource(A.c); onEnd(C, () => src.release());
   C.play('charge', 0.25);
@@ -198,7 +197,7 @@ export async function agility(C) {
     const s = i % 2 ? 1 : -1, an = (i / ne) * TAU;
     src.spawn(S, i % 2 ? pal2 : pal, 0.7, (f, k) => {
       const e = Math.sin(Math.PI * Math.min(1, k * 1.1));
-      if (Sg) { const a2 = an + k * 3; f.obj.position.copy(spot(Math.cos(a2) * e * 1.1)).addScaledVector(deep, Math.abs(Math.sin(a2)) * reach * 0.7 * e); }
+      if (Sg) { const a2 = an + k * 3; f.obj.position.copy(C.home).addScaledVector(right, Math.cos(a2) * e * reach).addScaledVector(deep, (0.3 + 0.7 * Math.abs(Math.sin(a2))) * Math.min(reach, 2.5) * 0.6 * e); }
       else f.obj.position.copy(spot(s * 0.65 * e));
       f.op = 0.75 * (1 - seg(k, 0.5, 1));
     });

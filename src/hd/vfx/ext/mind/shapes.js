@@ -1,6 +1,6 @@
 import { faceCam } from '../../kit.js';
-import { seg, ease, lerp } from '../../stage.js';
-import { defMat, spawn, CARD_VS as VS, scr } from './core.js';
+import { V, seg, ease, lerp } from '../../stage.js';
+import { defMat, spawn, CARD_VS as VS, scr, camBack } from './core.js';
 
 // Spectral maw. uA: openness 0..1, unused, flash.
 const MAW = /* glsl */`
@@ -163,12 +163,22 @@ export function maw(S, p, s, o = {}) {
   } });
 }
 
+const _away = V(), _cb = V();
 // Aura standing behind a fighter. `at` is the foot point or a function returning it.
+// o.clear(dir) gives the depth needed to stay behind the whole body. The card is moved there without
+// changing its place on screen, and tests depth just behind the body so the floor never cuts it.
 export function aura(S, at, r, h, life, o = {}) {
   return spawn(S, 'aura', null, { pal: o.pal, life, order: 6, glow: o.glow ?? 0.9, delay: o.delay, a: [o.dark ?? 1, o.speed ?? 1, 0, 0], fn: (f, k) => {
     const q = typeof at === 'function' ? at() : at, e = ease.out(seg(k, 0, 0.25));
-    const H = h * 0.55 * (0.4 + 0.6 * e);
-    f.mesh.position.copy(scr(S, q, 0, H * 0.95, -(o.back ?? r * 0.8))); faceCam(S, f.mesh);
-    f.mesh.scale.set(r * 1.6, H, 1); f.op = (o.op ?? 1) * Math.min(1, k * 8) * (1 - seg(k, 0.7, 1));
+    const H = h * 0.55 * (0.4 + 0.6 * e), b0 = o.back ?? r * 0.8;
+    f.mesh.position.copy(scr(S, q, 0, H * 0.95, -b0)); faceCam(S, f.mesh);
+    let g = 1;
+    if (o.clear) {
+      _away.subVectors(f.mesh.position, S.cam.position); const d = Math.max(0.5, _away.length()); _away.divideScalar(d);
+      const more = Math.max(0, o.clear(_away) - b0);
+      g = (d + more) / d; f.mesh.position.addScaledVector(_away, more);
+      f.pull = (d + more) * Math.max(0.5, -_away.dot(camBack(S, _cb)));
+    }
+    f.mesh.scale.set(r * 1.6 * g, H * g, 1); f.op = (o.op ?? 1) * Math.min(1, k * 8) * (1 - seg(k, 0.7, 1));
   } });
 }
