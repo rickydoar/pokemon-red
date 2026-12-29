@@ -44,9 +44,9 @@ void main(){
       float rr = (i == 0 ? .5 : .36+.08*sin(fi*7.+seed*30.))*(1.-.75*smoothstep(.35,1.,k));
       float e = length(p-c0)-rr; if (e < d) { d = e; lc = (p-c0)/max(rr,.01); }
     }
-    a = smoothstep(.06,-.1,d);
-    float sh = smoothstep(-.3,.25, lc.y*.6+p.y*.7+lc.x*.25);
-    c *= mix(light*vec3(.82,.8,.92), light*1.12, sh);
+    a = smoothstep(.12,-.22,d);
+    float sh = smoothstep(-.5,.4, lc.y*.4+p.y*.9+lc.x*.2);
+    c *= mix(light*vec3(.86,.84,.94), light*1.1, sh);
   } else if (kind < 1.5) {
     float w = .5*(1.-p.y*p.y);
     float d = abs(p.x+.12*p.y*p.y)-w;
@@ -95,11 +95,13 @@ export class PlayFX {
     const at = (n, s) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(max * s), s); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(n, a); return a; };
     this.A = { pos: at('iPos', 4), col: at('iCol', 4), misc: at('iMisc', 4), vel: at('iVel', 3) };
     g.instanceCount = 0;
-    const m = shader({ vertexShader: VS, fragmentShader: FS, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    const m = shader({ vertexShader: VS, fragmentShader: FS, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true,
       blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
     this.mesh = new THREE.Mesh(g, m); this.mesh.name = 'play-particles'; this.mesh.frustumCulled = false; this.mesh.renderOrder = 6; this.mesh.userData.noReflect = true; this.mesh.visible = false;
   }
   attach(scene) { this.clear(); scene.add(this.mesh); }
+  /** Let every live particle burn out quickly. */
+  fadeOut() { for (const p of this.list) if (p.life - p.t > 0.4) { p.life = Math.max(p.t, 0) + 0.4; p.fout = Math.max(p.fout, 0.4 / p.life); } }
   clear() { this.list.length = 0; this.mesh.geometry.instanceCount = 0; this.mesh.visible = false; }
 
   spawn(shape, x, y, z, o = {}) {
@@ -143,11 +145,11 @@ export class PlayFX {
     const n = count(power > 0.8 ? 3 : 1);
     for (let i = 0; i < n; i++) this.spawn('dust', x + rand(-0.12, 0.12), y + 0.12 + i * 0.03, z + rand(-0.12, 0.12), {
       vx: -vx * 0.1 + rand(-0.9, 0.9), vy: rand(0.4, 1.1) * power, vz: -vz * 0.1 + rand(-0.9, 0.9), drag: 4,
-      c, s: 0.14 + 0.06 * power, s1: (0.3 + 0.16 * power) * rand(0.75, 1.2) * (1 - i * 0.15), a: 0.5 + 0.3 * power, life: rand(0.45, 0.7), delay: i * 0.03, fout: 0.5 });
+      c, s: 0.12 + 0.05 * power, s1: (0.28 + 0.14 * power) * rand(0.7, 1.2) * (1 - i * 0.18), a: 0.35 + 0.3 * power, life: rand(0.4, 0.65), delay: i * 0.03, fout: 0.7 });
   }
   dustRing(x, y, z, c, n = 8, sp = 2.2) {
     n = count(n, 4);
-    for (let i = 0; i < n; i++) { const a = (i / n) * 6.283 + rand(0.3); this.spawn('dust', x + Math.cos(a) * 0.25, y + 0.15, z + Math.sin(a) * 0.25, { vx: Math.cos(a) * sp, vy: 0.4, vz: Math.sin(a) * sp, drag: 4, c, s: 0.18, s1: 0.42, a: 0.7, life: rand(0.45, 0.65), fout: 0.5 }); }
+    for (let i = 0; i < n; i++) { const a = (i / n) * 6.283 + rand(0.3); this.spawn('dust', x + Math.cos(a) * 0.25, y + 0.15, z + Math.sin(a) * 0.25, { vx: Math.cos(a) * sp, vy: 0.4, vz: Math.sin(a) * sp, drag: 4, c, s: 0.16, s1: 0.4, a: 0.55, life: rand(0.45, 0.65), fout: 0.5 }); }
   }
   leaves(x, y, z, vx, vz, cols, n = 4, power = 1) {
     n = count(n);

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { toon, shader } from '../shared.js';
 import { clamp, damp, rand, ease } from '../../core.js';
-import { Parts, tube, blob, propMesh, glow, beam, seg, TAU } from './kit.js';
+import { Parts, tube, propMesh, glow, beam, seg, TAU } from './kit.js';
 import { makeHDBall } from './ball.js';
 
 // Overworld props: pickups, fossils, the objective beacon and emote bubbles.
@@ -41,7 +41,7 @@ export function makePickup(item, x, y, z) {
         fx.spawn('mote', x + Math.cos(a) * 0.5, y + 0.1, z + Math.sin(a) * 0.5, { vy: rand(0.6, 1.1), c: col, I: 2.2, s: 0.07, s1: 0.02, life: 1.3, fin: 0.3 });
       }
     },
-    /** Fly into the player's hands. Returns false once finished. */
+    /** Send the pickup flying into the player's hands; fly() returns false once finished. */
     collect(target, fx) {
       gone = 0; from.copy(body.position); to.copy(target).sub(obj.position);
       sigil.visible = shade.visible = shaft.visible = glint.visible = false;
@@ -127,18 +127,18 @@ export function makeFossil(id, x, y, z) {
   const geo = (fossilGeo[id] ||= helix ? helixGeo() : domeGeo());
   const obj = new THREE.Group(), body = new THREE.Group(); obj.position.set(x, y, z); obj.add(body);
   const m = propMesh(geo); body.add(m);
-  if (!helix) { m.rotation.order = 'YXZ'; m.rotation.x = 0.75; m.scale.setScalar(0.85); } else m.scale.setScalar(1.15);
-  const halo = glow('halo', col, 1.0, { power: 1.2, a: 0.5 }); body.add(halo);
+  if (!helix) { m.rotation.order = 'YXZ'; m.rotation.x = 0.75; m.scale.setScalar(1.1); } else m.scale.setScalar(1.45);
+  const halo = glow('halo', col, 1.3, { power: 1.2, a: 0.5 }); body.add(halo);
   const glint = glow('glint', col, 0.35, { power: 2.5 }); glint.position.set(0.25, 0.3, 0.2); body.add(glint);
   const orbit = new THREE.Group(); body.add(orbit);
-  const shards = (fossilGeo.shards ||= (() => { const B = new Parts(); for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU; B.add(new THREE.OctahedronGeometry(0.035), 0xffd890, { p: [Math.cos(a) * 0.62, Math.sin(i * 2.4) * 0.2, Math.sin(a) * 0.62], s: [1, 1.8, 1], glow: 1.5 }); } return B.build(); })());
+  const shards = (fossilGeo.shards ||= (() => { const B = new Parts(); for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU; B.add(new THREE.OctahedronGeometry(0.035), 0xffd890, { p: [Math.cos(a) * 0.75, Math.sin(i * 2.4) * 0.25, Math.sin(a) * 0.75], s: [1, 1.8, 1], glow: 1.5 }); } return B.build(); })());
   orbit.add(propMesh(shards, { shadow: false, line: false }));
   const ph = helix ? 0 : 2; let near = 0, moteT = 0;
   return {
     obj, col,
     update(dt, t, d, fx) {
       near = damp(near, d < 3.6 ? 1 : 0, 5, dt);
-      body.position.y = 0.75 + Math.sin(t * 1.8 + ph) * 0.08 + near * 0.1;
+      body.position.y = 0.85 + Math.sin(t * 1.8 + ph) * 0.08 + near * 0.1;
       m.rotation.y = Math.sin(t * 0.7 + ph) * 0.7 + (helix ? 0.25 : -0.25);
       body.scale.setScalar(1 + near * 0.1);
       orbit.rotation.y = t * 0.9 + ph; orbit.rotation.z = 0.25;
@@ -183,7 +183,7 @@ export function makeBeacon() {
       vis = damp(vis, on ? 1 : 0, 5, dt);
       obj.visible = vis > 0.02; if (!obj.visible) return;
       const far = indoor ? 0 : clamp((d - 15) / 120, 0, 1);
-      const s = (indoor ? 0.7 : 1 + far * 3.2) * (0.6 + 0.4 * vis);
+      const s = (indoor ? 0.7 : 1.25 + far * 3.2) * (0.6 + 0.4 * vis);
       gem.scale.setScalar(s);
       gem.position.y = (indoor ? 2.5 : 3.1 + far * 9) + Math.sin(t * 2.4) * 0.14 * s;
       core.rotation.y = t * 1.6;
@@ -191,10 +191,10 @@ export function makeBeacon() {
       chev.rotation.y = Math.atan2(cam.position.x - obj.position.x, cam.position.z - obj.position.z);
       chev.position.y = -0.72 - Math.abs(Math.sin(t * 3)) * 0.08;
       halo.a = 0.4 * vis;
-      const H = indoor ? 3 : 26 + far * 40, W = indoor ? 0.35 : 0.7 + far * 1.8;
+      const H = indoor ? 3 : 22 + far * 40, W = indoor ? 0.35 : 0.55 + far * 1.8;
       shaft.scale.set(W, H, W); inner.scale.set(W * 0.3, H * 0.8, W * 0.3);
-      const k = indoor ? 0.25 : clamp((d - 5) / 20, 0.25, 1);
-      shaft.a = 0.7 * vis * k; inner.a = 0.35 * vis * k;
+      const k = indoor ? 0.25 : clamp((d - 8) / 30, 0.2, 1);
+      shaft.a = 0.6 * vis * k; inner.a = 0.3 * vis * k;
       sigil.a = 0.8 * vis; sigil.scale.setScalar(indoor ? 0.9 : 1.5);
       if (fx && d < 40 && (moteT -= dt) < 0) { moteT = 0.18; const a = rand(0, TAU), r = rand(0.2, 0.9); fx.spawn('mote', obj.position.x + Math.cos(a) * r, obj.position.y + 0.2, obj.position.z + Math.sin(a) * r, { vy: rand(1.2, 2.4), c: 0xffc860, I: 2.2, s: 0.08, s1: 0.02, life: 1.8, fin: 0.2 }); }
     },

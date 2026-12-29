@@ -10,10 +10,9 @@ function ensure() {
   const s = Math.min(1, 1280 / Math.max(innerWidth, 1));
   W = Math.round(innerWidth * s); H = Math.round(innerHeight * s);
   if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
-  cv.style.display = 'block';
+  cv.style.display = 'block'; document.getElementById('ui').classList.add('wiping');
 }
-export const wipeActive = () => !!cur;
-export function clearWipe() { cur = null; if (cv) cv.style.display = 'none'; }
+export function clearWipe() { cur = null; if (cv) { cv.style.display = 'none'; cv.parentNode.classList.remove('wiping'); } }
 
 function ballMark(x, y, r, rot, a, col) {
   g.save(); g.translate(x, y); g.rotate(rot); g.globalAlpha = a;
@@ -34,14 +33,14 @@ const PAINT = {
     g.fillStyle = o.col;
     if (r < 1) { g.fillRect(0, 0, W, H); return; }
     const gr = g.createRadialGradient(o.x, o.y, Math.max(0, r - soft), o.x, o.y, r);
-    gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, o.col);
+    gr.addColorStop(0, o.col + '00'); gr.addColorStop(1, o.col);
     g.fillStyle = gr; g.fillRect(0, 0, W, H);
     g.globalAlpha = 0.35 * Math.sin(k * Math.PI); g.strokeStyle = o.edge; g.lineWidth = 3; g.beginPath(); g.arc(o.x, o.y, r, 0, 7); g.stroke(); g.globalAlpha = 1;
   },
   // swirling blades for wild encounters
   swirl(k, o) {
     const R = Math.hypot(W, H), n = 8, span = (Math.PI * 2) / n;
-    for (const [lag, col] of [[0, o.edge], [0.12, o.col]]) {
+    for (const [lag, col] of [[0, o.edge], [0.06, o.col]]) {
       const q = clamp((k - lag) / (1 - lag), 0, 1); if (q <= 0) continue;
       g.fillStyle = col; g.beginPath();
       for (let i = 0; i < n; i++) {
@@ -57,7 +56,7 @@ const PAINT = {
   // staggered diagonal slashes for trainer battles
   slash(k, o) {
     const n = 7, bh = H / n, sk = H * 0.35;
-    for (const [lag, col] of [[0, o.edge], [0.15, o.col]]) {
+    for (const [lag, col] of [[0, o.edge], [0.1, o.col]]) {
       g.fillStyle = col;
       for (let i = 0; i < n; i++) {
         const q = ease.out(clamp(((k - lag) / (1 - lag)) * 1.6 - ((i * 3) % n) / n * 0.6, 0, 1)); if (q <= 0) continue;

@@ -56,34 +56,38 @@ export class CameraRig {
       const side = Math.sign(angDiff(axis + Math.PI, C.yaw)) || 1;
       let yaw = C.yaw + clamp(angDiff(C.yaw, axis + Math.PI + side * 1.0), -0.6, 0.6);
       if (room) yaw = clamp(yaw, -my, my);
-      const pitch = Math.max(room ? (A.cam?.minPitch ?? 0.5) : 0.3, C.pitch - 0.12);
-      const dist = Math.max(sep + 4.5, C.dist * 0.8);
+      const pitch = Math.max(A.cam?.minPitch ?? (room ? 0.5 : 0.3), C.pitch - (room ? 0.12 : 0.25));
+      const dist = A.cave ? clamp(sep + 5.5, 7, Math.max(7, C.dist * 0.8)) : Math.max(sep + 4.5, C.dist * 0.8);
       mid.y = lerp(gy, ny, 0.55) + 0.6; mid.x += Math.sin(yaw) * dist * 0.16; mid.z += Math.cos(yaw) * dist * 0.16;
       return this.setShot({ n, mid, yaw, pitch, dist, fov: 44, dof: 0.25, drift: 0.04 });
     }
     // three-quarter two-shot, on whichever side is open and nearest the current view
     const dist = clamp(3.9 + sep * 0.8, 4.8, 8), eye = mid.clone().setY(mid.y + 0.8);
     let best = null;
-    for (const pitch of [0.14, 0.32]) for (const off of [1.05, -1.05, 1.35, -1.35, 0.8, -0.8, 1.7, -1.7]) {
+    const ideal = low ? 1.4 : 1.1;
+    for (const pitch of [0.14, 0.32]) for (const off of [ideal, -ideal, ideal + 0.3, -ideal - 0.3, ideal - 0.25, 0.25 - ideal, 1.75, -1.75]) {
       const a = axis + Math.PI + off, cp = Math.cos(pitch), ux = Math.sin(a) * cp, uz = Math.cos(a) * cp;
       const free = clearance(A, eye, ux, Math.sin(pitch), uz, dist, 0);
-      let score = free * 2 - Math.abs(angDiff(this.yaw, a)) * 0.7 - Math.abs(Math.abs(off) - 1.1) * 1.5 - pitch * 4;
+      let score = free * 2 - Math.abs(angDiff(this.yaw, a)) * 0.7 - Math.abs(Math.abs(off) - ideal) * 1.5 - pitch * 4;
       for (const f of [0.5, 0.8, 1]) if (A.blocked(mid.x + ux * dist * f, mid.z + uz * dist * f, 0.5)) score -= 1.5;
       if (!best || score > best.score) best = { score, yaw: a, pitch, dist: Math.max(3, free) };
     }
     this.setShot({ n, mid, yaw: best.yaw, pitch: best.pitch, dist: best.dist, fov: 42, dof: 0.4, drift: 0.05 });
   }
-  /** Swing around to face the player for a reward, leaving the upper half of the frame for the prize. */
+  /** Swing around to face the player for a reward. On wide screens the prize takes the right side. */
   hero(A) {
-    const P = this.P, C = this.C, room = A.indoor && !A.cave, y = A.ground(P.x, P.z);
+    const P = this.P, C = this.C, room = A.indoor && !A.cave, y = A.ground(P.x, P.z), wide = this.cam.aspect > 1.2;
+    const shift = (mid, yaw, dist, k) => { if (wide) { mid.x += Math.cos(yaw) * dist * k; mid.z -= Math.sin(yaw) * dist * k; } return mid; };
     if (A.indoor) {
-      const dist = C.dist * 0.85, mid = new THREE.Vector3(P.x - Math.sin(C.yaw) * dist * 0.12, y + 1.2, P.z - Math.cos(C.yaw) * dist * 0.12);
-      return this.setShot({ mid, yaw: C.yaw, pitch: Math.max(room ? (A.cam?.minPitch ?? 0.5) : 0.35, C.pitch - 0.1), dist, fov: 46, dof: 0.3, drift: 0.04 });
+      const dist = A.cave ? Math.min(C.dist * 0.7, 9) : C.dist * 0.85, back = wide ? -0.1 : 0.12;
+      const mid = shift(new THREE.Vector3(P.x - Math.sin(C.yaw) * dist * back, y + 1, P.z - Math.cos(C.yaw) * dist * back), C.yaw, dist, 0.24);
+      return this.setShot({ mid, yaw: C.yaw, pitch: Math.max(A.cam?.minPitch ?? (room ? 0.5 : 0.35), C.pitch - 0.1), dist, fov: 46, dof: 0.3, drift: 0.03 });
     }
-    const mid = new THREE.Vector3(P.x, y + 1.75, P.z), dist = 7.2, pitch = 0.05;
+    const mid = new THREE.Vector3(P.x, y + (wide ? 0.6 : 1.75), P.z), eye = new THREE.Vector3(P.x, y + 1.3, P.z), dist = wide ? 5.4 : 7.2, pitch = 0.08;
     let yaw = P.yaw, best = -1;
-    for (const off of [0.4, -0.4, 1, -1, 1.8, -1.8, 2.6, -2.6]) { const a = P.yaw + off, f = clearance(A, mid, Math.sin(a), pitch, Math.cos(a), dist, 0); if (f > best + 0.5) { best = f; yaw = a; } if (f >= dist) break; }
-    this.setShot({ mid, yaw, pitch, dist: Math.max(3.5, best), fov: 44, dof: 0.4, drift: 0.1 });
+    for (const off of [0.4, -0.4, 1, -1, 1.8, -1.8, 2.6, -2.6]) { const a = P.yaw + off, f = clearance(A, eye, Math.sin(a), pitch, Math.cos(a), dist, 0); if (f > best + 0.5) { best = f; yaw = a; } if (f >= dist) break; }
+    const d = Math.max(3.5, best);
+    this.setShot({ mid: shift(mid, yaw, d, 0.22), yaw, pitch, dist: d, fov: 44, dof: 0.4, drift: 0.06 });
   }
   setShot(s) {
     s.t = 0;

@@ -68,33 +68,40 @@ function* buildGrid() {
   const lat = (L, i, j) => { const fi = i / E, fj = j / E, ei = fi | 0, ej = fj | 0, u = fi - ei, v = fj - ej, k = ej * ew + ei; return (L[k] * (1 - u) + L[k + 1] * u) * (1 - v) + (L[k + ew] * (1 - u) + L[k + ew + 1] * u) * v; };
   const south = new Float32Array(GW), east = new Float32Array(GH);
   for (let i = 0; i < GW; i++) { const x = MAP.x0 + i; south[i] = SL.shoreZ(x) + (fbm(x * 0.02, 3.3, 3) - 0.5) * 60 * smooth(110, 160, Math.abs(x)); }
-  for (let j = 0; j < GH; j++) { const z = MAP.z0 + j; east[j] = 420 + (fbm(z * 0.02, 7.1, 3) - 0.5) * 50 + smooth(-150, -60, z) * 10; }
+  for (let j = 0; j < GH; j++) { const z = MAP.z0 + j; east[j] = 480 - smooth(-150, -90, z) * 60 - smooth(-60, 200, z) * 110 + (fbm(z * 0.02, 7.1, 3) - 0.5) * 70 * smooth(-150, -110, z); }
   const wx1 = W.x0 + W.w, wz1 = W.z0 + W.d;
   for (let j = 0; j < GH; j++) {
     for (let i = 0; i < GW; i++) {
       const x = MAP.x0 + i, z = MAP.z0 + j, b = SL.blend(x, z);
       o.fill(0);
-      if (b > 0) { readField(S, x, Math.min(z, S.z0 + S.d), o, b); if (z > S.z0 + S.d) o[0] -= (z - S.z0 - S.d) * 0.6 * b; }
+      if (b > 0) readField(S, x, Math.min(z, S.z0 + S.d), o, b);
       if (b < 1) {
         readField(W, x, z, o, 1 - b);
         const out = Math.max(z - wz1, W.x0 - x, x - wx1);
-        // the eastern sea continues south past the edge of the baked field
-        const seaK = x > 380 && z > 40 ? smooth(40, 60, z) : 0;
-        if (out > 0 || seaK > 0) {
+        if (out > 0) {
           const sd = Math.min(south[i] - z, east[j] - x), n = lat(NG, i, j); // sd > 0 on land
+          const w = 1 - b, h0 = o[0] - (b > 0 ? S.height(x, Math.min(z, S.z0 + S.d)) * b : 0);
           const land = lerp(Math.max(W.height(x, z), 2), 5 + n * 26, smooth(0, 60, out));
           const h = sd < 0 ? WY - Math.min(9, -sd * 0.25) : lerp(land, WY + 0.3, smooth(14, 0, sd));
-          const t = (1 - b) * Math.max(smooth(0, 24, out), seaK * smooth(10, -10, east[j] - x));
-          o[0] = lerp(o[0], h, t); o[2] = lerp(o[2], smooth(8, 1, sd), t); o[3] *= 1 - t; o[1] *= 1 - t; o[4] *= 1 - t; o[11] = lerp(o[11], 1, t);
+          const t = smooth(0, 24, out);
+          o[0] += lerp(h0, h * w, t) - h0;
+          const tw = t * w; o[2] = lerp(o[2], smooth(8, 1, sd), tw); o[3] *= 1 - tw; o[1] *= 1 - tw; o[4] *= 1 - tw; o[11] = lerp(o[11], 1, tw);
           const fade = smooth(10, 110, out);
           o[6] *= 1 - fade * 0.8; o[7] *= 1 - fade; o[5] = lerp(o[5], smooth(0.5, 0.65, lat(FG, i, j)) * 0.8, fade);
         }
       }
+      // open sea past the headlands
+      if (z > 150 && Math.abs(x) > 70) { const k = smooth(0, 14, z - Math.max(south[i], 200)); if (k > 0) { o[0] = Math.min(o[0], lerp(o[0], WY - 8, k)); o[2] *= 1 - k; o[3] *= 1 - k; } }
+      if (x > 300 && z > -150) {
+        const sd = east[j] - x;
+        if (sd < 20) { const h = sd < 0 ? WY + Math.max(-9, sd * 0.3) : lerp(o[0], Math.min(o[0], WY + 0.2), smooth(20, 0, sd)); o[0] = Math.min(o[0], h); o[2] = Math.max(o[2], smooth(7, 1, sd)); o[3] *= smooth(4, 16, sd); }
+      }
+      if (x > wx1 && W.height(x, z) < WY) o[0] = Math.min(o[0], W.height(x, z) - (x - wx1) * 0.2);
       o[10] = feedK(x, z);
       o[9] = lat(EG, i, j);
       grid.set(o, (j * GW + i) * CH);
     }
-    if (j % 40 === 39) yield;
+    if (j % 24 === 23) yield;
   }
 }
 const at = (x, z, c) => grid[(clamp(Math.round(z - MAP.z0), 0, GH - 1) * GW + clamp(Math.round(x - MAP.x0), 0, GW - 1)) * CH + c];
@@ -148,7 +155,7 @@ function* paintJob() {
       }
       const p = (j * GW + i) * 4; D[p] = r; D[p + 1] = gg; D[p + 2] = bb; D[p + 3] = 255;
     }
-    if (j % 30 === 29) yield;
+    if (j % 20 === 19) yield;
   }
   lg.putImageData(img, 0, 0);
   const MS = QUALITY.low ? 1.25 : 1.75;
@@ -226,7 +233,9 @@ function* decorate(g) {
 
   // woods
   const trees = [], step = 7.5;
-  for (let z = MAP.z0; z < MAP.z0 + MAP.h; z += step) for (let x = MAP.x0; x < MAP.x0 + MAP.w; x += step) {
+  for (let z = MAP.z0, row = 0; z < MAP.z0 + MAP.h; z += step) {
+  if (++row % 20 === 0) yield;
+  for (let x = MAP.x0; x < MAP.x0 + MAP.w; x += step) {
     const tx = x + R() * step, tz = z + R() * step, e = at(tx, tz, 9), h = at(tx, tz, 0), fo = at(tx, tz, 5), au = at(tx, tz, 6), ro = at(tx, tz, 7);
     const roll = R(), pickI = R();
     if (e < 4 || h < 0.2 || h > 40 || at(tx, tz, 3) > 0.35 || at(tx, tz, 2) > 0.3 || at(tx, tz, 10) > 0.1) continue;
@@ -238,9 +247,10 @@ function* decorate(g) {
     if (au < 0.5 && !cer && (pickI > 0.8 || h > 25)) { set = TREES.pine; pine = true; }
     trees.push([tx, tz, 3 + R() * 1.6, set[Math.floor(R() * set.length)], pine]);
   }
+  }
   yield;
   trees.sort((a, b) => a[1] - b[1]);
-  for (let i = 0; i < trees.length; i++) { tree(g, ...trees[i]); if (i % 600 === 599) yield; }
+  for (let i = 0; i < trees.length; i++) { tree(g, ...trees[i]); if (i % 400 === 399) yield; }
   tree(g, SL.GREAT_TREE.x, SL.GREAT_TREE.z, 8, TREES.green[0]);
 
   // bridges and dock
@@ -343,7 +353,7 @@ export function drawMinimap(cv) {
   const tx = (x) => c + (x - P.x) * k, ty = (z) => c + (z - P.z) * k;
   g.imageSmoothingQuality = 'high';
   if (A.id === 'world') {
-    if (warmMap(G.manual ? 999 : 2)) g.drawImage(base, tx(MAP.x0), ty(MAP.z0), MAP.w * k, MAP.h * k);
+    if (warmMap(G.manual ? 999 : 1)) g.drawImage(base, tx(MAP.x0), ty(MAP.z0), MAP.w * k, MAP.h * k);
     else { g.fillStyle = '#4a8a4e'; g.fillRect(0, 0, W, W); }
   } else if (A.cave && A.caveD) g.drawImage(caveBase(A), tx(CV.x0), ty(CV.z0), CV.w * k, CV.h * k);
   if (G.wp) trail(g, G.path, tx, ty, 2.6 * u);
@@ -368,10 +378,10 @@ export function objectivePos(o) {
 }
 // Label anchors chosen to sit clear of the routes.
 const LABELS = {
-  pallet: [-72, 160], route1: [-4, 116], viridian: [78, 18], route22: [-70, 40], route2: [34, -36], forest: [-4, -90],
-  pewter: [-10, -238], route3: [86, -228], moonfoot: [128, -176], route4: [232, -244], cerulean: [300, -166], route24: [338, -270], route25: [300, -336],
+  pallet: [62, 160], route1: [34, 122], viridian: [86, 18], route22: [-70, 40], route2: [34, -36], forest: [-4, -90],
+  pewter: [-10, -238], route3: [86, -228], moonfoot: [118, -170], route4: [240, -190], cerulean: [318, -168], route24: [352, -272], route25: [300, -336],
 };
-const VIEW = { x0: -160, z0: -362, w: 580, h: 580 };
+const VIEW = { x0: -150, z0: -358, w: 560, h: 580 };
 
 export class MapView {
   constructor(cv, { travel = [], onHover, onPick } = {}) {

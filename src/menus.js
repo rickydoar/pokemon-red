@@ -9,7 +9,7 @@ import { viewer, tickViewer, thumb } from './hd/play/viewer.js';
 import { MapView, worldPos } from './hd/play/map.js';
 import { badgeArt, itemArt, ITEM_TINT } from './hd/play/art.js';
 
-export { drawMinimap } from './hd/play/map.js';
+export { drawMinimap, warmMap } from './hd/play/map.js';
 onUITick(tickViewer);
 
 // ---------- shared pieces ----------

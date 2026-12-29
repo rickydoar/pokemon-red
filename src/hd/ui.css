@@ -201,7 +201,7 @@ body.cine .bcard.on { opacity: 0.85; transform: translateY(1.2em) scale(0.94); }
 /* ---------- transitions, conversation, rewards ---------- */
 #wipe { position: fixed; inset: 0; width: 100%; height: 100%; display: none; pointer-events: none; z-index: 49; }
 .hud .tl, .hud .tr { transition: opacity 0.4s, translate 0.5s var(--ease); }
-.hud.talking .tl, .hud.talking .tr, #ui:has(.overlay.scr) .hud .tl, #ui:has(.overlay.scr) .hud .tr { opacity: 0; translate: 0 -0.8em; pointer-events: none; }
+.hud.talking .tl, .hud.talking .tr, #ui.wiping .hud .tl, #ui.wiping .hud .tr, #ui:has(.overlay.scr) .hud .tl, #ui:has(.overlay.scr) .hud .tr { opacity: 0; translate: 0 -0.8em; pointer-events: none; }
 #ui:has(.overlay.scr) #banner, #ui:has(.reward) #banner, #ui:has(.hud.talking) #banner { visibility: hidden; }
 #ui:has(.reward.small) #toasts { top: 8em; }
 .hud::after { content: ''; position: absolute; inset: auto 0 0 0; height: 40%; background: linear-gradient(transparent, rgba(8, 14, 32, 0.5)); opacity: 0; transition: opacity 0.6s; }
@@ -228,6 +228,7 @@ body.cine .bcard.on { opacity: 0.85; transform: translateY(1.2em) scale(0.94); }
 @keyframes rwIn { from { transform: perspective(40em) rotateY(-540deg) scale(0.1); opacity: 0; } 30% { opacity: 1; } }
 @keyframes rwFloat { to { translate: 0 -0.5em; } }
 .rw-type { width: 100%; height: 100%; display: grid; place-items: center; border-radius: 50%; background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--c) 60%, #fff), var(--c) 60%, color-mix(in srgb, var(--c) 70%, #101830)); border: 0.25em solid #fff6e0; color: #fff; }
+.rw-type { position: relative; } .rw-type:has(.ok) > .ico { display: none; } .rw-type .thumb { inset: -6%; width: 112%; height: 112%; }
 .rw-type .ico { width: 55%; height: 55%; filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.3)); }
 .reward.big .rw-text { position: relative; margin-top: 0.5em; padding: 0.5em 7em 0.7em; background: linear-gradient(90deg, transparent, rgba(12, 20, 44, 0.85) 25%, rgba(12, 20, 44, 0.85) 75%, transparent); animation: rwText 0.7s 0.35s var(--ease) both; }
 .reward.big .rw-text::before, .reward.big .rw-text::after { content: ''; position: absolute; left: 8%; right: 8%; height: 1px; background: linear-gradient(90deg, transparent, var(--gold), transparent); }
@@ -406,4 +407,11 @@ body.cine .bcard.on { opacity: 0.85; transform: translateY(1.2em) scale(0.94); }
   .mcols { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); } .screen footer { display: none; } .screen h2 { font-size: 1.7em; } .mico { width: 2.2em; height: 2.2em; }
   .mainmenu .mcmd { min-height: 2.1em; font-size: 0.9em; } .mcmds { gap: 0.25em; } .mainmenu .body { overflow: auto; }
   .reward.big { scale: 0.7; transform-origin: top; }
+}
+@media (min-aspect-ratio: 6/5) {
+  .reward.big { left: 70%; top: 36%; width: 56vw; transform: translate(-50%, -50%); }
+  .reward.big::before { inset: -35% -10% -35%; }
+  .rw-stage { width: 12em; height: 12em; }
+  .reward.big .rw-text { padding: 0.6em 4em 0.8em; }
+  .reward.big p { max-width: 22em; margin: 0 auto; }
 }

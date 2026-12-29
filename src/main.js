@@ -19,7 +19,7 @@ import { DEX, healMon } from './data.js';
 import { el, esc, root, nav, pushUI, popUI, tickUI, uiOpen, topUI, say, toast, layer, banner, fade, flashScreen, fmt, hpBar, monName, statusTag, modal } from './ui.js';
 import { NPCS, PICKUPS, trigger, onEnter, objective, waypoint } from './story.js';
 import { runBattle } from './battle.js';
-import { openMenu, MENUS, drawMinimap, openPC, openShop, badgeCase } from './menus.js';
+import { openMenu, MENUS, drawMinimap, warmMap, openPC, openShop, badgeCase } from './menus.js';
 import { findPath } from './nav.js';
 import { createPlay, initNpc, initFollower } from './hd/play/index.js';
 
@@ -263,13 +263,12 @@ function updateWorld(dt) {
       const last = safe[safe.length - 1]; if (!last || dTo(last) > 4) { safe.push({ x: P.x, z: P.z }); if (safe.length > 8) safe.shift(); }
       if ((grass || (A.cave && P.z < 32)) && !G.noEnc && !(G.S.repel > 0) && flag('rival1')) { grassD += moving * dt * (grass ? 1 : 0.5); if (grassD > 14 && rand() < moving * dt * 0.06) { grassD = -8; const zn = A.cave ? ZONE.cave : G.zone.enc ? G.zone : Object.values(ZONE).find((q) => q.grass?.some((g) => Math.hypot(g[0] - P.x, g[1] - P.z) < g[2] + 3)); if (zn) wildFight(rollWild(zn)); } }
     }
-   
-        if (!G.busy) autoDoor(mx, mz);
+    if (!G.busy) autoDoor(mx, mz);
     if (!G.busy) { const t = trigger(A.id, P); if (t) script(t); }
     if (!G.busy && graceT < 2.5) for (const n of G.npcs) if (alertable(n)) { const d = dTo(n); if (d < n.sight && (d < 4 || n.trigger || Math.abs(angDiff(n.yaw, Math.atan2(P.x - n.x, P.z - n.z))) < 1.6)) { let clear = true; for (let i = 1; i < 6; i++) if (A.blocked(lerp(n.x, P.x, i / 6), lerp(n.z, P.z, i / 6), 0)) clear = false; if (clear) { script(() => approach(n)); break; } } }
     G.target = G.busy ? null : findTarget();
     promptEl.classList.toggle('on', !!G.target);
-    if (G.target) { const l = labelOf(G.target); if (promptEl.dataset.l !== l) { promptEl.dataset.l = l; promptEl.innerHTML = `<kbd>E</kbd> ${esc(l)}`; } if (hit('KeyE', 'Enter', 'Space'))  interact(G.target); }
+    if (G.target) { const l = labelOf(G.target); if (promptEl.dataset.l !== l) { promptEl.dataset.l = l; promptEl.innerHTML = `<kbd>E</kbd> ${esc(l)}`; } if (hit('KeyE', 'Enter', 'Space')) interact(G.target); }
   }
   $('.hint').classList.toggle('gone', G.S.time > 40 || G.busy); P.h.speed = moving; align(P.h.obj); play.update(dt, moving); P.h.update(dt); play.afterPlayer(dt);
   for (const n of G.npcs) {
@@ -295,6 +294,8 @@ function updateObjective(dt) {
   }
   const ar = $('.arrow'); ar.style.visibility = G.wp ? '' : 'hidden';
   if (G.wp) { const n = path[Math.min(path.length - 1, G.area.indoor && !G.area.cave ? 4 : 6)] || G.wp; const a = Math.atan2(n.x - P.x, n.z - P.z); ar.style.transform = `rotate(${angDiff(a, C.yaw + Math.PI) - Math.PI / 2}rad)`; }
+  // paint the map a slice per frame, starting while the player is still indoors
+  if (!G.noRender && !G.manual && !G.trailer && dt > 0) warmMap(1);
   if ((G.mm = (G.mm || 0) - dt) <= 0 && !G.noRender && !(G.area.indoor && !G.area.cave)) { G.mm = 0.05; drawMinimap(mini); }
 }
 function updateCam(dt, snap) {

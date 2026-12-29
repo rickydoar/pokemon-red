@@ -101,7 +101,7 @@ function create() {
     const d = (need * margin + fit.w * 0.35) * zoom, y = fit.h * 0.45;
     cam.aspect = aspect; cam.position.set(0, y + Math.sin(tilt) * d, Math.cos(tilt) * d); cam.lookAt(0, y, 0); cam.updateProjectionMatrix();
   };
-  const render = () => { const dim = U.uDim.value; U.uDim.value = 0; applyEnv(s); r.render(s, cam); U.uDim.value = dim; };
+  const render = () => { const dim = U.uDim.value; U.uDim.value = 0; applyEnv(s); r.render(s, cam); U.uDim.value = dim; if (G.view?.scene) applyEnv(G.view.scene); };
   const clear = () => { if (V.c) { V.c.dispose(); V.c = null; } holder.clear(); };
 
   V = {
@@ -156,7 +156,7 @@ function create() {
   };
 
   // Portrait thumbnails, one per frame.
-  const out = document.createElement('canvas'); out.width = out.height = 160; const og = out.getContext('2d');
+  const out = document.createElement('canvas'); out.width = out.height = 224; const og = out.getContext('2d');
   function snap() {
     const q = queue.shift();
     if (!creatureReady(q.id)) { loadCreatures([q.id]).then(() => { if (creatureReady(q.id)) queue.push(q); }); return; }
@@ -164,9 +164,9 @@ function create() {
     const keep = V.c; if (keep) keep.obj.visible = false;
     const pr = piv.rotation.y, ps = holder.scale.x, py = holder.position.y;
     holder.add(fit.c.obj); holder.scale.setScalar(1); holder.position.y = 0; piv.rotation.y = 0.45; deco.visible = false;
-    const pr0 = r.getPixelRatio(); r.setPixelRatio(1); r.setSize(160, 160, false);
+    const pr0 = r.getPixelRatio(); r.setPixelRatio(1); r.setSize(224, 224, false);
     frame(fit, 0.12, 1, 1, 0.9); render();
-    og.clearRect(0, 0, 160, 160); og.drawImage(cv, 0, 0);
+    og.clearRect(0, 0, 224, 224); og.drawImage(cv, 0, 0);
     const url = out.toDataURL(); thumbs.set(q.key, url);
     fit.c.dispose(); fit.c.obj.removeFromParent();
     if (keep) keep.obj.visible = true; piv.rotation.y = pr; holder.scale.setScalar(ps); holder.position.y = py; deco.visible = true;

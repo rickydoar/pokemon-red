@@ -1,6 +1,7 @@
 import { BADGES, ITEMS, DEX, typeColor } from '../../data.js';
 import { el, esc, icon, uiAnim, layer } from '../../ui.js';
 import { badgeArt, itemArt, ITEM_TINT } from './art.js';
+import { thumb } from './viewer.js';
 
 // Reward cards shown above the dialogue line that announces them.
 
@@ -9,7 +10,7 @@ let cur = null;
 
 export function describe(kind, id, n = 1) {
   if (kind === 'badge') { const b = BADGES.find((q) => q[0] === id) || [id, 'Badge', '#f6cf72']; return { big: true, kick: 'Badge earned', name: b[1], note: BADGE_NOTE[id] || '', col: id === 'boulder' ? '#c8d0e8' : b[2], art: badgeArt(id) }; }
-  if (kind === 'mon') { const d = DEX[id]; return { big: true, kick: 'New partner', name: d.name, note: d.types.map((t) => t[0].toUpperCase() + t.slice(1)).join(' / ') + ' type', col: typeColor(d.types[0]), art: `<div class="rw-type">${icon(d.types[0])}</div>` }; }
+  if (kind === 'mon') { const d = DEX[id]; return { big: true, kick: 'New partner', name: d.name, note: d.types.map((t) => t[0].toUpperCase() + t.slice(1)).join(' / ') + ' type', col: typeColor(d.types[0]), art: `<div class="rw-type">${icon(d.types[0])}${thumb(id)}</div>` }; }
   if (id === 'dex') return { big: true, kick: 'Key item', name: 'Pokédex', note: 'Records every Pokémon you meet. Press X to open.', col: ITEM_TINT.dex, art: itemArt('dex') };
   const it = ITEMS[id];
   return { big: !!(it.key || it.stone), kick: it.tm ? 'Technique disc' : it.key ? 'Key item' : 'Received', name: it.name + (n > 1 ? ` ×${n}` : ''), note: it.desc, col: ITEM_TINT[id] || '#f6cf72', art: itemArt(id) };

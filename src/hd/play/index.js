@@ -43,7 +43,7 @@ export function createPlay({ camera, C, P, hud, follower }) {
   let flying = [], stepD = 0, side = 0, wasFast = 0, inG = false, rustle = 0, reward = null, rewardSeen = false, pending = null, walk = null, faceYaw = 0, still = true;
 
   const ctx = {
-    fx, emotes, partner: null,
+    fx, emotes, rig, partner: null,
     step(f, sp) { if (quiet() || f.c.float) return; const s = surface(G.area, f.x, f.z); if (!s) return; const y = G.area.ground(f.x, f.z);
       if (G.area.id === 'world' && inGrass(f.x, f.z)) fx.leaves(f.x, y, f.z, f.vx, f.vz, s.leaves || LEAVES.green, 2, 0.7);
       else if (sp > 7 && s.k > 0.6) fx.dust(f.x, y, f.z, f.vx, f.vz, s.dust, 0.4); },
@@ -54,7 +54,7 @@ export function createPlay({ camera, C, P, hud, follower }) {
   const here = () => screen(P.x, P.h.obj.position.y + 1, P.z);
 
   function endReward() {
-    if (!reward) return; reward = null; rewardSeen = false; hideReward();
+    if (!reward) return; if (reward.big) fx.fadeOut(); reward = null; rewardSeen = false; ctx.cheer = false; hideReward();
     if (ctx.partner && !ctx.partner.gone) rig.converse(G.area, ctx.partner); else rig.release();
   }
 
@@ -67,7 +67,7 @@ export function createPlay({ camera, C, P, hud, follower }) {
       ctx.partner = null; walk = null; wasFast = 0; inG = false; faceYaw = P.yaw; P.h.lookAt = null; P.h.gest = null;
       hud.classList.remove('talking');
     },
-    leave() { for (const p of flying) p.obj.removeFromParent(); flying = []; fx.clear(); fx.mesh.removeFromParent(); emotes.clear(); beacon.obj.removeFromParent(); rig.reset(); hideReward(true); reward = null; ctx.partner = null; hud.classList.remove('talking'); },
+    leave() { for (const p of flying) p.obj.removeFromParent(); flying = []; fx.clear(); fx.mesh.removeFromParent(); emotes.clear(); beacon.obj.removeFromParent(); rig.reset(); hideReward(true); reward = null; ctx.cheer = false; ctx.partner = null; hud.classList.remove('talking'); },
 
     // ----- props -----
     prop(n, A, item) {
@@ -156,7 +156,7 @@ export function createPlay({ camera, C, P, hud, follower }) {
     engage(n) {
       if (!n || quiet()) return;
       if (!(n.h || n.c || n.prop === 'fossil')) return;
-      if (ctx.partner === n) return;
+      if (ctx.partner === n) { if (rig.shot?.n !== n) rig.converse(G.area, n); return; }
       ctx.partner = n; n.low = n.h ? 0 : 1; if (n.ai) n.ai.lines = 0;
       document.getElementById('banner')?.replaceChildren();
       rig.converse(G.area, n);
@@ -202,12 +202,12 @@ export function createPlay({ camera, C, P, hud, follower }) {
       const y = P.h.obj.position.y, f = follower();
       if (ctx.partner?.prop === 'fossil' && ctx.partner.id === id) ctx.partner.fx.hide(fx);
       if (r.big) {
-        rig.hero(G.area);
-        P.yaw = rig.shot.yaw - 0.25;
+        rig.hero(G.area); ctx.cheer = true;
+        P.yaw = rig.shot.yaw + 0.3;
         doGesture(P.h, 'cheer', kind === 'badge' ? 2.4 : 1.5);
         fx.ring(P.x, y, P.z, r.col, 3, 0.8); fx.rise(P.x, y, P.z, r.col, 0.9, 16); fx.sparkle(P.x, y + 1.8, P.z, r.col, 18, 3.5);
-        if (kind === 'badge') { fx.confetti(P.x, y + 1.5, P.z, [0xff5a4a, 0xffd04a, 0x5ab0ff, 0x6ae08a, 0xffffff], 60); POST.flash = 0.25; POST.flashColor.set(1, 0.9, 0.7); }
-        if (f) { f.face = Math.atan2(P.x - f.x, P.z - f.z); cheer(f, true); }
+        if (kind === 'badge') { fx.confetti(P.x, y + 1.5, P.z, [0xff5a4a, 0xffd04a, 0x5ab0ff, 0x6ae08a, 0xffffff], 60); POST.flash = 0.2; POST.flashColor.set(1, 1, 1); }
+        if (f) cheer(f, true);
       } else {
         fx.sparkle(P.x, y + 1.6, P.z, r.col, 8, 2, { s: 0.8 });
         if (ctx.partner?.h) gesture(ctx.partner.h, 'offer', 1.2);
@@ -243,7 +243,8 @@ export function createPlay({ camera, C, P, hud, follower }) {
     },
     /** Takes over the fades battle.js requests. Returns a promise or null. */
     fade(to) {
-      if (!pending || quiet()) return null;
+      if (!pending) return null;
+      if (quiet()) { if (pending.stage === 1 || pending.stage === 3) clearWipe(); pending = null; rig.push = rig.pushT = 0; rig.roll = 0; return null; }
       if (pending.stage === 0 && to === 1 && G.battle) {
         pending.stage = 1; rig.pushT = 1; rig.roll = pending.style === 'wild' ? 0.25 : 0;
         const n = ctx.partner, [x, y] = n ? screen(n.x, G.area.ground(n.x, n.z) + 1.2, n.z) : here();

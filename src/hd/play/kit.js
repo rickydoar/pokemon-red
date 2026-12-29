@@ -67,18 +67,6 @@ export function tube(pts, radius, n = 48, sides = 10, flat = 1) {
 
 export const lathe = (pts, n = 32) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), n);
 
-/** Smooth lumpy blob with welded normals. */
-export function blob(detail = 3, amp = 0.12, seed = 1) {
-  const g = new THREE.SphereGeometry(1, 8 * detail, 6 * detail), P = g.attributes.position, v = new THREE.Vector3();
-  for (let i = 0; i < P.count; i++) {
-    v.fromBufferAttribute(P, i).normalize();
-    const k = 1 + amp * (Math.sin(v.x * 2.6 + seed) * Math.sin(v.y * 3.1 + seed * 2) + 0.6 * Math.sin(v.z * 4.3 + v.x * 2 + seed * 3));
-    P.setXYZ(i, v.x * k, v.y * k, v.z * k);
-  }
-  g.computeVertexNormals();
-  return g;
-}
-
 let propMat, lineMat;
 /** Vertex-colored stylized surface. aGlow adds self-illumination. */
 export function propMaterial() {
@@ -151,7 +139,7 @@ export function glow(mode, color, size = 1, { flat = false, power = 1.5, a = 1, 
   const mat = shader({
     uniforms: { uCol: { value: col }, uA: { value: a }, uMode: { value: MODES[mode] }, uPh: { value: Math.random() }, uBill: { value: flat ? 0 : 1 } },
     vertexShader: GLOW_V, fragmentShader: GLOW_F, transparent: true, depthWrite: false, depthTest,
-    blending: shadow ? THREE.NormalBlending : THREE.AdditiveBlending, side: THREE.DoubleSide,
+    blending: shadow ? THREE.NormalBlending : THREE.AdditiveBlending, side: THREE.DoubleSide, forceSinglePass: true,
     polygonOffset: flat, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
   });
   const m = new THREE.Mesh(flat ? flatQuad : quad, mat); m.scale.setScalar(size); m.userData.noReflect = true; m.renderOrder = shadow ? 1 : 5;

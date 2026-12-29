@@ -16,7 +16,7 @@ const POSES = {
   explain: [[0.3, -0.8, 0.4], [-0.1, 0.45, 1]],
   shrug: [[0.5, -0.8, 0.15], [0.9, 0.25, 0.5]],
   chin: [[0.05, -0.75, 0.65], [-0.55, 0.85, 0.15]],
-  fist: [[0.35, -0.6, 0.7], [0.05, 0.9, 0.5]],
+  fist: [[0.5, -0.75, 0.5], [0.25, 0.6, 0.8]],
   chest: [[0.2, -0.9, 0.4], [-0.9, 0.35, 0.4]],
   pat: [[0.1, -0.6, 0.8], [-0.05, -0.25, 1]],
   hip: [[0.75, -0.65, -0.1], [-0.7, -0.7, 0.1]],
@@ -81,7 +81,7 @@ export const headY = (h) => 1.4 * (h.look?.scale || 1);
 const hostile = (n) => (n.trainer || n.trigger) && !flag('t_' + n.id);
 
 export function doGesture(h, name, dur) {
-  if (name === 'wave' || name === 'cheer' || name === 'point') { if (h.play?.(name, dur ? { dur } : undefined)) return; }
+  if (name === 'wave' || name === 'cheer' || name === 'point') { if (h.play?.(name, dur ? { dur } : {})) return; }
   gesture(h, name, dur || (name === 'nod' || name === 'shake' ? 0.8 : name === 'bow' ? 1.0 : 1.6), rand() < 0.7 ? -1 : 1);
 }
 
@@ -176,23 +176,36 @@ export function updateFollower(f, dt, ctx) {
   if (moving) {
     if (f.idle > 4 && !tired) hop(f, 0.3);
     if (f.busyT > 0) { c.stop?.(); f.busyT = 0; }
-    f.idle = 0; f.act = null; f.goal = null; f.next = rand(2.5, 4.5);
+    f.idle = 0; f.act = null; f.goal = null; f.dodge = f.dodgeFor = null; f.next = rand(2.5, 4.5);
     want = slot || P; keep = slot ? 0.15 : 1.5 + f.r;
   } else if (ctx.partner === f) {
     face = toward(f, P); look = P;
-  } else if (ctx.partner) {
+    const gap = 0.75 + f.r;
+    if (dist < gap - 0.1) { const a = toward(P, f); want = { x: P.x + Math.sin(a) * gap, z: P.z + Math.cos(a) * gap }; keep = 0.05; pace = 2; }
+  } else if (ctx.partner && !ctx.cheer) {
     f.goal = null; f.act = null;
-    // keep out of the line between camera and speakers
-    const cam = G.camera.position, mx = (P.x + ctx.partner.x) / 2, mz = (P.z + ctx.partner.z) / 2;
-    let ux = cam.x - mx, uz = cam.z - mz; const ul = Math.hypot(ux, uz) || 1; ux /= ul; uz /= ul;
-    const along = (f.x - mx) * ux + (f.z - mz) * uz, across = (f.x - mx) * uz - (f.z - mz) * ux;
-    if (along > -0.3 && Math.abs(across) < 1.3 + f.r && !f.dodge) {
-      for (const s of [Math.sign(across) || 1, -(Math.sign(across) || 1)]) { const x = P.x + uz * s * (1.2 + f.r) - ux * 0.6, z = P.z - ux * s * (1.2 + f.r) - uz * 0.6; if (free(A, x, z)) { f.dodge = { x, z }; break; } }
+    // stand beside the player, on the far side from the camera so nobody is hidden
+    const sh = ctx.rig?.shot;
+    if (sh && f.dodgeFor !== sh) {
+      f.dodgeFor = sh; f.dodge = null;
+      const cx2 = Math.sin(sh.yaw), cz2 = Math.cos(sh.yaw); // toward the camera
+      let bx = P.x - ctx.partner.x, bz = P.z - ctx.partner.z; const bl = Math.hypot(bx, bz) || 1; bx /= bl; bz /= bl;
+      const r = 0.9 + f.r;
+      for (const [u, v] of [[0.5, -1], [1, -0.4], [1.1, 0.3], [0.2, -1.3]]) {
+        const l = Math.hypot(u, v), x = P.x + ((bx * u + cx2 * v) / l) * r, z = P.z + ((bz * u + cz2 * v) / l) * r;
+        if (free(A, x, z)) { f.dodge = { x, z }; break; }
+      }
     }
     if (f.dodge) { want = f.dodge; pace = 4; if (Math.hypot(f.dodge.x - f.x, f.dodge.z - f.z) < 0.3) f.dodge = null; }
     face = toward(f, ctx.partner); look = ctx.partner;
+  } else if (ctx.cheer && ctx.rig.shot) {
+    // line up on the side away from the prize card
+    const y = ctx.rig.shot.yaw, r = 0.9 + f.r, x = P.x - Math.cos(y) * r - Math.sin(y) * 0.2, z = P.z + Math.sin(y) * r - Math.cos(y) * 0.2;
+    f.goal = f.act = f.dodge = f.dodgeFor = null;
+    if (free(A, x, z)) { want = { x, z }; pace = 5; }
+    face = y + 0.3;
   } else {
-    f.dodge = null;
+    f.dodge = f.dodgeFor = null;
     if (dist > off + 3 || (between && !f.act)) { want = slot || P; keep = slot ? 0.3 : 1.5 + f.r; f.goal = null; f.act = null; }
     else {
       f.idle += dt;
@@ -227,7 +240,7 @@ export function updateFollower(f, dt, ctx) {
   f.sp = damp(f.sp, sp, 12, dt);
 
   const prev = f.yaw;
-  if (f.sp > 0.6 && (tvx || tvz)) f.yaw = turn(f.yaw, Math.atan2(f.vx, f.vz), 10, dt);
+  if (f.sp > 0.6 && (tvx || tvz) && ctx.partner !== f) f.yaw = turn(f.yaw, Math.atan2(f.vx, f.vz), 10, dt);
   else if (face != null) f.yaw = turn(f.yaw, face, 5, dt);
   else if (!moving) f.yaw = turn(f.yaw, P.yaw, 2, dt);
   if (dt > 0) f.bank = damp(f.bank, clamp(-angDiff(prev, f.yaw) / dt, -6, 6) * 0.03 * clamp(f.sp / 6, 0, 1), 8, dt);
@@ -265,7 +278,7 @@ function startIdle(f, ctx, tired, room) {
   const spot = (rad, ang) => { const x = P.x + Math.sin(ang) * rad, z = P.z + Math.cos(ang) * rad; return free(A, x, z, 0.4) ? { x, z } : null; };
   const a0 = toward(P, f);
   if (f.idle > 25 && r < 0.4) { f.act = 'doze'; ctx.emotes.show(f.c.obj, 'zzz', top, 3, 0.8); f.next = 6; return; }
-  if (r < 0.28) { f.act = 'admire'; f.face = toward(f, P); f.watch = P; if (rand() < 0.5) cheer(f, false); else hop(f); f.act = 'admire'; ctx.emotes.show(f.c.obj, pick(['heart', 'note']), top, 1.8, 0.8); return; }
+  if (r < 0.28) { f.act = 'admire'; f.face = toward(f, P); f.watch = P; if (rand() < 0.5) cheer(f, false); else hop(f); f.act = 'admire'; f.next = rand(4, 7); if (rand() < 0.5) ctx.fx.notes(f.x, f.c.obj.position.y + f.tall, f.z, 3); else ctx.emotes.show(f.c.obj, 'heart', top, 1.8, 0.8); return; }
   if (r < 0.62) { const g = spot(rand(1.8, room ? 2.4 : 3.4) + f.r, a0 + rand(-1.3, 1.3)); if (g) { f.act = 'sniff'; f.goal = g; return; } }
   if (r < 0.8 && !room) { f.laps = 3; f.dir = rand() < 0.5 ? 1 : -1; const g = spot(1.3 + f.r, a0 + f.dir * 1.6); if (g) { f.act = 'circle'; f.goal = g; ctx.emotes.show(f.c.obj, 'note', top, 1.4, 0.8); return; } }
   f.act = 'gaze'; f.face = f.yaw + rand(-1.6, 1.6);
