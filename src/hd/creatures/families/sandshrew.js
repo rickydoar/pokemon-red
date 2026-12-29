@@ -165,7 +165,7 @@ export class Parts {
     G.forEach((g, k) => {
       let n = len(N[k]) > 1e-14 ? norm(N[k]) : [0, 1, 0];
       if (g.n) n = g.nb !== undefined ? norm(mix(n, g.n, g.nb)) : g.n;
-      this.v(g.p, n, g.w, g.ext || [0, 0, 0, o.part || 1], g.ao ?? 1);
+      this.v(g.p, n, g.w, g.ext || [0, 0, 0, o.part ?? 1], g.ao ?? 1);
     });
     for (const [a, b, c] of quads) {
       const A = G[a].p, B = G[b].p, C = G[c].p;
@@ -193,7 +193,7 @@ export class Parts {
     return this.grid(nu, nv, (u, t, i, j) => {
       const F = fr[j], a = u * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
       const p = add(add(F.C, F.X, c * F.R[0]), F.Y, s * F.R[1]);
-      const g = { p, w: typeof o.w === 'function' ? o.w(t) : o.w, ext: o.ext ? o.ext(u, t, c, s) : [u, t, 0, o.part || 1], ao: o.ao ? o.ao(t) : 1 };
+      const g = { p, w: typeof o.w === 'function' ? o.w(t) : o.w, ext: o.ext ? o.ext(u, t, c, s) : [u, t, 0, o.part ?? 1], ao: o.ao ? o.ao(t) : 1 };
       if (o.n) { g.n = o.n; g.nb = o.nb ?? 0.5; }
       return g;
     }, { wrap: true });
@@ -231,6 +231,34 @@ function merge(geo, P) {
     geo.computeBoundingBox(); geo.computeBoundingSphere();
   }
   geo.setAttribute('aExt', new THREE.BufferAttribute(ext, 4));
+}
+
+/** Relax baked skin weights across the surface so unrelated neighbouring bones blend. */
+function smoothSkin(geo, nb, iters) {
+  const SI = geo.attributes.skinIndex.array, SW = geo.attributes.skinWeight.array, I = geo.index.array, n = SI.length / 4;
+  let W = new Float32Array(n * nb), T = new Float32Array(n * nb);
+  for (let v = 0; v < n; v++) for (let k = 0; k < 4; k++) W[v * nb + SI[v * 4 + k]] += SW[v * 4 + k] / 255;
+  const deg = new Float32Array(n);
+  for (let i = 0; i < I.length; i++) deg[I[i]] += 2;
+  for (let it = 0; it < iters; it++) {
+    T.fill(0);
+    for (let i = 0; i < I.length; i += 3) for (let e = 0; e < 3; e++) {
+      const a = I[i + e] * nb, b = I[i + ((e + 1) % 3)] * nb;
+      for (let j = 0; j < nb; j++) { T[a + j] += W[b + j]; T[b + j] += W[a + j]; }
+    }
+    for (let v = 0; v < n; v++) { if (!deg[v]) continue; const o = v * nb, inv = 0.6 / deg[v]; for (let j = 0; j < nb; j++) W[o + j] = W[o + j] * 0.4 + T[o + j] * inv; }
+  }
+  for (let v = 0; v < n; v++) {
+    const o = v * nb, top = [-1, -1, -1, -1];
+    for (let j = 0; j < nb; j++) {
+      if (W[o + j] < 0.01) continue;
+      for (let k = 0; k < 4; k++) if (top[k] < 0 || W[o + j] > W[o + top[k]]) { top.splice(k, 0, j); top.pop(); break; }
+    }
+    let tot = 0; for (const j of top) if (j >= 0) tot += W[o + j];
+    let acc = 0;
+    for (let k = 0; k < 4; k++) { const j = top[k], q = j >= 0 ? Math.round((W[o + j] / tot) * 255) : 0; SI[v * 4 + k] = Math.max(j, 0); SW[v * 4 + k] = q; acc += q; }
+    SW[v * 4] = clamp(SW[v * 4] + 255 - acc, 0, 255);
+  }
 }
 
 // ---------- face ----------
@@ -452,6 +480,7 @@ function hull(geo, nb) {
  *   rig(ctx)      returns a per-instance function (ctx) => void run after the kit poses the bones
  *   settle(ctx)   0..1, pulls an airborne body down to the floor
  *   lineCol       [normal, shiny] outline colors
+ *   smoothSkin    iterations of weight relaxation on the baked mesh
  *   fixAO(ao, x, y, z, paint) adjusts baked occlusion
  */
 export function make(def) {
@@ -470,6 +499,7 @@ export function make(def) {
           const A = geo.attributes.aAux.array, Q = geo.attributes.position.array, C = geo.attributes.aP0.array;
           for (let i = 0; i < Q.length / 3; i++) A[i * 4] = Math.round(clamp(def.fixAO(A[i * 4] / 255, Q[i * 3], Q[i * 3 + 1], Q[i * 3 + 2], C.subarray(i * 4, i * 4 + 4)), 0, 1) * 255);
         }
+        if (def.smoothSkin) smoothSkin(geo, ctx.bones.length, def.smoothSkin);
         merge(geo, parts); H = hull(geo, ctx.bones.length);
       }
       ctx.mesh.boundingBox.copy(geo.boundingBox); ctx.mesh.boundingSphere.copy(geo.boundingSphere); ctx.mesh.boundingSphere.radius *= 1.8;
