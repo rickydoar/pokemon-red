@@ -1,4 +1,5 @@
-import { bush, tuft, flower, leaf, PAL } from '../../town/parts.js';
+import { flower, leaf, PAL } from '../../town/parts.js';
+import { Flora } from './flora.js';
 import { F, PI, TAU, Q, seg, mix, mul, rgb, archPts, roundRect, curve, part } from './kit.js';
 
 export const C = { white: 0xf8f2ea, cream: 0xf6e8d0, red: 0xe4503f, redDark: 0xb83a3a, pink: 0xf7a8b0, ink: 0x3c3a4c, steel: 0xb8c0cc, brass: 0xe8b04e, wood: 0xc98c58, woodDark: 0x9a6240, blue: 0x3a7ad8, blueDark: 0x2c56a8 };
@@ -30,47 +31,32 @@ export function emblem(K, x, y, z, r, d = 0.08, top = C.red) {
 }
 
 // ---------------------------------------------------------------- plants
-export function planter(K, x, z, s = 1, pot = C.white, kind = 0, leafCol = PAL.leaf) {
+/** kind 0 palm, 1 small tree, 3 fern, or an array of flower colors for a flowering shrub. */
+export function planter(K, x, z, s = 1, pot = C.white, kind = 0, pal = 'green') {
+  const Fl = K.flora;
   K.push(x, 0, z, K.R() * 6, 0, 0, s);
   K.m(pot, F.gloss);
   K.lathe(0, 0, 0, [[0.24, 0, 0.7], [0.3, 0.05, 0.8], [0.36, 0.4], [0.37, 0.62], [0.39, 0.64], [0.39, 0.7, 1.05], [0.33, 0.71], [0.32, 0.64, 0.6]], seg(18));
   K.m(PAL.soil, 0, 'soil'); K.lathe(0, 0.64, 0, [[0.33, 0], [0, 0.02]], 10);
-  K.phase = K.R();
   if (kind === 0) {
-    const n = Math.round(13 * Math.max(0.6, Q));
-    for (let i = 0; i < n; i++) {
-      const t = i / n, a = i * 2.4;
-      leaf(K, Math.cos(a) * 0.08, 0.62 + t * 0.25, Math.sin(a) * 0.08, a, 0.75 + t * 0.35, 0.34, 0.9 + t * 0.9, 0.9 - t * 0.4, mix(PAL.leafDark, mix(leafCol, PAL.leafLight, 0.6), t), 0.035);
+    // kentia palm on a few canes
+    for (let i = 0; i < 4; i++) {
+      const a = i * 1.7, h = 0.95 + (i % 3) * 0.28, tx = Math.cos(a) * 0.14, tz = Math.sin(a) * 0.14;
+      K.m(0x7a8a48); K.tube(curve([[tx * 0.4, 0.6, tz * 0.4], [tx * 0.6, 0.8, tz * 0.6], [tx, h, tz]], 4), (t) => 0.03 - t * 0.012, 5);
+      for (let j = 0; j < 4; j++) { Fl.use(j % 2 ? 'fern' : 'green'); const len = 0.85 + K.R() * 0.3; Fl.frond(tx, h - 0.03, tz, a + (j - 1.5) * 1.1 + K.rnd(-0.2, 0.2), len, len * 0.3, 0.75 + j * 0.18 + K.R() * 0.2, 1.7 - j * 0.15, { sw: 0.04 }); }
     }
   } else if (kind === 1) {
-    K.m(0x8a5a40, 0, 'wood'); K.tube(curve([[0, 0.6, 0], [0.06, 1.1, 0], [-0.04, 1.6, 0.03], [0, 2.0, 0]], 6), (t) => 0.06 - t * 0.03, 6);
-    if (leafCol === PAL.leaf) { bush(K, 0, 2.05, 0, 0.55, { n: 5, col: leafCol }); bush(K, 0.25, 1.6, 0.1, 0.3, { n: 2, col: leafCol }); }
-    else {
-      K.tube(curve([[0.03, 1.3, 0], [0.2, 1.45, 0.08], [0.3, 1.65, 0.1]], 4), 0.03, 5);
-      canopy(K, 0, 2.1, 0, 0.55, leafCol); canopy(K, 0.32, 1.72, 0.12, 0.3, leafCol);
-    }
-  } else bush(K, 0, 1.0, 0, 0.48, { n: 4, col: leafCol, flowers: Array.isArray(kind) ? kind : null, nf: 10, fs: 0.1 });
+    K.m(0x8a5e48, 0, 'wood');
+    K.tube(curve([[0, 0.6, 0], [0.07, 1.05, 0], [-0.05, 1.55, 0.03], [0.02, 2.1, 0]], 8), (t) => 0.075 - t * 0.045, 7);
+    K.tube(curve([[0.0, 1.25, 0.02], [0.22, 1.42, 0.08], [0.36, 1.68, 0.1]], 5), (t) => 0.04 - t * 0.02, 5);
+    K.tube(curve([[-0.03, 1.5, 0.02], [-0.25, 1.65, -0.08], [-0.36, 1.9, -0.1]], 5), (t) => 0.035 - t * 0.02, 5);
+    const o = { pal, size: 0.36, sw: 0.025, minY: -0.8 };
+    Fl.clump(0.02, 2.2, 0, 0.46, 0.38, 0.46, o); Fl.clump(0.4, 1.78, 0.12, 0.3, 0.24, 0.3, o); Fl.clump(-0.38, 2.0, -0.1, 0.32, 0.26, 0.32, o); Fl.clump(0.1, 2.0, 0.34, 0.28, 0.22, 0.28, o);
+    Fl.fern(0, 0.64, 0, 0.4);
+  } else if (kind === 3) Fl.fern(0, 0.64, 0, 1.05);
+  else if (kind === 4) Fl.broadleaf(0, 0.64, 0, 1.05);
+  else Fl.shrub(0, 1.0, 0, 0.46, { pal, flowers: Array.isArray(kind) ? kind : null, nf: 6, fs: 0.3 });
   K.pop();
-}
-/** Leafy crown in any hue. */
-export function canopy(K, x, y, z, r, col) {
-  const hi = mix(col, 0xfff0c8, 0.35), lo = mul(col, 0.7);
-  K.swayFn = (a, b) => Math.max(0, b - y + r) * 0.03;
-  for (let i = 0; i < 6; i++) {
-    const a = i * 1.26, d = i ? r * 0.55 : 0, s = i ? r * 0.6 : r * 0.8, cx = x + Math.cos(a) * d, cy = y + (i ? -r * 0.12 : r * 0.25), cz = z + Math.sin(a) * d;
-    K.m(K.vary(i ? col : hi, 0.06), F.leaf, 'leaf'); K.ball(cx, cy, cz, s, s * 0.85, s, 10, 7, { ao: 0.5, wob: 0.1 });
-    K.m(col, F.leaf);
-    const n = Math.round(16 * Math.max(0.6, Q));
-    for (let j = 0; j < n; j++) {
-      const e = Math.asin(1 - (1.4 * (j + 0.5)) / n), b = j * 2.4, dx = Math.cos(b) * Math.cos(e), dy = Math.sin(e), dz = Math.sin(b) * Math.cos(e), q = s * 0.42;
-      K.c = K.vary(mix(lo, hi, dy * 0.6 + 0.4), 0.08);
-      const px = cx + dx * s * 0.95, py = cy + dy * s * 0.8, pz = cz + dz * s * 0.95, tx = -Math.sin(b), tz = Math.cos(b);
-      const v = (u, w, o) => K.v(px + tx * u * q + dx * o * q, py + w * q, pz + tz * u * q + dz * o * q, dx + tx * u * 0.4, dy + 0.4, dz + tz * u * 0.4);
-      const A = v(0, 0.6, -0.1), B = v(0.6, 0, 0.15), Cc = v(0, -0.8, 0.35), D = v(-0.6, 0, 0.15), M = v(0, 0, 0.4);
-      K.otri(A, B, M); K.otri(B, Cc, M); K.otri(Cc, D, M); K.otri(D, A, M);
-    }
-  }
-  K.swayFn = null;
 }
 export function vase(K, x, y, z, flowers = [0xff7a8a, 0xfff4e0, 0xffc93a], col = 0x7ab8d8, s = 1) {
   K.push(x, y, z, 0, 0, 0, s);
@@ -79,12 +65,6 @@ export function vase(K, x, y, z, flowers = [0xff7a8a, 0xfff4e0, 0xffc93a], col =
   for (let i = 0; i < 7; i++) { const a = i * 2.4, d = i ? 0.12 : 0, fy = 0.5 - d * 0.5; K.m(PAL.leafDark); K.rod([0, 0.26, 0], [Math.cos(a) * d, fy, Math.sin(a) * d], 0.008, 0.008, 3, { top: false }); flower(K, Math.cos(a) * d, fy, Math.sin(a) * d, 0.075, flowers[i % flowers.length], [Math.cos(a) * d * 5, 1, Math.sin(a) * d * 5]); }
   K.pop();
 }
-export function vine(K, x, y, z, len, col = PAL.leaf) {
-  const n = Math.round(len / 0.16); K.phase = K.R();
-  let px = x;
-  for (let i = 0; i < n; i++) { const t = i / n; px += K.rnd(-0.04, 0.04); K.sway = 0; leaf(K, px, y - t * len, z + 0.03, i % 2 ? 0.5 : 2.6, 0.2 - t * 0.07, 0.15, 0.2, 0.9, mix(col, PAL.leafLight, K.R() * 0.5), 0.01 + t * 0.03); }
-}
-
 // ---------------------------------------------------------------- furniture
 /** Sofa facing +Z. set(k) chooses the upholstery material. */
 export function sofa(K, w, set, pillow = C.cream, wood = C.wood) {
@@ -120,9 +100,6 @@ export function sconce(B, x, y, z) {
   K.e(0xffc880, 1.25); K.ball(x, y + 0.16, z + 0.22, 0.14, 0.16, 0.14, 12, 8, { ao: 0 });
   B.halo(x, y + 0.15, z + 0.03, 1.1, 1.3, 0xffb060, 0.35);
 }
-export function books(K, x0, x1, y, z, cols = [0xd8584a, 0x4a80c0, 0xe8b04a, 0x5aa070, 0x9a70c0]) {
-  for (let x = x0; x < x1 - 0.08;) { const w = K.rnd(0.06, 0.11), h = K.rnd(0.26, 0.36); K.m(K.vary(K.pick(cols), 0.1)); K.box(x + w / 2, y + h / 2, z, w - 0.008, h, 0.24, { b: 0.012, skip: 'yz', ao: 0.3 }); x += w; }
-}
 
 // ---------------------------------------------------------------- architecture
 /** Arched or rounded window on the XY plane at z=0, facing +Z. */
@@ -157,7 +134,7 @@ export function windowFrame(B, x, y0, w, h, view, { frame = C.white, arch = true
 export function sunbeam(B, x, y0, w, h, z, col = 0xffe0a8, k = 0.16, dx = 1.2, len = 3.2) {
   const fy = 0.025, z1 = z + len * 0.55, z2 = z + len * 0.55 + h * 0.9;
   B.card([[x - w / 2 + dx, fy, z1], [x + w / 2 + dx, fy, z1], [x + w / 2 + dx * 1.6, fy, z2], [x - w / 2 + dx * 1.6, fy, z2]], col, 2, k);
-  for (const o of [-0.25, 0.2]) B.card([[x + o * w - w * 0.3, y0 + h, z + 0.1], [x + o * w + w * 0.3, y0 + h, z + 0.1], [x + o * w + w * 0.35 + dx * 1.4, 0, (z1 + z2) / 2], [x + o * w - w * 0.35 + dx * 1.4, 0, (z1 + z2) / 2]], col, 1, k * 0.7);
+  for (const o of [-0.25, 0.2]) B.card([[x + o * w - w * 0.3, y0 + h, z + 0.1], [x + o * w + w * 0.3, y0 + h, z + 0.1], [x + o * w + w * 0.35 + dx * 1.4, 0, (z1 + z2) / 2], [x + o * w - w * 0.35 + dx * 1.4, 0, (z1 + z2) / 2]], col, 1, k * 0.5);
 }
 export function frame(B, x, y, w, h, pic, col = C.wood, mode = 0, k = 1) {
   B.K.m(col, F.gloss); B.K.panel(x, y, 0, w + 0.18, h + 0.18, 0.08, 0.05);
@@ -193,11 +170,18 @@ export function shell(B, H, { wall, wallSlot = 0, cap = C.ink, thick = 0.4, laye
   S.m(0xd8c8b8); S.box(0, -0.31, hd + thick / 2, gap * 2, 0.6, thick, { b: 0.02 });
 }
 
+const FALL = { autumn: 1, maple: 1, ginkgo: 1, autumnbush: 1 };
+
 /** Garden diorama around the cutaway room. Trees and beds come from the shared nature kit. */
 export function surroundings(B, { grass = 0x5f9a3a, grass2 = 0x86b448, path = 0xe0d0b0, trees = ['tree'], blooms = [0, 1, 2], rocks = false, water = false, pines = false }) {
   const { O, hw, hd } = B, y = -0.45, R = 40;
   const items = (B.nature = []);
-  const put = (kind, x, z, s, o = {}) => items.push({ kind, x, y, z, s, r: O.R() * TAU, variant: items.length % 2, ...o });
+  let nth = 0;
+  const put = (kind, x, z, s, o = {}) => {
+    const r = O.R() * TAU, variant = nth++ % 2;
+    if (FALL[kind]) (B.floraOut ||= new Flora(O, 5)).outdoor(kind, x, y, z, s, r, variant, O);
+    else items.push({ kind, x, y, z, s, r, variant, ...o });
+  };
   O.m(grass, 0, 'leaf'); O.us = 0.12;
   const n = seg(40, 20);
   O.grid(n, n, (u, v) => [((u - 0.5) * 2 * R), y, (v - 0.5) * 2 * R], {
@@ -221,7 +205,7 @@ export function surroundings(B, { grass = 0x5f9a3a, grass2 = 0x86b448, path = 0x
       for (let i = 0; i < 5; i++) items.push({ kind: 'lily', x: s * (hw + 8 + O.rnd(-2.5, 2.5)), y: y + 0.08, z: O.rnd(-8, 10), s: 1.2, r: O.R() * 6, variant: 0 });
     }
   }
-  const bed = (x, z, i) => { if (i % 3 === 2) put('flowers', x, z, 1.1, { variant: blooms[(i / 3 | 0) % blooms.length] }); else put(trees[0] === 'autumn' && i % 2 ? 'autumnbush' : 'bush', x, z, O.rnd(0.6, 0.8), { variant: 0 }); };
+  const bed = (x, z, i) => { if (i % 3 === 2) put('flowers', x, z, 1.1, { variant: blooms[(i / 3 | 0) % blooms.length] }); else put(FALL[trees[0]] && i % 2 ? 'autumnbush' : 'bush', x, z, O.rnd(0.6, 0.8), { variant: 0 }); };
   let i = 0;
   for (const s of [-1, 1]) {
     for (let x = 3.0; x < hw + 2.4; x += 1.5) bed(s * x, hd + 2.3 + O.rnd(-0.1, 0.15), i++);
@@ -245,4 +229,4 @@ export function surroundings(B, { grass = 0x5f9a3a, grass2 = 0x86b448, path = 0x
     else put(k === 1 ? 'flowers' : 'bush', s * (5 + k * 2.6), hd + 5.5 + (k % 2) * 1.8, k === 1 ? 1.5 : 0.9, { variant: k === 1 ? blooms[0] : 0 });
   }
 }
-export { bush, tuft, flower, leaf, PAL, rgb };
+export { flower, leaf, PAL, rgb };

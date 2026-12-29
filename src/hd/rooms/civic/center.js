@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { stoneWall } from '../../town/parts.js';
 import { Build, F, PI, TAU, seg, cached, part, mesh, mount, setupRoom, floorTex, addFloor, setLight, eventTimer, archPts, roundRect, curve } from './kit.js';
-import { C, ball, ballGeo, emblem, planter, vase, vine, sofa, coffeeTable, floorLamp, sconce, windowFrame, sunbeam, frame, shell, surroundings, bush, tuft, flower, PAL } from './props.js';
+import { C, ball, ballGeo, emblem, planter, vase, sofa, coffeeTable, floorLamp, sconce, windowFrame, sunbeam, frame, shell, surroundings } from './props.js';
+import { stone } from './flora.js';
 import * as P from './paint.js';
 import { particles, beam, wave, setA } from './fx.js';
 import { gem, ammonite } from './exhibits.js';
@@ -78,7 +79,7 @@ function layout() {
     K.m(RED, F.gloss); K.block(s * (HW + 0.15), H - 0.6, 2.6, 0.82, 0.2, 0.77, 0.12); K.block(s * (HW + 0.15), 0, 2.6, 0.82, 0.25, 0.77, 0.12);
     // planter along the low wall
     K.m(WHITE, F.gloss); K.block(s * (HW + 0.2), 1.25, 4.4, 0.6, 0.25, 2.8, 0.1);
-    for (let i = 0; i < 6; i++) { K.m(K.vary(PAL.leaf, 0.1), F.leaf, 'leaf'); tuft(K, s * (HW + 0.2), 1.6, 3.3 + i * 0.44, 0.3, 0.22, 0.3, 8); flower(K, s * (HW + 0.2) + K.rnd(-0.15, 0.15), 1.83, 3.3 + i * 0.44, 0.11, [0xff7a8a, 0xfff4e0, 0xffc93a][i % 3], [0, 1, 0.3]); }
+    for (let i = 0; i < 6; i++) K.flora.clump(s * (HW + 0.2), 1.62, 3.3 + i * 0.44, 0.3, 0.22, 0.32, { pal: i % 2 ? 'green' : 'cool', flowers: [[0xff7a8a, 0xfff4e0, 0xffc93a][i % 3]], nf: 2, minY: -0.3 });
   }
 
   // ---- backdrop arch behind the nurse
@@ -214,7 +215,7 @@ function layout() {
     K.p(3, 1, F.cloth, 'cloth'); K.lathe(s * 6.0, 0, 2.45, [[0.3, 0, 0.7], [0.38, 0.1, 0.85], [0.4, 0.25], [0.36, 0.4], [0.25, 0.46], [0, 0.45, 0.9]], 18, { crease: -1 });
     B.circ(s * 6.0, 2.45, 0.4); B.blob(s * 6.0, 2.45, 0.2, 0.2, 0.35, 0.35, 0.036);
     floorLamp(B, s * 7.5, -0.95); B.circ(s * 7.5, -0.95, 0.25);
-    planter(K, s * 7.3, 5.25, 1.05); B.circ(s * 7.3, 5.25, 0.45); B.blob(s * 7.3, 5.25, 0.15, 0.15, 0.45, 0.4);
+    planter(K, s * 7.3, 5.25, 1.05, C.white, s < 0 ? 0 : 4); B.circ(s * 7.3, 5.25, 0.45); B.blob(s * 7.3, 5.25, 0.15, 0.15, 0.45, 0.4);
   }
   for (const s of [-1, 1]) { planter(K, s * 2.6, 5.35, 0.85, WHITE, [0xff7a8a, 0xfff4e0, 0xffc93a]); B.circ(s * 2.6, 5.35, 0.4); B.blob(s * 2.6, 5.35, 0.15, 0.15, 0.4, 0.4); }
   // wall decor
@@ -241,9 +242,8 @@ const slotPos = (i) => [-0.48 + (i % 3) * 0.48, i < 3 ? 1.57 : 1.39, i < 3 ? -0.
 
 // ---------------------------------------------------------------- local touches
 function cluster(K, x, y, z, s) {
-  K.m(0x8a80a0, 0, 'stone');
-  K.ball(x, y, z, 0.5 * s, 0.28 * s, 0.42 * s, 10, 6, { wob: 0.15, ao: 0.5 });
-  for (let i = 0; i < 5; i++) { const a = i * 1.26; K.m(K.vary(0x9a90b0, 0.1), 0, 'stone'); K.ball(x + Math.cos(a) * 0.38 * s, y - 0.05 * s, z + Math.sin(a) * 0.3 * s, 0.2 * s, 0.16 * s, 0.18 * s, 8, 5, { wob: 0.15, ao: 0.5 }); }
+  stone(K, x, y - 0.15 * s, z, 0.36 * s, 0x8a80a0, 0.8, 1);
+  for (let i = 0; i < 5; i++) { const a = i * 1.26; stone(K, x + Math.cos(a) * 0.4 * s, y - 0.18 * s, z + Math.sin(a) * 0.32 * s, 0.18 * s, 0x9a90b0, 0.9, 1 + (i % 2)); }
   gem(K, x, y, z, 0.13 * s, 1.0 * s, 0x78c8ff, 0.05, 0.05, 1.25);
   for (let i = 0; i < 7; i++) { const a = i * 0.9 + 0.3, t = 0.45 + (i % 2) * 0.25; gem(K, x + Math.cos(a) * 0.15 * s, y + 0.05 * s, z + Math.sin(a) * 0.12 * s, (0.07 + (i % 3) * 0.02) * s, (0.4 + ((i * 7) % 5) * 0.08) * s, i % 2 ? 0xc890ff : 0x90e0ff, Math.sin(a) * t, -Math.cos(a) * t, 1.2); }
 }
@@ -257,7 +257,7 @@ function local(id, T) {
     K.m(WHITE, F.gloss); K.panel(0, 3.17, 0.34, 2.0, 0.3, 0.16, 0.14);
     B.decal(tag, 0, 3.17, 0.505, 1.6, 0.26, 0);
   });
-  if (id !== 'c_center') sunbeam(B, -6.0, 1.75, 1.9, 2.5, -HD, 0xffe2b0, 0.14, 1.0, 4.5);
+  if (id !== 'c_center') sunbeam(B, -6.0, 1.75, 1.9, 2.5, -HD, 0xffe2b0, 0.1, 1.0, 4.5);
   B.at(HW, 0, 1.0, -PI / 2, () => frame(B, 0.6, 2.45, 1.2, 0.78, view2, T.pal[4]));
   B.at(-HW, 0, -3.4, PI / 2, () => windowFrame(B, 0, 1.75, 1.7, 2.3, view));
   B.at(HW, 0, -2.6, -PI / 2, () => frame(B, 0, 2.5, 2.0, 1.3, view2, T.pal[4]));
@@ -268,27 +268,33 @@ function local(id, T) {
   if (id === 'v_center') {
     K.m(C.wood, 0, 'wood'); K.block(-6, 0, -5.55, 3.2, 0.7, 0.75, 0.12);
     K.m(C.woodDark, 0, 'wood'); K.block(-6, 0.68, -5.55, 3.3, 0.1, 0.85, 0.12);
-    for (let i = 0; i < 6; i++) bush(K, -7.3 + i * 0.52, 1.0, -5.55, 0.38, { n: 3, flowers: T.flowers, nf: 5, fs: 0.1 });
-    for (const x of [-7.75, -4.5]) for (let i = 0; i < 3; i++) vine(K, x + (i - 1) * 0.18, 4.6, -5.85, 1.2 + K.R() * 1.6);
-    for (let i = 0; i < 9; i++) { K.m(K.vary(PAL.leaf, 0.1), F.leaf, 'leaf'); tuft(K, -7.8 + i * 0.42, 4.55 - Math.sin((i / 8) * PI) * 0.15, -5.8, 0.3, 0.2, 0.22, 8); if (i % 2) flower(K, -7.8 + i * 0.42, 4.5, -5.56, 0.12, T.flowers[i % 3], [0, 0.2, 1]); }
+    const Fl = K.flora;
+    for (let i = 0; i < 6; i++) Fl.shrub(-7.3 + i * 0.52, 1.02, -5.5, 0.38, { n: 3, pal: i % 2 ? 'green' : 'cool', flowers: T.flowers, nf: 4, minY: -0.4 });
+    for (let i = 0; i < 4; i++) Fl.ivy(-7.2 + i * 0.8, 0.95, -5.1, 0.8, 0.5 + K.R() * 0.3);
+    for (const x of [-7.6, -4.5]) { Fl.ivy(x, 4.6, -5.62, 0.8, 2.6, 'cool'); Fl.ivy(x + 0.15, 4.6, -5.56, 0.7, 1.6); }
+    Fl.ivy(-6.9, 4.6, -5.6, 0.9, 0.9); Fl.ivy(-5.2, 4.6, -5.6, 0.9, 1.1);
+    for (let i = 0; i < 9; i++) Fl.clump(-7.8 + i * 0.42, 4.55 - Math.sin((i / 8) * PI) * 0.15, -5.68, 0.32, 0.22, 0.24, { pal: i % 2 ? 'green' : 'cool', flowers: [T.flowers[i % 3]], nf: 1 });
     planter(K, -7.3, -1.9, 1.0, 0xd8805a, 1); B.circ(-7.3, -1.9, 0.45);
     planter(K, 7.3, -2.4, 1.0, 0xd8805a, T.flowers); B.circ(7.3, -2.4, 0.45);
   } else if (id === 'p_center') {
-    B.at(0, 0, -HD, 0, () => { stoneWall(K, -8, -3.85, 0, 1.25, { col: 0xb4aaa0, d: 0.2, mortar: false }); stoneWall(K, 3.85, 8, 0, 1.25, { col: 0xb4aaa0, d: 0.2, mortar: false }); });
-    for (const s of [-1, 1]) B.at(s * HW, 0, -1.7, -s * PI / 2, () => stoneWall(K, -4.3, 4.3, 0, 1.25, { col: 0xb4aaa0, d: 0.2, mortar: false }));
-    K.m(0x9a9088, 0, 'stone'); K.block(-6, 0, -5.55, 3.0, 0.75, 0.75, 0.1);
+    const sw = { cols: [0xb8aea4, 0xa8a098, 0xc4b8a8, 0xaaa6a4], col: 0xc0b8b0, d: 0.07, row: 0.3 };
+    const run = (x0, x1) => { K.push(0, 0, 0.15); stoneWall(K, x0, x1, 0, 1.2, sw); K.m(0xd0c6ba, 0, 'stone'); K.box((x0 + x1) / 2, 1.24, -0.02, x1 - x0, 0.1, 0.28, { b: 0.03 }); K.pop(); };
+    B.at(0, 0, -HD, 0, () => { run(-8, -3.8); run(3.8, 8); });
+    for (const s of [-1, 1]) B.at(s * HW, 0, -1.7, -s * PI / 2, () => run(-4.3, 4.3));
+    K.m(0x9a9088, 0, 'stone'); K.block(-6, 0, -5.55, 3.0, 0.75, 0.75, 0.04);
+    K.push(-6, 0, -5.17); stoneWall(K, -1.48, 1.48, 0, 0.75, { ...sw, row: 0.25, d: 0.05 }); K.pop();
     K.m(C.woodDark, 0, 'wood'); K.block(-6, 0.75, -5.55, 3.15, 0.1, 0.85, 0.1);
     // ammonite and geode
     K.push(-6.8, 1.2, -5.5, 0.3); ammonite(K, 0.36, 0xd8c0a0); K.pop();
-    K.m(0x8a8078, 0, 'stone'); K.ball(-5.2, 1.08, -5.55, 0.32, 0.26, 0.24, 10, 7, { wob: 0.1 });
-    for (let i = 0; i < 7; i++) gem(K, -5.2 + K.rnd(-0.15, 0.15), 1.08 + K.rnd(-0.1, 0.1), -5.4, 0.05, 0.18, 0xc090f0, 1.3 + K.rnd(-0.5, 0.5), K.rnd(-0.5, 0.5), 1.2);
+    stone(K, -5.2, 0.85, -5.58, 0.24, 0x8a8078, 0.8, 2);
+    for (let i = 0; i < 9; i++) { const a = i * 2.4, t = i ? 0.3 + (i % 3) * 0.2 : 0; gem(K, -5.2 + Math.cos(a) * 0.1 * (i ? 1 : 0), 1.05, -5.55 + Math.sin(a) * 0.08 * (i ? 1 : 0), i ? 0.05 : 0.08, i ? 0.2 + (i % 4) * 0.05 : 0.45, 0xc090f0, Math.sin(a) * t, -Math.cos(a) * t, 1.2); }
     vase(K, -5.95, 0.85, -5.55, T.flowers, 0x7f93a8, 1.2);
-    planter(K, -7.3, -1.9, 1.0, 0xa8a09a, 1, 0xd8782e); B.circ(-7.3, -1.9, 0.45);
+    planter(K, -7.3, -1.9, 1.0, 0xa8a09a, 1, 'autumn'); B.circ(-7.3, -1.9, 0.45);
     planter(K, 7.3, -2.4, 1.0, 0xa8a09a, T.flowers); B.circ(7.3, -2.4, 0.45);
   } else if (id === 'm_center') {
     K.m(C.woodDark, 0, 'planks'); K.block(-6, 0, -5.55, 3.1, 0.8, 0.75, 0.08);
     K.m(C.wood, 0, 'wood'); K.block(-6, 0.8, -5.55, 3.25, 0.1, 0.85, 0.08);
-    cluster(K, -6.7, 1.0, -5.55, 0.8);
+    cluster(K, -6.7, 1.0, -5.58, 0.75);
     B.halo(-6.6, 1.4, -5.9, 1.3, 1.1, 0x60b0ff, 0.4);
     // crescent moon on a stand
     K.m(C.brass, F.metal); K.cyl(-5.1, 0.9, -5.55, 0.18, 0.14, 0.06, 12); K.cyl(-5.1, 0.9, -5.55, 0.02, 0.02, 0.3, 6);
@@ -322,7 +328,7 @@ function local(id, T) {
     B.pool(-6, 0.03, -4.6, 2.2, 1.2, 0x40b0ff, 0.3);
     // wave band
     B.at(0, 0, -HD, 0, () => { for (const [x0, x1] of [[-8, -3.85], [3.85, 8]]) { K.m(0x6ac0e8, F.gloss); const pts = [[x0, 0.2], [x1, 0.2]]; for (let i = 24; i >= 0; i--) { const x = x0 + ((x1 - x0) * i) / 24; pts.push([x, 0.6 + Math.sin(x * 3) * 0.12]); } K.extrude(pts, 0.1, 0.14, { back: false, b: 0 }); } });
-    planter(K, -7.3, -1.9, 1.0, 0x6ab8e0, 1, 0xf59ac0); B.circ(-7.3, -1.9, 0.45);
+    planter(K, -7.3, -1.9, 1.0, 0x6ab8e0, 1, 'blossom'); B.circ(-7.3, -1.9, 0.45);
     planter(K, 7.3, -2.4, 1.0, 0x6ab8e0, T.flowers); B.circ(7.3, -2.4, 0.45);
   }
   return B.finish();

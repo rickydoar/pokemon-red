@@ -4,6 +4,7 @@ import { surfaceArray, canvasTexture } from '../../town/tex.js';
 import { toon, shader, QUALITY } from '../../shared.js';
 import { createIndoorLight } from '../../light.js';
 import { createNature } from '../../nature.js';
+import { Flora, floraMat, floraDepth } from './flora.js';
 
 export { rgb, mix, mul, roundRect, archPts, circlePts, curve, sag };
 export const Q = QUALITY.k;
@@ -95,45 +96,6 @@ export class CKit extends Kit {
       const T2 = frames[i][2].clone().multiplyScalar(s), ci = this.v(c.x, c.y, c.z, T2.x, T2.y, T2.z, 0, 0, 0.8);
       const ids = pos[i].map((q) => this.v(q.x, q.y, q.z, T2.x, T2.y, T2.z, q.x, q.y, 0.8));
       for (let j = 0; j < n; j++) this.otri(ci, ids[j], ids[j + 1]);
-    }
-    return this;
-  }
-  /**
-   * Sculpted plate: an XY outline with holes, given thickness along Z.
-   * half(x, y) is the half thickness, mid(x, y) the center offset. Edges are rounded.
-   */
-  plate(outline, holes, half, mid = () => 0, o = {}) {
-    const fix = (pts, cw) => { const P = pts.map((p) => new THREE.Vector2(p[0], p[1])); if (THREE.ShapeUtils.isClockWise(P) !== cw) P.reverse(); return P; };
-    const loops = [fix(outline, false), ...holes.map((h) => fix(h, true))];
-    const b = o.b ?? 0.03;
-    const inset = loops.map((P) => P.map((p, i) => {
-      const n = P.length, a = P[(i + n - 1) % n], c = P[(i + 1) % n];
-      const e1 = new THREE.Vector2().subVectors(p, a).normalize(), e2 = new THREE.Vector2().subVectors(c, p).normalize();
-      const nx = e1.y + e2.y, ny = -(e1.x + e2.x), l = Math.hypot(nx, ny) || 1;
-      return { x: p.x - (nx / l) * b, y: p.y - (ny / l) * b, nx: nx / l, ny: ny / l };
-    }));
-    const toV = (L) => L.map((p) => new THREE.Vector2(p.x, p.y));
-    const tris = THREE.ShapeUtils.triangulateShape(toV(inset[0]), inset.slice(1).map(toV));
-    const flat = inset.flat();
-    for (const s of [1, -1]) {
-      const ids = flat.map((p) => {
-        const e = 0.05, f = (x, y) => s * mid(x, y) + half(x, y);
-        const dx = (f(p.x + e, p.y) - f(p.x - e, p.y)) / (2 * e), dy = (f(p.x, p.y + e) - f(p.x, p.y - e)) / (2 * e);
-        return this.v(p.x, p.y, mid(p.x, p.y) + s * half(p.x, p.y), -dx + p.nx * 0.25, -dy + p.ny * 0.25, s, p.x, p.y, s > 0 || o.both ? 1 : 0.85);
-      });
-      for (const t of tris) this.otri(ids[t[0]], ids[t[1]], ids[t[2]]);
-      let off = 0;
-      loops.forEach((P, li) => {
-        const I = inset[li], n = P.length, k = li ? 0.6 : 0.9;
-        const rim = P.map((p, i) => this.v(p.x, p.y, mid(p.x, p.y) + s * Math.max(0, half(p.x, p.y) - b), I[i].nx, I[i].ny, s * 0.3, p.x, p.y, k));
-        for (let i = 0; i < n; i++) { const j = (i + 1) % n; this.quad(ids[off + i], ids[off + j], rim[j], rim[i]); }
-        if (s > 0) {
-          const A = P.map((p, i) => this.v(p.x, p.y, mid(p.x, p.y) + Math.max(0, half(p.x, p.y) - b), I[i].nx, I[i].ny, 0, p.x, p.y, k));
-          const Bq = P.map((p, i) => this.v(p.x, p.y, mid(p.x, p.y) - Math.max(0, half(p.x, p.y) - b), I[i].nx, I[i].ny, 0, p.x, p.y, k));
-          for (let i = 0; i < n; i++) { const j = (i + 1) % n; this.quad(A[i], A[j], Bq[j], Bq[i]); }
-        }
-        off += n;
-      });
     }
     return this;
   }
@@ -459,6 +421,7 @@ export class Build {
     this.L = new CKit(seed + 5);  // additive light
     this.D = new CKit(seed + 6);  // contact shadows
     this.A = new Atlas(...atlas);
+    this.K.flora = new Flora(this.K, seed + 7);
     this.cols = [];
     this.T.m(0xffffff);
   }
@@ -489,7 +452,7 @@ export class Build {
   glass(pts, col = 0xcfeeff) { this.G.c = rgb(col); const G = this.G; const a = new THREE.Vector3(...pts[0]), b = new THREE.Vector3(...pts[1]), c = new THREE.Vector3(...pts[2]); const n = b.sub(a).cross(c.sub(a)).normalize(); G.face(pts, [n.x, n.y, n.z]); }
   finish(extra = {}) {
     const g = (k) => (k.n ? k.geometry() : null);
-    return { K: g(this.K), S: g(this.S), O: g(this.O), T: g(this.T), G: g(this.G), L: g(this.L), D: g(this.D), tex: this.T.n ? this.A.texture() : null, cols: this.cols, nature: this.nature, ...extra };
+    return { K: g(this.K), S: g(this.S), O: g(this.O), T: g(this.T), G: g(this.G), L: g(this.L), D: g(this.D), tex: this.T.n ? this.A.texture() : null, cols: this.cols, nature: this.nature, flora: this.K.flora.build(), floraOut: this.floraOut?.build(), ...extra };
   }
 }
 
@@ -503,6 +466,8 @@ export function mount(A, B, R) {
   const S = A.scene, add = (geo, mat, c, r, order = 0) => { if (!geo) return null; const m = mesh(geo, mat, c, r); m.renderOrder = order; m.matrixAutoUpdate = false; S.add(m); return m; };
   add(B.K, R.mat, true, true); add(B.S, R.mat, false, true); add(B.O, R.mat, false, false);
   if (B.T) add(B.T, decalMat(R.u, B.tex), false, true);
+  if (B.flora) add(B.flora, (R.flora ||= floraMat(R.u, SHARED_HEAD)), true, true).customDepthMaterial = floraDepth();
+  if (B.floraOut) add(B.floraOut, (R.flora ||= floraMat(R.u, SHARED_HEAD)), false, false);
   add(B.D, shadeMat(), false, false, 1); add(B.L, addMat(), false, false, 3); add(B.G, glassMat(), false, false, 4);
   if (B.nature) {
     const N = createNature(B.nature);

@@ -1,8 +1,7 @@
-import { Build, F, PI, TAU, Q, seg, cached, part, mesh, mount, setupRoom, floorTex, addFloor, roundRect, curve, sag, mix, mul, FONT } from './kit.js';
-import { C, ball, ballGeo, emblem, planter, windowFrame, sunbeam, frame, shell, surroundings, bush, flower, PAL } from './props.js';
+import { Build, F, PI, TAU, Q, seg, cached, part, mesh, mount, setupRoom, floorTex, addFloor, roundRect, curve, sag, mix, mul } from './kit.js';
+import { C, ball, ballGeo, emblem, planter, frame, shell, surroundings } from './props.js';
 import * as P from './paint.js';
 import { particles } from './fx.js';
-import { rng } from '../../../core.js';
 
 const HW = 7, HD = 5.5, H = 4.8, LIFT = 0.22;
 const BLUE = 0x3478dc, BLUE2 = 0x2a58b0, SKY = 0x8cc4f4, WHITE = 0xf6f6f2, GOLD = 0xffc040;
@@ -203,9 +202,16 @@ function layout() {
   B.circ(px, pz, 0.9); B.blob(px, pz, 0.4, 0.4, 0.8, 0.4);
 
   // ---- baskets and berry bins near the entrance
-  for (let i = 0; i < 4; i++) { K.m(i % 2 ? 0xe8503f : 0xf06a50, F.gloss); K.block(-4.6, i * 0.14, 4.7, 0.7, 0.3, 0.5, 0.08, { ks: 0.85 }); }
-  K.m(0xa83a3a); K.box(-4.6, 0.725, 4.7, 0.58, 0.01, 0.38, { b: 0 });
-  K.m(C.ink); K.tube([[-4.85, 0.72, 4.7], [-4.8, 0.9, 4.7], [-4.4, 0.9, 4.7], [-4.35, 0.72, 4.7]], 0.02, 5);
+  K.push(-4.6, 0, 4.7, 0.15);
+  for (let i = 0; i < 5; i++) {
+    const y = i * 0.13, c = i % 2 ? 0xe8503f : 0xf26a50;
+    K.m(c, F.gloss); K.block(0, y, 0, 0.64, 0.2, 0.44, 0.07, { ks: 0.85 });
+    K.m(mul(c, 1.12), F.gloss); K.block(0, y + 0.18, 0, 0.72, 0.06, 0.52, 0.09, { b: 0.02 });
+    K.m(0xa83a3a); for (let j = -3; j <= 3; j++) K.box(j * 0.08, y + 0.13, 0.222, 0.035, 0.06, 0.01, { b: 0 });
+  }
+  K.m(0x9a3438); K.block(0, 0.755, 0, 0.6, 0.012, 0.4, 0.06, { b: 0 });
+  K.m(C.ink, F.gloss); for (const s of [-1, 1]) K.tube(curve([[-0.2, 0.75, s * 0.2], [-0.16, 0.92, s * 0.06], [0.16, 0.92, s * 0.06], [0.2, 0.75, s * 0.2]], 10), 0.018, 5);
+  K.pop();
   B.rect(-4.6, 4.7, 0.4, 0.3);
   B.at(4.6, 0, 4.3, -0.25, () => {
     K.m(C.wood, 0, 'planks'); K.box(0, 0.35, 0, 2.0, 0.7, 1.0, { ao: 0.3, skip: 'y' });
@@ -217,7 +223,7 @@ function layout() {
     }
   });
   B.rect(4.6, 4.3, 1.0, 0.5, -0.25); B.blob(4.6, 4.3, 0.9, 0.45, 0.4, 0.4);
-  planter(K, -6.3, 4.8, 1.0, BLUE); B.circ(-6.3, 4.8, 0.45);
+  planter(K, -6.3, 4.8, 1.0, BLUE, 4); B.circ(-6.3, 4.8, 0.45);
   planter(K, 6.4, 3.4, 0.9, BLUE, [0x8ac8ff, 0xfff4e0, 0xffc93a]); B.circ(6.4, 3.4, 0.4);
 
   // mat

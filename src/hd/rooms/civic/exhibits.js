@@ -1,16 +1,13 @@
 import * as THREE from 'three';
-import { F, PI, TAU, Q, seg, curve } from './kit.js';
+import { F, PI, TAU, Q, seg, curve, part, mix } from './kit.js';
+import { smin, smax, ell, cap, cap2, ext, sculpt } from './sculpt.js';
 
-const BONE = 0xe6cba0, BONE2 = 0xb8946c, DARK = 0x4a3430;
+const BONE = 0xe8d0a8, BONE2 = 0xb8946c;
 const V = (a) => new THREE.Vector3(...a);
 const arr = (v) => [v.x, v.y, v.z];
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const lerp3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 const sm = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
-
-/** Closed smooth outline through control points. */
-function loop(pts, n = 32) { return new THREE.CatmullRomCurve3(pts.map(([x, y]) => V([x, y, 0])), true, 'centripetal').getSpacedPoints(n).slice(0, n).map((p) => [p.x, p.y]); }
-const oval = (x, y, rx, ry, rot = 0, n = 14) => Array.from({ length: n }, (_, i) => { const a = (i / n) * TAU, c = Math.cos(a) * rx, s = Math.sin(a) * ry; return [x + c * Math.cos(rot) - s * Math.sin(rot), y + c * Math.sin(rot) + s * Math.cos(rot)]; });
 
 /** Long bone with knobbed ends. */
 function longBone(K, a, b, r, bow = [0, 0, 0], n = 8) {
@@ -65,11 +62,22 @@ export function skeleton(K) {
 
   // pelvis
   const hip = at(0.5);
-  const ilium = loop([[-0.7, 0.05], [-0.55, 0.28], [0, 0.36], [0.5, 0.3], [0.68, 0.05], [0.55, -0.12], [0.25, -0.12], [0.15, -0.32], [-0.15, -0.32], [-0.28, -0.12], [-0.6, -0.08]], 36);
+  K.push(hip[0], hip[1] - 0.02, 0, 0, 0, 0.05);
+  K.stamp(part('pelvis', (K) => {
+    K.m(BONE, F.bone);
+    sculpt(K, (x, y, z0) => {
+      const z = Math.abs(z0);
+      let d2 = cap2(x, y, -0.6, 0.08, 0.0, 0.14, 0.1, 0.2);
+      d2 = smin(d2, cap2(x, y, 0.0, 0.14, 0.52, 0.06, 0.2, 0.15), 0.1);
+      d2 = smin(d2, cap2(x, y, 0, 0.05, 0, -0.2, 0.2, 0.17), 0.1);
+      const mid = 0.17 + 0.1 * sm(0.3, -0.25, y) + 0.06 * sm(0.2, 0.65, x);
+      let d = ext(d2, Math.abs(z - mid) - (0.04 + 0.04 * sm(0.05, -0.25, y)), 0.035);
+      d = smin(d, cap(x, y, z, -0.12, -0.06, mid + 0.05, 0.14, -0.06, mid + 0.05, 0.05), 0.05);
+      return smax(d, -cap2(x, y, 0, -0.2, 0.01, -0.2, 0.1), 0.03);
+    }, [-0.8, -0.45, -0.45], [0.78, 0.42, 0.45], 0.035, (x, y, z, ao, ny) => { K.c = mix(BONE2, BONE, sm(0.2, 0.9, ao)); return (0.6 + 0.45 * ao) * (0.92 + 0.1 * ny); });
+  }));
+  K.pop();
   for (const s of [-1, 1]) {
-    K.m(BONE, F.bone); K.push(hip[0], hip[1] - 0.02, 0, 0, 0, 0.05);
-    K.plate(ilium, [oval(0, -0.17, 0.09, 0.08)], (x, y) => 0.05 + 0.04 * sm(0.1, -0.3, y), (x, y) => s * (0.2 + 0.08 * sm(0.3, -0.3, y)), { b: 0.025, both: true });
-    K.pop();
     longBone(K, add(hip, [0.15, -0.3, s * 0.24]), add(hip, [0.55, -1.15, s * 0.05]), 0.055);
     longBone(K, add(hip, [-0.15, -0.3, s * 0.24]), add(hip, [-0.7, -0.95, s * 0.06]), 0.05);
   }
@@ -100,7 +108,7 @@ export function skeleton(K) {
     for (const o of [-0.05, 0.05]) claw(K, add(c, [0, 0, o]), [0.8, -0.6, 0], 0.22, 0.03);
   }
   const head = at(1);
-  K.push(head[0] - 0.05, head[1] + 0.08, head[2], -0.38, 0, -0.16, 1.15);
+  K.push(head[0] - 0.02, head[1] + 0.06, head[2], -0.38, 0, -0.14, 1.12);
   skull(K);
   K.pop();
   // armature
@@ -108,109 +116,74 @@ export function skeleton(K) {
   for (const t of [0.28, 0.5, 0.72]) { const p = at(t); K.cyl(p[0], 0, p[2], 0.028, 0.028, p[1], 6, { top: false }); K.cyl(p[0], 0, p[2], 0.15, 0.1, 0.05, 10); }
 }
 
-/**
- * Rounded shell along X, pierced by elliptical openings on both flanks.
- * prof(x) -> [halfWidth, yBottom, yTop]; holes: [cx, cy, rx, ry, rot].
- */
-function shellX(K, x0, x1, prof, holes, nu = 44, nv = 40) {
-  const pt = (x, a, k = 1) => {
-    const [w, y0, y1] = prof(x), c = Math.cos(a), s = Math.sin(a), cy = (y0 + y1) / 2, hy = (y1 - y0) / 2;
-    const z = Math.sign(c) * Math.pow(Math.abs(c), 0.6) * w * (1 - 0.3 * Math.max(0, s)), y = Math.sign(s) * Math.pow(Math.abs(s), 0.75) * hy;
-    return [x, cy + y * k, z * k];
-  };
-  const dist = (x, y, h) => { const dx = x - h[0], dy = y - h[1], c = Math.cos(h[4] || 0), s = Math.sin(h[4] || 0); const u = (dx * c + dy * s) / h[2], v = (-dx * s + dy * c) / h[3]; return [Math.hypot(u, v), u, v]; };
-  const G = [];
-  for (let i = 0; i <= nu; i++) {
-    const row = [];
-    for (let j = 0; j <= nv; j++) {
-      const x = x0 + ((x1 - x0) * i) / nu, a = (j / nv) * TAU - PI / 2, p = pt(x, a);
-      let hole = -1, d = 9;
-      if (Math.abs(Math.cos(a)) > 0.3) holes.forEach((h, hi) => { const q = dist(p[0], p[1], h)[0]; if (q < d) { d = q; hole = hi; } });
-      row.push({ x, a, p, hole, d });
-    }
-    G.push(row);
-  }
-  const inside = (i, j) => { const c = [G[i][j], G[i + 1][j], G[i + 1][j + 1], G[i][j + 1]]; const m = pt((c[0].x + c[1].x) / 2, (c[0].a + c[2].a) / 2); return Math.abs(Math.cos(c[0].a)) > 0.3 && holes.some((h) => dist(m[0], m[1], h)[0] < 1); };
-  const cut = G.slice(0, nu).map((_, i) => Array.from({ length: nv }, (_, j) => inside(i, j)));
-  const isCut = (i, j) => i >= 0 && i < nu && cut[i][(j + nv) % nv];
-  const ids = [], rim = [];
-  for (let i = 0; i <= nu; i++) {
-    ids.push([]); rim.push([]);
-    for (let j = 0; j <= nv; j++) {
-      const g = G[i][j], nc = [isCut(i, j), isCut(i - 1, j), isCut(i, j - 1), isCut(i - 1, j - 1)].filter(Boolean).length;
-      let p = g.p.slice(), a = g.a;
-      if (nc && nc < 4 && g.hole >= 0) {
-        const h = holes[g.hole], [d, u, v] = dist(p[0], p[1], h), c = Math.cos(h[4] || 0), s = Math.sin(h[4] || 0);
-        const eu = (u / (d || 1)) * h[2], ev = (v / (d || 1)) * h[3];
-        const x = h[0] + eu * c - ev * s, y = h[1] + eu * s + ev * c;
-        const [w, y0, y1] = prof(x), sy = Math.max(-0.98, Math.min(0.98, (y - (y0 + y1) / 2) / ((y1 - y0) / 2)));
-        const sn = Math.sign(sy) * Math.pow(Math.abs(sy), 1 / 0.75), aa = Math.asin(sn);
-        a = p[2] > 0 ? aa : PI - aa; p = pt(x, a);
-      }
-      const e = 0.02, pa = pt(p[0], a + e), pb = pt(p[0], a - e), pc = pt(Math.min(x1, p[0] + e), a), pd = pt(Math.max(x0, p[0] - e), a);
-      const n = V(pa).sub(V(pb)).cross(V(pc).sub(V(pd))).normalize();
-      if (n.y * Math.sin(a) + n.z * Math.cos(a) < 0) n.negate();
-      ids[i].push(K.v(p[0], p[1], p[2], n.x, n.y, n.z, p[0], p[1], 0.8 + 0.25 * (n.y * 0.5 + 0.5)));
-      rim[i].push(nc && nc < 4 ? [p, a] : null);
-    }
-  }
-  const edges = [];
-  for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
-    if (cut[i][j]) continue;
-    K.quad(ids[i][j], ids[i + 1][j], ids[i + 1][j + 1], ids[i][j + 1]);
-    if (isCut(i + 1, j)) edges.push([rim[i + 1][j], rim[i + 1][j + 1]]);
-    if (isCut(i - 1, j)) edges.push([rim[i][j], rim[i][j + 1]]);
-    if (isCut(i, j + 1)) edges.push([rim[i][j + 1], rim[i + 1][j + 1]]);
-    if (isCut(i, j - 1)) edges.push([rim[i][j], rim[i + 1][j]]);
-  }
-  const c0 = K.c;
-  for (const [A, B] of edges) {
-    if (!A || !B) continue;
-    const ia = pt(A[0][0], A[1], 0.7), ib = pt(B[0][0], B[1], 0.7);
-    const q = [K.v(...A[0], 0, 0.5, Math.sign(A[0][2]), 0, 0, 0.75), K.v(...B[0], 0, 0.5, Math.sign(B[0][2]), 0, 0, 0.75), K.v(...ib, 0, 0.5, Math.sign(B[0][2]), 0, 0, 0.35), K.v(...ia, 0, 0.5, Math.sign(A[0][2]), 0, 0, 0.35)];
-    K.tri(q[0], q[1], q[2]); K.tri(q[0], q[2], q[3]); K.tri(q[0], q[2], q[1]); K.tri(q[0], q[3], q[2]);
-  }
-  for (const [i, sg] of [[0, -1], [nu, 1]]) { const x = G[i][0].x, [, y0, y1] = prof(x), c = K.v(x + sg * 0.01, (y0 + y1) / 2, 0, sg, 0, 0); for (let j = 0; j < nv; j++) K.otri(c, ids[i][j], ids[i][j + 1]); }
-  // dark interior
-  const fx = K.fx; K.m(DARK);
-  K.grid(16, 16, (u, v) => pt(x0 + (x1 - x0) * (0.03 + u * 0.94), v * TAU, 0.72), { n: (p) => [0, 0.3, p[2]] });
-  K.c = c0; K.fx = fx;
-  return pt;
-}
-
 /** Skull with its origin at the neck joint and the snout toward +X. */
 function skull(K) {
-  const prof = (x) => {
-    const u = Math.max(0, (x - 1.12) / 0.3), r0 = Math.max(0, (-0.06 - x) / 0.18);
-    const end = Math.sqrt(Math.max(0.03, 1 - u * u)) * Math.sqrt(Math.max(0.05, 1 - r0 * r0));
-    const w = (0.32 - 0.16 * sm(0.15, 0.8, x)) * (0.3 + 0.7 * end), top = 0.42 - 0.16 * sm(0.25, 1.2, x), bot = -0.2;
-    const mid = (top + bot) / 2 - 0.06 * u, hh = ((top - bot) / 2) * (0.3 + 0.7 * end);
-    return [Math.max(0.01, w), mid - hh, mid + hh];
-  };
-  K.m(BONE, F.bone);
-  const pt = shellX(K, -0.24, 1.42, prof, [[0.33, 0.12, 0.12, 0.14, -0.15], [0.75, 0.06, 0.2, 0.11, -0.12], [0.06, 0.1, 0.065, 0.13, 0.15], [1.1, 0.08, 0.06, 0.035, -0.2]], seg(72, 48), seg(60, 40));
-  for (const s of [-1, 1]) {
-    const on = (x, a, k = 1) => pt(x, s > 0 ? a : PI - a, k);
+  K.stamp(part('skull', (K) => {
+    const h = Q < 0.6 ? 0.038 : 0.028;
+    const width = (x, y) => 0.31 - 0.18 * sm(0.1, 0.85, x) - 0.015 * sm(0.9, 1.3, x) - 0.1 * sm(0.02, 0.42, y) * (1 - sm(0.6, 1.2, x) * 0.55) - 0.03 * sm(-0.05, -0.2, y);
+    const side = (x, y) => {
+      let d = cap2(x, y, 0.05, 0.12, 0.32, 0.13, 0.3, 0.29);
+      d = smin(d, cap2(x, y, 0.4, 0.08, 0.95, 0.06, 0.25, 0.19), 0.12);
+      d = smin(d, cap2(x, y, 0.95, 0.05, 1.32, -0.03, 0.18, 0.14), 0.08);
+      d = smin(d, cap2(x, y, -0.08, -0.14, 0.3, -0.12, 0.1, 0.09), 0.08);
+      d = smin(d, cap2(x, y, 0.5, -0.1, 1.32, -0.1, 0.08, 0.07), 0.06);
+      d = smin(d, cap2(x, y, -0.12, 0.3, 0.1, 0.3, 0.1, 0.12), 0.08);
+      return d;
+    };
+    const holes = (x, y) => {
+      let d = cap2(x, y, 0.3, 0.17, 0.27, -0.02, 0.115, 0.06); // orbit
+      d = Math.min(d, cap2(x, y, 0.6, 0.07, 0.98, 0.02, 0.13, 0.06)); // antorbital
+      d = Math.min(d, cap2(x, y, 0.02, 0.2, -0.02, -0.02, 0.07, 0.055)); // temporal
+      d = Math.min(d, cap2(x, y, 1.2, 0.05, 1.3, 0.02, 0.035, 0.025)); // naris
+      return d;
+    };
+    const upper = (x, y, z0) => {
+      const z = Math.abs(z0), w = width(x, y);
+      const sd = side(x, y);
+      let d = ext(sd, z - w, 0.1);
+      // hollow the interior, leaving a palate and a braincase
+      d = smax(d, -ext(sd + 0.075, z - (w - 0.075), 0.04), 0.02);
+      d = smax(d, -ell(x, y, z, 0.04, 0.38, 0.1, 0.1, 0.12, 0.05), 0.03); // upper temporal opening
+      d = smax(d, -holes(x, y), 0.03);
+      d = smin(d, ell(x, y, z, 0.08, 0.12, 0, 0.2, 0.2, 0.13), 0.05);
+      d = smin(d, cap(x, y, z, 0.16, 0.3, 0.2, 0.44, 0.3, 0.15, 0.05, 0.06), 0.05); // brow
+      d = smin(d, cap(x, y, z, 0.45, 0.3, 0.15, 0.4, 0.45, 0.19, 0.055, 0.02), 0.04); // brow horn
+      d = smin(d, cap(x, y, z, 0.0, -0.12, 0.27, 0.5, -0.1, 0.19, 0.055, 0.04), 0.05); // cheek
+      d = smin(d, cap(x, y, z, -0.1, 0.0, 0.26, -0.1, -0.2, 0.25, 0.06, 0.06), 0.05); // quadrate
+      d = smin(d, cap(x, y, z, 0.7, 0.27, 0, 1.2, 0.16, 0, 0.03, 0.025), 0.06); // nasal ridge
+      // crest horns
+      d = smin(d, cap(x, y, z, -0.05, 0.3, 0.16, -0.25, 0.5, 0.27, 0.085, 0.05), 0.07);
+      d = smin(d, cap(x, y, z, -0.25, 0.5, 0.27, -0.5, 0.55, 0.33, 0.05, 0.02), 0.04);
+      return d;
+    };
+    const shade = (inner) => (x, y, z, ao, ny) => { K.c = mix(BONE2, BONE, sm(0.2, 0.9, ao) * (inner(x, y, Math.abs(z)) ? 0.3 : 1)); return (0.55 + 0.5 * ao) * (0.9 + 0.12 * ny); };
     K.m(BONE, F.bone);
-    K.tube(curve([on(0.16, 0.9, 0.97), on(0.33, 1.05, 1.05), on(0.52, 0.9, 0.97)], 6), (t) => 0.025 + 0.04 * Math.sin(t * PI), 7, { cap: true });
-    const h0 = on(-0.05, 0.8, 0.95);
-    K.tube(curve([h0, add(h0, [-0.14, 0.12, s * 0.06]), add(h0, [-0.3, 0.17, s * 0.1])], 6), (t) => 0.07 * (1 - t * 0.9), 8);
-    K.tube(curve([on(-0.05, -0.55, 0.97), on(0.2, -0.62, 1.03), on(0.48, -0.6, 0.97)], 6), (t) => 0.025 + 0.03 * Math.sin(t * PI), 6, { cap: true });
+    sculpt(K, upper, [-0.6, -0.36, -0.42], [1.56, 0.66, 0.42], h, shade((x, y, z) => x > -0.15 && z < width(x, y) - 0.06 && side(x, y) < -0.03));
     K.m(0xfff6e2, F.gloss);
-    for (let i = 0; i < 9; i++) { const x = 0.5 + i * 0.095, b = on(x, -0.85, 0.92), l = 0.11 + 0.07 * Math.sin((i / 8) * PI) + (i % 2) * 0.02; K.tube([b, add(b, [-0.005, -l * 0.6, 0]), add(b, [-0.035, -l, 0])], (t) => 0.03 * (1 - t * 0.92), 6); }
-  }
-
-  K.push(0.0, -0.2, 0, 0, 0, -0.3);
-  const jaw = loop([[-0.14, 0.03], [0.1, 0.07], [0.4, 0.0], [0.85, -0.02], [1.2, 0.0], [1.26, -0.1], [1.12, -0.17], [0.7, -0.19], [0.3, -0.27], [0.0, -0.18]], 40);
-  const jh = (x) => (prof(Math.min(x, 1.1))[0] - 0.07) * (1 - 0.5 * sm(1.0, 1.28, x));
-  for (const s of [-1, 1]) {
+    for (const s of [-1, 1]) for (let i = 0; i < 11; i++) {
+      const x = 0.5 + i * 0.085, z = s * (width(x, -0.12) - 0.04), l = (0.1 + 0.09 * Math.sin((i / 10) * PI * 0.9)) * (i % 2 ? 0.85 : 1), b = [x, -0.13, z];
+      K.tube([b, add(b, [0, -l * 0.55, 0]), add(b, [-0.03, -l, 0])], (t) => 0.03 * (1 - t * 0.93), 6);
+    }
+    // mandible
+    const jw = (x) => (width(x - 0.1, -0.15) - 0.06) * (1 - 0.75 * sm(1.15, 1.45, x));
+    const jside = (x, y) => {
+      let d = cap2(x, y, 0.0, -0.03, 0.4, -0.1, 0.08, 0.15);
+      d = smin(d, cap2(x, y, 0.4, -0.12, 1.38, -0.07, 0.13, 0.075), 0.1);
+      return smin(d, cap2(x, y, 0.3, 0.0, 0.5, -0.03, 0.07, 0.06), 0.06);
+    };
+    const lower = (x, y, z0) => {
+      const z = Math.abs(z0), th = 0.05 - 0.012 * sm(0.5, 1.3, x);
+      let d = ext(jside(x, y), Math.abs(z - jw(x)) - th, 0.035);
+      d = smax(d, -cap2(x, y, 0.28, -0.1, 0.52, -0.11, 0.06, 0.035), 0.02);
+      return smin(d, ell(x, y, z, 1.4, -0.07, 0, 0.07, 0.075, 0.07), 0.04);
+    };
+    K.push(-0.1, -0.22, 0, 0, 0, -0.24);
     K.m(BONE, F.bone);
-    K.plate(jaw, [oval(0.3, -0.11, 0.13, 0.05, 0, 12)], () => 0.05, (x) => s * jh(x), { b: 0.03, both: true });
+    sculpt(K, lower, [-0.16, -0.34, -0.36], [1.54, 0.14, 0.36], h, shade(() => false));
     K.m(0xfff6e2, F.gloss);
-    for (let i = 0; i < 7; i++) { const x = 0.55 + i * 0.1, z = s * jh(x); spike(K, [x, -0.03, z], [x - 0.02, 0.1 + (i % 2) * 0.03, z], 0.026, 5); }
-  }
-  K.m(BONE, F.bone); K.ball(1.2, -0.08, 0, 0.08, 0.08, jh(1.2) + 0.05, 10, 6);
-  K.pop();
+    for (const s of [-1, 1]) for (let i = 0; i < 9; i++) { const x = 0.68 + i * 0.085, z = s * jw(x); spike(K, [x, -0.03, z], [x - 0.02, 0.12 + (i % 2) * 0.03, z], 0.026, 6); }
+    K.pop();
+  }));
 }
 
 /** Space shuttle orbiter, nose toward +X, about 3.7 m long. */
@@ -225,9 +198,13 @@ export function shuttle(K) {
   const shape = (c, s) => [Math.sign(c) * Math.pow(Math.abs(c), 0.8), s < 0 ? -Math.pow(-s, 0.55) * 0.7 : Math.pow(s, 0.9)];
   const surf = (t, a, k = 1) => { const [w, h, oy] = sec(t), [c, s] = shape(Math.cos(a), Math.sin(a)); return [X0 + t * LEN, s * h * k + oy, c * w * k]; };
   K.m(WH, F.gloss);
-  K.loft(pts, sec, seg(28, 18), { shape, cap: true, ao: 0.08, col: (t, a, s) => (s < -0.2 - 0.1 * sm(0.7, 0.9, t) || t > 0.95 ? BK : WH) });
+  K.loft(pts, sec, seg(32, 20), { shape, cap: true, ao: 0.08 });
+  // black heat shield with a clean edge
+  K.m(BK, F.gloss);
+  K.grid(seg(40, 24), 16, (u, v) => { const t = u, e = 0.22 + 0.1 * sm(0.7, 0.9, t); return surf(t, PI + e + v * (PI - 2 * e), 1.012); }, { n: (p, n) => (n[1] * p[1] + n[2] * p[2] < 0 ? n.map((q) => -q) : n) });
+  K.grid(6, 28, (u, v) => surf(0.962 + u * 0.038, v * TAU, 1.03), { n: (p) => [0.5, p[1] + 0.12, p[2]] });
   // patch on the hull
-  const patch = (t0, t1, a0, a1, k = 1.012) => K.grid(3, 3, (u, v) => surf(t0 + (t1 - t0) * u, a0 + (a1 - a0) * v, k), { n: (p) => [0.3, p[1] + 0.1, p[2]] });
+  const patch = (t0, t1, a0, a1, k = 1.012) => K.grid(3, a1 - a0 > 1 ? 12 : 3, (u, v) => surf(t0 + (t1 - t0) * u, a0 + (a1 - a0) * v, k), { n: (p) => [0.3, p[1] + 0.1, p[2]] });
   K.m(0x26304c, F.gloss);
   for (let i = 0; i < 6; i++) { const a = PI / 2 + (i - 3) * 0.3 + 0.03, d = Math.abs(i - 2.5) * 0.008; patch(0.735 - d, 0.79 - d, a, a + 0.25, 1.025); }
   patch(0.62, 0.66, PI / 2 - 0.3, PI / 2 - 0.12, 1.015); patch(0.62, 0.66, PI / 2 + 0.12, PI / 2 + 0.3, 1.015);
@@ -250,7 +227,6 @@ export function shuttle(K) {
     K.m(0x3a5ab0); K.cyl(-1.05, -0.14, s * 0.95, 0.06, 0.06, 0.008, 16, { b: 0 });
     // OMS pods
     K.m(WH, F.gloss); K.loft(Array.from({ length: 11 }, (_, i) => [-1.85 + i * 0.1, 0.27, s * 0.32]), (t) => { const k = t < 0.05 ? 0.85 : Math.sqrt(Math.max(0.02, 1 - t * t)); return [0.18 * k, 0.18 * k]; }, 12, { cap: true });
-    
   }
   // tail fin
   K.m(WH, F.gloss); K.extrude([[-0.9, 0.3], [-1.62, 1.3], [-2.0, 1.3], [-1.82, 0.3]], -0.045, 0.045, { b: 0.025 });

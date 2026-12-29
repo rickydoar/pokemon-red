@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import { Build, CKit, F, PI, TAU, Q, seg, cached, part, mesh, mount, setupRoom, floorTex, addFloor, setLight, eventTimer, archPts, roundRect, circlePts, curve, sag, mix, mul, glassMat, FONT } from './kit.js';
-import { C, planter, sconce, windowFrame, sunbeam, shell, surroundings, leaf, bush, tuft, PAL } from './props.js';
+import { Build, F, PI, TAU, Q, seg, cached, part, mesh, mount, setupRoom, floorTex, addFloor, setLight, eventTimer, archPts, roundRect, curve, sag, mix, mul, glassMat, FONT } from './kit.js';
+import { C, planter, windowFrame, shell, surroundings } from './props.js';
+import { stone } from './flora.js';
 import { skeleton, shuttle, ammonite, domeFossil, gem } from './exhibits.js';
 import * as P from './paint.js';
 import { particles, beam, wave, setA } from './fx.js';
@@ -168,13 +169,10 @@ function vitrine(B, x, z, w, d, gh, r, fill, ry = 0) {
   B.pool(x, ph + 0.04, z, w * 0.6, d * 0.6, 0xffd8a0, 0.25);
 }
 function stand(K, r = 0.2, h = 0.12) { K.m(MARBLE, F.marble); K.cyl(0, 0, 0, r, r * 0.9, h, 16); K.m(GOLD, F.metal); K.ring(0, h, 0, r * 0.9, 0.015, 16, 4); }
-function rock(K, x, y, z, r, col = 0xb09a84, sy = 0.7) {
-  // stacked, slightly tilted strata
-  const c = K.vary(col, 0.08), n = r > 0.3 ? 3 : 1; K.push(x, y - r * sy * 0.5, z, K.R() * 6, K.rnd(-0.1, 0.1), K.rnd(-0.1, 0.1));
-  for (let i = 0; i < n; i++) { const k = 1 - i * 0.24, h = (r * sy * 1.6) / n; K.m(mul(c, 0.9 + i * 0.1), 0, 'stone'); K.push(i * r * 0.08, i * h * 0.9, 0, i * 0.7, 0, 0, [1.25, 1, 1]); K.lathe(0, 0, 0, [[r * k, 0, 0.6], [r * k * 1.02, h * 0.6, 0.9], [r * k * 0.8, h, 1.1], [0, h * 1.08, 1.1]], 7, { crease: 0.9 }); K.pop(); }
-  K.pop();
+function cycad(K, x, y, z, h) {
+  K.m(0x9a7a58, 0, 'wood'); K.tube(curve([[x, y, z], [x + 0.04, y + h * 0.5, z], [x + 0.1, y + h, z + 0.03]], 10), (t) => (0.13 - t * 0.04) * (1 + 0.15 * Math.sin(t * 30)), 8, { cap: true });
+  for (let i = 0; i < 11; i++) { K.flora.use(i % 2 ? 'cool' : 'fern'); const len = 0.8 + K.R() * 0.25; K.flora.frond(x + 0.1, y + h - 0.03, z + 0.03, i * 2.4, len, len * 0.28, 0.5 + (i / 11) * 0.8, 1.5 - (i / 11) * 0.5); }
 }
-function fern(K, x, y, z, s = 1) { K.phase = K.R(); for (let i = 0; i < 9; i++) leaf(K, x, y, z, i * 0.7 + K.R(), 0.8 * s, 0.24 * s, 0.9 + (i % 3) * 0.25, 0.8, i % 2 ? 0x4f9a48 : 0x6aaa48, 0.02); }
 
 // ---------------------------------------------------------------- layout
 function layout() {
@@ -198,7 +196,7 @@ function layout() {
     // urns on the low wall
     K.m(MARBLE, F.marble); K.block(s * (HW + 0.25), 0, 5.6, 0.8, 1.5, 0.8, 0.05);
     K.lathe(s * (HW + 0.25), 1.5, 5.6, [[0.2, 0], [0.1, 0.12], [0.12, 0.2], [0.34, 0.45], [0.36, 0.6], [0.3, 0.6], [0, 0.55, 0.5]], 16);
-    bush(K, s * (HW + 0.25), 2.2, 5.6, 0.36, { flowers: [0xffa040, 0xfff0d8], nf: 7, fs: 0.1 });
+    K.flora.shrub(s * (HW + 0.25), 2.3, 5.6, 0.4, { flowers: [0xffa040, 0xfff0d8], nf: 5 });
   }
 
   // back wall bays
@@ -254,11 +252,19 @@ function layout() {
   K.m(MARBLE, F.marble); K.block(0, 0.12, 0, 5.7, 0.36, 2.5, 0.95, { seg: 8, b: 0.05 });
   K.m(GOLD, F.metal); K.block(0, 0.4, 0, 5.74, 0.05, 2.54, 0.96, { seg: 8, b: 0.01 });
   K.m(0xc8a47a, 0, 'plaster'); K.block(0, 0.46, 0, 5.5, 0.08, 2.3, 0.9, { seg: 8, b: 0.03 });
-  K.m(0x8aa85a, 0, 'leaf'); for (const [x, z, r] of [[-1.9, 0.5, 0.5], [1.8, -0.55, 0.5], [0.6, -0.75, 0.45], [-1.3, -0.75, 0.45], [1.5, 0.7, 0.4]]) K.ball(x, 0.54, z, r * 1.3, 0.06, r * 0.7, 12, 4);
-  for (let i = 0; i < 10; i++) rock(K, K.rnd(-2.4, 2.4), 0.55, (i % 2 ? 0.9 : -0.9) * K.rnd(0.85, 1), K.rnd(0.1, 0.24));
-  rock(K, -2.2, 0.75, -0.55, 0.6, 0xa89080, 1.0); rock(K, -1.6, 0.65, -0.85, 0.4, 0xb09a84, 0.9); rock(K, 2.25, 0.66, -0.55, 0.36, 0xa89080, 0.9);
-  fern(K, -2.3, 0.55, 0.5, 1.1); fern(K, 1.8, 0.55, -0.7, 1.0); fern(K, 0.7, 0.55, -0.95, 0.9); fern(K, -1.2, 0.55, -0.95, 1.2); fern(K, 1.7, 0.55, 0.8, 0.7);
-  K.push(-0.25, 0.54, 0, 0, 0, 0, 1.0); skeleton(K); K.pop();
+  // gently rolling ground with moss toward the edges
+  K.m(0xc8a47a, 0, 'plaster');
+  const gp = (u, v) => { const a = u * TAU, c = Math.cos(a), s = Math.sin(a); return [Math.sign(c) * Math.pow(Math.abs(c), 0.6) * 2.6 * v, Math.sign(s) * Math.pow(Math.abs(s), 0.6) * 1.08 * v]; };
+  const moss = (x, z) => smooth(0.5, 0.8, -z * 0.55 + Math.abs(z) * 0.25 + Math.max(0, Math.abs(x) - 1.0) * 0.5 + 0.25 * Math.sin(x * 2.3 + z * 3) + 0.1 * Math.sin(x * 5.1 - z * 4));
+  K.grid(seg(64, 32), 14, (u, v) => { const [x, z] = gp(u, v); return [x, 0.545 + (0.03 + 0.12 * moss(x, z)) * (1 - v ** 6) * (0.7 + 0.3 * Math.sin(x * 3 + z * 4)), z]; },
+    { su: 8, sv: 2, n: (p, n) => (n[1] < 0 ? n.map((q) => -q) : n), col: (u, v) => { const [x, z] = gp(u, v); return mix(mix(0xd0ac80, 0xb89470, 0.5 + 0.5 * Math.sin(x * 1.7 + z * 2.9)), mix(0x6a9a44, 0x8aac4a, 0.5 + 0.5 * Math.sin(x * 4)), moss(x, z)); } });
+  for (let i = 0; i < 12; i++) stone(K, K.rnd(-2.3, 2.3), 0.55, (i % 2 ? 0.85 : -0.85) * K.rnd(0.8, 1), K.rnd(0.08, 0.18), 0xb09a84, 0.8, 1 + (i % 2));
+  stone(K, -2.05, 0.52, -0.45, 0.5, 0xa89080, 1.0, 2); stone(K, -1.5, 0.52, -0.75, 0.36, 0xb8a08a, 0.9, 1); stone(K, 2.15, 0.52, -0.5, 0.36, 0xa89080, 1.0, 0); stone(K, -2.3, 0.52, 0.1, 0.28, 0xb8a08a, 0.8, 1);
+  cycad(K, -1.0, 0.55, -0.85, 1.0); cycad(K, 1.75, 0.55, -0.8, 0.7);
+  const Fl = K.flora;
+  Fl.fern(-2.2, 0.58, 0.55, 0.85); Fl.fern(0.6, 0.58, -0.9, 0.8, 'green'); Fl.fern(-0.2, 0.58, -0.95, 0.65); Fl.fern(1.7, 0.58, 0.75, 0.6); Fl.fern(2.4, 0.58, 0.2, 0.6, 'green'); Fl.fern(1.2, 0.58, -0.95, 0.6);
+  for (let i = 0; i < 26; i++) { const [x, z] = gp(K.R(), K.rnd(0.6, 0.95)); if (moss(x, z) > 0.5) Fl.grass(x, 0.58, z, K.rnd(0.25, 0.4)); }
+  K.push(-0.25, 0.56, 0, 0, 0, 0, 1.0); skeleton(K); K.pop();
   stanchions(K, roundRect(6.3, 3.15, 1.2, 2).flatMap((p, i, a) => (i % 3 === 2 && (i === 5 || i === 11) ? [p, [(p[0] + a[(i + 1) % 12][0]) / 2, p[1]]] : i % 3 === 1 ? [] : [p])));
   K.pop();
   B.rect(SX, SZ, 3.1, 1.55, SRY);
@@ -323,20 +329,26 @@ function layout() {
   // ---- display cases
   vitrine(B, -4.4, 3.6, 1.3, 1.1, 1.05, pl('OLD AMBER', 'Ancient resin'), (K) => {
     stand(K, 0.3, 0.1);
-    K.push(0, 0.1, 0, 0.5, 0, 0.12);
-    for (let i = 0; i < 7; i++) { const f = [1.3, 0.85, 1.05, 0.7, 1.15, 0.9, 1.0][i]; K.e(0xff9a28, 1.15, F.soft); K.lathe(0, 0, 0, [[0.12, 0, 0.6 * f], [0.3, 0.2, 0.9 * f], [0.28, 0.5, 1.15 * f], [0.1, 0.75, 1.5 * f], [0, 0.77, 1.5 * f]], 1, { a0: (i / 7) * TAU, arc: TAU / 7, crease: 2 }); }
-    K.e(0xffd070, 1.6, F.soft); K.ball(0, 0.36, 0.27, 0.12, 0.14, 0.03, 10, 6, { ao: 0 });
-    K.m(0x7a3a18); K.ball(0, 0.36, 0.3, 0.025, 0.06, 0.01, 6, 4); for (const s of [-1, 1]) K.ball(s * 0.05, 0.4, 0.3, 0.04, 0.02, 0.01, 6, 4);
-    K.pop();
+    K.push(0, 0.08, 0, 0, 0, 0.1);
+    // polished amber drop with a darker rim and a glowing heart
+    K.e(0xf08a20, 1.1, F.soft);
+    K.grid(28, 16, (u, v) => { const a = u * TAU, e = (v - 0.5) * PI, w = Math.cos(e) * (1 - 0.22 * Math.sin(e)) * (1 + 0.05 * Math.sin(a * 3 + v * 4)); return [Math.cos(a) * 0.3 * w, 0.36 + Math.sin(e) * 0.38, Math.sin(a) * 0.2 * w]; },
+      { n: (p) => [p[0] / 0.09, (p[1] - 0.36) / 0.14, p[2] / 0.04], col: (u, v) => { const a = u * TAU, f = Math.max(0, Math.sin(a)) * Math.sin(v * PI); return mul(mix(0xb8501a, 0xffb840, f ** 1.5), 1.15); } });
+    K.e(0xfff0c0, 1.3); K.push(-0.1, 0.5, 0.172, -0.35, -0.25, -0.4); K.ball(0, 0, 0, 0.018, 0.05, 0.008, 8, 6, { ao: 0 }); K.pop();
+    K.m(0x6a2c14); K.push(0.03, 0.32, 0.2, 0, 0, -0.3);
+    K.ball(0, 0, 0, 0.016, 0.07, 0.008, 6, 5); K.ball(0, 0.08, 0, 0.022, 0.022, 0.008, 6, 4);
+    K.m(0xa85a20); for (const s of [-1, 1]) { K.push(s * 0.06, 0.04, -0.004, 0, 0, s * 0.5); K.ball(0, 0, 0, 0.06, 0.022, 0.006, 8, 4); K.pop(); }
+    K.m(0x6a2c14); for (const s of [-1, 1]) for (let i = 0; i < 3; i++) K.rod([0, 0.03 - i * 0.025, 0], [s * 0.08, -0.01 - i * 0.04, -0.006], 0.005, 0.004, 3);
+    K.pop(); K.pop();
   });
   vitrine(B, -7.3, 3.3, 2.0, 1.0, 0.95, pl('SEA FOSSILS', 'Helix and Dome'), (K) => {
-    K.push(-0.45, 0, 0); stand(K, 0.22, 0.1); K.push(0, 0.45, 0, 0.3, -0.2); ammonite(K, 0.34); K.pop(); K.pop();
-    K.push(0.45, 0, 0); stand(K, 0.25, 0.1); K.push(0, 0.3, 0, -1.2, 0, 0.5); domeFossil(K, 0.34); K.pop(); K.pop();
+    K.push(-0.45, 0, 0); stand(K, 0.22, 0.1); K.m(GOLD, F.metal); K.cyl(0, 0.1, -0.08, 0.02, 0.02, 0.35, 6); K.push(0, 0.42, 0, 0.3, -0.2); ammonite(K, 0.32); K.pop(); K.pop();
+    K.push(0.45, 0, 0); stand(K, 0.25, 0.1); K.m(GOLD, F.metal); K.cyl(0, 0.1, -0.08, 0.02, 0.02, 0.25, 6); K.push(0, 0.32, 0, -1.3, 0, 0.6); domeFossil(K, 0.32); K.pop(); K.pop();
   }, PI / 2 - 0.5);
   vitrine(B, 4.6, 3.6, 1.3, 1.1, 1.05, pl('MOON STONE', 'Fallen from the sky'), (K) => {
     stand(K, 0.32, 0.1);
-    K.m(0x5a5470, 0, 'stone'); K.ball(0, 0.42, 0, 0.36, 0.32, 0.3, 10, 7, { wob: 0.22, ao: 0.4 });
-    for (let i = 0; i < 6; i++) { const a = i * 1.1; gem(K, Math.cos(a) * 0.18, 0.5 + (i % 2) * 0.1, Math.sin(a) * 0.15, 0.07, 0.28 + (i % 3) * 0.06, 0x90c8ff, Math.sin(a) * 0.6, -Math.cos(a) * 0.6, 1.3); }
+    stone(K, 0, 0.1, 0, 0.3, 0x5e5878, 0.95, 1);
+    for (let i = 0; i < 8; i++) { const a = i * 2.4, t = i ? 0.35 + (i % 3) * 0.15 : 0, d = i ? 0.14 : 0; gem(K, Math.cos(a) * d, 0.4, Math.sin(a) * d * 0.8, i ? 0.065 : 0.09, i ? 0.26 + (i % 3) * 0.07 : 0.5, i % 2 ? 0x90c8ff : 0xb8b0ff, Math.sin(a) * t, -Math.cos(a) * t, 1.3); }
   });
   vitrine(B, 7.4, 3.3, 1.9, 1.0, 0.9, pl('EVOLUTION STONES', 'Fire, Water, Thunder, Leaf'), (K) => {
     [0xff7040, 0x50a8ff, 0x70e070, 0xffd040].forEach((c, i) => { K.push(-0.66 + i * 0.44, 0, (i % 2) * 0.2 - 0.1); stand(K, 0.15, 0.12 + (i % 2) * 0.1); gem(K, 0, 0.12 + (i % 2) * 0.1, 0, 0.1, 0.3, c, 0, 0, 1.3); K.pop(); });
@@ -365,7 +377,7 @@ function layout() {
       for (let i = 0; i < 6; i++) for (let j = 0; j < 3; j++) { K.m(mul(WALNUT, 1.3), 0, 'wood'); K.box(-1.65 + i * 0.66, 0.25 + j * 0.27, 0.31, 0.58, 0.22, 0.03, { b: 0 }); K.m(GOLD, F.metal); K.box(-1.65 + i * 0.66, 0.25 + j * 0.27, 0.335, 0.14, 0.04, 0.03, { b: 0 }); }
       for (let i = 0; i < 5; i++) {
         K.push(-1.5 + i * 0.75, 1.07, 0, K.rnd(-0.4, 0.4));
-        if (s < 0) { if (i % 2) { K.push(0, 0.24, 0); ammonite(K, 0.22, i === 1 ? 0xd8b888 : 0xb8a8c8); K.pop(); } else { rock(K, 0, 0.08, 0, 0.2); gem(K, 0, 0.12, 0, 0.07, 0.25, [0xc090f0, 0, 0x70d0c0, 0, 0xf0a0b0][i]); } }
+        if (s < 0) { if (i % 2) { K.push(0, 0.24, 0); ammonite(K, 0.22, i === 1 ? 0xd8b888 : 0xb8a8c8); K.pop(); } else { stone(K, 0, 0, 0, 0.2, 0xb09a84, 0.8, 1); gem(K, 0, 0.14, 0, 0.07, 0.25, [0xc090f0, 0, 0x70d0c0, 0, 0xf0a0b0][i]); } }
         else { stand(K, 0.14, 0.06); K.m(GOLD, F.metal); K.cyl(0, 0.06, 0, 0.015, 0.015, 0.2, 5); K.m([0xd87850, 0x50a0e8, 0xe8e0d0, 0xe8b880, 0xc06050][i], F.gloss); K.ball(0, 0.36, 0, 0.13 + (i % 2) * 0.04, 0.13 + (i % 2) * 0.04, 0.13 + (i % 2) * 0.04, 14, 10); }
         K.pop();
       }
