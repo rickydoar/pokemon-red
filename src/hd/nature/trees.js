@@ -12,7 +12,7 @@ function fib(i, n, j = 0) {
 }
 
 // Fill a set of lobes {c, r: Vector3} with leaf cards.
-function canopy(G, lobes, R, o) {
+export function canopy(G, lobes, R, o) {
   const { lod = 0, size = 1.5, density = 1, tiles, dense, sprig, sway, H, global = 0.5, minY = -0.75, bend = 0.55, bias = 0 } = o;
   // global bounds
   const lo = V(1e9, 1e9, 1e9), hi = V(-1e9, -1e9, -1e9);
@@ -35,7 +35,8 @@ function canopy(G, lobes, R, o) {
     const area = (l.r.x * l.r.z + l.r.y * (l.r.x + l.r.z)) / 3;
     const cs = size * k * (l.cs || 1);
     const n = Math.max(lod === 2 ? 4 : 6, Math.round((area * 12.5) / (cs * cs) * 1.9 * density));
-    const j = R() * 6, lb = (R() - 0.5) * 0.08;
+    const j = R() * 6, lb = (R() - 0.5) * 0.08 + (l.bias || 0);
+    if (l.pal) G.pal = l.pal;
     for (let i = 0; i < n; i++) {
       const d = fib(i, n, j); d.x += (R() - 0.5) * 0.25; d.y += (R() - 0.5) * 0.25; d.z += (R() - 0.5) * 0.25; d.normalize();
       if (d.y < minY) continue;
@@ -74,7 +75,7 @@ function canopy(G, lobes, R, o) {
   }
 }
 
-function roots(G, R, n, r0, len, col, lod, attr, a0 = 0) {
+export function roots(G, R, n, r0, len, col, lod, attr, a0 = 0) {
   if (lod === 2) return;
   for (let i = 0; i < n; i++) {
     const a = a0 + (i / n) * TAU + (R() - 0.5) * 0.5, l = len * (0.7 + R() * 0.6), b = (R() - 0.5) * 0.5;
@@ -101,7 +102,7 @@ const BLOSSOM = [
 ];
 export const N_BROAD = BROAD.length, N_BLOSSOM = BLOSSOM.length;
 
-function skeleton(S, seed) {
+export function skeleton(S, seed) {
   const R = rng(seed), la = R() * TAU, ld = dirA(la);
   const sway = (p) => 0.16 * Math.pow(clamp(p.y / S.H, 0, 1.2), 2) + 0.02 * Math.hypot(p.x, p.z);
   const fork = ld.clone().multiplyScalar(S.lean).setY(S.fork);
