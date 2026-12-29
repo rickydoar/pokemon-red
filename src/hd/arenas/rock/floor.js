@@ -121,7 +121,7 @@ export function hallFloor(F, w, d) {
       vec3 mc = mix(dark*1.5, mix(vec3(.55,.52,.52), vec3(.38,.36,.40)*(.8+.4*(.5+.5*cos(sect*.7854+2.))), step(.75,o)), fill(o-1.35,aa));
       mc = mix(mc, gold, band(o-2.2,.07,aa)+band(o-1.7,.06,aa));
       c = mix(c, mc, med);
-      c *= mix(1.,.6,smoothstep(4.5,9.,ax));
+      c *= mix(1.,.6,smoothstep(4.5,10.,ax))*mix(1.,.35,smoothstep(14.,20.,p.y));
       diffuseColor.rgb = c;
       float sheen = (1.-run*(1.-med))*(.5+.5*s.y);
       vec3 glowC = vec3(0.);

@@ -110,7 +110,7 @@ function template(seed, { sx = 1, sy = 1, sz = 1, cuts = 7, sides = 6, top = 0.8
 
 const LIB = {};
 const SHAPES = {
-  boulder: [{ sx: 1.1, sy: 0.95 }, { sx: 1.3, sy: 0.8, top: 0.8 }, { sx: 0.95, sy: 1.2, taper: 0.18 }, { sx: 1.15, sy: 1, sz: 0.9, cuts: 8 }],
+  boulder: [{ sx: 1.1, sy: 0.95, cuts: 5, boxy: 0.45 }, { sx: 1.35, sy: 0.8, top: 0.75, cuts: 5, boxy: 0.5 }, { sx: 0.95, sy: 1.25, taper: 0.2, cuts: 5, sides: 5, boxy: 0.45 }, { sx: 1.2, sy: 1, sz: 0.85, cuts: 6, boxy: 0.4, top: 0.8 }],
   slab: [{ sx: 1, sy: 2.2, sz: 0.9, sides: 6, cuts: 4, taper: 0.08, boxy: 0.5, bevel: 0.1, top: 0.95, bottom: false, under: 0 },
     { sx: 1.2, sy: 1.8, sz: 1, sides: 5, cuts: 4, taper: 0.12, boxy: 0.5, bevel: 0.1, top: 0.95, bottom: false, under: 0 },
     { sx: 0.9, sy: 2.6, sz: 0.9, sides: 6, cuts: 3, taper: 0.1, boxy: 0.45, bevel: 0.1, top: 0.95, bottom: false, under: 0 },
@@ -132,7 +132,7 @@ function stamp(K, T, ao) {
 /** Chunky boulder of radius r and height h resting on (x,y,z). */
 export function boulder(K, x, y, z, r, h = r * 1.4, col = C.rock, o = {}) {
   const R = K.R, L = lib(r < 0.35 || o.lo ? 'pebble' : 'boulder'), T = L[Math.floor(R() * L.length)];
-  surf(K, K.vary(col, 0.07, 0.04), o.kind ?? KIND.rock, o.detail ?? 0.35);
+  surf(K, K.vary(col, 0.07, 0.04), o.kind ?? KIND.rock, o.detail ?? 0.45);
   const sy = (h / 1.5) / T.sy, t = o.tilt ?? 0.15;
   K.push(x, y + (o.center ? 0 : h * 0.36), z, o.ry ?? R() * 6.28, o.rx ?? (R() - 0.5) * t * 2, o.rz ?? (R() - 0.5) * t * 2, [r, sy, r * (o.flat ?? 1)]);
   const k0 = o.k0 ?? 0.55, k1 = o.k1 ?? 1.05;

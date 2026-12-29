@@ -69,9 +69,9 @@ export function makeFlames(list, F) {
         float a = smoothstep(.0,.08,f)*smoothstep(0.,.06,y);
         if (a < .01) discard;
         float heat = f*.9 - y*1.1 + vD.y*.25;
-        vec3 c = vec3(1.25,.16,.01);
-        c = mix(c, vec3(1.9,.62,.03), smoothstep(.15,.25,heat));
-        c = mix(c, vec3(2.6,1.7,.45), smoothstep(.5,.62,heat));
+        vec3 c = vec3(1.15,.13,.01);
+        c = mix(c, vec3(1.7,.5,.02), smoothstep(.2,.3,heat));
+        c = mix(c, vec3(2.3,1.35,.25), smoothstep(.6,.72,heat));
         float fog = 1.-exp(-length(vW-cameraPosition)*uFogDensity*.5);
         c = hdDim(c)*(1.-fog*.6);
         gl_FragColor = vec4(c*a, a);
@@ -153,7 +153,7 @@ export function makeShafts(list, col = [1, 0.8, 0.55], gain = 1) {
         float st2 = texture2D(uNoise, vec2(vQ.x*1.1+vI.y, uTime*.008)).g;
         float dust = texture2D(uNoise, vec2(vQ.x*.2+vI.y, vQ.y*.8-uTime*.02)).g;
         float along = smoothstep(0.,.3,vQ.y)*(1.-smoothstep(.9,1.,vQ.y))*mix(1.,.7,vQ.y);
-        float near = smoothstep(3.,14.,length(vW-cameraPosition))*smoothstep(-.5,2.,vW.y);
+        float near = smoothstep(2.,9.,length(vW-cameraPosition))*smoothstep(-.3,1.2,vW.y);
         float a = e*along*(.25+1.3*smoothstep(.3,.8,st)+.4*st2*st2)*(.8+.4*dust)*vI.x*near*(1.-uDim);
         gl_FragColor = vec4(uC*a, 1.);
       }`,
