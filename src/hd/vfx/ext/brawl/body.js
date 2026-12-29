@@ -187,14 +187,15 @@ export async function bodyslam(C) {
   const K = Math.max(scaleOf(D), ka * 0.9) * (sg ? 1.7 : 1.15), ln = lean(A);
   surgeOn(C, pal); if (!sg) S.setDim(0.25);
   const H = (sg ? 5.5 : 2.9) + Math.min(C.big, 3) * 0.35;
-  twoShot(C, { top: H + A.h + 0.6, ang: 72, push: 0, drift: 0, fill: 0.95 });
+  const land = C.dh.clone().addScaledVector(C.dir, -Math.min(D.r, 2) * 0.35).add(V(-Math.min(A.r, 1.8) * 0.45, 0, 0));
+  const apex = land.clone().addScaledVector(C.dir, -0.8).setY(H);
+  const leapShot = () => fit(C, [...bounds(A, C.home, 0.2), ...bounds(D, C.dh, 0.2), ...bounds(A, apex, 0.2, A.h + 0.5 + Math.min(A.r, 2.5) * 0.3)], { ang: 72, push: 0, fill: 0.92 });
+  leapShot();
+  const ctrl = C.home.clone().lerp(apex, 0.3).setY(H * 1.15);
   C.play('charge', 0.25);
   await C.tw(0.22, (k) => { squash(A, 0.22 * k); C.lunge(-k); }, ease.out);
   snd('whoosh'); C.play('attack', 0.9);
   dust(S, C.home, 10, { sp: 5, s: 0.6 * ka }); groundRing(S, C.home, 2.5 * ka, { pal, life: 0.4 });
-  const land = C.dh.clone().addScaledVector(C.dir, -Math.min(D.r, 2) * 0.35).add(V(-Math.min(A.r, 1.8) * 0.45, 0, 0));
-  const apex = land.clone().addScaledVector(C.dir, -0.8).setY(H);
-  const ctrl = C.home.clone().lerp(apex, 0.3).setY(H * 1.15);
   const cu = new THREE.QuadraticBezierCurve3(C.home.clone(), ctrl, apex);
   const up = V(0, A.cy, 0);
   streak(S, C.home.clone().add(up), apex.clone().add(up), { c1: ctrl.clone().add(up), pal, r: 0.4 * ka, life: 0.55, len: 0.6 });
@@ -208,7 +209,7 @@ export async function bodyslam(C) {
   // drop
   const top = land.clone().setY(Math.max(0, D.h * 0.45 - A.cy * 0.5));
   const fall = 0.13;
-  if (sg) twoShot(C, { top: H + A.h + 1.3, ang: 72, push: 0, drift: 0 });
+  if (sg) leapShot();
   for (let i = 0; i < 7; i++) { const a = (i / 7) * TAU, o = V(Math.cos(a), 0, Math.sin(a)).multiplyScalar(Math.min(A.r, 2) + 0.3); streak(S, apex.clone().add(o).add(V(0, 3, 0)), top.clone().add(o), { pal, r: 0.1 * ka, life: 0.35, len: 0.8, ease: ease.in }); }
   if (sg) S.tube('fire', { a: apex.clone().add(V(0, 6, 0)), b: top, pal, life: 0.4, r0: 0.5, r1: Math.min(A.r, 2) + 1, cap: 0.3, mask: [0, 0.8, 0, 0], ext: [-0.2, -0.5, 0, 0], flow: [2, 0.3, 0.2, 2.5], fn: (f, k) => { const h = C.mid(); f.path(h.clone().add(V(0, 8, 0)), h.clone().add(V(0, -1.2, 0))); f.ero = 0.15 + seg(f.t, fall, 0.4); } });
   await C.tw(fall, (k) => { C.o.position.lerpVectors(apex, top, k); tilt(C, A, 1.1); squash(A, -0.15); sh = 0.6 + k * 0.4; }, (t) => t * t);
