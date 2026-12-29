@@ -3,6 +3,7 @@ import { Kit } from '../town/kit.js';
 import { mesh } from '../town/mat.js';
 import { label } from '../town/parts.js';
 import { QUALITY } from '../shared.js';
+import { record, simplify, coarse } from './civic/lod.js';
 import { civicMat, RigidKit, waveMesh, Atlas } from './civic/mat.js';
 import { center, mart, lodge } from './civic/services.js';
 import { pewterGym, ceruleanGym } from './civic/gyms.js';
@@ -28,7 +29,7 @@ function builderFor(b, town) {
 // Returns { object, update(dt, t, camera), blocked }.
 export function buildCivic({ area, F, buildings, G }) {
   const S = createSite({ area, F, layout: G, name: 'civic', seed: 100 });
-  const atlas = new Atlas(), T = new Kit(5), groups = new Map();
+  const atlas = new Atlas(), T = new Kit(5), groups = new Map(), recs = [];
   for (const b of buildings) {
     const town = G.zoneAt(b.x, b.z).id;
     // one merged set of moving parts per town
@@ -43,7 +44,9 @@ export function buildCivic({ area, F, buildings, G }) {
       C.puff = (x, yy, z) => C.smoke.push(K.world(x, yy, z));
       // soft contact darkening near the ground
       K.shade = (X, Y) => 0.86 + 0.14 * Math.min(1, Math.max(0, (Y - y) / 1.2));
+      const done = record(K);
       const h = builderFor(b, town)(C, b, town);
+      recs.push(simplify(K, done()));
       K.shade = null;
       C.rect(0, 0, b.w / 2 + 0.15, b.d / 2 + 0.15, 0, h || 7);
       C.block(0, 0, Math.hypot(b.w, b.d) / 2 + 1.5);
@@ -52,13 +55,22 @@ export function buildCivic({ area, F, buildings, G }) {
     }, 320);
   }
   const site = S.finish(), mat = civicMat();
-  for (const m of site.object.children) if (m.isMesh && m.geometry.attributes.aS && !m.matrixAutoUpdate) m.material = mat;
+  const lods = [], near = 45 * (0.5 + 0.5 * QUALITY.k);
+  site.object.children.filter((m) => m.isMesh && m.geometry.attributes.aS && !m.matrixAutoUpdate).forEach((m, i) => {
+    m.material = mat;
+    lods.push({ m, hi: m.geometry, lo: coarse(m.geometry, recs[i]), low: false });
+  });
   if (T.n) { const m = mesh(T, atlas.material(), { cast: false }); m.matrixAutoUpdate = false; site.object.add(m); }
   const moving = [], far = 180 * (0.6 + 0.4 * QUALITY.k);
   for (const g of groups.values()) for (const m of [g.rigid.build(), waveMesh(g.cloth)]) if (m) { m.matrixAutoUpdate = false; site.object.add(m); moving.push(m); }
   const update = (dt, t, cam) => {
     site.update(dt, t, cam);
-    if (cam) for (const m of moving) { const s = m.geometry.boundingSphere; m.visible = s.center.distanceTo(cam.position) - s.radius < far; }
+    if (!cam) return;
+    for (const m of moving) { const s = m.geometry.boundingSphere; m.visible = s.center.distanceTo(cam.position) - s.radius < far; }
+    for (const l of lods) {
+      const s = l.hi.boundingSphere, d = s.center.distanceTo(cam.position) - s.radius * 0.5, low = d > near + (l.low ? -3 : 3);
+      if (low !== l.low) { l.low = low; l.m.geometry = low ? l.lo : l.hi; }
+    }
   };
   return { object: site.object, update, blocked: site.blocked };
 }

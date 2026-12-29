@@ -1,5 +1,5 @@
-import { FX, mix, mul, chamferRect, roundRect, archPts, circlePts, curve } from '../../town/kit.js';
-import { PAL, FLOWERS, bush, pot, wall, hole, glass, windowUnit, archWindow, roundWindow, gableRoof, gableFill, coneRoof, lantern, wallLantern, chimney, flowerBox, tiles } from '../../town/parts.js';
+import { FX, mix, chamferRect, archPts } from '../../town/kit.js';
+import { PAL, FLOWERS, wall, hole, glass, windowUnit, archWindow, gableRoof, gableFill, coneRoof, lantern, wallLantern, chimney } from '../../town/parts.js';
 import { barrel, crate, bench, woodpile } from '../../town/props.js';
 import { CFX } from './mat.js';
 import * as c from './common.js';
@@ -71,73 +71,95 @@ export function center(C, b, town) {
 
   // broad sweeping roof
   const roof = { col: RED, alt: 0xf06a40, trim: town === 'viridian' ? T.wood : 0xffffff, ridge: town === 'pewter' ? 0x8a8c94 : 0xfff4ea, under: town === 'viridian' ? T.wood : 0xf0e6dc, tw: 0.62, step: 0.46, rr: 0.16 };
+  const slate = { ...roof, col: 0xc8402e, alt: 0xa8382c, round: 0.05, flare: 0.05, trim: T.cap, trimTex: 'stone' };
   let R;
   if (town === 'cerulean') R = c.hipRoof(K, hw + 0.6, hd + 0.6, H + 0.15, 1.9, { ...roof, run: 2.4, arch: 0.08, round: 0.1, deck: 0xf4f2ee });
-  else if (town === 'pewter') R = c.hipRoof(K, hw + 0.55, hd + 0.55, H + 0.15, 2.3, { ...roof, col: 0xc8402e, alt: 0xa8382c, run: 2.2, round: 0.05, flare: 0.05, deck: 0x8c8c92, trim: T.cap, trimTex: 'stone' });
+  else if (town === 'pewter') R = c.hipRoof(K, hw + 0.55, hd + 0.55, H + 0.15, 2.3, { ...slate, run: 2.2, deck: 0x8c8c92 });
   else R = c.hipRoof(K, hw + 0.75, hd + 0.75, H + 0.15, 2.5, { ...roof, run: 3.0, round: 0.8, flare: 0.45, deck: 0xfff4ea });
   K.mat(town === 'pewter' ? T.cap : town === 'viridian' ? T.wood : RED, town === 'pewter' ? 'stone' : 'plain', town === 'pewter' ? 0 : CFX.enamel);
   c.cornice(K, hw, hd, H - 0.35, 0.3, 0.35);
 
   // entrance tower
-  const tw = 2.0, tz = hd + 0.45, ty = H + 1.9;
-  K.mat(town === 'pewter' ? 0xa8a6a6 : 0xfff8f0, town === 'pewter' ? 'masonry' : 'plaster');
-  if (town === 'pewter') K.us = 0.25;
-  K.box(0, (3.35 + ty) / 2, tz - 2.2, tw * 2, ty - 3.35, 4.4, { b: 0.05 });
+  const tw = 2.15, tz = hd + 0.5, ty = H + 2.5, td = 2.4;
+  const body = town === 'pewter' ? 0xb4b0ac : 0xfff8f0;
+  K.mat(body, town === 'pewter' ? 'stone' : 'plaster');
+  K.box(0, (3.3 + ty) / 2, tz - td, tw * 2, ty - 3.3, td * 2, { b: 0.05 });
+  if (town === 'pewter') for (const i of [1, 3]) { K.push(0, 0, tz - td); c.facade(K, i, tw, td, (w) => c.ashlarWall(K, -w, w, 3.6, ty - 0.3, { col: body, cols: T.stone, row: 0.5, mortar: false })); K.pop(); }
   for (const s of [-1, 1]) {
+    const px = s * (tw - 0.35);
     K.mat(town === 'pewter' ? T.cap : town === 'viridian' ? T.wood : 0xffffff, town === 'pewter' ? 'stone' : town === 'viridian' ? 'wood' : 'plaster');
-    K.box(s * (tw - 0.3), (ty) / 2, tz - 0.25, 0.6, ty, 0.62, { b: 0.06, ao: 0.2 });
-    K.mat(RED, 'plain', CFX.enamel); K.box(s * (tw - 0.3), 0.35, tz - 0.25, 0.72, 0.7, 0.74, { b: 0.05 });
-    K.box(s * (tw - 0.3), 3.3, tz - 0.25, 0.7, 0.2, 0.72, { b: 0.04 });
-    C.rect(s * (tw - 0.3), tz - 0.25, 0.35, 0.36);
-    // sconce
-    K.mat(0xffc070, 'plain', FX.glow); K.ball(s * (tw - 0.3), 2.3, tz + 0.2, 0.14, 0.2, 0.14, 8, 6);
-    K.mat(PAL.iron, 'plain', FX.gloss); K.cyl(s * (tw - 0.3), 2.05, tz + 0.2, 0.06, 0.12, 0.1, 8); K.box(s * (tw - 0.3), 2.1, tz + 0.1, 0.08, 0.08, 0.2, { b: 0 });
+    K.box(px, ty / 2, tz - 0.25, 0.7, ty, 0.66, { b: 0.06, ao: 0.2 });
+    K.mat(RED, 'plain', CFX.enamel); K.box(px, 0.35, tz - 0.25, 0.82, 0.7, 0.78, { b: 0.05 });
+    K.box(px, 3.25, tz - 0.25, 0.8, 0.2, 0.76, { b: 0.04 });
+    C.rect(px, tz - 0.25, 0.4, 0.38);
+    K.mat(0xffc070, 'plain', FX.glow); K.ball(px, 2.3, tz + 0.25, 0.14, 0.2, 0.14, 8, 6);
+    K.mat(PAL.iron, 'plain', FX.gloss); K.cyl(px, 2.05, tz + 0.25, 0.06, 0.12, 0.1, 8); K.box(px, 2.1, tz + 0.15, 0.08, 0.08, 0.2, { b: 0 });
   }
   // canopy
   K.mat(RED, 'plain', CFX.enamel);
-  const can = [[-2.5, hd], [2.5, hd]]; for (let i = 0; i <= 12; i++) { const a = (i / 12) * Math.PI; can.push([Math.cos(a) * 2.5, tz + 0.3 + Math.sin(a) * 0.95]); }
-  c.slab(K, can, 3.38, 3.62, { b: 0.06 });
-  K.mat(0xffffff, 'plain', CFX.enamel); c.slab(K, can.map(([x, z]) => [x * 0.97, z - 0.04]), 3.28, 3.4, { b: 0.03 });
-  K.mat(0xffe0b0, 'plain', CFX.lamp); for (const x of [-1.2, 0, 1.2]) K.lathe(x, 3.26, tz + 0.55, [[0, 0], [0.18, 0.01]], 10);
+  const can = [[-2.6, hd], [2.6, hd]]; for (let i = 0; i <= 12; i++) { const a = (i / 12) * Math.PI; can.push([Math.cos(a) * 2.6, tz + 0.25 + Math.sin(a) * 0.85]); }
+  c.slab(K, can, 3.36, 3.6, { b: 0.06 });
+  K.mat(0xffffff, 'plain', CFX.enamel); c.slab(K, can.map(([x, z]) => [x * 0.97, z - 0.04]), 3.26, 3.38, { b: 0.03 });
+  K.mat(0xffe0b0, 'plain', CFX.lamp); for (const x of [-1.2, 0, 1.2]) K.lathe(x, 3.24, tz + 0.5, [[0, 0], [0.18, 0.01]], 10);
 
-  K.push(0, 0, tz);
-  c.sign(C, 'POKÉMON CENTER', 0, 4.2, 0.02, 3.7, 0.62, { bg: '#fff8ee', fg: '#d8382a', frame: RED, size: 0.78 });
-  // arched crown carrying the medallion
-  K.mat(0xfff8f0, 'plain', CFX.enamel); K.extrude(archPts(3.0, 2.3, 1.5, 14).map(([x, y]) => [x, y + 4.6]), -0.6, 0.12, { b: 0.06 });
-  K.mat(RED, 'plain', CFX.enamel);
-  K.sweep([[1.55, 4.6, 0.1], ...archPts(3.1, 2.35, 1.55, 14).slice(2).map(([x, y]) => [x, y + 4.6, 0.1]), [-1.55, 4.6, 0.1]], chamferRect(0.26, 0.4, 0.06), { up: [0, 0, 1] });
-  c.ballBadge(K, 0, 5.5, 0.12, 0.72, { rim: 0xffd9c8, glow: true });
+  K.push(0, 0, tz + 0.3);
+  K.mat(RED, 'plain', CFX.enamel); K.box(0, 4.45, -0.2, 4.3, 0.8, 0.5, { b: 0.05 });
+  c.sign(C, 'POKÉMON CENTER', 0, 4.45, 0, 4.5, 0.82, { bg: '#fff8ee', fg: '#d8382a', frame: RED, size: 0.8, d: 0.2 });
   K.pop();
-  K.push(0, 0, tz - 2.2);
-  if (town === 'pewter') { K.mat(T.cap, 'stone'); c.cornice(K, tw, 2.2, ty - 0.3, 0.3, 0.4); c.hipRoof(K, tw + 0.35, 2.55, ty + 0.2, 1.3, { ...roof, col: 0xc8402e, alt: 0xa8382c, round: 0.05, flare: 0.05, trim: T.cap, trimTex: 'stone' }); }
-  else { K.mat(RED, 'plain', CFX.enamel); c.cornice(K, tw, 2.2, ty - 0.3, 0.28, 0.4); K.mat(0xf4ece4); K.box(0, ty + 0.1, 0, tw * 2 + 0.3, 0.1, 4.7, { b: 0 }); }
+  K.push(0, 0, tz);
+  const by = 5.95;
+  if (town === 'pewter') {
+    c.ashlarWall(K, -tw + 0.7, tw - 0.7, 4.9, ty - 0.3, { col: body, cols: T.stone, row: 0.5, mortar: false });
+    K.mat(T.cap, 'stone'); K.extrude(c.polyPts(1.25, 8, Math.PI / 8).map(([x, y]) => [x, y + by + 0.1]), -0.2, 0.25, { b: 0.08, smooth: 0.95 });
+    c.ballBadge(K, 0, by + 0.1, 0.25, 0.8, { rim: RED, glow: true });
+  } else {
+    // arched crown carrying the medallion
+    const cr = 1.55, cy0 = 4.95, ch = 2.75;
+    K.mat(0xfff8f0, 'plain', CFX.enamel); K.extrude(archPts(cr * 2, ch, cr, 16).map(([x, y]) => [x, y + cy0]), town === 'viridian' ? -3.5 : -1.6, 0.14, { b: 0.06 });
+    K.mat(RED, 'plain', CFX.enamel);
+    K.sweep([[cr + 0.05, cy0, 0.12], ...archPts(cr * 2 + 0.1, ch + 0.05, cr + 0.05, 16).slice(2).map(([x, y]) => [x, y + cy0, 0.12]), [-cr - 0.05, cy0, 0.12]], chamferRect(0.28, 0.42, 0.06), { up: [0, 0, 1] });
+    c.ballBadge(K, 0, by + 0.2, 0.14, 0.82, { rim: 0xffd9c8, glow: true });
+  }
+  K.pop();
+  K.push(0, 0, tz - td);
+  if (town === 'pewter') {
+    K.mat(T.cap, 'stone'); c.cornice(K, tw, td, ty - 0.3, 0.3, 0.4);
+    K.box(0, ty + 0.45, td - 0.1, 3.0, 0.8, 0.5, { b: 0.06 });
+    c.hipRoof(K, tw + 0.35, td + 0.35, ty + 0.2, 1.3, slate);
+  } else if (town === 'viridian') {
+    c.gableZ(K, { hl: td, hd: tw, y: ty, rise: 1.9, over: 0.4, x0: -td + 0.2, x1: td + 0.6, barge1: false, rafters: false, sagY: 0, ...roof, ridge: 0xb83a2c, rr: 0.18 });
+    K.push(0, 0, td); K.mat(body, 'plaster'); K.face([[-tw, ty, 0], [tw, ty, 0], [0, ty + 2.0, 0]], [0, 0, 1]); K.pop();
+  } else {
+    K.mat(RED, 'plain', CFX.enamel); c.cornice(K, tw, td, ty - 0.3, 0.28, 0.4); K.mat(0xf4ece4); K.box(0, ty + 0.1, 0, tw * 2 + 0.3, 0.1, td * 2 + 0.3, { b: 0 });
+    for (const s of [-1, 1]) { K.mat(0xffffff, 'plaster'); K.cyl(s * tw, ty, td - 0.2, 0.3, 0.28, 0.6, 10); c.dome(K, s * tw, ty + 0.65, td - 0.2, 0.38, 0.5, { col: T.acc, seg: 12, base: false, point: 0.4 }); }
+  }
   K.pop();
 
   // rooftop crown with the turning ball
-  const cz = -0.9, cy = R.top;
+  const cz = -1.6, cy = R.top, ball = (S) => c.pokeBall(S, 0, 0, 0, 0.95, { glow: true, both: true });
   if (town === 'cerulean') {
-    K.mat(0xffffff, 'plaster'); K.cyl(0, cy, cz, 1.7, 1.7, 1.1, 24, { top: false });
-    for (let i = 0; i < 8; i++) { K.push(0, 0, cz, (i / 8) * TAU); K.push(0, 0, 1.68); glass(K, archPts(0.5, 0.75, 0.25, 6).map(([x, y]) => [x, y + cy + 0.2]), 0.04, i % 2 === 0); K.pop(); K.pop(); }
-    c.dome(K, 0, cy + 1.15, cz, 1.85, 1.5, { col: RED, ribs: 8, rib: 0xffffff, rw: 0.07 });
-    c.spinner(C, 0, cy + 2.55, cz, 0.5, Object.assign((S) => c.pokeBall(S, 0, 0, 0, 0.75, { glow: true, both: true }), { lift: 0.75 }));
+    K.mat(0xffffff, 'plaster'); K.cyl(0, cy, cz, 1.8, 1.8, 1.5, 24, { top: false });
+    for (let i = 0; i < 8; i++) { K.push(0, 0, cz, (i / 8) * TAU); K.push(0, 0, 1.78); glass(K, archPts(0.6, 1.0, 0.3, 6).map(([x, y]) => [x, y + cy + 0.3]), 0.04, i % 2 === 0); K.pop(); K.pop(); }
+    c.dome(K, 0, cy + 1.55, cz, 1.95, 1.7, { col: RED, ribs: 8, rib: 0xffffff, rw: 0.07 });
+    c.spinner(C, 0, cy + 3.15, cz, 0.5, 1.0, ball);
   } else if (town === 'pewter') {
-    K.mat(0xa8a6a6, 'masonry'); K.us = 0.25; K.box(0, cy + 0.6, cz, 3.0, 1.3, 2.6, { b: 0.04 });
-    K.push(0, 0, cz); c.quoins(K, 1.5, 1.3, cy, cy + 1.2, T.cap, 0.8);
-    c.allSides(K, 1.5, 1.3, () => windowUnit(K, 0, cy + 0.65, 1.2, 0.7, { flat: true, trim: T.cap, lit: true, cols: 3, rows: 1 }));
-    c.hipRoof(K, 1.9, 1.7, cy + 1.4, 1.0, { ...roof, col: 0xc8402e, alt: 0xa8382c, round: 0.05, flare: 0.05, trim: T.cap, trimTex: 'stone' });
+    K.mat(0xa8a6a6, 'masonry'); K.us = 0.25; K.box(0, cy + 0.8, cz, 3.2, 1.7, 2.6, { b: 0.04 });
+    K.push(0, 0, cz); c.quoins(K, 1.6, 1.3, cy, cy + 1.6, T.cap, 0.8);
+    c.allSides(K, 1.6, 1.3, () => windowUnit(K, 0, cy + 0.9, 1.3, 0.8, { flat: true, trim: T.cap, lit: true, cols: 3, rows: 1 }));
+    c.hipRoof(K, 2.0, 1.7, cy + 1.8, 1.1, slate);
     K.pop();
-    c.spinner(C, 0, cy + 2.3, cz, 0.5, Object.assign((S) => c.pokeBall(S, 0, 0, 0, 0.75, { glow: true, both: true }), { lift: 0.75 }), 0.8, T.cap);
+    c.spinner(C, 0, cy + 2.8, cz, 0.5, 1.0, ball, 0.8, T.cap);
   } else {
-    K.mat(0xfff8f0, 'plaster'); K.cyl(0, cy, cz, 1.6, 1.5, 0.9, 20, { top: false });
-    for (let i = 0; i < 10; i++) { K.push(0, 0, cz, (i / 10) * TAU); glass(K, [[-0.3, cy + 0.2], [0.3, cy + 0.2], [0.3, cy + 0.75], [-0.3, cy + 0.75]], 1.57, true); K.pop(); }
-    coneRoof(K, 0, cy + 0.95, cz, 2.1, 1.1, { col: RED, alt: 0xf06a40, seg: 20, flare: 0.3, lite: true, tw: 0.55, step: 0.4, round: 0.8, under: 0xfff4ea });
-    c.spinner(C, 0, cy + 1.9, cz, 0.6, Object.assign((S) => c.pokeBall(S, 0, 0, 0, 0.75, { glow: true, both: true }), { lift: 0.75 }));
+    K.mat(0xfff8f0, 'plaster'); K.cyl(0, cy - 1.2, cz, 1.7, 1.6, 2.5, 20, { top: false });
+    for (let i = 0; i < 10; i++) { K.push(0, 0, cz, (i / 10) * TAU); glass(K, [[-0.32, cy + 0.4], [0.32, cy + 0.4], [0.32, cy + 1.1], [-0.32, cy + 1.1]], 1.66, true); K.pop(); }
+    coneRoof(K, 0, cy + 1.35, cz, 2.3, 1.2, { col: RED, alt: 0xf06a40, seg: 20, flare: 0.3, lite: true, tw: 0.55, step: 0.4, round: 0.8, under: 0xfff4ea });
+    c.spinner(C, 0, cy + 2.35, cz, 0.6, 1.0, ball);
   }
-  for (const s of [-1, 1]) c.flagPole(C, s * (R.tw - 0.1), R.top, -R.td + 0.1, 2.6, 1.5, 0.8, [RED, 0xffffff]);
+  for (const s of [-1, 1]) c.flagPole(C, s * (R.tw - 0.1), R.top, -R.td + 0.1, 3.0, 1.6, 0.9, [RED, 0xffffff]);
 
   c.steps(K, hd, 2.7, T.cap, { mat: RED, flare: 0.6 });
   for (const s of [-1, 1]) {
-    c.planter(C, s * 3.6, hd + 0.55, 2.4, 0.7, { col: town === 'viridian' ? T.wood : T.cap, tex: town === 'viridian' ? 'wood' : 'stone', cap: town === 'viridian' ? T.acc : town === 'cerulean' ? T.acc : 0xb8b4ae, flowers: s < 0 ? T.flowers : T.flowers2, leaf: town === 'pewter' ? 0x6a8a3a : undefined });
+    c.planter(C, s * 3.65, hd + 0.55, 2.2, 0.7, { col: town === 'viridian' ? T.wood : T.cap, tex: town === 'viridian' ? 'wood' : 'stone', cap: town === 'viridian' ? T.acc : town === 'cerulean' ? T.acc : 0xb8b4ae, flowers: s < 0 ? T.flowers : T.flowers2, leaf: town === 'pewter' ? 0x6a8a3a : undefined });
   }
   if (town === 'viridian') {
     c.facade(K, 3, hw, hd, () => c.ivy(K, 0, 0.4, 3.8, 0.9));
@@ -146,7 +168,7 @@ export function center(C, b, town) {
     for (const s of [-1, 1]) { K.mat(T.acc, 'plain', CFX.enamel); K.box(s * 5.4, 0.3, hd + 0.6, 0.7, 0.6, 0.7, { b: 0.05 }); c.topiary(K, s * 5.4, 0.5, hd + 0.6, 1.7); C.circ(s * 5.4, hd + 0.6, 0.4); }
   }
   if (town === 'pewter') {
-    C.smoke.push(chimney(K, -3.2, -2.2, H, R.top + 1.2, 1.0, 1.0, { col: 0x9c9ca0, cols: T.stone, cap: T.cap }));
+    C.smoke.push(chimney(K, -3.6, 0.6, H, R.top + 1.4, 1.0, 1.0, { col: 0x9c9ca0, cols: T.stone, cap: T.cap }));
     C.put(-hw - 0.9, 0, -HP, (P) => { bench(P.K, 0x9a7050); P.rect(0, 0, 1, 0.35); });
   }
   if (town === 'cerulean') for (const s of [-1, 1]) c.lamp(C, s * 5.5, hd + 0.8, 2.8, 0x2a5a9a);
@@ -180,11 +202,13 @@ function vending(K) {
 }
 /** Shopping bag emblem. */
 function bagEmblem(K) {
+  K.push(0, 0, 0, 0, 0, 0, 1.5);
   K.mat(0xffffff, 'plain', CFX.enamel);
   K.extrude([[-0.62, -0.6], [0.62, -0.6], [0.52, 0.4], [-0.52, 0.4]], -0.25, 0.25, { b: 0.06 });
   K.mat(BLUE, 'plain', CFX.enamel); K.torus(0, 0.4, 0, 0.3, 0.07, 10, 6, Math.PI);
   K.box(0, 0.3, 0, 1.1, 0.16, 0.54, { b: 0.03 });
   for (const s of [0, Math.PI]) { K.push(0, 0, 0, s); c.ballBadge(K, 0, -0.15, 0.25, 0.3, { rim: false, top: BLUE, d: 0.06 }); K.pop(); }
+  K.pop();
 }
 
 export function mart(C, b, town) {
@@ -200,7 +224,7 @@ export function mart(C, b, town) {
     ws.forEach((h, i) => c.shopWindow(K, h, { frame: blue, bg: 0xfff0d8, side: 0xe6ecf4, transom: 0.4 }, (q, z) => goods(K, q, z, i)));
     for (const s of [-1, 1]) {
       K.mat(blue, 'plain', CFX.enamel); K.box(s * 2.55, 0.68, 0.12, 1.9, 0.3, 0.16, { skip: 'z' });
-      c.awning(C, s * 2.55, 2.2, 3.3, 1.0, 0.45, blue, 0xffffff);
+      c.awning(C, s * 2.55, 2.2, 3.3, 0.95, 0.5, blue, 0xffffff);
     }
     K.mat(blue, 'plain', CFX.enamel); K.box(0, 3.2, 0.4, 2.5, 0.2, 0.8, { b: 0.06 });
     c.sign(C, 'POKÉ MART', 0, 3.92, 0.08, 5.2, 0.82, { bg: '#2a66c4', fg: '#ffffff', frame: 0xffffff, icon: true, size: 0.8, shadow: 'rgba(10,20,60,0.5)' });
@@ -216,11 +240,11 @@ export function mart(C, b, town) {
   // mansard roof
   K.mat(town === 'pewter' ? T.cap : 0xffffff, town === 'pewter' ? 'stone' : 'plain', town === 'pewter' ? 0 : CFX.enamel); c.cornice(K, hw, hd, H - 0.05, 0.4, 0.35);
   const roof = { col: blue, alt: mix(blue, 0x6ab0f0, 0.4), trim: 0xffffff, ridge: 0xf4f6fa, under: 0xe8ecf2, tw: 0.6, step: 0.45, rr: 0.13, deck: 0xdfe6ee };
-  const R = town === 'cerulean' ? c.hipRoof(K, hw + 0.45, hd + 0.45, H + 0.4, 1.7, { ...roof, run: 1.3, arch: 0.08, flare: 0.1 })
-    : town === 'pewter' ? c.hipRoof(K, hw + 0.4, hd + 0.4, H + 0.4, 1.8, { ...roof, run: 1.1, round: 0.05, flare: 0.05, ridge: 0x8a8c94 })
-      : c.hipRoof(K, hw + 0.55, hd + 0.55, H + 0.4, 1.8, { ...roof, run: 1.4, round: 0.8, flare: 0.3 });
+  const R = town === 'cerulean' ? c.hipRoof(K, hw + 0.45, hd + 0.45, H + 0.4, 1.3, { ...roof, run: 1.6, arch: 0.08, flare: 0.1 })
+    : town === 'pewter' ? c.hipRoof(K, hw + 0.4, hd + 0.4, H + 0.4, 2.1, { ...roof, run: 1.0, round: 0.05, flare: 0.05, ridge: 0x8a8c94, trim: T.cap, trimTex: 'stone' })
+      : c.hipRoof(K, hw + 0.6, hd + 0.6, H + 0.4, 1.9, { ...roof, run: 1.8, round: 0.8, flare: 0.35 });
   // eyebrow dormers in the mansard
-  for (const x of [-1.8, 1.8]) {
+  if (town !== 'cerulean') for (const x of [-1.8, 1.8]) {
     K.push(x, H + 0.55, hd + 0.15);
     K.mat(0xffffff, 'plain', CFX.enamel); K.extrude(archPts(1.3, 1.15, 0.65, 10), -1.2, 0, { b: 0.05 });
     glass(K, archPts(0.9, 0.85, 0.45, 8).map(([a, q]) => [a, q + 0.12]), 0.02, x < 0);
@@ -230,9 +254,22 @@ export function mart(C, b, town) {
   // rooftop sign frame and turning bag
   K.mat(0xffffff, 'plain', CFX.enamel); K.box(0, R.top + 0.35, 0.4, 2.2, 0.6, 1.6, { b: 0.08 });
   K.mat(blue, 'plain', CFX.enamel); K.box(0, R.top + 0.7, 0.4, 2.4, 0.16, 1.8, { b: 0.05 });
-  c.spinner(C, 0, R.top + 0.75, 0.4, 0.5, Object.assign((S) => bagEmblem(S), { lift: 0.75 }), 0.9);
+  c.spinner(C, 0, R.top + 0.75, 0.4, 0.5, 1.0, bagEmblem, 0.9);
   for (const s of [-1, 1]) c.flagPole(C, s * (R.tw - 0.2), R.top, R.td - 0.2, 2.2, 1.3, 0.6, [blue, 0xffffff], { pennant: true });
-  if (town === 'cerulean') c.balustrade(K, [-R.tw, R.top + 0.1, R.td], [R.tw, R.top + 0.1, R.td], 0.5, 0xffffff);
+  if (town === 'cerulean') {
+    c.balustrade(K, [-R.tw, R.top + 0.1, R.td], [R.tw, R.top + 0.1, R.td], 0.6, 0xffffff);
+    for (const s of [-1, 1]) {
+      c.balustrade(K, [s * R.tw, R.top + 0.1, R.td], [s * R.tw, R.top + 0.1, -R.td], 0.6, 0xffffff);
+      K.mat(0xffffff, 'plaster'); K.cyl(s * (hw - 0.1), H + 0.2, hd - 0.1, 0.55, 0.5, 1.3, 14);
+      c.dome(K, s * (hw - 0.1), H + 1.6, hd - 0.1, 0.62, 0.8, { col: blue, seg: 14, point: 0.4, base: 0xffffff });
+      K.mat(PAL.brass, 'plain', FX.gloss); K.ball(s * (hw - 0.1), H + 2.5, hd - 0.1, 0.1, 0.14, 0.1, 8, 5);
+    }
+  }
+  if (town === 'pewter') for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    K.mat(T.cap, 'stone'); K.box(sx * hw, H + 0.9, sz * hd, 0.8, 1.4, 0.8, { b: 0.06 });
+    K.mat(0x7a7e88, 'stone'); K.lathe(sx * hw, H + 1.6, sz * hd, [[0.62, 0], [0, 0.9]], 4, { a0: Math.PI / 4 });
+  }
+  if (town === 'viridian') for (const s of [-1, 1]) { K.mat(T.wood, 'wood'); K.box(s * 1.22, 1.6, hd + 0.12, 0.2, 3.2, 0.24); }
 
   c.steps(K, hd, 2.3, T.cap, { mat: blue });
   C.put(hw + 0.65, -1.6, HP, (P) => { vending(P.K); P.rect(0, 0, 0.6, 0.45); });
@@ -293,6 +330,8 @@ export function lodge(C, b) {
   K.mat(0x8a5634, 'wood'); for (const s of [-1, 1]) K.beam([-s * 0.5, gy + 3.4, 0.85], [s * 0.6, gy + 5.1, 0.85], 0.3, 0.12, { up: [0, 0, 1] });
   K.mat(PAL.iron); K.rod([0, gy, -0.8], [0, gy - 0.4, -0.8], 0.02, 0.02, 4); lantern(K, 0, gy - 0.65, -0.8, 1.3);
   K.pop();
+  const dst = { wall: 0xc89464, wallTex: 'boards', timber: dark, trim: 0xf0dcc0, roof: roof.col, roof2: roof.alt, barge: roof.barge, round: 0.1 };
+  for (const s of [-1, 1]) { K.push(s * 2.4, H + 0.9, -2.7, Math.PI); c.dormer(K, dst, 1.8, 1.5, 2.8, s < 0); K.pop(); }
   // massive fieldstone chimney
   const co = { col: stones[0], cols: stones, cap, row: 0.4 };
   chimney(K, hw + 0.45, -1.4, -0.5, 3.0, 1.3, 2.4, { ...co, bare: true });
@@ -304,6 +343,10 @@ export function lodge(C, b) {
   C.put(3.6, hd + 0.7, 0, (P) => { barrel(P.K); P.circ(0, 0, 0.38); });
   C.put(4.5, hd + 0.8, 0.3, (P) => { crate(P.K, 0.8); P.circ(0, 0, 0.5); });
   c.steps(K, hd, 3.0, cap, { mat: RED });
+  // crossed skis and a pack by the wall
+  K.push(-4.75, 0, hd + 0.45, 0, -0.15);
+  for (const s of [-1, 1]) { K.mat(s < 0 ? RED : 0xf0b040, 'plain', CFX.enamel); K.rbox(0, 1.2, s * 0.03, 0.14, 2.4, 0.04, 0, 0, s * 0.18, { b: 0.01 }); }
+  K.pop();
   // base-camp pennants
   for (const s of [-1, 1]) { c.flagPole(C, s * 5.9, 0, hd + 1.2, 4.6, 1.6, 0.7, [RED, 0xfff0d8], { pennant: true, pole: dark, r: 0.09 }); C.circ(s * 5.9, hd + 1.2, 0.15); }
   c.bunting(C, [-5.9, 4.2, hd + 1.2], [-gw - 0.4, gy - 0.1, hd + dep + 0.7], 0.5, 7, [RED, 0xf0b040, 0xfff0d8]);

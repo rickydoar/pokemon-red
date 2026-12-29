@@ -1,6 +1,6 @@
-import { FX, mix, mul, chamferRect, archPts, circlePts, curve, sag, roundRect } from '../../town/kit.js';
-import { PAL, bush, pot, wall, hole, glass, windowUnit, archWindow, roundWindow, door, gableRoof, gableFill, lantern, wallLantern, chimney, flowerBox } from '../../town/parts.js';
-import { barrel, crate, bench } from '../../town/props.js';
+import { FX, mix, chamferRect, curve } from '../../town/kit.js';
+import { PAL, pot, wall, hole, windowUnit, archWindow, roundWindow, door, gableRoof, gableFill, chimney } from '../../town/parts.js';
+import { barrel, crate } from '../../town/props.js';
 import { CFX } from './mat.js';
 import { tileBand } from './services.js';
 import * as c from './common.js';
@@ -43,13 +43,13 @@ function balcony(K, x, y, w, d, col) {
 
 // ================================================================ bike shop
 export function bikeShop(C, b) {
-  const { K } = C, hw = b.w / 2, hd = b.d / 2, F0 = 0.5, M = 3.9, H = 6.8, TEAL = 0x2a9a9a, ACC = 0xffb030;
+  const { K } = C, hw = b.w / 2, hd = b.d / 2, F0 = 0.5, M = 3.9, H = 7.1, TEAL = 0x2a9a9a, ACC = 0xffb030;
   c.plinth(K, hw, hd, F0, { gap: 1.0, cols: STONES, col: STONES[0], cap: 0xf2f2ee, dressed: true });
   const AW = (h, o) => archWindow(K, h.x, h.y0, h.w, h.h, { recess: true, trim: BLUE, wall: WHITE, key: BLUE, sill: WHITE, boxCol: WHITE, ...o });
   c.allSides(K, hw, hd, (w, i) => {
     const D = hole(0, 1.5, 1.6, 2.8);
     const lo = i === 0 ? [hole(-2.45, 1.9, 1.9, 2.0), hole(2.45, 1.9, 1.9, 2.0)] : [-1.7, 1.7].map((x) => hole(x, 2.2, 1.1, 1.8));
-    const up = (i % 2 ? [-1.7, 1.7] : [-2.4, 0, 2.4]).map((x) => hole(x, M + 1.4, 1.1, 1.9));
+    const up = (i % 2 ? [-1.7, 1.7] : [-2.4, 0, 2.4]).map((x) => hole(x, M + 1.75, 1.1, 1.7));
     K.mat(WHITE, 'plaster'); wall(K, -w, w, 0, M, i === 0 ? [D, ...lo] : lo); wall(K, -w, w, M, H, up, [0.9, 1, 0.8]);
     if (i === 0) {
       c.glassDoor(K, D, { acc: TEAL, casing: TEAL, transom: 0.4 });
@@ -70,10 +70,12 @@ export function bikeShop(C, b) {
   // giant wheel in the gable
   K.mat(0xd8ecfa, 'plain', CFX.enamel); c.disc(K, 0, H + 1.5, 0.12, 1.15, 0.06, 28);
   K.mat(BLUE, 'plain', CFX.enamel); K.torus(0, H + 1.5, 0.18, 1.15, 0.1, 28, 6);
-  C.spin(0, H + 1.5, 0.3, [0, 0, 1], -1.2, (S) => wheel(S, 0, 0, 0.92, ACC, 12));
+  C.spin(0, H + 1.5, 0.3, [0, 0, 1], -1.2, (S) => wheel(S, 0, 0, 0.92, 0xe8503e, 12));
+  for (const s of [-1, 1]) { K.mat(BLUE, 'plain', CFX.enamel); K.torus(s * 2.6, H + 0.75, 0.15, 0.3, 0.07, 14, 5); K.mat(ACC, 'plain', CFX.enamel); c.disc(K, s * 2.6, H + 0.75, 0.12, 0.2, 0.06, 12); }
+  K.mat(ACC, 'plain', CFX.enamel); K.ball(0, H + 3.05, 0.15, 0.18, 0.18, 0.1, 10, 6);
   for (const s of [-1, 1]) { K.mat(WHITE, 'stone'); K.lathe(s * (hw + 0.1), H + 0.7, 0, [[0.2, 0], [0.1, 0.2], [0.25, 0.45], [0, 0.75]], 10); }
-  c.awning(C, 0, 7.2, 3.75, 1.1, 0.5, TEAL, 0xffffff);
-  c.sign(C, 'MIRACLE CYCLE', 0, 4.05, 0.14, 4.6, 0.6, { bg: '#ffffff', fg: '#1f8a8a', frame: TEAL, size: 0.8 });
+  c.awning(C, 0, 7.2, 3.65, 1.1, 0.5, TEAL, 0xffffff);
+  c.sign(C, 'MIRACLE CYCLE', 0, 4.12, 0.14, 5.0, 0.7, { bg: '#ffffff', fg: '#1f8a8a', frame: TEAL, size: 0.8 });
   K.pop();
   c.flagPole(C, 0, H + 3.9, hd - 0.1, 1.6, 1.4, 0.7, [TEAL, ACC]);
   c.steps(K, hd, 2.2, 0xe8e8e4, { mat: TEAL });
@@ -84,13 +86,13 @@ export function bikeShop(C, b) {
     P.K.push(0, 0, 0.2); bike(P.K, ACC); P.K.pop();
     P.rect(0, 0, 1.0, 0.4);
   });
-  C.put(2.7, hd + 0.9, 0.2, (P) => {
+  C.put(4.9, hd + 1.2, -0.3, (P) => {
     P.K.mat(0x8a5a38, 'wood'); P.K.box(0, 0.6, 0, 0.1, 1.2, 0.1);
     c.sign(P, 'SOLD OUT', 0, 1.3, 0.05, 1.3, 0.45, { bg: '#e8503e', fg: '#ffffff', frame: WHITE, d: 0.06, f: 0.05, px: 96 });
     P.circ(0, 0, 0.3);
   });
-  c.urn(K, 3.9, 0, hd + 0.6, 1.1, WHITE, PINK); C.circ(3.9, hd + 0.6, 0.35);
-  c.facade(K, 1, hw, hd, () => { c.ivy(K, 0, 0.4, 5.5, 1.0, [0xff5aa0, 0xff8ac0]); });
+  c.planter(C, 2.5, hd + 0.5, 1.9, 0.55, { col: WHITE, cap: TEAL, h: 0.35, flowers: PINK });
+  c.facade(K, 1, hw, hd, () => { c.ivy(K, 0, 0.4, 6.0, 1.6, [0xff5aa0, 0xff8ac0]); c.ivy(K, 0.3, 4.5, 2.0, 2.4, [0xff5aa0, 0xff8ac0]); });
   C.put(-hw - 0.5, 0, HP, (P) => { bike(P.K, 0x50b070); P.rect(0, 0, 0.9, 0.3); });
   return 10;
 }
@@ -108,7 +110,7 @@ function net(C, x, y, z, w, h) {
   const W = C.F2; c.sync(C.K, W, () => {
     W.mat(0x6a9a8a, 'rope'); W.phase = W.R();
     const P = (u, v) => [x + (u - 0.5) * w, y - v * h - Math.sin(u * Math.PI) * 0.3 * (0.4 + v), z + Math.sin(u * Math.PI) * 0.1 * v];
-    const n = 8, m = 6, t = 0.012;
+    const n = 8, m = 6, t = 0.02;
     const strip = (f, k) => c.clothGrid(W, k, 1, f, (u, v) => 0.06 * f.v(u, v), (u, v) => f.v(u, v) * 2);
     for (let i = 0; i <= n; i++) { const f = (a, b) => { const p = P(i / n, a); return [p[0] + (b - 0.5) * t * 2, p[1], p[2]]; }; f.v = (a) => a; strip(f, m); }
     for (let j = 0; j <= m; j++) { const f = (a, b) => { const p = P(a, j / m); return [p[0], p[1] + (b - 0.5) * t * 2, p[2]]; }; f.v = () => j / m; strip(f, n); }
@@ -124,18 +126,25 @@ function rowboat(K, col) {
   K.mat(0xc08c5c, 'wood'); for (const x of [-0.7, 0.2, 0.9]) K.box(x, 0.42, 0, 0.28, 0.05, 1.05, { b: 0.01 });
   K.beam([-1.2, 0.5, -0.2], [1.0, 0.55, 0.25], 0.05); K.box(1.1, 0.55, 0.27, 0.5, 0.03, 0.16, { b: 0 });
 }
+/** Carp streamer swimming downwind. */
 function windsock(C, x, y, z, len, col) {
+  const yaw = C.K.world(1, 0, 0).sub(C.K.world(0, 0, 0)), dir = Math.atan2(-yaw.z, yaw.x) + Math.PI - 0.3;
   const p = C.K.world(x, y, z), W = C.F2;
-  W.M.identity(); W.NM.identity(); W.push(p.x, p.y, p.z, -0.64);
+  W.M.identity(); W.NM.identity(); W.push(p.x, p.y, p.z, dir);
   W.mat(col, 'cloth'); W.phase = W.R();
-  const n = 10, m = 8, base = W.n;
+  const n = 12, m = 10, base = W.n, R0 = len * 0.17;
   for (let i = 0; i <= n; i++) for (let j = 0; j <= m; j++) {
-    const u = i / n, a = (j / m) * TAU, r = len * 0.16 * (1 - u * 0.6) * (u < 0.15 ? 0.85 + u : 1);
-    W.sway = u * len * 0.12; W.fx = u * len; W.col(i === 0 ? 0xffffff : i % 3 === 0 ? 0xfff0e0 : col);
-    W.v(u * len, Math.cos(a) * r - u * 0.15, Math.sin(a) * r, 0, Math.cos(a) * 0.3, 1, u, j / m, 0.85 + 0.15 * Math.cos(a));
+    const u = i / n, a = (j / m) * TAU, r = R0 * (u < 0.25 ? 0.8 + u * 0.8 : 1 - (u - 0.25) * 0.75 + (u > 0.85 ? (u - 0.85) * 2 : 0));
+    const flat = u > 0.7 ? 1 - (u - 0.7) * 2.5 : 1;
+    W.sway = u * len * 0.1; W.fx = u * len;
+    W.col(i === 0 ? 0xffd040 : i === 1 ? 0xffffff : i === 2 ? 0x303848 : (i + (j % 2)) % 2 && i < 10 ? mix(col, 0xffffff, 0.35) : col);
+    W.v(0.3 + u * len, Math.cos(a) * r - u * 0.2, Math.sin(a) * r * flat, 0, Math.cos(a) * 0.4, Math.sin(a) >= 0 ? 1 : 0.9, u, j / m, 0.85 + 0.15 * Math.cos(a));
   }
   for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const q = base + i * (m + 1) + j; W.quad(q, q + 1, q + m + 2, q + m + 1); }
   W.sway = 0; W.pop();
+  const K = C.K, M = K.M.clone(), N = K.NM.clone(); K.M.identity(); K.NM.identity(); K.push(p.x, p.y, p.z, dir);
+  K.mat(PAL.rope, 'rope'); for (const s of [-1, 1]) K.rod([0, 0, 0], [0.3, s * R0 * 0.8, 0], 0.012, 0.012, 3);
+  K.pop(); K.M.copy(M); K.NM.copy(N);
 }
 
 export function fisherHouse(C, b) {
@@ -158,24 +167,33 @@ export function fisherHouse(C, b) {
   const roof = { col: 0x3a78c8, alt: 0x5a98d8, trim: WHITE, under: 0xc8a07a, arch: 0.09, round: 0.1, tw: 0.46, step: 0.44, ridge: 0xe07a8a };
   const R = gableRoof(K, { hl: hw, hd, y: H, rise: 2.2, over: 0.7, gover: 0.5, flare: 0.2, ...roof });
   for (const i of [1, 3]) c.facade(K, i, hw, hd, () => { K.mat(WHITE, 'plaster'); gableFill(K, R, hd, H, hw); c.porthole(K, 0, H + 0.9, 0.4); });
-  C.smoke.push(chimney(K, 2.4, -1.4, H, R.top + 1.0, 0.85, 0.85, { col: 0xe8e6e0, cols: STONES, cap: BLUE }));
+  C.smoke.push(chimney(K, 2.6, -1.4, H, R.top + 1.0, 0.85, 0.85, { col: 0xe8e6e0, cols: STONES, cap: BLUE }));
+  // wall dormer rising over the balcony
+  K.push(0, 0, hd);
+  const R2 = c.gableZ(K, { hl: 1.5, hd: 1.5, y: H + 0.3, rise: 1.6, over: 0.35, x0: -0.45, x1: hd, barge1: false, rafters: false, sagY: 0, flare: 0.2, ...roof, rr: 0.16 });
+  K.mat(WHITE, 'plaster'); gableFill(K, R2, 1.5, H + 0.3, 0); K.box(0, H + 0.1, -1.5, 3.0, 0.5, 3.0, { b: 0 });
+  K.mat(BLUE, 'plain', CFX.enamel); K.box(0, H + 0.05, 0.08, 3.3, 0.22, 0.2);
+  c.porthole(K, 0, H + 0.85, 0.42, { lit: true, cross: WHITE });
+  K.pop();
+  K.mat(0xe4ecf4, 'stone'); for (const sx of [-1, 1]) for (const sz of [-1, 1]) K.box(sx * hw, (F0 + H) / 2, sz * hd, 0.36, H - F0, 0.36, { b: 0.05 });
   // fish weathervane
   K.mat(PAL.iron, 'plain', FX.gloss); K.rod([-2.6, R.top - 0.2, 0], [-2.6, R.top + 1.5, 0], 0.04, 0.03, 6);
-  C.spin(-2.6, R.top + 1.6, 0, [0, 1, 0], 0.6, (S) => { S.push(0, 0, 0, 2.5); S.mat(0xe8a040, 'plain', FX.gloss); S.extrude(fishPts(0.7), -0.04, 0.04); S.pop(); }, 0.5);
+  C.spin(-2.6, R.top + 1.8, 0, [0, 1, 0], 0.6, (S) => { S.push(0, 0, 0, 2.5); S.mat(0xe8a040, 'plain', FX.gloss); S.extrude(fishPts(1.0), -0.05, 0.05); S.pop(); }, 0.5);
 
   K.push(0, 0, hd);
   balcony(K, 0, M, 2.6, 1.0, NAVY);
-  net(C, 0, M + 0.85, 1.0, 2.2, 0.9);
+  for (const s of [-1, 1]) pot(K, s * 0.95, M + 0.09, 0.6, 0.8, PINK, BLUE);
   // hanging fish sign
-  K.mat(NAVY, 'plain', FX.gloss); K.rod([1.25, 3.0, 0], [1.25, 3.0, 1.2], 0.03, 0.03, 5);
-  C.spin(1.25, 3.0, 0.75, [0, 0, 1], 2.0, (S) => {
-    S.push(0, -0.4, 0, HP);
-    S.mat(0xf07a5a, 'plain', CFX.enamel); S.extrude(fishPts(0.42), -0.04, 0.04);
+  K.mat(NAVY, 'plain', FX.gloss); K.rod([0, 3.4, 0.9], [0, 3.4, 1.0], 0.03, 0.03, 5);
+  C.spin(0, 3.42, 0.9, [0, 0, 1], 2.0, (S) => {
+    S.push(0, -0.32, 0);
+    S.mat(0xf07a5a, 'plain', CFX.enamel); S.extrude(fishPts(0.4), -0.04, 0.04);
     S.mat(0xffffff); S.ball(0.25, 0.05, 0, 0.05, 0.05, 0.06, 6, 4);
-    S.mat(PAL.rope, 'rope'); for (const s of [-0.15, 0.15]) S.rod([s, 0.1, 0], [s, 0.4, 0], 0.012, 0.012, 3);
+    S.mat(PAL.rope, 'rope'); for (const s of [-0.15, 0.15]) S.rod([s, 0.1, 0], [s, 0.3, 0], 0.012, 0.012, 3);
     S.pop();
   }, 0.15);
-  lifeRing(K, -1.35, 2.2, 0.15, 0.3);
+  lifeRing(K, -1.4, 2.3, 0.15, 0.3);
+  for (const s of [-1, 1]) c.awning(C, s * 2.6, 2.0, 3.3, 0.8, 0.35, 0xe07a8a, 0xffffff);
   // note on the door
   c.sign(C, 'GONE FISHING', 0, 1.45, -0.1, 0.8, 0.3, { bg: '#fff6dc', fg: '#24508e', f: 0, style: 'sans', shadow: null, px: 64 });
   K.pop();
@@ -189,12 +207,12 @@ export function fisherHouse(C, b) {
   C.put(2.5, hd + 0.7, 0.1, (P) => { crate(P.K, 0.7, 0xb08a60); P.K.mat(0x9ab8d0, 'plain', FX.gloss); for (let i = 0; i < 3; i++) { P.K.push(0, 0.74, -0.18 + i * 0.18, 0.2 * i, HP); P.K.extrude(fishPts(0.25), -0.03, 0.03); P.K.pop(); } P.circ(0, 0, 0.45); });
   C.put(-2.3, hd + 0.7, 0, (P) => { barrel(P.K, 0.9, 0x8a6a50); P.circ(0, 0, 0.35); });
   C.put(-3.3, hd + 0.7, 0, (P) => { P.K.mat(PAL.rope, 'rope'); for (let i = 0; i < 3; i++) c.hring(P.K, 0, 0.07 + i * 0.1, 0, 0.32 - i * 0.03, 0.06, 12, 5); buoy(P.K, 0, 0.5, 0, 0xf06a3a, 0.25); P.circ(0, 0, 0.4); });
-  C.put(hw + 1.3, -0.3, HP, (P) => { rowboat(P.K, 0xe07a8a); P.rect(0, 0, 1.6, 0.65); });
+  C.put(hw + 1.3, 0.8, HP + 0.15, (P) => { rowboat(P.K, 0xe07a8a); P.rect(0, 0, 1.6, 0.65); });
   c.facade(K, 3, hw, hd, () => net(C, 0, 3.4, 0.3, 2.0, 1.8));
   // windsock mast
-  const mx = -hw - 1.0, mz = hd + 0.8;
+  const mx = -hw - 1.0, mz = hd + 1.0;
   K.mat(0xc8a07a, 'wood'); K.cyl(mx, -0.2, mz, 0.09, 0.06, 7.4, 8); K.mat(PAL.brass, 'plain', FX.gloss); K.ball(mx, 7.25, mz, 0.14, 0.14, 0.14, 8, 6);
-  windsock(C, mx, 6.8, mz, 2.2, 0xf0603a); windsock(C, mx, 5.9, mz, 1.8, 0x3a80e0); windsock(C, mx, 5.1, mz, 1.4, 0xf0b030);
+  windsock(C, mx, 6.7, mz, 2.8, 0xf0603a); windsock(C, mx, 5.6, mz, 2.3, 0x3a80e0); windsock(C, mx, 4.7, mz, 1.8, 0xf0a030);
   C.circ(mx, mz, 0.15);
   return 9;
 }

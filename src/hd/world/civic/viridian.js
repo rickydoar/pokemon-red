@@ -1,7 +1,6 @@
-import { FX, mix, mul, chamferRect, archPts, circlePts, curve } from '../../town/kit.js';
-import { PAL, FLOWERS, bush, pot, wall, hole, glass, windowUnit, archWindow, roundWindow, door, gableRoof, gableFill, coneRoof, lantern, wallLantern, chimney, flowerBox } from '../../town/parts.js';
+import { FX, chamferRect } from '../../town/kit.js';
+import { PAL, FLOWERS, bush, wall, hole, windowUnit, roundWindow, door, gableRoof, gableFill, coneRoof, lantern, wallLantern, chimney } from '../../town/parts.js';
 import { bench, mailbox, wateringCan, barrel } from '../../town/props.js';
-import { CFX } from './mat.js';
 import * as c from './common.js';
 
 const { HP, TAU } = c;
@@ -33,14 +32,14 @@ export function school(C, b) {
   const W = (h, o) => windowUnit(K, h.x, h.y, h.w, h.h, { trim: WHITE, cols: 2, rows: 3, ...o });
   c.allSides(K, hw, hd, (w, i) => {
     const D = hole(0, 1.55, 2.0, 2.9), xs = i === 0 ? [-2.6, 2.6] : [-1.8, 1.8];
-    const lo = xs.map((x) => hole(x, 2.3, i === 0 ? 1.4 : 1.5, 1.7)), up = (i === 0 ? [-2.6, 0, 2.6] : xs).map((x) => hole(x, M + 1.45, i === 0 ? 1.3 : 1.5, 1.5));
+    const lo = xs.map((x) => hole(x, 2.3, i === 0 ? 1.4 : 1.5, 1.7)), up = (i === 0 ? [-2.6, 0, 2.6] : xs).map((x) => hole(x, M + 1.45, i === 0 ? 1.15 : 1.5, 1.5));
     K.mat(CREAM, 'plaster'); wall(K, -w, w, 0, M, i === 0 ? [D, ...lo] : lo); wall(K, -w, w, M, H, up, [0.9, 1, 0.72]);
     if (i === 0) door(K, 0, 0.1, 2.0, 2.9, { double: true, col: 0xb8503a, frame: WOOD, wall: CREAM, rise: 0.4 });
-    lo.forEach((h, k) => W(h, { lit: (i + k) % 2 === 0, flowers: i === 0 ? FLOWERS[k] : null, boxCol: EVER }));
-    up.forEach((h, k) => W(h, { lit: (i + k) % 3 === 1, shutter: i === 0 ? null : EVER, sw: 0.38, louver: true, rows: 2 }));
+    lo.forEach((h, k) => W(h, { lit: (i + k) % 2 === 0, flowers: i === 0 ? FLOWERS[k] : null, boxCol: EVER, head: EVER }));
+    up.forEach((h, k) => W(h, { lit: (i + k) % 3 === 1, shutter: EVER, sw: i === 0 ? 0.3 : 0.38, louver: true, rows: 2, flowers: i === 0 && k === 1 ? FLOWERS[2] : null, boxCol: EVER }));
     c.timberFrame(K, w, F0, H, WOOD, i === 0 ? [] : [0], i === 0 ? 1.25 : 0);
     K.mat(WOOD, 'wood'); K.box(0, M, 0.1, w * 2 + 0.4, 0.3, 0.3, { skip: 'z' });
-    if (i === 0) for (const s of [-1, 1]) { K.box(s * 1.3, (M + H) / 2, 0.06, 0.22, H - M, 0.18, { skip: 'z' }); }
+    if (i === 0) { for (const s of [-1, 1]) K.box(s * 1.3, (M + H) / 2, 0.06, 0.2, H - M, 0.18, { skip: 'z' }); for (let x = -w + 0.4; x < w; x += 0.8) K.box(x, M - 0.25, 0.12, 0.16, 0.22, 0.26, { b: 0.03, skip: 'z' }); }
     else for (const s of [-1, 1]) { c.brace(K, s * 0.1, M + 0.15, s * 0.7, M + 1.2); }
   });
   const roof = { col: st.roof, alt: st.roof2, trim: WOOD, barge: WHITE, round: 0.7, tw: 0.55, step: 0.42, thick: 0.24 };
@@ -59,8 +58,7 @@ export function school(C, b) {
   c.leanTo(K, 0, 3.2, 3.35, 1.2, 0.35, { ...roof, trim: WHITE, under: WOOD });
   for (const s of [-1, 1]) wallLantern(K, s * 1.5, 2.4);
   K.pop();
-  // freestanding sign over the path? put it on the canopy fascia as a board
-  K.push(0, 0, hd + 1.27); c.sign(C, 'TRAINER SCHOOL', 0, 3.35, 0, 3.3, 0.55, { bg: '#2a6a46', fg: '#fff3d6', edge: '#f0c060', frame: WOOD, tex: 'wood', r: 0.05, d: 0.08, f: 0.07 }); K.pop();
+  K.push(0, 0, hd + 1.27); c.sign(C, 'TRAINER SCHOOL', 0, 3.4, 0, 3.8, 0.68, { bg: '#2a6a46', fg: '#fff3d6', edge: '#f0c060', frame: WOOD, tex: 'wood', r: 0.05, d: 0.08, f: 0.07 }); K.pop();
 
   // bell cupola
   const by = R.top - 0.5;
@@ -127,9 +125,10 @@ export function cottageHome(C, b) {
     C.rect(s * 1.3, hd + 0.7, 0.12, 0.5);
   }
   for (const z of [0.3, 1.1]) { K.mat(WHITE, 'wood'); K.sweep(Array.from({ length: 11 }, (_, k) => { const a = (k / 10) * Math.PI; return [Math.cos(a) * 1.3, 2.75 + Math.sin(a) * 0.6, z]; }), chamferRect(0.14, 0.14, 0.03), { up: [0, 0, 1] }); }
-  for (let k = 0; k <= 8; k++) { const a = (k / 8) * Math.PI; bush(K, Math.cos(a) * 1.35, 2.85 + Math.sin(a) * 0.6, 0.75 + K.rnd(-0.3, 0.3), 0.34, { n: 2, flowers: [0xff6a8a, 0xffa0b8, 0xffffff], nf: 5 }); }
-  for (const s of [-1, 1]) for (let k = 0; k < 4; k++) bush(K, s * 1.38, 0.6 + k * 0.6, 1.0 + K.rnd(-0.2, 0.1), 0.24, { n: 2, flowers: [0xff6a8a, 0xffa0b8], nf: 3 });
-  lantern(K, 0, 2.95, 0.7, 0.8);
+  const roses = [0xff6a8a, 0xffa0b8, 0xffffff];
+  for (let k = 0; k <= 14; k++) { const a = (k / 14) * Math.PI; bush(K, Math.cos(a) * 1.38, 2.85 + Math.sin(a) * 0.62, k % 2 ? 0.5 : 1.0, 0.4, { n: 2, flowers: roses, nf: 5, fs: 0.11 }); }
+  for (const s of [-1, 1]) for (let k = 0; k < 8; k++) bush(K, s * 1.4, 0.4 + k * 0.32, 0.5 + (k % 3) * 0.28, 0.3, { n: 1, flowers: roses, nf: 3, fs: 0.11 });
+  lantern(K, 0, 2.95, 1.1, 0.8);
   K.pop();
   const sc = { cols: STONES, col: STONES[0], row: 0.36 };
   chimney(K, -hw - 0.3, -1.3, -0.3, 2.8, 1.0, 1.8, { ...sc, bare: true });
@@ -137,7 +136,6 @@ export function cottageHome(C, b) {
   C.rect(-hw - 0.3, -1.3, 0.55, 0.95, 0, 8);
   c.steps(K, hd, 2.2);
   for (const s of [-1, 1]) { bush(K, s * 2.7, 0.4, hd + 0.6, 0.6, { sx: 1.6, flowers: FLOWERS[s < 0 ? 1 : 3], nf: 14 }); C.rect(s * 2.7, hd + 0.5, 1.0, 0.4); }
-  // napping hammock-side touches
   C.put(hw + 1.0, -0.5, HP, (P) => { bench(P.K); P.K.mat(0x8a6ab0, 'cloth'); P.K.ball(0.5, 0.62, 0, 0.3, 0.12, 0.22, 8, 5); P.rect(0, 0, 1, 0.35); });
   C.put(2.0, hd + 2.2, 0, (P) => { mailbox(P.K, 0x4a8a5a); P.circ(0, 0, 0.2); });
   C.put(-1.8, hd + 1.5, 0.6, (P) => wateringCan(P.K));

@@ -6,7 +6,6 @@ import { CFX } from './mat.js';
 export const HP = Math.PI / 2, TAU = Math.PI * 2;
 export const Q = QUALITY.k;
 export const seg = (n, min = 6) => Math.max(min, Math.round(n * Math.min(1.2, Math.max(0.6, Q))));
-export const lite = Q < 0.9;
 
 // ---------------- frames ----------------
 /** Enter the frame of one facade: 0 front (+Z), 1 right (+X), 2 back, 3 left. */
@@ -26,7 +25,6 @@ export function slab(K, pts, y0, y1, o = {}) {
 export function disc(K, x, y, z, r, d = 0.05, n = 20, b = 0.015) {
   K.push(x, y, z, 0, HP); K.cyl(0, 0, 0, r, r, d, n, { b }); K.pop();
 }
-export const ring = (K, x, y, z, R, r, n = 20, rs = 6) => K.torus(x, y, z, R, r, n, rs);
 export function hring(K, x, y, z, R, r, n = 20, rs = 5) { K.push(x, y, z, 0, HP); K.torus(0, 0, 0, R, r, n, rs); K.pop(); }
 
 /** Moulding band around a rectangle. prof: [[out, dy]] bottom to top. */
@@ -66,7 +64,7 @@ export function roundBody(K, hw, hd, r, y0, y1, o = {}) {
 
 // ---------------- masonry ----------------
 /** Dressed ashlar block on the XY plane. Cheaper and crisper than rubble. */
-export function ashlar(K, x, y, w, h, d, col, z = 0, bev = 0.05) {
+function ashlar(K, x, y, w, h, d, col, z = 0, bev = 0.05) {
   K.mat(K.vary(col, 0.07, 0.03), 'stone');
   const hw = w / 2, hh = h / 2, b = Math.min(bev, hw * 0.5, hh * 0.5);
   const c = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
@@ -182,7 +180,7 @@ export function backdrop(K, h, z, col) {
   K.quad(...ids);
 }
 /** Glints across an open display window. */
-export function glints(K, h, z) {
+function glints(K, h, z) {
   K.mat(0x9fb8c8, 'plain', CFX.room);
   for (const [o, w] of [[0.18, 0.1], [0.34, 0.04]]) {
     const x = h.x0 + h.w * o, s = h.h * 0.45, y0 = h.y0 + h.h * 0.45, y1 = h.y1 - 0.05;
@@ -192,7 +190,7 @@ export function glints(K, h, z) {
   }
 }
 /** Rectangular casing around a hole. */
-export function casing(K, h, col, t = 0.14, d = 0.14, tex = 'wood', fx = 0, bottom = true) {
+function casing(K, h, col, t = 0.14, d = 0.14, tex = 'wood', fx = 0, bottom = true) {
   K.mat(col, tex, fx);
   for (const s of [-1, 1]) K.box(h.x + s * (h.w / 2 + t / 2 - 0.02), h.y, d / 2 - 0.02, t, h.h + (bottom ? t : 0), d, { skip: 'z' });
   K.box(h.x, h.y1 + t / 2 - 0.02, d / 2, t * 2 + h.w, t, d + 0.04, { skip: 'z' });
@@ -314,7 +312,11 @@ export function leanTo(K, x, w, y, dep, drop, o) {
 /** Striped cloth awning with a scalloped valance. */
 export function awning(C, x, w, y, dep, drop, c1, c2 = 0xfff6e8, o = {}) {
   const { K, F2 } = C, n = Math.max(3, Math.round(w / 0.4)), sw = w / n;
-  const P = (u, t) => [u, y - drop * t + Math.sin(t * Math.PI) * (o.bow ?? 0.12), dep * t];
+  const P = (u, t) => [u, y - drop * t + Math.sin(t * Math.PI) * (o.bow ?? -0.06), dep * t];
+  for (const s of [-1, 1]) {
+    K.mat(mul(c1, 0.9), 'cloth'); const ex = x + (s * w) / 2;
+    for (const f of [-1, 1]) K.face([[ex, y, 0], [ex, y - drop - 0.2, dep], [ex, y - drop - 0.2, 0]], [f, 0, 0], 0.9);
+  }
   for (let i = 0; i < n; i++) {
     const a = x - w / 2 + i * sw; K.mat(i % 2 ? c2 : c1, 'cloth');
     K.grid(1, 4, (u, v) => [...P(a + u * sw, v), 1 - v * 0.08], { two: true, su: sw, sv: dep });
@@ -325,7 +327,7 @@ export function awning(C, x, w, y, dep, drop, c1, c2 = 0xfff6e8, o = {}) {
   }
   K.mat(o.arm ?? PAL.iron, 'plain', FX.gloss);
   K.rod([x - w / 2, y, 0.05], [x + w / 2, y, 0.05], 0.05, 0.05, 6, { bottom: true });
-  for (const s of [-1, 1]) K.rod([x + s * (w / 2 - 0.05), y - drop - 0.6, 0], [x + s * (w / 2 - 0.05), y - drop, dep], 0.025, 0.025, 5);
+  for (const s of [-1, 1]) K.rod([x + s * (w / 2 - 0.05), y - drop - 0.15, 0], [x + s * (w / 2 - 0.05), y - drop - 0.15, dep], 0.025, 0.025, 5);
 }
 
 export function dormer(K, st, w = 1.7, h = 1.5, depth = 2.6, lit = false) {
@@ -366,11 +368,6 @@ export function ballBadge(K, x, y, z, r, o = {}) {
   K.mat(0x2c303c, 'plain', FX.gloss); disc(K, x, y, z + d * 0.5, r * 0.36, d * 0.8, 18, 0);
   K.mat(0xffffff, 'plain', o.glow ? CFX.lamp : FX.gloss); disc(K, x, y, z + d * 1.2, r * 0.23, d * 0.4, 16, d * 0.1);
 }
-export function dropPts(r, n = 16) {
-  const out = [];
-  for (let i = 0; i < n * 1.5; i++) { const a = (i / (n * 1.5)) * TAU; out.push([Math.sin(a) * Math.pow(Math.sin(a / 2), 1.1) * r * 1.25, Math.cos(a) * r * 1.35]); }
-  return out;
-}
 export const polyPts = (r, n, a0 = 0) => Array.from({ length: n }, (_, i) => [Math.cos(a0 + (i / n) * TAU) * r, Math.sin(a0 + (i / n) * TAU) * r]);
 
 /** Faceted gem in the XY plane. */
@@ -386,10 +383,10 @@ export function gem(K, pts, d, col, fx = FX.gloss) {
 }
 
 /** Spinning emblem on a mast. fn(K) builds around the origin. */
-export function spinner(C, x, y, z, mast, fn, speed = 0.8, col = 0xf4f1ea) {
+export function spinner(C, x, y, z, mast, lift, fn, speed = 0.8, col = 0xf4f1ea) {
   const { K } = C;
-  K.mat(col, 'plain', CFX.enamel); K.lathe(x, y - 0.3, z, [[0.4, 0], [0.4, 0.4], [0.22, 0.6], [0.14, mast + 0.3], [0.24, mast + 0.4], [0, mast + 0.5]], 12);
-  C.spin(x, y + mast + (fn.lift || 0), z, [0, 1, 0], speed, fn);
+  K.mat(col, 'plain', CFX.enamel); K.lathe(x, y - 0.3, z, [[0.4, 0], [0.4, 0.4], [0.22, 0.6], [0.14, mast + 0.3], [0.3, mast + 0.45], [0, mast + 0.5]], 12);
+  C.spin(x, y + mast + lift, z, [0, 1, 0], speed, fn, -1);
 }
 
 // ---------------- cloth ----------------
@@ -405,7 +402,7 @@ export function clothGrid(W, nu, nv, f, amp, along, col) {
   W.sway = 0;
 }
 /** Flag flying downwind from (x,y,z) in K's frame. stripes: colours from top to bottom. */
-export function flag(C, x, y, z, w, h, cols, o = {}) {
+function flag(C, x, y, z, w, h, cols, o = {}) {
   const { K, F2 } = C, p = K.world(x, y, z), list = Array.isArray(cols) && typeof cols[0] === 'number' ? cols : [cols];
   F2.M.identity(); F2.NM.identity();
   F2.push(p.x, p.y, p.z, -0.64 + (o.turn || 0));
@@ -510,7 +507,7 @@ export function urn(K, x, y, z, s, col, flowers) {
 }
 
 // ---------------- fixtures ----------------
-export function globeLamp(K, x, y, z, r = 0.2, metal = PAL.iron) {
+function globeLamp(K, x, y, z, r = 0.2, metal = PAL.iron) {
   K.mat(metal, 'plain', FX.gloss); K.lathe(x, y - r * 0.3, z, [[r * 0.3, 0], [r * 0.6, r * 0.5], [0, r * 0.5]], 8);
   K.mat(0xffc070, 'plain', FX.glow); K.ball(x, y + r * 0.9, z, r, r, r, 10, 7);
 }
@@ -555,18 +552,42 @@ export function column(K, x, y, z, r, h, col, o = {}) {
   K.box(x, y + h - r * 0.22, z, r * 2.8, r * 0.44, r * 2.8, { b: 0.04 });
 }
 
-export function rock(K, x, y, z, rx, ry, rz, col = 0x9a968e) {
-  K.mat(K.vary(col, 0.08), 'stone'); K.push(x, y, z, K.R() * 6); K.ball(0, 0, 0, rx, ry, rz, 9, 6, { wob: 0.22, ao: 0.45 }); K.pop();
+/** Chiselled boulder: a lumpy superellipsoid with softened facets. */
+export function rock(K, x, y, z, rx, ry, rz, col = 0x9a968e, o = {}) {
+  K.mat(K.vary(col, 0.08), 'stone'); K.push(x, y, z, o.ry ?? K.R() * 6);
+  const n = o.n ?? 9, m = 5, ph = K.R() * 9, sq = o.sq ?? 0.6, base = K.n;
+  const jit = Array.from({ length: n }, () => K.rnd(0.85, 1.12));
+  const prof = [[0.85, -1], [1, -0.45], [1, 0.2], [0.9, 0.65], [0.6, 0.93], [0, 1]];
+  const sp = (v) => Math.sign(v) * Math.pow(Math.abs(v), sq);
+  for (let j = 0; j <= m; j++) for (let i = 0; i <= n; i++) {
+    const a = ((i % n) / n) * TAU, [r, h] = prof[j], q = r * jit[i % n], cx = sp(Math.cos(a)), cz = sp(Math.sin(a));
+    const yy = h + (j > 0 && j < m ? 0.08 * Math.sin(a * 2 + ph + j) : 0);
+    const lean = (o.lean || 0) * (h + 1) * 0.5;
+    K.v(cx * q * rx + lean * rx, yy * ry, cz * q * rz, cx * r, h * 1.1, cz * r, (i / n) * rx * 6, h * ry, 0.62 + 0.48 * (j / m));
+  }
+  for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const a = base + j * (n + 1) + i; K.quad(a, a + 1, a + n + 2, a + n + 1); }
+  K.pop();
+}
+
+/** Tapering faceted crag standing on y. */
+export function crag(K, x, y, z, r, h, col = 0x9a968e, lean = 0) {
+  K.mat(K.vary(col, 0.07), 'stone'); K.push(x, y, z, K.R() * 6, 0, lean);
+  const n = 7, rings = [[1.1, 0], [1.0, 0.35], [0.86, 0.42], [0.8, 0.72], [0.62, 0.8], [0.4, 1]];
+  const jit = Array.from({ length: n }, () => K.rnd(0.8, 1.2));
+  const P = (i, j) => { const a = ((i % n) / n) * TAU, [q, t] = rings[j], rr = r * q * jit[i % n]; return [Math.cos(a) * rr, t * h + (j ? (jit[(i + j) % n] - 1) * h * 0.15 : 0), Math.sin(a) * rr]; };
+  for (let j = 0; j < rings.length - 1; j++) for (let i = 0; i < n; i++) {
+    const a = P(i, j), b = P(i + 1, j), d = P(i, j + 1), e = P(i + 1, j + 1);
+    const ux = b[0] - a[0], uz = b[2] - a[2], vx = d[0] - a[0], vy = d[1] - a[1], vz = d[2] - a[2];
+    const nx = uz * vy, ny = ux * vz - uz * vx, nz = -ux * vy; const l = Math.hypot(nx, ny, nz) || 1;
+    const k0 = 0.8 + 0.3 * rings[j][1], k1 = 0.88 + 0.3 * rings[j + 1][1];
+    K.face([a, b, e, d], [nx / l, ny / l, nz / l], [k0, k0, k1, k1]);
+  }
+  K.face(Array.from({ length: n }, (_, i) => P(i, rings.length - 1)), [0, 1, 0], 1.1);
+  K.pop();
 }
 
 /** Pool of water in a basin; pts in plan. */
 export function pool(K, pts, y, col = 0x3ab8d8) { K.mat(col, 'plain', CFX.water); K.face(pts.map(([x, z]) => [x, y, z]), [0, 1, 0]); }
-export function waterfall(K, x, y0, y1, w, z0, z1, col = 0x58c8e8) {
-  K.mat(col, 'plain', CFX.fall); K.us = 1;
-  K.grid(3, 6, (u, v) => { const t = 1 - v; return [x + (u - 0.5) * w * (1 + t * 0.25), y1 + (y0 - y1) * t, z0 + (z1 - z0) * Math.sqrt(t) + Math.sin(u * Math.PI) * 0.06]; }, { su: w, sv: y1 - y0, two: true });
-  K.mat(0xf4fbff, 'plain', CFX.lamp);
-  for (let i = 0; i < 5; i++) K.ball(x + (i / 4 - 0.5) * w * 1.2, y0, z1 + K.rnd(-0.05, 0.12), 0.16, 0.09, 0.14, 6, 3);
-}
 export function flame(K, x, y, z, r, h) {
   K.mat(0xffa040, 'plain', CFX.fire);
   for (let k = 0; k < 4; k++) {

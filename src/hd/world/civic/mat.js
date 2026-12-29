@@ -36,11 +36,11 @@ if (aS.z > 12.5 && aS.z < 13.5) {
   transformed.y += sin(uTime * 11. + transformed.x * 5.) * .12 * f;
 }`;
 
-// Rigid motion: aPiv = pivot + speed, aAx = axis + swing amplitude (0 spins continuously).
+// Rigid motion: aPiv = pivot + speed, aAx = axis + swing amplitude (0 spins, < 0 spins with a pause each half turn).
 const RIGID_HEAD = 'attribute vec4 aPiv; attribute vec4 aAx;';
 const RIGID_FN = /* glsl */`
 vec3 cvRot(vec3 v, vec3 a, float t){ float c = cos(t), s = sin(t); return v*c + cross(a,v)*s + a*dot(a,v)*(1.-c); }
-float cvAng(){ float ph = aPiv.x*.37 + aPiv.z*.21; return aAx.w > 0. ? aAx.w*(sin(uTime*aPiv.w+ph)*.75 + sin(uTime*aPiv.w*2.3+ph*1.7)*.25) : uTime*aPiv.w + ph; }`;
+float cvAng(){ float ph = aPiv.x*.37 + aPiv.z*.21; if (aAx.w < 0.) { float q = uTime*aPiv.w*.25 + fract(ph); return 3.14159*(floor(q) + smoothstep(.55, 1., fract(q))); } return aAx.w > 0. ? aAx.w*(sin(uTime*aPiv.w+ph)*.75 + sin(uTime*aPiv.w*2.3+ph*1.7)*.25) : uTime*aPiv.w + ph; }`;
 const RIGID = 'transformed = aPiv.xyz + cvRot(transformed - aPiv.xyz, aAx.xyz, cvAng());';
 
 // Cloth: aS.y = ripple amplitude in meters, aS.w = phase, aS.z = distance along the cloth in meters.
