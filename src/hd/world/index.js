@@ -10,6 +10,7 @@ import { buildCivic } from './civic.js';
 import { createMood } from './mood.js';
 import { buildBackdrop } from './backdrop.js';
 import { worldWaterOpts, splitWater } from './env/water.js';
+import { MOON_MASSIF } from './env/moon.js';
 import * as viridian from './regions/viridian.js';
 import * as forest from './regions/forest.js';
 import * as pewter from './regions/pewter.js';
@@ -83,7 +84,7 @@ export function buildWorld(area) {
   }
 
   // join the finer Pallet terrain where both heights agree
-  const terrain = createTerrain(F, { lod: true, far: true, join: area.slice && { field: area.slice.F, rect: [-110, 46, 110] } }); root.add(terrain);
+  const terrain = createTerrain(F, { lod: true, far: true, join: area.slice && { field: area.slice.F, rect: [-110, 46, 110] }, massif: MOON_MASSIF, pins: items }); root.add(terrain);
   const grass = createGrass(F), nature = createNature(items, { F });
   const falls = Object.values(G.FALLS);
   const water = createWater(F, worldWaterOpts(area, F, G)); splitWater(area);
