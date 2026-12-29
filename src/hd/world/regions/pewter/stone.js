@@ -1,12 +1,12 @@
-import { FX, mul, mix, curve } from '../../../town/kit.js';
-import { PAL, stoneWall, tuft, bush } from '../../../town/parts.js';
+import { FX, mix } from '../../../town/kit.js';
+import { PAL, stoneWall, tuft, bush, flower } from '../../../town/parts.js';
 import { QUALITY } from '../../../shared.js';
 
 // Pewter's masonry vocabulary: cool gray granite, pale limestone trim, bronze and ochre.
 
 export const ST = {
-  cols: [0xb4b0aa, 0xa6a4a2, 0xbfb8ae, 0x9e9ea2, 0xb0aaa0],
-  base: 0xaaa6a2, dark: 0x6c6a70, trim: 0xd8d0c2, carve: 0xc9c2b6, carveDark: 0x8e8a88,
+  cols: [0xaaa6a0, 0x9e9c9c, 0xb4ada4, 0x98989e, 0xa8a29a],
+  base: 0xa29e9c, dark: 0x6c6a70, trim: 0xcac2b6, carve: 0xc2bbae, carveDark: 0x8e8a88,
   bronze: 0x6a5a48, gold: 0xd9a548, slate: 0x5d6676, slate2: 0x74809a, ochre: 0xc8782e, red: 0xb8452e,
 };
 export const AUTUMN_FLOWERS = [0xffb52e, 0xff7a2e, 0xfff0d0];
@@ -14,14 +14,15 @@ export const MUMS = [0xe8503a, 0xffc23a, 0xff9a3a];
 const HP = Math.PI / 2;
 
 /** Faceted prism/lathe with crisp vertical edges. */
-export function prism(K, x, y, z, prof, seg = 8, a0 = 0.3927) {
+export function prism(K, x, y, z, prof, seg = 8, a0 = 0.3927, vary = 0) {
   for (let j = 0; j < seg; j++) {
+    const fk = 1 + vary * (((j * 0.618) % 1) * 2 - 1);
     const t0 = a0 + (j / seg) * 6.2832, t1 = a0 + ((j + 1) / seg) * 6.2832, tm = (t0 + t1) / 2;
     let len = 0;
     for (let i = 0; i < prof.length - 1; i++) {
       const [r0, y0, k0 = 1] = prof[i], [r1, y1, k1 = 1] = prof[i + 1], dr = r1 - r0, dy = y1 - y0, l = Math.hypot(dr, dy) || 1;
       const n = [Math.cos(tm) * dy / l, -dr / l, Math.sin(tm) * dy / l], w = Math.max(r0, r1) * 0.8, u = j * w;
-      const V = (t, r, yy, uu, vv, k) => K.v(x + Math.cos(t) * r, y + yy, z + Math.sin(t) * r, n[0], n[1], n[2], uu, vv, k);
+      const V = (t, r, yy, uu, vv, k) => K.v(x + Math.cos(t) * r, y + yy, z + Math.sin(t) * r, n[0], n[1], n[2], uu, vv, k * fk);
       const a = V(t0, r0, y0, u, len, k0), b = V(t1, r0, y0, u + w, len, k0), c = V(t1, r1, y1, u + w, len + l, k1), d = V(t0, r1, y1, u, len + l, k1);
       if (r1 < 1e-5) K.otri(a, b, c); else K.quad(a, b, c, d);
       len += l;
@@ -50,16 +51,31 @@ export function pillar(K, x, z, w, h, y0 = 0) {
 }
 
 export function shrub(K, x, y, z, r, o = {}) {
-  const col = o.col ?? K.pick([0xd9822a, 0xc9542a, 0xe0a82e, 0x6f9a3a]);
-  bush(K, x, y, z, r, { col, n: o.n ?? 3, ...o });
+  const col = o.col ?? K.pick([0xc8742a, 0xb84a2a, 0xd09a30, 0x6f9a3a]);
+  const n = o.n ?? 4, ph = K.R();
+  K.mat(col, 'leaf', FX.leaf); K.phase = ph;
+  K.swayFn = (a, b) => Math.max(0, b - y + r * 0.3) * 0.05;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * 6.283 + ph * 6, d = i ? r * 0.5 : 0, q = i ? r * K.rnd(0.55, 0.72) : r * 0.8;
+    K.col(K.vary(mix(col, 0xe8b040, i ? K.rnd(0, 0.25) : 0.3), 0.08));
+    tuft(K, x + Math.cos(a) * d, y + (i ? -r * 0.1 : r * 0.15), z + Math.sin(a) * d, q, q * 0.85, q, Math.round((10 + r * 22) * Math.max(0.5, QUALITY.k)));
+  }
+  K.swayFn = null;
+  if (o.flowers) for (let i = 0; i < (o.nf ?? 7); i++) { const a = K.rnd(0, 6.283), e = K.rnd(0.2, 1.3); flower(K, x + Math.cos(a) * Math.cos(e) * r * 0.95, y + Math.sin(e) * r * 0.85, z + Math.sin(a) * Math.cos(e) * r * 0.95, 0.1, K.pick(o.flowers), [Math.cos(a) * Math.cos(e), Math.sin(e) + 0.4, Math.sin(a) * Math.cos(e)]); }
 }
 
-/** Climbing autumn ivy up a face. */
-export function ivy(K, x, y, z, h, spread = 0.5, n = 10, nz = 1) {
-  for (let i = 0; i < n; i++) {
-    const t = i / n, px = x + Math.sin(t * 7 + x) * spread * (1 - t * 0.5) + K.rnd(-0.15, 0.15), py = y + t * h, r = 0.32 * (1 - t * 0.55);
-    K.mat(K.vary(mix(0xc8402a, 0xe8902a, K.R()), 0.1), 'leaf', FX.leaf);
-    tuft(K, px, py, z, r * 1.2, r, r * 0.45 * Math.abs(nz), 8);
+/** Climbing autumn ivy: a flat mat of leaves on a face in the XY plane. */
+export function ivy(K, x, y, z, h, spread = 0.5, n = 10, dir = 1) {
+  const cols = [0xb83a2a, 0xd0602a, 0xc8482a, 0xe08a2a, 0x7a8a34];
+  const count = Math.round(n * 9 * Math.max(0.5, QUALITY.k)), ph = K.R() * 6;
+  for (let i = 0; i < count; i++) {
+    const t = Math.pow(K.R(), 1.4), w = spread * (1 - t * 0.75);
+    const px = x + Math.sin(t * 5 + ph) * spread * 0.5 + K.rnd(-w, w), py = y + t * h, pz = z + dir * K.rnd(0, 0.06);
+    const s = K.rnd(0.09, 0.16) * (1 - t * 0.3), a = K.rnd(-0.8, 0.8), c = Math.cos(a) * s, d = Math.sin(a) * s;
+    K.mat(K.vary(K.pick(cols), 0.1), 'plain', FX.leaf);
+    const V = (u, v, o, k) => K.v(px + u * c - v * d, py + u * d + v * c, pz + dir * o, u * 0.3, 0.4 + v * 0.3, dir, 0, 0, k);
+    const A = V(0, 0.8, 0, 0.8), B = V(0.8, 0, 0.03, 1), C = V(0, -1, 0.08, 1.1), D = V(-0.8, 0, 0.03, 1);
+    K.quad(A, B, C, D);
   }
 }
 
@@ -107,7 +123,7 @@ export function wallRun(W, C, pts, o = {}) {
     const y = C.gy(x, z), ph = h + (end ? 0.45 : 0.3);
     K.mat(ST.base, 'masonry'); K.box(x, y + ph / 2 - 0.3, z, 0.8, ph + 0.6, 0.8, { b: 0.05, ao: 0.3 });
     slab(K, x, y + ph + 0.08, z, 0.98, 0.18, 0.98);
-    if (end && o.lamp) stoneLamp(K, x, y + ph + 0.17, z, 0.8);
+    if (end && o.lamp) stoneLamp(K, x, y + ph + 0.17, z, 0.65);
     else { K.mat(ST.carve, 'stone'); K.ball(x, y + ph + 0.36, z, 0.22, 0.22, 0.22, 8, 6); }
   }
   return ends;
@@ -128,7 +144,7 @@ export function stoneLamp(K, x, y, z, s = 1) {
 export function stoneLantern(K, h = 1.5) {
   K.mat(ST.base, 'stone'); K.lathe(0, -0.3, 0, [[0.45, 0, 0.7], [0.42, 0.5], [0.3, 0.62], [0.2, 0.7]], 8, { crease: 0.5 });
   K.mat(ST.carve, 'stone'); K.lathe(0, 0.38, 0, [[0.2, 0, 0.8], [0.16, h * 0.5], [0.22, h * 0.52], [0.22, h * 0.58], [0.16, h * 0.6], [0.16, h - 0.5], [0.36, h - 0.4], [0.36, h - 0.36]], 8, { crease: 0.5 });
-  stoneLamp(K, 0, h, 0, 1.15);
+  stoneLamp(K, 0, h, 0, 1.0);
 }
 
 export function brazier(W, K, h = 1.3, s = 1) {
@@ -171,115 +187,25 @@ export function banner(C, x, y, z, w, h, col = ST.red, ry = 0) {
   K.push(x, y, z, ry); K.mat(ST.bronze, 'plain', FX.gloss); K.rod([-w / 2 - 0.15, 0.03, 0], [w / 2 + 0.15, 0.03, 0], 0.04, 0.04, 6, { bottom: true });
   K.mat(ST.gold, 'plain', FX.gloss); for (const s of [-1, 1]) K.ball(s * (w / 2 + 0.17), 0.03, 0, 0.08, 0.08, 0.08, 6, 4); K.pop();
   W.push(x, y, z, ry); W.phase = W.R();
-  W.swayFn = (a, b) => Math.pow(Math.max(0, -b / h), 1.3) * 0.22;
-  const zz = (u, v) => Math.sin(u * 8 + W.phase * 6) * 0.03 * (0.3 + v);
-  const f = (u, v) => { const notch = v > 0.8 ? (1 - Math.abs(u - 0.5) * 2) * ((v - 0.8) / 0.2) * 0.14 : 0; return [(u - 0.5) * w, -(v - notch) * h, zz(u, v), 1 - 0.1 * Math.sin(u * 8)]; };
+  const ph = W.phase * 6;
+  W.swayFn = (a, b) => Math.pow(Math.max(0, -b / h), 1.3) * 0.2;
+  const zz = (u, v) => Math.sin(u * 8 + ph) * 0.03 * (0.3 + v);
+  const f = (u, v) => { const notch = v > 0.8 ? (1 - Math.abs(u - 0.5) * 2) * ((v - 0.8) / 0.2) * 0.14 : 0; return [(u - 0.5) * w, -(v - notch) * h, zz(u, v), 1 - 0.1 * Math.sin(u * 8 + ph)]; };
   W.mat(col, 'cloth', FX.cloth);
-  W.cells(8, 10, f, (i, j) => (i === 0 || i === 7 || j === 9 ? 0xe8b048 : col), { n: () => [0, 0.3, 1] });
-  W.mat(0xf4e2b8, 'cloth', FX.cloth);
+  const gold = 0xe0a848;
+  W.cells(10, 12, f, (i, j) => (i === 0 || i === 9 || j === 11 || j === 1 ? gold : col), { n: () => [0, 0.3, 1] });
+  // badge device on both faces
   for (const sd of [1, -1]) {
-    const cy = -h * 0.42, rr = w * 0.28, c = W.v(0, cy, zz(0.5, 0.42) + sd * 0.05, 0, 0.3, sd);
-    const ids = Array.from({ length: 8 }, (_, i) => { const a = (i / 8) * 6.2832 + 0.39; return W.v(Math.cos(a) * rr, cy + Math.sin(a) * rr, zz(0.5, 0.42) + sd * 0.05, 0, 0.3, sd); });
-    for (let i = 0; i < 8; i++) W.otri(c, ids[i], ids[(i + 1) % 8]);
+    const cy = -h * 0.45, rr = w * 0.3;
+    const disc = (r, c, off) => {
+      W.mat(c, 'cloth', FX.cloth);
+      const V = (px, py) => W.v(px, py, zz(px / w + 0.5, -py / h) + sd * off, 0, 0.3, sd);
+      const m = V(0, cy), ids = Array.from({ length: 8 }, (_, i) => { const a = (i / 8) * 6.2832 + 0.39; return V(Math.cos(a) * r, cy + Math.sin(a) * r); });
+      for (let i = 0; i < 8; i++) W.otri(m, ids[i], ids[(i + 1) % 8]);
+    };
+    disc(rr, 0xf0dcb0, 0.035); disc(rr * 0.68, mix(col, 0x000000, 0.3), 0.05); disc(rr * 0.36, gold, 0.065);
   }
   W.swayFn = null; W.pop();
-}
-
-// ---------------- statues ----------------
-
-function plinth(K, r, h = 1.2) {
-  K.mat(ST.base, 'stone'); prism(K, 0, -0.4, 0, [[r * 1.25, 0, 0.7], [r * 1.25, 0.7], [r * 1.18, 0.78], [r * 1.05, 0.78]], 8, 0.3927);
-  K.mat(ST.cols[1], 'masonry'); prism(K, 0, 0.38, 0, [[r, 0, 0.8], [r * 0.96, h - 0.6]], 8, 0.3927);
-  K.mat(ST.trim, 'stone'); prism(K, 0, h - 0.25, 0, [[r * 0.95, 0], [r * 1.12, 0.08], [r * 1.12, 0.22], [r * 1.05, 0.28], [0, 0.28]], 8, 0.3927);
-  emblem(K, 0, (h + 0.2) / 2, r * 0.9, Math.min(0.32, h * 0.25));
-  return h + 0.03;
-}
-const carve = (K, k = 1) => K.mat(mul(ST.carve, k * K.rnd(0.96, 1.04)), 'stone');
-const rockBall = (K, x, y, z, rx, ry, rz, k = 1) => { carve(K, k); K.ball(x, y, z, rx, ry, rz, 10, 7, { wob: 0.08, ao: 0.35 }); };
-
-/** Coiled rock serpent rearing up. */
-export function serpentStatue(K, s = 1) {
-  const y = plinth(K, 1.7 * s, 1.2);
-  K.push(0, y, 0, 0, 0, 0, s);
-  const pts = curve([[-0.2, 0.2, 1.35], [1.0, 0.35, 0.9], [1.25, 0.5, -0.3], [0.4, 0.6, -1.15], [-0.8, 0.65, -0.8], [-1.1, 0.75, 0.2], [-0.5, 1.2, 0.3], [0.1, 1.9, -0.3], [0.25, 2.8, -0.5], [0.1, 3.6, -0.1], [0, 4.0, 0.4]], 13);
-  pts.forEach((p, i) => { const t = i / 13, r = 0.2 + 0.48 * Math.sin(Math.min(1, t * 1.25) * 1.57); rockBall(K, p[0], p[1], p[2], r, r * 0.92, r, i % 2 ? 0.93 : 1.03); });
-  K.push(0, 4.35, 0.75, 0, 0.12);
-  carve(K, 1.05); K.ball(0, 0.1, 0, 0.72, 0.62, 0.85, 12, 8, { ao: 0.3 });
-  K.box(0, -0.05, 0.65, 0.95, 0.6, 0.8, { b: 0.22 });
-  carve(K, 0.92); K.rbox(0, -0.55, 0.5, 0.8, 0.3, 0.9, 0.25, 0, 0, { b: 0.12 });
-  K.mat(0x4a4650, 'stone'); K.box(0, -0.4, 0.6, 0.7, 0.2, 0.7, { b: 0.05 });
-  carve(K, 1.08); K.rod([0, 0.5, -0.1], [0, 1.5, -0.6], 0.3, 0.03, 7);
-  for (const sd of [-1, 1]) { K.rbox(sd * 0.45, 0.32, 0.5, 0.45, 0.16, 0.5, 0, sd * 0.5, -sd * 0.35, { b: 0.06 }); }
-  K.mat(0x4a4650, 'stone'); for (const sd of [-1, 1]) K.ball(sd * 0.52, 0.1, 0.55, 0.12, 0.12, 0.14, 8, 5);
-  K.pop(); K.pop();
-}
-
-/** Round boulder guardian flexing. */
-export function guardianStatue(K, s = 1) {
-  const y = plinth(K, 1.0 * s, 1.3);
-  K.push(0, y, 0, 0, 0, 0, s);
-  rockBall(K, 0, 0.15, 0, 0.6, 0.3, 0.5, 0.9);
-  rockBall(K, 0, 0.95, 0, 0.75, 0.68, 0.65, 1.04);
-  carve(K, 1.1);
-  for (const sd of [-1, 1]) {
-    K.rbox(sd * 0.28, 1.2, 0.55, 0.42, 0.14, 0.2, 0, sd * 0.35, sd * 0.35, { b: 0.05 });
-    carve(K, 0.98);
-    K.tube(curve([[sd * 0.6, 0.9, 0], [sd * 1.05, 0.85, 0.05], [sd * 1.25, 1.1, 0.1], [sd * 1.25, 1.45, 0.15]], 6), (t) => 0.17 + Math.sin(t * 3) * 0.06, 8);
-    K.ball(sd * 1.25, 1.6, 0.18, 0.27, 0.27, 0.27, 9, 6);
-    carve(K, 1.1);
-  }
-  K.mat(0x4a4650, 'stone');
-  for (const sd of [-1, 1]) K.ball(sd * 0.27, 1.04, 0.58, 0.1, 0.09, 0.06, 8, 5);
-  K.tube(curve([[-0.28, 0.75, 0.58], [0, 0.68, 0.64], [0.28, 0.75, 0.58]], 6), 0.035, 5);
-  K.pop();
-}
-
-/** Giant ammonite fossil held upright on a cradle. */
-export function fossilStatue(K, s = 1) {
-  const y = plinth(K, 1.5 * s, 1.1);
-  K.push(0, y, 0, 0, 0, 0, s);
-  rockBall(K, 0, 0.3, 0, 1.2, 0.5, 0.8, 0.88);
-  rockBall(K, -0.8, 0.5, 0.1, 0.5, 0.55, 0.5, 0.92); rockBall(K, 0.85, 0.45, -0.1, 0.5, 0.5, 0.5, 0.92);
-  K.push(0, 2.0, 0, 0, 0, -0.5);
-  const pts = [], N = 60;
-  for (let i = 0; i <= N; i++) { const t = i / N, a = t * 6.2832 * 2.6, r = 0.12 * Math.exp(t * 2.35); pts.push([Math.cos(a) * r, Math.sin(a) * r, 0]); }
-  K.mat(0xdcc8a4, 'stone');
-  K.tube(pts, (t) => (0.07 + 0.55 * Math.pow(t, 1.8)) * (1 + 0.07 * Math.sin(t * 150)), 10);
-  const e = pts[N], d = pts[N - 1];
-  K.mat(0x8a7660, 'stone'); K.rod(d, [e[0] + (e[0] - d[0]) * 0.3, e[1] + (e[1] - d[1]) * 0.3, 0], 0.5, 0.48, 10);
-  K.pop(); K.pop();
-}
-
-/** Winged fossil guardian perched on a crag. */
-export function wingStatue(K, s = 1) {
-  const y = plinth(K, 1.5 * s, 1.1);
-  K.push(0, y, 0, 0, 0, 0, s);
-  rockBall(K, 0, 0.6, 0, 0.9, 0.9, 0.8, 0.88); rockBall(K, 0.1, 1.5, 0, 0.6, 0.7, 0.55, 0.92);
-  K.push(0, 2.6, 0, 0, -0.25);
-  carve(K, 1.02); K.ball(0, 0, 0, 0.5, 0.7, 0.5, 10, 8, { ao: 0.3 });
-  K.tube(curve([[0, 0.4, 0.1], [0, 0.9, 0.3], [0, 1.2, 0.55]], 5), 0.22, 8);
-  K.tube(curve([[0, -0.4, -0.2], [0.3, -1.0, -0.7], [0.9, -1.5, -0.6], [1.2, -1.6, 0.1]], 8), (t) => 0.25 * (1 - t) + 0.03, 7);
-  K.rbox(1.2, -1.6, 0.25, 0.4, 0.08, 0.4, 0, 0.78, 0, { b: 0.02 });
-  for (const sd of [-1, 1]) K.tube([[sd * 0.3, -0.4, 0], [sd * 0.4, -0.75, 0.25], [sd * 0.35, -0.95, 0.35]], 0.14, 6);
-  K.push(0, 1.3, 0.7, 0, 0.3);
-  carve(K, 1.06); K.ball(0, 0, 0, 0.34, 0.32, 0.45, 10, 7);
-  K.rbox(0, 0.02, 0.55, 0.42, 0.22, 0.8, -0.15, 0, 0, { b: 0.09 });
-  K.rbox(0, -0.32, 0.45, 0.36, 0.14, 0.7, 0.35, 0, 0, { b: 0.06 });
-  for (const sd of [-1, 1]) K.rod([sd * 0.15, 0.15, -0.2], [sd * 0.3, 0.45, -0.8], 0.13, 0.02, 6);
-  K.mat(0x4a4650, 'stone'); for (const sd of [-1, 1]) K.ball(sd * 0.28, 0.1, 0.2, 0.07, 0.07, 0.1, 6, 4);
-  K.pop();
-  for (const sd of [-1, 1]) {
-    K.push(sd * 0.35, 0.3, -0.05, -sd * 0.35, 0, sd * 0.25);
-    const P = (a, b) => [sd * a, b];
-    carve(K, 1.05);
-    K.tube([[0, 0, 0], [sd * 1.0, 0.9, 0], [sd * 2.0, 1.0, 0], [sd * 3.0, 0.3, 0]], (t) => 0.14 - t * 0.1, 6);
-    K.rod([sd * 1.0, 0.9, 0], [sd * 1.2, -0.9, 0], 0.07, 0.03, 5); K.rod([sd * 1.0, 0.9, 0], [sd * 2.2, -0.5, 0], 0.07, 0.03, 5);
-    K.rod([sd * 1.0, 0.9, 0], [sd * 1.1, 1.25, 0.1], 0.08, 0.02, 5);
-    carve(K, 0.86);
-    K.extrude([P(0, 0), P(1.0, 0.9), P(2.0, 1.0), P(3.0, 0.3), P(2.5, 0.05), P(2.2, -0.5), P(1.65, -0.35), P(1.2, -0.9), P(0.6, -0.6), P(0, -0.8)], -0.04, 0.04, { b: 0.01, ks: 1 });
-    K.pop();
-  }
-  K.pop(); K.pop();
 }
 
 /** Tapered obelisk. */
@@ -287,7 +213,7 @@ export function obelisk(K, h = 4) {
   slab(K, 0, 0.1, 0, 1.5, 0.8, 1.5, ST.base, 0.07);
   slab(K, 0, 0.62, 0, 1.2, 0.25, 1.2);
   K.mat(ST.carve, 'stone'); prism(K, 0, 0.74, 0, [[0.62, 0, 0.8], [0.4, h], [0, h + 0.6]], 4, 0.785);
-  K.mat(ST.gold, 'plain', FX.gloss); prism(K, 0, 0.74 + h - 0.02, 0, [[0.42, 0], [0.42, 0.08], [0, h * 0 + 0.64]], 4, 0.785);
+  K.mat(ST.gold, 'plain', FX.gloss); prism(K, 0, 0.74 + h - 0.02, 0, [[0.42, 0], [0.42, 0.08], [0, 0.64]], 4, 0.785);
   for (let i = 0; i < 4; i++) { K.push(0, 0, 0, i * HP); emblem(K, 0, 1.9, 0.36, 0.2); K.pop(); }
 }
 

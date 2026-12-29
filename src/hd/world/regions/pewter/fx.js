@@ -42,7 +42,7 @@ export function makeFire(fires) {
           mv.xy += q * 1.5 * s; mv.z += .4*s;
           vW = c; gl_Position = projectionMatrix * mv; return;
         } else if (kind < 1.5) {
-          w = c + right * q.x * .55 * s + vec3(0., (q.y*.5+.5) * 1.35 * s - .08*s, 0.);
+          w = c + right * q.x * .62 * s + vec3(0., (q.y*.5+.5) * 1.35 * s - .08*s, 0.);
           w += normalize(toC) * .12 * s;
         } else {
           float k = fract(uTime * (.45 + aB.w*.3) + aB.z); vK = k;
@@ -63,17 +63,26 @@ export function makeFire(fires) {
           col = vec3(1., .5, .16) * a; a = 0.;
         } else if (kind < 1.5) {
           float y = vQ.y*.5+.5, x = vQ.x;
-          float n = texture2D(uNoise, vec2(x*.25+vB.x, y*.35-uTime*.9)).r;
-          float n2 = texture2D(uNoise, vec2(x*.5+vB.x*.7, y*.6-uTime*1.5)).g;
-          x += (n-.5)*.9*y + sin(uTime*5.+vB.x)*.08*y;
-          float wdt = .62*sin(3.1416*pow(clamp(y*.92+.06,0.,1.), .62)) * (1.-y*.35);
-          float body = wdt - abs(x) - (n2-.35)*.55*y - y*.12;
-          a = smoothstep(0., .06, body) * smoothstep(0., .06, y);
-          float core = smoothstep(.12, .2, body - y*.25);
-          float hot = smoothstep(.3, .38, body - y*.5);
-          col = mix(vec3(2.2, .55, .08), vec3(2.8, 1.35, .25), core);
-          col = mix(col, vec3(3.2, 2.5, 1.1), hot) * a;
-          a *= .85;
+          float n = texture2D(uNoise, vec2(x*.3+vB.x, y*.4-uTime*.8)).r;
+          float n2 = texture2D(uNoise, vec2(x*.6+vB.x*.7, y*.7-uTime*1.4)).g;
+          x += (n-.5)*1.1*y + sin(uTime*5.+vB.x)*.08*y;
+          // three licking tongues
+          float body = -1.;
+          for (int i = 0; i < 3; i++) {
+            float fi = float(i) - 1.;
+            float hgt = (i == 1 ? 1. : .68) * (.85 + .15*sin(uTime*(7.+fi*2.)+vB.x+fi*3.));
+            float yy = y/hgt;
+            float cx = fi*.3*(1.-yy*.6);
+            float wdt = (i == 1 ? .5 : .34)*sin(3.1416*pow(clamp(yy*.9+.1,0.,1.), .6));
+            body = max(body, wdt - abs(x-cx) - step(1., yy));
+          }
+          body -= (n2-.4)*.6*y + y*.1;
+          a = smoothstep(0., .05, body) * smoothstep(0., .05, y);
+          float core = smoothstep(.1, .16, body - y*.3);
+          float hot = smoothstep(.24, .3, body - y*.6);
+          col = mix(vec3(1.7, .3, .03), vec3(2.1, .8, .08), core);
+          col = mix(col, vec3(2.5, 1.6, .45), hot) * a;
+          a *= .9;
         } else {
           float r = length(vQ); a = smoothstep(1., .2, r) * (1.-vK);
           col = vec3(3., 1.2, .3) * a; a *= .3;
@@ -84,8 +93,8 @@ export function makeFire(fires) {
 }
 
 /** Leaves tumbling around the camera wherever the autumn mask is on. */
-export function makeLeaves(F) {
-  const R = rng(31), n = Math.round(150 * QUALITY.k), L = [];
+export function makeLeaves(F, count = 110) {
+  const R = rng(31), n = Math.round(count * QUALITY.k), L = [];
   for (let i = 0; i < n; i++) L.push(R(), R(), R(), R(), R(), R(), R(), R());
   return mesh(quads(L, 8), shader({
     uniforms: { ...F.uniforms }, side: THREE.DoubleSide,
@@ -109,7 +118,7 @@ export function makeLeaves(F) {
         float sz = (.07 + aB.w*.06) * vis;
         w += (u*position.x*.7 + v*position.y) * sz;
         vQ = position.xy; vW = w;
-        vec3 c = aB.z < .4 ? vec3(.95,.55,.06) : aB.z < .75 ? vec3(.9,.28,.04) : vec3(.7,.1,.04);
+        vec3 c = aB.z < .4 ? vec3(.85,.5,.06) : aB.z < .75 ? vec3(.8,.26,.04) : vec3(.6,.1,.04);
         vC = c * (uAmbSky*.9 + uSunCol*(.55+.35*abs(sin(a))));
         gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.);
       }`,
@@ -169,4 +178,32 @@ export function makeGlows(list) {
       varying vec2 vQ; varying vec3 vC;
       void main(){ float a = max(1.-length(vQ),0.); gl_FragColor = vec4(hdDim(vC*a*a), 1.); }`,
   }), 'pewter-glows');
+}
+
+/** Thin wood smoke. list: [{x,y,z}] */
+export function makeSmoke(list) {
+  const R = rng(8), L = [], per = Math.round(14 * Math.max(0.6, QUALITY.k));
+  for (const m of list) for (let i = 0; i < per; i++) L.push(m.x, m.y, m.z, i / per, R() * 10, R(), 0, 0);
+  return mesh(quads(L, 8), shader({
+    transparent: true, depthWrite: false,
+    vertexShader: /* glsl */`
+      attribute vec4 aA; attribute vec4 aB; varying vec2 vQ; varying vec2 vS; varying float vK; varying vec3 vW;
+      void main(){
+        float k = fract(uTime*.12 + aA.w);
+        vec3 c = aA.xyz; c.y += k*7.; c.xz += uWind.xy*k*k*5.;
+        c.x += sin(k*6.+aB.x)*.4*k; c.z += cos(k*5.+aB.x*2.)*.4*k;
+        float r = mix(.3, 1.8, k), a = aB.x*6.+k;
+        vec4 mv = viewMatrix*vec4(c,1.); mv.xy += position.xy*r;
+        vS = position.xy; vQ = mat2(cos(a),sin(a),-sin(a),cos(a))*position.xy; vK = k; vW = c;
+        gl_Position = projectionMatrix*mv;
+      }`,
+    fragmentShader: /* glsl */`
+      varying vec2 vQ; varying vec2 vS; varying float vK; varying vec3 vW;
+      void main(){
+        float r = length(vS), n = texture2D(uNoise, vQ*.25+vK).r;
+        float a = smoothstep(1., .2, r+(n-.5)*.8)*smoothstep(1., .75, r)*smoothstep(0., .15, vK)*(1.-smoothstep(.3, 1., vK))*.28;
+        vec3 c = mix(uAmbSky*1.1, uAmbSky + uSunCol*.5, smoothstep(-.6, .8, vS.y));
+        gl_FragColor = vec4(hdDim(hdFog(c, vW)), a);
+      }`,
+  }), 'pewter-smoke', 5);
 }

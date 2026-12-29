@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { rng } from '../../../../core.js';
-import { EXTRA_KINDS } from '../../../nature/extra.js';
+import { rng, smooth, noise } from '../../../../core.js';
+import * as EXTRA from '../../../nature/extra.js';
 import { RockGeo } from './rock.js';
 
 // Fixed spots from tools/dev/spots.md, kept here so placement is identical even when the story module is not loaded.
@@ -9,6 +9,7 @@ export const SPOTS = {
   karpguy: [150, -195], i7: [-16, -170], i8: [59.4, -199.4], s4: [8, -162], s6: [154, -206],
 };
 const SPOT_LIST = Object.values(SPOTS);
+const KINDS = EXTRA.EXTRA_KINDS || {};
 
 export const face = (x, z, tx, tz) => Math.atan2(tx - x, tz - z);
 
@@ -18,7 +19,7 @@ export function makeRegion(ctx) {
   const culled = [];
   const W = {
     ctx, G, F, area, site, root, R: rng(2024), D: rng(99), // R: layout (deterministic), D: decoration
-    fires: [], glows: [], mist: [], anims: [], skipped: [],
+    fires: [], glows: [], mist: [], anims: [], smoke: [], skipped: [],
     ok(x, z, m = 0.5) {
       if (!G.clear(x, z, m)) return false;
       for (const [a, b] of SPOT_LIST) if (Math.hypot(a - x, b - z) < m + 2.5) return false;
@@ -55,11 +56,21 @@ export function makeRegion(ctx) {
       if (far && obj.geometry?.boundingSphere) culled.push([obj, far]);
       return obj;
     },
-    /** Scale that makes `kind` about `h` tall, falling back to `fb`. */
-    fit(kind, h, fb = 1) {
-      const K = EXTRA_KINDS[kind]; if (!K) return fb;
-      const s = h / (K.h || h);
-      return Math.min(2.5, Math.max(0.4, s));
+    /** Scale for a shared nature kind, or `fb` while only its stand-in exists. */
+    size: (kind, s, fb) => (KINDS[kind] ? s : fb),
+    has: (kind) => !!KINDS[kind],
+    /** Wear an irregular patch of bare earth into the ground. */
+    tread(x, z, rx, rz = rx) {
+      const e = Math.max(rx, rz) + 2;
+      W.cells(x - e, z - e, x + e, z + e, (k, px, pz) => {
+        const d = (Math.hypot((px - x) / rx, (pz - z) / rz) - 1) * Math.min(rx, rz) + (noise(px * 0.4, pz * 0.4) - 0.5) * 1.6;
+        const v = smooth(0.8, -0.8, d); if (v <= 0) return;
+        F.A[k * 4] = Math.max(F.A[k * 4], Math.round(v * 255)); F.B[k * 4] = Math.min(F.B[k * 4], Math.round(255 * (1 - smooth(0.1, 0.5, v))));
+      });
+    },
+    cells(x0, z0, x1, z1, fn) {
+      for (let j = Math.max(0, Math.floor((z0 - F.z0) / F.step)); j <= Math.min(F.nz - 1, Math.ceil((z1 - F.z0) / F.step)); j++)
+        for (let i = Math.max(0, Math.floor((x0 - F.x0) / F.step)); i <= Math.min(F.nx - 1, Math.ceil((x1 - F.x0) / F.step)); i++) fn(j * F.nx + i, F.x0 + i * F.step, F.z0 + j * F.step);
     },
     slope(x, z, e = 1.5) { return Math.hypot(F.height(x + e, z) - F.height(x - e, z), F.height(x, z + e) - F.height(x, z - e)) / (2 * e); },
     low(x, z, r) { let h = F.height(x, z); for (let i = 0; i < 8; i++) { const a = i * 0.785; h = Math.min(h, F.height(x + Math.cos(a) * r, z + Math.sin(a) * r)); } return h; },

@@ -1,20 +1,21 @@
 import * as THREE from 'three';
 import { shader, QUALITY } from '../../../shared.js';
-import { FX } from '../../../town/kit.js';
+import { FX, mul } from '../../../town/kit.js';
 import { PAL, lantern } from '../../../town/parts.js';
 import { lerp, smooth, noise, fbm } from '../../../../core.js';
-import { RockGeo } from './rock.js';
+import { RockGeo, lin } from './rock.js';
 import { prism } from './stone.js';
 
-const ROCK = 0xa39c9a, ROCK2 = 0x9a96a0;
+const ROCK = 0xb0a496, ROCK2 = 0xa69e98, ROCK3 = 0xb6a690;
+const carved = new WeakMap();
 
 /** Cluster of glowing moon crystals. */
 export function crystals(K, x, y, z, s = 1, n = 5, tilt = [0, 0]) {
   for (let i = 0; i < n; i++) {
-    const a = i * 2.4 + K.R(), d = i ? 0.28 * s : 0, h = (i ? K.rnd(0.4, 0.8) : 1.1) * s, r = h * 0.17, lean = i ? 0.45 : 0.08;
-    K.push(x + Math.cos(a) * d, y - 0.1 * s, z + Math.sin(a) * d, 0, tilt[0] + Math.sin(a) * lean, tilt[1] - Math.cos(a) * lean);
-    K.mat(i % 2 ? 0x3a6ad8 : 0x5a8ae8, 'plain', FX.glow);
-    prism(K, 0, 0, 0, [[r * 0.8, 0, 0.5], [r, h * 0.7, 0.9], [0, h, 1.3]], 6, i);
+    const a = i * 2.4 + K.R(), d = i ? 0.3 * s : 0, h = (i ? K.rnd(0.35, 0.8) : 1.15) * s, r = h * 0.16, lean = i ? 0.5 : 0.1;
+    K.push(x + Math.cos(a) * d, y - 0.12 * s, z + Math.sin(a) * d, 0, tilt[0] + Math.sin(a) * lean, tilt[1] - Math.cos(a) * lean);
+    K.mat(i % 3 === 0 ? 0x3c5cb8 : i % 3 === 1 ? 0x4c4cb0 : 0x2e6aa8, 'plain', FX.glow);
+    prism(K, 0, 0, 0, [[r * 0.8, 0, 0.3], [r, h * 0.72, 0.62], [0, h, 1.15]], 6, i, 0.35);
     K.pop();
   }
 }
@@ -27,121 +28,156 @@ function depthPanel(w, h) {
     fragmentShader: /* glsl */`
       varying vec2 vU; varying vec3 vW;
       void main(){
-        vec2 p = (vU-vec2(.56,.36))*vec2(1.25,1.);
+        vec2 p = (vU-vec2(.55,.3))*vec2(1.2,1.);
         float r = length(p), a = atan(p.y, p.x+1e-5);
-        float n = texture2D(uNoise, vec2(a*.6, log(r+.03)*.5)).r;
-        float rings = .5+.5*sin(log(r+.03)*14.+n*3.);
-        vec3 c = mix(vec3(.012,.014,.03), vec3(.05,.05,.08), smoothstep(.1,.7,r)*(.6+.5*rings));
-        float gl = exp(-r*9.)*(.8+.2*sin(uTime*1.3));
-        c += vec3(.12,.3,.8)*gl*1.2;
-        float sp = step(.93, texture2D(uNoise, vec2(a*2., log(r+.03)*1.5)).b)*smoothstep(.5,.15,r);
-        c += vec3(.2,.45,1.)*sp*.5;
+        float lr = log(r+.04);
+        float n = texture2D(uNoise, vec2(a*.5, lr*.4)).r;
+        float rings = smoothstep(.3, .7, .5+.5*sin(lr*11.+n*4.));
+        vec3 c = mix(vec3(.008,.01,.022), vec3(.028,.03,.05), smoothstep(.08,.7,r)*(.5+.6*rings));
+        float gl = exp(-r*16.)*(.85+.15*sin(uTime*1.3));
+        c += vec3(.1,.28,.75)*gl*.8;
+        float sp = smoothstep(.86, .95, texture2D(uNoise, vec2(a*1.5, lr*1.2)).b)*smoothstep(.45,.12,r);
+        c += vec3(.2,.45,1.)*sp*.6*(.6+.4*sin(uTime*2.+a*5.));
         gl_FragColor = vec4(hdDim(hdFog(c, vW)), 1.);
       }`,
   });
-  const o = new THREE.Mesh(g, m); o.userData.noReflect = true; return o;
+  const o = new THREE.Mesh(g, m); o.userData.noReflect = true; o.name = 'pewter-cave-depth'; return o;
 }
 
 export function buildCave(W) {
   const { G, F, ctx, area } = W, cv = G.CAVES.west;
-  const c = Math.cos(cv.ry), s = Math.sin(cv.ry), y0 = F.height(cv.x, cv.z);
+  const c = Math.cos(cv.ry), s = Math.sin(cv.ry);
+  if (!carved.has(F)) carved.set(F, F.height(cv.x, cv.z));
+  const y0 = carved.get(F);
   const wx = (a, b) => cv.x + a * c + b * s, wz = (a, b) => cv.z - a * s + b * c;
-  const gy = (a, b) => F.height(wx(a, b), wz(a, b)) - y0;
-  // foremost z at which the terrain reaches height y
-  const faceZ = (a, y) => { for (let b = 8; b > -16; b -= 0.5) if (gy(a, b) > y) return b; return -16; };
 
-  const HW = 3.0, HH = 5.0, LIP = 2.4, BACK = -1.0;
+  // Carve a short recess into the terrain behind the mouth so the tunnel has real depth.
+  // The rock shell hides the cut, and a collider keeps the player out of it.
+  const DEPTH = 8;
+  const tex = F.uniforms?.uFieldH?.value;
+  for (let j = Math.floor((cv.z - 12 - F.z0) / F.step); j <= (cv.z + 12 - F.z0) / F.step; j++) for (let i = Math.floor((cv.x - 12 - F.x0) / F.step); i <= (cv.x + 12 - F.x0) / F.step; i++) {
+    const ox = F.x0 + i * F.step - cv.x, oz = F.z0 + j * F.step - cv.z, a = ox * c - oz * s, b = ox * s + oz * c;
+    if (Math.abs(a) > 5.2 || b < -DEPTH - 1.2 || b > 0.5) continue;
+    const k = j * F.nx + i; F.H[k] = Math.min(F.H[k], y0 - 0.1); F.B[k * 4] = 0; F.A[k * 4] = 255; F.A[k * 4 + 2] = 0;
+    if (tex) tex.image.data[k] = THREE.DataUtils.toHalfFloat(F.H[k]);
+  }
+  if (tex) tex.needsUpdate = true;
+  const gy = (a, b) => F.height(wx(a, b), wz(a, b)) - y0;
+  const faceZ = (a, y) => { const aa = Math.abs(a) < 7.5 ? (a < 0 ? -7.5 : 7.5) : a; for (let b = 8; b > -18; b -= 0.5) if (gy(aa, b) > y) return b; return -18; };
+
+  const HW = 3.6, HH = 6.0, LIP = 1.0, BACK = -DEPTH;
   const R = new RockGeo(404); R.frame(cv.x, y0, cv.z, cv.ry);
 
-  // arch profile, u in 0..1 from the left foot over the crown to the right foot
+  // Irregular arch, u in 0..1 from the left foot over the crown to the right foot.
   const ring = (u) => {
-    if (u < 0.12) return [-HW, lerp(-0.5, 1.6, u / 0.12)];
-    if (u > 0.88) return [HW, lerp(1.6, -0.5, (u - 0.88) / 0.12)];
-    const ang = ((u - 0.12) / 0.76) * Math.PI, x = -Math.cos(ang), y = Math.max(0, Math.sin(ang));
-    return [Math.sign(x) * Math.pow(Math.abs(x), 0.75) * HW, Math.pow(y, 0.8) * (HH - 1.6) + 1.6];
+    if (u < 0.14) return [-HW - 0.15 * (1 - u / 0.14), lerp(-0.6, 1.8, u / 0.14)];
+    if (u > 0.86) return [HW + 0.15 * ((u - 0.86) / 0.14), lerp(1.8, -0.6, (u - 0.86) / 0.14)];
+    const t = (u - 0.14) / 0.72, ang = t * Math.PI, x = -Math.cos(ang), y = Math.max(0, Math.sin(ang));
+    const wob = 1 + 0.05 * Math.sin(t * 11 + 1) + 0.03 * Math.sin(t * 23);
+    return [Math.sign(x) * Math.pow(Math.abs(x), 0.8) * HW * wob + 0.35 * y, 1.8 + Math.pow(y, 0.85) * (HH - 1.8) * wob];
   };
-  const nu = QUALITY.low ? 20 : 32;
-  // inner tunnel
-  R.surface(nu, 8, (u, v) => {
-    const [x, y] = ring(u), k = lerp(1.08, 0.8, v), n = noise(u * 8, v * 4) - 0.5;
-    return [x * k * (1 + n * 0.12) + v * 0.3, y * lerp(1.05, 0.82, v) + n * 0.4, lerp(LIP, BACK - 0.3, v), lerp(0.75, 0.0, Math.pow(v, 0.7)) * 0.6, 0, [0.3 * (1 - v * 0.95), 0.28 * (1 - v * 0.95), 0.3 * (1 - v * 0.9)]];
+  const nu = QUALITY.low ? 22 : 34, inner = lin(0x9a8c84);
+  // tunnel
+  R.surface(nu, 14, (u, v) => {
+    const [x, y] = ring(u), k = lerp(1.06, 0.78, v), n = noise(u * 9, v * 6) - 0.5, n2 = noise(u * 20 + 3, v * 10) - 0.5;
+    const dk = 0.06 + 0.94 * Math.pow(1 - v, 1.8);
+    return [x * k * (1 + n * 0.16) + v * 0.4, y * lerp(1.04, 0.8, v) + n * 0.6 + n2 * 0.2, lerp(LIP, BACK - 0.3, v), 0.2 + 0.8 * (1 - v), 0, inner.map((q) => q * dk), -smooth(0.05, 0.8, v)];
   }, ROCK, (p) => [-p[0], 1.5 - p[1], 0.3]);
-  // outer shell from the lip out into the mountainside
+  // backing shell from the lip into the mountainside
   R.surface(nu, 12, (u, v) => {
     const [x, y] = ring(u);
     let dx = x, dy = y - 0.5; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l;
-    const spread = v * 13, px = x + dx * spread * 1.15, py = y + Math.max(dy, -0.1) * spread * 1.1;
-    const n = fbm(px * 0.18 + 5, py * 0.18, 3) - 0.5;
-    const bulge = LIP + 0.9 * Math.sin(Math.min(1, v * 5) * Math.PI * 0.5) - v * 5 + n * 3 * smooth(0, 0.2, v);
+    const spread = v * 14, px = x + dx * spread * 1.2, py = y + Math.max(dy, -0.1) * spread * 1.1;
+    const n = fbm(px * 0.2 + 5, py * 0.2, 3) - 0.5;
+    const bulge = LIP - 0.2 + 0.5 * Math.sin(Math.min(1, v * 6) * Math.PI * 0.5) - v * 6 + n * 3 * smooth(0, 0.2, v);
     const fz = faceZ(px, Math.max(0.3, py));
-    const z = lerp(Math.max(bulge, fz + 0.8), fz - 1.5, smooth(0.7, 1, v));
-    return [px, py, Math.min(z, LIP + 1.2), lerp(0.6, 1, smooth(0, 0.15, v)), 0.25 * smooth(0.1, 0.4, v)];
-  }, ROCK, (p) => [p[0] * 0.05, 0.2, 1]);
+    const z = lerp(Math.max(bulge, fz + 1.0), fz - 2, smooth(0.75, 1, v));
+    return [px, py, Math.min(z, LIP + 0.8), lerp(0.55, 0.9, smooth(0, 0.2, v)), 0.2 * smooth(0.2, 0.5, v)];
+  }, ROCK2, (p) => [p[0] * 0.05, 0.2, 1]);
 
-  // brow and jamb boulders
-  for (let i = 0; i <= 10; i++) {
-    const u = 0.06 + (i / 10) * 0.88, [x, y] = ring(u), l = Math.hypot(x, y - 1) || 1, ox = x / l, oy = (y - 1) / l;
-    const r = R.rnd(1.1, 1.6) + (i === 5 ? 0.5 : 0);
-    R.chunk(x + ox * (r * 0.75 + 0.2), y + oy * (r * 0.7 + 0.2), LIP + 0.5 + R.rnd(-0.2, 0.4), r * 1.25, r, r * 1.1, { col: i % 2 ? ROCK : ROCK2, turf: 0.35, az: Math.atan2(oy, ox) - 1.57, ay: 0 });
-  }
-  // flanking buttresses
+  // jambs and a heavy, uneven lintel of natural slabs
+  const B = (x, y, z, rx, ry, rz, o = {}) => R.block(x, y, z, rx, ry, rz, { col: ROCK, turf: 0.3, ay: 0, g: 0, aoH: 3, ...o });
+  B(-5.4, 2.0, 0.0, 1.9, 2.8, 2.3, { az: -0.06, turf: 0.2 });
+  B(-5.2, 5.0, -0.2, 1.9, 2.1, 2.2, { az: -0.35, col: ROCK2 });
+  B(5.5, 2.2, 0.4, 2.0, 3.0, 2.5, { az: 0.08, col: ROCK2, turf: 0.2 });
+  B(5.3, 5.3, 0.2, 2.0, 2.2, 2.3, { az: 0.4 });
+  B(-2.4, 7.6, 0.0, 2.7, 1.9, 2.6, { az: 0.2, col: ROCK3, turf: 0.5, cuts: 4, boxy: 0.35 });
+  B(2.5, 7.9, 0.3, 2.9, 2.1, 2.7, { az: -0.16, turf: 0.55, cuts: 4, boxy: 0.35 });
+  B(0.3, 10.4, -1.2, 4.0, 2.3, 3.2, { az: 0.05, col: ROCK2, turf: 0.65 });
+  // small teeth hanging from the lip
+  for (const [x, l] of [[-1.8, 0.7], [-1.1, 0.45], [1.7, 0.6], [2.3, 0.9]]) R.block(x, 6.0 - Math.abs(x) * 0.25, 0.2, 0.3, l, 0.32, { ax: Math.PI, taper: 0.5, col: ROCK2, turf: 0, ao: 0.6, g: -5, sides: 5, cuts: 1 });
+
+  // flanking masses stepping back into the mountain
   const tops = [];
-  for (const sd of [-1, 1]) {
-    const lim = sd < 0 ? 1.2 : 2.6; // keep clear of the sign on the north side
-    R.crag(sd * 6.3, -0.5, lim - 2.2, 2.6, 9 + (sd > 0 ? 2 : 0), { col: ROCK, taper: 0.75, tiers: 3, lean: [sd * 0.5, -1], turf: 0.5 });
-    tops.push(R.crag(sd * 10, -0.5, lim - 2.8, 3.2, 13 + (sd < 0 ? 3 : 0), { col: ROCK2, taper: 0.7, tiers: 3, lean: [sd, -1.5], turf: 0.6 }));
-    R.crag(sd * 14, -0.5, lim - 2.5, 3.4, 17, { col: ROCK, taper: 0.65, tiers: 4, lean: [sd, -2], turf: 0.5 });
-    R.crag(sd * 18, -0.5, lim - 1.5, 3.6, 22, { col: ROCK2, taper: 0.6, tiers: 4, lean: [sd, -2], turf: 0.5 });
-    R.chunk(sd * 4.6, 0.4, sd < 0 ? 1.6 : 3.0, 1.3, 1.0, 1.1, { col: ROCK2, turf: 0.4 });
-    R.chunk(sd * 8.5, 0.5, lim, 1.8, 1.3, 1.4, { col: ROCK, turf: 0.5 });
-    R.chunk(sd * 12.5, 0.6, lim + 0.3, 2.0, 1.5, 1.6, { col: ROCK2, turf: 0.5 });
-  }
-  // mass over the mouth
-  tops.push(R.crag(0.5, 6.6, -2.5, 5.5, 8, { col: ROCK, sx: 1.3, sz: 0.75, ry: 0, taper: 0.8, tiers: 2, lean: [0, -1], turf: 0.7, sink: 0.3 }));
-  tops.push(R.crag(-5, 9, -5, 5, 14, { col: ROCK2, taper: 0.7, tiers: 3, lean: [-1, -2], turf: 0.6 }));
-  tops.push(R.crag(6, 8, -5.5, 5, 17, { col: ROCK, taper: 0.65, tiers: 3, lean: [1, -2], turf: 0.6 }));
-  R.crag(1, 14, -9, 7, 22, { col: ROCK2, taper: 0.6, tiers: 4, lean: [0, -3], turf: 0.5 });
-  for (let i = 0; i < 6; i++) { const a = R.rnd(-9, 9), y = R.rnd(8, 13); R.chunk(a, y, Math.max(faceZ(a, y) + 1, 0.5 - (y - 8) * 0.6), 2.4, 1.8, 2, { col: i % 2 ? ROCK : ROCK2, turf: 0.4 }); }
-  W.add(R.mesh({ name: 'pewter-cave' }), 300);
+  const C = (x, y, z, r, h, o) => R.crag(x, y, z, r, h, { col: ROCK, turf: 0.6, g: 0, aoH: 5, ...o });
+  C(-8.6, -0.5, -2.4, 3.0, 9.5, { beds: 2, taper: 0.8, lean: [-0.4, -0.8] });
+  C(8.8, -0.5, -1.6, 3.2, 11, { beds: 3, taper: 0.75, col: ROCK2, lean: [0.5, -1] });
+  tops.push(C(-12.5, -0.5, -2.8, 3.6, 14, { col: ROCK2, beds: 3, lean: [-0.8, -1.5] }));
+  tops.push(C(13, -0.5, -2.0, 3.8, 16, { col: ROCK3, beds: 3, lean: [0.8, -1.5] }));
+  C(-17, -0.5, -1.5, 4, 20, { beds: 3, lean: [-1, -2], col: ROCK3 });
+  C(17.5, -0.5, -0.5, 4.2, 22, { beds: 3, lean: [1, -2], col: ROCK2 });
+  C(-21, -0.5, 1, 4.2, 25, { beds: 3, lean: [-1, -2] });
+  C(22, -0.5, 2, 4.2, 26, { beds: 3, lean: [1, -2], col: ROCK3 });
+  // mass over the tunnel
+  tops.push(C(0.5, 8.5, -6, 7, 9, { sx: 1.4, sz: 1.0, ry: 0, taper: 0.85, beds: 2, lean: [0, -1], turf: 0.7, sink: 0.5, g: 5 }));
+  C(-9, 0, -6, 3.5, 12, { beds: 1, g: 0 }); C(9, 0, -6, 3.5, 12, { beds: 1, g: 0 });
+  C(-6.5, 11, -8, 5.5, 15, { col: ROCK2, beds: 3, lean: [-1, -2.5], g: 7 });
+  C(7, 10, -8.5, 6, 19, { beds: 3, lean: [1, -2.5], g: 7 });
+  C(0.5, 16, -12, 7.5, 24, { col: ROCK3, beds: 3, lean: [0, -3], g: 11, taper: 0.6 });
+  C(-13, 12, -10, 5.5, 18, { beds: 2, lean: [-1, -2], g: 8 });
+  C(14, 12, -10, 5.5, 20, { col: ROCK2, beds: 2, lean: [1, -2], g: 8 });
+  // fallen boulders at the foot
+  const ch = (x, z, r, col = ROCK) => R.chunk(x, r * 0.45, z, r * 1.25, r, r, { col, turf: 0.45, g: 0 });
+  ch(5.8, 2.6, 1.1, ROCK2); ch(7.1, 3.2, 0.65); ch(-5.6, 1.8, 0.85, ROCK3); ch(10.3, 2.2, 1.6); ch(12.3, 2.8, 1.0, ROCK2); ch(-10.4, 1.0, 1.4, ROCK2); ch(14.5, 3, 1.8, ROCK3); ch(-14, 2, 1.7);
+  for (let i = 0; i < 10; i++) { const sd = i % 2 ? 1 : -1; ch(sd * R.rnd(4.2, 8), R.rnd(1.8, 3.8) - (sd < 0 ? 1.2 : 0), R.rnd(0.15, 0.35), i % 3 ? ROCK : ROCK2); }
+  W.add(R.mesh({ name: 'pewter-cave' }), 320);
 
-  const panel = depthPanel(6.4, 5.4); panel.position.set(wx(0.3, BACK - 0.15), y0 - 0.2, wz(0.3, BACK - 0.15)); panel.rotation.y = cv.ry; W.add(panel);
+  const panel = depthPanel(7, 6); panel.position.set(wx(0.4, BACK - 0.1), y0 - 0.4, wz(0.4, BACK - 0.1)); panel.rotation.y = cv.ry; W.add(panel);
 
   // collision: everything behind the mouth, plus the jambs
-  area.rect(wx(0, -6), wz(0, -6), 22, 6.3, cv.ry, 12);
-  area.rect(wx(-12.6, 0.6), wz(-12.6, 0.6), 10, 1.6, cv.ry, 12);
-  area.rect(wx(12.6, 1.2), wz(12.6, 1.2), 10, 2.2, cv.ry, 12);
-  for (let a = -20; a <= 20; a += 4) { ctx.take(wx(a, 0), wz(a, 0), 4); ctx.take(wx(a, -6), wz(a, -6), 5); }
+  area.rect(wx(0, -6.2), wz(0, -6.2), 24, 6, cv.ry, 12);
+  area.rect(wx(-13.2, 0.4), wz(-13.2, 0.4), 10, 1.6, cv.ry, 12);
+  area.rect(wx(13.2, 1.2), wz(13.2, 1.2), 10, 2.4, cv.ry, 12);
+  for (let a = -22; a <= 22; a += 3) { ctx.take(wx(a, 0.5), wz(a, 0.5), 2.8); ctx.take(wx(a, -6), wz(a, -6), 5); }
   ctx.take(wx(0, 4), wz(0, 4), 4);
-  for (const [a, y, b] of tops.slice(0, 3)) ctx.add(a < 0 ? 'maple' : 'pine', wx(a, b), wz(a, b), 0.8, { y: y0 + y - 0.3 });
+  tops.forEach(([a, y, b], i) => ctx.add(i === 1 ? 'maple' : i === 2 ? 'autumn' : 'pine', wx(a, b), wz(a, b), 0.75 + i * 0.1, { y: y0 + y - 0.5 }));
 
-  // timber frame, lanterns, crystals
   W.site.chunk(cv.x, y0, cv.z, cv.ry, (C) => {
-    const { K } = C, fz = LIP - 0.3;
-    C.mow(0, 1, 4, 3);
-    K.mat(0x4a4650, 'soil');
-    K.grid(4, 6, (u, v) => [(u - 0.5) * 6.4, 0.04, lerp(LIP + 0.4, BACK - 0.3, v), lerp(1, 0.05, v)], { flip: true });
-    for (const [z, k, sh] of [[fz, 1, 1], [fz - 2.2, 0.9, 0.45]]) {
-      K.mat([0.25 * sh, 0.1 * sh, 0.045 * sh], 'wood');
+    const { K } = C, fz = LIP - 0.6;
+    C.mow(0, 1.5, 4, 3);
+    K.mat(0xa89478, 'soil');
+    K.grid(8, 12, (u, v) => { const e = Math.abs(u - 0.5) * 2, z = lerp(LIP + 2, BACK - 0.3, v); return [(u - 0.5) * 10, lerp(-0.15, 0.04, smooth(0, 0.15, v)) - (v < 0.3 ? e * e * 0.12 : 0), z, 0.02 + 0.98 * Math.pow(1 - v, 2.2)]; }, { su: 10, sv: 11 });
+    // old mine timbers receding into the dark
+    for (const [z, k, sh] of [[fz, 1, 1], [fz - 3.2, 0.93, 0.4], [fz - 6.2, 0.86, 0.15]]) {
+      K.push((fz - z) * 0.04, 0, 0);
+      K.mat(mul(0x8a5a3a, sh), 'wood');
       for (const sd of [-1, 1]) {
-        K.beam([sd * 2.75 * k, -0.3, z], [sd * 2.5 * k, 3.9 * k, z], 0.4, 0.4, { b: 0.06 });
-        K.beam([sd * 2.55 * k, 2.9 * k, z], [sd * 1.6 * k, 3.85 * k, z], 0.25, 0.25, { b: 0.04 });
+        K.beam([sd * 3.1 * k, -0.3, z], [sd * 2.85 * k, 4.3 * k, z], 0.44, 0.44, { b: 0.06 });
+        K.beam([sd * 2.9 * k, 3.3 * k, z], [sd * 1.95 * k, 4.25 * k, z], 0.28, 0.28, { b: 0.04 });
       }
-      K.box(0, 4.0 * k, z, 6.6 * k, 0.45, 0.5, { b: 0.07 });
+      K.box(0, 4.4 * k, z, 7.4 * k, 0.48, 0.52, { b: 0.07 });
+      K.pop();
     }
-    K.mat(PAL.iron, 'plain', FX.gloss);
-    for (const sd of [-1, 1]) { K.box(sd * 2.55, 3.6, fz, 0.5, 0.15, 0.48, { b: 0.02 }); K.rod([sd * 1.9, 3.8, fz + 0.3], [sd * 1.9, 3.55, fz + 0.3], 0.02, 0.02, 4); lantern(K, sd * 1.9, 3.25, fz + 0.3, 1.4); K.mat(PAL.iron, 'plain', FX.gloss); W.glow(K, sd * 1.9, 3.25, fz + 0.5, 1.3, [0.5, 0.25, 0.08]); }
+    for (const sd of [-1, 1]) {
+      K.mat(PAL.iron, 'plain', FX.gloss);
+      K.box(sd * 2.9, 3.9, fz, 0.54, 0.14, 0.52, { b: 0.02 }); K.box(sd * 3.05, 0.8, fz, 0.54, 0.14, 0.52, { b: 0.02 });
+      K.rod([sd * 1.5, 4.2, fz + 0.3], [sd * 1.5, 3.95, fz + 0.3], 0.02, 0.02, 4);
+      lantern(K, sd * 1.5, 3.65, fz + 0.3, 1.4);
+      W.glow(K, sd * 1.5, 3.65, fz + 0.5, 1.3, [0.28, 0.14, 0.04]);
+    }
+    K.push(0, 0.3, 0);
     // crescent crest
-    K.mat(0x5a3a28, 'wood'); K.box(0, 4.05, fz + 0.28, 1.3, 1.0, 0.1, { b: 0.04 });
-    const cres = []; for (let i = 0; i <= 12; i++) { const a = 0.9 + (i / 12) * 4.48; cres.push([Math.cos(a) * 0.4, 4.05 + Math.sin(a) * 0.4]); }
-    for (let i = 12; i >= 0; i--) { const a = 1.3 + (i / 12) * 3.68; cres.push([0.16 + Math.cos(a) * 0.3, 4.05 + Math.sin(a) * 0.33]); }
-    K.mat(0xc8b070, 'plain', FX.glow); K.extrude(cres, fz + 0.32, fz + 0.38, { b: 0.01, back: false });
-    // crystals
-    const blue = [0.12, 0.25, 0.7];
-    crystals(K, -2.3, 0, 0.6, 0.9); crystals(K, 2.3, 0, 0.2, 0.7); W.glow(K, 0, 1.2, 0.4, 3.2, blue, 10);
-    crystals(K, 4.4, 1.0, 3.6, 1.5, 6); W.glow(K, 4.4, 1.8, 3.8, 2.4, blue, 6);
-    crystals(K, -4.3, 1.1, 2.2, 1.1, 5); W.glow(K, -4.3, 1.7, 2.5, 1.8, blue, 4);
-    crystals(K, 3.2, 6.3, 3.2, 1.4, 5, [0.6, -0.3]); W.glow(K, 3.4, 7, 3.8, 2.4, blue);
-    crystals(K, -6.5, 8.5, 1.4, 1.8, 5, [0.7, 0.3]); W.glow(K, -6.8, 9.2, 2.2, 3, blue);
-    crystals(K, 9.5, 1.2, 3.6, 1.3, 5); W.glow(K, 9.5, 2, 3.8, 2.2, blue, 4);
-  }, 200);
+    K.mat(0x5a3a28, 'wood'); K.box(0, 4.15, fz + 0.28, 1.2, 1.05, 0.1, { b: 0.04 });
+    const cres = []; for (let i = 0; i <= 14; i++) { const a = 0.9 + (i / 14) * 4.48; cres.push([Math.cos(a) * 0.4, 4.15 + Math.sin(a) * 0.4]); }
+    for (let i = 14; i >= 0; i--) { const a = 1.3 + (i / 14) * 3.68; cres.push([0.16 + Math.cos(a) * 0.3, 4.15 + Math.sin(a) * 0.33]); }
+    K.mat(0xb8a070, 'plain', FX.glow); K.extrude(cres, fz + 0.32, fz + 0.38, { b: 0.01, back: false });
+    K.pop();
+    const blue = [0.04, 0.08, 0.26];
+    crystals(K, -2.5, 0, -3.8, 1.1); crystals(K, 2.7, 0, -5.4, 1.3); crystals(K, -1.9, 0, -6.9, 0.9); crystals(K, 2.6, 0, -1.8, 0.6, 4);
+    W.glow(K, 0, 1.3, -5, 3.2, [0.03, 0.07, 0.22], 12);
+    crystals(K, 6.3, 1.0, 2.9, 1.6, 6, [0.2, -0.2]); W.glow(K, 6.4, 2.0, 3.3, 2.0, blue, 6);
+    crystals(K, -5.9, 0.8, 2.0, 1.1, 5); W.glow(K, -5.9, 1.6, 2.3, 1.5, blue, 4);
+    crystals(K, 4.0, 9.0, 1.4, 1.8, 6, [0.5, -0.4]); W.glow(K, 4.4, 10, 2.2, 2.4, blue);
+    crystals(K, 11, 1.6, 2.8, 1.5, 5); W.glow(K, 11, 2.5, 3.1, 1.8, blue, 4);
+  }, 220);
 }
