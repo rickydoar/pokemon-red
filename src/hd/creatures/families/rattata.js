@@ -7,34 +7,23 @@ import { clip, NEUTRAL } from '../kit/clips.js';
 export { clamp, lerp, smooth, damp, clip };
 
 // ---------- vector helpers on [x,y,z] ----------
-export const V = (a) => (a.isVector3 ? a.clone() : new THREE.Vector3(a[0], a[1], a[2]));
-export const A = (v) => [v.x, v.y, v.z];
+const V = (a) => (a.isVector3 ? a.clone() : new THREE.Vector3(a[0], a[1], a[2]));
+const A = (v) => [v.x, v.y, v.z];
 export const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
-export const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 export const mix = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
 export const norm = (a) => A(V(a).normalize());
 export const cross = (a, b) => A(new THREE.Vector3().crossVectors(V(a), V(b)).normalize());
 export const f5 = (v) => (+v).toFixed(5);
-export const g3 = (a) => `vec3(${f5(a[0])},${f5(a[1])},${f5(a[2])})`;
+const g3 = (a) => `vec3(${f5(a[0])},${f5(a[1])},${f5(a[2])})`;
 export const g2 = (x, y) => `vec2(${f5(x)},${f5(y)})`;
 
-/** Surface point and normal, valid inside S.both (the kit's queries ignore mirroring). */
-export function surf(S, from, dir, off = 0) {
-  const m = S.mir, p = S.surf([from[0] * m, from[1], from[2]], [dir[0] * m, dir[1], dir[2]], off), n = S.normal(p);
-  return { p: [p[0] * m, p[1], p[2]], n: [n[0] * m, n[1], n[2]] };
-}
-/** March inward from outside to the first surface hit. */
-export function hit(S, from, dir, max = 2) {
-  const m = S.mir, o = new THREE.Vector3(from[0] * m, from[1], from[2]), d = new THREE.Vector3(dir[0] * m, dir[1], dir[2]).normalize(), q = new THREE.Vector3();
-  let t = 0;
-  while (t < max) { const s = S.dist(q.copy(o).addScaledVector(d, t)); if (s < 2e-4) break; t += Math.max(s * 0.8, 0.0005); }
-  const p = A(o.addScaledVector(d, t)), n = S.normal(p);
-  return { p: [p[0] * m, p[1], p[2]], n: [n[0] * m, n[1], n[2]] };
-}
+/** Surface point and normal found by marching out from an interior point. */
+export function surf(S, from, dir) { const p = S.surf(from, dir); return { p, n: S.normal(p) }; }
 
 export const curve = (pts) => { const c = new THREE.CatmullRomCurve3(pts.map(V), false, 'centripetal'); c.arcLengthDivisions = 800; return c; };
 /** Resample a curve into n+1 evenly spaced points. */
-export const resample = (pts, n) => curve(pts).getSpacedPoints(n).map(A);
+const resample = (pts, n) => curve(pts).getSpacedPoints(n).map(A);
 /** Piecewise-smooth lookup over [[t, v], ...]. */
 export function keys(K) {
   return (t) => {
@@ -48,7 +37,7 @@ export function keys(K) {
 export function boneChain(S, name, parent, pts, n) {
   const P = resample(pts, n), names = [];
   for (let i = 0; i < n; i++) { names.push(name + i); S.bone(name + i, i ? name + (i - 1) : parent, P[i]); }
-  return { names, tip: P[n], pts: P, path: pts };
+  return { names, tip: P[n] };
 }
 
 /** Skin weights for a point at fractional segment index f along a chain. */
@@ -61,16 +50,16 @@ export function chainSkin(names, f, parent, blend = 0) {
 }
 
 // ---------- hand-built meshes merged into the baked geometry ----------
-export class Mesher {
-  constructor(S) { this.S = S; this.pos = []; this.nor = []; this.aux = []; this.x = []; this.y = []; this.si = []; this.sw = []; this.idx = []; this.mir = 1; this.cur = {}; }
+class Mesher {
+  constructor(S) { this.S = S; this.pos = []; this.nor = []; this.aux = []; this.x = []; this.y = []; this.si = []; this.sw = []; this.idx = []; this.mir = 1; }
   get n() { return this.pos.length / 3; }
   both(fn) { this.mir = 1; fn(1); this.mir = -1; fn(-1); this.mir = 1; }
   bi(n) { const m = this.mir < 0 ? n.replace(/L$/, 'R') : n; const i = this.S.bi[m] ?? this.S.bi[n]; if (i === undefined) throw new Error('unknown bone ' + n); return i; }
   vert(p, o) {
     this.pos.push(p[0] * this.mir, p[1], p[2]);
-    this.aux.push(Math.round(clamp(o.ao ?? 1, 0, 1) * 255), o.face ? 255 : 0, 0, 0);
+    this.aux.push(Math.round(clamp(o.ao ?? 1, 0, 1) * 255), 0, 0, 0);
     const x = o.x || [0, 0, 0]; this.x.push(x[0], x[1], x[2], o.id || 1);
-    this.y.push(o.line ?? 1, o.k || 0, o.k2 || 0, 0);
+    this.y.push(o.line ?? 1, 0, 0, 0);
     const sk = typeof o.skin === 'string' ? [[o.skin, 1]] : o.skin;
     let tot = 0; for (const s of sk) tot += s[1];
     let acc = 0; const w = [0, 0, 0, 0], ix = [0, 0, 0, 0];
@@ -109,16 +98,15 @@ export class Mesher {
   }
   /**
    * Tube along points. r(t) radius. o.flat squashes along the frame normal. o.up initial normal.
-   * o.skin(t) or bone name. Ends are capped round unless o.open0.
+   * o.skin(t) or bone name.
    */
   tube(pts, r, o = {}) {
-    const c = curve(pts), L = c.getLength(), nv = o.seg || 16, nu = o.nu || 10, R = typeof r === 'function' ? r : () => r;
+    const c = curve(pts), nv = o.seg || 16, nu = o.nu || 10, R = typeof r === 'function' ? r : () => r;
     const cap0 = o.cap0 ?? 0, cap1 = o.cap1 ?? 3;
     const C = [], T = [], N = [], Sd = [];
     let up = V(o.up || [0, 1, 0]).normalize();
     for (let j = 0; j <= nv; j++) {
       const t = j / nv, tg = c.getTangentAt(Math.min(t, 0.9999));
-      if (o.frame) up = V(o.frame(t, tg));
       let s = new THREE.Vector3().crossVectors(up, tg); if (s.lengthSq() < 1e-6) s.set(1, 0, 0).cross(tg); s.normalize();
       const n = new THREE.Vector3().crossVectors(tg, s); up = n;
       C.push(c.getPointAt(t)); T.push(tg); N.push(n); Sd.push(s);
@@ -127,24 +115,17 @@ export class Mesher {
     for (let k = cap0; k > 0; k--) rows.push({ j: 0, a: (k / cap0) * Math.PI / 2, d: -1 });
     for (let j = 0; j <= nv; j++) rows.push({ j, a: 0, d: 0 });
     for (let k = 1; k <= cap1; k++) rows.push({ j: nv, a: (k / cap1) * Math.PI / 2, d: 1 });
-    const flat = typeof o.flat === 'function' ? o.flat : () => o.flat ?? 1;
+    const fl = o.flat ?? 1;
     this.grid(nu, rows.length - 1, (u, v) => {
       const { j, a, d } = rows[Math.round(v * (rows.length - 1))], t = j / nv, ang = u * Math.PI * 2;
-      const rr = R(t), fl = flat(t), ca = Math.cos(ang), sa = Math.sin(ang), k = Math.cos(a);
-      const sh = o.shape ? o.shape(ca, sa, t) : 1;
-      const p = C[j].clone().addScaledVector(Sd[j], ca * rr * k * sh).addScaledVector(N[j], sa * rr * fl * k * sh).addScaledVector(T[j], d * Math.sin(a) * rr * (o.capLen ?? 1));
-      return { p: A(p), x: [t * (o.xs ?? 1), ca, sa], skin: typeof o.skin === 'function' ? o.skin(t) : o.skin, ao: typeof o.ao === 'function' ? o.ao(t, sa) : o.ao };
-    }, { base: { id: o.id, line: o.line, k: o.k } });
-    return { C, T, N, S: Sd, L };
-  }
-  /** Tapered fur tuft from a to b. */
-  tuft(a, b, r, o = {}) {
-    const m = add(mix(a, b, 0.5), o.bend || [0, 0, 0]);
-    return this.tube([a, m, b], (t) => Math.max(0.002, r * (1 - t) ** (o.pow ?? 0.9) * (0.8 + 0.2 * smooth(0, 0.2, t))), { seg: 6, nu: 8, cap1: 1, flat: 0.55, ...o });
+      const rr = R(t), ca = Math.cos(ang), sa = Math.sin(ang), k = Math.cos(a);
+      const p = C[j].clone().addScaledVector(Sd[j], ca * rr * k).addScaledVector(N[j], sa * rr * fl * k).addScaledVector(T[j], d * Math.sin(a) * rr);
+      return { p: A(p), x: [t, ca, sa], skin: typeof o.skin === 'function' ? o.skin(t) : o.skin, ao: typeof o.ao === 'function' ? o.ao(t) : o.ao };
+    }, { base: { id: o.id, line: o.line } });
   }
   /** Ellipsoid. */
   ball(c, r, o = {}) {
-    const q = new THREE.Quaternion(); if (o.dir) q.setFromUnitVectors(new THREE.Vector3(0, 0, 1), V(o.dir).normalize()); else if (o.rot) q.setFromEuler(new THREE.Euler(...o.rot, 'YXZ'));
+    const q = new THREE.Quaternion(); if (o.rot) q.setFromEuler(new THREE.Euler(...o.rot, 'YXZ'));
     this.grid(o.nu || 14, o.seg || 10, (u, v) => {
       const a = u * Math.PI * 2, b = (v - 0.5) * Math.PI, l = [Math.cos(b) * Math.sin(a), Math.sin(b), Math.cos(b) * Math.cos(a)];
       const p = new THREE.Vector3(l[0] * r[0], l[1] * r[1], l[2] * r[2]).applyQuaternion(q);
@@ -157,13 +138,13 @@ export class Mesher {
    */
   tooth(top, { w, h, d, dir = -1, yaw = 0, lean = 0, taper = 0.8, slant = 0, curl = 0.12, ...o }) {
     const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(lean, yaw, 0, 'YXZ'));
-    const se = (v, e = 0.55) => Math.sign(v) * Math.abs(v) ** e;
-    this.grid(20, 12, (u, v) => {
+    const se = (v, e = 0.4) => Math.sign(v) * Math.abs(v) ** e;
+    this.grid(16, 10, (u, v) => {
       const a = u * Math.PI * 2, c0 = Math.cos(a), s0 = Math.sin(a), ca = se(c0), sa = se(s0, 0.7);
       const t = Math.min(1, v / 0.75), e = clamp((v - 0.75) / 0.25, 0, 1), k = Math.cos(e * Math.PI / 2);
-      const ww = (w / 2) * lerp(1, taper, t * t) * Math.sqrt(k) * (e >= 1 ? 0 : 1);
-      const dd = (d / 2) * lerp(1, 0.75, t) * k;
-      const along = h * (0.88 * t + 0.12 * Math.sin(e * Math.PI / 2)) * (1 - slant * (c0 * 0.5 + 0.5) * t);
+      const ww = (w / 2) * lerp(1, taper, t * t) * (e >= 1 ? 0 : 0.55 + 0.45 * k);
+      const dd = (d / 2) * lerp(1, 0.8, t) * k;
+      const along = h * (0.93 * t + 0.07 * Math.sin(e * Math.PI / 2)) * (1 - slant * (c0 * 0.5 + 0.5) * t);
       const l = new THREE.Vector3(ca * ww, dir * along, sa * dd - curl * h * t * t).applyQuaternion(q);
       return { p: [l.x + top[0], l.y + top[1], l.z + top[2]], x: [c0, v, s0], ao: lerp(0.7, 1, smooth(0.1, 0.5, v)) };
     }, { base: o, flip: dir > 0 });
@@ -175,7 +156,7 @@ export class Mesher {
   ear(origin, X, Y, outline, { center = [0, 0.5], depth = 0.05, thick = 0.03, rim = 0.8, back = 0.05, nu = 40, warp, ...o } = {}) {
     const Xv = V(X).normalize(), Yv = V(Y).normalize(), Zv = new THREE.Vector3().crossVectors(Xv, Yv).normalize(), O = V(origin);
     // rows from front center out over a rolled rim and back to the rear center
-    const rows = [], F = 8, E = 4, B = 6;
+    const rows = [], F = 7, E = 3, B = 5;
     for (let i = 0; i <= F; i++) { const s = (i / F) * 0.94; rows.push({ s, z: lerp(-depth, thick * 0.5, smooth(rim - 0.3, rim + 0.06, s)), f: 1 }); }
     for (let i = 1; i < E; i++) { const a = (i / E) * Math.PI; rows.push({ s: 0.94 + 0.06 * Math.sin(a), z: thick * 0.5 * Math.cos(a), f: Math.cos(a) }); }
     for (let i = 0; i <= B; i++) { const s = 0.94 * (1 - i / B), u = s / 0.94; rows.push({ s, z: -thick * 0.5 - (back + depth) * Math.sqrt(Math.max(0, 1 - u * u)), f: -1 }); }
@@ -230,6 +211,7 @@ function merge(geo, M, S, def) {
       v.bone = S.bones[si[i * 4]].name; v.weights = [0, 1, 2, 3].filter((k) => sw[i * 4 + k] > 0).map((k) => [S.bones[si[i * 4 + k]].name, sw[i * 4 + k] / 255]);
       def.edit(v, S);
       for (let k = 0; k < 4; k++) { X[i * 4 + k] = v.x[k]; Y[i * 4 + k] = v.y[k]; }
+      for (let k = 0; k < 3; k++) { pos[i * 3 + k] = v.p[k]; N[i * 3 + k] = v.n[k]; }
       aux[i * 4] = Math.round(clamp(v.ao, 0, 1) * 255); aux[i * 4 + 1] = Math.round(clamp(v.face, 0, 1) * 255);
       if (v.skin) {
         const sk = v.skin.filter((s) => s[1] > 0.004).sort((a, b) => b[1] - a[1]).slice(0, 4); let tot = 0; for (const s of sk) tot += s[1];
@@ -281,22 +263,20 @@ function soften(geo, S, n, si, sw, pos, { iters = 8, amount = 0.5, mask }) {
 
 /**
  * Kit creature with extras: def.mesh(M, S) adds hand-built parts, def.edit(v, S) adjusts baked vertices,
- * and shaders see vX (xyz local coords, w part id) and vY (x outline width, yzw free).
+ * and shaders see vX (xyz local coords, w part id) and vY (x outline width).
  */
 export function ratCreature(def) {
-  def.glslHead = `varying vec4 vX; varying vec4 vY; uniform vec4 uRat;\n${GLSL_LIB}\n${def.glslHead || ''}`;
-  const user = def.attach;
+  def.glslHead = `varying vec4 vX; varying vec4 vY;\n${GLSL_LIB}\n${def.glslHead || ''}`;
   def.attach = (ctx) => {
     const S = mod.sculpt(), geo = ctx.mesh.geometry;
     if (!geo.userData.merged) { const M = new Mesher(S); def.mesh?.(M, S); merge(geo, M, S, def); }
     ctx.mesh.boundingBox.copy(geo.boundingBox); ctx.mesh.boundingSphere.copy(geo.boundingSphere); ctx.mesh.boundingSphere.radius *= 1.8;
     const mat = ctx.mesh.material, prev = mat.onBeforeCompile;
-    ctx.u.uRat = { value: new THREE.Vector4() };
     mat.customProgramCacheKey = () => 'ratfam-' + def.id;
     mat.onBeforeCompile = (s) => {
       prev(s);
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aX; attribute vec4 aY; varying vec4 vX; varying vec4 vY; uniform vec4 uRat;')
-        .replace('vAux=aAux;', `vAux=aAux; vX=aX; vY=aY; ${def.vert || ''}`);
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aX; attribute vec4 aY; varying vec4 vX; varying vec4 vY;')
+        .replace('vAux=aAux;', 'vAux=aAux; vX=aX; vY=aY;');
     };
     const line = ctx.pivot.children.find((c) => c.isSkinnedMesh && c !== ctx.mesh);
     if (line && !line.material.userData.rat) {
@@ -307,32 +287,28 @@ export function ratCreature(def) {
         s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aY;').replace('mvPosition.xyz +=', 'wpx *= aY.x; mvPosition.xyz +=');
       };
     }
-    return user ? user(ctx) : null;
+    return null;
   };
   const mod = creature(def);
   return mod;
 }
 
 // ---------- shading ----------
-export const GLSL_LIB = /* glsl */`
+const GLSL_LIB = /* glsl */`
 float rEll3(vec3 p, vec3 r){ float k0=length(p/r), k1=length(p/(r*r)); return k0*(k0-1.)/max(k1,1e-4); }
 float rSmax(float a, float b, float k){ return -cSmin(-a,-b,k); }
-float rBox(vec2 p, vec2 b, float r){ vec2 d=abs(p)-b+r; return length(max(d,0.))+min(max(d.x,d.y),0.)-r; }
-float rCap(vec2 p, vec2 a, vec2 b, float r0, float r1){ vec2 pa=p-a, ba=b-a; float h=clamp(dot(pa,ba)/dot(ba,ba),0.,1.); return length(pa-ba*h)-mix(r0,r1,h); }
 vec3 rPal(int i, float y){ return mix(uPal2[i], uPal[i], smoothstep(uMat[i].z, uMat[i].w, y)); }
 float rTri(float x){ return abs(fract(x)-.5)*2.; }
-float rHash(float n){ return fract(sin(n*127.1)*43758.5453); }
-float rFill(float d, float w){ w = max(w, clamp(fwidth(d), 1e-5, .02)*.75); return 1.-smoothstep(-w, w, d); }
 `;
 
-export function faceFrame(n) {
+function faceFrame(n) {
   const N = V(n).normalize(), up = Math.abs(N.y) > 0.98 ? new THREE.Vector3(0, 0, -1) : new THREE.Vector3(0, 1, 0);
   const R = new THREE.Vector3().crossVectors(up, N).normalize();
   return { N: A(N), R: A(R), U: A(new THREE.Vector3().crossVectors(N, R)) };
 }
 
 /**
- * Custom expressive eye drawn in glslFace. Shape is an almond: `shape` is GLSL returning float d from vec2 e.
+ * Custom expressive eye drawn in glslFace. `shape` is a GLSL signed distance over vec2 e.
  * e.x points outward from the face center.
  */
 export function eyeGLSL(E) {
@@ -379,7 +355,6 @@ export function eyeGLSL(E) {
     col = mix(col, uLine*.35, cFill(max(abs(length(hp*vec2(1.,.85))-R)-S*.14, -hp.y+R*.15))*smoothstep(.35,.6,happy)*(1.-smoothstep(.35,.6,hurt)));
     float hd = min(cSeg(e, vec2(R*.85,R*.7), vec2(-R*.7,0.)), cSeg(e, vec2(R*.85,-R*.7), vec2(-R*.7,0.)))-S*.15;
     col = mix(col, uLine*.35, cFill(hd)*smoothstep(.35,.6,hurt));
-    ${E.after || ''}
   }
 }`;
 }
@@ -426,12 +401,11 @@ function hullOf(geo, bones) {
 }
 
 /** Model-space forward kinematics over the kit skeleton. */
-export class Rig {
+class Rig {
   constructor(ctx) {
     this.ctx = ctx; this.bones = ctx.bones; this.B = ctx.B;
     this.bones.forEach((b, i) => { b.userData.i = i; b.userData.wp = new THREE.Vector3(); b.userData.wq = new THREE.Quaternion(); });
     this.hull = hullOf(ctx.mesh.geometry, this.bones);
-    this.st = {};
   }
   reset() { for (const b of this.bones) { b.position.copy(b.userData.rest); b.quaternion.identity(); b.scale.set(1, 1, 1); } }
   fk(b) {
@@ -444,7 +418,6 @@ export class Rig {
   rot(b, x, y, z) { euler(b.quaternion, x, y, z); return this.fk(b); }
   /** Set model-space rotation. */
   setQ(b, q) { b.quaternion.copy(_q.copy(b.parent.userData.wq).invert()).multiply(q); return this.fk(b); }
-  setP(b, p) { const u = b.parent.userData; b.position.copy(p).sub(u.wp).applyQuaternion(_q.copy(u.wq).invert()); return this.fk(b); }
   /** Where a bind-space point attached to b is now. */
   at(b, p, out) { return out.copy(p).sub(b.userData.bind).applyQuaternion(b.userData.wq).add(b.userData.wp); }
   low(b) {
@@ -452,7 +425,6 @@ export class Rig {
     for (const h of this.hull[u.i]) lo = Math.min(lo, _v.copy(h).applyQuaternion(u.wq).y + u.wp.y);
     return lo;
   }
-  lowest(skip) { let lo = 1e9; for (const b of this.bones) if (!skip || !skip.has(b)) lo = Math.min(lo, this.low(b)); return lo; }
 }
 
 export class Leg {
@@ -512,17 +484,6 @@ export class Chain {
       rig.setQ(b[i], this.q);
     }
   }
-  /** Keep segment lengths and stay above floor(i). */
-  relax(floor, iters = 1) {
-    for (let it = 0; it < iters; it++) for (let i = 0; i < this.n; i++) {
-      const a = this.p[i], c = this.p[i + 1], f = floor(i + 1);
-      _v.subVectors(c, a).setLength(this.len[i]); c.copy(a).add(_v);
-      if (c.y < f) {
-        const dy = clamp(f - a.y, -this.len[i] * 0.95, this.len[i] * 0.95), hz = Math.hypot(_v.x, _v.z) || 1e-4, s = Math.sqrt(this.len[i] ** 2 - dy * dy) / hz;
-        c.set(a.x + _v.x * s, a.y + dy, a.z + _v.z * s);
-      }
-    }
-  }
 }
 
 /** Wraps a per-instance rig factory into an anim.pose callback. */
@@ -538,32 +499,6 @@ export const burst = (t, period, len, off = 0) => { const x = ((t + off) % perio
 
 // ---------- hinged mouth ----------
 /**
- * Mouth with a separate lower jaw. `hinge` is the pivot, `pitch` tilts the lip plane (+ = front lower),
- * `len` runs from the hinge to the front of the lips.
- */
-export function mouthRig({ hinge, pitch = 0, len = 0.3, width = 0.12, depth = 0.06, corner = 0.06 }) {
-  const D = [0, -Math.sin(pitch), Math.cos(pitch)], U = [0, Math.cos(pitch), Math.sin(pitch)];
-  const M = {
-    hinge, pitch, len, width, D, U,
-    at: (d, o = 0, x = 0) => [x, hinge[1] + D[1] * d + U[1] * o, hinge[2] + D[2] * d + U[2] * o],
-    local: (p) => { const dy = p[1] - hinge[1], dz = p[2] - hinge[2]; return [dy * D[1] + dz * D[2], dy * U[1] + dz * U[2]]; },
-    /** Flatten the underside of the upper jaw and hollow the palate. */
-    cutUpper(S, { k = 0.012, recess = 0.03, rw = width * 0.7, rl = len * 0.42, rd = len * 0.55, drop = 0.3 } = {}) {
-      const L = len + 0.3;
-      S.carve(() => S.box(M.at(corner + L / 2, -drop), [0.6, drop, L / 2], { rot: [pitch, 0, 0], round: 0.03 }), k);
-      if (recess > 0) S.carve(() => S.ball(M.at(rd, 0), [rw, recess, rl], { rot: [pitch, 0, 0] }), 0.01);
-    },
-    /** Flatten the top of the lower jaw and hollow it. */
-    cutLower(S, { k = 0.01, recess = 0.03, rw = width * 0.65, rl = len * 0.4, rd = len * 0.55, lift = 0.004 } = {}) {
-      S.trim(() => S.plane(M.at(0, lift), U), k);
-      if (recess > 0) S.carve(() => S.ball(M.at(rd, lift), [rw, recess, rl], { rot: [pitch, 0, 0] }), 0.01);
-    },
-    glsl: `vec2 mLoc(vec3 p){ vec2 r = p.yz - ${g2(hinge[1], hinge[2])}; return vec2(dot(r, ${g2(D[1], D[2])}), dot(r, ${g2(U[1], U[2])})); }`,
-  };
-  return M;
-}
-
-/**
  * Connected mouth sculpted open. `open` is the bind-pose angle between the lips.
  * Returns helpers to place geometry on either jaw and to weight vertices.
  */
@@ -575,7 +510,6 @@ export function gape({ hinge, pitch = 0, open = 0.6, len = 0.3 }) {
   return {
     hinge, pitch, open, len, up, lo, md,
     U: (d, o, x) => at(up, d, o, x), L: (d, o, x) => at(lo, d, o, x), C: (d, o, x) => at(md, d, o, x),
-    locU: (p) => loc(up, p), locL: (p) => loc(lo, p), locC: (p) => loc(md, p),
     /** Carve a clean wedge through the full width, starting `from` ahead of the hinge. */
     wedge(S, { from = 0.05, k = 0.012, half = 0.5, to = len + 0.15, n = 16 } = {}) {
       S.carve(() => {
@@ -586,25 +520,20 @@ export function gape({ hinge, pitch = 0, open = 0.6, len = 0.3 }) {
       }, k);
     },
     /** Carve a rounded opening: an oval tunnel along the mid axis that widens toward the front. */
-    hollow(S, { from = 0.05, to = len + 0.12, w0 = 0.06, w1 = 0.1, k = 0.015, n = 10, grow = 1, flare = 0, flareAt = 0.6 } = {}) {
+    hollow(S, { from = 0.05, to = len + 0.12, w0 = 0.06, w1 = 0.1, k = 0.015, n = 10, flare = 0, flareAt = 0.6 } = {}) {
       S.carve(() => {
         for (let i = 0; i <= n; i++) {
-          const u = i / n, d = lerp(from, to, u), h = Math.max(0.01, d * Math.tan(open / 2) * grow);
+          const u = i / n, d = lerp(from, to, u), h = Math.max(0.01, d * Math.tan(open / 2));
           S.ball(at(md, d), [lerp(w0, w1, smooth(0, 0.7, u)) + flare * smooth(flareAt, 1, u), h, Math.max(0.03, ((to - from) / n) * 1.6)], { rot: [md.a, 0, 0], k: 0.02 });
         }
       }, k);
-    },
-    /** Signed distance (negative inside) of the mouth lining. w(d) is the half-width of the lining. */
-    lining(p, w, { front = len * 0.92, depthU = 0.012, depthL = 0.04, from = 0 } = {}) {
-      const [, ou] = loc(up, p), [, ol] = loc(lo, p), [d] = loc(md, p);
-      return Math.max(ou - depthU, -ol - depthL, Math.abs(p[0]) - w(d), from - d, d - front);
     },
     /** Jaw weight 0..1. */
     weight(p, { soft = 0.5, reach = 0.25, behind = 0.1 } = {}) {
       const [d, o] = loc(md, p);
       const s = Math.max(0.02, Math.abs(d) * Math.tan(open / 2) * soft + 0.03 * (1 - smooth(0, 0.2, d)));
       const w = smooth(s, -s, o);
-      const [dl, ol] = loc(lo, p);
+      const ol = loc(lo, p)[1];
       return w * smooth(-behind, behind * 0.6, d) * (1 - smooth(reach, reach + 0.12, -ol));
     },
     /** Rotation to apply for an opening fraction (1 = bind). */

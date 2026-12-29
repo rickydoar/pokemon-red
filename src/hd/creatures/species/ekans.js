@@ -1,17 +1,16 @@
 // Ekans: a coiled rattlesnake that sways, hisses and strikes.
 import * as THREE from 'three';
-import { ratCreature, V, A, add, sub, mix, norm, cross, g3, g2, f5, surf, hit, keys, curve, chainSkin, gape, eyeGLSL, faceFrame, full, clip, fastClip, Spring, Chain, poser, euler, basis, burst, Motion, clamp, lerp, smooth, damp } from '../families/rattata.js';
+import { ratCreature, mix, norm, g2, f5, surf, keys, curve, chainSkin, gape, eyeGLSL, full, clip, fastClip, Spring, poser, euler, basis, burst, Motion, clamp, lerp, smooth, damp } from '../families/rattata.js';
 
 // The body is bound straight behind the head and posed entirely at runtime.
 const NB = 50, LEN = 3.9, SEG = LEN / NB;
 const J0 = [0, 0.8, -0.02]; // where the body leaves the head in bind space
-const NECK = 0.62; // length of the raised neck
 const bodyR = keys([[0, 0.112], [0.08, 0.112], [0.2, 0.12], [0.45, 0.124], [0.7, 0.114], [0.88, 0.085], [1, 0.055]]);
 const FLAT = 0.9;
 const bindAt = (s) => [0, J0[1], J0[2] - s];
 
-const G = gape({ hinge: [0, 0.775, 0.07], pitch: 0.05, open: 0.6, len: 0.29 });
-let F = {};
+const G = gape({ hinge: [0, 0.775, 0.07], pitch: 0.05, open: 0.45, len: 0.29 });
+const F = {};
 const names = Array.from({ length: NB }, (_, i) => 'sp' + i);
 
 const def = {
@@ -31,16 +30,17 @@ const def = {
     S.bone('rattle', 'root', bindAt(LEN));
     S.on('skull');
     // cranium flowing into the neck
-    S.limb([0, 0.8, -0.12], [0, 0.8, 0.0], 0.1, 0.112, { flat: 0.9 });
-    S.limb([0, 0.8, 0.0], [0, 0.82, 0.08], 0.112, 0.14, { flat: 0.9, k: 0.03 });
+    S.limb([0, 0.8, -0.14], [0, 0.8, 0.0], 0.112, 0.112, { flat: 0.9 });
+    S.limb([0, 0.8, -0.02], [0, 0.825, 0.1], 0.112, 0.15, { flat: 0.9, k: 0.05 });
     S.ball([0, 0.84, 0.12], [0.17, 0.14, 0.17], { k: 0.07 });
     S.limb([0, 0.845, 0.16], [0, 0.815, 0.32], 0.15, 0.1, { k: 0.07, flat: 0.75 });
     S.both(() => {
-      S.ball([0.08, 0.805, 0.1], [0.1, 0.1, 0.13], { k: 0.06 }); // jaw hinge bulge
+      S.ball([0.07, 0.8, 0.11], [0.1, 0.1, 0.12], { k: 0.07 }); // jaw hinge bulge
       S.ball([0.1, 0.89, 0.18], [0.065, 0.05, 0.09], { k: 0.05 }); // brow
     });
     // lower jaw
-    S.limb(G.L(0.0, -0.045), G.L(0.23, -0.035), 0.13, 0.085, { flat: 0.7, k: 0.04 });
+    S.limb(G.L(0.0, -0.03), G.L(0.23, -0.035), 0.11, 0.085, { flat: 0.72, k: 0.07 });
+    S.ball([0, 0.75, 0.04], [0.1, 0.07, 0.1], { k: 0.06 }); // throat
     G.wedge(S, { from: 0.08, k: 0.016, half: 0.4 });
     S.carve(() => S.ball(G.C(0.1, 0), [0.1, 0.055, 0.09], { rot: [G.md.a, 0, 0] }), 0.02);
     S.carve(() => S.ball(G.L(0.15, 0.005), [0.078, 0.025, 0.1], { rot: [G.lo.a, 0, 0] }), 0.01);
@@ -55,25 +55,34 @@ const def = {
   },
   edit(v) {
     const s = J0[2] - v.p[2];
-    const w = G.weight(v.p, { reach: 0.12, behind: 0.06 });
-    const b = smooth(-0.05, 0.03, s);
+    const w = G.weight(v.p, { reach: 0.14, behind: 0.08 }) * (1 - smooth(-0.1, -0.03, s));
+    const b = smooth(-0.08, 0.02, s);
+    // conform the back of the skull onto the body tube so the join is seamless
+    const c = smooth(-0.06, 0.03, s);
+    if (c > 0) {
+      const x = v.p[0], y = (v.p[1] - J0[1]) / FLAT, l = Math.hypot(x, y) || 1e-4, rr = bodyR(Math.max(0, s) / LEN) * (1 - 0.08 * smooth(0.08, 0.14, s));
+      v.p[0] = lerp(x, (x / l) * rr, c); v.p[1] = J0[1] + lerp(y, (y / l) * rr, c) * FLAT;
+      const n = norm(mix(v.n, norm([x / l, y / l / FLAT, 0]), c)); v.n[0] = n[0]; v.n[1] = n[1]; v.n[2] = n[2];
+      v.ao = lerp(v.ao, 1, c);
+    }
     const sk = [['skull', (1 - w) * (1 - b)], ['maw', w * (1 - b)]];
     if (b > 0) for (const [n, k] of chainSkin(names, Math.max(0, s) / SEG)) sk.push([n, k * b]);
     v.skin = sk;
-    v.y[0] = 1 - smooth(0.0, 0.06, s);
+    v.y[0] = 1 - smooth(0.02, 0.08, s);
   },
   mesh(M) {
-    const pts = []; for (let i = 0; i <= 20; i++) pts.push(bindAt(0.02 + ((LEN - 0.02) * i) / 20));
-    M.tube(pts, (t) => bodyR((0.02 + t * (LEN - 0.02)) / LEN), {
+    const pts = []; const s0 = -0.04, S_ = (t) => s0 + t * (LEN - s0);
+    for (let i = 0; i <= 20; i++) pts.push(bindAt(S_(i / 20)));
+    M.tube(pts, (t) => bodyR(Math.max(0, S_(t)) / LEN) * lerp(0.9, 0.995, smooth(-0.04, 0.04, S_(t))), {
       id: 1, seg: 250, nu: 18, up: [0, 1, 0], flat: FLAT, cap1: 3,
-      skin: (t) => chainSkin(names, (0.02 + t * (LEN - 0.02)) / SEG),
+      skin: (t) => { const s = S_(t), b = smooth(-0.08, 0.02, s); return [['skull', 1 - b], ...chainSkin(names, Math.max(0, s) / SEG).map(([n, k]) => [n, k * b])]; },
     });
     // rattle: five beads
     let s = LEN - 0.01;
     const beads = [0.062, 0.058, 0.052, 0.044, 0.034];
     beads.forEach((r, i) => {
       const c = bindAt(s + r * 0.7);
-      M.ball(c, [r, r * 0.9, r * 1.05], { id: 2, skin: 'rattle', nu: 14, seg: 10, k: i / 4 });
+      M.ball(c, [r, r * 0.9, r * 1.05], { id: 2, skin: 'rattle', nu: 14, seg: 10 });
       s += r * 1.55;
     });
     // tongue
@@ -93,7 +102,8 @@ function glsl() {
   if (id < .5) {
     col = skin;
     vec2 gu = gU(p), gl = gL(p), gc = gC(p);
-    float cav = max(max(gu.y-.008, -gl.y-.03), max(cEll(vec2(q.x, gc.x-.13), vec2(.112,.145)), .0-gc.x));
+    float lw = mix(.1, .068, smoothstep(.06,.26,gc.x));
+    float cav = max(max(gu.y-.006, -gl.y-.03), max((length(vec2(q.x/lw, max(gc.x-.2,0.)/.075))-1.)*.07, .01-gc.x));
     float ck = cFill(cav);
     col = mix(col, uMouth*mix(.55,1.25,smoothstep(.02,.25,gc.x)), ck); gIn = ck; gSpec *= 1.-ck;
     // brow line sweeping from the eye down the snout
@@ -269,7 +279,7 @@ function pose(r, ctx, o) {
   euler(r.hq, (o.hp + 0.1 + o.lean * 0.15) * live, yawH, o.hr * live + dn * 0.7);
 
   // ---- neck: an S-bend whose slack is taken up by pushing the middle backward ----
-  const back = r.back.set(0, -0.35, -1).normalize().applyQuaternion(r.hq);
+  const back = r.back.set(0, -0.2, -1).normalize().applyQuaternion(r.hq);
   const inDir = r.inDir.subVectors(P[NN], P[NN + 2]).normalize();
   inDir.y = Math.max(inDir.y, lerp(1.2, 0.8, dn)); inDir.normalize();
   const chord = H.distanceTo(base);
@@ -318,10 +328,10 @@ function pose(r, ctx, o) {
   if (rattle > 0.01) rb.rotateY(Math.sin(r.rat) * 0.18 * rattle);
 
   B.skull.position.copy(H); B.skull.quaternion.copy(r.hq);
-  const open = clamp(0.6 + o.mouth * 0.5 + Math.sin(t * 2.2) * 0.03 * live, 0.08, 1.2);
+  const open = clamp(0.8 + o.mouth * 0.7 + Math.sin(t * 2.2) * 0.04 * live, 0.04, 1.55);
   euler(B.maw.quaternion, G.rot(open), 0, 0);
   const flick = clamp(Math.max(o.flap, burst(t, 3.4, 0.7) * (ctx.clip ? 0 : 1)), 0, 1) * live;
-  B.tongue.scale.set(Math.max(0.01, flick), Math.max(0.01, flick), Math.max(0.01, flick));
+  B.tongue.scale.setScalar(Math.max(0.01, flick));
   euler(B.tongue.quaternion, Math.sin(t * 38) * 0.12 * flick - 0.2, 0, 0);
 }
 
@@ -352,8 +362,8 @@ def.anim = {
     clip(2.6, [[0, {}], [0.3, { hy: 0.08, hz: -0.06, hp: -0.35, mouth: 1.3, blink: 1 }], [0.6, { hy: 0.08, hz: -0.06, hp: -0.35, hr: 0.15, mouth: 1.3, blink: 1 }], [0.8, { mouth: -1, blink: 0.5 }], [1, {}]]),
     // rattle and resettle the coils
     clip(2.4, [[0, {}], [0.2, { beat: 1, tLift: 0.8, hyaw: 0.9, hx: 0.05, aux2: 1, aux: -0.6 }], [0.6, { beat: 1, tLift: 0.8, hyaw: 0.8, aux2: 1, aux: 0.6 }], [0.8, { aux: 0.2, tLift: 0.3 }], [1, {}]]),
-    // rest the chin on the coils
-    clip(3.6, [[0, {}], [0.25, { hy: -0.25, hz: 0.08, hp: 0.05, blink: 1, mouth: -1, tLift: -0.8 }], [0.8, { hy: -0.25, hz: 0.08, hp: 0.05, hr: 0.15, blink: 1, mouth: -1, tLift: -0.8 }], [1, {}]]),
+    // doze off, then start awake
+    clip(3.6, [[0, {}], [0.3, { hy: -0.12, hz: 0.02, hp: 0.3, blink: 1, mouth: -1, tLift: -0.8, aux: 0.5 }], [0.75, { hy: -0.16, hz: 0.04, hp: 0.45, hr: 0.15, blink: 1, mouth: -1, tLift: -0.8, aux: 0.5 }], [0.82, { hy: 0.06, hp: -0.1, wide: 1, mouth: 0.2, beat: 1, tLift: 0.5 }, 'snap'], [1, {}]]),
   ],
   pose: poser(setup, pose),
 };

@@ -1,6 +1,6 @@
 // Rattata: a cautious, quick little rodent that never stops sniffing.
 import * as THREE from 'three';
-import { ratCreature, V, A, add, sub, mix, norm, cross, g3, g2, f5, surf, hit, keys, boneChain, chainSkin, radial, gape, eyeGLSL, faceFrame, full, clip, fastClip, Spring, Leg, Chain, poser, euler, step, Motion, poseTail, keepAbove, burst, clamp, lerp, smooth } from '../families/rattata.js';
+import { ratCreature, add, mix, norm, cross, g2, f5, surf, keys, boneChain, chainSkin, radial, gape, eyeGLSL, full, clip, fastClip, Spring, Leg, Chain, poser, euler, step, Motion, poseTail, keepAbove, burst, clamp, lerp, smooth } from '../families/rattata.js';
 
 // Tail: rises behind the rump and curls forward into a thick, tight spiral.
 const TAIL = (() => {
@@ -15,17 +15,17 @@ const TAIL = (() => {
 const tailR = keys([[0, 0.055], [0.1, 0.036], [0.35, 0.032], [0.55, 0.048], [0.68, 0.066], [0.8, 0.062], [0.92, 0.045], [1, 0.022]]);
 
 const G = gape({ hinge: [0, 0.49, 0.3], pitch: 0.04, open: 0.62, len: 0.3 });
-let F = {}, TL;
+const F = {};
+let TL;
 
 const def = {
-  id: 'rattata', size: 0.72, height: 0.97, radius: 0.5, center: 0.46,
+  id: 'rattata', size: 0.75, height: 0.93, radius: 0.5, center: 0.46,
   res: 0.0055, tris: 12000, floor: 0, blend: 0.05, skinSoft: 0.03, aoReach: 0.13,
   base: { c: 0xa56cc4, c2: 0x8c58b2, lo: 0.1, hi: 0.8 },
   colors: {
     cream: { c: 0xfbf0c0, c2: 0xefdca4, lo: 0, hi: 0.5 },
     ear: { c: 0xf3d6bc, c2: 0xe2b8a4, lo: 0.65, hi: 0.95 },
     limb: 0xa56cc4,
-    tooth: { c: 0xfffdf8, spec: 0.3 },
   },
   shiny: { base: { c: 0xb4c47c, c2: 0x9cae68 }, cream: { c: 0xf8eed0, c2: 0xecdcbc }, ear: { c: 0xf0d8c0, c2: 0xe0c0a8 } },
   shinyEyes: { color: 0x4a5ad8, color2: 0x8a9cff, color3: 0x1c2478 },
@@ -52,7 +52,7 @@ const def = {
       S.limb([0.1, 0.525, 0.36], [0.06, 0.52, 0.53], 0.105, 0.065, { k: 0.05 }); // upper lip
     });
     // lower jaw, open
-    S.limb(G.L(0.0, -0.05), G.L(0.215, -0.035), 0.135, 0.072, { flat: 0.7, k: 0.05 });
+    S.limb(G.L(0.0, -0.05), G.L(0.225, -0.035), 0.135, 0.075, { flat: 0.7, k: 0.05 });
     S.both(() => S.limb(G.L(0.02, -0.04, 0.085), G.L(0.19, -0.03, 0.045), 0.07, 0.042, { k: 0.04 }));
     G.wedge(S, { from: 0.11, k: 0.016 });
     S.carve(() => S.ball(G.C(0.12, 0), [0.1, 0.07, 0.1], { rot: [G.md.a, 0, 0] }), 0.02);
@@ -92,10 +92,9 @@ const def = {
     if (v.paint[2] > 0.01 && v.p[2] > 0.1) {
       const w = G.weight(v.p, { reach: 0.16, behind: 0.1 });
       if (w > 0.004) v.skin = [...v.weights.map(([b, k]) => [b, k * (1 - w)]), ['maw', w]];
-      v.y[2] = w;
     }
   },
-  soften: { iters: 10, amount: 0.6, mask: (p) => (p[1] < 0.06 ? 0.2 : 1 - smooth(0.36, 0.46, p[2]) * 0.8) },
+  soften: { iters: 14, amount: 0.6, mask: (p) => (p[1] < 0.06 ? 0.2 : 1 - smooth(0.36, 0.46, p[2]) * 0.8) },
   mesh(M) {
     M.tube(TAIL, tailR, { id: 1, seg: 100, nu: 12, up: [1, 0, 0], flat: 0.8, skin: (t) => chainSkin(TL.names, t * 12, 'pelvis', 0.8), ao: (t) => lerp(0.8, 1, smooth(0, 0.15, t)) });
     M.both(() => {
@@ -106,7 +105,7 @@ const def = {
       M.ear(o, X, Y2, out, { id: 2, skin: 'earL', center: c, depth: 0.03, thick: 0.035, back: 0.02, rim: 0.74, warp: (x, y) => -0.5 * Math.max(0, y) ** 2 });
       const w = add(F.wk.p, F.wk.n, -0.02);
       M.tube([w, add(w, [0.1, 0.01, -0.02]), add(w, [0.21, 0.02, -0.07]), add(w, [0.3, 0.02, -0.13])], (t) => lerp(0.022, 0.005, t), { id: 3, skin: 'wkL', seg: 12, nu: 8, line: 0.6, flat: 0.8 });
-      M.tooth(G.U(0.285, 0.035, 0.029), { w: 0.058, h: 0.135, d: 0.034, yaw: 0.12, lean: -0.08, curl: 0.06, taper: 0.72, slant: 0.12, id: 4, skin: 'skull', line: 0.7 });
+      M.tooth(G.U(0.285, 0.035, 0.029), { w: 0.058, h: 0.135, d: 0.034, yaw: 0.12, lean: -0.08, curl: 0.06, taper: 0.8, slant: 0.1, id: 4, skin: 'skull', line: 0.7 });
       for (const [b, at, s] of [['fPawL', [0.135, 0.036, 0.18], 1], ['hPawL', [0.175, 0.036, -0.17], 1.1]]) {
         for (const i of [-1, 0, 1]) {
           const a = i * 0.5, L = (i ? 0.09 : 0.105) * s, d = [Math.sin(a), 0, Math.cos(a)];
@@ -127,17 +126,18 @@ function glsl() {
   if (id < .5) {
     float limbK = cLayer(vP0.z);
     vec2 gu = gU(p), gl = gL(p), gc = gC(p);
-    float edge = ${f5(e[1] - 0.05)} - .16*max(p.z-${f5(e[2])},0.) - .1*max(${f5(e[2])}-p.z,0.);
-    float back = ${f5(e[2] - 0.19)} + 1.1*max(${f5(e[1] - 0.13)}-p.y, 0.) + .8*max(p.y-${f5(e[1] - 0.1)},0.);
+    float edge = max(${f5(e[1] - 0.05)} - .3*max(p.z-${f5(e[2] + 0.03)},0.) - .15*max(${f5(e[2])}-p.z,0.), p.y - gu.y + .036);
+    float back = ${f5(e[2] - 0.19)} + .8*max(${f5(e[1] - 0.15)}-p.y, 0.) + .8*max(p.y-${f5(e[1] - 0.1)},0.);
     float dFace = rSmax(p.y - edge, back-p.z, .07);
+    dFace = cSmin(dFace, rEll3(vec3(q.x, gl.y+.04, gl.x-.17), vec3(.24,.15,.22)), .03);
     float dBelly = rEll3(p-vec3(0.,.2,-.05), vec3(.13,.11,.32));
-    float dThroat = rEll3(p-vec3(0.,.37,.22), vec3(.11,.16,.14));
-    dFace = min(dFace, max(max(gl.y-.02, -.02-gl.x), -.16-gl.y));
+    float dThroat = rEll3(p-vec3(0.,.36,.2), vec3(.11,.17,.13));
     float d = cSmin(cSmin(dFace, dBelly, .05), dThroat, .06);
     float sock = cFill(p.y-.1);
-    d = rSmax(d, max((.5-vP0.z)*.12 + .01, .05-q.x), .02);
+    d = rSmax(d, min(min((.5-vP0.z)*.12 + .01, q.x-.07), .42-p.y), .03);
     col = mix(fur, cream, max(cFill(d), sock));
-    float cav = max(max(gu.y-.01, -gl.y-.04), max(cEll(vec2(q.x, gc.x-.13), vec2(.115,.14)), .0-gc.x));
+    float lw = mix(.115, .07, smoothstep(.06,.24,gc.x));
+    float cav = max(max(gu.y-.008, -gl.y-.036), max((length(vec2(q.x/lw, max(gc.x-.19,0.)/.07))-1.)*.07, .0-gc.x));
     float ck = cFill(cav)*(1.-limbK);
     col = mix(col, uMouth*mix(.55,1.25,smoothstep(.03,.3,gc.x)), ck); gIn = ck;
   } else if (id < 1.5) col = fur;
@@ -158,7 +158,7 @@ function faceGLSL() {
     if (p.z > ${f5(nose[2] - 0.06)}) col = mix(col, uLine*.6, cFill(cEll(cRot(.6)*np, vec2(.006,.012))));
   }
   ${eyeGLSL({ at: eye.p, n: norm(mix(eye.n, [0.45, 0.1, 1], 0.35)), w: 0.088, h: 0.056, tilt: -0.2, depth: 0.1,
-    shape: 'rSmax(rSmax(cEll(e-vec2(.01,0.), er*vec2(1.05,1.25)), dot(e, vec2(-.3,.954)) - er.y*.62, .008), -e.y - er.y*.75 - e.x*.25, .01)', ir: [0.04, 0.055], io: [-0.33, -0.12], pr: [0, 0], gy: 0.25, glint: 1.15 })}`;
+    shape: 'rSmax(rSmax(cEll(e-vec2(.01,0.), er*vec2(1.05,1.25)), dot(e, vec2(-.3,.954)) - er.y*.62, .008), -e.y - er.y*.75 - e.x*.25, .01)', ir: [0.045, 0.058], io: [-0.3, -0.12], pr: [0, 0], gy: 0.25, glint: 1.15 })}`;
 }
 
 // ---------- animation ----------
@@ -173,7 +173,7 @@ const hitP = { z: -0.1, hz: -0.06, hy: 0.02, lean: -0.3, hp: -0.3, hr: 0.2, sq: 
 const cheer = { y: 0.22, sq: -0.1, lean: -0.2, hp: -0.2, happy: 1, mouth: 1, blush: 1, wag: 1.6, tLift: 0.6, fold: 1, ear: 0.6 };
 const land = { hy: -0.07, sq: 0.14, happy: 1, mouth: 0.6, blush: 1, wag: 1.6, ear: -0.4 };
 const ko = { down: 1, blink: 1, mouth: 0.1, ear: -0.8, hp: 0.1 };
-const whip = (s) => ({ spin: 2.3, twist: -0.5 * s * 0.4 - 0.3, hyaw: 1.1, hr: 0.15, hy: 0.03, lean: 0.2, hp: -0.2, tCurl: s, wag: 1.5, tLift: 0.3, angry: 0.3, mouth: 0.3, hx: 0.03 * s, side: 0.15 * s });
+const whip = (s) => ({ spin: 2.0, twist: -0.5 * s * 0.4 - 0.3, hyaw: 1.1, hr: 0.15, hy: 0.03, lean: 0.2, hp: -0.2, tCurl: s, wag: 1.5, tLift: 0.3, angry: 0.3, mouth: 0.3, hx: 0.03 * s, side: 0.15 * s });
 const brace = { hy: -0.07, hz: -0.04, lean: 0.2, hp: 0.15, sq: 0.1, fx: 0.05, fz: 0.05, ear: -1, angry: 1, blink: 0.25, mouth: -0.6, tCurl: 1.2, tLift: -0.3 };
 const focus = { hy: -0.08, lean: 0.1, hp: 0.05, sq: 0.08, fx: 0.04, angry: 1, mouth: 0.2, flap: 1, ear: -0.6, glow: 0.8, shake: 0.8, tLift: 0.8, wag: 0.5 };
 
@@ -199,13 +199,13 @@ def.anim = {
   },
   fidgets: [
     // stand up and sniff the air
-    clip(3.2, [[0, {}], [0.15, { aux: 1, hp: -0.25, aux2: 1, ear: 0.6 }, 'back'], [0.35, { aux: 1, hp: -0.2, hyaw: 0.6, aux2: 1, ear: 0.6 }], [0.5, { aux: 1, hp: -0.2, hyaw: 0.6, aux2: 0.3, ear: 0.6 }], [0.65, { aux: 1, hp: -0.25, hyaw: -0.6, aux2: 1, ear: 0.6 }], [0.82, { aux: 1, hp: -0.1, hyaw: -0.5, aux2: 1, ear: 0.4 }], [1, {}]]),
+    clip(3.2, [[0, {}], [0.15, { aux: 0.85, hp: -0.25, aux2: 1, ear: 0.6 }, 'back'], [0.35, { aux: 0.85, hp: -0.2, hyaw: 0.6, aux2: 1, ear: 0.6 }], [0.5, { aux: 0.85, hp: -0.2, hyaw: 0.6, aux2: 0.3, ear: 0.6 }], [0.65, { aux: 0.85, hp: -0.25, hyaw: -0.6, aux2: 1, ear: 0.6 }], [0.82, { aux: 0.85, hp: -0.1, hyaw: -0.5, aux2: 1, ear: 0.4 }], [1, {}]]),
     // gnaw at the ground
     clip(2.4, [[0, {}], [0.15, { hy: -0.03, lean: 0.15, hp: 0.28, flap: 1, mouth: 0.1, ear: 0.2 }], [0.5, { hy: -0.03, lean: 0.15, hp: 0.28, hr: 0.2, flap: 1, mouth: 0.1 }], [0.8, { hy: -0.03, lean: 0.15, hp: 0.26, hr: -0.2, flap: 1, mouth: 0.1, wag: 0.6 }], [1, {}]]),
     // nervous glance
     clip(2.0, [[0, {}], [0.1, { hyaw: 0.8, twist: 0.2, wide: 1, ear: 0.8, hy: 0.02 }, 'snap'], [0.4, { hyaw: 0.8, twist: 0.2, wide: 0.6, ear: 0.8, aux2: 1 }], [0.5, { hyaw: -0.7, twist: -0.2, wide: 1, ear: 0.8 }, 'snap'], [0.8, { hyaw: -0.7, twist: -0.2, ear: 0.5, aux2: 1 }], [1, {}]]),
-    // groom
-    clip(2.6, [[0, {}], [0.2, { aux: 0.8, hp: 0.2, blink: 1, beat: 1, mouth: -0.5 }], [0.8, { aux: 0.8, hp: 0.25, hr: 0.15, blink: 1, beat: 1, mouth: -0.5 }], [1, {}]]),
+    // shake off the dust
+    clip(1.4, [[0, {}], [0.15, { side: 0.25, hr: 0.35, blink: 1, ear: 0.8, wag: 1.5, mouth: -0.5 }], [0.3, { side: -0.25, hr: -0.35, blink: 1, ear: -0.8, wag: 1.5, mouth: -0.5 }], [0.45, { side: 0.22, hr: 0.3, blink: 1, ear: 0.8, wag: 1.5, mouth: -0.5 }], [0.6, { side: -0.18, hr: -0.25, blink: 1, ear: -0.6, wag: 1.2, mouth: -0.5 }], [0.78, { hr: 0.1, ear: 0.4 }], [1, {}]]),
   ],
   pose: poser(setup, pose),
 };
@@ -221,7 +221,7 @@ function setup(r) {
     r.legs.push(Object.assign(new Leg(r, 'hUp' + s, 'hLo' + s, 'hPaw' + s, [0.3 * sg, 0, 1]), { s, sg, hind: true }));
   }
   r.tail = new Chain(r, TL.names, TL.tip);
-  r.core = ['pelvis', 'torso', 'skull', 'maw', 'earL', 'earR'].map((n) => B[n]);
+  r.core = ['pelvis', 'torso', 'skull', 'maw', 'earL', 'earR', 'hUpL', 'hUpR', 'fUpL', 'fUpR'].map((n) => B[n]);
   r.mo = new Motion();
   r.sy = new Spring(90, 7); r.sp = new Spring(90, 7); r.se = new Spring(160, 9); r.sh = new Spring(140, 11);
   r.last = new THREE.Vector3(); r.wag = 0; r.gait = 0; r.chat = 0;
@@ -252,19 +252,18 @@ function pose(r, ctx, o) {
   const sn = Math.sin(t * 34) * sniff;
   const bound = mv * (0.5 + 0.5 * run);
   const P = B.pelvis;
-  P.position.x += o.hx; P.position.y += o.hy - rear * 0.08 + (0.01 + 0.035 * gs) * bound; P.position.z += o.hz - rear * 0.02;
-  const pitch = o.lean * 0.6 - rear * 0.85 + gc * 0.12 * bound;
+  P.position.x += o.hx; P.position.y += o.hy - rear * 0.03 + (0.01 + 0.035 * gs) * bound; P.position.z += o.hz - rear * 0.02;
+  const pitch = o.lean * 0.6 - rear * 0.65 + gc * 0.12 * bound;
   r.rot(P, pitch * live, o.twist * 0.4 + gs * 0.04 * mv, o.side * 0.5 + dn * 1.45);
-  r.rot(B.torso, (o.lean * 0.5 - rear * 0.15 - gc * 0.08 * bound) * live + dn * 0.15, o.twist * 0.6 - gs * 0.06 * mv, o.side * 0.5);
+  r.rot(B.torso, (o.lean * 0.5 - rear * 0.2 - gc * 0.08 * bound) * live + dn * 0.15, o.twist * 0.6 - gs * 0.06 * mv, o.side * 0.5);
 
   // head
-  const hp = o.hp + sh + rear * 0.85 - o.lean * 0.5 * 0.6 + sn * 0.025 - gc * 0.08 * bound - 0.05 * mv;
-  const groom = o.beat;
-  r.rot(B.skull, hp * live + dn * 0.1 + Math.sin(t * 14) * 0.06 * groom, clamp(o.hyaw, -1.2, 1.2) * live, o.hr * live - dn * 0.45 + Math.sin(t * 7) * 0.08 * groom);
+  const hp = o.hp + sh + rear * 0.7 - o.lean * 0.5 * 0.6 + sn * 0.025 - gc * 0.08 * bound - 0.05 * mv;
+  r.rot(B.skull, hp * live + dn * 0.1, clamp(o.hyaw, -1.2, 1.2) * live, o.hr * live - dn * 0.45);
 
   // jaw
   const chat = Math.max(o.flap, ctx.bat * burst(t, 2.3, 0.5) * 0.8) * live;
-  const open = clamp(0.45 + o.mouth * 0.6 + Math.sin(r.chat) * 0.22 * chat + 0.1 * mv + sn * 0.03, 0.12, 1.15);
+  const open = clamp(0.52 + o.mouth * 0.6 + Math.sin(r.chat) * 0.22 * chat + 0.1 * mv + sn * 0.03, 0.12, 1.15);
   r.rot(B.maw, G.rot(lerp(open, 0.3, dn)), 0, 0);
 
   // ears and whiskers
@@ -298,12 +297,13 @@ function pose(r, ctx, o) {
     L.t.copy(L.rest); L.t.x += L.sg * o.fx; L.t.y += fy; L.t.z += fz;
     euler(L.q, clamp((fy - 0.02) * 5, 0, 0.45), 0, 0);
     _q3.identity();
+    if (L.hind) _q3.slerp(P.userData.wq, 0.6 * Math.min(rear, 1));
     // airborne tuck
     let free = fold;
     if (L.hind) _t.set(L.rest.x, L.rest.y + 0.1, L.rest.z - 0.08); else _t.set(L.rest.x, L.rest.y + 0.12, L.rest.z + 0.1);
     if (!L.hind && rear > 0.01) {
       free = Math.max(free, smooth(0, 0.7, rear));
-      _t.set((0.1 - groom * 0.02) * L.sg, 0.2 + groom * (0.1 + Math.sin(t * 14 + L.sg) * 0.03), 0.3 + groom * 0.06 + Math.sin(t * 5 + L.sg) * 0.01);
+      _t.set(0.1 * L.sg, 0.2, 0.28 + Math.sin(t * 5 + L.sg) * 0.01);
     }
     if (dn > 0.01) { free = Math.max(free, smooth(0, 0.6, dn)); _t.set(L.rest.x * 1.1, 0.13, L.rest.z + (L.hind ? -0.06 : 0.08)); }
     if (free > 0) {

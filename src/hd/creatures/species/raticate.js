@@ -1,16 +1,17 @@
 // Raticate: a stout, scrappy rodent with an enormous set of incisors.
 import * as THREE from 'three';
-import { ratCreature, V, A, add, sub, mix, norm, cross, g3, g2, f5, surf, hit, keys, boneChain, chainSkin, radial, gape, eyeGLSL, faceFrame, full, clip, fastClip, Spring, Leg, Chain, poser, euler, burst, step, Motion, poseTail, keepAbove, clamp, lerp, smooth } from '../families/rattata.js';
+import { ratCreature, add, mix, norm, cross, g2, f5, surf, boneChain, chainSkin, radial, gape, eyeGLSL, full, clip, fastClip, Spring, Leg, Chain, poser, euler, burst, step, Motion, poseTail, keepAbove, clamp, lerp, smooth } from '../families/rattata.js';
 
 const TAIL = [[0, 0.2, -0.18], [0.03, 0.12, -0.35], [0.11, 0.12, -0.47], [0.21, 0.2, -0.54], [0.28, 0.35, -0.56], [0.31, 0.52, -0.54], [0.3, 0.66, -0.48], [0.27, 0.75, -0.41]];
 const tailR = (t) => lerp(0.075, 0.018, t ** 0.85);
 
 const G = gape({ hinge: [0, 0.6, 0.1], pitch: -0.15, open: 0.9, len: 0.3 });
-let F = {}, TL;
+const F = {};
+let TL;
 
 const def = {
-  id: 'raticate', size: 1.1, height: 1.0, radius: 0.45, center: 0.48,
-  res: 0.0055, tris: 14000, floor: 0, blend: 0.05, skinSoft: 0.035, aoReach: 0.14,
+  id: 'raticate', size: 1.15, height: 0.96, radius: 0.45, center: 0.48,
+  res: 0.0055, tris: 13000, floor: 0, blend: 0.05, skinSoft: 0.035, aoReach: 0.14,
   base: { c: 0xcc8a34, c2: 0xb47630, lo: 0.1, hi: 0.9 },
   colors: {
     cream: { c: 0xfbeaae, c2: 0xf0d898, lo: 0.05, hi: 0.6 },
@@ -28,6 +29,7 @@ const def = {
     S.ball([0, 0.45, -0.03], [0.24, 0.23, 0.22], { k: 0.14 });
     S.bone('skull', 'torso', [0, 0.58, 0.0]);
     S.bone('maw', 'skull', G.hinge);
+    S.bone('fang', 'maw', G.L(0.27, -0.04));
     S.on('skull');
     S.ball([0, 0.7, 0.02], [0.215, 0.185, 0.21], { k: 0.12 });
     // snout
@@ -41,12 +43,12 @@ const def = {
     S.limb(G.L(0.0, -0.06), G.L(0.26, -0.045), 0.15, 0.09, { flat: 0.8, k: 0.06 });
     S.both(() => S.limb(G.L(0.02, -0.03, 0.09), G.L(0.24, -0.03, 0.06), 0.075, 0.045, { k: 0.04 }));
     // chest ruff
-    G.hollow(S, { from: 0.1, to: 0.5, w0: 0.065, w1: 0.1, k: 0.02, flare: 0.08, flareAt: 0.6, n: 14 });
+    G.hollow(S, { from: 0.1, to: 0.5, w0: 0.06, w1: 0.098, k: 0.03, flare: 0.06, flareAt: 0.62, n: 16 });
     S.carve(() => S.ball(G.L(0.17, 0.01), [0.075, 0.035, 0.1], { rot: [G.lo.a, 0, 0] }), 0.012);
 
     F.eye = surf(S, [0, 0.735, 0.1], [0.62, 0.1, 0.8]);
     F.nose = surf(S, [0, 0.7, 0.25], [0, 0.1, 1]).p;
-    F.wk = surf(S, [0, 0.665, 0.2], [1, -0.08, 0.4]);
+    F.wk = surf(S, [0, 0.665, 0.2], [1, -0.1, 0.45]);
 
     // shaggy fur, blended into the body
     const tuft = (from, dir, out, r, bone, up = [1, 0, 0], flat = 0.6) => {
@@ -85,20 +87,20 @@ const def = {
   },
   soften: { iters: 12, amount: 0.6, mask: (p) => 1 - 0.7 * smooth(0.25, 0.35, p[2]) * smooth(0.4, 0.5, p[1]) },
   mesh(M) {
-    M.tube(TAIL, tailR, { id: 6, seg: 70, nu: 12, up: [0, 1, 0], skin: (t) => chainSkin(TL.names, t * 10, 'pelvis', 0.8), ao: (t) => lerp(0.75, 1, smooth(0, 0.15, t)) });
+    M.tube(TAIL, tailR, { id: 6, seg: 56, nu: 10, up: [0, 1, 0], skin: (t) => chainSkin(TL.names, t * 10, 'pelvis', 0.8), ao: (t) => lerp(0.75, 1, smooth(0, 0.15, t)) });
     M.both(() => {
       const o = [0.16, 0.74, 0.0], Y = norm([0.82, 0.56, -0.15]), N = norm([0.4, 0.05, 0.92]);
       const X = cross(Y, N), Y2 = cross(N, X);
       const c = [0.0, 0.12];
       const out = radial([[-0.08, -0.06], [0.08, -0.06], [0.14, 0.03], [0.165, 0.12], [0.175, 0.19], [0.165, 0.205], [0.115, 0.2], [0.105, 0.215], [0.11, 0.26], [0.06, 0.32], [0.01, 0.36], [-0.01, 0.355], [-0.07, 0.28], [-0.13, 0.17], [-0.14, 0.06]], c);
-      M.ear(o, X, Y2, out, { id: 2, skin: 'earL', center: c, depth: 0.03, thick: 0.03, back: 0.02, rim: 0.8, nu: 64, warp: (x, y) => -0.4 * Math.max(0, y) ** 2 });
+      M.ear(o, X, Y2, out, { id: 2, skin: 'earL', center: c, depth: 0.03, thick: 0.03, back: 0.02, rim: 0.8, nu: 48, warp: (x, y) => -0.4 * Math.max(0, y) ** 2 });
       const w = add(F.wk.p, F.wk.n, -0.025);
-      for (const [dy, L, dz] of [[0.09, 0.36, -0.12], [-0.01, 0.2, -0.03], [-0.14, 0.3, -0.06]]) {
-        const r0 = add(w, [0, dy * 0.12, 0]);
-        M.tube([r0, add(r0, [L * 0.3, dy * 0.25 + 0.02, dz * 0.15 + 0.025]), add(r0, [L * 0.68, dy * 0.68 + 0.012, dz * 0.55]), add(r0, [L, dy, dz])], (t) => lerp(0.024, 0.006, t), { id: 3, skin: 'wkL', seg: 12, nu: 8, line: 0.6, flat: 0.8 });
+      for (const [dy, L, dz] of [[0.08, 0.36, -0.1], [-0.015, 0.21, -0.02], [-0.14, 0.3, -0.05]]) {
+        const r0 = add(w, [0, dy * 0.06, 0]);
+        M.tube([r0, add(r0, [L * 0.3, dy * 0.25 + 0.02, dz * 0.15 + 0.025]), add(r0, [L * 0.68, dy * 0.68 + 0.012, dz * 0.55]), add(r0, [L, dy, dz])], (t) => lerp(0.024, 0.006, t), { id: 3, skin: 'wkL', seg: 10, nu: 6, line: 0.6, flat: 0.8 });
       }
-      M.tooth(G.U(0.285, 0.035, 0.037), { w: 0.07, h: 0.15, d: 0.04, yaw: 0.1, lean: -0.05, taper: 0.8, slant: 0.06, curl: 0.08, id: 4, skin: 'skull', line: 0.7 });
-      M.tooth(G.L(0.27, -0.03, 0.034), { w: 0.064, h: 0.125, d: 0.038, dir: 1, yaw: 0.1, lean: 0.35, taper: 0.82, slant: 0.06, curl: 0.05, id: 4, skin: 'maw', line: 0.7 });
+      M.tooth(G.U(0.285, 0.04, 0.037), { w: 0.071, h: 0.138, d: 0.04, yaw: 0.08, lean: -0.02, taper: 0.86, slant: 0.05, curl: 0.06, id: 4, skin: 'skull', line: 0.7 });
+      M.tooth(G.L(0.272, -0.04, 0.034), { w: 0.065, h: 0.12, d: 0.038, dir: 1, yaw: 0.08, lean: 0.38, taper: 0.88, slant: 0.05, curl: 0.04, id: 4, skin: 'fang', line: 0.7 });
       // hand
       const hc = [0.265, 0.4, 0.245];
       M.ball(hc, [0.042, 0.038, 0.048], { id: 7, skin: 'aHandL' });
@@ -129,7 +131,7 @@ function glsl() {
     vec2 gu = gU(p), gl = gL(p), gc = gC(p);
     float ang = atan(q.x, p.z+.02);
     float wdt = mix(1.2, .85, smoothstep(.12,.42,p.y));
-    wdt = mix(wdt, 1.4, smoothstep(.45,.62,p.y));
+    wdt = mix(wdt, 1.2, smoothstep(.45,.62,p.y));
     float shag = (pow(rTri(p.y*11.+.2),1.5)-.35)*.1*smoothstep(.1,.2,p.y)*(1.-smoothstep(.55,.65,p.y));
     float d = (ang - wdt - shag)*.25;
     float edge = ${f5(e[1] - 0.028)} + .015*smoothstep(.0,.1,.1-q.x) - .45*max(${f5(e[2])}-p.z,0.);
@@ -138,17 +140,16 @@ function glsl() {
     col = mix(fur, cream, cFill(d));
     // shaggy chest ruff
     if (p.z > .05 && p.y < .5) {
-      float rx = q.x/.17, ry = .27 + .08*rx*rx;
-      float zig = abs(fract(p.x/.085+.5)-.5)*2.;
-      float rd = p.y - (ry - .04*(1.-zig));
-      float inR = (1.-smoothstep(.7,1.,rx))*(1.-limbK);
-      col = mix(col, cream*vec3(.9,.82,.74), (1.-smoothstep(0.,.05,-rd))*step(rd,0.)*inR*.7);
+      float rx = q.x/.16, ry = .29 + .07*rx*rx;
+      float zig = abs(fract(p.x/.08+.5)-.5)*2.;
+      float rd = p.y - (ry - .035*(1.-zig)*(1.-.6*rx));
+      float inR = (1.-smoothstep(.6,1.,rx))*(1.-limbK);
+      col = mix(col, cream*vec3(.88,.8,.72), (1.-smoothstep(0.,.045,-rd))*cFill(rd)*inR*.75);
     }
-    float cav = max(max(gu.y-.006, -gl.y-.04), max(cEll(vec2(q.x, gc.x-.18), vec2(.108,.15)), max(.07-gc.x, cEll(vec2(q.x, max(gl.x-.2,0.)), vec2(.12,.1)))));
+    float cav = max(max(gu.y-.006, -gl.y-.04), max((length(vec2(q.x/.104, max(mix(gl.x-.22, gu.x-.26, smoothstep(-.05,.05,gc.y)),0.)/.07))-1.)*.08, .07-gc.x));
     float ck = cFill(cav)*(1.-limbK);
     col = mix(col, uMouth*mix(.55,1.25,smoothstep(.05,.3,gc.x)), ck); gIn = ck;
-  } else if (id < 1.5) col = fur;
-  else if (id < 2.5) {
+  } else if (id < 2.5) {
     float s = length(vX.xy);
     col = mix(fur, rPal(2, p.y), cFill(max(s-.78, -vX.z*.2)*.1));
   } else if (id < 3.5) col = cream;
@@ -173,7 +174,7 @@ function faceGLSL() {
 }
 
 // ---------- animation ----------
-// flap: chattering teeth. fold: tuck the feet. aux: arms thrown wide. aux2: belly heave.
+// flap: chattering teeth. fold: tuck the feet. aux2: belly heave.
 const crouch = { hy: -0.05, lean: 0.2, hp: 0.05, sq: 0.1, ear: -0.5, angry: 0.7, fw: -0.2 };
 const wind = { z: -0.04, hz: -0.04, hy: -0.03, lean: -0.3, hp: -0.15, twist: -0.3, sq: 0.06, angry: 1, mouth: 0.8, ear: -0.7, up: 0.5, fw: -0.5, tLift: 0.4, tCurl: -0.5 };
 const strike = { z: 0.1, hz: 0.05, hy: -0.02, lean: 0.4, hp: -0.1, twist: 0.2, sq: -0.08, angry: 1, mouth: 1.3, ear: -0.5, up: 0.5, fw: 0.1, fzL: 0.1, fyL: 0.04, tCurl: 0.6 };
@@ -184,9 +185,9 @@ const hitP = { z: -0.08, hz: -0.03, lean: -0.35, hp: -0.25, hr: 0.2, sq: 0.1, hu
 const cheer = { y: 0.16, sq: -0.1, lean: -0.15, hp: -0.2, happy: 1, mouth: 1, up: 1.1, fw: 0.2, wag: 1.5, tLift: 0.5, fold: 1, ear: 0.6 };
 const land = { hy: -0.05, sq: 0.14, up: 0.4, happy: 1, mouth: 0.6, wag: 1.5, ear: -0.4 };
 const ko = { down: 1, blink: 1, mouth: -0.3, ear: -0.8, up: 0.9, fw: -0.5 };
-const whip = (s) => ({ spin: 2.4, twist: -0.3, hyaw: 1.0, hr: 0.12, lean: 0.25, hp: -0.15, tCurl: s * 1.2, wag: 1.5, tLift: 0.2, angry: 0.4, mouth: 0.2, side: 0.2 * s, hx: 0.03 * s, up: 0.3, fw: 0.3 });
-const brace = { hy: -0.05, lean: 0.2, hp: 0.15, sq: 0.1, fx: 0.04, up: 0.3, fw: 0.3, bend: 0.8, ear: -1, angry: 1, blink: 0.3, mouth: -0.8, tCurl: 1 };
-const focus = { hy: -0.05, lean: 0.1, hp: 0.05, sq: 0.08, fx: 0.05, up: 0.4, fw: 0.3, bend: 0.8, angry: 1, mouth: 0.3, flap: 1, ear: -0.6, glow: 0.8, shake: 0.8, tLift: 0.6, aux2: 0.6 };
+const whip = (s) => ({ spin: 2.0, twist: -0.2, hyaw: 1.1, hr: 0.12, lean: 0.25, hp: -0.15, tCurl: s * 1.2, wag: 1.5, tLift: 0.2, angry: 0.4, mouth: 0.2, side: 0.2 * s, hx: 0.03 * s, up: 0.3, fw: 0.3 });
+const brace = { hy: -0.05, lean: 0.2, hp: 0.15, sq: 0.1, fx: 0.04, up: 0.3, fw: 0.0, bend: 0.6, ear: -1, angry: 1, blink: 0.3, mouth: -0.8, tCurl: 1 };
+const focus = { hy: -0.05, lean: 0.1, hp: 0.05, sq: 0.08, fx: 0.05, up: 0.4, fw: 0.0, bend: 0.6, angry: 1, mouth: 0.3, flap: 1, ear: -0.6, glow: 0.8, shake: 0.8, tLift: 0.6, aux2: 0.6 };
 const roar = { lean: -0.25, hp: -0.3, sq: -0.06, up: 1.0, fw: -0.1, mouth: 1.3, angry: 1, tLift: 0.5, wag: 1, ear: 0.5, aux2: 0.6 };
 
 def.anim = {
@@ -211,7 +212,7 @@ def.anim = {
   },
   fidgets: [
     // grind the incisors
-    clip(2.4, [[0, {}], [0.15, { flap: 1, mouth: -0.5, hp: 0.1, hr: 0.15, fw: 0.4, up: 0.3, bend: 0.6, blink: 0.4 }], [0.5, { flap: 1, mouth: -0.5, hp: 0.12, hr: -0.15, fw: 0.4, up: 0.3, bend: 0.6, blink: 0.4 }], [0.85, { flap: 1, mouth: -0.5, hp: 0.1, fw: 0.4, up: 0.3, bend: 0.6 }], [1, {}]]),
+    clip(2.4, [[0, {}], [0.15, { flap: 1, mouth: -0.5, hp: 0.1, hr: 0.15, fw: 0.0, up: 0.2, bend: 0.3, blink: 0.4 }], [0.5, { flap: 1, mouth: -0.5, hp: 0.12, hr: -0.15, fw: 0.0, up: 0.2, bend: 0.3, blink: 0.4 }], [0.85, { flap: 1, mouth: -0.5, hp: 0.1, fw: 0.0, up: 0.2, bend: 0.3 }], [1, {}]]),
     // big yawn
     clip(2.6, [[0, {}], [0.3, { lean: -0.25, hp: -0.3, up: 1.1, sq: -0.06, blink: 1, mouth: 1.3, aux2: 1, tLift: 0.4 }], [0.6, { lean: -0.27, hp: -0.3, up: 1.2, sq: -0.06, blink: 1, mouth: 1.2, aux2: 1, shake: 0.2 }], [0.8, { mouth: -0.5, blink: 0.6, flap: 0.6 }], [1, {}]]),
     // look around
@@ -264,8 +265,11 @@ function pose(r, ctx, o) {
   r.rot(B.skull, (o.hp + sh - lean * 0.35) * live + dn * 0.15, clamp(o.hyaw, -1.1, 1.1) * 0.5 * live + dn * 0.3, o.hr * live - gc * 0.06 * mv);
 
   const chat = Math.max(o.flap, ctx.bat * burst(t, 2.6, 0.6) * 0.8) * live;
-  const open = clamp(0.78 + o.mouth * 0.35 + Math.sin(r.chat) * 0.15 * chat + Math.sin(t * 3) * 0.02, 0.55, 1.1);
+  const open = clamp(0.88 + o.mouth * 0.3 + Math.sin(r.chat) * 0.15 * chat + Math.sin(t * 3) * 0.02, 0.55, 1.1);
   r.rot(B.maw, G.rot(open), 0, 0);
+  // tuck the lower incisors as the jaw shuts so the two rows never cross
+  const tuck = 1 - smooth(0.55, 0.9, open);
+  B.fang.scale.setScalar(1 - tuck * 0.45); B.fang.position.y -= tuck * 0.02; r.fk(B.fang);
 
   for (const [s, sg, ph] of [['L', 1, 0], ['R', -1, 1.3]]) {
     const tw = burst(t, 3.3 + ph * 0.5, 0.25, ph) * live, e = o.ear - 0.4 * mv;
@@ -276,9 +280,9 @@ function pose(r, ctx, o) {
     const swing = -gs * sg * 0.5 * mv, pat = o.beat;
     const up = o['up' + s] + 0.15 * mv, fw = o['fw' + s] + swing + Math.sin(t * 3 + ph) * 0.04;
     const a = B['aUp' + s];
-    a.rotation.order = 'ZXY'; a.rotation.set(-fw * 0.9 + pat * (0.3 + Math.sin(t * 12 + sg * 1.5) * 0.15), -sg * pat * 0.5, sg * up * 0.8);
+    a.rotation.order = 'ZXY'; a.rotation.set(-fw * 0.8 + pat * (0.45 + Math.sin(t * 12 + sg * 1.5) * 0.18), -sg * pat * 0.15, sg * up * 0.8);
     r.fk(a);
-    r.rot(B['aLo' + s], -o.bend * 0.5, -sg * (o.bend * 0.7 + pat * 0.6), 0);
+    r.rot(B['aLo' + s], -o.bend * 0.3, -sg * (o.bend * 0.45 + pat * 0.35), 0);
     r.rot(B['aHand' + s], 0.1 * Math.sin(t * 4 + ph) + se * 0.5, 0, 0);
   }
 
