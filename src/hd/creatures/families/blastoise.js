@@ -160,30 +160,6 @@ export function merge(...gs) {
 }
 
 /**
- * Flat-shaded loft through closed rings of equal length. Each quad keeps its own normal in the last
- * three data channels (for gFN), while vertex normals stay smooth so outlines do not crack.
- * o.d(j, i) -> [d0, d1, a]; o.ao(j) -> occlusion.
- */
-export function facets(rings, o = {}) {
-  const n = rings[0].length, V = [], N = [], D = [], AO = [], T = [], sm = rings.map((r) => r.map(() => [0, 0, 0])), quads = [];
-  for (let j = 0; j < rings.length - 1; j++) for (let i = 0; i < n; i++) {
-    const k = (i + 1) % n, q = [[j, i], [j, k], [j + 1, k], [j + 1, i]]; if (o.flip) q.reverse();
-    const P = q.map(([a, b]) => rings[a][b]), c = cross(sub(P[2], P[0]), sub(P[3], P[1]));
-    for (const [a, b] of q) sm[a][b] = add(sm[a][b], c);
-    quads.push([q, P, norm(c), j, i]);
-  }
-  for (const [q, P, fn, j, i] of quads) {
-    const b = V.length / 3, d = o.d ? o.d(j, i) : [];
-    q.forEach(([a, c], m) => {
-      V.push(...P[m]); N.push(...norm(sm[a][c])); AO.push(o.ao ? o.ao(a) : 1);
-      D.push(d[0] ?? RANGE, d[1] ?? RANGE, d[2] ?? 0, fn[0] * 0.5 + 0.5, fn[1] * 0.5 + 0.5, fn[2] * 0.5 + 0.5);
-    });
-    T.push(b, b + 1, b + 2, b, b + 2, b + 3);
-  }
-  return { V: new Float32Array(V), N: new Float32Array(N), D: new Float32Array(D), AO: new Float32Array(AO), T: new Uint32Array(T), W: null };
-}
-
-/**
  * Closed sweep along a spline. w(t) half width across, h(t) half thickness along `up`.
  * o.sec(cu, sv, t) may reshape the section; o.d(cu, t, sv) and o.w8(t) fill data and weights.
  */
@@ -500,8 +476,10 @@ class Spring {
 
 const V = (a) => (a ? new THREE.Vector3(...a) : new THREE.Vector3());
 const _e = new THREE.Euler(0, 0, 0, 'YXZ'), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion(), _m4 = new THREE.Matrix4();
-const _a = V(), _b = V(), _c = V(), _d = V(), _t = V(), _k = V(), _x = V(), _y = V(), _z = V();
-const XA = V([1, 0, 0]);
+const _a = V(), _b = V(), _c = V(), _d = V(), _t = V(), _k = V(), _x = V(), _y = V(), _z = V(), _h = V();
+const XA = V([1, 0, 0]), YA = V([0, 1, 0]);
+// Like basis, but keyed on the hinge axis so a deeply bent limb cannot flip.
+function hinge(out, d, ax) { _z.copy(d).normalize(); _x.copy(ax).addScaledVector(_z, -ax.dot(_z)).normalize(); _y.crossVectors(_z, _x); return out.setFromRotationMatrix(_m4.makeBasis(_x, _y, _z)); }
 function basis(out, d, pole) { _z.copy(d).normalize(); _x.crossVectors(pole, _z); if (_x.lengthSq() < 1e-8) _x.set(1, 0, 0); _x.normalize(); _y.crossVectors(_z, _x); return out.setFromRotationMatrix(_m4.makeBasis(_x, _y, _z)); }
 
 /** Extreme vertices per bone, skinned on the CPU to keep the body above the ground. */
@@ -538,10 +516,11 @@ class Solver {
       const leg = g('leg'), shin = g('shin'), foot = g('foot'), u = shin.userData.rest.clone(), l = foot.userData.rest.clone();
       const ad = m(R.armDir), ab = m(R.armBend), ax = u.clone().add(l).normalize();
       const pole = u.clone().addScaledVector(ax, -u.dot(ax)).normalize(); // the bind-pose knee bend
+      const hx = V().crossVectors(pole, ax).normalize();
       const ears = []; for (let i = 0; g('ear' + i); i++) ears.push(g('ear' + i));
       return { s, sg, arm: g('arm'), fore: g('fore'), hand: g('hand'), leg, shin, foot, u, l, lu: u.length(), ll: l.length(), pole, ears, gun: g('gun'),
         ad, ai: basis(new THREE.Quaternion(), ad, ab).invert(), bax: V().crossVectors(ad, ab).normalize(),
-        i1: basis(new THREE.Quaternion(), u, pole).invert(), i2: basis(new THREE.Quaternion(), l, pole).invert(),
+        i1: hinge(new THREE.Quaternion(), u, hx).invert(), i2: hinge(new THREE.Quaternion(), l, hx).invert(), rest: u.clone().add(l).length(),
         gd: R.gunDir ? m(R.gunDir) : null };
     });
     this.sec = { ty: this.tail.map(() => 0), tp: this.tail.map(() => 0), arm: 0, head: 0, headY: 0, ear: 0, earY: 0, gun: 0 };
@@ -611,25 +590,35 @@ class Solver {
       // legs
       const hipW = _a.copy(L.leg.userData.bind).sub(hips.userData.bind).multiply(hips.scale).applyQuaternion(hips.quaternion).add(hips.position);
       const tgt = _t.copy(L.foot.userData.bind); tgt.x += P['fx' + s] * sg; tgt.y += P['fy' + s]; tgt.z += P['fz' + s];
+      // feet shuffle after the hips once a stride gets too long for these short legs
+      if (R.shuffle) {
+        const ox = hipW.x - L.leg.userData.bind.x, oz = hipW.z - L.leg.userData.bind.z - P['fz' + s], o = hyp2(ox, oz);
+        const k = o > R.shuffle ? ((o - R.shuffle) / o) * (1 - free) : 0; tgt.x += ox * k; tgt.z += oz * k;
+      }
       if (free > 0) { _c.copy(tgt).sub(hips.userData.bind).applyQuaternion(hips.quaternion).add(hips.position); tgt.lerp(_c, free); }
       if (hide !== 0) { hipW.lerp(hips.position, hk * 0.35); tgt.lerp(hipW, hk * 0.6); }
       const ls = max(0.05, 1 - hide * 0.95);
       L.leg.scale.setScalar(ls); L.leg.position.copy(hipW);
       const dir = _d.subVectors(tgt, hipW); let dist = dir.length(); dir.divideScalar(dist || 1);
-      const reach = (L.lu + L.ll) * ls, stc = clamp(dist / (reach * 0.995), 1, R.stretch ?? 1.2);
+      // stubby legs stretch a little and squash rather than fold in half
+      const reach = (L.lu + L.ll) * ls, fold = L.rest * ls * (R.fold ?? 0.8);
+      const soft = mix(L.rest * ls, reach, 0.4);
+      const stc = dist < fold ? max(0.6, dist / fold) : clamp(dist / soft, 1, R.stretch ?? 1.2);
       const lu = L.lu * ls * stc, ll = L.ll * ls * stc;
       dist = clamp(dist, abs(lu - ll) + 0.02 * ls, (lu + ll) * 0.999);
       const along = (lu * lu - ll * ll + dist * dist) / (2 * dist), h = sqrt(max(0, lu * lu - along * along));
       const pole = _c.copy(L.pole).applyQuaternion(_q.identity().slerp(hips.quaternion, 0.5 + free * 0.5));
-      pole.addScaledVector(dir, -pole.dot(dir)).normalize();
+      _h.crossVectors(pole, dir); if (_h.lengthSq() < 1e-6) _h.copy(XA); _h.normalize();
+      pole.crossVectors(dir, _h).normalize();
       _k.copy(dir).multiplyScalar(along).addScaledVector(pole, h);
-      basis(L.leg.quaternion, _k, pole).multiply(L.i1);
+      hinge(L.leg.quaternion, _k, _h).multiply(L.i1);
       _b.copy(dir).multiplyScalar(dist).sub(_k);
-      basis(_q2, _b, pole).multiply(L.i2);
+      hinge(_q2, _b, _h).multiply(L.i2);
       L.shin.quaternion.copy(L.leg.quaternion).invert().multiply(_q2);
       L.shin.position.copy(L.u).multiplyScalar(stc); L.foot.position.copy(L.l).multiplyScalar(stc);
       // planted feet stay flat; pitch only comes in as the foot lifts
       _q.setFromAxisAngle(XA, P['fp' + s] * max(free, sat(P['fy' + s] / 0.04)));
+      if (R.shuffle && free < 1) _q.premultiply(_q3.setFromAxisAngle(YA, P.yaw * 0.7 * (1 - free)));
       if (free > 0) _q.premultiply(_q3.identity().slerp(hips.quaternion, free));
       L.foot.quaternion.copy(_q2).invert().multiply(_q);
 

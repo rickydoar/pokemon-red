@@ -1,5 +1,5 @@
 // Wartortle. Bake with: node tools/bake/blastoise.mjs wartortle
-import { turtle, Model, makeShell, shellGLSL, eyeGLSL, v3, v2, f5, ell, smin, smax, ss, mix, sat, clamp, cone, ellipsoid, tube, sweep, claw, merge, add, sub,
+import { turtle, Model, makeShell, shellGLSL, eyeGLSL, v3, v2, f5, ell, smin, smax, ss, mix, sat, clamp, cone, ellipsoid, sweep, claw, merge, add, sub,
   dot, cross, norm, lerp3, madd, frame, chainW, onSurf, normalAt, track, E, env, arc, ring } from '../families/blastoise.js';
 
 const { sin, cos, PI, abs, max, min, atan2, hypot, pow, sqrt } = Math;
@@ -416,7 +416,7 @@ const DOWN = { y: -0.3, z: 0.12, flip: -1.68, spin: 0.3, sq: 0, hx: 0, hy: 0, hz
 const faint = track([
   [0, null],
   [0.1, { pitch: -0.2, hp: -0.25, sq: 0.08, hurt: 1, det: 0, open: 0.4, smile: -0.6, el: 0, az: 0.6 }, out],
-  [0.45, { pitch: -0.05, hp: 0.1, sq: 0, hurt: 0, dizzy: 1, el: -0.9, az: 0.3, bd: 0.1, open: 0.3, round: 0.4, ear: -0.6 }],
+  [0.45, { pitch: -0.05, hp: 0.1, sq: 0, hurt: 0, dizzy: 1, el: -0.9, az: 0.3, bd: 0.1, open: 0.3, round: 0.4, ear: -0.6, tlay: 0.25 }],
   [0.74, { ...DOWN, sq: -0.05, el: 0.4, az: 0.7, fz: 0.1 }, ein],
   [0.8, { sq: 0.08, az: 0.1, el: 0.2, fz: 0.06 }, out],
   [0.9, { sq: -0.02, y: -0.1, flip: -1.6, fzL: 0.1, fzR: 0.09 }],
@@ -469,7 +469,7 @@ const clips = {
 };
 
 const look = track([[0, null], [0.15, { hyaw: 0.7, yaw: 0.15, hroll: 0.08, hp: -0.06, ex: 0.9, ear: 0.4 }], [0.4, { hyaw: 0.75 }], [0.58, { hyaw: -0.7, yaw: -0.15, hroll: -0.1, ex: -0.9 }], [0.82, { hyaw: -0.75 }], [1, null]]);
-const scratch = track([[0, null], [0.2, { azR: 0.5, elR: 0.6, bdR: 1.3, twR: 1.3, hroll: 0.35, hp: 0.12, hup: -0.03, roll: 0.08, hx: 0.012, happy: 1, smile: 0.9, open: 0.25, earR: -0.4 }], [0.8, {}], [1, null]]);
+const scratch = track([[0, null], [0.2, { azR: 0.5, elR: 0.5, bdR: 1.2, twR: 1.3, hroll: 0.3, hp: 0.12, hup: -0.02, roll: 0.08, hx: 0.012, happy: 1, smile: 0.9, open: 0.25, earR: -0.4 }], [0.8, {}], [1, null]]);
 const shadow = track([[0, null], [0.15, { hy: -0.04, pitch: 0.12, az: 0.9, el: -0.2, bd: 1.2, tw: 1.2, det: 0.9, smile: 0.2, fx: 0.03 }],
   [0.28, { yaw: -0.4, hyaw: 0.35, azL: 1.5, elL: 0.05, bdL: 0.1, hz: 0.04, open: 0.3 }, snap], [0.4, { yaw: 0, hyaw: 0, azL: 0.9, elL: -0.2, bdL: 1.2, hz: 0, open: 0 }],
   [0.52, { yaw: 0.4, hyaw: -0.35, azR: 1.5, elR: 0.05, bdR: 0.1, hz: 0.04, open: 0.3 }, snap], [0.64, { yaw: 0, hyaw: 0, azR: 0.9, elR: -0.2, bdR: 1.2, hz: 0, open: 0 }],
@@ -517,6 +517,6 @@ export default turtle({
     normal: { skin: 0x93a6f2, deep: 0x6a7cdc, shell: 0xa35e36, shell2: 0xbf7a46, groove: 0x55291a, rim: 0xf6efdc, belly: 0xf3dc94, bellyLine: 0xa98448, iris: 0x9a4a1c, iris2: 0xe08a3a, claw: 0xfbf8f0, acc: 0xf2f8ff, acc2: 0xb4d8f4, acc3: 0x6f94c8, line: 0x2c3270, lineShell: 0x4a2418, line3: 0x4a5c96 },
     shiny: { skin: 0xb09ae8, deep: 0x8670c8, shell: 0x8a7a4a, shell2: 0xa89860, groove: 0x443a20, belly: 0xf6c896, bellyLine: 0xb07a50, acc: 0xeefaf0, acc2: 0xa8e0c0, acc3: 0x5c9c80, line: 0x3c2c6a, lineShell: 0x3a3018, line3: 0x3c7060 },
   },
-  rig: { pivot: SC, armDir: AD, armBend: AB, maxEl: 0.7, wrist: 0.3, tailLen: 0.4, tailW: [0.3, 0.3, 0.2, 0.1, 0.05, 0.05], curlW: [0, 0, 0.05, 0.1, 0.15, 0.2], tailLay: [-0.823, -1.332, -0.19] },
+  rig: { pivot: SC, armDir: AD, armBend: AB, maxEl: 0.7, wrist: 0.3, tailLen: 0.4, tailW: [0.3, 0.3, 0.2, 0.1, 0.05, 0.05], curlW: [0, 0, 0.05, 0.1, 0.15, 0.2], tailLay: [-0.766, 1.352, 0.171] },
   anim: { rest: { az: 0.5, el: -0.62, bd: 0.4, tw: 0.9, tyaw: -0.35, smile: 0.5 }, cadence: [8, 13], loco, clips, fidgets },
 });

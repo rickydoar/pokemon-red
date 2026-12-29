@@ -1,6 +1,6 @@
 // Blastoise. Bake with: node tools/bake/blastoise.mjs blastoise
 import { cannonJets, turtle, Model, makeShell, shellGLSL, eyeGLSL, v3, f5, ell, smin, smax, ss, mix, clamp, cone, ellipsoid, cyl, tube, sweep, claw, lathe,
-  merge, grid, add, sub, dot, cross, norm, lerp3, madd, frame, chainW, onSurf, normalAt, track, E, env, ring } from '../families/blastoise.js';
+  merge, grid, cast, add, sub, dot, cross, norm, lerp3, madd, frame, chainW, onSurf, normalAt, track, E, env, ring } from '../families/blastoise.js';
 
 const { sin, cos, PI, abs, max, min, atan2, hypot, pow, sqrt, exp } = Math;
 
@@ -22,38 +22,54 @@ const SHELL = makeShell({
   c: SC, a: SA, b: SB, back: 0.28, front: 0.21, tilt: TILT, rimR: 0.032, egg: -0.03, swell: [0.1, 0.07], swellD: 0.1, uvk: 0.27, relief: 0.01, reliefW: 0.09, rimSq: 0.85,
   rimZ: (x, y) => { const u = x / SA, v = y / SB; return 0.07 * u * u - 0.02 * v; },
   shape: (ang) => 1 - 0.25 * arch(ang) + 0.03 * shoulders(ang),
-  scutes: [[0, 0.0], [0, 0.32], [0, -0.31], [0.28, 0.16], [-0.28, 0.16], [0.28, -0.16], [-0.28, -0.16]],
+  scutes: [[0, -0.01], [0, 0.31], [0, -0.33], [0.27, 0.16], [-0.27, 0.16], [0.27, -0.17], [-0.27, -0.17]],
 });
 const S = SHELL;
 
-// Cannon housings: angular hoods cut from a few planes, grown out of the upper side scutes.
-const GUN0 = [0.205, 0.685, -0.04], GD = norm([0.42, 0.45, 1]), GL = 0.26, GR = 0.055;
+// Cannon housings: the upper side scutes rise into angular hoods around the barrels.
+const GUN0 = [0.22, 0.67, -0.045], GD = norm([0.5, 0.42, 1]), GL = 0.285, GR = 0.057;
 const [GU, GVi] = frame(GD, [0, 1, 0]), GO = GVi.map((v) => -v); // up, outward
 const gL = (x, y, z) => { x -= GUN0[0]; y -= GUN0[1]; z -= GUN0[2]; return [x * GU[0] + y * GU[1] + z * GU[2], x * GO[0] + y * GO[1] + z * GO[2], x * GD[0] + y * GD[1] + z * GD[2]]; };
-const HOLE_R = GR * 1.36;
-// a cutting plane given in shell space through point p
-const cutL = (n, p) => { const g = gL(...S.toW(...add(p, norm(n)))), o = gL(...S.toW(...p)), m = norm(sub(g, o)); return [...m, dot(m, o)]; };
+const HOLE_R = GR * 1.3;
+// Point on the dome under a shell uv.
+const domePt = (u, v) => {
+  const th = hypot(u, v) / S.uvk, m = hypot(u, v) || 1, d = norm([(u / m) * sin(th) * SA, (v / m) * sin(th) * SB, -cos(th) * (S.back + 0.06)]);
+  return cast((x, y, z) => S.dome(x, y, z, false), add([0, 0, 0.06], d, 0.8), d.map((k) => -k));
+};
+const toG = (p) => gL(...S.toW(...p));
+// A plane through two points on a scute edge, leaning inward so the hood slopes down to that edge.
+const CELL = S.scutes[3];
+function edgeCut(i, t0, t1, lean) {
+  const [px, py] = S.scutes[i], mx = (px + CELL[0]) / 2, my = (py + CELL[1]) / 2, l = hypot(px - CELL[0], py - CELL[1]);
+  const nx = (px - CELL[0]) / l, ny = (py - CELL[1]) / l;
+  const A = domePt(mx - ny * t0, my + nx * t0), B = domePt(mx - ny * t1, my + nx * t1), M = lerp3(A, B, 0.5);
+  const up = normalAt((x, y, z) => S.dome(x, y, z, false), M, 0.005), C = domePt(CELL[0], CELL[1]);
+  let n = norm(cross(sub(B, A), up)); if (dot(n, sub(C, M)) > 0) n = n.map((k) => -k);
+  n = norm(add(n, up, lean));
+  const a = toG(M), g = norm(sub(toG(add(M, n)), a));
+  return [...g, dot(g, a) - 0.004];
+}
 // [up, out, along, offset]
 const FACETS = [
   ...[
-    [-0.4, 0, 1, 0.07], // mouth, overhanging at the top
-    [1, 0.12, 0.12, 0.1], // roof
-    [0.62, 0.8, 0.0, 0.108], // outer bevel
-    [-0.55, 1, -0.12, 0.1], // outer wall, flaring into the carapace
-    [0.7, -0.7, 0.0, 0.104], // inner bevel
-    [-0.55, -1, -0.12, 0.098], // inner wall
-    [0.8, 0.1, -0.6, 0.112], // rear slope
-    [-1, 0.1, 0.45, 0.11], // underside
+    [-0.3, 0, 1, 0.07], // mouth, overhanging at the top
+    [1, 0.15, 0.05, 0.098], // roof
+    [0.75, 0.75, 0.0, 0.104], // outer ridge
+    [0.0, 1, -0.05, 0.1], // outer wall
+    [-0.75, 0.7, -0.1, 0.13], // lower slope
+    [0.8, -0.6, 0.0, 0.104], // inner bevel
+    [-0.3, -1, -0.1, 0.1], // inner wall
+    [0.85, 0.45, -0.45, 0.14], // long rear slope
+    [-1, 0, 0.5, 0.17], // underside
   ].map(([u, v, w, d]) => [...norm([u, v, w]), d]),
-  cutL([-0.85, -0.5, -0.6], [0.125, 0.165, -0.215]), // edges that follow the neighbouring scutes
-  cutL([-0.1, -1, -0.7], [0.22, 0.03, -0.2]),
+  edgeCut(0, -0.06, 0.06, 0.8), edgeCut(5, -0.06, 0.06, 1.0),
 ];
 const cowlSolid = (u, v, w) => {
   let d = -1;
-  for (const f of FACETS) d = smax(d, u * f[0] + v * f[1] + w * f[2] - f[3], 0.014);
+  for (const f of FACETS) d = smax(d, u * f[0] + v * f[1] + w * f[2] - f[3], 0.012);
   return d;
 };
-const cowlHole = (u, v, w) => max(hypot(u, v) - HOLE_R, -w - 0.02);
+const cowlHole = (u, v, w) => max(hypot(u, v) - HOLE_R, -w - 0.03);
 
 // ---------------------------------------------------------------- head
 const HS = 1.18; // head scale
@@ -159,7 +175,7 @@ function model() {
   const body = (x, y, z) => {
     const d = shellF(x, y, z);
     const [u, v, w] = gL(abs(x), y, z);
-    return smax(smin(d, cowlSolid(u, v, w), 0.01), -cowlHole(u, v, w), 0.008);
+    return smax(smin(d, cowlSolid(u, v, w), 0.008), -cowlHole(u, v, w), 0.008);
   };
   M.sdf('shell', 'shell', body, {
     lo: [-0.42, 0.03, -0.5], hi: [0.42, 0.92, 0.36], res: 0.0045, tris: 8000, skin: 'hips', cross: 0.55,
@@ -285,8 +301,8 @@ vec3 paintFace(vec3 col, vec3 p, vec2 D, vec4 A, float px){
   }
   if(q.z>.1){
     vec2 n=vec2(ax,q.y-(NOSE.y-HC.y)/HS);
-    float nd=min(strokeArc(n-vec2(.024,.0),.007,.005,.002), seg(n,vec2(.017,0.),vec2(0.,-.004))-.0016);
-    col=mix(col,uSkinDeep*.25,aaW(nd,px)*.8);
+    float nd=min(strokeArc(n-vec2(.02,.0),.006,.0045,.0022), seg(n,vec2(.014,0.),vec2(0.,-.003))-.0014);
+    col=mix(col,uSkinDeep*.25,aaW(nd,px)*.75);
   }
   return col;
 }
@@ -347,7 +363,6 @@ vec3 paint(int part, vec3 p, vec3 col, vec2 D, vec4 A, float px){
       // vertical crease down the outside of the thigh
       vec3 r=m-KNEE; float a=atan(r.x,r.z);
       float tt=clamp((r.y+.02)/.15,0.,1.); d=abs(a-1.55-.25*sin(tt*3.14))*.13 + (1.-sin(tt*3.14))*.006 + max(0.,abs(r.y-.055)-.075);
-      
     }
     col=mix(col,uSkinDeep*.85,(1.-smoothstep(0.,.012,d))*.45);
     return mix(col,uSkinDeep*.3,aaW(d-.0022,px)*.8);
@@ -370,9 +385,9 @@ vec3 paint(int part, vec3 p, vec3 col, vec2 D, vec4 A, float px){
 const { out, back, snap } = E, ein = E.in;
 const BRACE = { hy: -0.04, fx: 0.03, fzL: 0.06, fzR: -0.07 };
 const WIND = { hz: -0.06, hy: -0.04, sq: 0.06, pitch: -0.12, yaw: -0.55, hyaw: 0.45, hp: 0.08, azR: -0.25, elR: -0.05, bdR: 1.2, twR: 1.2, azL: 1.0, elL: -0.15, bdL: 0.6, twL: 1.2, fzL: 0.06, fzR: -0.06, det: 1, open: 0.2, tyaw: -0.5 };
-const STRIKE = { hz: 0.14, hy: -0.03, sq: -0.05, pitch: 0.32, yaw: 0.6, hyaw: -0.5, hp: -0.22, hfwd: 0.02, azR: 1.45, elR: 0.0, bdR: 0.1, twR: 1.2, azL: 0.0, elL: -0.45, bdL: 0.9, fzL: 0.1, fzR: -0.1, fyR: 0.03, fpR: 0.25, det: 1, open: 0.9, tyaw: 0.6 };
-const FOLLOW = { hz: 0.13, sq: 0.05, pitch: 0.28, yaw: 0.65, hyaw: -0.55, azR: 1.65, elR: -0.25, bdR: 0.3, fyR: 0, fpR: 0, open: 0.6 };
-const RECOIL = { hz: 0.04, hy: -0.03, sq: 0, pitch: 0.08, yaw: 0.1, hyaw: -0.1, hp: -0.06, hfwd: 0, az: 0.6, el: -0.5, bd: 0.7, tw: 0.8, fz: 0, open: 0.1, tyaw: 0 };
+const STRIKE = { z: 0.08, hz: 0.06, hy: -0.03, sq: -0.05, pitch: 0.32, yaw: 0.6, hyaw: -0.5, hp: -0.22, hfwd: 0.02, azR: 1.45, elR: 0.0, bdR: 0.1, twR: 1.2, azL: 0.0, elL: -0.45, bdL: 0.9, fzL: 0.06, fzR: -0.06, fyR: 0.03, fpR: 0.25, det: 1, open: 0.9, tyaw: 0.6 };
+const FOLLOW = { hz: 0.05, sq: 0.05, pitch: 0.28, yaw: 0.65, hyaw: -0.55, azR: 1.65, elR: -0.25, bdR: 0.3, fyR: 0, fpR: 0, open: 0.6 };
+const RECOIL = { z: 0.03, hz: 0.02, hy: -0.03, sq: 0, pitch: 0.08, yaw: 0.1, hyaw: -0.1, hp: -0.06, hfwd: 0, az: 0.6, el: -0.5, bd: 0.7, tw: 0.8, fz: 0, open: 0.1, tyaw: 0 };
 const attack = track([[0, null], [0.3, WIND, out], [0.44, STRIKE, snap], [0.58, FOLLOW, out], [0.8, RECOIL], [1, null]]);
 const attackFast = track([[0, WIND], [0.18, STRIKE, snap], [0.4, FOLLOW, out], [0.72, RECOIL], [1, null]]);
 
@@ -383,12 +398,12 @@ const shoot = track([[0, null], [0.28, AIM, out], [0.36, FIRE, snap], [0.5, HOLD
 const shootFast = track([[0, { ...AIM, fire: 0.5 }], [0.07, FIRE, snap], [0.25, HOLD, out], [0.82, { hz: -0.02 }], [1, null]]);
 
 const intro = track([
-  [0, { y: 0.2, sq: -0.06, pitch: -0.05, az: 0.3, el: 0.1, bd: 0.4, fy: 0.04, fp: 0.2, ext: -1, tuck: 0.6, blink: 1 }],
+  [0, { y: 0.2, sq: -0.06, pitch: -0.05, az: 0.3, el: -0.05, bd: 0.4, fy: 0.04, fp: 0.2, ext: -1, tuck: 0.6, blink: 1 }],
   [0.12, { y: 0, sq: -0.04, fy: 0, fp: 0, el: -0.3 }, ein],
   [0.2, { sq: 0.12, hy: -0.07, pitch: 0.2, hp: 0.15, az: 0.5, el: -0.7, fx: 0.04, blink: 0.6 }, out],
   [0.34, { sq: 0.03, hy: -0.05, pitch: 0.15, hp: -0.05, blink: 0, det: 1, tuck: 0, ext: 1, aim: 0.6, chg: 0.6 }, back],
-  [0.5, { sq: -0.05, hy: -0.01, pitch: -0.18, hp: -0.3, az: 0.25, el: 0.05, bd: 1.1, tw: 0.2, open: 1.1, puff: 1, aim: 0, chg: 0.3, kick: 0, tpitch: 0.2, twag: 0.6 }, back],
-  [0.82, { sq: 0, open: 0.9, el: 0.1 }],
+  [0.5, { sq: -0.05, hy: -0.01, pitch: -0.18, hp: -0.3, az: 0.6, el: -0.12, bd: 0.8, tw: 0.3, open: 1.1, puff: 1, aim: 0, chg: 0.3, kick: 0, tpitch: 0.2, twag: 0.6 }, back],
+  [0.82, { sq: 0, open: 0.9, el: -0.1 }],
   [1, null],
 ]);
 const charge = track([
@@ -399,8 +414,8 @@ const charge = track([
 ]);
 const hit = track([
   [0, null],
-  [0.1, { hz: -0.08, hy: -0.01, sq: 0.1, pitch: -0.25, roll: 0.08, yaw: 0.15, hp: -0.25, hroll: 0.12, az: 0.7, el: -0.1, bd: 0.5, fzL: 0.06, fyL: 0.03, hurt: 1, open: 0.6, det: 0, kick: 0.6, tpitch: -0.1 }, out],
-  [0.4, { hz: -0.06, sq: -0.03, pitch: -0.16, hp: -0.1, el: -0.3, kick: 0 }],
+  [0.1, { hz: -0.05, hy: -0.02, sq: 0.1, pitch: -0.22, roll: 0.08, yaw: 0.15, hp: -0.25, hroll: 0.12, az: 0.7, el: -0.1, bd: 0.5, fzL: 0.04, fyL: 0.02, hurt: 1, open: 0.6, det: 0, kick: 0.6, tpitch: -0.1 }, out],
+  [0.4, { hz: -0.04, sq: -0.03, pitch: -0.16, hp: -0.1, el: -0.3, kick: 0 }],
   [0.7, { hz: -0.02, hy: -0.04, sq: 0.04, pitch: 0.1, roll: 0, yaw: 0, hp: 0.1, hroll: 0, az: 0.5, el: -0.6, fzL: 0, fyL: 0, hurt: 0, det: 0.8, open: 0.2 }],
   [1, null],
 ]);
@@ -420,7 +435,7 @@ const GUARD = { hy: -0.06, fx: 0.04, pitch: 0.22, hp: 0.12, tuck: 0.6, az: 1.05,
 const guard = track([[0, null], [0.18, GUARD, back], [0.3, { sq: 0.02, glow: 0.6 }], [0.75, { glow: 0.2 }], [1, null]]);
 const taunt = track([
   [0, null],
-  [0.2, { pitch: -0.12, hp: -0.15, yaw: 0.25, hyaw: -0.2, azL: 1.1, elL: 0.0, bdL: 0.5, twL: 0.2, azR: 0.2, elR: -0.6, bdR: 1.2, twR: 1.6, det: 0.6, open: 0.5, ext: 1, aim: 0.7 }, back],
+  [0.2, { pitch: -0.12, hp: -0.15, yaw: 0.25, hyaw: -0.2, azL: 1.15, elL: -0.3, bdL: 0.4, twL: 0.5, azR: 0.2, elR: -0.6, bdR: 1.2, twR: 1.6, det: 0.6, open: 0.5, ext: 1, aim: 0.3 }, back],
   [0.8, { open: 0.3 }],
   [1, null],
 ]);
@@ -428,9 +443,9 @@ const taunt = track([
 const happy = track([
   [0, null],
   [0.12, { hy: -0.05, sq: 0.08, pitch: 0.12, az: 0.4, el: -0.7, bd: 0.8, happy: 1, det: 0, open: 0.4, blush: 0.6, twag: 1 }],
-  [0.25, { y: 0.1, hy: 0, sq: -0.06, pitch: -0.1, hp: -0.2, az: 0.3, el: 0.2, bd: 0.9, tw: 0.2, fy: 0.03, open: 0.9, ext: 1 }, out],
+  [0.25, { y: 0.1, hy: 0, sq: -0.06, pitch: -0.1, hp: -0.2, az: 0.5, el: -0.08, bd: 0.6, tw: 0.3, fy: 0.03, open: 0.9, ext: 1 }, out],
   [0.38, { y: 0, hy: -0.06, sq: 0.1, fy: 0, el: -0.3, pitch: 0.08, hp: 0 }, ein],
-  [0.52, { hy: -0.01, sq: -0.04, pitch: -0.15, hp: -0.25, az: 0.15, el: 0.0, bd: 1.3, tw: 0.0, open: 1, puff: 1, kick: 0.8, chg: 0.8 }, back],
+  [0.52, { hy: -0.01, sq: -0.04, pitch: -0.15, hp: -0.25, az: 0.5, el: -0.46, bd: 1.2, tw: 0.4, open: 1, puff: 1, kick: 0.8, chg: 0.8 }, back],
   [0.82, { kick: 0, chg: 0.3, open: 0.8 }],
   [1, null],
 ]);
@@ -446,15 +461,15 @@ const clips = {
   charge: { dur: 1.0, fn: (P, u, t) => { charge(P, u); const k = env(u, 0.2, 0.35, 0.85, 1); P.hx += sin(t * 70) * 0.004 * k; P.roll += sin(t * 53) * 0.015 * k; P.glow *= 0.8 + 0.2 * sin(t * 20); P.chg *= 0.85 + 0.15 * sin(t * 25); } },
   hit: { dur: 0.65, fn: (P, u, t, o) => { hit(P, u); P.roll += sin(t * 40) * 0.05 * (1 - u) * (0.5 + o.power); } },
   faint: { dur: 1.5, hold: true, fn: (P, u, t) => { faint(P, u); const k = env(u, 0.1, 0.2, 0.45, 0.6); P.roll += sin(u * 22) * 0.1 * k; P.hroll += cos(u * 22) * 0.15 * k; P.hx += sin(u * 22) * 0.025 * k; if (u >= 1) { P.fzL += max(0, sin(t * 2)) * 0.015; P.puff = sin(t * 1.8) * 0.4; } } },
-  happy: { dur: 2.0, fn: (P, u, t) => { happy(P, u); P.sq += 0.03 * ring(u, 0.38, 50, 14); const k = env(u, 0.52, 0.58, 0.8, 0.88); P.bdL += sin(t * 14) * 0.2 * k; P.bdR += sin(t * 14 + 2) * 0.2 * k; P.roll += sin(t * 7) * 0.05 * k; } },
+  happy: { dur: 2.0, fn: (P, u, t) => { happy(P, u); P.sq += 0.03 * ring(u, 0.38, 50, 14); const k = env(u, 0.52, 0.58, 0.8, 0.88); P.bdL += sin(t * 14) * 0.15 * k; P.bdR += sin(t * 14 + 2) * 0.15 * k; P.roll += sin(t * 7) * 0.05 * k; } },
   guard: { dur: 1.4, fn: (P, u, t) => { guard(P, u); P.roll += sin(t * 30) * 0.015 * env(u, 0.2, 0.3, 0.6, 0.75); } },
-  taunt: { dur: 1.5, fn: (P, u, t) => { taunt(P, u); const k = env(u, 0.2, 0.3, 0.75, 0.85), w = max(0, sin(t * 11)); P.bdL += w * 0.9 * k; P.wrL += w * 0.4 * k; P.kick += max(0, sin(t * 11 + 1)) * 0.4 * k; } },
+  taunt: { dur: 1.5, fn: (P, u, t) => { taunt(P, u); const k = env(u, 0.2, 0.3, 0.75, 0.85), w = max(0, sin(t * 11)); P.bdL += w * 0.7 * k; P.wrL += w * 0.3 * k; P.kick += max(0, sin(t * 11 + 1)) * 0.4 * k; } },
 };
 
 const look = track([[0, null], [0.18, { hyaw: 0.4, yaw: 0.25, hp: -0.05, ex: 0.9 }], [0.42, { hyaw: 0.42 }], [0.6, { hyaw: -0.4, yaw: -0.25, ex: -0.9 }], [0.82, { hyaw: -0.42 }], [1, null]]);
 const check = track([[0, null], [0.2, { hyaw: 0.35, hp: -0.12, hroll: -0.08, ex: 1, ey: 0.6, ext: 1, aim: 0.5 }], [0.35, { aim: 1, kick: 0.7 }, snap], [0.45, { kick: 0, aim: 0.2 }], [0.6, { hyaw: -0.35, hroll: 0.08, ex: -1, aim: 0.8 }], [0.72, { kick: 0.7 }, snap], [0.82, { kick: 0, aim: 0 }], [1, null]]);
-const flex = track([[0, null], [0.25, { pitch: -0.12, hp: -0.1, puff: 1, az: 0.15, el: 0.0, bd: 1.3, tw: 0.0, det: 0.5, open: 0.3, yaw: 0.2 }, back], [0.55, { yaw: -0.2 }], [0.8, { yaw: 0, open: 0.5 }], [1, null]]);
-const yawn = track([[0, null], [0.3, { pitch: -0.15, hp: -0.3, az: 0.2, el: 0.2, bd: 0.5, tw: 0.3, shut: 1, open: 1, puff: 1, tpitch: 0.2 }], [0.65, { open: 1.05, el: 0.3 }], [0.8, { open: 0, shut: 0, blink: 0.5 }], [1, null]]);
+const flex = track([[0, null], [0.25, { pitch: -0.12, hp: -0.1, puff: 1, az: 0.5, el: -0.42, bd: 1.25, tw: 0.4, det: 0.5, open: 0.3, yaw: 0.2 }, back], [0.55, { yaw: -0.2 }], [0.8, { yaw: 0, open: 0.5 }], [1, null]]);
+const yawn = track([[0, null], [0.3, { pitch: -0.15, hp: -0.3, az: 0.3, el: 0.0, bd: 0.4, tw: 0.6, shut: 1, open: 1, puff: 1, tpitch: 0.2 }], [0.65, { open: 1.05, el: 0.05 }], [0.8, { open: 0, shut: 0, blink: 0.5 }], [1, null]]);
 const fidgets = {
   look: { dur: 3.6, fn: look },
   check: { dur: 3.0, fn: check },
@@ -483,8 +498,8 @@ function loco(P, { t, m, b, idle, ph, sd, turn, lead, rear }) {
     const s = sin(ph), co = cos(ph), st = abs(co);
     P.hy += (-0.025 + st * 0.025) * m; P.sq += (0.04 - st * 0.06) * m;
     P.roll += s * 0.08 * m; P.hx -= s * 0.025 * m; P.yaw += s * 0.14 * m;
-    P.pitch += 0.14 * m; P.hp -= (0.12 + sin(ph * 2 - 1) * 0.04) * m; P.hroll -= sin(ph - 0.6) * 0.05 * m; P.hyaw -= s * 0.12 * m;
-    P.fzL += co * 0.07 * m; P.fzR -= co * 0.07 * m; P.fyL += max(0, -s) * 0.055 * m; P.fyR += max(0, s) * 0.055 * m;
+    P.pitch += 0.1 * m; P.hp -= (0.09 + sin(ph * 2 - 1) * 0.04) * m; P.hroll -= sin(ph - 0.6) * 0.05 * m; P.hyaw -= s * 0.12 * m;
+    P.fzL += co * 0.055 * m; P.fzR -= co * 0.055 * m; P.fyL += max(0, -s) * 0.04 * m; P.fyR += max(0, s) * 0.04 * m;
     P.fpL -= co * 0.2 * m; P.fpR += co * 0.2 * m;
     P.azL += (0.1 - co * 0.45) * m; P.azR += (0.1 + co * 0.45) * m; P.elL += 0.1 * m; P.elR += 0.1 * m; P.bdL += 0.1 * m; P.bdR += 0.1 * m; P.twL += 0.6 * m; P.twR += 0.6 * m;
     P.tyaw -= sin(ph - 1) * 0.4 * m; P.tpitch += 0.1 * m;
@@ -498,6 +513,6 @@ export default turtle({
     normal: { skin: 0x5f9ee6, deep: 0x3f74c8, shell: 0x9a6238, shell2: 0xb47c4a, groove: 0x4e2c18, rim: 0xf4f1e8, belly: 0xf0d898, bellyLine: 0xa88650, iris: 0x5a2a18, iris2: 0xa85a30, claw: 0xfbf8f0, acc: 0xf0dca8, acc2: 0xd8dee8, acc3: 0x9aa4b4, line: 0x1e2e60, lineShell: 0x44261a, line3: 0x3a4258 },
     shiny: { skin: 0xa48ae0, deep: 0x7a62c0, shell: 0x6a8a50, shell2: 0x88a868, groove: 0x2e4222, belly: 0xf0dca8, line: 0x34286a, lineShell: 0x26381c },
   },
-  rig: { pivot: SC, armDir: AD, armBend: AB, maxEl: 0.3, maxYaw: 0.45, liftRelax: 0.1, jaw: 0.4, jawPow: 1.4, gunDir: GD, puff: 0.03, stretch: 1.12, liftOut: 0.02, wrist: 0.25, headTuck: [0, -0.05, -0.04], gunExt: 0.035, gunKick: 0.04, converge: 0.35, aimY: 0.12, aimComp: 0.6, wagRate: 10 },
+  rig: { pivot: SC, armDir: AD, armBend: AB, maxEl: 0.3, maxYaw: 0.45, liftRelax: 0.1, jaw: 0.4, jawPow: 1.4, gunDir: GD, puff: 0.03, stretch: 1.12, shuffle: 0.07, liftOut: 0.02, wrist: 0.25, headTuck: [0, -0.05, -0.04], gunExt: 0.035, gunKick: 0.04, converge: 0.35, aimY: 0.12, aimComp: 0.6, wagRate: 10 },
   anim: { rest: { hy: -0.02, hup: -0.01, az: 0.5, el: -0.75, bd: 0.6, tw: 0.35 }, cadence: [6, 9], stiff: 0.8, jiggle: 0.6, look: 0.4, loco, clips, fidgets },
 });
