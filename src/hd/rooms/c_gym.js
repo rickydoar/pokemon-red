@@ -227,10 +227,6 @@ export function build(A) {
   A.ground = () => Y;
   A.inside = (x, z) => z < 12.75 && deck(x, z) < -0.35;
   A.cam = { pitch: 0.54, dist: 11.5, minPitch: 0.4, maxYaw: 0.45, maxDist: 15 };
-  // src/nav.js sizes its grid from A.hd (half depth), which buildRoom() overwrites with `true`.
-  // Keep the numeric half depth, which is still truthy, so pathfinding covers the whole causeway.
-  const half = typeof A.hd === 'number' ? A.hd : 13;
-  Object.defineProperty(A, 'hd', { configurable: true, enumerable: true, get: () => half, set: () => {} });
   A.water = pool;
   let idle = 2;
   A.updaters.push((dt, t, cam) => {

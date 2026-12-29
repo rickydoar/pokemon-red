@@ -18,5 +18,6 @@ import * as cave from '../cave/index.js';
 const MODS = { home, lab, center, mart, museum, p_gym, c_gym, cottage, cave };
 export function buildRoom(A, kind) {
   if (!MODS[kind]?.build(A)) return false;
-  A.hd = true; return true;
+  // A.hd stays the room's half depth, which src/nav.js needs.
+  A.upgraded = true; return true;
 }
