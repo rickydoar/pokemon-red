@@ -13,7 +13,7 @@ const TAU = Math.PI * 2;
 export const f = (v) => (+v).toFixed(5);
 export const v2 = (a, b) => (Array.isArray(a) ? `vec2(${f(a[0])},${f(a[1])})` : `vec2(${f(a)},${f(b)})`);
 export const v3 = (a) => { const v = V(a); return `vec3(${f(v.x)},${f(v.y)},${f(v.z)})`; };
-export const MAT = { body: 0, claw: 1, lobe: 2, frond: 3, petal: 4, trunk: 5, crown: 6, bud: 7 };
+export const MAT = { body: 0, claw: 1, lobe: 2, frond: 3, petal: 4, trunk: 5, crown: 6, bud: 7, tongue: 8 };
 
 /** Smooth interpolation through [[t, value], ...]. */
 export function curve(pts) {
@@ -189,11 +189,12 @@ class Kit {
     S.bone('head', 'chest', add([0, -H.r[1] * 0.4, -H.r[2] * 0.55]));
     S.bone('chin', 'head', add([0, H.jaw[0][1] + 0.05, -H.r[2] * 0.35]));
     S.on('head');
-    S.ball(H.c, H.r, { k: H.k ?? 0.07 });
+    S.ball(H.c, H.r, { k: H.k ?? 0.09 });
     if (H.box) S.box(add(H.box[0]), H.box[1], { round: H.box[2], k: 0.06 });
     S.ball(add(H.muzzle[0]), H.muzzle[1], { k: H.muzzle[2] ?? 0.06 });
     if (H.snout) S.ball(add(H.snout[0]), H.snout[1], { k: H.snout[2] ?? 0.05 });
     S.ball(add(H.jaw[0]), H.jaw[1], { k: H.jaw[2] ?? 0.04 });
+    for (const [c, r, k] of H.more || []) S.ball(add(c), r, { k: k ?? 0.05 });
     S.both(() => {
       S.ball(add(H.cheek[0]), H.cheek[1], { k: H.cheek[2] ?? 0.06 });
       S.ball(add(H.brow[0]), H.brow[1], { k: H.brow[2] ?? 0.06 });
@@ -232,39 +233,54 @@ class Kit {
     const S = this.S, M = { smile: 0.03, beak: 0, beakW: 0.35, curl: 0, ...o, y: this.H.c[1] + o.y, cz: this.H.c[2] + o.cz, open: o.gap, rest: 1, maw: true };
     M.top = (t) => mouthLine(M, Math.min(t, 1));
     M.gapAt = (t) => o.gap * Math.pow(Math.max(0, 1 - t * t), o.prof ?? 0.6);
-    // surface point on the lip at t
-    const dirAt = (t) => [Math.sin(t * o.ang) * o.rx, 0, Math.cos(t * o.ang) * o.rz];
-    M.lip = (t, y, sg = 1) => { const d = dirAt(t); return V(this.hit([0, y, M.cz], [d[0] * sg, 0, d[2]])); };
-    const N = 12, cuts = [];
+    const dirAt = (t, sg = 1) => V(Math.sin(t * o.ang) * o.rx * sg, 0, Math.cos(t * o.ang) * o.rz).normalize();
+    const C0 = (y) => V(0, y, M.cz);
+    M.lip = (t, y, sg = 1) => V(this.hit([0, y, M.cz], A3(dirAt(t, sg))));
+    const N = 16, cuts = [];
     for (let i = 0; i <= N; i++) {
-      const t = (i / N) * 0.98, g = Math.max(M.gapAt(t), 0.01), y = M.top(t) - g / 2, p = M.lip(t, y);
-      cuts.push({ t, g, y, p });
+      const t = (i / N) * 0.97, g = Math.max(M.gapAt(t), 0.012), y = M.top(t) - g / 2;
+      cuts.push({ t, g, y, p: M.lip(t, y), up: M.lip(t, M.top(t) + 0.005), lo: M.lip(t, M.top(t) - g - 0.005) });
     }
     M.cuts = cuts;
-    const hinge = V(0, M.top(1) - 0.01, cuts[N].p.z - (o.hinge ?? 0.08));
+    const at = (t, key) => { const fi = clamp(t / 0.97, 0, 1) * N, i0 = Math.min(N - 1, Math.floor(fi)); return cuts[i0][key].clone().lerp(cuts[i0 + 1][key], fi - i0); };
+    const hinge = V(0, M.top(1) - 0.01, cuts[N].p.z - (o.hinge ?? 0.12));
     S.bones[S.bi.chin].pos = A3(hinge); M.hinge = hinge;
     M.shut = Math.atan2(o.gap, cuts[0].p.z - hinge.z);
-    const back = hinge.z + 0.03;
-    M.outer = S.prims.filter((P) => P.op === 0 && P.shell === 0);
+    M.back = M.cz;
+    // Only the primitives near the mouth matter for telling inside from outside.
+    const probe = [];
+    for (const c of cuts) for (const sg of [1, -1]) for (const k of [0.3, 0.7, 1]) probe.push(C0(c.y).lerp(V(c.p.x * sg, c.y, c.p.z), k));
+    M.outer = S.prims.filter((P) => P.op === 0 && P.shell === 0 && (P.type === 0 || P.type === 2) && probe.some((q) => evalPrim(P, q) < 0.1));
+    const midAt = (t) => M.top(clamp(t, 0, 1)) - M.gapAt(clamp(t, 0, 1)) / 2;
     S.carve(() => {
       for (const c of cuts) for (const sg of c.t ? [1, -1] : [1]) {
-        const p = V(c.p.x * sg, c.y, c.p.z), d = V(p.x, 0, p.z - back), len = d.length(); d.normalize();
-        const inner = len * (0.15 + 0.45 * c.t * c.t), outer = len + 0.08, mid = V(0, c.y, back).addScaledVector(d, (inner + outer) / 2);
-        const slope = (M.top(Math.min(1, c.t + 0.05)) - M.gapAt(Math.min(1, c.t + 0.05)) / 2 - (M.top(Math.max(0, c.t - 0.05)) - M.gapAt(Math.max(0, c.t - 0.05)) / 2)) / (0.1 * o.ang * o.rx);
-        S.box(A3(mid), [0.035, c.g / 2, (outer - inner) / 2], { dir: A3(d), round: Math.min(0.012, c.g / 2.2), roll: Math.atan(slope) * sg });
+        const d = dirAt(c.t, sg), len = Math.hypot(c.p.x, c.p.z - M.cz);
+        const inner = len * (0.25 + 0.4 * c.t * c.t), outer = len + 0.1, mid = C0(c.y).addScaledVector(d, (inner + outer) / 2);
+        const arc = 0.1 * o.ang * len, slope = (midAt(c.t + 0.05) - midAt(c.t - 0.05)) / arc;
+        const hw = Math.max(0.03, (o.ang / N) * len * 1.3);
+        S.box(A3(mid), [hw, c.g / 2, (outer - inner) / 2], { dir: A3(d), round: Math.min(0.01, c.g / 2.2), roll: Math.atan(slope) * sg });
       }
-    }, 0.012);
-    const tg = V(0, M.top(0) - o.gap + 0.004, lerp(back, cuts[0].p.z, 0.5));
-    M.tongue = [tg, V(cuts[7].p.x * 0.85, o.gap * 0.62, (cuts[0].p.z - back) * 0.38)];
-    S.ball(A3(tg), A3(M.tongue[1]), { k: 0.012 });
+    }, 0.01);
+    // tongue: a soft mound filling the lower jaw
+    const front = cuts[0].lo.z - (o.tongueIn ?? 0.035), rear = M.cz + 0.04, tw = at(o.tongueW ?? 0.6, 'lo').x;
+    const floorY = M.top(0) - o.gap, th = o.gap * (o.tongueH ?? 0.7);
+    const tc = V(0, floorY - 0.005, (front + rear) / 2), tr = V(tw, th, (front - rear) / 2);
+    M.tongue = [tc, tr];
+    this.G.grid(20, 8, (u, v) => {
+      const a = u * TAU, e = lerp(-0.5, 1.5708, v), ce = Math.cos(e), se = Math.sin(e);
+      const x = Math.sin(a) * ce, z = Math.cos(a) * ce;
+      const groove = 0.012 * Math.exp(-(x * x) / 0.02) * smooth(-0.2, 0.6, z) * Math.max(0, se);
+      // follow the curve of the jaw so the tongue fills the opening
+      const lift = (M.top(Math.abs(x) * 0.6) - M.gapAt(Math.abs(x) * 0.6) - floorY) * 0.8;
+      return V(tc.x + x * tr.x, tc.y + se * tr.y - groove + lift, tc.z + z * tr.z - x * x * 0.03);
+    }, { mat: MAT.tongue, wrap: true, w: this.rigid('chin'), uv: (u, v) => [u, v, 1, 0, 0, 0] });
     for (const [t, w, h, lower] of o.teeth || []) for (const sg of [1, -1]) {
-      const fi = (t / 0.98) * N, i0 = Math.min(N - 1, Math.floor(fi)), c = cuts[i0].p.clone().lerp(cuts[i0 + 1].p, fi - i0);
-      const g = M.gapAt(t), d = V(c.x * sg, 0, c.z - back).normalize();
-      const a = V(c.x * sg, lower ? M.top(t) - g - 0.012 : M.top(t) + 0.012, c.z).addScaledVector(d, -(o.inset ?? 0.035)), s = lower ? 1 : -1;
-      const b = a.clone().add(V(0, s * (h + 0.012), 0));
-      this.G.blade(spineOf([a, a.clone().lerp(b, 0.5), b], A3(d)), (k) => w * (1 - k * 0.95), (k) => w * 0.8 * (1 - k * 0.95), { mat: MAT.claw, nu: 6, nv: 3, wAt: this.rigid(lower ? 'chin' : 'head'), aoAt: (x, k) => 0.85 + 0.15 * k });
+      const c = at(t, lower ? 'lo' : 'up'), g = M.gapAt(t), d = dirAt(t, sg);
+      const a = V(c.x * sg, lower ? M.top(t) - g - 0.014 : M.top(t) + 0.014, c.z).addScaledVector(d, -(o.inset ?? 0.022)), s = lower ? 1 : -1;
+      const b = a.clone().add(V(0, s * (h + 0.014), 0));
+      const R = (k) => w * Math.pow(1 - k, 0.85) + 0.0015;
+      this.G.blade(spineOf([a, a.clone().lerp(b, 0.5), b], A3(d)), R, (k) => R(k) * 0.6, { mat: MAT.claw, nu: 8, nv: 4, wAt: this.rigid(lower ? 'chin' : 'head'), aoAt: (x, k) => 0.9 + 0.1 * k });
     }
-    M.back = back;
     this.M = M;
   }
   mark(dir, pts, o) { return this.spot(this.H.c, dir, pts, { on: 'head', ...o }); }
@@ -292,16 +308,17 @@ class Kit {
         S.limb(knee, [foot[0], foot[1] + 0.01, foot[2]], r1, r2, { bone: lo, k: 0.03 });
         S.ball(A3(pc), paw, { bone: ft, k: 0.035, rot: [0, yaw, 0] });
         const cr = L.claw || r2 * 0.3;
+        const w = this.rigid(ft);
         for (let i = -1; i <= 1; i++) {
-          const a = i * (L.spread ?? 0.62), d = fw.clone().applyAxisAngle(V(0, 1, 0), a);
+          const a = i * (L.spread ?? 0.5), d = fw.clone().applyAxisAngle(V(0, 1, 0), a * 0.7);
           const ex = Math.sin(a) * paw[0], ez = Math.cos(a) * paw[2];
-          const base = pc.clone().addScaledVector(sd, ex * 0.84).addScaledVector(fw, ez * 0.84); base.y = cr * 1.0;
-          S.ball(A3(base), [cr * 1.3, cr * 1.25, cr * 1.35], { bone: ft, k: 0.012 });
-          const c0 = base.clone().addScaledVector(d, cr * 0.6), len = cr * (L.clawLen ?? 1.9);
-          const c1 = c0.clone().addScaledVector(d, len * 0.55); c1.y = cr * 0.95;
-          const c2 = c0.clone().addScaledVector(d, len); c2.y = 0.006;
-          const sp = spineOf([c0, c1, c2]), w = this.rigid(ft);
-          this.G.blade(sp, (t) => cr * Math.pow(1 - t * t * 0.98, 0.9) * (1 - 0.3 * t) + 0.002, (t) => cr * 0.9 * Math.pow(1 - t * t * 0.98, 0.9) * (1 - 0.3 * t) + 0.002, { mat: MAT.claw, nu: 8, nv: 5, wAt: w, aoAt: (x, t) => 0.75 + 0.25 * t });
+          const base = pc.clone().addScaledVector(sd, ex * 0.95).addScaledVector(fw, ez * 0.8); base.y = cr * 1.15;
+          S.ball(A3(base), [cr * 1.2, cr * 1.3, cr * 1.4], { bone: ft, k: 0.014, rot: [0, yaw + a * 0.7, 0] });
+          const c0 = base.clone().addScaledVector(d, cr * 0.7), len = cr * (L.clawLen ?? 1.55);
+          const c1 = c0.clone().addScaledVector(d, len * 0.6); c1.y = cr * 1.0;
+          const c2 = c0.clone().addScaledVector(d, len); c2.y = 0.008;
+          const sp = spineOf([c0, c1, c2]), R = (t) => cr * Math.sqrt(Math.max(0, 1 - t * t)) * (1 - 0.35 * t) + 0.003;
+          this.G.blade(sp, R, (t) => R(t) * 0.95, { mat: MAT.claw, nu: 8, nv: 6, wAt: w, aoAt: (x, t) => 0.8 + 0.2 * t });
         }
       });
       this.legs.push({ id, front, sg, up, lo, ft, pole: V(m(L.pole || [0.3, 0, front ? -1 : 1])).normalize(), paw: paw[2], phase: L.phase });
@@ -322,34 +339,62 @@ class Kit {
     const P = (ang, t, r) => base.clone().addScaledVector(ax, t * o.h).addScaledVector(X, Math.sin(ang) * r).addScaledVector(Z, Math.cos(ang) * r);
     const n = o.n || 6, R = (t) => o.prof(clamp(t, 0, 1)) * o.r;
     // core
-    this.G.grid(o.coreU || 18, 10, (u, v) => { const t = v * (o.coreTop ?? 0.93); return P(u * TAU, t, R(t) * (o.core ?? 0.9) * (v >= 1 ? 0.05 : 1)); },
+    if (o.core !== 0) this.G.grid(o.coreU || 18, 12, (u, v) => { const t = v * (o.coreTop ?? 0.93); return P(u * TAU, t, R(t) * (o.core ?? 0.9) * (v >= 1 ? 0.05 : 1 - smooth(0.85, 1, v) * 0.3)); },
       { mat: o.mat, wrap: true, w: (u, v) => o.w(v * 0.93), uv: (u, v) => [0.5, v, 0, 0, 1, 0], ao: (u, v) => lerp(0.7, 0.95, v) });
     for (let i = 0; i < n; i++) {
-      const a0 = (i / n) * TAU + (o.phase || 0), seed = this.rand(), len = 1 + (o.jitter ? (this.rand() - 0.5) * o.jitter : 0);
+      const a0 = (i / n) * TAU + (o.phase || 0), seed = this.rand(), len = o.lens ? o.lens[i % o.lens.length] : 1 + (o.jitter ? (this.rand() - 0.5) * o.jitter : 0);
       const half = (Math.PI / n) * (o.overlap ?? 1.35);
       const shape = o.shape || ((t) => (t < 0.6 ? 1 : Math.pow(Math.max(0, 1 - (t - 0.6) / 0.4), 0.8)));
       const nu = o.nu || 8, nv = o.nv || 14;
       this.G.grid(nu + 2, nv, (u, v) => {
         // first and last columns tuck under to give the edge thickness
         const x = clamp(((u * (nu + 2)) - 1) / nu, 0, 1) * 2 - 1, tuck = u === 0 || u === 1 ? 1 : 0;
-        const t = lerp(o.t0 ?? 0.02, 1, v), sh = Math.max(0.015, shape(t));
+        const t = lerp(o.t0 ?? 0.02, o.t1 ?? 1, v), sh = Math.max(0.015, shape(t));
         const ang = a0 + (o.twist || 0) * t + x * half * sh + (o.skew || 0) * t * t;
         let r = R(t) * (o.scale || 1);
         r += (o.flare ? o.flare(t) : 0) * o.r;
         const dome = (1 - x * x) * (o.dome ?? 0.06) * o.r * Math.min(1, sh * 1.5 + 0.2);
-        const lap = x * (o.lap ?? 0.035) * o.r * Math.min(1, sh * 2);
+        const lap = o.lapAt ? o.lapAt(x, t, i) * o.r * Math.min(1, 0.4 + sh * 2) : x * (o.lap ?? 0.035) * o.r * Math.min(1, sh * 2);
         r += dome + lap - tuck * (o.thick ?? 0.05) * o.r;
         if (o.ridge) r += o.ridge * o.r * Math.max(0, 1 - Math.abs(x) * 2.5);
         return P(ang, t * len, Math.max(r, 0.002));
       }, {
         mat: o.mat, w: (u, v) => o.w(v),
-        uv: (u, v) => { const x = clamp((u * (nu + 2) - 1) / nu, 0, 1) * 2 - 1, t = lerp(o.t0 ?? 0.02, 1, v), sh = Math.max(0.015, shape(t));
+        uv: (u, v) => { const x = clamp((u * (nu + 2) - 1) / nu, 0, 1) * 2 - 1, t = lerp(o.t0 ?? 0.02, o.t1 ?? 1, v), sh = Math.max(0.015, shape(t));
           // distance from the edge of the lobe lying on top
-          const seam = (x * half * sh + 2 * Math.PI / n - half * sh) / half; return [x * 0.5 + 0.5, v, 1, seed, 0, clamp(seam, 0, 1)]; },
+          const seam = o.seam ? o.seam(x, t) : (x * half * sh + 2 * Math.PI / n - half * sh) / half; return [x * 0.5 + 0.5, v, 1, seed, 0, clamp(seam, 0, 1)]; },
         ao: (u, v) => lerp(o.ao0 ?? 0.6, 1, smooth(0, 0.35, v)),
       });
     }
     return P;
+  }
+
+  /**
+   * Closed, grooved bulb: one patch per lobe, sharing edges with its neighbours.
+   * o: { base, axis, h, r, prof(t), n, twist, groove, phase, mat, w, nu, nv }
+   */
+  pod(o) {
+    const base = V(o.base), ax = V(o.axis || [0, 1, 0]).normalize();
+    const X = V(1, 0, 0), Z = new THREE.Vector3().crossVectors(X, ax).normalize();
+    const P = (ang, t, r) => base.clone().addScaledVector(ax, t * o.h).addScaledVector(X, Math.sin(ang) * r).addScaledVector(Z, Math.cos(ang) * r);
+    const n = o.n || 5, half = Math.PI / n, g = o.groove ?? 0.08;
+    for (let i = 0; i < n; i++) {
+      const a0 = (i / n) * TAU + (o.phase || 0), seed = this.rand();
+      this.G.grid(o.nu || 10, o.nv || 18, (u, v) => {
+        const x = u * 2 - 1, t = v, R = Math.max(0, o.prof(t)) * o.r;
+        const b = Math.pow(Math.max(0, 1 - x * x), 0.6);
+        const r = v >= 1 ? 0 : R * (1 - g + g * b * smooth(0, 0.15, t));
+        return P(a0 + (o.twist || 0) * t + x * half, t, r);
+      }, { mat: o.mat, w: (u, v) => o.w(v), uv: (u, v) => [u, v, 1, seed, o.inner ? 1 : 0, 1 - Math.abs(u * 2 - 1)], ao: (u, v) => lerp(o.ao0 ?? 0.6, 1, smooth(0, 0.35, v)) });
+    }
+    return { P, ax, X, Z };
+  }
+
+  /** Small closed spike, used for bulb tips. */
+  tip(a, b, r, o) {
+    const A = V(a), B = V(b), M = A.clone().lerp(B, 0.5).add(V(o.bend || [0, 0, 0]));
+    const R = (t) => r * Math.pow(1 - t, 0.7) + 0.004;
+    this.G.blade(spineOf([A, M, B], o.up || [0, 0, 1]), R, (t) => R(t) * (o.flat ?? 0.8), { mat: o.mat, nu: 8, nv: 6, wAt: o.w, seed: o.seed ?? 0.5, extra: () => 1 });
   }
 
   /**
@@ -427,11 +472,11 @@ class Kit {
     const pts = o.path.map(([r, y]) => at.clone().addScaledVector(dir, r * L).add(V(0, y * L, 0)));
     const axis = V(dir.z, 0, -dir.x);
     this.sway(o.name, o.parent, pts[0], { axis, az: o.az, amp: o.amp ?? 0.4, lift: o.lift ?? 0.16, droopK: 0.8, stiff: 90, damp: 9, phase: o.phase, grow: 0.03 });
-    const sp = spineOf(pts, [0, 1, 0]), W = o.width, seed = this.rand();
-    const prof = o.prof || ((t) => 0.18 + 0.82 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.08 + t * 0.92) ), 0.6) * (t > 0.75 ? 1 : 1));
+    const sp = spineOf(pts, [0, 1, 0]), W = o.width, seed = o.seed ?? this.rand();
+    const prof = o.prof || ((t) => 0.18 + 0.82 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.08 + t * 0.92)), 0.6));
     this.G.blade(sp, (t) => W * prof(t), (t) => (o.thick || 0.012) * (0.4 + 0.6 * Math.sin(Math.PI * Math.min(0.97, t + 0.03))), {
       mat: MAT.petal, nu: o.nu || 14, nv: o.nv || 12, seed, wAt: this.chainW([o.parent, o.name], [0, 0.25]),
-      lift: (x, t, w) => (o.cup ?? -0.25) * w * x * x + (o.wave || 0) * Math.sin(x * 5 + seed * 6) * t,
+      lift: (x, t, w) => (o.cup ?? -0.25) * w * x * x + (o.tilt || 0) * w * x * smooth(0, 0.4, t) + (o.wave || 0) * Math.sin(x * 5 + seed * 6) * t,
       aoAt: (x, t, y) => lerp(0.6, 1, smooth(0, 0.4, t)) * (y < 0 ? 0.85 : 1),
     });
   }
@@ -463,7 +508,7 @@ float taper(vec2 p, vec2 a, vec2 b, float w, float bend){
 float arcS(vec2 e, float w, float h, float th){
   float s=h<0.?-1.:1.; float H=abs(h); vec2 p=vec2(abs(e.x),e.y*s);
   float R=(w*w+H*H)/(2.*H); vec2 c=vec2(0.,H-R); vec2 v=p-c;
-  float d=(v.x*R > v.y*w) ? length(p-vec2(w,0.)) : abs(length(v)-R);
+  float d=(v.x*(R-H) > v.y*w) ? length(p-vec2(w,0.)) : abs(length(v)-R);
   return d-th*(1.-.4*clamp(p.x/w,0.,1.));
 }
 float polyE(vec2 p, vec2 a, vec2 b, inout float d, inout float s){
@@ -608,23 +653,34 @@ function mouthCode(M) {
 }`;
 }
 
+// GLSL distance to the head surface as it was before the mouth was carved.
+function outerCode(prims) {
+  let s = 'float sEll(vec3 q, vec3 r){ float k0=length(q/r), k1=length(q/(r*r)); return k1<1e-6?-min(r.x,min(r.y,r.z)):k0*(k0-1.)/k1; }\n';
+  s += 'float sBox(vec3 q, vec3 r, float k){ vec3 e=abs(q)-r+k; return length(max(e,0.))+min(max(e.x,max(e.y,e.z)),0.)-k; }\n';
+  s += 'float outerD(vec3 p){ float d=1e3;\n';
+  for (const P of prims) s += `d=cSmin(d, ${P.type === 2 ? `sBox(p-${v3(P.a)},${v3(P.r)},${f(P.round)})` : `sEll(p-${v3(P.a)},${v3(P.r)})`}, ${f(Math.max(P.k, 1e-4))});\n`;
+  return s + 'return d; }\n';
+}
+
 function mawCode(M) {
-  const [tc, tr] = M.tongue;
+  const g = (k, d) => f(M[k] ?? d);
   return `{
   vec2 hz=vec2(abs(p.x)/${f(M.rx)}, (p.z-${f(M.cz)})/${f(M.rz)});
   float t=atan(hz.x,hz.y+1e-6)/${f(M.ang)}, y=p.y;
-  float dep=(vP0.z-.5)*.04, deep=vP0.w*.2;
-  float inM=fl(.007-dep);
-  float v=clamp((${f(M.y)}-y)/${f(M.gap)},0.,1.);
-  vec3 mc=mix(C_mouth*.9,C_mouth*1.4,v)*mix(1.,.6,smoothstep(.03,.15,deep));
-  vec3 tq=(p-${v3(tc)})/${v3(tr)};
-  float tg=fl((length(tq)-1.1)*.05);
-  vec3 tcol=C_tongue*mix(.72,1.05,smoothstep(-.7,.6,tq.z));
-  tcol*=1.-.14*fl(max(abs(p.x)-.003,(.1-tq.z)*.05));
-  mc=mix(mc,tcol,tg);
-  col=mix(col,C_ink,fl(abs(dep-.005)-.002)*.55);
-  col=mix(col,mc,inM); gIn=inM*.85;
-  ${M.nose ? `{ float R=${f(M.ang * (M.rx + M.rz) * 0.5)}; vec2 np=vec2(t*R-${f(M.nose[0])}, y-${f(M.y + M.nose[1])}); np=cRot(${f(M.nose[4] ?? 0.5)})*np; col=mix(col,C_ink,fl(el(np,${v2(M.nose[2], M.nose[3])}))*.9*(1.-inM)); }` : ''}
+  if(abs(y-${f(M.y - M.gap / 2)})<${f(M.gap + 0.1)} && p.z>${f(M.cz - 0.05)}){
+    float tc=min(t,1.), t2=tc*tc;
+    float top=${f(M.y)}+${g('smile', 0.03)}*t2+${g('curl', 0)}*t2*t2*t2-${g('beak', 0)}*(1.-smoothstep(0.,${g('beakW', 0.35)},tc));
+    float gap=max(${f(M.gap)}*pow(max(1.-t2,0.),${g('prof', 0.6)}),.012);
+    float band=max(max(y-top, top-gap-y), (t-1.)*.3);
+    float dep=-outerD(p);
+    float inM=fl(min(max(band-.03, .008-dep), band+.012));
+    float v=clamp((top-y)/gap,0.,1.);
+    vec3 mc=mix(C_mouth*.75,C_mouth*1.25,smoothstep(0.,1.,v))*mix(1.,.62,smoothstep(.02,.14,dep));
+    mc=mix(mc,C_mouth*.7,smoothstep(.6,1.,t)*.5);
+    col=mix(col,C_ink,fl(max(band-.03, abs(dep-.006)-.0025))*.45*(1.-inM));
+    col=mix(col,mc,inM); gIn=inM*.9;
+    ${M.nose ? `{ float R=${f(M.ang * (M.rx + M.rz) * 0.5)}; vec2 np=vec2(t*R-${f(M.nose[0])}, y-${f(M.y + M.nose[1])}); np=cRot(${f(M.nose[4] ?? 0.5)})*np; col=mix(col,C_ink,fl(el(np,${v2(M.nose[2], M.nose[3])}))*.9*(1.-inM)); }` : ''}
+  }
 }`;
 }
 
@@ -634,17 +690,17 @@ function plantCode(K) {
   vec2 uv=vP0.xy; float fa=vP0.z, seed=vP0.w, ex=vP1.x, ex2=vP1.y;
   float x=uv.x*2.-1., ax=abs(x), t=uv.y;
   float glowK=0.;
-  if(mat<1.5){ col=C_claw*mix(.78,1.04,smoothstep(0.,.7,t)); gSpec=.25; }
+  if(mat<1.5){ col=C_claw*mix(.86,1.04,smoothstep(0.,.6,t)); gSpec=.15; }
   else if(mat<2.5){ // bulb lobe
     col=mix(C_leaf2,C_leaf,smoothstep(.05,.6,t)); col=mix(col,C_leaf3,smoothstep(.55,1.,t)*.7);
-    col*=.93+.12*seed;
-    col=mix(col,C_leaf2*.6,(1.-smoothstep(0.,.45,ex2))*.75);
-    col=mix(col,C_leaf2*.5,smoothstep(.9,1.,x)*.8);
-    col=mix(col,C_leaf3,smoothstep(.55,.88,x)*(1.-smoothstep(.9,1.,x))*.4);
-    col*=1.+.07*(1.-ax*ax)*smoothstep(.2,.6,t);
-    col*=1.-.035*smoothstep(.5,1.,sin(x*11.+seed*9.+t*2.))*smoothstep(.2,.5,t);
-    if(ex>.5) col=mix(C_leaf2*.9,C_leaf*.85,t);
-    gSpec=0.; glowK=.1+smoothstep(.3,1.,t)*.45+smoothstep(.75,1.,x)*.6;
+    col*=.97+.06*seed;
+    float seam=(1.-smoothstep(0.,.22,ex2))*smoothstep(.05,.25,t);
+    col=mix(col,C_leaf2*.75,seam*.55);
+    col=mix(col,C_leaf2*.55,fl(ex2-.025)*smoothstep(.1,.3,t)*.5);
+    col*=1.+.06*ex2*smoothstep(.2,.6,t);
+    col*=1.-.025*smoothstep(.5,1.,sin(x*11.+seed*9.+t*2.))*smoothstep(.2,.5,t);
+    glowK=.1+smoothstep(.3,1.,t)*.45+seam*.7;
+    if(ex>.5){ col=mix(C_leaf,C_leaf3,.55+.35*t); glowK=.6; }
   }
   else if(mat<3.5){ // frond
     col=mix(C_leaf2,C_leaf,smoothstep(0.,.45,t)); col=mix(col,C_leaf3,clamp(smoothstep(.4,1.,t)*.6+ex2*.35,0.,1.));
@@ -681,17 +737,23 @@ function plantCode(K) {
     if(ex>.5) col=mix(C_spot2, C_crown, smoothstep(.3,1.,t)*.6);
     gSpec=.1; glowK=1.;
   }
+  else if(mat>7.5){ // tongue
+    float a=uv.x*6.2832, fz=cos(a);
+    col=C_tongue*mix(.7,1.05,smoothstep(-.6,.7,fz))*mix(.82,1.04,smoothstep(.2,.7,t));
+    gIn=.8;
+  }
   else { // bud petal
     col=mix(C_bloom2,C_bloom,smoothstep(0.,.5,t)); col=mix(col,C_bloom3,smoothstep(.5,1.,t)*.75);
-    col*=.95+.1*seed;
-    col*=1.-.06*smoothstep(.4,1.,sin(x*13.+seed*8.))*(1.-smoothstep(.4,1.,t));
-    col=mix(col,C_bloom2*.7,(1.-smoothstep(0.,.4,ex2))*.65);
-    col=mix(col,C_bloom2*.6,smoothstep(.93,1.,x)*.7);
-    col=mix(col,C_bloom3*1.08,smoothstep(.7,.92,x)*(1.-smoothstep(.93,1.,x))*.55);
-    if(ex>.5) col=mix(C_bloom2*.9,C_bloom*.9,t);
-    glowK=.1+smoothstep(.3,1.,t)*.45+smoothstep(.75,1.,x)*.5;
+    col*=.97+.06*seed;
+    col*=1.-.04*smoothstep(.4,1.,sin(x*13.+seed*8.))*(1.-smoothstep(.4,1.,t));
+    glowK=.1+smoothstep(.3,1.,t)*.45+smoothstep(.75,1.,ax)*.5;
+    if(ex>.5){ col=mix(col,C_bloom2,.3); col=mix(col,C_bloom2*.75,(1.-smoothstep(0.,.25,ex2))*.5); }
+    else {
+      col=mix(col,C_bloom2*.75,smoothstep(.93,1.,ax)*.5);
+      col=mix(col,C_bloom3*1.06,smoothstep(.7,.92,ax)*(1.-smoothstep(.93,1.,ax))*.4);
+    }
   }
-  if(mat>1.5 && uX.x>.01){ float gk=uX.x*glowK*(.7+.3*sin(uFace.w*8.-t*7.)); col=mix(col,C_glow,clamp(gk*.5,0.,.6)); gGlow=gk*.6; }
+  if(mat>1.5 && mat<7.5 && uX.x>.01){ float gk=uX.x*glowK*(.7+.3*sin(uFace.w*8.-t*7.)); col=mix(col,C_glow,clamp(gk*.5,0.,.6)); gGlow=gk*.6; }
 `;
 }
 
@@ -705,40 +767,62 @@ function fragCode(K) {
     col=mix(C_skin2,C_skin,smoothstep(-.9,.5,ny)*.75+.25*smoothstep(${f(B.lo ?? 0)},${f(B.hi ?? 0.7)},p.y));
     ${spotsCode(K)}
     ${K.extraGlsl}
-    if(isHead>.5){ ${strokesCode(K)} ${K.M ? (K.M.maw ? mawCode(K.M) : mouthCode(K.M)) : ''} ${K.E ? eyeCode(K.E) : ''} ${K.faceGlsl} }
+    ${K.M?.maw ? mawCode(K.M) : ''}
+    if(isHead>.5){ ${strokesCode(K)} ${K.M && !K.M.maw ? mouthCode(K.M) : ''} ${K.E ? eyeCode(K.E) : ''} ${K.faceGlsl} }
   } else { ${plantCode(K)} }`;
 }
 
 // ---------------------------------------------------------------- geometry merge
 // The baker only blends weights along one bone chain, which tears where the cheeks meet the
 // shoulders. Diffusing the weights over the surface closes those seams.
-function relaxWeights(n, idx, si, sw, iters, lock, spare) {
+// `fold(i, W, row, slot)` reassigns weights per vertex; `jaw(i)` is the chin share of the head weight.
+function relaxWeights(n, idx, si, sw, iters, lock, { hi, ci, fold, jaw, parent, need }) {
   const used = [], slot = new Map();
-  for (let i = 0; i < n * 4; i++) if (sw[i] && !slot.has(si[i])) { slot.set(si[i], used.length); used.push(si[i]); }
+  const add = (b) => { if (!slot.has(b)) { slot.set(b, used.length); used.push(b); } };
+  for (let i = 0; i < n * 4; i++) if (sw[i]) add(si[i]);
+  need.forEach(add);
   const nb = used.length, W = new Float32Array(n * nb), T = new Float32Array(n * nb);
   for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++) if (sw[i * 4 + k]) W[i * nb + slot.get(si[i * 4 + k])] += sw[i * 4 + k] / 255;
   const deg = new Float32Array(n);
   for (let i = 0; i < idx.length; i++) deg[idx[i]] += 2;
-  for (let it = 0; it < iters; it++) {
-    T.fill(0);
-    for (let i = 0; i < idx.length; i += 3) for (let e = 0; e < 3; e++) {
-      const a = idx[i + e] * nb, b = idx[i + ((e + 1) % 3)] * nb;
-      for (let j = 0; j < nb; j++) { T[a + j] += W[b + j]; T[b + j] += W[a + j]; }
+  const diffuse = (count) => {
+    for (let it = 0; it < count; it++) {
+      T.fill(0);
+      for (let i = 0; i < idx.length; i += 3) for (let e = 0; e < 3; e++) {
+        const a = idx[i + e] * nb, b = idx[i + ((e + 1) % 3)] * nb;
+        for (let j = 0; j < nb; j++) { T[a + j] += W[b + j]; T[b + j] += W[a + j]; }
+      }
+      for (let i = 0; i < n; i++) { const d = deg[i]; if (!d) continue; const k = 0.6 * (1 - lock[i]); for (let j = i * nb; j < i * nb + nb; j++) W[j] += (T[j] / d - W[j]) * k; }
     }
-    for (let i = 0; i < n; i++) { const d = deg[i]; if (!d) continue; const k = 0.6 * (1 - lock[i]); for (let j = i * nb; j < i * nb + nb; j++) W[j] += (T[j] / d - W[j]) * k; }
-  }
-  const order = [];
+  };
+  diffuse(iters);
+  for (let i = 0; i < n; i++) fold(i, W, i * nb, slot);
+  diffuse(6);
+  const hs = slot.get(hi), order = [], val = new Float32Array(nb + 1);
+  const par = used.map((b) => { let p = parent[b]; while (p >= 0 && !slot.has(p)) p = parent[p]; return p >= 0 ? slot.get(p) : -1; });
+  par.push(hs);
+  const depth = (j) => { let d = 0; for (let p = par[j]; p !== undefined && p >= 0; p = par[p]) d++; return d; };
+  const byDepth = [...Array(nb + 1).keys()].sort((a, b) => depth(b) - depth(a));
   for (let i = 0; i < n; i++) {
-    order.length = 0; for (let j = 0; j < nb; j++) if (W[i * nb + j] > 0.01) order.push(j);
-    order.sort((a, b) => W[i * nb + b] - W[i * nb + a]);
-    const cap = Math.min(order.length, order.slice(0, 4).some((j) => used[j] === spare) ? 3 : 4); // leave a slot for the chin
-    let tot = 0; for (let k = 0; k < cap; k++) tot += W[i * nb + order[k]];
+    for (let j = 0; j < nb; j++) val[j] = W[i * nb + j];
+    val[nb] = 0;
+    if (hs !== undefined && val[hs] > 0) { const c = val[hs] * jaw(i); val[hs] -= c; val[nb] = c; }
+    // Fade weak influences into their parent so that dropping them later is invisible.
+    for (const j of byDepth) if (par[j] >= 0 && val[j] > 0 && val[j] < 0.12) { const v = val[j] * (1 - smooth(0.03, 0.12, val[j])); val[j] -= v; val[par[j]] += v; }
+    order.length = 0; for (let j = 0; j <= nb; j++) if (val[j] > 0.001) order.push(j);
+    order.sort((a, b) => val[b] - val[a]);
+    for (let k = order.length - 1; k >= 4; k--) { // hand any remainder to the nearest kept ancestor
+      const j = order[k]; let p = par[j]; while (p >= 0 && order.indexOf(p) >= 4 || (p >= 0 && order.indexOf(p) < 0)) p = par[p];
+      val[p >= 0 ? p : order[0]] += val[j]; val[j] = 0;
+    }
+    const cap = Math.min(order.length, 4);
+    let tot = 0; for (let k = 0; k < cap; k++) tot += val[order[k]];
     let acc = 0;
     for (let k = 0; k < 4; k++) {
-      const on = k < cap, v = on ? Math.round((W[i * nb + order[k]] / tot) * 255) : 0;
-      si[i * 4 + k] = on ? used[order[k]] : 0; sw[i * 4 + k] = v; acc += v;
+      const on = k < cap, v = on ? Math.round((val[order[k]] / tot) * 255) : 0;
+      si[i * 4 + k] = on ? (order[k] === nb ? ci : used[order[k]]) : 0; sw[i * 4 + k] = v; acc += v;
     }
-    sw[i * 4] += 255 - acc;
+    sw[i * 4] = clamp(sw[i * 4] + 255 - acc, 0, 255);
   }
 }
 
@@ -760,38 +844,51 @@ function merge(geo, K, bones) {
   }
   const hw0 = new Float32Array(n0);
   for (let i = 0; i < n0; i++) for (let k = 0; k < 4; k++) if (headSet.has(si[i * 4 + k])) hw0[i] += sw[i * 4 + k] / 255;
-  relaxWeights(n0, geo.index.array, si, sw, K.spec.relax ?? 16, lock, hi);
+  if (M?.maw) for (let i = 0; i < n0; i++) { // keep the whole mouth on the head
+    const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2];
+    if (z > M.cz && hw0[i] > 0.2 && mouthT(M, x, z) < 1.1 && y < M.top(1) + 0.04 && y > M.top(0) - M.gap - 0.05) {
+      si[i * 4] = hi; sw[i * 4] = 255; sw[i * 4 + 1] = sw[i * 4 + 2] = sw[i * 4 + 3] = 0; hw0[i] = 1;
+    }
+  }
+  const chinLow = K.H.c[1] + K.H.jaw[0][1] - K.H.jaw[1][1];
+  const jaw = (i) => {
+    if (!M) return 0;
+    const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2];
+    const t = mouthT(M, x, z), line = mouthLine(M, Math.min(t, 1));
+    if (M.maw) {
+      const g = M.gapAt(Math.min(t, 1)), mid = line - g / 2, bw = Math.max(0.006, Math.min(g * 0.3, 0.02)) + smooth(0.8, 1.3, t) * 0.05;
+      return smooth(mid + bw, mid - bw, y) * smooth(M.hinge.z - 0.08, M.hinge.z + 0.08, z);
+    }
+    return smooth(line + 0.004, line - M.open * (M.band ?? 0.8), y) * (1 - smooth(0.7, 1.4, t)) * smooth(chinLow - 0.06, chinLow + 0.04, y);
+  };
+  // Keep the number of competing influences low so four slots are enough.
+  const hipsI = K.bi('hips'), chestI = K.bi('chest');
+  const legs = K.legs.map((L) => ({ ...L, u: K.bi(L.up), l: K.bi(L.lo), f: K.bi(L.ft), hip: K.bpos(L.up), knee: K.bpos(L.lo), foot: K.bpos(L.ft) }));
+  const midZ = (legs.find((L) => L.front).hip.z + legs.find((L) => !L.front).hip.z) / 2;
+  const fold = (i, W, r, slot) => {
+    const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2];
+    const move = (a, b, k) => { const A = slot.get(a), B = slot.get(b); if (A === undefined || B === undefined || k <= 0) return; const v = W[r + A] * Math.min(1, k); W[r + A] -= v; W[r + B] += v; };
+    for (const L of legs) {
+      if (Math.sign(x) !== L.sg && Math.abs(x) > 0.02) { for (const b of [L.u, L.l, L.f]) move(b, L.front ? chestI : hipsI, smooth(0.02, 0.06, Math.abs(x))); }
+      move(L.u, L.l, 1 - smooth(L.foot.y + 0.02, L.foot.y + 0.09, y));
+      move(L.f, L.l, smooth(L.foot.y + 0.01, L.foot.y + 0.08, y));
+      move(L.l, L.u, smooth(L.knee.y - 0.02, L.knee.y + 0.06, y));
+      const away = L.front ? midZ - z : z - midZ; // toward the other pair of legs
+      const k = smooth(-0.12, 0.03, away) * smooth(0.03, 0.16, y);
+      for (const b of [L.u, L.l, L.f]) move(b, L.front ? chestI : hipsI, k);
+      move(L.u, L.front ? chestI : hipsI, (1 - smooth(0.02, 0.12, Math.abs(x))) * smooth(0.06, 0.16, y));
+    }
+    move(hi, chestI, 1 - smooth(chinLow - 0.12, chinLow, y));
+    move(hipsI, chestI, smooth(midZ + 0.08, midZ + 0.2, z));
+    move(chestI, hipsI, smooth(midZ - 0.1, midZ - 0.22, z));
+  };
+  relaxWeights(n0, geo.index.array, si, sw, K.spec.relax ?? 16, lock, { hi, ci, fold, jaw, parent: K.S.bones.map((b) => b.parent), need: [hipsI, chestI, hi, ...legs.flatMap((L) => [L.u, L.l, L.f])] });
   for (let i = 0; i < n0; i++) {
     const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2];
     const hw = hw0[i]; let ao = A.aAux.array[i * 4] / 255;
-    if (ci !== undefined && M) {
-      for (let k = 0; k < 4; k++) if (si[i * 4 + k] === hi && sw[i * 4 + k] > 0) {
-        const t = mouthT(M, x, z), line = mouthLine(M, Math.min(t, 1));
-        let jw;
-        if (M.maw) {
-          const g = M.gapAt(Math.min(t, 1)), mid = line - g / 2, bw = Math.max(0.006, Math.min(g * 0.3, 0.02)) + smooth(0.8, 1.3, t) * 0.05;
-          const [tc, tr] = M.tongue, inT = ((x - tc.x) / tr.x) ** 2 + ((y - tc.y) / tr.y) ** 2 + ((z - tc.z) / tr.z) ** 2 < 1.3;
-          jw = (inT ? 1 : smooth(mid + bw, mid - bw, y)) * smooth(M.hinge.z - 0.06, M.hinge.z + 0.08, z);
-        } else jw = smooth(line + 0.004, line - M.open * (M.band ?? 0.8), y) * (1 - smooth(0.7, 1.4, t));
-        if (jw > 0.01) {
-          const tot = sw[i * 4 + k], c = Math.round(tot * jw);
-          sw[i * 4 + k] = tot - c; si[i * 4 + 3] = ci; sw[i * 4 + 3] = c;
-        }
-        break;
-      }
-    }
     for (const o of occ) { const d = Math.hypot(x - o[0], y - o[1], z - o[2]); ao *= lerp(o[4] ?? 0.6, 1, smooth(o[3] * 0.6, o[3] * 1.25, d)); }
     aux[i * 4] = b8(ao); aux[i * 4 + 1] = 0; aux[i * 4 + 2] = 0;
     p0[i * 4] = b8(hw); p0[i * 4 + 1] = b8(nor[i * 3 + 1] * 0.5 + 0.5);
-    if (M?.maw) {
-      let dep = -0.02;
-      if (hw > 0.3 && z > M.back - 0.08 && Math.abs(y - M.y + M.gap / 2) < M.gap + 0.08) {
-        const q = V(x, y, z); let d = 1e3;
-        for (const P of M.outer) { const e = evalPrim(P, q), k = P.k; if (k <= 1e-6) d = Math.min(d, e); else { const h = Math.max(k - Math.abs(d - e), 0) / k; d = Math.min(d, e) - h * h * k * 0.25; } }
-        dep = -d;
-      }
-      p0[i * 4 + 2] = b8(0.5 + dep / 0.04); p0[i * 4 + 3] = b8(dep / 0.2);
-    }
   }
   pos.set(G.p, n0 * 3); nor.set(G.n, n0 * 3);
   for (let i = 0; i < n1; i++) {
@@ -898,9 +995,9 @@ export function saurClips(s = {}) {
 
 // ---------------------------------------------------------------- rig
 class Spring { constructor(k = 90, c = 9) { this.x = 0; this.v = 0; this.k = k; this.c = c; } step(t, dt) { const n = Math.ceil(dt / 0.016), h = dt / Math.max(n, 1); for (let i = 0; i < n; i++) { this.v += ((t - this.x) * this.k - this.v * this.c) * h; this.x += this.v * h; } return this.x; } }
-const _m = new THREE.Matrix4(), _mi = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion();
+const _m = new THREE.Matrix4(), _inv = new THREE.Matrix4(), _mi = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion();
 const _h = new THREE.Vector3(), _d = new THREE.Vector3(), _k = new THREE.Vector3(), _a = new THREE.Vector3(), _p = new THREE.Vector3(), _t = new THREE.Vector3(), _s = new THREE.Vector3(), _x = new THREE.Vector3(), _y = new THREE.Vector3(), _z = new THREE.Vector3();
-const _w = new THREE.Vector3();
+const _w = new THREE.Vector3(), _qi = new THREE.Quaternion();
 function frameQ(out, dir, pole) { _y.copy(dir).normalize(); _x.crossVectors(_y, pole); if (_x.lengthSq() < 1e-8) _x.set(1, 0, 0); _x.normalize(); _z.crossVectors(_x, _y); return out.setFromRotationMatrix(_mi.makeBasis(_x, _y, _z)); }
 function relM(b, out) { // matrix of b in root space
   out.identity(); const st = []; for (let n = b; n && n.parent && n.parent.isBone; n = n.parent) st.push(n);
@@ -914,7 +1011,7 @@ function makeRig(K, ctx, spec) {
   const legs = K.legs.map((L) => {
     const up = B[L.up], lo = B[L.lo], ft = B[L.ft], h = up.userData.bind, k = lo.userData.bind, a = ft.userData.bind;
     const ph = L.phase ?? (R.walk ? { FL: 0.25, FR: 0.75, BL: 0, BR: 0.5 } : { FL: 0, BR: 0.06, FR: 0.5, BL: 0.56 })[L.id];
-    return { ...L, up, lo, ft, ph, l1: h.distanceTo(k), l2: k.distanceTo(a), i1: frameQ(new THREE.Quaternion(), _d.subVectors(k, h), L.pole).invert(), i2: frameQ(new THREE.Quaternion(), _d.subVectors(a, k), L.pole).invert() };
+    return { ...L, up, lo, ft, ph, rest: h.distanceTo(a), l1: h.distanceTo(k), l2: k.distanceTo(a), i1: frameQ(new THREE.Quaternion(), _d.subVectors(k, h), L.pole).invert(), i2: frameQ(new THREE.Quaternion(), _d.subVectors(a, k), L.pole).invert() };
   });
   const hind = legs.find((l) => !l.front), fore = legs.find((l) => l.front);
   const pivB = V(0, hind.up.userData.bind.y, hind.up.userData.bind.z), pivF = V(0, fore.up.userData.bind.y, fore.up.userData.bind.z);
@@ -945,7 +1042,7 @@ function makeRig(K, ctx, spec) {
     const rear = o.aux2 + Math.sin(gp * 2 + 1) * 0.02 * mv;
     const roll = o.side + Math.sin(gp) * R.sway * mv;
     const yaw = o.twist + Math.sin(gp) * 0.06 * mv + Math.sin(wagPh) * 0.07 * o.wag;
-    const hy = o.hy - R.bob * 0.8 * mv + bob - dn * R.drop;
+    const hy = Math.max(o.hy - R.bob * 0.8 * mv + bob - dn * R.drop, -R.drop - 0.005);
     hips.position.set(hips.userData.rest.x + o.hx + Math.sin(gp) * 0.012 * mv, hips.userData.rest.y + hy, hips.userData.rest.z + o.hz);
     hips.rotation.set(-rear, yaw, roll);
     const pc = rear > 0 ? pivB : pivF; // pivot about the planted pair
@@ -1010,7 +1107,7 @@ function makeRig(K, ctx, spec) {
       // gait cycle: stance then swing
       const duty = R.duty ?? 0.6, ph = (gait + L.ph) % 1; let gz, gy = 0, pitch = 0;
       if (ph < duty) gz = lerp(1, -1, ph / duty);
-      else { const w = (ph - duty) / (1 - duty); gz = lerp(-1, 1, w * w * (3 - 2 * w)); gy = Math.sin(w * Math.PI); pitch = Math.sin(w * Math.PI) * 0.2; }
+      else { const w = (ph - duty) / (1 - duty); gz = lerp(-1, 1, w * w * (3 - 2 * w)); gy = Math.sin(w * Math.PI); pitch = Math.sin(w * Math.PI) * 0.12; }
       fz += gz * R.stride * mv; fy = Math.max(0, fy) + gy * R.step * mv; pitch *= mv;
 
       relM(L.up.parent, _m); _m.decompose(_s, _q, _p);
@@ -1022,7 +1119,10 @@ function makeRig(K, ctx, spec) {
         _a.copy(L.ft.userData.bind).applyMatrix4(_m); _a.y += fy; _a.z += fz * 0.5;
         const w = smooth(0.04, 0.3, rear) * 0.7; _t.lerp(_a, w); _t.y = Math.max(_t.y, L.ft.userData.bind.y);
       }
+      // Stubby legs bend less if the hip gives a little toward the foot.
       _d.subVectors(_t, _h); let d = _d.length(); _d.divideScalar(Math.max(d, 1e-5));
+      const rest = L.rest, give = clamp((d - rest) * (d > rest ? 1 : 0.5), -0.05, 0.06);
+      if (give) { _h.addScaledVector(_d, give); d -= give; L.up.position.copy(_h).applyMatrix4(_inv.copy(_m).invert()); }
       d = clamp(d, Math.max(Math.abs(L.l1 - L.l2) + 0.02, maxL * 0.45), maxL);
       const al = (L.l1 * L.l1 - L.l2 * L.l2 + d * d) / (2 * d), hg = Math.sqrt(Math.max(0, L.l1 * L.l1 - al * al));
       _p.copy(L.pole).addScaledVector(_d, -L.pole.dot(_d)).normalize();
@@ -1032,8 +1132,9 @@ function makeRig(K, ctx, spec) {
       frameQ(_q3, _d.subVectors(_a, _k), L.pole).multiply(L.i2);
       L.lo.quaternion.copy(_q2).invert().multiply(_q3);
       const air = Math.max(0, _a.y - L.ft.userData.bind.y);
-      pitch += clamp(air * 1.5, 0, 0.12) * (mv > 0.5 ? 0.3 : 1) * (L.front ? 1 : 0.6);
+      pitch += clamp(air * 1.2, 0, 0.08) * (mv > 0.5 ? 0.3 : 1) * (L.front ? 1 : 0.6);
       L.ft.quaternion.copy(_q3).invert().multiply(_q.setFromAxisAngle(_x.set(1, 0, 0), pitch));
+      L.ft.quaternion.slerp(_qi, clamp(air * 8, 0, 0.4));
     }
     u.uX.value.set(glow, wink, shut, 0);
     spec.pose?.(st, ctx);
@@ -1057,6 +1158,7 @@ export function saur(spec) {
       K = new Kit(S, spec); spec.build(K);
       if (K.M) { const at = K.hit([0, K.M.y, K.M.cz], [0, 0, 1]); S.mouth({ at, n: [0, 0, 1], none: true }); }
       def.glsl = fragCode(K);
+      if (K.M?.maw) def.glslHead = HEAD + outerCode(K.M.outer);
     },
     attach(ctx) {
       const g = merge(ctx.mesh.geometry, K, ctx.bones);
