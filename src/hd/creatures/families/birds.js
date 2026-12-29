@@ -694,7 +694,7 @@ const ACTIONS = {
     P.roll = 0.22 * sway + 1.38 * fall; P.yaw = 0.2 * sway - 0.25 * fall;
     P.y = -0.3 * fall + 0.03 * bump(0, 0.25, k); P.x = 0.15 * fall; P.z = -0.06 * stag; P.down = fall;
     P.pitch = -0.3 * stag; P.hpitch = 0.1 * fall - 0.2 * stag; P.hroll = 0.25 * sway - 0.2 * fall; P.hyaw = 0.3 * sway + 0.35 * fall;
-    P.open = 0.5 * stag * (1 - ss(0.3, 0.55, k)); P.lift = -0.1; P.sweep = 0; P.twist = 0; P.asym = 0;
+    P.open = 0.5 * stag * (1 - ss(0.15, 0.4, k)); P.lift = -0.1; P.sweep = 0; P.twist = 0; P.asym = 0;
     P.air = ss(0.3, 0.6, k); P.fy = 0.05 * fall; P.fz = 0; P.fpitch = 0.9 * fall; P.curl = 0.6 + 0.4 * bump(0.85, 1, k);
     P.pain = 1 - ss(0.3, 0.4, k); P.blink = ss(0.3, 0.45, k); P.anger = 0; P.jaw = 0.5 * stag + 0.25 * fall;
     P.crest = -0.6 * fall; P.crestS = -0.5 * fall; P.tpitch = -0.1 * fall; P.tfan = 0.3; P.fluff = 0;

@@ -31,7 +31,7 @@ const WHITE = [[0.062, 0.0, 1], [0.1, 0.03], [0.165, 0.046, 1], [0.165, 0.01], [
 const FACE = [[-0.1, -0.4, 1], [-0.1, 0.12, 1], [0.06, 0.12, 1], [0.1, 0.03, 1], [0.23, 0.03, 1], [0.225, -0.03, 1], [0.2, -0.11, 1], [0.16, -0.14], [0.14, -0.4, 1]];
 
 export default bird({
-  id: 'pidgeotto', size: 1.35, height: 0.96, radius: 0.42, center: 0.48, tris: 4600, mouthAt: add(BEAK, [0, -0.01, 0.12]), fluff: [0.55, 0.67],
+  id: 'pidgeotto', size: 1.35, height: 0.98, radius: 0.42, center: 0.52, tris: 4600, mouthAt: add(BEAK, [0, -0.01, 0.12]), fluff: [0.55, 0.67],
   pal: { brown: 0xb0713c, brownD: 0x7f4a2a, brownL: 0xd39758, cream: 0xf8e9b8, creamD: 0xdcc092, beak: 0xeaa6b4, beakD: 0xc27a90, foot: 0xe8a2b0, footD: 0xbf7890, mask: 0x2a2030, red: 0xe2404a, redD: 0xa8243a, redL: 0xff7a62, gold: 0xf6c24a, goldD: 0xd08a2c },
   shinyPal: { brown: 0xa8a040, brownD: 0x76722c, brownL: 0xccc462, cream: 0xf4f0c4, creamD: 0xd2cc98, beak: 0xe6cc78, beakD: 0xbca050, foot: 0xe2c878, footD: 0xb49c50, mask: 0x2c2a22, red: 0xf2b21e, redD: 0xc07a14, redL: 0xffd860, gold: 0xf6f0c8, goldD: 0xcfc690 },
   build(S) {
@@ -146,7 +146,7 @@ export default bird({
   },
   // In battle Pidgeotto takes to the air, talons forward.
   battle(Q, S) {
-    const t = S.t, f = soar(Q, S.flapPh * 0.8, 0.2 + 0.03 * sin(t * 1.3), 0.75);
+    const t = S.t, f = soar(Q, S.flapPh * 0.8, 0.13 + 0.025 * sin(t * 1.3), 0.75);
     Q.roll = 0.05 * sin(t * 1.1); Q.x = 0.03 * sin(t * 1.1);
     Q.anger = 0.8; Q.crest = 0.4 + f * 0.15; Q.fluff = 0.3; Q.squash = 0;
     Q.fkick = 0.03 * sin(t * 2.5);
@@ -173,7 +173,7 @@ export default bird({
     intro: { dur: 1.5, in: 0, fn(P, k, t) {
       // drop in from above, flare the wings and screech
       const fall = tr(k, [[0, 1], [0.3, 0, 'o']]), cry = env(ss(0.25, 0.85, k), 0.2, 0.3);
-      soar(P, t * 4, 0.2 + 0.5 * fall, 1);
+      soar(P, t * 4, 0.13 + 0.3 * fall, 1);
       P.z = -0.3 * fall; P.pitch += 0.4 * fall - 0.15 * cry; P.hpitch = -0.35 * cry;
       P.jaw = cry * (0.85 + 0.15 * sin(t * 40)); P.crest = cry; P.crestS = cry; P.anger = 0.8; P.fluff = 0.6 * cry;
       P.fL = P.fR = 0.6 * cry; P.lift += 0.3 * cry;
@@ -183,7 +183,7 @@ export default bird({
       const rise = tr(k, [[0, 0], [0.32, 1, 'o'], [0.5, 0, 'i']]), hit = tr(k, [[0.3, 0], [0.48, 1, 'o'], [0.62, 1], [0.95, 0]]);
       const rake = tr(k, [[0.3, 0], [0.45, 1, 'o'], [0.62, 0.3], [0.9, 0]]);
       soar(P, t * 5, 0.2, 1 - hit * 0.7);
-      P.y = 0.2 + 0.2 * rise + 0.06 * hit; P.z = (-0.12 * rise + 0.4 * hit) * (o.windup === false ? 0.5 : 1);
+      P.y = 0.14 + 0.16 * rise + 0.1 * hit; P.z = (-0.12 * rise + 0.4 * hit) * (o.windup === false ? 0.5 : 1);
       P.pitch = -0.1 - 0.2 * rise - 0.3 * rake + 0.45 * bump(0.5, 0.8, k); P.hpitch = 0.25 * rake - 0.1 * rise;
       P.fL = P.fR = 0.55 * rake; P.fz = 0.1 * rake; P.fy = 0.03; P.curl = -0.3 * rake + 0.8 * bump(0.5, 0.8, k); P.fx = 0.03 * rake;
       P.lift += 0.5 * rise - 0.3 * hit; P.sweep += 0.5 * hit;
@@ -193,7 +193,7 @@ export default bird({
     shoot: { dur: 1.0, skip: 0.26, fn(P, k) {
       const beat = tr(k, [[0.05, 0], [0.28, -1], [0.4, 1, 'o'], [0.52, -0.8], [0.64, 1, 'o'], [0.9, 0]]);
       const vel = tr(k, [[0.05, 0], [0.2, -0.6], [0.28, 0], [0.33, 1], [0.42, 0], [0.47, -0.6], [0.52, 0], [0.57, 1], [0.66, 0]]);
-      soar(P, 0, 0.24, 0);
+      soar(P, 0, 0.17, 0);
       P.lift = 0.4 - beat * 0.45; P.sweep = 0.05 + beat * 0.75; P.twist = 0.9 + beat * 0.3; P.drag = vel * 0.6;
       P.y += 0.04 * beat; P.z = 0.06 * beat; P.pitch = -0.15 + 0.3 * beat; P.hpitch = -0.15 * beat; P.jaw = 0.8 * ss(0, 0.6, beat); P.anger = 1;
       P.tfan = 1; P.tpitch = -0.1 * beat; P.crest = 0.5 - 0.5 * beat; P.fluff = 0.4;
@@ -201,7 +201,7 @@ export default bird({
     charge: { dur: 1.2, fn(P, k, t) {
       const g = tr(k, [[0, 0], [0.7, 1], [0.8, 1], [1, 0]]), burst = bump(0.72, 1, k), sh = sin(t * 70) * g;
       soar(P, t * 3, 0.2, 0.4);
-      P.y = 0.2 - 0.08 * g + 0.1 * burst; P.x = sh * 0.006; P.squash = 0.08 * g - 0.06 * burst;
+      P.y = 0.14 - 0.06 * g + 0.1 * burst; P.x = sh * 0.006; P.squash = 0.08 * g - 0.06 * burst;
       P.pitch = 0.25 * g - 0.4 * burst; P.hpitch = 0.1 * g - 0.4 * burst;
       P.open = 1 - 0.35 * g + 0.35 * burst; P.lift = 0.2 + sh * 0.08 + burst * 0.8; P.sweep = 0.3 * g - 0.5 * burst; P.twist = 0.6;
       P.fluff = 1.2 * g; P.ruffle = g; P.crest = g + burst; P.crestS = g; P.tfan = g; P.tpitch = 0.3 * g;
@@ -217,14 +217,14 @@ export default bird({
     } },
     guard: { dur: 1.0, fn(P, k, t) {
       const g = tr(k, [[0, 0], [0.15, 1, 'o'], [1, 1]]);
-      soar(P, t * 3, 0.16, 0.2);
+      soar(P, t * 3, 0.12, 0.2);
       P.z = -0.05 * g; P.squash = 0.06 * g; P.pitch = 0.15 * g; P.hpitch = 0.2 * g; P.hyaw = 0; P.hy = -0.02 * g; P.hz = -0.02;
       P.open = 1 - 0.15 * g; P.lift = 0.1; P.sweep = 1.25 * g; P.twist = mix(0.9, 1.25, g); P.drag = 0.2 * g;
       P.anger = 1; P.blink = 0.3; P.fluff = 0.8; P.crest = -0.4; P.tfan = 0.3; P.x = sin(t * 50) * 0.003 * bump(0.1, 0.4, k);
     } },
     taunt: { dur: 1.3, fn(P, k, t) {
       const g = env(k, 0.15, 0.2), bob = bump(0.2, 0.45, k) + bump(0.5, 0.75, k);
-      soar(P, t * 3.5, 0.22 + 0.06 * g, 0.6);
+      soar(P, t * 3.5, 0.14 + 0.05 * g, 0.6);
       P.lift = 0.7 - 0.4 * bob + 0.05 * sin(t * 30); P.sweep = -0.2 + 0.4 * bob; P.twist = 0.9; P.drag = 0.2 * bob;
       P.pitch = -0.25 * g + 0.35 * bob; P.hpitch = -0.2 * g + 0.1 * bob; P.hz = 0.04 * bob;
       P.fL = 0.9 * bump(0.2, 0.45, k); P.fR = 0.9 * bump(0.5, 0.75, k);
@@ -237,7 +237,7 @@ export default bird({
 function soar(P, ph, h, amp) {
   const f = flap(P, ph, amp * 0.8, 0.45);
   P.open = 1; P.twist = 1.0 - cos(ph * 2 * PI) * 0.2 * amp; P.sweep = -0.05 + cos(ph * 2 * PI) * 0.15 * amp;
-  P.y = h - f * 0.025 * amp; P.air = 1; P.fy = 0.05; P.fz = 0.06; P.fpitch = 0.2; P.curl = 0.5; P.fx = 0.02;
+  P.y = h - f * 0.025 * amp; P.air = 1; P.fy = 0.07; P.fz = 0.06; P.fpitch = 0.2; P.curl = 0.5; P.fx = 0.02;
   P.pitch = -0.12; P.hpitch += 0.1; P.tfan = 0.9; P.tpitch = -0.35;
   return f;
 }
