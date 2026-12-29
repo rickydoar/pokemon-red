@@ -1,2 +1,4 @@
 // p_gym interior. See ./index.js for the contract. Return true once built.
-export function build(A) { return false; }
+import { buildHall } from '../arenas/rock/hall.js';
+
+export function build(A) { return buildHall(A); }

@@ -22,7 +22,7 @@ void main(){
 }`;
 
 const FRAG = ATMOS_GLSL + /* glsl */`
-uniform highp sampler2D tP; uniform float uSnow; uniform vec4 uCfg[8]; // x: floor, y: coast0, z: coast1, w: seed
+uniform highp sampler2D tP; uniform float uSnow; uniform float uAutumn; uniform vec3 uGap; /* center, inner, outer */ uniform vec4 uCfg[8]; // x: floor, y: coast0, z: coast1, w: seed
 varying vec2 vUv; varying vec3 vW; varying vec4 vL; varying vec3 vT;
 float h11(float n){ return fract(sin(n*127.1)*43758.5453); }
 float wrapd(float d){ return d-floor(d+.5); }
@@ -67,6 +67,7 @@ void main(){
 
   float land = 1.;
   if (cfg.z > 0.) land = smoothstep(cfg.y, cfg.z, abs(wrapd(x-.5)) + (nz(vec2(x*4.,cfg.w))-.5)*.05);
+  if (uGap.z > 0. && kind < 1.5) land *= smoothstep(uGap.y, uGap.z, abs(wrapd(x-uGap.x)) + (nz(vec2(x*4.,cfg.w+.2))-.5)*.03);
   if (land <= .001) discard;
 
   float fl = cfg.x*(.55+.9*nz(vec2(x*5.,cfg.w)));
@@ -95,7 +96,7 @@ void main(){
   float sideK = (st < 0. ? -1. : 1.)*max(abs(st)*1.3, .55); sideK = clamp(sideK,-1.,1.);
   float front = dot(uSunDir, inward);
 
-  vec3 c; float cov;
+  vec3 c; float cov; float hLit;
   if (mtnK) {
     cov = clamp((top-y)/px+.5, 0., 1.);
     if (cov <= 0.) discard;
@@ -124,11 +125,13 @@ void main(){
       streak = (abs(fract(f2/per*2.3+P.w)-.5)*2.-.5)*.22 + (1.-sub)*.06 + (ch-.5)*.2;
     } else { facet = (nz(vec2(X*.7,y*2.))-.5)*2.; gully=.5; }
     float l = facet*sideK*.6 + front*.22 + .05;
-    float lit = smoothstep(-.25,.3,l);
+    float lit = smoothstep(-.25,.3,l); hLit = lit;
     float tex = nz(vec2(X*.9, y*1.3)+cfg.w);
     vec3 rock = mix(vec3(.15,.20,.40), vec3(.60,.53,.58), lit);
     rock *= .92+.16*gully;
     vec3 wood = mix(vec3(.07,.16,.24), vec3(.20,.35,.25), lit);
+    float au = max(uAutumn, uSkyK.w);
+    if (au > 0.) wood = mix(wood, mix(vec3(.20,.11,.14), vec3(.62,.36,.14), lit), au*.8);
     float rk = smoothstep(.2,.3,y+(tex-.5)*.3+(gully-.5)*.15);
     c = mix(wood, rock, rk*step(kind,1.5));
     if (kind > 1.5) c = mix(wood, rock, rk*.6);
@@ -161,17 +164,24 @@ void main(){
     relief = mix(relief, (cn.x*sideK*.3 + cn.y*.35)*detail, nearTop*.8);
     float slope = P.y > 0. ? clamp(odx/ow,-1.,1.) : 0.;
     float l = slope*sideK*.5 + relief + front*.2 + .32;
-    float lit = smoothstep(-.05,.75,l);
+    float lit = smoothstep(-.05,.75,l); hLit = lit;
     float tex = nz(vec2(X*.35, y*.6)+cfg.w);
     vec3 hi = mix(vec3(.13,.32,.13), vec3(.32,.49,.15), tex);
     vec3 lo = mix(vec3(.045,.14,.16), vec3(.07,.19,.19), tex);
+    float au = max(uAutumn, uSkyK.w);
+    if (au > 0.) {
+      float pick = nz2(vec2(X*1.7, y*2.3)+cfg.w);
+      hi = mix(hi, mix(vec3(.62,.22,.06), vec3(.78,.50,.10), smoothstep(.35,.65,pick)), au*.85);
+      lo = mix(lo, mix(vec3(.20,.07,.08), vec3(.26,.15,.07), tex), au*.85);
+    }
     c = mix(lo, hi, lit);
     c *= mix(1.12,.78,smoothstep(0.,.45,top-y));
   }
+  if (uSkyK.y > 0.) c *= mix(mix(vec3(1.), uSkyShade, .8), mix(vec3(1.), uSkyLit, .8), hLit);
 
   vec3 hd = normalize(vec3(d.x, max(d.y,0.), d.z)+vec3(0.,1e-4,0.));
   vec3 air = mix(skyHaze(d), skyBase(hd), .5);
-  air *= mix(vec3(.80,.90,1.08), vec3(1.), vL.y*vL.y);
+  air *= mix(mix(vec3(.80,.90,1.08), vec3(1.,.86,.86), uSkyK.x), vec3(1.), vL.y*vL.y);
   float haze = vL.y;
   float mist = 1.-smoothstep(mtnK ? -.1 : -.6, mtnK ? .45 : .35, y + (nz(vec2(X*.15+uTime*.002,cfg.w))-.5)*.2);
   haze += (1.-haze)*mist*.55;
@@ -184,23 +194,24 @@ void main(){
 
 const APRON_V = `varying vec3 vW; varying float vK; attribute float aK; void main(){ vK=aK; vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`;
 const APRON_F = ATMOS_GLSL + /* glsl */`
-varying vec3 vW; varying float vK;
+varying vec3 vW; varying float vK; uniform float uAutumn;
 void main(){
   vec3 d = normalize(vW-cameraPosition);
   float n = texture2D(uNoise, vW.xz/220.).r, m = texture2D(uNoise, vW.xz/70.).g;
   vec3 c = mix(vec3(.05,.13,.13), vec3(.13,.26,.12), smoothstep(.3,.75,n*.7+m*.3));
-  vec3 air = mix(skyHaze(d), skyBase(normalize(vec3(d.x,1e-3,d.z))), .5)*vec3(.84,.92,1.06);
+  float au = max(uAutumn, uSkyK.w);
+  if (au > 0.) c = mix(c, mix(vec3(.2,.1,.06), vec3(.45,.28,.08), smoothstep(.3,.75,n*.7+m*.3)), au*.85);
+  if (uSkyK.y > 0.) c *= mix(uSkyShade, uSkyLit, .5);
+  vec3 air = mix(skyHaze(d), skyBase(normalize(vec3(d.x,1e-3,d.z))), .5)*mix(vec3(.84,.92,1.06), vec3(1.,.9,.88), uSkyK.x);
   c = mix(c, air, clamp(.2+vK*.45+uMist*.6,0.,1.));
   gl_FragColor = vec4(hdDim(c),1.);
 }`;
 
-// Height of the raised fringe that world.js wraps around its terrain grid.
-function overworldGround(x, z) {
-  const r = Math.max(Math.abs(x - 130), Math.abs(z + 80)) - 360;
-  return r <= 0 ? 0 : (25 + fbm(x * 0.006, z * 0.006) * 70) * (1 - smooth(150, 200, z)) * smooth(0, 140, r);
-}
+// Height of the land that world/backdrop.js wraps around the terrain grid.
+let overworldGround = () => 0;
+export function setOverworldGround(fn) { overworldGround = fn; }
 
-function build({ x, z, radius, height, openSouth }) {
+function build({ x, z, radius, height, openSouth, gap }) {
   const R = rng(openSouth ? 4242 : 977);
   const world = openSouth && x === 130 && z === -80;
   const arena = !openSouth && x === 0 && z === 0 && radius === 420;
@@ -225,6 +236,7 @@ function build({ x, z, radius, height, openSouth }) {
     const list = [];
     if (L.islands) {
       for (const [u, h, w] of [[0.475, 0.95, 2.6], [0.545, 0.8, 2.8], [0.481, 0.5, 2.8], [0.539, 0.42, 2.8], [0.508, 0.45, 2.6]]) list.push([u, h, h * w, R()]);
+      if (gap) for (const [u, h, w] of [[-0.03, 0.8, 2.6], [-0.024, 0.45, 2.8], [0.035, 0.6, 2.8]]) list.push([gap[0] + u, h, h * w, R()]);
     } else {
       const mtn = L.kind > 0;
       for (const u of L.heroes || []) { list.push([u, 0.97, 1.45, R()]); list.push([u + 1.0 / asp, 0.7, 1.15, R()]); list.push([u - 0.9 / asp, 0.55, 1.0, R()]); }
@@ -294,13 +306,15 @@ function build({ x, z, radius, height, openSouth }) {
 }
 
 export function buildHorizon(scene, atmos, opts) {
-  const key = JSON.stringify(opts);
-  let b = cache.get(key); if (!b) cache.set(key, (b = build(opts)));
+  const { autumn = 0, snow = 1, apron = true, ...shape } = opts;
+  const key = JSON.stringify(shape);
+  let b = cache.get(key); if (!b) cache.set(key, (b = build(shape)));
+  const uA = { value: autumn };
   const grp = new THREE.Group(); grp.name = 'horizon'; grp.position.set(opts.x, 0, opts.z);
-  if (b.apron) { const m = new THREE.Mesh(b.apron, shader({ uniforms: atmos, vertexShader: APRON_V, fragmentShader: APRON_F, side: THREE.DoubleSide })); m.name = 'horizon-ground'; grp.add(m); }
+  if (b.apron && apron) { const m = new THREE.Mesh(b.apron, shader({ uniforms: { ...atmos, uAutumn: uA }, vertexShader: APRON_V, fragmentShader: APRON_F, side: THREE.DoubleSide })); m.name = 'horizon-ground'; grp.add(m); }
   // Blended far to near inside the opaque pass after the sky, so water and effects draw over it.
   const m = new THREE.Mesh(b.g, shader({
-    uniforms: { ...atmos, tP: { value: b.tex }, uCfg: { value: b.cfg }, uSnow: { value: 1 } }, vertexShader: VERT, fragmentShader: FRAG,
+    uniforms: { ...atmos, tP: { value: b.tex }, uCfg: { value: b.cfg }, uSnow: { value: snow }, uAutumn: uA, uGap: { value: new THREE.Vector3(...(opts.gap || [0, 0, 0])) } }, vertexShader: VERT, fragmentShader: FRAG,
     side: THREE.DoubleSide, depthWrite: false, blending: THREE.CustomBlending,
     blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
   }));

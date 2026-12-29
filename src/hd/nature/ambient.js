@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { shader, U, QUALITY } from '../shared.js';
 import { makeField, FIELD_GLSL } from '../field.js';
 import { rng } from '../../core.js';
-import { getSources } from './sources.js';
+import { sourcesNear, getSources } from './sources.js';
+import { createBiomeAmbient, BIOME_GLSL, MOODS, LEAF_SRC } from './ambient2.js';
 
 const NS = 6;
 function quads(n, fill, size = 4) {
@@ -19,19 +20,26 @@ const WRAP = `vec2 wrapXZ(vec2 p, vec2 c, float S){ return c + mod(p - c + S*.5,
 
 export function createAmbient(F, opts = {}) {
   opts = opts || {};
-  const arena = !!opts.arena, k = QUALITY.k * (opts.density ?? 1);
+  const mood = typeof opts.mood === 'string' && Object.hasOwn(MOODS, opts.mood.toLowerCase()) ? opts.mood.toLowerCase() : null;
+  // moods are meant for arenas, so a small field around the origin counts as one
+  const arena = opts.arena ?? !!(mood && (!F || !F.uniforms || (F.w <= 400 && Math.abs(F.x0 + F.w / 2) < 40 && Math.abs(F.z0 + F.d / 2) < 40)));
+  const k = QUALITY.k * (Number.isFinite(opts.density) ? Math.max(0, opts.density) : 1);
   const field = F && F.uniforms ? F : makeField({ x0: -50, z0: -50, w: 100, d: 100, step: 10, waterY: -100, sample: () => {} });
   const R = rng(arena ? 77 : 1234);
   const root = new THREE.Group(); root.name = 'ambient';
   const uC = { value: new THREE.Vector3() };
   const uSrc = { value: Array.from({ length: NS }, () => new THREE.Vector4(0, -1000, 0, 0)) };
-  const base = { ...field.uniforms, uC, uSrc };
+  const hasC = !!field.C && !!field.uniforms.uFieldC;
+  const biome = !!mood || hasC || getSources(F).some((s) => LEAF_SRC[s.kind]?.[0] > 2);
+  const base = { ...field.uniforms, uC, uSrc, uMood: { value: new THREE.Vector4(...(MOODS[mood] || [0, 0, 0, 0])) }, uMoodOn: { value: mood ? 1 : 0 } };
+  // Injected only when biomes are in play, so plain fields render exactly as before.
+  const B = (src) => (biome && mood !== 'meadow' ? src : '');
 
   // ---- petals and leaves ----
   const nP = Math.round((arena ? 110 : 180) * k);
   const petals = mesh(quads(nP, (a, o, i) => { a[o] = R(); a[o + 1] = R(); a[o + 2] = R(); a[o + 3] = i % (NS + 2); }), shader({
     uniforms: base, side: THREE.DoubleSide, transparent: true, depthWrite: false,
-    vertexShader: FIELD_GLSL + WRAP + `
+    vertexShader: FIELD_GLSL + WRAP + B(BIOME_GLSL) + `
       attribute vec4 aS; uniform vec3 uC; uniform vec4 uSrc[${NS}];
       varying vec2 vUv; varying vec3 vCol; varying float vA; varying float vKind;
       void main(){
@@ -42,7 +50,7 @@ export function createAmbient(F, opts = {}) {
         int si = int(aS.w+.5);
         vec3 p; float kind; float vis = 1.;
         vec4 s = si < ${NS} ? uSrc[min(si, ${NS - 1})] : vec4(0.);
-        if (s.w > .5) {
+        if (s.w > .5 && s.w < 2.5) {
           kind = s.w; vis = kind > 1.5 ? step(aS.x, .75) : step(aS.x, .25);
           float ang = h1*6.283, rr = .8+h2*3.;
           p = s.xyz + vec3(cos(ang)*rr, (aS.z-.5)*2., sin(ang)*rr);
@@ -56,6 +64,7 @@ export function createAmbient(F, opts = {}) {
           float gy = max(fieldH(p.xz), uWaterY);
           p.y = gy + mix(3.5+aS.z*2.5, .2, t);
           vis = (1.-smoothstep(10.,15.,length(p.xz-uC.xz)))*step(aS.x, si < ${NS} ? .12 : .6);
+          ${B(`vec4 bm = ambBiome(p.xz); if (bm.x > .3) { kind = 1.; vis *= 1.-.4*bm.x; } vis *= 1.-max(max(bm.y, bm.w), bm.z*.7);`)}
         }
         float ph = aS.z*30.;
         p.x += sin(uTime*1.3+ph)*.5; p.z += cos(uTime*1.1+ph*1.3)*.4; p.y += sin(uTime*2.1+ph)*.12;
@@ -91,7 +100,7 @@ export function createAmbient(F, opts = {}) {
   const nM = Math.round((arena ? 160 : 220) * k);
   const motes = mesh(quads(nM, (a, o) => { a[o] = R(); a[o + 1] = R(); a[o + 2] = R(); a[o + 3] = R(); }), shader({
     uniforms: base, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    vertexShader: FIELD_GLSL + WRAP + `
+    vertexShader: FIELD_GLSL + WRAP + B(BIOME_GLSL) + `
       attribute vec4 aS; uniform vec3 uC; varying vec2 vUv; varying vec3 vCol;
       void main(){
         vUv = position.xy; float ph = aS.w*50.;
@@ -106,6 +115,7 @@ export function createAmbient(F, opts = {}) {
         float fade = smoothstep(.8,2.5,d)*(1.-smoothstep(10.,15.,length(xz-uC.xz)));
         float I = (.3 + tw*1.1 + back*2. + g*.3)*fade*hdCloud(xz)*(1.-uDim);
         vCol = mix(vec3(1.,.85,.5), vec3(1.,.97,.85), aS.y)*uSunCol*I;
+        ${B(`vec4 bm = ambBiome(xz); vCol *= 1.-.8*bm.x; vCol = mix(vCol, vCol*vec3(1.1,.8,.5), bm.y); vCol = mix(vCol, vec3(.75,.95,1.)*uSunCol*I*(.6+tw), bm.w);`)}
         vec4 mv = viewMatrix*vec4(p,1.);
         float sz = max(.035+aS.w*.03, d*.004);
         mv.xy += position.xy*sz;
@@ -123,7 +133,7 @@ export function createAmbient(F, opts = {}) {
   bg.setAttribute('aS', new THREE.InstancedBufferAttribute(bs, 4)); bg.instanceCount = nB;
   const bfly = mesh(bg, shader({
     uniforms: { ...base, uArena: { value: arena ? 1 : 0 } }, side: THREE.DoubleSide,
-    vertexShader: FIELD_GLSL + WRAP + `
+    vertexShader: FIELD_GLSL + WRAP + B(BIOME_GLSL) + `
       attribute vec4 aS; uniform vec3 uC; uniform float uArena; varying vec2 vUv; varying vec3 vCol; varying float vL;
       vec2 path(float t, float s){ return vec2(sin(t*.31+s*20.)*3.+sin(t*.83+s*7.)*.8, cos(t*.27+s*13.)*3.+sin(t*.71+s*3.)*.8); }
       void main(){
@@ -135,6 +145,7 @@ export function createAmbient(F, opts = {}) {
         vec2 xz = c+o; vec2 f = normalize(o2-o+1e-4);
         float gy = fieldH(xz); float grass = fieldB(c).x;
         float vis = (uArena>.5 ? 1. : 1.-smoothstep(11.,15.5,length(c-uC.xz))) * step(uWaterY+.2, gy) * step(.3, grass);
+        ${B(`vec4 bm = ambBiome(c); vis *= step(aS.w, 1.-max(max(bm.x*.75, bm.y*.8), max(bm.z, bm.w)));`)}
         float y = gy + .7 + aS.w*.6 + sin(t*1.7+s*9.)*.25 + sin(t*5.+s)*.04;
         float glide = smoothstep(.6,.9,sin(t*.9+s*30.));
         float flap = mix(sin(uTime*20.+s*40.)*.7+.45, .35+sin(uTime*4.)*.1, glide);
@@ -185,8 +196,8 @@ export function createAmbient(F, opts = {}) {
   birdG.setAttribute('aS', new THREE.InstancedBufferAttribute(bd, 4)); birdG.instanceCount = nBird;
   const uFlock = { value: Array.from({ length: 3 }, () => new THREE.Vector4()) }; // center xyz, heading
   const birds = mesh(birdG, shader({
-    uniforms: { uFlock }, side: THREE.DoubleSide,
-    vertexShader: `attribute vec4 aS; uniform vec4 uFlock[3]; varying vec3 vCol;
+    uniforms: { uFlock, uGull: { value: mood === 'coast' ? 1 : 0 } }, side: THREE.DoubleSide,
+    vertexShader: `attribute vec4 aS; uniform vec4 uFlock[3]; uniform float uGull; varying vec3 vCol;
       void main(){
         vec4 F = uFlock[int(aS.x+.5)];
         vec3 fw = vec3(cos(F.w),0.,sin(F.w)), rt = vec3(-fw.z,0.,fw.x);
@@ -199,7 +210,7 @@ export function createAmbient(F, opts = {}) {
         float a1 = mix(.18, sin(ph)*.6, burst), a2 = mix(-.1, sin(ph-1.)*.9, burst);
         vec3 l = vec3(sign(position.x)*(inner*cos(a1)+outer*cos(a2)), inner*sin(a1)+outer*sin(a2), position.z)*1.05;
         vec3 w = c + rt*l.x + vec3(0.,l.y,0.) + fw*l.z;
-        vec3 alb = aS.x < .5 ? vec3(.9,.9,.88) : vec3(.2,.2,.26);
+        vec3 alb = aS.x < .5 || uGull > .5 ? vec3(.9,.9,.88) : vec3(.2,.2,.26);
         vCol = hdDim(hdFog(alb*(uAmbSky*1.1+uSunCol*.5), w));
         gl_Position = projectionMatrix*viewMatrix*vec4(w,1.);
       }`,
@@ -207,25 +218,52 @@ export function createAmbient(F, opts = {}) {
   }), 0);
 
   root.add(petals, motes, bfly, birds);
+  const gain = opts.shafts === undefined ? 1 : Math.max(0, +opts.shafts || 0);
+  const extra = biome && k > 0 ? createBiomeAmbient({ base, NS, k, arena, mood, shafts: gain }) : {};
+  for (const m of Object.values(extra)) root.add(m);
+  if (mood === 'coast') { petals.visible = false; bfly.visible = false; }
+  if (mood === 'forest') birds.visible = false;
+  // Strongest biome weight around the camera, used to switch whole layers off.
+  const around = (name, c) => {
+    let m = 0;
+    if (!hasC) return 0;
+    for (let i = 0; i < 9; i++) { const a = i * 0.785, r = i ? 30 : 0; m = Math.max(m, field.mask(name, c.x + Math.cos(a) * r, c.z + Math.sin(a) * r)); }
+    return m;
+  };
 
   // flock anchors drift lazily after the camera
   const anchor = new THREE.Vector3(); let init = false, srcT = -1;
   const lastSrc = new THREE.Vector3(1e9, 0, 0);
   const tmp = new THREE.Vector3(), fwd = new THREE.Vector3();
   const slots = new Array(NS).fill(null);
-  const score = (s, c) => Math.hypot(s.x - c.x, s.z - c.z) * (s.kind === 'blossom' ? 0.6 : 1);
+  const score = (s, c) => Math.hypot(s.x - c.x, s.z - c.z) * (s.kind === 'blossom' ? 0.6 : LEAF_SRC[s.kind]?.[1] || 1);
+  // Other modules may dress the same forest with their own beams and fireflies; step back so they don't pile up.
+  let shared = null;
+  function share() {
+    let s = root; while (s.parent) s = s.parent;
+    if (!s.isScene) return;
+    shared = { shafts: false, flies: false };
+    s.traverse((o) => { if (o.parent === root || !o.name) return; if (/shafts|-rays$/.test(o.name)) shared.shafts = true; else if (/-fireflies$/.test(o.name)) shared.flies = true; });
+    if (shared.shafts && opts.shafts === undefined) extra.shafts.material.uniforms.uGain.value = 0.4;
+    if (shared.flies) for (const m of [extra.flies, extra.spores]) m.geometry.instanceCount = Math.round(m.geometry.instanceCount * 0.5);
+  }
   function pickSources(c) {
-    const near = getSources(F).filter((s) => (s.kind === 'tree' || s.kind === 'blossom' || s.kind === 'great') && Math.hypot(s.x - c.x, s.z - c.z) < 38).sort((p, q) => score(p, c) - score(q, c));
+    const near = sourcesNear(F, c.x, c.z, 38).filter((s) => (s.kind === 'tree' || s.kind === 'blossom' || s.kind === 'great' || (LEAF_SRC[s.kind] && (biome || LEAF_SRC[s.kind][0] < 3))) && Math.hypot(s.x - c.x, s.z - c.z) < 38).sort((p, q) => score(p, c) - score(q, c));
+    if (!mood && extra.leaves) {
+      const fo = around('forest', c) > 0.02, au = around('autumn', c) > 0.02 || near.some((s) => LEAF_SRC[s.kind]?.[0] > 2);
+      if (fo && !shared) share();
+      extra.leaves.visible = au; extra.flies.visible = extra.spores.visible = fo; extra.shafts.visible = fo && gain > 0;
+    }
     // blossom trees may take several slots
     const want = [];
-    for (const s of near) { for (let i = 0; i < (s.kind === 'blossom' ? 3 : 1) && want.length < NS; i++) want.push(s); if (want.length >= NS) break; }
+    for (const s of near) { for (let i = 0; i < (s.kind === 'blossom' ? 3 : LEAF_SRC[s.kind]?.[2] || 1) && want.length < NS; i++) want.push(s); if (want.length >= NS) break; }
     // keep slots whose tree is still wanted so petals don't jump
     const rest = want.slice();
     for (let i = 0; i < NS; i++) { const j = rest.indexOf(slots[i]); if (slots[i] && j >= 0) rest.splice(j, 1); else slots[i] = null; }
     for (let i = 0; i < NS; i++) {
       if (!slots[i]) slots[i] = rest.shift() || null;
       const s = slots[i];
-      if (s) uSrc.value[i].set(s.x, s.y + (s.kind === 'great' ? 0 : 0.5), s.z, s.kind === 'blossom' ? 2 : 1); else uSrc.value[i].set(0, -1000, 0, 0);
+      if (s) uSrc.value[i].set(s.x, s.y + (s.kind === 'great' ? 0 : s.kind === 'canopy' || s.kind === 'ancient' ? 2.5 * s.s : 0.5), s.z, s.kind === 'blossom' ? 2 : LEAF_SRC[s.kind]?.[0] || 1); else uSrc.value[i].set(0, -1000, 0, 0);
     }
   }
   function place(dt, t, camera) {
@@ -242,7 +280,7 @@ export function createAmbient(F, opts = {}) {
       const cx = anchor.x + Math.cos(f * 2) * 15, cz = anchor.z + Math.sin(f * 2) * 15;
       const x = cx + Math.cos(a) * rad, z = cz + Math.sin(a) * rad;
       const gy = Math.max(field.height(x, z), field.waterY, 0);
-      uFlock.value[f].set(x, Math.max(gy, 0) * 0.5 + 22 + f * 7 + Math.sin(t * 0.2 + f) * 3, z, a + (sp > 0 ? Math.PI / 2 : -Math.PI / 2));
+      uFlock.value[f].set(x, gy * (hasC && !arena ? 1 : 0.5) + (mood === 'coast' ? 12 : 22) + f * 7 + Math.sin(t * 0.2 + f) * 3, z, a + (sp > 0 ? Math.PI / 2 : -Math.PI / 2));
     }
   }
   return { object: root, update(dt, t, camera) { place(dt || 0, Number.isFinite(t) ? t : U.uTime.value, camera); } };
