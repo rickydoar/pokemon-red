@@ -11,17 +11,16 @@ const PLATES = [
   [[0, 0.32, 0.13], [0.29, 0.215, 0.22]],
   [[0, 0.325, -0.02], [0.305, 0.228, 0.2]],
   [[0, 0.312, -0.14], [0.282, 0.21, 0.18]],
-  [[0, 0.29, -0.24], [0.228, 0.172, 0.15]],
-  [[0, 0.265, -0.31], [0.15, 0.12, 0.1]],
+  [[0, 0.29, -0.245], [0.225, 0.17, 0.155]],
 ];
 const EYE = [0.172, 0.36, 0.292], EYEDIR = [0.55, 0.1, 1], EYER = 0.08;
 const MOUTH = [0, 0.235, 0.33];
-const MUSH = [0.15, 0.47, -0.09], MUSHUP = [0.6, 1, -0.1];
-const SH = [0.21, 0.28, 0.15], EL = [0.31, 0.3, 0.21], WR = [0.35, 0.29, 0.27];
-const CLAW = [[0.33, 0.35, 0.22], [0.36, 0.305, 0.29], [0.375, 0.24, 0.37], [0.37, 0.175, 0.44], [0.35, 0.125, 0.49], [0.325, 0.095, 0.525], [0.3, 0.085, 0.555]];
+const MUSH = [0.165, 0.465, -0.09], MUSHUP = [0.68, 1, -0.1];
+const SH = [0.21, 0.28, 0.15], EL = [0.31, 0.31, 0.2], WR = [0.355, 0.3, 0.25];
+const CLAW = [[0.335, 0.37, 0.2], [0.36, 0.32, 0.26], [0.378, 0.25, 0.33], [0.378, 0.18, 0.39], [0.365, 0.12, 0.44], [0.345, 0.075, 0.48], [0.325, 0.045, 0.515]];
 const LEGS = [
-  { h: [0.21, 0.26, -0.03], k: [0.39, 0.31, 0.0], a: [0.455, 0.17, 0.03], t: [0.465, 0.005, 0.05] },
-  { h: [0.2, 0.26, -0.16], k: [0.36, 0.3, -0.25], a: [0.42, 0.17, -0.3], t: [0.43, 0.005, -0.33] },
+  { h: [0.21, 0.26, -0.04], k: [0.38, 0.31, -0.03], a: [0.47, 0.18, 0.0], t: [0.485, 0.005, 0.02] },
+  { h: [0.2, 0.26, -0.16], k: [0.35, 0.3, -0.24], a: [0.43, 0.18, -0.3], t: [0.445, 0.005, -0.335] },
 ];
 const mushM = place(MUSH, MUSHUP, 0.4);
 const CAPY = 0.075;
@@ -35,8 +34,8 @@ function build(S) {
   // eye sockets
   S.both(() => S.ball([0.155, 0.352, 0.262], [0.088, 0.09, 0.07], { k: 0.025 }));
   // mouth recess and the snout above it
-  S.carve(() => S.ball([0, 0.228, 0.355], [0.072, 0.052, 0.065]), 0.012);
-  S.ball([0, 0.3, 0.345], [0.09, 0.05, 0.065], { k: 0.015 });
+  S.carve(() => S.ball([0, 0.228, 0.355], [0.082, 0.062, 0.07]), 0.012);
+  S.ball([0, 0.305, 0.34], [0.085, 0.048, 0.06], { k: 0.03 });
 
   S.on('hips');
   for (const P of PLATES.slice(1)) S.ball(...P, { k: 0.01 });
@@ -46,7 +45,7 @@ function build(S) {
     S.bone('mushL', 'hips', MUSH);
     S.bone('capL', 'mushL', arr(new THREE.Vector3(0, CAPY, 0).applyMatrix4(mushM)));
     S.bone('shL', 'hips', SH); S.bone('elL', 'shL', EL); S.bone('clawL', 'elL', WR);
-    S.bone('jawL', 'skull', [0.07, 0.235, 0.32]);
+    S.bone('jawL', 'skull', [0.085, 0.235, 0.32]);
     LEGS.forEach((L, i) => { S.bone(`l${i}aL`, 'hips', L.h); S.bone(`l${i}bL`, `l${i}aL`, L.k); S.bone(`l${i}cL`, `l${i}bL`, L.a); });
   });
   S.mouth({ at: MOUTH, none: true });
@@ -54,13 +53,14 @@ function build(S) {
 
 const enc = (x) => x * 0.5 + 0.5;
 
-// Fat oval body of the claw, then a short separate point.
+// Plump teardrop body of the claw, ending in a short conical point.
 function clawR(t) {
-  const u = clamp(t / 0.84, 0, 1);
-  const body = t < 0.84 ? 0.118 * Math.pow(Math.sin(Math.PI * Math.pow(u, 0.85)), 0.62) : 0;
-  const tip = t > 0.55 ? 0.062 * Math.pow(clamp((1 - t) / 0.45, 0, 1), 0.75) : 0;
-  const k = 0.02, h = Math.max(k - Math.abs(body - tip), 0) / k;
-  return t <= 0 || t >= 1 ? 0 : Math.max(body, tip) + h * h * k * 0.25 * (tip > 0 && body > 0 ? 1 : 0);
+  if (t <= 0 || t >= 1) return 0;
+  const u = clamp(t / 0.86, 0, 1);
+  const body = t < 0.86 ? 0.12 * Math.pow(Math.sin(Math.PI * Math.pow(u, 0.8)), 0.6) : 0;
+  const tip = t > 0.55 ? 0.075 * Math.pow(clamp((1 - t) / 0.45, 0, 1), 0.9) : 0;
+  const k = 0.012, h = Math.max(k - Math.abs(body - tip), 0) / k;
+  return Math.max(body, tip) + (tip > 0 && body > 0 ? h * h * k * 0.25 : 0);
 }
 
 function surfaces(X) {
@@ -77,35 +77,36 @@ function surfaces(X) {
 
     // serrated mandibles
     for (let i = 0; i < 3; i++) {
-      const y = 0.25 - i * 0.026 - (sg < 0 ? 0.006 : 0), len = [0.056, 0.064, 0.05][i], z = 0.36 - i * 0.011, x0 = 0.08 - i * 0.005;
-      const c = curve([[x0 + 0.01, y + 0.004, z - 0.03], [x0 - 0.015, y, z], [x0 - len - 0.01, y - 0.01, z + 0.006]]);
-      X.sweep(c, 8, 8, [0, 0, 1], (a, t) => { const r = 0.018 * Math.pow(1 - t, 0.55) * Math.min(1, t * 6 + 0.3); return [Math.cos(a) * r, Math.sin(a) * r * 0.75]; },
-        (t) => ({ w: [['jawL', 1]], tag: TAG.tooth, ao: 0.7 + 0.3 * t }));
+      const y = 0.256 - i * 0.029 - (sg < 0 ? 0.008 : 0), len = [0.056, 0.06, 0.05][i], z = 0.358 - i * 0.013, x0 = 0.086 - i * 0.008;
+      const c = curve([[x0 + 0.016, y + 0.01, z - 0.04], [x0 - 0.012, y + 0.002, z], [x0 - len - 0.012, y - 0.012, z + 0.01]]);
+      X.sweep(c, 10, 10, [0, 0, 1], (a, t) => { const r = 0.0195 * Math.pow(1 - t, 0.45) * Math.min(1, t * 6 + 0.3); return [Math.cos(a) * r, Math.sin(a) * r * 0.8]; },
+        (t) => ({ w: [['jawL', 1]], tag: TAG.tooth, ao: 0.75 + 0.25 * t }));
     }
 
-    const arm = curve([[0.18, 0.28, 0.13], EL, WR, [0.365, 0.28, 0.3]]);
+    const arm = curve([[0.18, 0.28, 0.13], EL, WR, [0.37, 0.29, 0.28]]);
     X.sweep(arm, 12, 10, [0, 1, 0], (a, t) => { const r = keys([0.055, 0.06, 0.062, 0.05], t); return [Math.cos(a) * r, Math.sin(a) * r]; },
       (t) => ({ w: chainW(['shL', 'elL', 'clawL'], [0, 0.35, 0.75], t, 0.15), tag: TAG.body, ao: 0.6 + 0.3 * t }));
 
     const cl = curve(CLAW);
-    X.sweep(cl, 22, 36, [1, 0.2, 0.3], (a, t) => {
+    X.sweep(cl, 24, 40, [1, 0.2, 0.3], (a, t) => {
       const r = clawR(t), ca = Math.cos(a), sa = Math.sin(a);
-      return [ca * r * 1.05, sa * r * (sa > 0 ? 0.9 : 0.78)];
+      return [ca * r * 1.02, sa * r * (sa > 0 ? 0.98 : 0.88)];
     }, (t) => ({ w: [['clawL', 1]], tag: TAG.body, tag2: 1, d: [t], ao: 0.75 + 0.25 * smooth(0, 0.3, t) }));
 
     LEGS.forEach((L, i) => {
       const pts = [V(L.h), V(L.k), V(L.a), V(L.t)];
       const names = [`l${i}aL`, `l${i}bL`, `l${i}cL`];
-      const radii = [[0.04, 0.046, 0.04], [0.042, 0.042, 0.034], [0.037, 0.028, 0.008]];
+      const radii = [[0.042, 0.05, 0.046], [0.049, 0.048, 0.04], [0.043, 0.033, 0.01]];
       for (let j = 0; j < 3; j++) {
-        const A = pts[j], B = pts[j + 1], d = B.clone().sub(A).normalize();
-        const a0 = A.clone().addScaledVector(d, -0.035), b0 = j < 2 ? B.clone().addScaledVector(d, 0.035) : B.clone();
-        const c = new THREE.LineCurve3(a0, b0), [r0, r1, r2] = radii[j];
-        X.sweep(c, 10, 12, [0, 0, 1], (a, t) => {
-          const e = 0.2, capA = t < e ? Math.sqrt(1 - (1 - t / e) ** 2) : 1, capB = j < 2 && t > 1 - e ? Math.sqrt(Math.max(0, 1 - (1 - (1 - t) / e) ** 2)) : 1;
+        const A = pts[j], B = pts[j + 1], d = B.clone().sub(A).normalize(), [r0, r1, r2] = radii[j];
+        const a0 = A.clone().addScaledVector(d, -r0 * 0.8), b0 = j < 2 ? B.clone().addScaledVector(d, r2 * 0.8) : B.clone();
+        const c = new THREE.LineCurve3(a0, b0), len = a0.distanceTo(b0), e0 = (r0 * 0.8) / len, e1 = (r2 * 0.8) / len;
+        X.sweep(c, 12, 16, [0, 0, 1], (a, t) => {
+          const capA = t < e0 ? Math.sqrt(Math.max(0, 1 - (1 - t / e0) ** 2)) : 1;
+          const capB = j < 2 && t > 1 - e1 ? Math.sqrt(Math.max(0, 1 - (1 - (1 - t) / e1) ** 2)) : 1;
           const r = keys([r0, r1, r2], t) * capA * capB * (t >= 1 ? 0 : 1);
-          return [Math.cos(a) * r, Math.sin(a) * r];
-        }, () => ({ w: [[names[j], 1]], tag: TAG.body, ao: j ? 0.95 : 0.75 }));
+          return [Math.cos(a) * r, Math.sin(a) * r * 0.9];
+        }, (t) => ({ w: [[names[j], 1]], tag: TAG.body, ao: (j ? 0.95 : 0.75) - 0.25 * (1 - smooth(0, 0.3, t)) }));
       }
     });
   });
@@ -123,25 +124,25 @@ const glsl = /* glsl */`
   float tag = vAux.z;
   if (tag < .1) {
     ${plateCode}
-    float sm = min(min(abs(d0-d1), abs(d1-d2)), min(abs(d2-d3), abs(d3-d4)));
+    float sm = min(min(abs(d0-d1), abs(d1-d2)), abs(d2-d3));
     float upper = smoothstep(.2,.3,p.y);
     col = mix(col, uPal[${COL.seam}], (1.-smoothstep(.001,.008,sm))*.6*upper);
     col *= 1. - .1*(1.-smoothstep(0.,.04,sm))*upper;
-    col = mix(col, uPal2[${COL.stem}]*vec3(1.,.85,.7), (1.-smoothstep(.15,.22,p.y))*.5);
+    col = mix(col, uPal2[${COL.stem}]*vec3(1.,.8,.6), (1.-smoothstep(.13,.2,p.y))*.3);
     if (p.z > .15 && d0 < d1) {
       vec2 h = vec2(q.x, p.y);
       float dd = min(min(length(h-vec2(0.,.455)), length(h-vec2(.078,.44))), length(h-vec2(.046,.392)));
       col = mix(col, uPal[${COL.seam}], cFill(abs(dd-.0075)-.0026)*.85);
       col = mix(col, uPal[${COL.seam}], cFill(dd-.006)*.2);
     }
-    float md = cEll(vec2(p.x, p.y-.228), vec2(.076,.054));
-    float sn = segD(p, vec3(0.,.3,.345), vec3(.09,.05,.065));
+    float md = cEll(vec2(p.x, p.y-.228), vec2(.086,.064));
+    float sn = segD(p, vec3(0.,.305,.34), vec3(.085,.048,.06));
     float mm = cFill(max(md, .004-sn))*step(.26,p.z);
     col = mix(col, uPal[${COL.dark}], mm); gIn = mm*.8;
-    gSpec = .05*(1.-mm);
+    gSpec = .03*(1.-mm);
   } else if (tag < .3) {
-    if (vAux.w > .5) { col = mix(col, uPal[${COL.seam}], smoothstep(.78,.84,vP0.x)*.35); }
-    gSpec = .06;
+    if (vAux.w > .5) { col = mix(col, uPal[${COL.seam}], smoothstep(.8,.83,vP0.x)*.3); }
+    gSpec = .035;
   } else if (tag < .5) {
     vec3 l = vP0.xyz*2.-1.; float v = vP0.w;
     if (vAux.w < .5) l.z = -l.z;
@@ -154,7 +155,7 @@ const glsl = /* glsl */`
     vec3 gc = uPal[${COL.gill}]*(.85+.15*smoothstep(-.3,.3,sin(ang*28.)));
     float under = 1.-smoothstep(.3,.34,v);
     col = mix(cc, gc, under);
-    gSpec = .12*(1.-under);
+    gSpec = .07*(1.-under);
     gGlow = uFace.z*.5*cFill(sd*.18)*(1.-under);
   } else if (tag < .7) {
     col = uPal[${COL.stem}]; gSpec = 0.;
@@ -173,7 +174,7 @@ const glsl = /* glsl */`
     float gl = max(cFill((length(g-vec2(-.28,.3))-.23)*.08), cFill((length(g-vec2(.28,-.3))-.09)*.08));
     ec = mix(ec, vec3(1.), gl);
     // lids
-    float expr = smoothstep(.35,.6,max(hap,hurt));
+    float expr = step(.5,max(hap,hurt));
     float lid = mix(1.2, -.15, blink) - ang*(.55 - .45*e.x)*(1.-blink);
     float low = mix(-1.2, -.15, blink) + ang*.15;
     float open = cFill(max(e.y-lid, low-e.y)*.08)*(1.-expr)*(1.-smoothstep(.9,1.,blink));
@@ -182,37 +183,37 @@ const glsl = /* glsl */`
     float edge = cFill((abs(e.y-lid)-.06)*.08)*step(lid,1.)*(1.-expr)*step(-.2,d.z)*(1.-smoothstep(.8,.9,blink));
     float closed = cFill((max(abs(e.y+.05+.2*(1.-e.x*e.x*1.6))-.09, abs(e.x)-.72))*.08)*smoothstep(.85,1.,blink)*(1.-expr);
     vec2 hp = e-vec2(0.,-.3);
-    float happy = cFill(max(abs(length(hp)-.5)-.1, -hp.y)*.08)*smoothstep(.35,.6,hap);
+    float happy = cFill(max(abs(length(hp)-.5)-.1, -hp.y)*.08)*step(.5,hap);
     float hd = min(cSeg(e, vec2(.4,.4), vec2(-.35,0.)), cSeg(e, vec2(.4,-.4), vec2(-.35,0.)))-.1;
-    lc = mix(lc, uLine, max(max(edge,closed), max(happy, cFill(hd*.08)*smoothstep(.35,.6,hurt)))*step(0.,d.z));
+    lc = mix(lc, uLine, max(max(edge,closed), max(happy, cFill(hd*.08)*step(.5,hurt)*(1.-step(.5,hap))))*step(0.,d.z));
     col = mix(lc, ec, open); gEye = open; gGlint = gl*open; gSpec = .06*(1.-open);
   } else {
     col = uPal[${COL.tooth}]; gSpec = .05; gIn = .3;
   }`;
 
 // ---------- animation ----------
-// up: raise claws. fw: reach claws forward. bend: draw claws inward.
+// up: raise claws. fw: reach claws forward. bend: draw claws inward. fold: draw in the right claw only.
 // aux: mushroom bounce. aux2: mushroom shake. wag: mandible chatter. ear: leg skitter.
-const wind = { hz: -0.08, hy: -0.03, lean: -0.25, twist: -0.25, upR: 1.0, fwR: -0.3, upL: 0.3, fwL: 0.2, bend: -0.3, angry: 1, wag: 1, aux: -0.5 };
-const strike = { hz: 0.14, hy: -0.02, lean: 0.2, twist: 0.3, upR: 0.4, fwR: 1.2, bend: 0.3, upL: 0.2, fwL: -0.3, angry: 1, wag: 1, aux: 1 };
-const inhale = { hz: -0.06, hy: -0.04, lean: -0.2, sq: 0.08, up: 0.3, fw: -0.2, angry: 0.7, aux: -1, glow: 0.5 };
-const exhale = { hz: 0.06, hy: 0.02, lean: 0.15, sq: -0.06, up: 0.6, fw: 0.3, bend: -0.4, angry: 1, aux: 1.2, aux2: 1, glow: 0.8, shake: 0.4, wag: 1 };
-const atk = action(0.75, 0.55, wind, strike, { ...strike, hz: 0.1, upL: 0.6, fwL: 0.8, fwR: 0.7, bend: 0.15, twist: 0.05, aux: 0.2 });
+const wind = { hz: -0.08, hy: -0.03, lean: -0.25, twist: -0.25, upR: 0.9, fwR: -0.3, upL: 0.15, fwL: 0.2, bend: -0.3, angry: 1, wag: 1, aux: -0.5 };
+const strike = { hz: 0.14, hy: -0.02, lean: 0.2, twist: 0.3, upR: 0.3, fwR: 1.2, bend: 0.2, upL: 0.1, fwL: -0.3, angry: 1, wag: 1, aux: 1 };
+const inhale = { hz: -0.06, hy: -0.04, lean: -0.2, sq: 0.08, up: 0.1, fw: -0.2, bend: -0.3, angry: 0.7, aux: -1, glow: 0.5 };
+const exhale = { hz: 0.06, hy: 0.02, lean: 0.15, sq: -0.06, up: 0.45, fw: 0.1, bend: -0.6, angry: 1, aux: 1.2, aux2: 1, glow: 0.8, shake: 0.4, wag: 1 };
+const atk = action(0.75, 0.55, wind, strike, { ...strike, hz: 0.1, upL: 0.35, fwL: 0.9, fwR: 0.7, bend: 0.1, twist: 0.05, aux: 0.2 });
 const sht = action(1.0, 0.8, inhale, exhale, { ...exhale, hz: 0.04, aux: 0.6, shake: 0.3 }, [0.28, 0.4, 0.78]);
-const hit = { z: -0.08, hz: -0.04, lean: -0.35, hr: 0.2, sq: 0.1, up: 0.8, fw: 0.2, bend: -0.5, hurt: 1, aux: 1, aux2: 1 };
+const hit = { z: -0.08, hz: -0.04, lean: -0.35, hr: 0.2, sq: 0.1, up: 0.6, fw: -0.2, bend: -0.7, hurt: 1, aux: 1, aux2: 1 };
 const land = { hy: -0.04, sq: 0.12, up: 0.4, happy: 1, aux: -0.6, wag: 1 };
 const cheer = { y: 0.16, sq: -0.08, lean: -0.15, up: 1.1, bend: -0.6, happy: 1, aux: 1, aux2: 1, wag: 1, ear: 1 };
 const ko = { down: 1, blink: 1, up: 0.35, bend: -0.5, fw: 0.3, aux: -0.8 };
 const crouch = { hy: -0.05, sq: 0.12, lean: 0.15, up: 0.25, bend: 0.4, aux: -0.6 };
-const guard = { hy: -0.05, sq: 0.08, lean: 0.12, up: 0.35, fw: 0.6, bend: 1.0, angry: 0.8, blink: 0.3, aux: -0.5 };
-const charge = { hy: -0.05, sq: 0.08, lean: 0.1, up: 0.4, bend: 0.2, angry: 1, glow: 0.5, shake: 0.4, aux: -0.6, aux2: 0.5 };
-const roar = { hy: 0.02, lean: -0.25, up: 1.2, bend: -0.4, angry: 0.9, wag: 1.5, aux: 1, aux2: 0.8 };
-const taunt = (s) => ({ side: 0.25 * s, twist: 0.3 * s, upL: s > 0 ? 1.2 : 0.4, upR: s > 0 ? 0.4 : 1.2, fw: 0.4, bend: -0.2, angry: 0.6, wag: 1.5, aux2: 0.6 });
+const guard = { hy: -0.05, sq: 0.08, lean: 0.12, up: 0.15, fw: 0.7, bend: 0.75, angry: 0.8, blink: 0.3, aux: -0.5 };
+const charge = { hy: -0.05, sq: 0.08, lean: 0.1, up: 0.2, bend: -0.2, angry: 1, glow: 0.5, shake: 0.4, aux: -0.6, aux2: 0.5 };
+const roar = { hy: 0.02, lean: -0.25, up: 1.05, bend: -0.4, angry: 0.9, wag: 1.5, aux: 1, aux2: 0.8 };
+const taunt = (s) => ({ side: 0.25 * s, twist: 0.3 * s, upL: s > 0 ? 1.1 : 0.2, upR: s > 0 ? 0.2 : 1.1, fw: 0.3, bend: -0.4, angry: 0.6, wag: 1.5, aux2: 0.6 });
 
 const clips = {
   intro: clip(1.3, [[0, { ...crouch, blink: 1 }], [0.14, { ...crouch, wide: 1 }], [0.3, { y: 0.12, sq: -0.08, up: 1, bend: -0.4, wide: 1, aux: 1.2, ear: 1 }, 'out'], [0.44, { ...crouch, angry: 0.8 }, 'in'], [0.58, { ...roar, shake: 0.5 }, 'back'], [0.82, roar], [1, {}]]),
   attack: atk.slow, shoot: sht.slow,
-  charge: clip(1.1, [[0, {}], [0.25, charge, 'out'], [0.85, { ...charge, glow: 1, shake: 1, aux: 0.6, aux2: 1.2, up: 0.5 }], [1, {}]]),
+  charge: clip(1.1, [[0, {}], [0.25, charge, 'out'], [0.85, { ...charge, glow: 1, shake: 1, aux: 0.6, aux2: 1.2, up: 0.35 }], [1, {}]]),
   hit: clip(0.6, [[0, { ...hit, sq: 0.15 }], [0.2, hit, 'out'], [0.55, { hz: -0.02, lean: 0.1, angry: 0.6, up: 0.2, aux: -0.4 }], [1, {}]], { scaled: true }),
   faint: clip(1.1, [[0, hit], [0.25, { ...hit, hurt: 0.6, blink: 0.5, side: 0.3 }, 'out'], [0.45, { down: 0.3, blink: 0.8, side: -0.3, up: 0.3, aux: -0.4 }], [0.75, ko, 'in'], [0.85, { ...ko, y: 0.03, sq: 0.08 }, 'out'], [1, ko]], { hold: true }),
   guard: clip(0.9, [[0, {}], [0.2, { ...guard, glow: 0.3 }, 'back'], [0.75, guard], [1, {}]]),
@@ -220,9 +221,9 @@ const clips = {
   taunt: clip(1.2, [[0, {}], [0.18, taunt(1), 'back'], [0.38, taunt(-1)], [0.58, taunt(1)], [0.78, taunt(-1)], [1, {}]]),
 };
 const fidgets = [
-  clip(2.2, [[0, {}], [0.2, { twist: 0.5, hyaw: 0.6, wide: 0.5 }], [0.45, { twist: 0.5, hyaw: 0.6 }], [0.65, { twist: -0.5, hyaw: -0.6 }], [0.85, { twist: -0.5, hyaw: -0.6 }], [1, {}]]),
+  clip(2.2, [[0, {}], [0.2, { twist: 0.4, hyaw: 0.6, wide: 0.5, fw: 0.2 }], [0.45, { twist: 0.4, hyaw: 0.6, fw: 0.2 }], [0.65, { twist: -0.4, hyaw: -0.6, fw: 0.2 }], [0.85, { twist: -0.4, hyaw: -0.6, fw: 0.2 }], [1, {}]]),
   // groom with one claw
-  clip(2.0, [[0, {}], [0.25, { upR: 0.75, fwR: 0.3, bend: 1.3, hr: 0.2, wag: 1 }], [0.4, { upR: 0.6, fwR: 0.4, bend: 1.3, hr: 0.2, wag: 1 }], [0.55, { upR: 0.8, fwR: 0.3, bend: 1.3, hr: 0.2, wag: 1 }], [0.7, { upR: 0.6, fwR: 0.4, bend: 1.3, hr: 0.2, wag: 1 }], [1, {}]]),
+  clip(2.0, [[0, {}], [0.25, { upR: 0.35, fwR: 0.4, fold: 0.8, hr: 0.2, wag: 1 }], [0.4, { upR: 0.2, fwR: 0.5, fold: 0.8, hr: 0.2, wag: 1 }], [0.55, { upR: 0.4, fwR: 0.4, fold: 0.8, hr: 0.2, wag: 1 }], [0.7, { upR: 0.2, fwR: 0.5, fold: 0.8, hr: 0.2, wag: 1 }], [1, {}]]),
   // shake the mushrooms
   clip(1.4, [[0, {}], [0.2, { side: 0.3, blink: 1, aux2: 1.5, aux: 0.6 }], [0.4, { side: -0.3, blink: 1, aux2: 1.5, aux: 0.6 }], [0.6, { side: 0.25, blink: 1, aux2: 1.5, aux: 0.4 }], [0.8, { side: -0.1, aux2: 0.5 }], [1, {}]]),
   // skitter in place
@@ -257,22 +258,26 @@ function rig(ctx) {
       const h = B.hips, r = h.userData.rest;
       h.position.set(r.x + o.hx, r.y + o.hy + Math.abs(co) * 0.015 * mv - dn * 0.1, r.z + o.hz);
       rot(h, clamp(o.lean * 0.6, -0.3, 0.25), o.twist * 0.5 + s * 0.06 * mv, o.side * 0.5 + s * 0.05 * mv);
-      rot(B.skull, clamp(o.hp * 0.4, -0.15, 0.15), clamp(o.hyaw * 0.3, -0.25, 0.25), o.hr * 0.4);
+      const yaw = clamp(o.hyaw * 0.25, -0.2, 0.2);
+      rot(B.skull, clamp(o.hp * 0.4, -0.15, 0.15), yaw, o.hr * 0.4);
       chat += dt * (6 + o.wag * 18);
 
       for (const S of sides) {
         const { sg } = S, ph = sg > 0 ? 0 : 1.7;
         // claws
         const idle = Math.sin(t * 2.2 + ph) * 0.06 * live + Math.sin(t * 7 + ph) * 0.08 * bat * live;
-        const walk = s * sg * 0.12 * mv;
-        const up = o['up' + S.s] + idle + 0.3 * mv + walk, fw = o['fw' + S.s], bend = o.bend;
+        const walk = s * sg * 0.1 * mv;
+        // the kit's walk cycle also drives fw and bend; cancel most of it
+        const up = o['up' + S.s] + idle + 0.2 * mv + walk, fw = o['fw' + S.s] + (0.25 + s * sg * 0.6) * mv, bend = o.bend - 0.4 * mv + (sg < 0 ? o.fold : 0);
+        // raised claws swing outward so they stay clear of the face
+        const lift = Math.max(up, 0) + Math.max(fw, 0) * 0.5;
         S.sh.quaternion.identity();
-        turn(S.sh, AX, -up * 0.6 - fw * 0.3);
-        turn(S.sh, AY, -sg * (bend * 0.35 - Math.max(up, 0) * 0.12));
-        turn(S.sh, AZ, sg * (up * 0.3));
-        S.sh.position.z += fw * 0.05; S.sh.position.y += Math.max(up, 0) * 0.03;
-        rot(S.el, -fw * 0.25 - up * 0.15, -sg * bend * 0.2, 0);
-        rot(S.claw, -up * 0.15 + Math.sin(t * 2.2 + ph - 0.8) * 0.05 * live, -sg * bend * 0.15, 0);
+        turn(S.sh, AX, -Math.min(up, 1.2) * 0.45 - fw * 0.2);
+        turn(S.sh, AY, -sg * (bend * 0.35 - lift * 0.25) + Math.max(0, yaw * sg) * 0.8);
+        turn(S.sh, AZ, sg * (up * 0.4));
+        S.sh.position.z += fw * 0.07 + Math.max(up, 0) * 0.04; S.sh.position.y += Math.max(up, 0) * 0.03; S.sh.position.x += sg * lift * 0.03;
+        rot(S.el, -fw * 0.2 - up * 0.12, -sg * bend * 0.2, 0);
+        rot(S.claw, -up * 0.1 + Math.sin(t * 2.2 + ph - 0.8) * 0.05 * live, -sg * bend * 0.15, 0);
         // mandibles
         const ch = (0.5 + 0.5 * Math.sin(chat + ph * 0.3)) * (0.25 + o.wag) * live;
         rot(S.jaw, 0, sg * ch * 0.25, 0);
@@ -314,7 +319,7 @@ export default mon({
   build, surfaces, rig, glsl, glslHead,
   anim: {
     plan: 'custom', fall: 'none', cadence: 16,
-    battle: stance({ hy: -0.02, lean: 0.08, up: 0.35, fw: 0.2, angry: 0.5, wag: 0.4 }),
+    battle: stance({ hy: -0.02, lean: 0.08, up: 0.25, fw: 0.2, bend: -0.2, angry: 0.5, wag: 0.4 }),
     windup: stance(wind), strike: stance(strike),
     clips, fast: { attack: atk.fast, shoot: sht.fast }, fidgets,
   },

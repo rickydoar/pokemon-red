@@ -2,23 +2,23 @@
 import * as THREE from 'three';
 import { mon, clip, action, stance, V, arr, v3, f, curve, frames, chainW, faceFrame, Spring, Limb, turn, rot, ground, pivotAbout, clamp, smooth } from '../families/oddish.js';
 
-const CROWN = [0, 0.475, -0.02];
-const HIP = [0.09, 0.21, 0], KNEE = [0.106, 0.132, 0.02], ANKLE = [0.116, 0.064, 0.008];
+const CROWN = [0, 0.5, -0.02];
+const HIP = [0.085, 0.24, 0], KNEE = [0.102, 0.15, 0.01], ANKLE = [0.118, 0.066, 0.008];
 
 // az: direction around the crown (0 = front, + toward +X). path: [out, up] from the crown.
 // face: how far the blade turns to show its face forward.
 const LEAVES = [
-  { az: -1.75, path: [[0, 0], [0.04, 0.14], [0.12, 0.3], [0.2, 0.43], [0.28, 0.52]], w: 0.118, face: 0.55, tw: -0.35 },
-  { az: 2.8, path: [[0, 0], [0.04, 0.15], [0.12, 0.3], [0.23, 0.42], [0.35, 0.46]], w: 0.12, face: 0.3, tw: 0.5 },
-  { az: 1.85, path: [[0, 0], [0.06, 0.15], [0.18, 0.3], [0.34, 0.37], [0.47, 0.34], [0.54, 0.25]], w: 0.128, face: 0.5, tw: 0.3 },
-  { az: 1.25, path: [[0, 0], [0.08, 0.12], [0.22, 0.2], [0.38, 0.21], [0.52, 0.14]], w: 0.12, face: 0.55, tw: 0.25 },
-  { az: -2.55, path: [[0, 0], [0.07, 0.12], [0.2, 0.22], [0.35, 0.25], [0.49, 0.19]], w: 0.12, face: 0.35, tw: -0.4 },
+  { az: -1.55, path: [[0, 0], [0.04, 0.14], [0.11, 0.29], [0.2, 0.41], [0.29, 0.49]], w: 0.135, face: 0.54, tw: -0.47 },
+  { az: 2.85, path: [[0, 0], [0.03, 0.15], [0.09, 0.31], [0.17, 0.44], [0.27, 0.52]], w: 0.135, face: 0.33, tw: 0.34 },
+  { az: 2.16, path: [[0, 0], [0.052, 0.15], [0.177, 0.29], [0.343, 0.37], [0.478, 0.35], [0.562, 0.27]], w: 0.14, face: 0.31, tw: 0.2 },
+  { az: 1.21, path: [[0, 0], [0.07, 0.13], [0.21, 0.21], [0.37, 0.22], [0.52, 0.16]], w: 0.13, face: 0.59, tw: 0.28 },
+  { az: -2.5, path: [[0, 0], [0.06, 0.13], [0.19, 0.22], [0.34, 0.25], [0.48, 0.2]], w: 0.13, face: 0.25, tw: -0.35 },
 ];
 const JOINTS = [0, 0.3, 0.62];
 
 const leaves = LEAVES.map((L, i) => {
   const out = new THREE.Vector3(Math.sin(L.az), 0, Math.cos(L.az));
-  const root = V(CROWN).addScaledVector(out, 0.012).add(new THREE.Vector3(0, -0.02, 0));
+  const root = V(CROWN).addScaledVector(out, 0.015).add(new THREE.Vector3(0, -0.02, 0));
   const c = curve(L.path.map(([r, y]) => root.clone().addScaledVector(out, r).setY(root.y + y)));
   // blade normal starts facing up and inward, then rolls toward the viewer
   const up = out.clone().multiplyScalar(-0.8).setY(0.6).lerp(new THREE.Vector3(0, 0.35, 1), L.face).normalize();
@@ -26,47 +26,46 @@ const leaves = LEAVES.map((L, i) => {
   // axis that lifts the leaf (positive angle raises it)
   const lift = new THREE.Vector3().crossVectors(out, new THREE.Vector3(0, 1, 0)).normalize();
   const tip = L.path[L.path.length - 1];
-  return { ...L, i, out, c, up, bones, lift, low: 1 - smooth(0.15, 0.45, tip[1]) };
+  return { ...L, i, out, c, up, bones, lift, low: 1 - smooth(0.05, 0.45, tip[1]) };
 });
 
 const profile = (t) => {
-  const a = Math.pow(t, 0.82), s = Math.sin(Math.PI * a);
-  return Math.max(0.16 * (1 - t) ** 3, Math.pow(s, 0.85) * (1 - 0.12 * t));
+  const a = Math.pow(t, 0.76), s = Math.sin(Math.PI * a);
+  return Math.max(0.22 * (1 - t) ** 4, Math.pow(s, 0.8) * (1 - 0.1 * t));
 };
 
 let eye, mouth;
 function build(S) {
-  S.bone('hips', 'root', [0, 0.21, 0]);
+  S.bone('hips', 'root', [0, 0.24, 0]);
   // plump bulb, heavier toward the bottom
-  S.ball([0, 0.315, 0], [0.228, 0.192, 0.208]);
-  S.ball([0, 0.275, 0.004], [0.236, 0.118, 0.214], { k: 0.07 });
-  S.both(() => S.ball([0.1, 0.28, 0.07], [0.115, 0.1, 0.115], { k: 0.06 }));
-  S.carve(() => S.plane([0, 0.17, 0], [0, 1, 0]), 0.07);
+  S.ball([0, 0.348, 0], [0.22, 0.185, 0.203]);
+  S.ball([0, 0.31, 0.004], [0.234, 0.132, 0.215], { k: 0.09 });
+  S.both(() => S.ball([0.1, 0.3, 0.06], [0.115, 0.1, 0.115], { k: 0.07 }));
   // shallow socket where the leaves sprout
-  S.carve(() => S.ball([0, 0.525, -0.02], [0.035, 0.03, 0.035]), 0.025);
+  S.carve(() => S.ball([0, 0.555, -0.02], [0.04, 0.03, 0.04]), 0.03);
   S.bone('crown', 'hips', CROWN);
   for (const L of leaves) L.bones.forEach((b, j) => S.bone(b, j ? L.bones[j - 1] : 'crown', arr(L.c.getPointAt(JOINTS[j]))));
 
   S.both(() => {
     S.bone('thighL', 'hips', HIP); S.bone('calfL', 'thighL', KNEE); S.bone('toeL', 'calfL', ANKLE);
     S.with({ group: 'leg' }, () => {
-      S.limb(HIP, KNEE, 0.062, 0.064, { bone: 'thighL', k: 0.022 });
-      S.limb(KNEE, ANKLE, 0.064, 0.067, { bone: 'calfL', k: 0.02 });
-      S.ball([0.117, 0.06, 0.03], [0.068, 0.064, 0.088], { bone: 'toeL', k: 0.035, rot: [0, 0.25, 0] });
+      S.limb(HIP, KNEE, 0.05, 0.058, { bone: 'thighL', k: 0.018 });
+      S.limb(KNEE, ANKLE, 0.058, 0.066, { bone: 'calfL', k: 0.04 });
+      S.ball([0.121, 0.066, 0.026], [0.068, 0.07, 0.082], { bone: 'toeL', k: 0.05, rot: [0, 0.25, 0] });
     });
   });
 
-  const at = S.surf([0, 0.335, 0], [0.44, 0.06, 1]);
+  const at = S.surf([0, 0.37, 0], [0.46, 0.08, 1]);
   const n = V(S.normal(at)).lerp(new THREE.Vector3(0, 0.05, 1), 0.25).normalize();
   eye = { at, ...faceFrame(n) };
-  mouth = S.surf([0, 0.305, 0], [0, -0.1, 1]);
+  mouth = S.surf([0, 0.34, 0], [0, -0.1, 1]);
   S.eyes({ at, n: arr(n), w: 0.02, h: 0.03, color: 0xe8323c, color2: 0xff8a70, color3: 0x8a1028 });
   S.mouth({ at: mouth, none: true, inside: 0x9a2c48, tongue: 0xff9aa6 });
 }
 
 function surfaces(X) {
   for (const L of leaves) {
-    const nv = 26, nu = 7, F = frames(L.c, nv, L.up, (t) => L.tw * t);
+    const nv = 28, nu = 8, F = frames(L.c, nv, L.up, (t) => L.tw * t);
     for (const sd of [1, -1]) {
       // each half runs from the midrib on top, around the edge, back to the midrib underneath
       const ring = nu * 2;
@@ -75,12 +74,12 @@ function surfaces(X) {
         const top = i <= nu, s = top ? i / nu : (ring - i) / nu;
         const w = Math.max(L.w * profile(v), 0.0012), th = (0.013 * (1 - v * 0.7) + 0.002) * Math.min(1, 0.3 + profile(v) * 1.5);
         const lens = Math.sqrt(Math.max(0, 1 - s * s));
-        const fold = 0.3 * w * Math.pow(s, 1.25) - 0.06 * w * s * s * s;
+        const fold = 0.28 * w * Math.pow(s, 1.2) - 0.08 * w * s * s * s;
         const wave = 0.006 * Math.sin(v * 9 + L.i * 2 + sd) * s * s;
         const y = fold + wave + (top ? th * 0.55 : -th) * lens * (top ? 1 : 0.6 + 0.4 * (1 - s));
         const p = c.clone().addScaledVector(S, sd * s * w).addScaledVector(N, y);
         const wts = v < 0.08 ? [['crown', 1 - v / 0.08], [L.bones[0], v / 0.08 + 0.001]] : chainW(L.bones, JOINTS, v, 0.13);
-        return { p, w: wts, d: [(sd * s + 1) / 2, v, top ? 1 : 0, L.i / 4], ao: 0.35 + 0.65 * smooth(0.02, 0.3, v) - (top ? 0 : 0.12) };
+        return { p, w: wts, d: [(sd * s + 1) / 2, v, top ? 1 : 0, L.i / 4], ao: 0.4 + 0.6 * smooth(0.02, 0.28, v) - (top ? 0 : 0.06) };
       }, { flip: sd > 0 });
     }
   }
@@ -94,13 +93,13 @@ function faceCode() {
     vec2 m = vec2(p.x, p.y - ${f(M[1])});
     if (p.z > .1 && abs(m.x) < .09 && abs(m.y) < .09) {
       float op = uFace.x, ang = uEye.y, hap = uEye.z, hurt = uEye.w;
-      float W = .032 + .012*op + .006*hap;
-      float H = .038 + .026*op + .008*hap;
+      float W = .029 + .012*op + .006*hap;
+      float H = .04 + .026*op + .008*hap;
       H *= 1. - .55*ang*(1.-smoothstep(.2,.6,op));
       float t = clamp(m.x/W, -1.5, 1.5);
       float smile = mix(.005, -.008, ang*(1.-hap));
       float topY = .012 + smile*t*t + .006*op;
-      float botY = topY - H*pow(max(1.-t*t, 0.), .62) - .002;
+      float botY = topY - H*pow(max(1.-t*t, 0.), .55) - .002;
       float d = max(max(m.y-topY, botY-m.y), (abs(t)-1.)*W);
       d = max(d, abs(m.x)-W);
       float v = clamp((m.y-botY)/max(topY-botY,1e-4),0.,1.);
@@ -117,14 +116,14 @@ function faceCode() {
       float bl = 1.-smoothstep(.0,.04,length((e-vec2(.03,-.045))*vec2(.8,1.3)));
       col = mix(col, vec3(1.,.25,.3), bl*.45*uFace.y);
       float blink=uEye.x, ang=uEye.y, hap=uEye.z, hurt=uEye.w;
-      vec2 er = vec2(.0215,.032)*(1.+uEye2.z*.18);
+      vec2 er = vec2(.0225,.0275)*(1.+uEye2.z*.18);
       e -= vec2(uEye2.x*side, uEye2.y)*.004;
       float shape = cEll(e, er);
       float ux = e.x/er.x;
       float top = mix(er.y*1.15, -er.y*.25, blink) - ang*(er.y*.62 - er.y*.55*ux)*(1.-blink);
       float bot = mix(-er.y*1.15, -er.y*.25, blink) + ang*er.y*.12*(1.-blink);
       float ap = max(shape, max(e.y-top, bot-e.y));
-      float vis = (1.-smoothstep(.35,.6,max(hap,hurt)))*(1.-smoothstep(.85,1.,blink));
+      float vis = (1.-step(.5,max(hap,hurt)))*(1.-smoothstep(.85,1.,blink));
       float gy = e.y/er.y;
       vec3 ic = mix(uIris2, uIris, smoothstep(-.95,-.2,gy)); ic = mix(ic, uIris3, smoothstep(.1,.95,gy));
       ic = mix(ic, uIris3*.6, smoothstep(-.006,-.001,shape)*.6);
@@ -135,11 +134,11 @@ function faceCode() {
       col = mix(col, uLine*.5, cFill(ap-.0038)*vis);
       col = mix(col, ic, inside); gEye = inside; gGlint = gl*inside; gSpec *= 1.-inside;
       float bow = max(1.-ux*ux*.6, 0.);
-      float closed = cFill(max(abs(e.y-(-er.y*.2-bow*.006))-.0042*(.4+.6*bow), abs(e.x)-er.x*1.25))*smoothstep(.8,.95,blink)*(1.-smoothstep(.35,.6,max(hap,hurt)));
+      float closed = cFill(max(abs(e.y-(-er.y*.2-bow*.006))-.0042*(.4+.6*bow), abs(e.x)-er.x*1.25))*smoothstep(.8,.95,blink)*(1.-step(.5,max(hap,hurt)));
       vec2 hp = e-vec2(0.,-.014); float R=.023;
-      float happy = cFill(max(abs(length(hp*vec2(1.,.9))-R)-.0048, -hp.y+R*.2))*smoothstep(.35,.6,hap);
+      float happy = cFill(max(abs(length(hp*vec2(1.,.9))-R)-.0048, -hp.y+R*.2))*step(.5,hap);
       float hd = min(cSeg(e, vec2(.018,.019), vec2(-.016,0.)), cSeg(e, vec2(.018,-.019), vec2(-.016,0.)))-.0048;
-      col = mix(col, uLine*.5, max(closed, max(happy, cFill(hd)*smoothstep(.35,.6,hurt))));
+      col = mix(col, uLine*.5, max(closed, max(happy, cFill(hd)*step(.5,hurt)*(1.-step(.5,hap)))));
     }
   }`;
 }
@@ -154,32 +153,30 @@ const bodyCode = /* glsl */`
     lc *= mix(.9, 1.06, smoothstep(-.05,.05,u));
     // soft painterly highlight band along the lit half
     float band = smoothstep(.15,.45,u)*(1.-smoothstep(.55,.85,u))*smoothstep(.3,.5,v)*(1.-smoothstep(.7,.9,v));
-    lc = mix(lc, uPal[2], band*.22*topS);
+    lc = mix(lc, uPal[2], band*.25*topS);
     // side veins
     float sv = (v*7. - au*.9); float sd = abs(fract(sv)-.5);
     float sideV = (1.-smoothstep(.03,.07,sd))*smoothstep(.08,.2,au)*(1.-smoothstep(.55,.85,au))*smoothstep(.15,.3,v)*(1.-smoothstep(.75,.9,v));
-    lc = mix(lc, uPal[3], sideV*.22);
+    lc = mix(lc, uPal[3], sideV*.1);
     // midrib
-    float mw = mix(.075,.012,smoothstep(.05,.95,v));
+    float mw = mix(.055,.01,smoothstep(.05,.95,v));
     float rib = cFill((au-mw)*.1)*(1.-smoothstep(.86,.96,v));
-    lc = mix(lc, mix(uPal[2], uPal[3], topS), rib*.85);
+    lc = mix(lc, mix(uPal[2], uPal[3], topS), rib*.75);
     // underside is paler and cooler
-    lc = mix(mix(lc, uPal2[2], .55), lc, topS);
+    lc = mix(mix(lc, uPal2[2], .5), lc, topS);
+    gIn = .12*(1.-topS);
     lc *= mix(.7, 1., smoothstep(0.,.25,v));
     col = lc; gSpec = .05*topS;
     gGlow = uFace.z*.35*smoothstep(.2,1.,v)*(.6+.4*sin(v*10.-uFace.w*9.));
   } else {
-    // gentle mottling and a soft sheen on the bulb
-    float n = texture(uNoise, p.xy*1.7+p.z*.9).r;
-    col *= .95 + .1*n;
-    float crownD = length(p-vec3(0.,.5,-.02));
+    float crownD = length(p-vec3(0.,.525,-.02));
     col *= mix(.62, 1., smoothstep(.04,.11,crownD));
     gSpec = 0.;
   }`;
 
 // ---------- animation ----------
 // aux: leaves spread (+) / gather (-). aux2: leaves whip forward (+) / back (-).
-// ear: leaf flutter. flap: leaves lift (+) / droop (-). fold: leaves curl over the face.
+// ear: leaf flutter. flap: leaves lift (+) / droop (-). fold: leaves curl forward.
 // wag: leaf wiggle. beat: feet kick.
 const wind = { hz: -0.05, hy: -0.035, lean: -0.3, sq: 0.12, angry: 1, aux: -0.4, aux2: -1, flap: 0.2, fzL: 0.03 };
 const strike = { hz: 0.1, hy: -0.01, y: 0.03, lean: 0.3, sq: -0.1, angry: 1, mouth: 1, aux: 0.1, aux2: 0.8, flap: 0.3, fzL: 0.1, fzR: -0.06, fyR: 0.04 };
@@ -193,7 +190,7 @@ const cheer = { y: 0.17, sq: -0.1, lean: -0.15, happy: 1, mouth: 1, blush: 1, au
 const ko = { down: 1, blink: 1, mouth: 0.3, flap: -0.2, aux: -0.5, sq: 0.04 };
 const crouch = { hy: -0.04, sq: 0.14, lean: 0.15, aux: -1, flap: 0.3 };
 const taunt = (s) => ({ side: 0.3 * s, hx: -0.03 * s, hr: 0.2 * s, lean: -0.15, mouth: 0.6, angry: 0.4, wag: 1.5, aux: 0.5, [s > 0 ? 'fyL' : 'fyR']: 0.05, fx: 0.02 });
-const guard = { hy: -0.045, sq: 0.14, lean: 0.2, fold: 1, aux: -0.7, blink: 0.6, angry: 0.8, fx: 0.02 };
+const guard = { hy: -0.04, sq: 0.14, lean: 0.2, fold: 1, aux: -0.9, flap: 0.3, blink: 0.6, angry: 0.8, fx: 0.02 };
 const charge = { hy: -0.04, sq: 0.1, lean: 0.1, angry: 1, glow: 0.5, shake: 0.4, aux: -0.9, flap: 0.5, fx: 0.02 };
 
 const clips = {
@@ -203,7 +200,7 @@ const clips = {
   hit: clip(0.6, [[0, { ...hit, sq: 0.18 }], [0.2, hit, 'out'], [0.55, { hz: -0.01, lean: 0.12, angry: 0.6, blink: 0.4, aux2: -0.3 }], [1, {}]], { scaled: true }),
   faint: clip(1.1, [[0, hit], [0.25, { ...hit, hurt: 0.6, blink: 0.5, side: 0.3, fyL: 0, aux: 0.3 }, 'out'], [0.45, { down: 0.25, blink: 0.8, side: -0.3, flap: -0.6, mouth: 0.3 }], [0.75, ko, 'in'], [0.85, { ...ko, y: 0.035, sq: 0.1 }, 'out'], [1, ko]], { hold: true }),
   guard: clip(0.9, [[0, {}], [0.2, { ...guard, glow: 0.3 }, 'back'], [0.75, guard], [1, {}]]),
-  happy: clip(1.4, [[0, {}], [0.12, land, 'out'], [0.3, cheer, 'out'], [0.46, land, 'in'], [0.64, { ...cheer, hr: 0.3, twist: 0.5 }, 'out'], [0.8, land, 'in'], [1, {}]]),
+  happy: clip(1.4, [[0, {}], [0.12, land, 'out'], [0.3, cheer, 'out'], [0.46, land, 'in'], [0.64, { ...cheer, hr: 0.3, twist: 0.3 }, 'out'], [0.8, land, 'in'], [1, {}]]),
   taunt: clip(1.2, [[0, {}], [0.18, taunt(1), 'back'], [0.38, taunt(-1)], [0.58, taunt(1)], [0.78, taunt(-1)], [1, {}]]),
 };
 const fidgets = [
@@ -239,7 +236,7 @@ function rig(ctx) {
 
       const h = B.hips;
       h.position.set(h.userData.rest.x + o.hx + s * 0.012 * mv, h.userData.rest.y + o.hy - 0.012 * mv, h.userData.rest.z + o.hz);
-      rot(h, clamp(o.lean * 0.75 + o.hp * 0.5, -0.5, 0.5) + 0.06 * mv, o.twist * 0.6 + clamp(o.hyaw * 0.5, -0.45, 0.45) + s * 0.12 * mv, o.side * 0.7 + o.hr * 0.6 + s * 0.16 * mv);
+      rot(h, clamp(o.lean * 0.75 + o.hp * 0.5, -0.5, 0.5), o.twist * 0.5 + clamp(o.hyaw * 0.45, -0.4, 0.4) + s * 0.12 * mv, o.side * 0.7 + o.hr * 0.6 + s * 0.16 * mv);
       const pf = 1 + o.puff * 0.05; h.scale.setScalar(pf);
 
       // leaves
@@ -256,7 +253,7 @@ function rig(ctx) {
         for (let j = 0; j < 3; j++) {
           const k = [0.8, 0.6, 0.6][j], lag = j ? Math.sin(wig + ph - j * 0.9) * (0.12 * o.wag + 0.05 * o.ear) + Math.sin(t * 1.9 + ph - j) * 0.04 * live : sway;
           const bn = b[j]; bn.quaternion.identity();
-          const curl = (o.fold * 0.16 + Math.max(0, -o.flap) * 0.2) * j;
+          const curl = (o.fold * 0.12 + Math.max(0, -o.flap) * 0.2) * j;
           turn(bn, L.lift, Math.max((spread + bob * (j ? 0.7 : 1) + ly * 0.8) * k, j ? -0.3 : -0.2 + 0.1 * L.low) - curl);
           turn(bn, AY, lag * k);
           turn(bn, AX, (lz * 0.8 + o.aux2 * 0.1) * k * (1 - 0.5 * L.low));
@@ -267,19 +264,19 @@ function rig(ctx) {
       for (const { s: n, sg, L } of legs) {
         const ph = sg > 0 ? s : -s, up = Math.max(0, sg > 0 ? co : -co);
         tgt.copy(L.rest);
-        tgt.x += sg * o.fx; tgt.z += o['fz' + n] + ph * 0.075 * mv; tgt.y += Math.max(0, o['fy' + n]) + up * 0.06 * mv;
+        tgt.x += sg * o.fx; tgt.z += o['fz' + n] * 0.8 + o.hz * 0.4 + ph * 0.08 * mv; tgt.y += Math.max(0, o['fy' + n]) + up * 0.06 * mv;
         tgt.z += Math.sin(t * 16 + sg) * 0.03 * o.beat;
-        if (dn > 0) tgt.lerp(rest.set(sg * 0.14, 0.07, 0.06), dn);
+        if (dn > 0) tgt.lerp(rest.set(sg * 0.14, 0.08, 0.06), dn);
         q.setFromAxisAngle(AX, -ph * 0.3 * mv * up - o['fy' + n] * 4);
         L.solve(tgt, q);
       }
     },
-    post({ o }) { ground(ctx, smooth(0.2, 1, o.down)); },
+    post({ o }) { ground(ctx, smooth(0.2, 1, o.down), 0.001); },
   };
 }
 
 const def = {
-  id: 'oddish', size: 1, height: 1.0, radius: 0.36, center: 0.48, res: 0.005, tris: 7000, floor: 0, skinSoft: 0.018, aoReach: 0.1,
+  id: 'oddish', size: 1, height: 1.0, radius: 0.36, center: 0.48, res: 0.005, tris: 7000, floor: 0, skinSoft: 0.026, aoReach: 0.1,
   base: { c: 0x5b93c8, c2: 0x3d68aa, lo: 0.05, hi: 0.5 },
   colors: {
     leaf: { c: 0x6cc23e, c2: 0x2f8f3c },
@@ -288,10 +285,10 @@ const def = {
   },
   shiny: { base: { c: 0x6cbf4a, c2: 0x3f9a3e }, leaf: { c: 0xd6e83a, c2: 0x9cc42a }, sheen: { c: 0xf4fa9a, c2: 0xd8ec80 }, rib: 0x6f8f1c },
   line: 0x1c1a3a, outline: 0x1e2a3c, ao: 0xb0a8d0, glow: 0x9cff70,
-  shade: { trans: 0.25, spec: 0.015 },
+  shade: { trans: 0.3, spec: 0.015 },
   build, surfaces, rig, glsl: bodyCode,
   anim: {
-    plan: 'custom', fall: 'none', cadence: 13, energy: 1.2,
+    plan: 'custom', fall: 'none', cadence: 13, energy: 1.2, stride: 0, lift: 0,
     battle: stance({ hy: -0.015, lean: 0.08, angry: 0.5, aux: 0.3, fzL: 0.03, fzR: -0.03, fx: 0.01 }),
     windup: stance(wind), strike: stance({ ...strike, y: 0 }),
     clips, fast: { attack: atk.fast, shoot: sht.fast }, fidgets,

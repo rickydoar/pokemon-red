@@ -14,13 +14,13 @@ const EAR0 = [0.1, 0.77, -0.01], EAR1 = [0.225, 0.91, -0.04], EARN = [0.5, 0.2, 
 // The right leg stretches out to the side and the left folds in front, as in the official art.
 // fwd: the way the sole faces. up: the way the two front toes point. side: outer side of the foot.
 const LEGS = {
-  R: { hip: [-0.09, 0.2, 0.03], knee: [-0.23, 0.21, 0.12], ank: [-0.31, 0.17, 0.22], fwd: [-0.8, 0.1, 0.6], up: [0.1, 1, 0.0], side: -1 },
-  L: { hip: [0.09, 0.2, 0.03], knee: [0.255, 0.225, 0.12], ank: [0.2, 0.16, 0.25], fwd: [-0.45, -0.6, 0.65], up: [-0.85, 0.55, 0.1], side: 1 },
+  R: { hip: [-0.09, 0.2, 0.03], knee: [-0.23, 0.2, 0.12], ank: [-0.31, 0.165, 0.22], fwd: [-0.8, 0.1, 0.6], up: [0.1, 1, 0.0], side: -1, heel: 1 },
+  L: { hip: [0.09, 0.2, 0.03], knee: [0.255, 0.215, 0.12], ank: [0.2, 0.155, 0.25], fwd: [-0.55, -0.35, 0.75], up: [-0.8, 0.7, 0.0], side: 1, heel: 0.75 },
 };
 // Authored on +X for both sides; each hand rests over its knee.
 const ARMS = {
-  L: { sho: [0.13, 0.455, 0.0], elb: [0.2, 0.345, 0.02], wri: [0.205, 0.325, 0.15] },
-  R: { sho: [0.13, 0.455, 0.0], elb: [0.195, 0.34, 0.02], wri: [0.19, 0.31, 0.15] },
+  L: { sho: [0.13, 0.455, 0.0], elb: [0.205, 0.36, 0.02], wri: [0.215, 0.338, 0.155] },
+  R: { sho: [0.13, 0.455, 0.0], elb: [0.2, 0.355, 0.02], wri: [0.205, 0.316, 0.155] },
 };
 const TAIL = [[0, 0.22, 0.0], [0.01, 0.16, -0.17], [0.07, 0.15, -0.32], [0.17, 0.2, -0.44], [0.26, 0.32, -0.5], [0.31, 0.46, -0.51], [0.32, 0.6, -0.48]];
 const tailC = curve(TAIL), TJ = [0, 0.2, 0.4, 0.6, 0.8], TB = TJ.map((_, i) => 'tl' + i);
@@ -57,7 +57,7 @@ function build(S) {
     S.limb([0, 0.625, 0.06], add(SNOUT, [0, 0.0, -0.004]), 0.08, 0.04, { k: 0.06 });
     S.both(() => {
       S.bone('earL', 'head', EAR0);
-      S.limb(EAR0, EAR1, 0.095, 0.012, { flat: 0.5, up: EARN, k: 0.025, group: 'ear' });
+      S.limb(EAR0, EAR1, 0.095, 0.012, { flat: 0.55, up: EARN, k: 0.035, group: 'ear' });
       S.carve(() => S.limb(add(mix(EAR0, EAR1, 0.45), EARN, 0.045), add(mix(EAR0, EAR1, 0.78), EARN, 0.024), 0.04, 0.008, { flat: 0.5, up: EARN }), 0.01);
     });
   });
@@ -65,10 +65,11 @@ function build(S) {
   // ---- armor ----
   S.shell({ res: 0.005, tris: 1500, color: 'armor', group: 'armor' }, () => {
     S.on('chest');
-    S.ball([0, 0.405, 0.01], [0.13, 0.135, 0.118]);
-    S.ball([0, 0.35, 0.03], [0.138, 0.08, 0.126], { k: 0.03 });
-    S.trim(() => S.plane([0, 0.34, 0.02], [0, -1, 0.2]), 0.012);
-    S.carve(() => S.plane([0, 0.485, 0.0], [0, -1, -0.1]), 0.012);
+    S.ball([0, 0.4, 0.01], [0.132, 0.14, 0.122]);
+    S.ball([0, 0.45, -0.03], [0.11, 0.1, 0.1], { k: 0.04 });
+    S.ball([0, 0.355, 0.03], [0.136, 0.08, 0.126], { k: 0.04 });
+    S.trim(() => S.plane([0, 0.34, 0.02], [0, -1, 0.2]), 0.016);
+    S.carve(() => S.plane([0, 0.495, 0.0], [0, -1, -0.25]), 0.014);
     // scooped neckline
     S.carve(() => S.ball([0, 0.5, 0.11], [0.085, 0.055, 0.08]), 0.015);
   });
@@ -107,8 +108,8 @@ function build(S) {
     S.bone(th, 'hips', hip); S.bone(ca, th, knee); S.bone(so, ca, ank);
     const cd = dir(knee, ank);
     S.shell({ res: 0.0045, tris: 1900, group: 'limb' }, () => {
-      S.limb(hip, knee, 0.04, 0.04, { bone: th });
-      S.limb(mix(hip, knee, 0.35), mix(hip, knee, 0.8), 0.05, 0.058, { bone: th, k: 0.02 });
+      S.limb(hip, knee, 0.042, 0.045, { bone: th });
+      S.limb(mix(hip, knee, 0.3), mix(hip, knee, 0.85), 0.05, 0.062, { bone: th, k: 0.025 });
       S.limb(add(knee, cd, 0.06), ank, 0.052, 0.036, { bone: ca, k: 0.01 });
       // broad three-toed foot: two front toes splay up, one rear toe hooks down
       const fwd = V(G.fwd).normalize();
@@ -116,19 +117,20 @@ function build(S) {
       const nrm = new THREE.Vector3().crossVectors(up, fwd).normalize().multiplyScalar(G.side);
       const sc = 0.9;
       const P = (u, w, k = 0) => arr(V(ank).addScaledVector(up, u * sc).addScaledVector(fwd, w * sc).addScaledVector(nrm, k * sc));
-      const o = { bone: so, flat: 0.85, up: arr(nrm) };
-      S.limb(P(0, -0.01), P(0, 0.05), 0.036, 0.046, { bone: so, k: 0.015 });
-      S.limb(P(-0.045, 0.065), P(0.065, 0.075), 0.04, 0.05, { ...o, k: 0.02 });
-      S.tube([P(0.06, 0.075, -0.005), P(0.13, 0.088, -0.012), P(0.175, 0.118, -0.018), P(0.185, 0.158, -0.02)], [0.044, 0.038, 0.03, 0.013], { ...o, k: 0.02 });
-      S.tube([P(0.03, 0.08, 0.012), P(0.08, 0.128, 0.045), P(0.1, 0.175, 0.062), P(0.092, 0.21, 0.068)], [0.042, 0.037, 0.029, 0.013], { ...o, k: 0.02 });
-      S.tube([P(-0.04, 0.065), P(-0.1, 0.07), P(-0.135, 0.095), P(-0.14, 0.13)], [0.039, 0.033, 0.025, 0.012], { ...o, k: 0.02 });
+      const o = { bone: so };
+      S.limb(P(0, -0.01), P(0, 0.05), 0.036, 0.044, { bone: so, k: 0.015 });
+      S.limb(P(-0.04, 0.062), P(0.06, 0.072), 0.036, 0.046, { ...o, k: 0.02 });
+      S.tube([P(0.06, 0.072, -0.008), P(0.125, 0.08, -0.022), P(0.17, 0.105, -0.032), P(0.185, 0.145, -0.036)], [0.04, 0.035, 0.029, 0.017], { ...o, k: 0.018 });
+      S.tube([P(0.03, 0.08, 0.015), P(0.075, 0.125, 0.05), P(0.095, 0.17, 0.07), P(0.09, 0.205, 0.078)], [0.039, 0.034, 0.028, 0.017], { ...o, k: 0.016 });
+      const hl = G.heel;
+      S.tube([P(-0.035, 0.062), P(-0.09 * hl - 0.005, 0.068), P(-0.12 * hl - 0.005, 0.09), P(-0.128 * hl - 0.005, 0.122)], [0.035, 0.03, 0.024, 0.015], { ...o, k: 0.018 });
     });
     // flared knee cuff
     S.shell({ res: 0.0045, tris: 900, group: 'limb' }, () => {
       S.on(ca);
-      S.limb(add(knee, cd, -0.03), add(knee, cd, 0.1), 0.09, 0.05);
-      S.ball(add(knee, cd, 0.025), [0.084, 0.084, 0.06], { dir: cd, k: 0.02 });
-      S.trim(() => S.plane(add(knee, cd, -0.015), cd), 0.03);
+      S.limb(add(knee, cd, -0.02), add(knee, cd, 0.1), 0.088, 0.05);
+      S.ball(add(knee, cd, 0.02), [0.086, 0.086, 0.06], { dir: cd, k: 0.03 });
+      S.trim(() => S.plane(add(knee, cd, -0.02), cd), 0.045);
     });
   }
 
@@ -155,11 +157,11 @@ function earCode() {
 }
 function faceCode() {
   const E = eyeF, sd = V(SDIR), su = new THREE.Vector3(0, sd.z, -sd.y);
-  const mn = V([0, -0.85, 1]).normalize();
+  const mn = V([0, -1.1, 1]).normalize();
   return /* glsl */`
   { // muzzle
     vec3 m = p-${v3(SNOUT)}; float along = dot(m, ${v3(sd)});
-    float mz = cFill(-dot(m, ${v3(mn)})-.006 + q.x*.15);
+    float mz = cFill(max(-dot(m, ${v3(mn)})-.004 + q.x*.1, -along-.075));
     col = mix(col, uPal[3], mz);
     vec2 nz = vec2(q.x-.022, dot(m, ${v3(su)})-.012);
     col = mix(col, uLine*.8, cFill(cEll(nz, vec2(.0045,.0068)))*step(.0, along));
@@ -175,16 +177,16 @@ function faceCode() {
       float t = clamp((a-am+span)/(2.*span),0.,1.), prof = pow(max(sin(t*3.14159),0.),.6);
       float ends = (abs(a-am)-span)*R;
       float line = cFill(max(abs(length(r)-R)-(.0055*prof+.0008), ends));
-      float calm = 1.-smoothstep(.35,.6,max(hap,hurt));
+      float calm = 1.-step(.5,max(hap,hurt));
       float g = smoothstep(.35,1.,glow);
       float slit = cFill(max(abs(length(r)-R)-.012*prof*g, ends+.008))*calm*step(.01,g);
       col = mix(col, uGlowC, (1.-smoothstep(0.,.03,abs(length(r)-R)))*(1.-smoothstep(-.01,.02,ends))*g*.35*calm);
       col = mix(col, uLine, line*calm);
       col = mix(col, mix(uGlowC, vec3(1.), .4), slit); gGlow = max(gGlow, slit*1.2);
       vec2 hp = e-vec2(0.,-.03);
-      float happy = cFill(max(abs(length(hp*vec2(1.,1.1))-.042)-.006, -hp.y+.012))*smoothstep(.35,.6,hap);
+      float happy = cFill(max(abs(length(hp*vec2(1.,1.1))-.042)-.006, -hp.y+.012))*step(.5,hap);
       float hd = min(cSeg(e, vec2(.032,.03), vec2(-.028,0.)), cSeg(e, vec2(.032,-.03), vec2(-.028,0.)))-.0062;
-      col = mix(col, uLine, max(happy, cFill(hd)*smoothstep(.35,.6,hurt)));
+      col = mix(col, uLine, max(happy, cFill(hd)*step(.5,hurt)*(1.-step(.5,hap))));
     }
   }`;
 }
@@ -212,8 +214,8 @@ const sht = action(1.0, 0.8, inhale, exhale, { ...exhale, shake: 0.2, glow: 0.32
 const hit = { z: -0.08, lean: -0.35, hp: -0.3, hr: 0.2, sq: 0.08, up: 0.8, fw: 0.4, hurt: 1, ear: -1, fy: 0.06, fz: 0.05, tLift: -0.3 };
 const land = { y: -0.04, sq: 0.08, up: 0.4, happy: 1, blush: 1, wag: 1.5, ear: 0.3 };
 const cheer = { y: 0.12, sq: -0.06, lean: -0.15, hp: -0.2, up: 1.3, fw: 0.2, happy: 1, blush: 1, wag: 1.5, tLift: 0.5, fy: 0.05, fx: 0.05, ear: 0.8 };
-const ko = { down: 1, hp: 0.35, hr: 0.3, lean: 0.22, side: 0.15, up: 0.25, ear: -1, tLift: -1, fx: 0.04 };
-const guard = { lean: 0.1, hp: 0.1, up: 0.3, fw: 0.6, bend: 1.3, glow: 0.16, ear: -0.6, fy: 0.05, fx: -0.04, tCurl: 0.8 };
+const ko = { down: 1, hp: 0.35, hr: 0.3, lean: 0.2, side: 0.15, ear: -1, tLift: -1, fx: 0.02 };
+const guard = { lean: 0.1, hp: 0.05, up: 0.15, fw: 0.7, bend: 1.0, glow: 0.16, ear: -0.6, fy: 0.05, fx: -0.04, tCurl: 0.8 };
 const charge = { y: 0.05, hp: 0.2, aux: 1, glow: 0.2, shake: 0.3, ear: 0.6, tLift: 0.5 };
 const focus = { y: 0.08, lean: -0.1, hp: -0.15, up: 0.9, fw: 0.5, glow: 0.4, ear: 0.8, tLift: 0.6, fx: 0.04 };
 
@@ -225,11 +227,11 @@ const clips = {
   faint: clip(1.1, [[0, hit], [0.25, { ...hit, hurt: 0.6, roll: 0.1 }, 'out'], [0.45, { down: 0.3, hp: 0.4, hr: -0.2, ear: -0.6 }], [0.75, ko, 'in'], [0.85, { ...ko, y: 0.03, sq: 0.06 }, 'out'], [1, ko]], { hold: true }),
   guard: clip(0.9, [[0, {}], [0.2, { ...guard, glow: 0.28 }, 'back'], [0.75, guard], [1, {}]]),
   happy: clip(1.4, [[0, {}], [0.12, land, 'out'], [0.3, cheer, 'out'], [0.46, land, 'in'], [0.64, { ...cheer, hr: 0.25, spin: 0.4 }, 'out'], [0.8, land, 'in'], [1, {}]]),
-  taunt: clip(1.2, [[0, {}], [0.2, { lean: -0.2, hp: -0.2, hr: 0.25, upR: 0.8, fwR: 0.9, bend: 0.6, glow: 0.2, wag: 1, ear: 0.5 }, 'back'], [0.4, { lean: -0.2, hp: -0.2, hr: 0.25, upR: 0.8, fwR: 0.7, bend: 1.2, glow: 0.24, wag: 1 }], [0.6, { lean: -0.2, hp: -0.2, hr: 0.2, upR: 0.8, fwR: 0.9, bend: 0.6, glow: 0.2, wag: 1 }], [0.8, { lean: -0.15, hp: -0.1, hr: 0.15, upR: 0.7, fwR: 0.7, bend: 1.1, wag: 1 }], [1, {}]]),
+  taunt: clip(1.2, [[0, {}], [0.2, { lean: -0.2, hp: -0.2, hr: 0.25, upR: 0.6, fwR: 0.9, bend: 0.5, glow: 0.2, wag: 1, ear: 0.5 }, 'back'], [0.4, { lean: -0.2, hp: -0.2, hr: 0.25, upR: 0.6, fwR: 0.75, bend: 1.0, glow: 0.24, wag: 1 }], [0.6, { lean: -0.2, hp: -0.2, hr: 0.2, upR: 0.6, fwR: 0.9, bend: 0.5, glow: 0.2, wag: 1 }], [0.8, { lean: -0.15, hp: -0.1, hr: 0.15, upR: 0.55, fwR: 0.75, bend: 0.9, wag: 1 }], [1, {}]]),
 };
 const fidgets = [
   // nod off, then jerk awake
-  clip(3.0, [[0, {}], [0.5, { hp: 0.45, lean: 0.15, y: -0.05, ear: -0.8, up: -0.1 }], [0.7, { hp: 0.55, lean: 0.2, y: -0.07, ear: -1, up: -0.1 }], [0.76, { hp: -0.2, y: 0.04, ear: 1, up: 0.4, glow: 0.2 }, 'snap'], [1, {}]]),
+  clip(3.0, [[0, {}], [0.5, { hp: 0.45, lean: 0.15, y: -0.05, ear: -0.8, up: 0.15 }], [0.7, { hp: 0.55, lean: 0.2, y: -0.07, ear: -1, up: 0.2 }], [0.76, { hp: -0.2, y: 0.04, ear: 1, up: 0.4, glow: 0.2 }, 'snap'], [1, {}]]),
   // drowsy stretch
   clip(2.4, [[0, {}], [0.35, { lean: -0.2, hp: -0.3, up: 1.4, sq: -0.05, tLift: 0.5, fz: 0.06, ear: -0.3 }], [0.65, { lean: -0.22, hp: -0.3, up: 1.5, sq: -0.05, tLift: 0.5, fz: 0.06, shake: 0.2 }], [1, {}]]),
   // slow meditative turn
@@ -251,6 +253,8 @@ function rig(ctx) {
       arm: new Limb(B['uarm' + s], B['farm' + s], B['palm' + s], [sg * 0.8, -0.5, -0.3]),
       lift: new THREE.Vector3().crossVectors(out, AY).normalize(),
       handDir: V(dir(ELB, WRI)).setX(dir(ELB, WRI)[0] * sg),
+      // in the faint pose the feet roll over so their broad side lies nearer the floor
+      flop: new THREE.Quaternion().setFromAxisAngle(V(G.fwd).normalize(), sg > 0 ? 0.5 : -1.1),
     };
   });
   const tail = TB.map((n) => B[n]);
@@ -288,27 +292,29 @@ function rig(ctx) {
         const idle = Math.sin(t * 2 - 0.8 + ph * 0.3) * live;
         const foc = clamp(o.aux, 0, 1), up = o['up' + S.s], fw = o['fw' + S.s], bend = o.bend;
         // hand target in bind space, carried by the chest
-        let x = WRI[0] + up * 0.1 - fw * 0.05 - bend * 0.06 + dn * 0.08, y = WRI[1] + up * 0.2 + fw * 0.1 + bend * 0.06 + idle * 0.006 + Math.abs(lg) * 0.04 + mv * 0.03 + dn * 0.1, z = WRI[2] + fw * 0.12 - up * 0.04 + bend * 0.03 - mv * 0.04 - dn * 0.04;
-        x += (0.29 - x) * foc; y += (0.37 - y) * foc; z += (0.14 - z) * foc;
+        let x = WRI[0] + up * 0.1 - fw * 0.05 - bend * 0.045, y = WRI[1] + up * 0.2 + fw * 0.1 + bend * 0.04 + clamp(lean, 0, 0.3) * 0.15 * (1 - dn) + idle * 0.006 + Math.abs(lg) * 0.04 + mv * 0.04, z = WRI[2] + fw * 0.12 - up * 0.04 + bend * 0.03 - mv * 0.04;
+        x += (0.29 - x) * foc; y += (0.39 - y) * foc + Math.sin(foc * Math.PI) * 0.03; z += (0.14 - z) * foc;
+        x += (0.13 - x) * dn; y += (0.38 - y) * dn; z += (0.19 - z) * dn;
         onChest(tgt, x * sg, y, z);
         // aim the hand: fingers lift as the arm reaches out
         const act = clamp(Math.max(up, fw, foc, bend * 0.8), 0, 1);
         hd.set(sg * (0.35 * up - 0.8 * bend + 0.6 * foc), 0.9 * act - 0.2 - foc * 0.6 - bend * 0.3, 0.7 - foc * 0.2).normalize().applyQuaternion(cq);
         q.setFromUnitVectors(S.handDir, hd);
         q2.copy(cq).slerp(q, act);
-        q.setFromAxisAngle(AX, idle * 0.1); q2.multiply(q);
+        q.setFromAxisAngle(AX, idle * 0.1 + dn * 0.9); q2.multiply(q);
         S.arm.solve(tgt, q2);
         rot(S.pad, -fw * 0.12, 0, sg * (clamp(up, -0.3, 1.5) * 0.25 + foc * 0.15));
         // legs
         const fy = o['fy' + S.s], fz = o['fz' + S.s];
         const sw = Math.sin(t * 1.7 + ph) * 0.05 * live;
         S.th.quaternion.identity();
-        turn(S.th, S.lift, fy * 3.5 + sw - lg * 0.25 + dn * (sg > 0 ? 0.45 : 0.3));
+        turn(S.th, S.lift, fy * 3.5 + sw - lg * 0.25 + dn * (sg > 0 ? 0.1 : 0.15));
         turn(S.th, AY, sg * (o.fx * 3 + mv * 0.1));
         S.ca.quaternion.identity();
         turn(S.ca, AY, sg * (fz * 3 + sw * 0.6));
-        turn(S.ca, S.lift, -mv * 0.06 + dn * (sg > 0 ? 0.2 : 0.1));
+        turn(S.ca, S.lift, -mv * 0.06 + dn * 0.05);
         rot(S.so, Math.sin(t * 1.7 + ph - 1) * 0.1 * live, 0, 0);
+        if (dn > 0) S.so.quaternion.slerp(S.flop, dn);
         // ears
         const tw = Math.max(0, Math.sin(t * 0.9 + ph * 2) - 0.97) * 8 * live;
         rot(S.ear, -o.ear * 0.25 + lg * 0.4, 0, sg * (o.ear * 0.22 - tw * 0.3));
@@ -327,8 +333,8 @@ const def = {
   id: 'abra', size: 1.02, height: 0.92, hover: HOVER, radius: 0.42, center: 0.45, mouthBone: 'head', mouthAt: [0, 0.68, 0.2],
   res: 0.006, tris: 3000, skinSoft: 0.02, aoReach: 0.12, faceGroups: ['head'],
   base: { c: 0xf8c43a, c2: 0xeaa62a, lo: 0.1, hi: 0.8 },
-  colors: { armor: { c: 0x9a7468, c2: 0x7c5a54 }, dark: 0x2a2024, cream: 0xfff0b8 },
-  shiny: { base: { c: 0xfbea7a, c2: 0xf4d060 }, armor: { c: 0xb8767c, c2: 0x9a5c66 }, cream: 0xfff8dc },
+  colors: { armor: { c: 0x9a7468, c2: 0x7c5a54 }, dark: 0x352a2c, cream: 0xfff0b8 },
+  shiny: { base: { c: 0xfbea7a, c2: 0xf4d060 }, armor: { c: 0x9c7466, c2: 0x7e5a52 }, cream: 0xfff8dc },
   line: 0x3a2410, outline: 0x5a3a14, ao: 0xd8b0a0, glow: 0xff70d0, shade: { spec: 0 },
   build, surfaces, rig,
   anim: {
