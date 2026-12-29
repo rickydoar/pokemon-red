@@ -101,7 +101,7 @@ export function normalAt(f, p, e = 0.002) {
   const [x, y, z] = p; return norm([f(x + e, y, z) - f(x - e, y, z), f(x, y + e, z) - f(x, y - e, z), f(x, y, z + e) - f(x, y, z - e)]);
 }
 /** First surface hit marching from `from` (outside) along dir. */
-function cast(f, from, dir, far = 2) {
+export function cast(f, from, dir, far = 2) {
   const d = norm(dir); let t = 0;
   for (let i = 0; i < 200 && t < far; i++) { const p = add(from, d, t), s = f(p[0], p[1], p[2]); if (s < 1e-4) return p; t += max(s * 0.8, 0.0005); }
   return add(from, d, t);
@@ -157,6 +157,30 @@ export function merge(...gs) {
   let o = 0;
   for (const g of gs) { out.V.set(g.V, o * 3); out.N.set(g.N, o * 3); out.D.set(g.D, o * 6); out.AO.set(g.AO, o); for (const t of g.T) out.T.push(t + o); if (out.W) out.W.push(...g.W); o += g.V.length / 3; }
   out.T = new Uint32Array(out.T); return out;
+}
+
+/**
+ * Flat-shaded loft through closed rings of equal length. Each quad keeps its own normal in the last
+ * three data channels (for gFN), while vertex normals stay smooth so outlines do not crack.
+ * o.d(j, i) -> [d0, d1, a]; o.ao(j) -> occlusion.
+ */
+export function facets(rings, o = {}) {
+  const n = rings[0].length, V = [], N = [], D = [], AO = [], T = [], sm = rings.map((r) => r.map(() => [0, 0, 0])), quads = [];
+  for (let j = 0; j < rings.length - 1; j++) for (let i = 0; i < n; i++) {
+    const k = (i + 1) % n, q = [[j, i], [j, k], [j + 1, k], [j + 1, i]]; if (o.flip) q.reverse();
+    const P = q.map(([a, b]) => rings[a][b]), c = cross(sub(P[2], P[0]), sub(P[3], P[1]));
+    for (const [a, b] of q) sm[a][b] = add(sm[a][b], c);
+    quads.push([q, P, norm(c), j, i]);
+  }
+  for (const [q, P, fn, j, i] of quads) {
+    const b = V.length / 3, d = o.d ? o.d(j, i) : [];
+    q.forEach(([a, c], m) => {
+      V.push(...P[m]); N.push(...norm(sm[a][c])); AO.push(o.ao ? o.ao(a) : 1);
+      D.push(d[0] ?? RANGE, d[1] ?? RANGE, d[2] ?? 0, fn[0] * 0.5 + 0.5, fn[1] * 0.5 + 0.5, fn[2] * 0.5 + 0.5);
+    });
+    T.push(b, b + 1, b + 2, b, b + 2, b + 3);
+  }
+  return { V: new Float32Array(V), N: new Float32Array(N), D: new Float32Array(D), AO: new Float32Array(AO), T: new Uint32Array(T), W: null };
 }
 
 /**
@@ -231,7 +255,7 @@ export function makeShell(o) {
     return d;
   };
   const belly = (x, y, z) => { const zz = z - rimZ(x, y), v = y / b, s = shape(atan2(y / b, x / a)); return ell(x, y + 0.006, zz, a * (1 - egg * v) * s * (0.97 - 0.08 * v * v), b * s * 0.98, zz < 0 ? 0.06 : front); };
-  const S = { ...o, tilt, toL, rimZ, dome, belly, uvk };
+  const S = { ...o, tilt, toL, toW, uv, rimZ, dome, belly, uvk };
   // rim as a swept band; sec(ang) -> [half width in plane, half depth]
   S.rimGeo = (nu = 72, nv = 10, sec = () => [o.rimR, o.rimR], off = () => [0, 0]) => grid(nv, nu, (u, v) => {
     const ang = v * PI * 2, [x, y] = rimPt(ang), [x2, y2] = rimPt(ang + 0.01), [x1, y1] = rimPt(ang - 0.01);
@@ -298,8 +322,8 @@ uniform vec4 uMouth; // open, width, smile, round
 uniform vec4 uMisc;  // time, blush, surprise, glow
 uniform vec4 uX;     // hide, charge, fire, spare
 uniform vec4 uFlash;
-float gGloss = .1, gGlossP = 70., gSheen = .3, gEmit = 0., gFlat = 0., gMetal = 0., gSoft = 0.;
-vec3 gBump = vec3(0.), gAdd = vec3(0.);
+float gGloss = .1, gGlossP = 70., gSheen = .3, gEmit = 0., gFlat = 0., gMetal = 0., gSoft = 0., gFacet = 0.;
+vec3 gBump = vec3(0.), gAdd = vec3(0.), gFN = vec3(0.);
 const vec3 INK = vec3(.03, .022, .05);
 float aaW(float d, float w){ return 1.-smoothstep(-w, w, d); }
 float sminf(float a, float b, float k){ float h = max(k-abs(a-b),0.)/k; return min(a,b)-h*h*k*.25; }
@@ -401,7 +425,7 @@ tC = paint(part, tP, tC, tD, vDat, tPx);
 float tAO = vAux.x;
 tC *= mix(vec3(.55,.55,.72), vec3(1.), smoothstep(.15,1.,tAO));
 diffuseColor.rgb = tC;`,
-    fnorm: 'if (dot(gBump,gBump)>1e-8) normal=normalize(normal+normalize(vAX)*gBump.x+normalize(vAY)*gBump.y+normalize(vAZ)*gBump.z);',
+    fnorm: 'if (gFacet > 0.) normal = normalize(mix(normal, normalize(mat3(vAX, vAY, vAZ)*gFN), gFacet)); if (dot(gBump,gBump)>1e-8) normal=normalize(normal+normalize(vAX)*gBump.x+normalize(vAY)*gBump.y+normalize(vAZ)*gBump.z);',
     outc: OUTC,
   });
 }
@@ -643,8 +667,10 @@ class Solver {
     }
 
     // raise the tail rather than let it dig into the floor
+    // (once the body lies on the floor, the floor is wherever the body rests)
+    const floor = n && P.free > 0.5 ? min(0, P.y + this.lowest('hips') * sy) : 0;
     if (n && hk < 0.5 && P.tlay < 0.5) for (let i = 0; i < 4; i++) {
-      const d = -(P.y + this.lowest('tail') * sy) + 0.004; if (d <= 0.004) break;
+      const d = floor - (P.y + this.lowest('tail') * sy) + 0.004; if (d <= 0.004) break;
       this.tail[0].quaternion.multiply(_q.setFromAxisAngle(XA, min(0.6, d / (R.tailLen || 0.3))));
     }
 

@@ -11,21 +11,49 @@ const SA = 0.3, SB = 0.32;
 const SH = [0.225, 0.56, 0.11], AD = norm([0.7, -0.55, 0.45]), AL = 0.26;
 const AB = norm(add([-0.35, 0.45, 1], AD, -dot([-0.35, 0.45, 1], AD)));
 const HIP = [0.17, 0.24, 0.0], KNEE = [0.22, 0.145, 0.065], ANK = [0.228, 0.065, 0.04];
-const TB = [0, 0.19, -0.2];
+const TB = [0, 0.135, -0.15];
 
 const angD = (a, b) => atan2(sin(a - b), cos(a - b));
 const bump = (a, c, w) => exp(-((angD(a, c) / w) ** 2));
 const shoulders = (ang) => bump(ang, 0.6, 0.5) + bump(ang, PI - 0.6, 0.5);
+const notch = (ang) => ss(0.3, 0.14, min(abs(angD(ang, 0.84)), abs(angD(ang, PI - 0.84))));
+const arch = (ang) => bump(ang, -PI / 2, 0.4);
 const SHELL = makeShell({
   c: SC, a: SA, b: SB, back: 0.28, front: 0.21, tilt: TILT, rimR: 0.032, egg: -0.03, swell: [0.1, 0.07], swellD: 0.1, uvk: 0.27, relief: 0.01, reliefW: 0.09, rimSq: 0.85,
   rimZ: (x, y) => { const u = x / SA, v = y / SB; return 0.07 * u * u - 0.02 * v; },
-  shape: (ang) => 1 - 0.08 * bump(ang, -PI / 2, 0.26) + 0.03 * shoulders(ang),
+  shape: (ang) => 1 - 0.25 * arch(ang) + 0.03 * shoulders(ang),
   scutes: [[0, 0.0], [0, 0.32], [0, -0.31], [0.28, 0.16], [-0.28, 0.16], [0.28, -0.16], [-0.28, -0.16]],
 });
 const S = SHELL;
 
-// cannons
-const GUN0 = [0.215, 0.715, -0.075], GD = norm([0.42, 0.4, 1]), GL = 0.25, GR = 0.055;
+// Cannon housings: angular hoods cut from a few planes, grown out of the upper side scutes.
+const GUN0 = [0.205, 0.685, -0.04], GD = norm([0.42, 0.45, 1]), GL = 0.26, GR = 0.055;
+const [GU, GVi] = frame(GD, [0, 1, 0]), GO = GVi.map((v) => -v); // up, outward
+const gL = (x, y, z) => { x -= GUN0[0]; y -= GUN0[1]; z -= GUN0[2]; return [x * GU[0] + y * GU[1] + z * GU[2], x * GO[0] + y * GO[1] + z * GO[2], x * GD[0] + y * GD[1] + z * GD[2]]; };
+const HOLE_R = GR * 1.36;
+// a cutting plane given in shell space through point p
+const cutL = (n, p) => { const g = gL(...S.toW(...add(p, norm(n)))), o = gL(...S.toW(...p)), m = norm(sub(g, o)); return [...m, dot(m, o)]; };
+// [up, out, along, offset]
+const FACETS = [
+  ...[
+    [-0.4, 0, 1, 0.07], // mouth, overhanging at the top
+    [1, 0.12, 0.12, 0.1], // roof
+    [0.62, 0.8, 0.0, 0.108], // outer bevel
+    [-0.55, 1, -0.12, 0.1], // outer wall, flaring into the carapace
+    [0.7, -0.7, 0.0, 0.104], // inner bevel
+    [-0.55, -1, -0.12, 0.098], // inner wall
+    [0.8, 0.1, -0.6, 0.112], // rear slope
+    [-1, 0.1, 0.45, 0.11], // underside
+  ].map(([u, v, w, d]) => [...norm([u, v, w]), d]),
+  cutL([-0.85, -0.5, -0.6], [0.125, 0.165, -0.215]), // edges that follow the neighbouring scutes
+  cutL([-0.1, -1, -0.7], [0.22, 0.03, -0.2]),
+];
+const cowlSolid = (u, v, w) => {
+  let d = -1;
+  for (const f of FACETS) d = smax(d, u * f[0] + v * f[1] + w * f[2] - f[3], 0.014);
+  return d;
+};
+const cowlHole = (u, v, w) => max(hypot(u, v) - HOLE_R, -w - 0.02);
 
 // ---------------------------------------------------------------- head
 const HS = 1.18; // head scale
@@ -35,32 +63,39 @@ const seam = (x, z) => -0.03 - 0.022 * ss(0.02, 0.085, abs(x)) + 0.035 * ss(0.07
 const HINGE = hp(0, -0.03, -0.015);
 
 // Ears are built in a frame facing forward and outward.
-const EO = [0.086, 0.06, 0.0], EN = norm([0.4, 0.15, 1]), EU = norm(cross([0, 1, 0], EN)), EV = cross(EN, EU);
+const EO = [0.092, 0.06, 0.005], EN = norm([0.45, 0.25, 1]), EU = norm(cross([0, 1, 0], EN)), EV = cross(EN, EU);
 const triD = (px, py, a, b, c) => {
   const e = (p, q) => { const ex = q[0] - p[0], ey = q[1] - p[1], l = hypot(ex, ey); return ((px - p[0]) * ey - (py - p[1]) * ex) / l; };
   return smax(smax(e(a, b), e(b, c), 0.01), e(c, a), 0.01);
 };
-const ET = [[-0.035, -0.03], [0.04, -0.035], [0.042, 0.04]];
+const ET = [[-0.04, -0.035], [0.036, -0.04], [0.046, 0.036]];
 const earD = (X, Y, Z) => {
   const x = X - EO[0], y = Y - EO[1], z = Z - EO[2];
   const u = x * EU[0] + y * EU[1] + z * EU[2], v = x * EV[0] + y * EV[1] + z * EV[2], w = x * EN[0] + y * EN[1] + z * EN[2];
-  return smax(triD(u, v, ...ET), abs(w + 0.008) - 0.016 + v * 0.12, 0.014) - 0.006;
+  // flat front face, thicker toward the root at the back
+  const depth = 0.03 - (v + u * 0.6) * 0.35;
+  return smax(triD(u, v, ...ET), max(w - 0.012, -w - depth), 0.012) - 0.006;
+};
+// Squarer ellipsoid for the broad, flat-topped cranium.
+const boxy = (x, y, z, a, b, c, k) => {
+  const q = (t) => pow(abs(t), k), s = pow(q(x / a) + q(y / b) + q(z / c), 1 / k);
+  return (s - 1) * min(a, b, c) * 1.1;
 };
 function skullL(X, Y, Z) {
-  let d = ell(X, Y - 0.01, Z + 0.012, 0.118, 0.095, 0.118);
+  let d = boxy(X, Y - 0.012, Z + 0.012, 0.12, 0.086, 0.116, 2.25);
   // brow
-  d = smin(d, ell(X - 0.05, Y - 0.05 - (X - 0.05) * 0.3, Z - 0.064, 0.046, 0.02, 0.04), 0.035);
+  d = smin(d, ell(X - 0.05, Y - 0.05 - (X - 0.05) * 0.35, Z - 0.066, 0.05, 0.02, 0.042), 0.04);
   // snout
-  d = smin(d, ell(X, Y - 0.008, Z - 0.1, 0.072, 0.046, 0.08), 0.045);
+  d = smin(d, ell(X, Y - 0.006, Z - 0.1, 0.074, 0.044, 0.082), 0.05);
   // upper lip and jowls
-  d = smin(d, ell(X, Y + 0.02, Z - 0.095, 0.098, 0.036, 0.092), 0.03);
-  d = smin(d, ell(X - 0.062, Y + 0.038, Z - 0.085, 0.04, 0.035, 0.058), 0.025);
-  d = smin(d, earD(X, Y, Z), 0.018);
+  d = smin(d, ell(X, Y + 0.02, Z - 0.095, 0.1, 0.036, 0.092), 0.035);
+  d = smin(d, ell(X - 0.064, Y + 0.036, Z - 0.08, 0.04, 0.034, 0.06), 0.03);
+  d = smin(d, earD(X, Y, Z), 0.016);
   return d;
 }
 function jawL(X, Y, Z) {
-  let d = ell(X, Y + 0.052, Z - 0.085, 0.087, 0.052, 0.088);
-  return smin(d, ell(X, Y + 0.062, Z - 0.01, 0.092, 0.062, 0.1), 0.04);
+  let d = ell(X, Y + 0.05, Z - 0.085, 0.088, 0.048, 0.088);
+  return smin(d, ell(X, Y + 0.058, Z - 0.01, 0.094, 0.058, 0.1), 0.04);
 }
 const L3 = (f) => (x, y, z) => f(abs(x - HC[0]) / HS, (y - HC[1]) / HS, (z - HC[2]) / HS) * HS;
 const skull = L3(skullL);
@@ -72,10 +107,10 @@ const upperL = L3((X, Y, Z) => {
   return smin(d, back, 0.02);
 });
 const upperF = (x, y, z) => smin(upperL(x, y, z), neckF(x, y, z), 0.035);
-const jawF = L3((X, Y, Z) => smax(smax(jawL(X, Y, Z) + 0.012 * ss(0.04, -0.02, Z), Y - seam(X, Z) - 0.006, 0.008), -0.03 - Z, 0.02));
+const jawF = L3((X, Y, Z) => smax(smax(jawL(X, Y, Z) + 0.014 * ss(0.06, 0.0, Z), Y - seam(X, Z) - 0.006, 0.008), -0.03 - Z, 0.02));
 
-const EYE = onSurf(skull, hp(0, 0.02, 0.02), [0.6, 0.1, 0.8]);
-const EYEN = norm(lerp3(normalAt(skull, EYE, 0.008), [0.5, 0.1, 0.86], 0.5));
+const EYE = onSurf(skull, hp(0, 0.02, 0.02), [0.58, 0.08, 0.8]);
+const EYEN = norm(lerp3(normalAt(skull, EYE, 0.008), [0.45, 0.1, 0.9], 0.5));
 const NOSE = onSurf(skull, hp(0, 0.0, 0.05), [0, 0.15, 1]);
 
 // ---------------------------------------------------------------- model
@@ -87,13 +122,13 @@ function model() {
   M.bone2('armL', 'hips', SH).bone2('foreL', 'armL', ap(0, 0, 0.125)).bone2('handL', 'foreL', ap(0, 0, 0.205));
   M.bone2('legL', 'root', HIP).bone2('shinL', 'legL', KNEE).bone2('footL', 'shinL', ANK);
   M.bone2('gunL', 'hips', GUN0);
-  const TAIL = [TB, [0, 0.15, -0.29], [0, 0.115, -0.36], [0, 0.095, -0.42]];
+  const TAIL = [TB, [0, 0.11, -0.25], [0, 0.095, -0.34], [0, 0.085, -0.41]];
   for (let i = 0; i < 3; i++) M.bone('tail' + i, i ? 'tail' + (i - 1) : 'hips', TAIL[i]);
 
   // head
   const hl = (x, y, z) => [(x - HC[0]) / HS, (y - HC[1]) / HS, (z - HC[2]) / HS];
   M.sdf('head', 'head', upperF, {
-    lo: [-0.2, 0.49, -0.1], hi: [0.2, 0.98, 0.4], res: 0.0038, tris: 4400, skin: 'head', cross: 0.6,
+    lo: [-0.22, 0.49, -0.1], hi: [0.22, 0.98, 0.4], res: 0.0038, tris: 4400, skin: 'head', cross: 0.6,
     attr: (x, y, z) => { const [X, Y, Z] = hl(x, y, z); return [max(ell(X, 0, Z - 0.085, 0.07, 1, 0.08), Y - seam(X, Z) - 0.012, seam(X, Z) - Y - 0.015, 0.01 - Z)]; },
   });
   M.sdf('jaw', 'head', jawF, {
@@ -120,34 +155,17 @@ function model() {
     let d = ell(x, y + 0.01, zz, SA * (0.96 - 0.1 * v * v), SB * 0.97, zz < 0 ? 0.08 : S.front);
     return smin(d, ell(x, y - 0.17, zz - 0.04, 0.2, 0.13, 0.15), 0.06); // chest
   };
-  const body = S.world((x, y, z) => smin(S.dome(x, y, z), front(x, y, z), 0.02));
+  const shellF = S.world((x, y, z) => smin(S.dome(x, y, z), front(x, y, z), 0.02));
+  const body = (x, y, z) => {
+    const d = shellF(x, y, z);
+    const [u, v, w] = gL(abs(x), y, z);
+    return smax(smin(d, cowlSolid(u, v, w), 0.01), -cowlHole(u, v, w), 0.008);
+  };
   M.sdf('shell', 'shell', body, {
-    lo: [-0.4, 0.03, -0.5], hi: [0.4, 0.9, 0.36], res: 0.005, tris: 6400, skin: 'hips', cross: 0.55,
-    attr: (x, y, z) => { const q = S.toL(x, y, z); return [q[2] - S.rimZ(q[0], q[1])]; },
+    lo: [-0.42, 0.03, -0.5], hi: [0.42, 0.92, 0.36], res: 0.0045, tris: 8000, skin: 'hips', cross: 0.55,
+    attr: (x, y, z) => { const q = S.toL(x, y, z), g = gL(abs(x), y, z); return [q[2] - S.rimZ(q[0], q[1]), cowlHole(...g) - 0.005]; },
   });
-  // cannon cowls: raised, bevelled scutes hooding each barrel
-  {
-    const [GU, GV] = frame(GD, [0, 1, 0]);
-    const OUT = [[1.05, 0.5], [1.05, -0.5], [0.5, -1.05], [-0.6, -1.1], [-1.3, -0.6], [-1.3, 0.6], [-0.6, 1.1], [0.5, 1.05]].reverse(); // [up, side]
-    const ring2 = [];
-    for (let i = 0; i < OUT.length; i++) {
-      const a = OUT[i], b = OUT[(i + 1) % OUT.length], p = OUT[(i + OUT.length - 1) % OUT.length];
-      const L = (q, t) => [mix(a[0], q[0], t), mix(a[1], q[1], t)];
-      ring2.push(L(p, 0.14), [mix(a[0], (p[0] + b[0]) / 2, 0.06), mix(a[1], (p[1] + b[1]) / 2, 0.06)], L(b, 0.14), L(b, 0.5));
-    }
-    // [scale, along, roundness 0..1, dark]
-    const prof = [[0.05, -0.18, 0, 0], [0.75, -0.15, 0, 0], [1.05, -0.09, 0, 0], [1.1, -0.03, 0, 0], [1.04, 0.04, 0, 0], [1.0, 0.058, 0, 0], [0.93, 0.066, 0.1, 0], [0.84, 0.066, 0.6, 0], [0.8, 0.062, 1, 0.5], [0.79, 0.052, 1, 1], [0.78, -0.03, 1, 1], [0.01, -0.04, 1, 1]];
-    const R0 = 0.084;
-    const cowl = grid(ring2.length, prof.length - 1, (u, v, i, j) => {
-      const [pu, pv] = ring2[i], [sc, t, rnd, dk] = prof[j], l = hypot(pu, pv);
-      let qu = mix(pu, pu / l, rnd) * sc * R0; const qv = mix(pv, pv / l, rnd) * sc * R0;
-      if (qu < 0) qu *= mix(0.6, 1, ss(0.0, 0.06, t + 0.02));
-      const along = t + (j > 2 && j < 11 ? qu * 0.4 : 0), sink = [0.14, 0.1, 0.05, 0.015][j] || 0; // the back dives into the carapace
-      return { p: madd(GUN0, GU, qu - sink, GV, qv, GD, along), d: [-0.04, 0.02 - dk * 0.04, 1, j / 8], ao: mix(0.75, 1, ss(1, 4, j)) };
-    });
-    M.mesh('cowl', 'shell', cowl, { skin: 'hips', mirror: true, occ: cyl(add(GUN0, GD, -0.12), GD, 0.2, 0.09) });
-  }
-  M.mesh('rim', 'rim', S.rimGeo(96, 12, (ang) => { const sh = shoulders(ang); return [0.032 + 0.006 * sh, 0.038 + 0.016 * sh]; }, (ang) => [0.004, 0.01 * shoulders(ang)]), { skin: 'hips', occ: S.world(S.rimF) });
+  M.mesh('rim', 'rim', S.rimGeo(120, 12, (ang) => { const sh = shoulders(ang), k = 1 - 0.5 * notch(ang); const ar = arch(ang); return [(0.032 + 0.006 * sh + 0.008 * ar) * k, (0.038 + 0.016 * sh + 0.02 * ar) * k]; }, (ang) => [0.004 - 0.035 * notch(ang) - 0.015 * arch(ang), 0.01 * shoulders(ang) + 0.015 * notch(ang) - 0.045 * arch(ang)]), { skin: 'hips', occ: S.world(S.rimF) });
 
   // cannons
   const r = GR, L = GL, D = (a, b = 0, c = 0) => [undefined, undefined, a, b, c];
@@ -192,9 +210,9 @@ function model() {
   M.mesh('toes', 'claw', merge(toe(-0.6, 0.1, 0.065, 0.036), toe(0, 0.112, 0.07, 0.038), toe(0.6, 0.1, 0.065, 0.036), toe(PI + 0.3, 0.085, 0.055, 0.032)), { skin: 'footL', mirror: true });
 
   // tail
-  const tail = tube([add(TB, [0, 0.05, 0.08]), ...TAIL], [0.08, 0.095, 0.08, 0.055, 0.026], { n: 30 });
+  const tail = tube([add(TB, [0, 0.05, 0.1]), ...TAIL], [0.065, 0.08, 0.082, 0.058, 0.024], { n: 30, flat: 0.8, up: [0, 1, 0] });
   M.sdf('tail', 'tail', tail, {
-    lo: [-0.12, 0.02, -0.52], hi: [0.12, 0.36, -0.02], res: 0.005, tris: 900,
+    lo: [-0.12, 0.0, -0.5], hi: [0.12, 0.3, 0.05], res: 0.005, tris: 900,
     skin: (x, y, z) => { tail(x, y, z); return chainW(['tail0', 'tail1', 'tail2'], (tail.t - 0.3) / 0.25); },
   });
   return M;
@@ -205,14 +223,14 @@ const glsl = shellGLSL(S) + eyeGLSL(EYE, EYEN) + /* glsl */`
 const vec3 HC = ${v3(HC)}, KNEE = ${v3(KNEE)}, NOSE = ${v3(NOSE)};
 const float HS = ${f5(HS)};
 float seamY(float x, float z){ return -.03-.022*smoothstep(.02,.085,abs(x))+.035*(1.-smoothstep(.015,.075,z)); }
-const vec2 ES = vec2(.03, .017);
+const vec2 ES = vec2(.033, .016);
 float eyeShape(vec2 e){
-  // narrowed, determined eye under a heavy brow
+  // narrowed, determined wedge under a heavy brow
   float t = clamp(e.x/ES.x*.5+.5,0.,1.);
-  float top = mix(.008, .015, smoothstep(0.,.55,t)) - .016*smoothstep(.55,1.,t);
-  float bot = -.013 + .009*t*t;
+  float top = mix(.006, .015, smoothstep(0.,.6,t)) - .015*smoothstep(.6,1.,t);
+  float bot = -.012 + .008*t*t;
   float d = max(e.y-top, bot-e.y);
-  d = smaxf(d, -e.x-ES.x*.88-e.y*.2, .007);
+  d = smaxf(d, -e.x-ES.x*.85-e.y*.5, .006);
   return smaxf(d, e.x-ES.x, .012);
 }
 vec3 paintFace(vec3 col, vec3 p, vec2 D, vec4 A, float px){
@@ -221,19 +239,16 @@ vec3 paintFace(vec3 col, vec3 p, vec2 D, vec4 A, float px){
   float sy=seamY(q.x,q.z);
   // cream jaw and throat; it climbs a little behind the corner of the mouth
   float lim = sy + .004;
-  float jawC = A.x>.5 ? -1. : max(q.y-lim, -q.z-.06-(sy-q.y)*.8);
+  float jawC = A.x>.5 ? -1. : smaxf(q.y-lim, -q.z-.05-(sy-q.y)*.9, .02);
   col=mix(col,uAcc,aaW(jawC,px));
-  // mouth line, curling up past the corner
-  vec2 mc=vec2(q.z,q.y);
-  float ml=max(abs(q.y-sy-.004)-.003, .02-q.z);
-  float hook=seg(mc,vec2(.02,seamY(.09,.02)),vec2(.014,seamY(.09,.02)+.018))-.002;
-  ml=min(ml,max(hook,.07-ax));
+  // mouth line, tapering out at the corner
+  float ml=max(abs(q.y-sy-.004)-.0032*smoothstep(.012,.05,q.z), .012-q.z);
   col=mix(col,vec3(.03,.04,.1),aaW(ml,px)*.85*(A.x>.5?1.-smoothstep(.05,.25,open):1.));
   // inner ear
   vec3 er=vec3(ax,q.y,q.z)-${v3(EO)};
   vec2 ie=vec2(dot(er,${v3(EU)}),dot(er,${v3(EV)}));
-  float ear=tri(ie,vec2(-.006,-.004),vec2(.028,-.012),vec2(.03,.024))-.003;
-  col=mix(col,vec3(.03,.035,.06),aaW(max(ear,-dot(er,${v3(EN)})-.002),px));
+  float ear=tri(ie,vec2(-.002,-.004),vec2(.025,-.016),vec2(.032,.018))-.0025, ew=dot(er,${v3(EN)});
+  col=mix(col,vec3(.03,.035,.06),aaW(max(ear,abs(ew-.012)-.016),px));
   float pal=aaW(D.x,px);
   if(pal>0.){ col=mix(col,A.x>.5?vec3(.5,.1,.14):vec3(.28,.05,.08),pal); gFlat=pal*.5; }
 
@@ -255,9 +270,9 @@ vec3 paintFace(vec3 col, vec3 p, vec2 D, vec4 A, float px){
     float ow=mix(.0016,.0045,smoothstep(-.008,.01,es.y));
     float outer=aaW(vis-ow,w)*show, inner=aaW(vis,w)*show;
     vec3 ec=vec3(.96,.96,1.)*mix(.75,1.,smoothstep(0.,.008,-vis));
-    vec2 ip=es-vec2(-.008,-.001)-vec2(uEye.x*side,uEye.y)*vec2(.007,.003);
+    vec2 ip=es-vec2(-.007,-.001)-vec2(uEye.x*side,uEye.y)*vec2(.007,.003);
     float isc=1.-.2*sur;
-    float id=ell(ip,vec2(.0105,.014)*isc);
+    float id=ell(ip,vec2(.0105,.0135)*isc);
     vec3 iris=mix(uIris2,uIris,smoothstep(-.012,.004,ip.y));
     ec=mix(ec,iris,aaW(id,w));
     ec=mix(ec,vec3(.015,.008,.01),aaW(ell(ip-vec2(0.,.002),vec2(.0065,.0095)*isc),w));
@@ -275,6 +290,16 @@ vec3 paintFace(vec3 col, vec3 p, vec2 D, vec4 A, float px){
   }
   return col;
 }
+const vec3 GUN0=${v3(GUN0)}, GU=${v3(GU)}, GO=${v3(GO)}, GD=${v3(GD)};
+const vec4 FACET[${FACETS.length}] = vec4[${FACETS.length}](${FACETS.map((f) => `vec4(${f.map(f5).join(',')})`).join(',')});
+// x: signed distance to the hood, y: distance to its nearest edge
+vec2 cowlInfo(vec3 g, out vec3 n){
+  float b1=-1., b2=-1.; vec3 n1=vec3(1.,0.,0.), n2=n1;
+  for(int i=0;i<${FACETS.length};i++){ float d=dot(g,FACET[i].xyz)-FACET[i].w; if(d>b1){b2=b1;n2=n1;b1=d;n1=FACET[i].xyz;} else if(d>b2){b2=d;n2=FACET[i].xyz;} }
+  float e=(b1-b2)/max(length(n1-n2),.1);
+  n=normalize(mix(n2,n1,.5+.5*smoothstep(0.,.008,e)));
+  return vec2(b1,e);
+}
 float bellyLines(vec2 b){
   float x=abs(b.x), y=b.y;
   float c=1.1*x*x;
@@ -284,9 +309,17 @@ vec3 paint(int part, vec3 p, vec3 col, vec2 D, vec4 A, float px){
   if(part==0) return paintFace(col,p,D,A,px);
   if(part==1){
     vec3 q=shellL(p);
-    if(D.x<0.){
-      if(A.x>.5){ col=mix(uShell,uShell2,.35+.4*smoothstep(.2,.7,A.y)); col=mix(col,uShell*.7,smoothstep(.3,.1,A.y)*.6); gGloss=.5; gGlossP=26.; gSheen=1.; }
-      else col=paintScutes(q,px,.004,1.);
+    float sg=p.x<0.?-1.:1.; vec3 gr=vec3(abs(p.x),p.y,p.z)-GUN0, g=vec3(dot(gr,GU),dot(gr,GO),dot(gr,GD)), cn;
+    vec2 ci=cowlInfo(g,cn);
+    if(ci.x<.006){
+      gFN=(GU*cn.x+GO*cn.y+GD*cn.z)*vec3(sg,1.,1.); gFacet=.6;
+      col=mix(uShell,uShell2,clamp(.55+.3*gFN.y,0.,1.));
+      col=mix(col,uShell2*1.2,(1.-smoothstep(.0,.008,ci.y))*.3);
+      col=mix(col,uShell*.62,smoothstep(-.004,.006,ci.x));
+      gGloss=.45; gGlossP=28.; gSheen=1.;
+    } else if(D.x<0.){
+      col=paintScutes(q,px,.004,1.);
+      col=mix(col,uGroove,aaW(ci.x-.012,px));
     } else {
       vec2 b=q.xy;
       // cream plastron framed by white shoulders and flanks
@@ -302,7 +335,7 @@ vec3 paint(int part, vec3 p, vec3 col, vec2 D, vec4 A, float px){
       gBump=shellW(vec3(-gb*(1.-smoothstep(0.,.018,d))*.6,0.))*k; gGloss=.14*(1.-ln); gGlossP=18.; gSheen=.25;
     }
     float hole=aaW(D.y,max(px,.004));
-    col=mix(col,vec3(.06,.04,.035),hole); gGloss*=1.-hole; gSheen*=1.-hole; gBump*=1.-hole;
+    col=mix(col,vec3(.06,.04,.035),hole); gGloss*=1.-hole; gSheen*=1.-hole; gBump*=1.-hole; gFacet*=1.-hole;
     return col;
   }
   if(part==2){ gGloss=.25; gGlossP=24.; gSheen=.4; return uRimC*mix(.9,1.,A.x); }
@@ -372,14 +405,14 @@ const hit = track([
   [1, null],
 ]);
 // Topples forward onto its belly, too heavy to get back up.
-const DOWN = { y: -0.3, z: 0.02, flip: 0.95, spin: 0.2, sq: 0, hx: 0, hy: 0, hz: 0, pitch: 0, roll: 0, yaw: 0, free: 1, hp: -0.6, hyaw: 0.3, hroll: 0.15, hfwd: 0.05, hup: 0.02, az: 0.55, el: 0.1, bd: 0.3, tw: 0.6, fx: 0.03, fy: 0.02, fz: -0.04, fp: 0.5, tyaw: 0.2, tpitch: -0.1, tcurl: 0, twag: 0, dizzy: 1, hurt: 0, det: 0, open: 0.4, aim: 0, ext: -0.6, chg: 0, tuck: 0 };
+const DOWN = { y: -0.3, z: 0.02, flip: 1.05, spin: 0.2, sq: 0, hx: 0, hy: 0, hz: 0, pitch: 0, roll: 0, yaw: 0, free: 1, hp: -0.6, hyaw: 0.3, hroll: 0.15, hfwd: 0.05, hup: 0.02, az: 0.35, el: 0.3, bd: 0.3, tw: 0.6, fx: 0.11, fy: 0.11, fz: -0.14, fp: 1.2, tyaw: 0.25, tpitch: -0.9, tcurl: 0, twag: 0, dizzy: 1, hurt: 0, det: 0, open: 0.4, aim: 0, ext: -0.6, chg: 0, tuck: 0 };
 const faint = track([
   [0, null],
   [0.1, { pitch: -0.18, hp: -0.25, sq: 0.06, hurt: 1, det: 0, open: 0.6, el: -0.1, az: 0.6 }, out],
   [0.45, { pitch: 0.12, hy: -0.05, hp: 0.2, sq: 0, hurt: 0, dizzy: 1, el: -0.9, az: 0.4, bd: 0.2, open: 0.4, ext: -0.6, aim: 0, chg: 0 }],
-  [0.76, { ...DOWN, sq: -0.04, az: 0.8, el: 0.2 }, ein],
-  [0.82, { sq: 0.08, az: 0.55, el: 0.1 }, out],
-  [0.9, { sq: -0.02, y: -0.14, flip: 0.9 }],
+  [0.76, { ...DOWN, sq: -0.04, az: 0.6 }, ein],
+  [0.82, { sq: 0.08, az: 0.35 }, out],
+  [0.9, { sq: -0.02, y: -0.2, flip: 1.0 }],
   [1, DOWN],
 ]);
 // Withdraw: hunker down, pull the head in and cross the arms over the chest.
