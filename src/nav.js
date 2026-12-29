@@ -8,6 +8,12 @@ function gridFor(area) {
   else { [x0, z0, x1, z1, s] = [-area.hw, -area.hd, area.hw, area.hd, 0.5]; }
   const W = Math.ceil((x1 - x0) / s), H = Math.ceil((z1 - z0) / s), ok = new Uint8Array(W * H);
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const x = x0 + (i + 0.5) * s, z = z0 + (j + 0.5) * s; ok[j * W + i] = area.inside(x, z) && !area.blocked(x, z, 0.45) ? 1 : 0; }
+  // drop isolated pockets so a path target never snaps to one
+  const reg = new Int32Array(W * H), sizes = [0], q = [];
+  for (let c0 = 0; c0 < ok.length; c0++) { if (!ok[c0] || reg[c0]) continue; const id = sizes.length; let n = 0; reg[c0] = id; q.push(c0);
+    while (q.length) { const c = q.pop(); n++; const x = c % W; for (const d of [x > 0 ? c - 1 : -1, x < W - 1 ? c + 1 : -1, c - W, c + W]) if (d >= 0 && d < ok.length && ok[d] && !reg[d]) { reg[d] = id; q.push(d); } }
+    sizes.push(n); }
+  const big = Math.max(...sizes); for (let c = 0; c < ok.length; c++) if (ok[c] && sizes[reg[c]] < big * 0.2) ok[c] = 0;
   g = { x0, z0, s, W, H, ok }; cache.set(area, g); return g;
 }
 export function findPath(area, a, b) {

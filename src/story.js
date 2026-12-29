@@ -110,7 +110,7 @@ trainer('p_gym', 'g1', 'Jr. Trainer Flint', 'kid', { x: 2.5, z: 1.8, yaw: -2.2 }
 npc('p_gym', 'brock', 'Brock', 'brock', 0, -9.5, { talk: async () => {
   if (flag('brock')) return say('Brock', 'The road east leads through Mt. Moon. Stay steady.');
   await say('Brock', 'I\'m Brock, leader of the Pewter Gym. My Pokémon and I were shaped by this mountain stone.', 'Show me whether your resolve is harder than rock.');
-  if (!await G.fight({ team: [['geodude', 10, ['tackle', 'rockthrow', 'harden']], ['onix', 12, ['tackle', 'rocktomb', 'screech', 'harden']]], trainer: { name: 'Leader Brock', look: 'brock', smart: 0.55, boss: true, surge: true, prize: 1500 }, biome: 'rock' })) return;
+  if (!await G.fight({ team: [['geodude', 10, ['tackle', 'rockthrow', 'harden']], ['onix', 12, ['tackle', 'rocktomb', 'screech', 'harden']]], trainer: { name: 'Leader Brock', look: 'brock', smart: 0.45, boss: true, soft: 0.65, prize: 1500 }, biome: 'rock' })) return;
   setFlag('brock'); G.S.badges.push('boulder'); await say('Brock', 'I misjudged you. Your team bends where mine would break.'); sfx('badge'); await say('', 'You earned the Boulder Badge!');
   await gotItem('tm_bomb'); await gotItem('revive', 1); healed(); await say('Brock', 'Use that disc from your bag to teach Rock Tomb. Marts will now stock better supplies for you.');
 } });

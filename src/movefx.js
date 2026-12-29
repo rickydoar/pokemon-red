@@ -168,7 +168,7 @@ export async function playMove(B, A, D, mv, surge, impact) {
       B.shot('attack', A, D); await windup(0.3); B.shot('impact', A, D); A.c.lunge = 0.8;
       const psy = type === 'psychic', h = Math.max(3.5, D.h * 1.8) * K;
       for (let i = 0; i < 6; i++) { const tor = new THREE.Mesh(new THREE.TorusGeometry(1, 0.025, 6, 48, psy ? 6.28 : 4), addMat(i % 2 ? L.c : L.c2, 3, 0.7)); tor.position.copy(psy ? d0 : groundD);
-        fx.add(tor, 1.1, (q, k) => { const ph = (k * 1.5 + i / 6) % 1; if (psy) { q.lookAt(cam.position); q.scale.setScalar((0.5 + ph * 3) * K); q.material.opacity = (1 - ph) * (1 - k * k); } else { q.position.y = ph * h; q.rotation.set(Math.PI / 2 + 0.1, 0, k * 20 + i); q.scale.setScalar((1 + ph * 1.8) * Math.max(1, D.r) * (K * 0.9)); q.material.opacity = Math.sin(k * Math.PI) * 0.9; } }); }
+        fx.add(tor, 1.1, (q, k) => { const ph = (k * 1.5 + i / 6) % 1; if (psy) { q.lookAt(cam.position); q.scale.setScalar((0.4 + ph * 1.8) * K); q.material.opacity = (1 - ph) * (1 - k * k); } else { q.position.y = ph * h; q.rotation.set(Math.PI / 2 + 0.1, 0, k * 20 + i); q.scale.setScalar((1 + ph * 1.8) * Math.max(1, D.r) * (K * 0.9)); q.material.opacity = Math.sin(k * Math.PI) * 0.9; } }); }
       let fired = false;
       await anim(1.0, (k, r) => { if (!fired && r > 0.25) { fired = true; burstHit(); } for (let i = 0; i < 8; i++) { const an = rand(0, 6.28), y = rand(0, h), rr = (1 + (y / h) * 1.6) * Math.max(1, D.r); const p = groundD.clone().add(V3(Math.cos(an) * rr, y, Math.sin(an) * rr)); fx[type === 'fairy' ? 'star' : 'glow'].spawn(p, V3(-Math.sin(an) * 10, 3, Math.cos(an) * 10), { c: i % 2 ? L.c : L.c2, I: 3, size: 0.45 * K, life: 0.3 }); }
         if (fired) { D.c.wobble = 0.6; D.c.obj.position.y = Math.sin(r * Math.PI) * (psy ? 1.5 : 0.5); if (psy) D.c.flash(L.c, Math.sin(r * 30) * 0.5 + 0.5); } light(d0, L.c, 60); });
@@ -184,7 +184,7 @@ export async function playMove(B, A, D, mv, surge, impact) {
       B.shot('attack', A, D); await anim(0.3, (k) => { o.position.y = Math.sin(k * Math.PI) * 1.2; }); o.position.y = 0; fx.dust(home, 10, B.arena.dust); B.shot('impact', A, D);
       const n = Math.round((mv.pow >= 75 ? 12 : 7) * K);
       for (let i = 0; i < n; i++) { const p = groundD.clone().add(V3(rand(-1.8, 1.8) * K, 0, rand(-1.8, 1.8))); const s = rand(0.35, 0.8) * K; chunk(fx, p.clone().add(V3(0, 12 + rand(0, 6), 0)).addScaledVector(dir, -2), dir.clone().multiplyScalar(3).setY(-16), s, 0x9a8a78, 1.4); }
-      await wait(0.5); burstHit(); fx.dust(groundD, 24, B.arena.dust, 2, 1.5); fx.ring(groundD, 0xc0a070, 6, 0.6);
+      await wait(0.5); burstHit(); fx.dust(groundD, 12, B.arena.dust, 2, 1.2); fx.ring(groundD, 0xc0a070, 6, 0.6);
       if (mv.id === 'rocktomb') for (let i = 0; i < 7; i++) { const an = (i / 7) * 6.28, m = new THREE.Mesh(new THREE.ConeGeometry(0.5, 2.6, 5).translate(0, 1.2, 0), new THREE.MeshStandardMaterial({ color: 0x8a7a68, flatShading: true })); m.position.copy(groundD).add(V3(Math.cos(an), 0, Math.sin(an)).multiplyScalar(D.r + 0.8)); m.rotation.set(Math.sin(an) * 0.4, 0, -Math.cos(an) * 0.4); fx.add(m, 1.2, (q, k) => (q.position.y = -2.8 + 2.6 * Math.min(1, k * 6) * Math.min(1, (1 - k) * 4))); }
       await wait(0.5); break;
     }
@@ -198,7 +198,7 @@ export async function playMove(B, A, D, mv, surge, impact) {
         m.position.copy(p).addScaledVector(side, rand(-1.5, 1.5)); m.rotation.set(rand(-0.4, 0.4), 0, rand(-0.4, 0.4)); m.castShadow = true;
         fx.add(m, 1.4, (q, k) => { const u = Math.max(0, k - i * 0.03); q.position.y = -3 * K + 2.8 * K * Math.min(1, u * 8) * Math.min(1, (1 - k) * 4); });
       }
-      await wait(0.35); B.shot('impact', A, D); burstHit(); fx.dust(groundD, 30, B.arena.dust, 3, 1.8); fx.ring(groundD, 0xd0a060, 9, 0.7);
+      await wait(0.35); B.shot('impact', A, D); burstHit(); fx.dust(groundD, 14, B.arena.dust, 3, 1.4); fx.ring(groundD, 0xd0a060, 9, 0.7);
       for (let i = 0; i < 12; i++) chunk(fx, groundD.clone().add(rv(1).setY(0.3)), V3(rand(-6, 6), rand(6, 13), rand(-6, 6)), rand(0.2, 0.5) * K);
       await anim(0.5, (k) => { D.c.obj.position.y = Math.sin(k * Math.PI) * 1.8 * K; B.shake(0.3); }); D.c.obj.position.y = 0; break;
     }
@@ -213,7 +213,7 @@ export async function playMove(B, A, D, mv, surge, impact) {
     }
     case 'buff': {
       B.shot('attack', A, D); sfx('buff'); fx.pillar(home, 0xff8040, A.r + 0.4, 1.1, 6); fx.ring(home.clone().setY(0.1), 0xffa060, 4, 0.7);
-      await anim(0.9, (k) => { for (let i = 0; i < 4; i++) { const an = rand(0, 6.28); fx.glow.spawn(home.clone().add(V3(Math.cos(an) * (A.r + 0.3), 0.2, Math.sin(an) * (A.r + 0.3))), V3(0, rand(4, 8), 0), { c: 0xffb060, c2: 0xff3020, I: 4, size: 0.4, life: 0.6 }); } A.c.flash(0xff8040, Math.sin(k * Math.PI) * 0.7); });
+      await anim(0.9, (k) => { for (let i = 0; i < 4; i++) { const an = rand(0, 6.28); fx.glow.spawn(home.clone().add(V3(Math.cos(an) * (A.r + 0.3), 0.2, Math.sin(an) * (A.r + 0.3))), V3(0, rand(4, 8), 0), { c: 0xffb060, c2: 0xff3020, I: 4, size: 0.4, life: 0.6 }); } A.c.flash(0xff8040, Math.sin(k * Math.PI) * 0.35); });
       A.c.flash(); impact(); break;
     }
     case 'debuff': {
@@ -226,7 +226,7 @@ export async function playMove(B, A, D, mv, surge, impact) {
     }
     case 'heal': {
       B.shot('attack', A, D); sfx('heal'); fx.pillar(home, 0x60ff90, A.r + 0.4, 1.2, 7); impact();
-      await anim(0.9, (k) => { for (let i = 0; i < 2; i++) { const an = k * 12 + i * 3; fx.star.spawn(home.clone().add(V3(Math.cos(an) * (A.r + 0.5), k * A.h * 1.4, Math.sin(an) * (A.r + 0.5))), V3(0, 1, 0), { c: 0x90ffb0, I: 5, size: 0.6, life: 0.8 }); } A.c.flash(0x50ff80, Math.sin(k * Math.PI) * 0.6); });
+      await anim(0.9, (k) => { for (let i = 0; i < 2; i++) { const an = k * 12 + i * 3; fx.star.spawn(home.clone().add(V3(Math.cos(an) * (A.r + 0.5), k * A.h * 1.4, Math.sin(an) * (A.r + 0.5))), V3(0, 1, 0), { c: 0x90ffb0, I: 3, size: 0.4, life: 0.6 }); } A.c.flash(0x50ff80, Math.sin(k * Math.PI) * 0.3); });
       A.c.flash(); break;
     }
   }

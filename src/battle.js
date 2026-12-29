@@ -363,7 +363,7 @@ class Battle {
       if (!mv.pow) return;
       res = calcDamage(a, d, mv, surge);
       let dmg = res.dmg;
-      if (!A.mine) dmg = Math.max(1, Math.floor(dmg * (this.trainer?.soft || (this.trainer ? 0.85 : 0.75))));
+      if (!A.mine) dmg = Math.max(1, Math.floor(dmg * (this.trainer?.soft || (this.trainer ? (G.S.badges.length ? 0.85 : 0.75) : 0.7))));
       const heavy = surge || res.crit || res.eff > 1 || dmg >= d.m.hp;
       dealt = this.hurt(D, dmg, res.eff > 1 ? 'super' : res.eff < 1 ? 'weak' : res.crit || surge ? 'crit' : '');
       sfx(heavy ? 'bighit' : res.eff < 1 ? 'weak' : 'hit');

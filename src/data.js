@@ -167,7 +167,7 @@ export const ITEMS = {
 export const expFor = (l) => (l <= 1 ? 0 : l * l * l);
 // Generous curve: low-level members catch up fast, members far ahead gain less.
 export function expGain(foe, me, trainer, active) {
-  let g = (DEX[foe.id].exp * foe.lv) / 3.2 * (trainer ? 1.7 : 1.3);
+  let g = (DEX[foe.id].exp * foe.lv) / 3.2 * (trainer ? 1.7 : 1.3) * (me.lv < 13 ? 1.5 : 1);
   g *= clamp(1 + (foe.lv + 2 - me.lv) * 0.18, 0.3, 2.2);
   if (!active) g *= me.lv < foe.lv ? 0.9 : 0.6;
   return Math.max(1, Math.round(g));
@@ -179,7 +179,7 @@ export function addExp(m, amt) {
   const ups = []; m.exp += amt;
   while (m.lv < 60 && m.exp >= expFor(m.lv + 1)) {
     const old = m.stats; m.lv++; m.stats = calcStats(m);
-    if (m.hp > 0) m.hp += m.stats.hp - old.hp;
+    if (m.hp > 0) m.hp = Math.min(m.stats.hp, m.hp + m.stats.hp - old.hp + Math.round(m.stats.hp * 0.25)); // level-ups also patch up a quarter of max HP
     ups.push({ lv: m.lv, learn: learnable(m, m.lv), gain: Object.fromEntries(Object.keys(old).map((k) => [k, m.stats[k] - old[k]])) });
   }
   return ups;

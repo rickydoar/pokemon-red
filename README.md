@@ -38,20 +38,20 @@ Every menu also works with the mouse.
 ## Playing
 
 - Follow the objective in the top-left corner and the gold marker in the world.
-- Your party shares experience. Wild Pokémon roam near tall grass, and others hide inside it.
+- Your party shares experience, and leveling up restores some HP. Wild Pokémon roam near tall grass, and others hide inside it.
 - Surge charges as you fight. At 100%, arm it to make your next attack go first, never miss and deal 1.75× damage.
-- Pokémon Centers heal your team and store extras on the PC. Centers you have visited are fast-travel points on the map.
+- Pokémon Centers heal your team and store extras on the PC. Reaching a town unlocks its Center as a respawn and fast-travel point on the map.
 - Progress is saved in `localStorage`. The game autosaves after battles and at Pokémon Centers, and you can save from the menu.
 
 ## Developer options
 
-Add `?low` to the URL for a lower render resolution. Add `?debug` to expose `window.DBG`, with helpers for warping, starting battles and stepping the simulation.
+Add `?low` to the URL for a lower render resolution. Add `?debug` to expose `window.DBG`, with helpers such as `DBG.quick()` (start a mid-game save), `DBG.warp(area, x, z)`, `DBG.fight({ team, biome })` and `DBG.auto()`.
 
 The code is plain JavaScript modules built with Vite and Three.js:
 
 - `src/main.js`: renderer, game loop, movement and camera
 - `src/world.js`, `src/interiors.js`, `src/env.js`: overworld, interiors, lighting and foliage
-- `src/story.js`: dialogue, trainers and objectives
+- `src/story.js`, `src/nav.js`: dialogue, trainers, objectives and pathfinding
 - `src/battle.js`, `src/arena.js`, `src/movefx.js`, `src/fx.js`: battles and effects
 - `src/data.js`, `src/models.js`, `src/audio.js`: game data, procedural models and sound
 - `src/ui.js`, `src/menus.js`, `src/state.js`: interface, menus and saves

@@ -230,7 +230,8 @@ function zoneMusic() { const A = G.area; if (A.cave) return 'cave'; const k = A.
 function updateZone() {
   if (G.mode !== 'play') return; const A = G.area;
   const z = A.id === 'world' ? zoneAt(P.x, P.z) : { id: A.id, name: A.name, sub: A.cave ? ZONE.cave.sub : '' };
-  if (G.zone?.id === z.id) return; const first = !G.zone; G.zone = z; $('.zone').textContent = z.name; music(zoneMusic()); hud.classList.toggle('room', !!(A.indoor && !A.cave));
+  if (G.zone?.id === z.id) return; const first = !G.zone; G.zone = z;
+  const rs = { viridian: 'v_center', pewter: 'p_center', moonfoot: 'm_center', cerulean: 'c_center' }[z.id]; if (rs) { G.S.respawn = rs; setFlag('v_' + rs); } $('.zone').textContent = z.name; music(zoneMusic()); hud.classList.toggle('room', !!(A.indoor && !A.cave));
   if (z.sub || !first) banner(z.name, z.sub);
 }
 function unstick() { const s = safe.length > 1 ? safe[Math.max(0, safe.length - 4)] : safe[0] || G.area.spawn || G.area.ends.west.spawn; const q = freeSpot(G.area, s.x, s.z); Object.assign(P, q, { vx: 0, vz: 0 }); align(P.h.obj); syncFollower(true); toast('Moved to safe ground.'); }
@@ -282,7 +283,7 @@ function updateWorld(dt) {
   updateObjective(dt); updateCam(dt); A.update(dt, clock.t, camera);
 }
 function updateObjective(dt) {
-  if ((navT -= dt) <= 0) {
+  if ((navT -= dt) <= 0 || G.wpArea !== G.area) { G.wpArea = G.area;
     navT = 0.7; const o = (G.objective = objective()); G.wp = waypoint(o, G.area, P);
     $('.ot').textContent = fmt(o.t); $('.os').textContent = [o.side ? fmt(o.side) : '', G.S.repel > 0 ? `Repel ${Math.ceil(G.S.repel)}s` : ''].filter(Boolean).join(' · ');
     path = G.wp ? findPath(G.area, P, G.wp) : []; beacon.visible = !!G.wp; if (G.wp) beacon.position.set(G.wp.x, G.area.ground(G.wp.x, G.wp.z), G.wp.z);
@@ -387,7 +388,7 @@ if (params.has('debug')) {
       G.manual = true; const start = G.area.id; let t = 0, pth = [], k = 0, stuck = 0, lx = 0, lz = 0, chk = 0;
       while (t < sec) {
         if (G.busy || G.area.id !== start) break;
-        navT = Math.min(navT, 0.7); if (!pth.length || k % 20 === 0) { const o = objective(), w = D.goal || waypoint(o, G.area, P); pth = findPath(G.area, P, w); pth.push(w); D.cur = w; }
+        if (G.wpArea !== G.area) updateObjective(0); if (!pth.length || k % 20 === 0) { const o = objective(), w = D.goal || waypoint(o, G.area, P); pth = findPath(G.area, P, w); pth.push(w); D.cur = w; }
         k++; const w = D.cur;
         if (D.goal ? dTo(w) < (w.r || 1.8) : w === G.objective || (w.area === G.area.id && dTo(w) < 1.8)) {
           const cand = G.npcs.filter((n) => n.talk && n.prop !== 'sign').sort((a, b) => dTo(a, w) - dTo(b, w))[0];

@@ -116,7 +116,7 @@ export function floatText(pos, text, cls, cam) {
   if (clock.skip || (G.noRender && !G.keepFloats)) return;
   const v = pos.clone().project(cam); if (v.z > 1) return;
   const d = el(esc(text), 'float ' + (cls || ''), layer('floats'));
-  d.style.left = Math.min(92, Math.max(8, (v.x * 0.5 + 0.5) * 100 + (Math.random() * 6 - 3))) + '%'; d.style.top = Math.min(80, Math.max(12, (-v.y * 0.5 + 0.5) * 100)) + '%';
+  d.style.left = Math.min(92, Math.max(8, (v.x * 0.5 + 0.5) * 100 + (Math.random() * 6 - 3))) + '%'; d.style.top = Math.min(80, Math.max(28, (-v.y * 0.5 + 0.5) * 100)) + '%';
   setTimeout(() => d.remove(), 1300);
 }
 export function flashScreen(c = '#fff', a = 0.6) { if (clock.skip) return; const L = layer('flash'); L.style.background = c; L.animate([{ opacity: a }, { opacity: 0 }], { duration: 400, easing: 'ease-out' }); }

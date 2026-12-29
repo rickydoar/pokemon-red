@@ -39,7 +39,7 @@ const tell = (t) => say('', t);
 export async function openMenu() {
   for (;;) {
     const entries = [['team', '✦ Pokémon', 'P'], ['bag', '🎒 Bag', 'B'], ...(flag('dex') ? [['dex', '◎ Pokédex', 'X']] : []), ['map', '🗺 Map', 'M'], ['card', '🏅 Trainer Card', ''], ['save', '💾 Save', ''], ['mute', audio.muted ? '🔇 Unmute' : '🔊 Mute', 'N'], ['help', '? Controls', 'H'], ['title', '⏏ Save & Quit', '']];
-    const v = await modal('Menu', 'mainmenu', () => entries.map(([k, l, h]) => `<button data-i="${k}">${l}<kbd>${h}</kbd></button>`).join(''), (i, a) => a.close(i), { keys: (n, a) => hit('Tab') && (a.close(), true) });
+    const v = await modal('Menu', 'mainmenu', () => entries.map(([k, l, h]) => `<button data-i="${k}">${l}<kbd>${h}</kbd></button>`).join(''), (i, a) => a.close(i), { keys: (n, a) => { if (hit('Tab')) { a.close(); return true; } for (const [k, , h] of entries) if (h && hit('Key' + h)) { a.close(k); return true; } } });
     if (!v) return;
     if (v === 'save') { toast(G.save() ? 'Game saved.' : 'Could not save.'); sfx('save'); return; }
     if (v === 'title') { G.save(); await G.toTitle(); return; }
