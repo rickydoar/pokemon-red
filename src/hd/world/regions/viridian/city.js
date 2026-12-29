@@ -235,7 +235,6 @@ export function buildCity(V) {
     // garden east of the plaza
     lamp(C, 11.4, 14.2, -HP, Q.BEDS[1]);
     bench(C, 14.8, 20.0, Math.PI + 0.15);
-    V.put(C, 19, 21.2, Math.PI + 0.2, 1.1, (K) => Q.flowerCart(K), { box: [1.3, 0.7], ox: 0.3, reach: 3 });
     bed(C, 11.6, 20.4, 0.95, 4);
     tree('tree', 30, 11.5, 1.05, { variant: 0 });
   }, 170);
@@ -277,6 +276,7 @@ export function buildCity(V) {
       K.push(0, 0, -0.2); P.bench(K); K.pop();
     }, { box: [1.6, 0.45] });
     V.put(C, -25.8, -1.8, HP, 1.3, (K, c) => P.well(c), { r: 0, space: 2 });
+    V.put(C, -22.5, 3.6, 0.3, 1.1, (K) => Q.flowerCart(K), { box: [1.3, 0.7], ox: 0.3, reach: 3 });
     bench(C, -12.6, 19.4, Math.PI + 0.5);
     topiary(C, -10.8, 7.6, 1, 0.9);
     arcBed(C, 0, 15, 11.6, 3.55, 4.05, 1, 1.0);

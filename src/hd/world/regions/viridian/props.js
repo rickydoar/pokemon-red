@@ -311,8 +311,13 @@ export function mushrooms(K, x, y, z, s = 1, col = 0xe0503a) {
 export function tent(c, col) {
   const { K, W } = c, w = 1.3, h = 1.9, d = 1.4;
   for (const s of [-1, 1]) {
+    // canvas panels with a cream band and darker hem
+    const bands = [[0, 0.16, mul(col, 0.72)], [0.16, 0.62, col], [0.62, 0.76, 0xfff0d4], [0.76, 1, col]];
+    for (const [v0, v1, bc] of bands) {
+      W.mat(bc, 'cloth', FX.cloth);
+      W.grid(6, 2, (u, q) => { const v = lerp3(v0, v1, q); return [s * w * (1 - v) * (1 - 0.14 * Math.sin(u * Math.PI) * Math.sin(v * Math.PI)), v * h, (u - 0.5) * 2 * d, 0.8 + v * 0.25]; }, { n: () => [s, 0.7, 0] });
+    }
     W.mat(col, 'cloth', FX.cloth);
-    W.grid(4, 4, (u, v) => [s * w * (1 - v) * (1 - 0.08 * Math.sin(u * Math.PI) * Math.sin(v * Math.PI)), v * h, (u - 0.5) * 2 * d, 0.8 + v * 0.25], { n: () => [s, 0.7, 0] });
     // door flaps
     W.col(mul(col, 0.9)); W.grid(1, 1, (u, v) => [s * lerp3(lerp3(w, 0.55, u), 0.02, v), v * h, d + u * 0.15 * (1 - v)], { n: () => [0, 0.3, 1] });
     W.grid(1, 1, (u, v) => [s * w * (1 - v) * u, v * h, -d], { n: () => [0, 0.3, -1] });
@@ -324,7 +329,7 @@ export function tent(c, col) {
   K.mat(PAL.rope, 'rope'); for (const s of [-1, 1]) K.tube([[0, h, s * d], [0, 0, s * (d + 1.0)]], 0.015, 3);
 }
 
-/** Stone fire ring; returns nothing, the caller adds the flame. */
+/** Stone fire ring. The caller adds the flame. */
 export function fireRing(K) {
   for (let i = 0; i < 9; i++) { const a = (i / 9) * TAU; K.mat(K.vary(0xa8a098, 0.1), 'stone'); K.ball(Math.cos(a) * 0.6, 0.08, Math.sin(a) * 0.6, 0.2, 0.16, 0.18, 7, 4, { wob: 0.15 }); }
   K.mat(0x3a3030, 'soil'); K.lathe(0, 0.05, 0, [[0.55, 0], [0, 0.04]], 10);
@@ -360,10 +365,9 @@ export function rowboat(K, col = 0x3f8a6a) {
   K.mat(0xc8945c, 'wood');
   for (const u of [0, 1]) K.tube(Array.from({ length: 11 }, (_, i) => f(u, i / 10)), 0.04, 4);
   for (const v of [0.3, 0.62]) K.box(0, 0.3, (v - 0.5) * L, half(v) * 1.9, 0.05, 0.3, { b: 0.01 });
-  K.box(0, 0.05, 0, 0.7, 0.04, 2.2, { b: 0 });
+  K.box(0, 0.08, -0.2, 0.6, 0.04, 1.8, { b: 0 });
   K.rod([-0.3, 0.36, -0.9], [0.35, 0.36, 1.0], 0.025, 0.025, 4);
 }
-
 
 /** Hand cart heaped with flowers. */
 export function flowerCart(K) {

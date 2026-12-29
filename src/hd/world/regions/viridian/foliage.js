@@ -14,7 +14,7 @@ export class Foliage {
   constructor(ground) {
     this.ground = ground; this.R = rng(5150); this.cells = new Map();
   }
-  // one merged batch per 64 m cell keeps culling useful
+  // one merged batch per 80 m column keeps culling useful
   at(x, z) {
     const k = Math.floor((x + 40) / 80) + ',' + Math.floor((z + 70) / 140);
     let c = this.cells.get(k);

@@ -168,7 +168,7 @@ export function buildRoutes(V, gate) {
     for (const s of [-1, 1]) P.lowWall(C, [[wx(s * (px + 1.5), -1.4), wz(s * (px + 1.5), -1.4)], [wx(s * 12.5, -1.8), wz(s * 12.5, -1.8)]], 0.7);
     for (const s of [-1, 1]) for (let d = 6; d <= 12.5; d += 1.5) V.take(wx(s * d, -1.6), wz(s * d, -1.6), 0.8);
     post(C, 4.8, -23.6, [['FOREST', 1.2], ['VIRIDIAN', -1.9]]);
-    lant(C, -4.3, -24, 0, -24); lant(C, -4.3, -42.5, 0, -42.5); lant(C, -4.4, -47.5, 0, -47.5);
+    lant(C, -4.3, -24, 0, -24); lant(C, -4.3, -44.5, 0, -44.5);
     fence(V, C, [[-11.2, -41.5], [-10.8, -46], [-11.6, -50]]);
     fence(V, C, [[11.6, -24], [12.2, -28.5]]);
     fence(V, C, [[12.2, -39], [12.4, -44]]);
@@ -183,9 +183,13 @@ export function buildRoutes(V, gate) {
     V.spurLine([1.5, -35.5], [12, -34.5], 1.1);
     V.spurLine([12, -34.5], [21, -34], 1.0);
     bench(C, 10, -37.4, toward(38, -36));
+    for (let x = 6; x < 20; x += 1.3) for (const s of [-1, 1]) {
+      const z = lerp(-35.5, -34, (x - 1.5) / 19.5) + s * (2.0 + V.D() * 0.8);
+      if (!V.nearSpot(x, z, 2) && !V.nearGrass(x, z, 0.5) && V.free(x, z, 0.4)) V.add('flowers', x, z, 0.9 + V.D() * 0.4, { tint: s < 0 ? 3 : 1 });
+    }
     // lakeside camp outside the corridor
     const cx = 17.5, cz = -22.5;
-    C.put(cx, cz, 2.6, (c) => Q.tent(c, 0x4a90c8)); V.take(cx, cz, 3);
+    C.put(cx, cz, face(cx, cz, 14, -32), (c) => Q.tent(c, 0x4a90c8)); V.take(cx, cz, 3);
     C.put(cx + 3.6, cz - 2.2, 0, (c) => Q.fireRing(c.K)); V.fire(cx + 3.6, V.h(cx + 3.6, cz - 2.2) + 0.15, cz - 2.2, 0.6); V.take(cx + 3.6, cz - 2.2, 3);
     C.put(cx + 5.2, cz - 0.8, 0.7, (c) => Q.log(c.K, 1.8, 0.25));
     C.put(cx - 1.8, cz - 1.5, 0.4, (c) => { P.crate(c.K, 0.7); });

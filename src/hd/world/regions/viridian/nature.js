@@ -40,7 +40,7 @@ export function buildNature(V) {
 
   const vista = (x, z) =>
     inView(x, z, -62, 14, f.x, f.z + 4, 16, 11) || inView(x, z, -80, 10, f.x, f.z + 6, 10, 9) ||
-    inView(x, z, -50, 12, west[0], west[1], 13, 12) || inView(x, z, 6, -34, east[0], east[1], 10, 13) ||
+    inView(x, z, -50, 12, west[0], west[1], 13, 12) || inView(x, z, 6, -34, east[0], east[1], 10, 16) ||
     inView(x, z, -78, 11, gate.x - 4, gate.z, 13, 26) || (z > 40 && inView(x, z, 0, 30, 40, 62, 6, 10));
 
   const feeder = (x, z, m = 0) => { const ox = x - f.x, oz = z - f.z, a = ox * f.dx + oz * f.dz, c = Math.abs(-ox * f.dz + oz * f.dx); return a < 4 && a > -44 && c < f.width * 0.8 + m; };
@@ -60,6 +60,13 @@ export function buildNature(V) {
   hero(big, -66, 44, hasKind('ancient') ? 0.85 : 1.8, 7);
   hero('tree', -86, -14, 1.5, 4, { variant: 1 });
   hero('tree', 24, -52, 1.5, 4, { variant: 1 });
+
+  // a few solid boulders and lone trees inside the outer band of the routes (placed first so colliders ignore quality)
+  for (const [k, x, z, s] of [['boulder', -38, 23, 0.8], ['tree', -44, 25.5, 0.95], ['birch', -71, 25.5, 1], ['boulder', -94, 19.5, 0.75], ['tree', -11, 50.5, 0.85]]) {
+    const m = k === 'boulder' ? 1.4 * s : 0.8;
+    if (!V.ok(x, z, m) || G.pathDist(x, z) < 5) continue;
+    add(k, x, z, s, { solid: k === 'boulder' ? 1.3 * s : 0.5, space: 2 });
+  }
 
   // ---------------- waterfall ----------------
   {
@@ -213,7 +220,7 @@ export function buildNature(V) {
       if (F.mask('rock', x, z) > 0.3 || !V.free(x, z, 1)) continue;
       const open = vista(x, z), cl = fbm(x * 0.1 + 7, z * 0.1, 2);
       if (e > 7 && r2 < 0.6) continue;
-      if (r < (open ? 0.12 : 0.4)) add('bush', x, z, (open ? 0.6 : 0.85) + r2 * 0.7, { space: 1 });
+      if (r < (open ? (x > 0 && Math.abs(z - east[1]) < 7 ? 0 : 0.12) : 0.4)) add('bush', x, z, (open ? 0.6 : 0.85) + r2 * 0.7, { space: 1 });
       else if (r < 0.5 && !open) add('rock', x, z, 0.7 + r2 * 0.9, { space: 0.8 });
       else if (r < 0.72) add('fern', x, z, 0.9 + r2 * 0.7, { space: 0.6 });
       else if (r < 0.76 && !open && e > 2) add(hasKind('log') && r2 < 0.5 ? 'log' : hasKind('stump') ? 'stump' : 'boulder', x, z, hasKind('log') ? 0.8 + r2 * 0.4 : 0.6 + r2 * 0.4, { space: 2 });
@@ -227,13 +234,6 @@ export function buildNature(V) {
       if (cl > (inTown ? 0.56 : 0.53)) add('flowers', x, z, 0.8 + r2 * 0.6, { tint: Math.floor(fbm(x * 0.05, z * 0.05 + 9) * 10), space: 0.5 });
       else if (e > -3 && !inTown && r < 0.3) add('fern', x, z, 0.8 + r2 * 0.5, { space: 0.6 });
     }
-  }
-
-  // a few solid boulders and lone trees inside the outer band of the routes
-  for (const [k, x, z, s] of [['boulder', -38, 23, 0.8], ['tree', -44, 25.5, 0.95], ['birch', -71, 25.5, 1], ['boulder', -94, 19.5, 0.75], ['tree', -11, 50.5, 0.85]]) {
-    const m = k === 'boulder' ? 1.4 * s : 0.8;
-    if (!V.ok(x, z, m) || G.pathDist(x, z) < 5) continue;
-    add(k, x, z, s, { solid: k === 'boulder' ? 1.3 * s : 0.5, space: 2 });
   }
 
   // seam with the Pallet slice: echo its meadow planting on both sides of the border

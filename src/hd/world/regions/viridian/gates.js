@@ -379,5 +379,5 @@ export function buildRouteGate(V) {
   }, 350);
   for (const sd of [-1, 1]) V.take(wx(sd * 4.6, 0), wz(sd * 4.6, 0), 3);
   V.shadeGround(g.x, g.z, 5, 0.75);
-  return { g, wx, wz, px: 4.6 };
+  return { wx, wz, px: 4.6 };
 }

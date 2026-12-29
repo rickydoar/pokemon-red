@@ -94,8 +94,8 @@ export function makeCtx(ctx) {
     spurLine(a, b, w) { V.spur([Math.min(a[0], b[0]) - w, Math.min(a[1], b[1]) - w, Math.max(a[0], b[0]) + w, Math.max(a[1], b[1]) + w], (x, z) => G.segDist(x, z, a, b) - w); },
     spurDisc(cx, cz, r) { V.spur([cx - r, cz - r, cx + r, cz + r], (x, z) => Math.hypot(x - cx, z - cz) - r); },
     paint(b, fn) {
-      const i0 = clamp(Math.floor(b[0] - 1 - F.x0), 0, F.nx - 1), i1 = clamp(Math.ceil(b[2] + 1 - F.x0), 0, F.nx - 1);
-      const j0 = clamp(Math.floor(b[1] - 1 - F.z0), 0, F.nz - 1), j1 = clamp(Math.ceil(b[3] + 1 - F.z0), 0, F.nz - 1);
+      const i0 = clamp(Math.floor((b[0] - 1 - F.x0) / F.step), 0, F.nx - 1), i1 = clamp(Math.ceil((b[2] + 1 - F.x0) / F.step), 0, F.nx - 1);
+      const j0 = clamp(Math.floor((b[1] - 1 - F.z0) / F.step), 0, F.nz - 1), j1 = clamp(Math.ceil((b[3] + 1 - F.z0) / F.step), 0, F.nz - 1);
       for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) fn(F.x0 + i * F.step, F.z0 + j * F.step, (j * F.nx + i) * 4);
     },
     /** Soften the ground under a structure. */
