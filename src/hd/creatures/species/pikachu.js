@@ -207,7 +207,7 @@ function extra(G) {
 
 // ---------- animation ----------
 // up: raise arms, fw: swing arms forward, ear: + perked / - laid back, tLift: raise tail.
-const { clip, gen, get, ...K } = channels(['zap', 'swing', 'flick', 'wink', 'toe', 'free', 'slam', 'twistA']);
+const { clip, gen, get, K } = channels(['zap', 'swing', 'flick', 'wink', 'toe', 'free', 'slam', 'twistA']);
 
 const crouch = { hy: -0.035, lean: 0.3, hp: -0.1, sq: 0.1, up: -0.1, fw: 0.3, bend: 0.5, ear: -0.5, tLift: -0.2 };
 const shout = { lean: -0.2, hp: -0.25, sq: -0.07, up: 0.75, fw: -0.1, bend: 0.3, mouth: 1.05, angry: 0.7, ear: 0.6, tLift: 0.5, wag: 1, fx: 0.02, zap: 0.8 };
