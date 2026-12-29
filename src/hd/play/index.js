@@ -249,7 +249,7 @@ export function createPlay({ camera, C, P, hud, follower }) {
         pending.stage = 1; rig.pushT = 1; rig.roll = pending.style === 'wild' ? 0.25 : 0;
         const n = ctx.partner, [x, y] = n ? screen(n.x, G.area.ground(n.x, n.z) + 1.2, n.z) : here();
         POST.flashColor.set(1, 1, 1); POST.flash = 0.35; POST.shockwave(0.8, x, 1 - y);
-        return wipeIn(pending.style, x, y, (k) => { POST.radialBlur = 0.3 + k * 0.7; POST.aberration = k * 0.6; });
+        return wipeIn(pending.style, x, y, (k) => { POST.radialBlur = 0.2 + k * 0.5; POST.aberration = k * 0.35; });
       }
       if (pending.stage === 1 && to === 0) { pending.stage = 2; rig.push = rig.pushT = 0; rig.roll = 0; return wipeOut(); }
       if (pending.stage === 2 && to === 1) { pending.stage = 3; return wipeIn('door'); }

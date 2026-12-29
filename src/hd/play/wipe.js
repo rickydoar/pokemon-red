@@ -40,14 +40,14 @@ const PAINT = {
   // swirling blades for wild encounters
   swirl(k, o) {
     const R = Math.hypot(W, H), n = 8, span = (Math.PI * 2) / n;
-    for (const [lag, col] of [[0, o.edge], [0.06, o.col]]) {
-      const q = clamp((k - lag) / (1 - lag), 0, 1); if (q <= 0) continue;
+    for (const [lag, col] of [[0, o.edge], [1, o.col]]) {
+      const q = clamp(k, 0, 1), trim = lag * Math.min(0.07, q * 0.5); if (q <= 0) continue;
       g.fillStyle = col; g.beginPath();
       for (let i = 0; i < n; i++) {
         const a0 = i * span + (1 - q) * -1.6;
         g.moveTo(o.x, o.y);
         for (let j = 0; j <= 12; j++) { const t = j / 12, a = a0 + t * 1.8; g.lineTo(o.x + Math.cos(a) * R * t, o.y + Math.sin(a) * R * t); }
-        for (let j = 12; j >= 0; j--) { const t = j / 12, a = a0 + t * 1.8 + span * 1.02 * clamp(q * 1.5 - (1 - t) * 0.5, 0, 1); g.lineTo(o.x + Math.cos(a) * R * t, o.y + Math.sin(a) * R * t); }
+        for (let j = 12; j >= 0; j--) { const t = j / 12, w = span * 1.02 * clamp(q * 1.5 - (1 - t) * 0.5, 0, 1), a = a0 + t * 1.8 + Math.max(0, w - trim * (1 - q)); g.lineTo(o.x + Math.cos(a) * R * t, o.y + Math.sin(a) * R * t); }
         g.closePath();
       }
       g.fill();
@@ -56,7 +56,7 @@ const PAINT = {
   // staggered diagonal slashes for trainer battles
   slash(k, o) {
     const n = 7, bh = H / n, sk = H * 0.35;
-    for (const [lag, col] of [[0, o.edge], [0.1, o.col]]) {
+    for (const [lag, col] of [[0, '#fff4dc'], [0.012, o.edge], [0.07, o.col]]) {
       g.fillStyle = col;
       for (let i = 0; i < n; i++) {
         const q = ease.out(clamp(((k - lag) / (1 - lag)) * 1.6 - ((i * 3) % n) / n * 0.6, 0, 1)); if (q <= 0) continue;
@@ -73,8 +73,10 @@ const PAINT = {
     const e = k, off = (1 - e) * (H * 0.75 + 60);
     for (const s of [-1, 1]) {
       g.save(); g.translate(W / 2, H / 2 + s * off); g.rotate(-0.12 * (1 - e)); g.scale(1, s);
-      g.fillStyle = o.edge; g.fillRect(-W, 0, W * 2, H);
-      g.fillStyle = s < 0 ? o.top : o.col; g.fillRect(-W, 14, W * 2, H);
+      g.fillStyle = INK; g.fillRect(-W, -1, W * 2, H);
+      g.fillStyle = o.edge; g.fillRect(-W, 16, W * 2, 6);
+      const gr = g.createLinearGradient(0, 22, 0, H * 0.5); gr.addColorStop(0, s < 0 ? o.top : o.col); gr.addColorStop(1, s < 0 ? '#5e1424' : INK);
+      g.fillStyle = gr; g.fillRect(-W, 22, W * 2, H);
       g.restore();
     }
     if (k > 0.85) { const a = (k - 0.85) / 0.15; g.fillStyle = INK; g.beginPath(); g.arc(W / 2, H / 2, H * 0.16 * a, 0, 7); g.fill(); g.strokeStyle = o.edge; g.lineWidth = 8; g.stroke(); }
@@ -99,7 +101,7 @@ const STYLES = {
   cave: { kind: 'iris', col: '#07060c', edge: '#8a90ff', in: 0.4, out: 0.5 },
   wild: { kind: 'swirl', col: INK, edge: '#f6cf72', in: 0.6, out: 0.45, reveal: 'split', mark: '#f6cf72' },
   trainer: { kind: 'slash', col: INK, edge: '#ef4b3f', in: 0.6, out: 0.45, reveal: 'split', mark: '#ffffff' },
-  boss: { kind: 'halves', col: '#141c36', top: '#b8262c', edge: '#f6cf72', in: 0.65, out: 0.5, reveal: 'split', mark: '#f6cf72' },
+  boss: { kind: 'halves', col: '#2a3560', top: '#c8323a', edge: '#f6cf72', in: 0.65, out: 0.5, reveal: 'split', mark: '#f6cf72' },
 };
 
 function paint(kind, k, o, markA = 0) {

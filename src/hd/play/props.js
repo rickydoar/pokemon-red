@@ -13,6 +13,7 @@ export function makePickup(item, x, y, z) {
   const rare = RARE.has(item), col = rare ? 0xffc040 : 0x7fd8ff;
   const obj = new THREE.Group(), body = new THREE.Group(); obj.position.set(x, y, z); obj.add(body);
   const ball = makeHDBall(rare ? 'treasure' : 'pokeball', 0.24); body.add(ball);
+  ball.traverse((o) => { o.castShadow = false; o.userData.noReflect = true; }); // the blob shadow grounds it
   const halo = glow('halo', col, 0.95, { power: 1.3, a: 0.55 }); body.add(halo);
   const sigil = glow('sigil', col, 0.85, { flat: true, power: 1.2, a: 0.7 }); sigil.position.y = 0.06;
   const shade = glow('shadow', 0x101830, 0.42, { flat: true, power: 1, a: 0.35 }); shade.position.y = 0.05;
@@ -158,9 +159,10 @@ export function makeBeacon() {
   const gemMat = toon({ color: 0xffb020, character: true, key: 'play-gem',
     outc: `{ vec3 V = normalize(vViewPosition); float f = dot(normal, normalize(vec3(.4,.7,.5)));
       float sweep = smoothstep(.08,0.,abs(vHdL.y+vHdL.x*.5-(fract(uTime*.5)*1.6-.8)));
-      outgoingLight = mix(vec3(.75,.22,.01), vec3(1.7,.85,.08), smoothstep(-.4,.8,f)) + sweep*.8;
+      outgoingLight = mix(vec3(.8,.2,.01), vec3(1.9,.95,.1), smoothstep(-.5,.8,f)) + sweep*.8;
       outgoingLight += vec3(1.,.8,.4)*smoothstep(.6,.95,1.-max(dot(normal,V),0.))*.3; }` });
   const core = new THREE.Mesh(cg, gemMat); gem.add(core);
+  const edge = new THREE.Mesh(cg, toon({ color: 0x6a2a08, character: true, side: THREE.BackSide, key: 'play-gemline', outc: 'outgoingLight = vec3(.32,.1,.01);' })); edge.scale.setScalar(1.12); core.add(edge);
   // gilded frame
   const B = new Parts();
   B.add(new THREE.TorusGeometry(0.5, 0.025, 6, 48, TAU * 0.82), 0xffe0a0, { glow: 0.7 });
@@ -193,8 +195,9 @@ export function makeBeacon() {
       halo.a = 0.4 * vis;
       const H = indoor ? 3 : 22 + far * 40, W = indoor ? 0.35 : 0.55 + far * 1.8;
       shaft.scale.set(W, H, W); inner.scale.set(W * 0.3, H * 0.8, W * 0.3);
+      shaft.position.y = inner.position.y = indoor ? 0 : gem.position.y;
       const k = indoor ? 0.25 : clamp((d - 8) / 30, 0.2, 1);
-      shaft.a = 0.6 * vis * k; inner.a = 0.3 * vis * k;
+      shaft.a = (0.6 + far * 0.5) * vis * k; inner.a = (0.3 + far * 0.3) * vis * k;
       sigil.a = 0.8 * vis; sigil.scale.setScalar(indoor ? 0.9 : 1.5);
       if (fx && d < 40 && (moteT -= dt) < 0) { moteT = 0.18; const a = rand(0, TAU), r = rand(0.2, 0.9); fx.spawn('mote', obj.position.x + Math.cos(a) * r, obj.position.y + 0.2, obj.position.z + Math.sin(a) * r, { vy: rand(1.2, 2.4), c: 0xffc860, I: 2.2, s: 0.08, s1: 0.02, life: 1.8, fin: 0.2 }); }
     },

@@ -44,7 +44,7 @@ void main(){
       float rr = (i == 0 ? .5 : .36+.08*sin(fi*7.+seed*30.))*(1.-.75*smoothstep(.35,1.,k));
       float e = length(p-c0)-rr; if (e < d) { d = e; lc = (p-c0)/max(rr,.01); }
     }
-    a = smoothstep(.12,-.22,d);
+    a = smoothstep(.14,-.3,d);
     float sh = smoothstep(-.5,.4, lc.y*.4+p.y*.9+lc.x*.2);
     c *= mix(light*vec3(.86,.84,.94), light*1.1, sh);
   } else if (kind < 1.5) {
@@ -157,7 +157,7 @@ export class PlayFX {
       const a = rand(0, 6.28), sp = rand(0.8, 2.2) * power;
       this.spawn('leaf', x + Math.cos(a) * 0.4, y + rand(0.8, 1.15), z + Math.sin(a) * 0.4, {
         vx: Math.cos(a) * sp + vx * 0.3, vy: rand(2.4, 4.4) * (0.6 + 0.4 * power), vz: Math.sin(a) * sp + vz * 0.3, g: 5.5, drag: 2.4, flut: 1.4,
-        c: cols[i % cols.length], I: 1.15, s: rand(0.11, 0.18), life: rand(0.9, 1.4), spin: rand(-7, 7), fout: 0.3, floor: y + 0.05 });
+        c: cols[i % cols.length], I: 1.15, s: rand(0.09, 0.15), life: rand(0.9, 1.4), spin: rand(-7, 7), fout: 0.3, floor: y + 0.05 });
     }
   }
   sparkle(x, y, z, c, n = 10, sp = 2.5, o = {}) {

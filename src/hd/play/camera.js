@@ -64,11 +64,11 @@ export class CameraRig {
     // three-quarter two-shot, on whichever side is open and nearest the current view
     const dist = clamp(3.9 + sep * 0.8, 4.8, 8), eye = mid.clone().setY(mid.y + 0.8);
     let best = null;
-    const ideal = low ? 1.4 : 1.1;
-    for (const pitch of [0.14, 0.32]) for (const off of [ideal, -ideal, ideal + 0.3, -ideal - 0.3, ideal - 0.25, 0.25 - ideal, 1.75, -1.75]) {
+    const ideal = low ? 1.4 : 1.2;
+    for (const pitch of [0.14, 0.32]) for (const off of [ideal, -ideal, ideal + 0.3, -ideal - 0.3, ideal - 0.2, 0.2 - ideal, 1.8, -1.8, 0.8, -0.8]) {
       const a = axis + Math.PI + off, cp = Math.cos(pitch), ux = Math.sin(a) * cp, uz = Math.cos(a) * cp;
       const free = clearance(A, eye, ux, Math.sin(pitch), uz, dist, 0);
-      let score = free * 2 - Math.abs(angDiff(this.yaw, a)) * 0.7 - Math.abs(Math.abs(off) - ideal) * 1.5 - pitch * 4;
+      let score = free * 2 - Math.abs(angDiff(this.yaw, a)) * 0.5 - Math.abs(Math.abs(off) - ideal) * 3 - pitch * 4;
       for (const f of [0.5, 0.8, 1]) if (A.blocked(mid.x + ux * dist * f, mid.z + uz * dist * f, 0.5)) score -= 1.5;
       if (!best || score > best.score) best = { score, yaw: a, pitch, dist: Math.max(3, free) };
     }
@@ -79,7 +79,7 @@ export class CameraRig {
     const P = this.P, C = this.C, room = A.indoor && !A.cave, y = A.ground(P.x, P.z), wide = this.cam.aspect > 1.2;
     const shift = (mid, yaw, dist, k) => { if (wide) { mid.x += Math.cos(yaw) * dist * k; mid.z -= Math.sin(yaw) * dist * k; } return mid; };
     if (A.indoor) {
-      const dist = A.cave ? Math.min(C.dist * 0.7, 9) : C.dist * 0.85, back = wide ? -0.1 : 0.12;
+      const dist = A.cave ? Math.min(C.dist * 0.7, 9) : C.dist * 0.72, back = wide ? -0.1 : 0.12;
       const mid = shift(new THREE.Vector3(P.x - Math.sin(C.yaw) * dist * back, y + 1, P.z - Math.cos(C.yaw) * dist * back), C.yaw, dist, 0.24);
       return this.setShot({ mid, yaw: C.yaw, pitch: Math.max(A.cam?.minPitch ?? (room ? 0.5 : 0.35), C.pitch - 0.1), dist, fov: 46, dof: 0.3, drift: 0.03 });
     }

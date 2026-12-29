@@ -180,8 +180,8 @@ export function updateFollower(f, dt, ctx) {
     want = slot || P; keep = slot ? 0.15 : 1.5 + f.r;
   } else if (ctx.partner === f) {
     face = toward(f, P); look = P;
-    const gap = 0.75 + f.r;
-    if (dist < gap - 0.1) { const a = toward(P, f); want = { x: P.x + Math.sin(a) * gap, z: P.z + Math.cos(a) * gap }; keep = 0.05; pace = 2; }
+    const gap = 0.7 + f.r;
+    if (Math.abs(dist - gap) > 0.12) { const a = toward(P, f); want = { x: P.x + Math.sin(a) * gap, z: P.z + Math.cos(a) * gap }; keep = 0.05; pace = 2; }
   } else if (ctx.partner && !ctx.cheer) {
     f.goal = null; f.act = null;
     // stand beside the player, on the far side from the camera so nobody is hidden
