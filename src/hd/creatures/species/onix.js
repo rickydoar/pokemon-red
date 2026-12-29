@@ -6,9 +6,9 @@ import { A3, f, v3, ROCK_HEAD, rockEyes, stoneSkin, clipSet, animator, Spring, h
 // Onix: a chiseled stone serpent. Geometry is sculpted offline by tools/bake/onix.mjs; this file
 // holds the shared landmarks, the shading and the spine rig that drives every clip.
 
-const SIZE = 2.95;
+const SIZE = 2.88;
 const HC = [0, 0.92, 0.1]; // head origin in bind space; x stays 0 so the face mirrors
-const HK = 0.83;
+const HK = 0.9;
 const H = (x, y, z) => [HC[0] + x * HK, HC[1] + y * HK, HC[2] + z * HK];
 
 // Head-local frame shared with the offline sculpt in tools/bake/onix-head.mjs.
@@ -53,7 +53,7 @@ const RAD = [0.122, 0.142, 0.15, 0.146, 0.136, 0.124, 0.112, 0.101, 0.091, 0.082
 const N = RAD.length, NA = 5;
 const GAP = (i, j) => (RAD[i] + RAD[j]) * 0.74;
 const SOCK = [0, 0.01, -0.12]; // where the neck enters the skull, head-local
-const SOCK_D = 0.07;
+const SOCK_D = 0.075;
 const RISE = 0.11; // the anchor rides above the ground so the body curves smoothly into the tail
 const ANCHOR = new THREE.Vector3(-0.23, RAD[NA] * 0.9 + RISE, -0.3);
 const REST_T = new THREE.Vector3(0.15, 0.92, 0.0); // neck socket at rest
@@ -141,7 +141,7 @@ function layout(S, c) {
     th += lerp(rest, run, c.mv) + c.wag * Math.sin(c.ph - j * 0.7) * (0.05 + 0.15 * u);
     const L = GAP(i - 1, i), prev = S.p[i - 1];
     const lift = c.tail * smooth(0.45, 1, u) * 0.16 + c.ripple * Math.max(0, Math.sin(c.ph - i * 0.8)) * 0.03;
-    const y = RAD[i] * 0.9 + lift + (j === 0 ? RISE * 0.4 : j === 1 ? RISE * 0.1 : 0), dy = clamp(y - prev.y, -L * 0.8, L * 0.8), hz = Math.sqrt(L * L - dy * dy);
+    const y = RAD[i] * 1.0 + lift + (j === 0 ? RISE * 0.4 : j === 1 ? RISE * 0.1 : 0), dy = clamp(y - prev.y, -L * 0.8, L * 0.8), hz = Math.sqrt(L * L - dy * dy);
     S.p[i].set(prev.x + Math.sin(th) * hz, prev.y + dy, prev.z - Math.cos(th) * hz);
   }
   // frames, transported outward from the anchor
@@ -172,7 +172,7 @@ const SET = clipSet(
     const follow = { ...strike, z: 0.32, y: -0.2, mouth: 0, jaw: -1, pitch: 0.16, tail: 0.2 };
     const inhale = { z: -0.16, y: 0.1, arch: 0.8, reach: 0.6, pitch: -0.42, angry: 0.9, mouth: 0.3, glow: 0.4, curl: 0.15, tail: 0.5 };
     const roarOut = { z: 0.2, y: -0.06, arch: -0.4, pitch: -0.14, angry: 1, mouth: 1.2, shake: 0.8, glow: 0.4, ripple: 1, tail: 0.8, curl: -0.15 };
-    const roar = { y: 0.12, z: -0.06, arch: 0.4, reach: 0.6, pitch: -0.45, angry: 1, mouth: 1.2, tail: 1, ripple: 0.6, curl: -0.1 };
+    const roar = { y: 0.08, z: -0.02, arch: 0.4, reach: 0.5, pitch: -0.3, angry: 1, mouth: 1.1, tail: 1, ripple: 0.6, curl: -0.1 };
     const low = { y: -0.24, z: 0.0, arch: 0.7, pitch: 0.4, curl: 0.3, jaw: -1 };
     const hit = { z: -0.2, y: 0.04, x: 0.06, arch: 0.6, pitch: -0.5, yaw: 0.35, roll: 0.28, hurt: 1, mouth: 0.8, tail: 0.7, curl: -0.15 };
     const cheer = { y: 0.12, pitch: -0.35, reach: 0.5, happy: 1, mouth: 0.9, wag: 1.5, tail: 1.2, wave: 0.04 };
@@ -185,7 +185,7 @@ const SET = clipSet(
       battle: { y: -0.04, z: 0.04, arch: 0.35, pitch: 0.06, angry: 0.5, mouth: 0.12, tail: 0.25 },
       windup: wind, strike,
       clips: {
-        intro: clip(1.4, [[0, { ...low, blink: 1 }], [0.12, { ...low, angry: 0.6 }], [0.4, { ...roar, y: 0.16 }, 'out'], [0.5, { ...roar, shake: 1 }], [0.8, { ...roar, shake: 0.3, yaw: 0.15 }], [1, {}]]),
+        intro: clip(1.4, [[0, { ...low, blink: 1 }], [0.12, { ...low, angry: 0.6 }], [0.4, { ...roar, y: 0.12 }, 'out'], [0.5, { ...roar, shake: 1 }], [0.8, { ...roar, shake: 0.3, yaw: 0.15 }], [1, {}]]),
         attack: clip(0.9, [[0, {}], [0.26, wind, 'out'], [0.31, { ...wind, z: -0.21 }], [0.5, strike, 'swing'], [0.58, { ...follow, shake: 0.7 }], [0.72, follow, 'out'], [1, {}]]),
         shoot: clip(1.0, [[0, {}], [0.28, inhale, 'out'], [0.4, roarOut, 'snap'], [0.78, { ...roarOut, z: 0.16, shake: 0.4 }], [1, {}]]),
         charge: clip(1.1, [[0, {}], [0.25, strain, 'out'], [0.82, { ...strain, y: -0.16, mouth: 0.45, glow: 1, shake: 1.2, ripple: 1, tail: 0.6, sheen: 1 }, 'lin'], [1, { sheen: 1 }]]),
@@ -295,14 +295,14 @@ function apply(ctx, st) {
 }
 
 const mod = creature({
-  id: 'onix', size: SIZE, height: 1.22, center: 0.6, radius: 0.48, mouthBone: 'skull',
-  base: { c: 0xaeaba6, c2: 0x929092, lo: 0, hi: 0.9 },
+  id: 'onix', size: SIZE, height: 1.25, center: 0.62, radius: 0.5, mouthBone: 'skull',
+  base: { c: 0xa8a5a1, c2: 0x8a888c, lo: 0, hi: 0.95 },
   colors: { maw: 0x3a2a33, tongue: 0x6e424c },
   shiny: { base: { c: 0xbcc45a, c2: 0x849a3a } },
   line: 0x2a2834, ao: 0x7e7a90, glow: 0xffc070,
   shade: { ramp: 0.12, soft: 0.14, rim: 0.4, spec: 0, shade: 0xf0ecf8, amb: 1.0 },
   glslHead: ROCK_HEAD, glsl: TONE, glslFace: face,
-  build, bake: { head: HEAD, spine: { rad: RAD, p: BIND.p, q: BIND.q } }, attach, anim: { plan: 'serpent', fall: 'none', pose },
+  build, bake: { head: HEAD, spine: { rad: RAD, p: BIND.p, q: BIND.q, bulk: 1.1 } }, attach, anim: { plan: 'serpent', fall: 'none', pose },
 });
 // Baked by tools/bake/onix.mjs; hiding `sculpt` keeps the kit's SDF baker from overwriting it.
 const { sculpt, ...rest } = mod;

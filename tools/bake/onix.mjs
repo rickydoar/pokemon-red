@@ -11,7 +11,7 @@ const t0 = Date.now(), S = onix.rig(), { head: K, spine: SP } = onix.def.bake;
 const head = await meshShells(headShells(K), { draft: process.argv.includes('--draft') });
 
 // Spheres standing in for each piece when shading the contact between neighbours.
-const occ = SP.rad.map((r, i) => ({ c: SP.p[i], r: r * 0.9 }));
+const occ = SP.rad.map((r, i) => ({ c: SP.p[i], r: r * 0.98 }));
 const headOcc = { c: new THREE.Vector3(0, 0.01 * K.HK, -0.03 * K.HK).add(new THREE.Vector3(...K.HC)), r: 0.15 * K.HK };
 const dirs = spread(48, 3, 0);
 function contact(p, n, list, reach) {
@@ -52,7 +52,8 @@ head.forEach((m, j) => emit(m, HM, j ? 'maw' : 'skull', (i, w) => [
 SP.rad.forEach((r, i) => {
   const big = r > 0.085, mid = r > 0.055;
   const m = boulder(r, 11 + i * 5, { n: big ? 17 : mid ? 14 : 12, chips: big ? 2 : mid ? 1 : 0, detail: big ? 2 : mid ? 1 : 0 });
-  const M = new THREE.Matrix4().compose(SP.p[i], SP.q[i], new THREE.Vector3(1, 1, 1));
+  // widen each stone across the spine so the body reads as one heavy mass
+  const M = new THREE.Matrix4().compose(SP.p[i], SP.q[i], new THREE.Vector3(SP.bulk, 1.06, SP.bulk));
   const near = [i ? occ[i - 1] : headOcc, occ[i + 1]].filter(Boolean), tint = 0.15 + ((i * 5) % 7) / 8;
   emit(m, M, 'seg' + i, (k, w) => [[contact(p, n, near, r * 0.75), 0, 0.5 + m.edge[k] * 0.14, tint], w]);
 });
