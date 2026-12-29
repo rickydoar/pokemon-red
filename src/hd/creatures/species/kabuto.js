@@ -173,7 +173,7 @@ if (vAux.z < .25) {
   float belly = smoothstep(.15,.10,l.y)*(1.-smoothstep(.12,.2,abs(l.x)))*(1.-smoothstep(.05,.2,l.z));
   float seg = abs(fract(l.z*7.+abs(l.x)*1.5)-.5);
   col += uPal[4]*.25*belly*smoothstep(.02,.12,seg);
-  gIn = .8; gForm = 0.;
+  gIn = .95; gForm = 0.;
   vec3 ed = q-EP;
   vec2 e = vec2(dot(ed,EX)/.080, dot(ed,EY)/.076);
   if (dot(ed,EN) > -.2 && p.z > .1) {

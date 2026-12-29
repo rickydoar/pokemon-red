@@ -329,6 +329,7 @@ mat3 fM = mat3(modelViewMatrix);
 vAX=fM[0]; vAY=fM[1]; vAZ=fM[2];`).replace('#include <common>', '#include <common>\nvarying vec3 vBN; varying vec3 vAX; varying vec3 vAY; varying vec3 vAZ;');
         s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + FNORM)
           .replace('vec3 Vd = normalize(vViewPosition);', `}\n${OUTC}\n{\nvec3 Vd = normalize(vViewPosition);`)
+          .replace('base += uGlowC*uFace.z*', 'base += (1.-gIn)*uGlowC*uFace.z*')
           .replace('outgoingLight = base + totalEmissiveRadiance', 'outgoingLight = base + gEmit + totalEmissiveRadiance');
       };
       const line = ctx.pivot.children.find((m) => m !== ctx.mesh && m.isSkinnedMesh);
