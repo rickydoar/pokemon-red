@@ -1,4 +1,5 @@
 import { flower, leaf, PAL } from '../../town/parts.js';
+import { EXTRA_KINDS } from '../../nature/extra.js';
 import { Flora } from './flora.js';
 import { F, PI, TAU, Q, seg, mix, mul, rgb, archPts, roundRect, curve, part } from './kit.js';
 
@@ -170,6 +171,7 @@ export function shell(B, H, { wall, wallSlot = 0, cap = C.ink, thick = 0.4, laye
   S.m(0xd8c8b8); S.box(0, -0.31, hd + thick / 2, gap * 2, 0.6, thick, { b: 0.02 });
 }
 
+// Autumn kinds get a local recolor until the shared library provides them.
 const FALL = { autumn: 1, maple: 1, ginkgo: 1, autumnbush: 1 };
 
 /** Garden diorama around the cutaway room. Trees and beds come from the shared nature kit. */
@@ -179,7 +181,7 @@ export function surroundings(B, { grass = 0x5f9a3a, grass2 = 0x86b448, path = 0x
   let nth = 0;
   const put = (kind, x, z, s, o = {}) => {
     const r = O.R() * TAU, variant = nth++ % 2;
-    if (FALL[kind]) (B.floraOut ||= new Flora(O, 5)).outdoor(kind, x, y, z, s, r, variant, O);
+    if (FALL[kind] && !EXTRA_KINDS[kind]) (B.floraOut ||= new Flora(O, 5)).outdoor(kind, x, y, z, s, r, variant, O);
     else items.push({ kind, x, y, z, s, r, variant, ...o });
   };
   O.m(grass, 0, 'leaf'); O.us = 0.12;
