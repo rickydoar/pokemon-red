@@ -1,21 +1,18 @@
 import * as THREE from 'three';
 import { creature, clip } from '../kit/index.js';
 import { BATTLE, WINDUP, STRIKE } from '../kit/clips.js';
-import { clamp, damp, lerp, smooth } from '../../../core.js';
+import { clamp, lerp, smooth } from '../../../core.js';
 
 // Shared helpers for the fossil Pokémon (Omanyte, Kabuto).
-// Their shells are parametric meshes rather than blended primitives, so they are built here and
-// written in the kit's .bin layout. Rebake with:
-//   node -e "import('./src/hd/creatures/families/fossils.js').then((m) => m.bake('omanyte', 'kabuto'))"
+// Their shells are parametric meshes rather than blended primitives, so each species builds its
+// own mesh in def.mesh(G). Bake it with `node tools/bake/fossils.mjs [id...]`.
 
-export { clamp, damp, lerp, smooth };
+export { clamp, lerp, smooth };
 export const TAU = Math.PI * 2;
 export const f5 = (v) => (+v).toFixed(5);
 export const v3 = (a) => `vec3(${a.map(f5).join(',')})`;
-export const v2 = (a, b) => `vec2(${f5(a)},${f5(b)})`;
 const V = (a) => (a.isVector3 ? a.clone() : new THREE.Vector3(a[0], a[1], a[2]));
 export const gauss = (x, w) => Math.exp(-(x / w) * (x / w));
-export const smax = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.max(a, b) + h * h * k * 0.25; };
 
 /** Piecewise smooth interpolation through [[x, y], ...] sorted by x. */
 export function keys(K, x) {
@@ -144,50 +141,6 @@ export function chainW(bones, joints, t, soft = 0.08) {
   return bones.map((b, i) => [b, w[i]]);
 }
 
-/** Darken vertices by sampling a distance field around them. */
-export function occlude(G, from, to, dist, reach = 0.1, amt = 1) {
-  for (let i = from; i < to; i++) {
-    const k = i * 3; let occ = 0, wt = 1, tot = 0;
-    for (let s = 1; s <= 5; s++) {
-      const h = (reach * s) / 5, d = dist(G.pos[k] + G.nor[k] * h, G.pos[k + 1] + G.nor[k + 1] * h, G.pos[k + 2] + G.nor[k + 2] * h);
-      occ += clamp((h - d) / h, 0, 1) * wt; tot += wt; wt *= 0.8;
-    }
-    G.ao[i] *= 1 - (amt * occ) / tot;
-  }
-}
-export const sdEll = (x, y, z, c, r) => { const a = (x - c[0]) / r[0], b = (y - c[1]) / r[1], d = (z - c[2]) / r[2]; return (Math.hypot(a, b, d) - 1) * Math.min(r[0], r[1], r[2]); };
-
-// ---------------------------------------------------------------- baking (node only)
-function encode(G, S) {
-  const nv = G.n; let ext = 0; for (const v of G.pos) { if (!Number.isFinite(v)) throw new Error('NaN in mesh'); ext = Math.max(ext, Math.abs(v)); }
-  const q = Math.ceil(ext * 10) / 10, u8 = (v) => Math.round(clamp(v, 0, 1) * 255);
-  const Q = new Int16Array(nv * 3 + (nv & 1)), N = new Int8Array(nv * 4), X = new Uint8Array(nv * 4), C = new Uint8Array(nv * 8);
-  for (let i = 0; i < nv * 3; i++) Q[i] = Math.round((G.pos[i] / q) * 32767);
-  for (let i = 0; i < nv; i++) {
-    for (let k = 0; k < 3; k++) N[i * 4 + k] = Math.round(G.nor[i * 3 + k] * 127);
-    X[i * 4] = u8(G.ao[i]); X[i * 4 + 1] = 0; X[i * 4 + 2] = u8(G.part[i]); X[i * 4 + 3] = 255;
-    for (let k = 0; k < 8; k++) C[i * 8 + k] = u8(G.dat[i * 8 + k]);
-  }
-  let meta = JSON.stringify({ nv, ni: G.idx.length, q, nl: 8, bones: S.bones.map((b) => [b.name, b.parent, b.pos.map((v) => +v.toFixed(4))]) });
-  while (meta.length % 4) meta += ' ';
-  const head = new Uint32Array([meta.length]), parts = [head, new TextEncoder().encode(meta), Q, N, X, new Uint8Array(G.si), new Uint8Array(G.sw), C, new Uint16Array(G.idx)];
-  const out = new Uint8Array(parts.reduce((s, p) => s + p.byteLength, 0)); let o = 0;
-  for (const p of parts) { out.set(new Uint8Array(p.buffer, p.byteOffset, p.byteLength), o); o += p.byteLength; }
-  return out;
-}
-export async function bake(...ids) {
-  const proc = globalThis.process, fs = proc.getBuiltinModule('node:fs'), zlib = proc.getBuiltinModule('node:zlib'), url = proc.getBuiltinModule('node:url');
-  const dir = url.fileURLToPath(new URL('../../../../public/hd/creatures/', import.meta.url));
-  fs.mkdirSync(dir, { recursive: true });
-  for (const id of ids) {
-    const mod = (await import(new URL(`../species/${id}.js`, import.meta.url).href)).default, S = mod.sculpt(), G = new Geo(S);
-    mod.def.mesh(G);
-    const file = zlib.gzipSync(encode(G, S), { level: 9 });
-    fs.writeFileSync(dir + id + '.bin', file);
-    console.log(`${id}: ${G.n} verts, ${G.idx.length / 3} tris, ${S.bones.length} bones, ${(file.length / 1024).toFixed(0)} KiB`);
-  }
-}
-
 // ---------------------------------------------------------------- shading
 const HEAD = /* glsl */`
 varying vec3 vBN; varying vec3 vAX; varying vec3 vAY; varying vec3 vAZ;
@@ -256,21 +209,27 @@ export function modelMatrix(ctx, bone, out = _m) {
   for (let b = bone; b && b !== top; b = b.parent) { b.updateMatrix(); out.premultiply(b.matrix); }
   return out;
 }
+const probeCache = new WeakMap();
 /** Extreme bind-space points per bone, used to keep the posed body above the floor. */
-export function probes(ctx, names, count = 40) {
-  const g = ctx.mesh.geometry, P = g.attributes.position, SI = g.attributes.skinIndex, SW = g.attributes.skinWeight, out = [];
-  const dirs = [[0, -1, 0], [0, 1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]];
-  for (let i = 0; i < count; i++) { const y = 1 - (2 * (i + 0.5)) / count, r = Math.sqrt(1 - y * y), a = i * 2.39996; dirs.push([Math.cos(a) * r, y, Math.sin(a) * r]); }
-  for (const n of names) {
-    const bi = ctx.bones.indexOf(ctx.B[n]), best = dirs.map(() => -1e9), at = dirs.map(() => -1);
-    for (let i = 0; i < P.count; i++) {
-      if (SI.getX(i) !== bi || SW.getX(i) < 0.5) continue;
-      const x = P.getX(i), y = P.getY(i), z = P.getZ(i);
-      for (let k = 0; k < dirs.length; k++) { const d = dirs[k], s = x * d[0] + y * d[1] + z * d[2]; if (s > best[k]) { best[k] = s; at[k] = i; } }
-    }
-    const b = ctx.B[n]; out.push({ b, pts: [...new Set(at)].filter((i) => i >= 0).map((i) => new THREE.Vector3().fromBufferAttribute(P, i).sub(b.userData.bind)) });
+export function probes(ctx, names, count = 160) {
+  const g = ctx.mesh.geometry; let cache = probeCache.get(g); if (!cache) probeCache.set(g, (cache = {}));
+  const key = names.join() + count;
+  if (!cache[key]) {
+    const P = g.attributes.position.array, SI = g.attributes.skinIndex.array, SW = g.attributes.skinWeight.array, n = P.length / 3;
+    const dirs = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) { const y = 1 - (2 * (i + 0.5)) / count, r = Math.sqrt(1 - y * y), a = i * 2.39996; dirs.set([Math.cos(a) * r, y, Math.sin(a) * r], i * 3); }
+    cache[key] = names.map((nm) => {
+      const bi = ctx.bones.indexOf(ctx.B[nm]), best = new Float32Array(count).fill(-1e9), at = new Int32Array(count).fill(-1);
+      for (let i = 0; i < n; i++) {
+        if (SI[i * 4] !== bi || SW[i * 4] < 128) continue;
+        const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2];
+        for (let k = 0; k < count; k++) { const d = x * dirs[k * 3] + y * dirs[k * 3 + 1] + z * dirs[k * 3 + 2]; if (d > best[k]) { best[k] = d; at[k] = i; } }
+      }
+      const bind = ctx.B[nm].userData.bind;
+      return { nm, pts: [...new Set(at)].filter((i) => i >= 0).map((i) => new THREE.Vector3(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]).sub(bind)) };
+    });
   }
-  return out;
+  return cache[key].map((e) => ({ b: ctx.B[e.nm], pts: e.pts }));
 }
 export function lowest(ctx, pr) {
   let lo = 1e9;
@@ -289,27 +248,31 @@ export function ground(ctx, bone, pr, floor = 0.004) {
  * tip: bind-space end point. rad[i]: clearance radius at the end of segment i.
  */
 export class Limb {
-  constructor(bones, tip, rad) {
-    this.b = bones; this.rad = rad;
+  constructor(bones, tip, rad, bulge = []) {
+    this.b = bones; this.rad = rad; this.bulge = bulge;
     this.seg = bones.map((b, i) => (i < bones.length - 1 ? bones[i + 1].userData.rest.clone() : new THREE.Vector3(...tip).sub(b.userData.bind)));
     this.len = this.seg.map((s) => s.length());
     this.dir = this.seg.map((s) => s.clone().normalize());
     this.end = bones.map(() => new THREE.Vector3());
+    // never demand more clearance than the bind pose has
+    this.rad = rad.map((r, i) => Math.min(r, Math.max(0.005, bones[i].userData.bind.y + this.seg[i].y - 0.006)));
   }
   /** M: model matrix of the parent. Bends joints up out of the floor; `limp` lets them sag under gravity. */
   solve(M, floor = 0, limp = 0) {
-    M.decompose(_p, _pq, _sc); const s = _sc.y;
+    M.decompose(_p, _pq, _sc); let s = _sc.y;
     _p.copy(this.b[0].position).applyMatrix4(M);
     for (let i = 0; i < this.b.length; i++) {
-      const b = this.b[i];
+      const b = this.b[i]; s *= b.scale.y;
       _q.copy(_pq).multiply(b.quaternion);
       _v.copy(this.seg[i]).multiplyScalar(s).applyQuaternion(_q);
       const L = this.len[i] * s, minY = floor + this.rad[i] * s;
       _ax.copy(_v).normalize(); _w.copy(_ax);
       let fix = false;
       if (limp > 0) { _w.y -= limp; _w.normalize(); fix = true; }
-      if (_p.y + _w.y * L < minY && L > 1e-5) {
-        const dy = clamp(minY - _p.y, -L, L), h = Math.sqrt(Math.max(0, L * L - dy * dy));
+      let need = minY - _p.y;
+      if (this.bulge[i]) need = Math.max(need, (floor + this.bulge[i] * s - _p.y) * 2);
+      if (_w.y * L < need && L > 1e-5) {
+        const dy = clamp(need, -L, L), h = Math.sqrt(Math.max(0, L * L - dy * dy));
         let hx = _w.x, hz = _w.z, hl = Math.hypot(hx, hz);
         if (hl < 1e-4) { hx = 0; hz = 1; hl = 1; }
         _w.set((hx / hl) * h, dy, (hz / hl) * h).normalize(); fix = true;
@@ -333,7 +296,6 @@ const zero = (o) => Object.fromEntries(Object.keys(o).map((k) => [k, 0]));
 export function channels(map) {
   const conv = (o) => { const r = {}; for (const k in o) r[map[k] || k] = o[k]; return r; };
   return {
-    pose: conv,
     clip: (dur, K, extra) => clip(dur, K.map(([t, o, e]) => [t, conv(o), e]), extra),
     battle: (o) => ({ ...zero(BATTLE), ...conv(o) }),
     windup: (o) => ({ ...zero(WINDUP), ...conv(o) }),
@@ -349,7 +311,7 @@ export function fossil(def) {
   // pal[i] is uPal[i] in the shader
   const colors = {}; for (let i = 1; i < 9; i++) colors['c' + i] = def.pal[i] ?? 0xffffff;
   const shiny = {}; (def.shinyPal || []).forEach((c, i) => { if (c !== undefined && c !== null) shiny[i ? 'c' + i : 'base'] = c; });
-  return creature({
+  const { sculpt, ...mod } = creature({
     ...def, colors, shiny, base: def.pal[0],
     shade: { rim: 0.3, soft: 0.24, ramp: -0.12, shade: 0xf0f2ff, amb: 1.4, spec: 0, ...(def.shade || {}) },
     glslHead: HEAD + (def.glslHead || ''),
@@ -379,4 +341,38 @@ vAX=fM[0]; vAY=fM[1]; vAZ=fM[2];`).replace('#include <common>', '#include <commo
     },
     anim: { plan: 'serpent', fall: 'none', squash: 0, energy: 0, ...def.anim, pose(ctx) { ctx.rig.pose(ctx); } },
   });
+  // `sculpt` is withheld so that tools/bake/kit.mjs --all skips these species.
+  return { ...mod, skeleton: sculpt };
+}
+
+const _o1 = new THREE.Vector3(), _o2 = new THREE.Vector3();
+/** Shift `bone` so its rotation happens about the bind-space point `at` (weight w). */
+export function pivotAbout(bone, at, w = 1) {
+  if (w <= 0) return;
+  _o1.set(at[0], at[1], at[2]).sub(bone.userData.bind); _o2.copy(_o1).applyQuaternion(bone.quaternion);
+  bone.position.addScaledVector(_o1.sub(_o2), w);
+}
+
+/** Soften the crease where separate soft parts meet by blending normals of nearby vertices. */
+export function softenSeams(G, groups, radius = 0.04, amt = 0.8) {
+  const cell = new Map(), key = (x, y, z) => `${x},${y},${z}`, P = G.pos, owner = new Int32Array(G.n).fill(-1);
+  groups.forEach((g, gi) => { for (let i = g.base; i < g.end; i++) { owner[i] = gi; const k = key(Math.floor(P[i * 3] / radius), Math.floor(P[i * 3 + 1] / radius), Math.floor(P[i * 3 + 2] / radius)); let c = cell.get(k); if (!c) cell.set(k, (c = [])); c.push(i); } });
+  const out = G.nor.slice();
+  for (const g of groups) for (let i = g.base; i < g.end; i++) {
+    const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2], cx = Math.floor(x / radius), cy = Math.floor(y / radius), cz = Math.floor(z / radius);
+    let ax = 0, ay = 0, az = 0, wsum = 0, near = 0;
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let c = -1; c <= 1; c++) {
+      const L = cell.get(key(cx + a, cy + b, cz + c)); if (!L) continue;
+      for (const j of L) {
+        if (owner[j] === owner[i]) continue;
+        const d = Math.hypot(P[j * 3] - x, P[j * 3 + 1] - y, P[j * 3 + 2] - z); if (d >= radius) continue;
+        const w = (1 - d / radius) ** 2; ax += G.nor[j * 3] * w; ay += G.nor[j * 3 + 1] * w; az += G.nor[j * 3 + 2] * w; wsum += w; near = Math.max(near, 1 - d / radius);
+      }
+    }
+    if (wsum <= 0) continue;
+    const l = Math.hypot(ax, ay, az) || 1, k = amt * near;
+    const nx = G.nor[i * 3] + (ax / l) * k, ny = G.nor[i * 3 + 1] + (ay / l) * k, nz = G.nor[i * 3 + 2] + (az / l) * k, m = Math.hypot(nx, ny, nz) || 1;
+    out[i * 3] = nx / m; out[i * 3 + 1] = ny / m; out[i * 3 + 2] = nz / m;
+  }
+  G.nor = out;
 }

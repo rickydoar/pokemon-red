@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { fossil, channels, Spring, Limb, turn, probes, ground, lowest, modelMatrix, chainW, keys, gauss, clamp, lerp, smooth, damp, TAU, f5, v3, v2 } from '../families/fossils.js';
+import { fossil, channels, Spring, Limb, turn, probes, ground, modelMatrix, pivotAbout, lowest, chainW, keys, gauss, clamp, lerp, smooth, TAU, f5, v3 } from '../families/fossils.js';
 
 // Kabuto: a glossy dome shell hiding a dark body, two glowing eyes and four hooked legs.
 
 // ---------------------------------------------------------------- shell
-const RX = 0.64, RY = 0.47, RZ = 0.67, Y0 = 0.27;
+const RX = 0.61, RY = 0.49, RZ = 0.66, Y0 = 0.25;
 const WALL = 0.058;
 const TILT = -0.13, PY = 0.34; // the dome sits tipped back so the face shows
 const ct = Math.cos(TILT), st = Math.sin(TILT);
@@ -13,14 +13,13 @@ const tiltN = (n) => new THREE.Vector3(n.x, n.y * ct - n.z * st, n.y * st + n.z 
 const frame = (p, n) => { const X = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), n).normalize(); return { p: new THREE.Vector3(...p), n, X, Y: new THREE.Vector3().crossVectors(n, X) }; };
 
 // polar angle from the apex at which the rim sits, by |azimuth|
-const RIM = [[0, 1.24], [0.07, 1.215], [0.22, 1.115], [0.38, 1.11], [0.58, 1.20], [0.80, 1.38], [1.05, 1.60], [1.4, 1.75], [2.2, 1.78], [Math.PI, 1.75]];
+const RIM = [[0, 1.24], [0.07, 1.215], [0.22, 1.09], [0.38, 1.09], [0.58, 1.20], [0.80, 1.38], [1.05, 1.60], [1.4, 1.75], [2.2, 1.78], [Math.PI, 1.75]];
 const rimAt = (a) => keys(RIM, Math.abs(a));
-// Two arched hollows on the back of the shell, in (arc length from the rear midline, height).
-const ARC = 0.62;
+// Two arched hollows on the back of the shell, measured around the dome's vertical axis.
 const archD = (x, y, z) => {
-  const s = Math.atan2(Math.abs(x), -z) * ARC;
-  const dx = (s - 0.39) / 0.32, dy = (y - 0.24) / 0.33;
-  return (Math.hypot(dx, Math.max(dy, 0)) - 1) * 0.32;
+  const s = Math.atan2(Math.abs(x), -z) * 0.6;
+  const dx = (s - 0.37) / 0.30, dy = Math.max((y - 0.27) / 0.25, 0);
+  return (Math.hypot(dx, dy) - 1) * 0.27;
 };
 
 function dome(a, th) {
@@ -70,7 +69,7 @@ function buildShell(G) {
 const DOT = (() => { const a = 0.70, th = 0.66; return frame(tilt(dome(a, th)), tiltN(domeN(a, th))); })();
 
 // ---------------------------------------------------------------- body and legs
-const BC = [0, 0.335, 0.03], BR = [0.565, 0.235, 0.59];
+const BC = [0, 0.315, 0.03], BR = [0.54, 0.235, 0.58];
 function bodyPt(d) {
   const l = new THREE.Vector3(d.x * BR[0], d.y * BR[1], d.z * BR[2]);
   if (d.y > 0) l.y *= 1.45;
@@ -78,11 +77,11 @@ function bodyPt(d) {
   if (d.z < 0) { l.z *= 0.9; l.x *= 1 + 0.1 * d.z; }
   return tilt(l.add(new THREE.Vector3(...BC)).toArray());
 }
-const EYE = (() => { const d = new THREE.Vector3(0.30, -0.07, 1).normalize(); return frame(bodyPt(d), tiltN(new THREE.Vector3(d.x / BR[0], d.y / BR[1], d.z / BR[2]).normalize())); })();
+const EYE = (() => { const d = new THREE.Vector3(0.30, -0.08, 1).normalize(); return frame(bodyPt(d), tiltN(new THREE.Vector3(d.x * 0.75, 0.0, 1).normalize())); })();
 
 const LEGS = [
-  { w: 0.098, pts: [[0.27, 0.31, 0.28], [0.36, 0.24, 0.36], [0.405, 0.15, 0.41], [0.375, 0.075, 0.45], [0.295, 0.048, 0.485], [0.215, 0.085, 0.505]] },
-  { w: 0.09, pts: [[0.25, 0.27, 0.08], [0.335, 0.205, 0.14], [0.37, 0.13, 0.185], [0.34, 0.068, 0.225], [0.27, 0.045, 0.26], [0.205, 0.065, 0.28]] },
+  { w: 0.098, pts: [[0.24, 0.29, 0.28], [0.315, 0.225, 0.355], [0.355, 0.145, 0.405], [0.33, 0.075, 0.445], [0.255, 0.048, 0.48], [0.18, 0.085, 0.50]] },
+  { w: 0.09, pts: [[0.24, 0.26, 0.06], [0.325, 0.20, 0.12], [0.365, 0.13, 0.165], [0.34, 0.068, 0.205], [0.27, 0.045, 0.24], [0.205, 0.07, 0.26]] },
 ];
 for (const L of LEGS) {
   L.c = new THREE.CatmullRomCurve3(L.pts.map((p) => new THREE.Vector3(...p)), false, 'centripetal');
@@ -116,11 +115,10 @@ ${fr('D', DOT)}
 const float CT=${f5(ct)}, ST=${f5(st)};
 vec3 untilt(vec3 p){ float y=p.y-${f5(PY)}; return vec3(p.x, ${f5(PY)}+y*CT+p.z*ST, -y*ST+p.z*CT); }
 vec3 retilt(vec3 n){ return vec3(n.x, n.y*CT-n.z*ST, n.y*ST+n.z*CT); }
-float archD(vec3 l){ float s=atan(l.x,-l.z)*${f5(ARC)}; return (length(vec2((s-.39)/.32, max((l.y-.24)/.33,0.)))-1.)*.32; }
+float archD(vec3 l){ float s=atan(l.x,-l.z)*.6; return (length(vec2((s-.37)/.30, max((l.y-.27)/.25,0.)))-1.)*.27; }
 float eAA(float d){ float w = clamp(fwidth(d), .004, .25)*.8; return 1.-smoothstep(-w, w, d); }
 `;
 const GLSL = /* glsl */`
-vec3 N0 = normalize(vBN);
 if (vAux.z < .25) {
   vec3 l = untilt(q);
   float edge = vP0.y*.3;
@@ -161,9 +159,13 @@ if (vAux.z < .25) {
 } else if (vAux.z < .75) {
   vec3 l = untilt(p);
   // near-black body with a cool sheen along the lower front
-  float low = smoothstep(.30,.16,l.y)*smoothstep(-.2,.4,l.z);
-  col = mix(uPal[3], uPal[4], low*.6*smoothstep(.10,.2,l.y));
+  float low = smoothstep(.28,.14,l.y)*smoothstep(-.2,.4,l.z);
+  col = mix(uPal[3], uPal[4], low*.6*smoothstep(.08,.18,l.y));
   col = mix(col, uPal[4]*.5, .4*smoothstep(.2,.1,l.y));
+  // faint belly plates, seen only when flipped
+  float belly = smoothstep(.15,.10,l.y)*(1.-smoothstep(.12,.2,abs(l.x)))*(1.-smoothstep(.05,.2,l.z));
+  float seg = abs(fract(l.z*7.+abs(l.x)*1.5)-.5);
+  col += uPal[4]*.25*belly*smoothstep(.02,.12,seg);
   gIn = .8; gForm = 0.;
   vec3 ed = q-EP;
   vec2 e = vec2(dot(ed,EX), dot(ed,EY))/.084;
@@ -174,8 +176,8 @@ if (vAux.z < .25) {
     float shut = smoothstep(.35,.6,max(happy,hurt));
     float ux = clamp(e.x,-1.2,1.2), bow = max(1.-ux*ux,0.);
     float r = length(e);
-    float top = mix(1.3,-.1,blink) - angry*(.75-.6*ux)*(1.-blink);
-    float bot = mix(-1.3,-.1,blink) + angry*.3*(1.-blink);
+    float top = min(mix(1.3,-.1,blink), mix(1.6, .30+.55*ux, angry));
+    float bot = max(mix(-1.3,-.1,blink), mix(-1.6, -.72, angry));
     float ap = max(r-1., max(e.y-top, bot-e.y));
     float open = eAA(ap)*(1.-shut)*(1.-smoothstep(.88,1.,blink));
     float cl = eAA(max(abs(e.y+.1+.12*bow)-.12*(.4+.6*bow), abs(e.x)-.85))*smoothstep(.85,1.,blink)*(1.-shut);
@@ -213,81 +215,83 @@ if (vAux.z < .25) {
 const K = channels({
   lift: 'y', fwd: 'z', shift: 'x', pitch: 'tilt', yaw: 'spin', crouch: 'hy',
   tuck: 'aux', open: 'aux2', reach: 'fold', raise: 'flap', scrL: 'fyL', scrR: 'fyR',
-  kick: 'fx', sheen: 'puff', dim: 'jaw', flare: 'ear', trail: 'beat', splay: 'by',
+  kick: 'fx', sheen: 'puff', dim: 'jaw', flare: 'ear', splay: 'by',
 });
 const hid = { tuck: 1, crouch: 0.2, pitch: 0.1, blink: 1 };
-const wind = { fwd: -0.1, crouch: 0.03, pitch: -0.3, yaw: -0.25, raise: 0.8, open: 0.8, angry: 1, flare: 0.5 };
-const strike = { fwd: 0.2, lift: 0.05, pitch: 0.12, yaw: 0.3, reach: 1, raise: 0.5, open: -0.3, scrL: 1, scrR: 0.6, angry: 1, flare: 1 };
+const wind = { fwd: -0.1, crouch: 0.03, pitch: -0.22, yaw: -0.25, raise: 0.8, open: 0.8, angry: 1, flare: 0.5 };
+const strike = { fwd: 0.2, lift: 0.05, pitch: -0.06, yaw: 0.25, reach: 1, raise: 0.4, open: -0.2, scrL: 0.8, scrR: 0.3, angry: 1, flare: 1 };
 const inhale = { fwd: -0.07, crouch: 0.04, pitch: 0.12, tuck: 0.3, angry: 0.8, glow: 0.5, flare: 0.6 };
-const exhale = { fwd: 0.08, lift: 0.04, pitch: -0.32, raise: 0.6, open: 0.9, splay: 0.4, angry: 1, glow: 0.6, shake: 0.5, flare: 1.2 };
-const hit = { fwd: -0.12, lift: 0.03, pitch: -0.35, roll: 0.15, raise: 0.6, open: 1, kick: 1, hurt: 1 };
-const cheer = { lift: 0.24, pitch: -0.25, raise: 0.9, open: 0.8, kick: 1.5, happy: 1, flare: 0.6 };
+const exhale = { fwd: 0.08, crouch: 0.02, pitch: -0.24, raise: 0.6, open: 0.9, splay: 0.4, angry: 1, glow: 0.6, shake: 0.5, flare: 1.2 };
+const hit = { fwd: -0.12, lift: 0.03, pitch: -0.26, roll: 0.15, raise: 0.6, open: 1, kick: 1, hurt: 1 };
+const cheer = { lift: 0.24, pitch: -0.19, raise: 0.9, open: 0.8, kick: 1.5, happy: 1, flare: 0.6 };
 const land = { crouch: 0.06, pitch: 0.05, splay: 0.6, open: 0.3, happy: 1, kick: 0.6 };
-const ko = { down: 1, roll: 2.75, pitch: -0.2, crouch: 0.3, open: 0.6, raise: 0.3, blink: 1, dim: 1 };
-const roar = { lift: 0.04, pitch: -0.35, raise: 1, open: 1, kick: 1, angry: 1, flare: 1.2 };
+const ko = { down: 1, roll: 2.75, pitch: -0.15, crouch: 0.3, open: 0.6, raise: 0.3, blink: 1, dim: 1 };
+const roar = { crouch: 0.02, pitch: -0.26, raise: 1, open: 1, kick: 1, angry: 1, flare: 1.2 };
 
 const clips = {
   intro: K.clip(1.3, [
-    [0, hid], [0.12, { ...hid, roll: 0.1 }], [0.2, { ...hid, roll: -0.1 }], [0.28, { ...hid, blink: 0, tuck: 0.8, crouch: 0.12, pitch: -0.05, flare: 1 }],
-    [0.42, { lift: 0.18, pitch: -0.3, raise: 1, open: 1, wide: 1, flare: 1.2, kick: 1 }, 'out'],
+    [0, hid], [0.12, { ...hid, roll: 0.1 }], [0.2, { ...hid, roll: -0.1 }], [0.28, { ...hid, blink: 0, tuck: 0.8, crouch: 0.12, pitch: -0.04, flare: 1 }],
+    [0.42, { lift: 0.18, pitch: -0.22, raise: 1, open: 1, wide: 1, flare: 1.2, kick: 1 }, 'out'],
     [0.54, { crouch: 0.06, splay: 0.6, angry: 0.8 }, 'in'],
     [0.66, { ...roar, shake: 0.5 }, 'back'], [0.84, { ...roar, shake: 0.2 }], [1, {}],
   ]),
-  attack: K.clip(0.75, [[0, {}], [0.28, wind, 'out'], [0.44, strike, 'snap'], [0.58, { ...strike, yaw: -0.25, scrL: 0.4, scrR: 1, fwd: 0.18 }, 'out'], [0.74, { ...strike, yaw: -0.15, fwd: 0.14, scrR: 0.7 }], [1, {}]]),
+  attack: K.clip(0.75, [[0, {}], [0.28, wind, 'out'], [0.44, strike, 'snap'], [0.58, { ...strike, yaw: -0.25, scrL: 0.2, scrR: 0.8, fwd: 0.18 }, 'out'], [0.74, { ...strike, yaw: -0.15, fwd: 0.14, scrR: 0.7 }], [1, {}]]),
   shoot: K.clip(1.0, [[0, {}], [0.28, inhale, 'out'], [0.4, exhale, 'snap'], [0.78, { ...exhale, fwd: 0.05, shake: 0.3 }], [1, {}]]),
   charge: K.clip(1.1, [
     [0, {}], [0.25, { crouch: 0.06, pitch: 0.12, tuck: 0.35, splay: 0.5, angry: 1, glow: 0.4, shake: 0.4, sheen: 0.6, flare: 0.5 }, 'out'],
     [0.8, { crouch: 0.07, pitch: 0.05, splay: 0.7, open: 0.5, angry: 1, glow: 1, shake: 1, sheen: 1, flare: 1.5 }], [1, {}],
   ]),
-  hit: K.clip(0.6, [[0, { ...hit, pitch: -0.25 }], [0.2, hit, 'out'], [0.55, { fwd: -0.04, crouch: 0.05, pitch: 0.12, tuck: 0.4, angry: 0.7, blink: 0.4 }], [1, {}]], { scaled: true }),
+  hit: K.clip(0.6, [[0, { ...hit, pitch: -0.19 }], [0.2, hit, 'out'], [0.55, { fwd: -0.04, crouch: 0.05, pitch: 0.12, tuck: 0.4, angry: 0.7, blink: 0.4 }], [1, {}]], { scaled: true }),
   faint: K.clip(1.1, [
-    [0, hit], [0.2, { ...hit, lift: 0.1, roll: 0.4 }, 'out'], [0.4, { lift: 0.35, roll: 1.6, pitch: -0.2, kick: 1.5, open: 1, hurt: 1, down: 0.3 }, 'out'],
+    [0, hit], [0.2, { ...hit, lift: 0.1, roll: 0.4 }, 'out'], [0.4, { lift: 0.35, roll: 1.6, pitch: -0.15, kick: 1.5, open: 1, hurt: 1, down: 0.3 }, 'out'],
     [0.62, { ...ko, blink: 0.3, dim: 0.2, kick: 1.5 }, 'in'], [0.72, { ...ko, crouch: 0, lift: 0.06, roll: 2.6, blink: 0.3, dim: 0.3, kick: 1.2 }, 'out'],
     [0.82, { ...ko, blink: 0.4, dim: 0.5, kick: 0.8 }, 'in'], [1, ko],
   ], { hold: true }),
   guard: K.clip(0.9, [
-    [0, {}], [0.08, { lift: 0.04, pitch: -0.1, wide: 1 }],
+    [0, {}], [0.08, { lift: 0.04, pitch: -0.08, wide: 1 }],
     [0.22, { tuck: 0.85, crouch: 0.16, pitch: 0.16, angry: 1, blink: 0.3, glow: 0.4, sheen: 1 }, 'out'],
     [0.32, { tuck: 0.85, crouch: 0.16, pitch: 0.14, roll: 0.05, angry: 1, blink: 0.3, sheen: 1 }],
     [0.76, { tuck: 0.85, crouch: 0.16, pitch: 0.14, angry: 1, blink: 0.3, sheen: 0.8 }], [1, {}],
   ]),
   happy: K.clip(1.4, [[0, {}], [0.12, land, 'out'], [0.3, { ...cheer, roll: 0.18, yaw: 0.3 }, 'out'], [0.46, land, 'in'], [0.64, { ...cheer, roll: -0.18, yaw: -0.3 }, 'out'], [0.8, land, 'in'], [1, {}]]),
   taunt: K.clip(1.2, [
-    [0, {}], [0.18, { pitch: -0.3, roll: 0.15, scrL: 1, raise: 0.4, open: 0.8, angry: 0.7, flare: 0.8 }, 'back'],
-    [0.34, { pitch: -0.25, roll: -0.15, scrR: 1, raise: 0.4, open: 0.8, angry: 0.7, flare: 0.8, shift: -0.05 }],
-    [0.5, { pitch: -0.3, roll: 0.15, scrL: 1, raise: 0.4, open: 0.8, angry: 0.7, flare: 0.8, shift: 0.05 }],
-    [0.66, { pitch: -0.25, roll: -0.15, scrR: 1, raise: 0.4, open: 0.8, angry: 0.7, flare: 0.8, shift: -0.04 }],
-    [0.82, { pitch: -0.1, angry: 0.6 }], [1, {}],
+    [0, {}], [0.18, { pitch: -0.22, roll: 0.15, scrL: 1, raise: 0.4, open: 0.8, angry: 0.7, flare: 0.8 }, 'back'],
+    [0.34, { pitch: -0.19, roll: -0.15, scrR: 1, raise: 0.4, open: 0.8, angry: 0.7, flare: 0.8, shift: -0.05 }],
+    [0.5, { pitch: -0.22, roll: 0.15, scrL: 1, raise: 0.4, open: 0.8, angry: 0.7, flare: 0.8, shift: 0.05 }],
+    [0.66, { pitch: -0.19, roll: -0.15, scrR: 1, raise: 0.4, open: 0.8, angry: 0.7, flare: 0.8, shift: -0.04 }],
+    [0.82, { pitch: -0.08, angry: 0.6 }], [1, {}],
   ]),
 };
 const fast = {
-  attack: K.clip(0.55, [[0, wind], [0.28, strike, 'snap'], [0.5, { ...strike, yaw: -0.25, scrL: 0.4, scrR: 1, fwd: 0.18 }, 'out'], [0.68, { ...strike, yaw: -0.15, fwd: 0.14 }], [1, {}]]),
+  attack: K.clip(0.55, [[0, wind], [0.28, strike, 'snap'], [0.5, { ...strike, yaw: -0.25, scrL: 0.2, scrR: 0.8, fwd: 0.18 }, 'out'], [0.68, { ...strike, yaw: -0.15, fwd: 0.14 }], [1, {}]]),
   shoot: K.clip(0.8, [[0, inhale], [0.15, exhale, 'snap'], [0.7, { ...exhale, fwd: 0.05, shake: 0.3 }], [1, {}]]),
 };
 const fidgets = [
   // scuttle sideways and back
-  K.clip(2.4, [[0, {}], [0.15, { shift: 0.08, kick: 1, roll: -0.06, yaw: 0.2 }], [0.3, { shift: 0.16, yaw: 0.3, pitch: -0.1 }], [0.5, { shift: 0.16, yaw: 0.3, pitch: -0.12, wide: 0.5 }], [0.7, { shift: 0.04, kick: 1, roll: 0.06 }], [0.85, { shift: 0 }], [1, {}]]),
+  K.clip(2.4, [[0, {}], [0.15, { shift: 0.08, kick: 1, roll: -0.06, yaw: 0.2 }], [0.3, { shift: 0.16, yaw: 0.3, pitch: -0.08 }], [0.5, { shift: 0.16, yaw: 0.3, pitch: -0.09, wide: 0.5 }], [0.7, { shift: 0.04, kick: 1, roll: 0.06 }], [0.85, { shift: 0 }], [1, {}]]),
   // hide, then peek
-  K.clip(2.8, [[0, {}], [0.08, { wide: 1, lift: 0.03 }], [0.2, hid, 'out'], [0.45, { ...hid, roll: 0.04 }], [0.6, { tuck: 0.6, crouch: 0.1, pitch: -0.08, yaw: 0.25, wide: 0.6 }], [0.75, { tuck: 0.6, crouch: 0.1, pitch: -0.08, yaw: -0.25, wide: 0.6 }], [0.88, { lift: 0.03, pitch: -0.1 }, 'back'], [1, {}]]),
+  K.clip(2.8, [[0, {}], [0.08, { wide: 1, lift: 0.03 }], [0.2, hid, 'out'], [0.45, { ...hid, roll: 0.04 }], [0.6, { tuck: 0.6, crouch: 0.1, pitch: -0.06, yaw: 0.25, wide: 0.6 }], [0.75, { tuck: 0.6, crouch: 0.1, pitch: -0.06, yaw: -0.25, wide: 0.6 }], [0.88, { lift: 0.03, pitch: -0.08 }, 'back'], [1, {}]]),
   // tap a claw
-  K.clip(1.8, [[0, {}], [0.2, { scrL: 0.8, pitch: -0.15, roll: -0.08 }], [0.32, { scrL: 0, pitch: -0.08, roll: -0.05 }, 'in'], [0.45, { scrL: 0.8, pitch: -0.15, roll: -0.08 }], [0.57, { scrL: 0, pitch: -0.08, roll: -0.05 }, 'in'], [0.7, { scrL: 0.8, pitch: -0.15, roll: -0.08 }], [0.82, { pitch: -0.05 }, 'in'], [1, {}]]),
+  K.clip(1.8, [[0, {}], [0.2, { scrL: 0.8, pitch: -0.11, roll: -0.08 }], [0.32, { scrL: 0, pitch: -0.06, roll: -0.05 }, 'in'], [0.45, { scrL: 0.8, pitch: -0.11, roll: -0.08 }], [0.57, { scrL: 0, pitch: -0.06, roll: -0.05 }, 'in'], [0.7, { scrL: 0.8, pitch: -0.11, roll: -0.08 }], [0.82, { pitch: -0.04 }, 'in'], [1, {}]]),
   // shake off dust
   K.clip(1.3, [[0, {}], [0.15, { roll: 0.14, yaw: 0.15, blink: 1 }], [0.3, { roll: -0.14, yaw: -0.15, blink: 1 }], [0.45, { roll: 0.12, yaw: 0.12, blink: 1 }], [0.6, { roll: -0.1, yaw: -0.1, blink: 1 }], [0.78, { roll: 0.04 }], [1, {}]]),
 ];
 
+const FOOT = [0, 0.06, 0.16];
 const AX = new THREE.Vector3(1, 0, 0), AY = new THREE.Vector3(0, 1, 0), AZ = new THREE.Vector3(0, 0, 1);
 
 function rig(ctx) {
   const { B, o, u } = ctx;
-  const shellP = probes(ctx, ['shell'], 48);
+  const shellP = probes(ctx, ['shell'], 400);
   const limbs = [];
   for (const [s, sg] of [['L', 1], ['R', -1]]) LEGS.forEach((T, i) => {
-    const L = new Limb(T.j.map((_, j) => B[lname(i, j).replace(/L$/, s)]), [T.tip[0] * sg, T.tip[1], T.tip[2]], [0.1, 0.075, 0.02]);
+    const L = new Limb(T.j.map((_, j) => B[lname(i, j).replace(/L$/, s)]), [T.tip[0] * sg, T.tip[1], T.tip[2]], [0.1, 0.08, 0.03]);
+    L.pr = probes(ctx, L.b.map((b) => b.name), 48);
     L.i = i; L.sg = sg; L.ph = (i + (sg > 0 ? 0 : 1)) % 2 ? Math.PI : 0;
     limbs.push(L);
   });
   const sN = new Spring(110, 8), sR = new Spring(90, 8);
-  const M = new THREE.Matrix4();
+  const M = new THREE.Matrix4(), inv = new THREE.Matrix3(), up3 = new THREE.Vector3();
   let gph = 0, kph = 0, sheenT = 0, prevF = 0, prevY = 0, prevX = 0;
 
   return {
@@ -302,10 +306,10 @@ function rig(ctx) {
       const br = Math.sin(t * 2.6) * alive, g = Math.sin(gph), g2 = Math.abs(Math.cos(gph));
       const bob = Math.abs(Math.sin(t * 5)) * bat * (1 - mv) * alive;
       const sh = o.shake * 0.007, look = o.hyaw * alive;
-      const y = Math.max(0, o.y) - o.hy + br * 0.006 + g2 * 0.025 * mv + bob * 0.015;
+      const y = Math.max(0, o.y) - o.hy + br * 0.006 + g2 * 0.03 * mv + bob * 0.015;
       const z = o.z, x = o.x;
-      const pitch = o.tilt + o.lean * 0.6 + o.hp * 0.4 * alive + mv * 0.1 + br * 0.015;
-      const roll = o.roll + g * 0.06 * mv + Math.sin(t * 1.4) * 0.015 * alive;
+      const pitch = o.tilt + o.lean * 0.6 + clamp(o.hp, -0.4, 0.4) * 0.25 * alive + mv * 0.1 + br * 0.015;
+      const roll = o.roll + g * 0.08 * mv + Math.sin(t * 1.4) * 0.015 * alive;
       const yaw = o.spin + look * 0.6 + g * 0.05 * mv;
       if (dt > 0) {
         sN.v += (clamp((z - prevF) / dt, -4, 4) * 5 - clamp((y - prevY) / dt, -4, 4) * 3) * dt;
@@ -317,9 +321,10 @@ function rig(ctx) {
       const H = B.hips;
       H.position.x += x + Math.sin(t * 71) * sh; H.position.y += y + Math.sin(t * 83) * sh * 0.5; H.position.z += z;
       H.rotation.set(pitch, yaw, roll);
+      pivotAbout(H, FOOT, (1 - down) * (1 - smooth(0.02, 0.15, o.y)));
       B.shell.rotation.set(nS * 0.4, 0, rS * 0.4);
       ground(c, H, shellP, 0.008);
-      modelMatrix(c, B.shell, M);
+      modelMatrix(c, B.shell, M); inv.setFromMatrix4(M).invert();
 
       const air = smooth(0.03, 0.15, o.y);
       for (const L of limbs) {
@@ -328,22 +333,24 @@ function rig(ctx) {
         const step = Math.sin(gph + L.ph), up = Math.max(0, Math.cos(gph + L.ph)) * mv;
         const kk = Math.sin(kph + i * 2 + sg) * kick;
         const idle = Math.sin(t * 2.6 + i + sg) * 0.03 * alive;
-        const raise = (o.flap * front + scr * 0.8) ;
-        const fwd = o.fold * front + step * 0.35 * mv - o.beat * 0.5 + kk * 0.3;
+        const raise = (o.flap * front + scr * 0.8);
         const open = o.aux2 * (0.5 + 0.5 * front) + scr * 0.4;
         // keep feet planted while the body bobs or leans
         const plant = (1 - air) * (1 - down) * (1 - clamp(raise, 0, 1));
         const splay = o.by * 0.4 + Math.max(0, -y) * 3 * plant;
 
-        a.position.y += tuck * 0.16 + up * 0.05; a.position.x -= sg * tuck * 0.08; a.position.z -= tuck * 0.04;
+        const ext = clamp(raise + Math.max(0, o.fold) * front * 0.7, 0, 1);
+        a.position.y += tuck * 0.16 + up * 0.07 - ext * 0.02; a.position.x += sg * (ext * 0.02 - tuck * 0.08); a.position.z += ext * 0.06 - tuck * 0.04 + step * 0.06 * mv;
         a.scale.setScalar(1 - tuck * 0.45);
-        turn(a, AX, -raise * 0.9 - fwd * 0.6 - pitch * plant * 0.8 - up * 0.15 + kk * 0.25);
-        turn(a, AZ, sg * (splay + open * 0.35 + raise * 0.2 + up * 0.12 - tuck * 0.6) - roll * plant * 0.8);
-        turn(a, AY, sg * (open * 0.3 - o.fold * front * 0.3));
-        turn(b, AZ, sg * (open * 0.35 + idle - tuck * 0.5 + kk * 0.2));
-        turn(b, AX, -fwd * 0.2 + air * 0.2);
-        turn(d, AZ, sg * (open * 0.4 + idle * 1.5 - tuck * 0.4 + kk * 0.3 - Math.max(0, -o.aux2) * 0.3));
-        if (tuck < 0.6) L.solve(M, 0.004);
+        turn(a, AX, -ext * 0.55 - step * 0.3 * mv - pitch * plant * 0.8 - up * 0.15 + kk * 0.2);
+        turn(a, AZ, sg * (splay + open * 0.25 + ext * 0.3 + up * 0.12 - tuck * 0.6) - roll * plant * 0.8);
+        turn(a, AY, sg * (open * 0.2 + ext * 0.35 - o.fold * front * 0.6));
+        turn(b, AZ, sg * (open * 0.25 + idle - tuck * 0.5 + kk * 0.2));
+        turn(b, AX, air * 0.15);
+        turn(d, AZ, sg * (open * 0.3 + idle * 1.5 - tuck * 0.4 + kk * 0.3));
+        L.solve(M, 0.004);
+        const lo = lowest(ctx, L.pr);
+        if (lo < 0.004) { up3.set(0, 0.004 - lo, 0).applyMatrix3(inv); a.position.add(up3); }
       }
     },
     face() { u.uFx.value.set(clamp(o.puff, 0, 1), sheenT, clamp(o.jaw, 0, 1), clamp(o.ear, 0, 2)); },
@@ -351,11 +358,11 @@ function rig(ctx) {
 }
 
 export default fossil({
-  id: 'kabuto', size: 0.72, height: 0.76, radius: 0.62, center: 0.38,
+  id: 'kabuto', size: 0.72, height: 0.76, radius: 0.6, center: 0.38,
   mouthAt: [0, 0.36, 0.66], mouthBone: 'shell',
   //        shell     shell low  groove    body      sheen     leg       leg dark  eye       eye core
   pal: [0xd4924a, 0x9a5a2a, 0x55301a, 0x0d0c14, 0x24346e, 0xffd45c, 0xd8962c, 0xff4f70, 0xffb4c2],
-  shinyPal: [0xa8c84e, 0x5e8a2c, 0x2e4a18, null, 0x1e4a50, 0xffe066, 0xe0a030, 0xff5a50, 0xffc0a8],
+  shinyPal: [0xa4c25a, 0x5c8434, 0x2e4a18, null, 0x1e4a50, 0xffe066, 0xe0a030, 0xff5a50, 0xffc0a8],
   lines: [0x4a2810, 0x0c0a12, 0x7a4a14], shinyLines: [0x2a4014, 0x0c0a12, 0x7a4a14],
   ao: 0xb09090, glow: 0xffe2a0,
   bones(S) {
@@ -366,7 +373,7 @@ export default fossil({
   glslHead: GLSL_HEAD, glsl: GLSL, rig,
   anim: {
     clips, fast, fidgets,
-    battle: K.battle({ angry: 0.6, crouch: 0.02, open: 0.35, raise: 0.15, splay: 0.3, flare: 0.3 }),
+    battle: K.battle({ angry: 0.75, crouch: 0.02, open: 0.35, raise: 0.15, splay: 0.3, flare: 0.3 }),
     windup: K.windup(wind), strike: K.strike(strike),
   },
 });

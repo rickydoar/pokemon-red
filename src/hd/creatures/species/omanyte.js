@@ -1,36 +1,35 @@
 import * as THREE from 'three';
-import { fossil, channels, Spring, Limb, turn, probes, ground, modelMatrix, chainW, gauss, clamp, lerp, smooth, damp, TAU, f5, v3, v2 } from '../families/fossils.js';
+import { fossil, channels, Spring, Limb, turn, probes, ground, modelMatrix, chainW, softenSeams, gauss, clamp, lerp, smooth, TAU, f5, v3 } from '../families/fossils.js';
 
 // Omanyte: a coiled ammonite shell over a soft blue body with ten tentacles.
 
 // ---------------------------------------------------------------- shell spiral
 // t counts turns from the reference angle A0, going from +Z up over the top.
 const C = [0, 0.535, -0.10];
-const A0 = -0.30;
-const R0 = 0.44;
+const A0 = -1.0;
+const R0 = 0.45;
 const ang = (t) => A0 + t * TAU;
-const SA = 0.25, SG = 0.55, SH = 0.12;
+const SA = 0.262, SG = 0.55, SH = 0.12;
 const seam = (s) => SA * Math.exp(-SG * s - SH * s * s);
-const rout = (t) => R0 * (1 - 0.20 * t);
-const SEG = 11, SEG0 = 0.085, SEG1 = 0.76;
-const TEND = 0.96;
+const rout = (t) => R0 * (1 - 0.22 * t);
+const SEG = 12, SEG0 = 0.165, NSEG = 8, SEG1 = SEG0 + NSEG / SEG;
+const TEND = 1.0;
 const XS = (s) => 0.150 - 0.010 * Math.min(s, 3);
 const HW = 0.232;
 
 // ---------------------------------------------------------------- body layout
-const EYE = [0.104, 0.305, 0.322], EYER = [0.076, 0.088, 0.066];
+const EYE = [0.104, 0.310, 0.322], EYER = [0.076, 0.088, 0.066];
 const EYEN = new THREE.Vector3(0.26, 0.10, 1).normalize();
 const EYEX = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), EYEN).normalize();
 const EYEY = new THREE.Vector3().crossVectors(EYEN, EYEX);
-const BODY = [0, 0.225, 0.13], BODYR = [0.19, 0.115, 0.20];
+const BODY = [0, 0.225, 0.12], BODYR = [0.185, 0.115, 0.21];
 
-const inner = (t) => seam(Math.max(t, 0)) - 0.07 * (1 - smooth(0.0, 0.22, t));
 function outerProf(t, f) {
-  const tail = smooth(0.80, TEND, t);
-  const ri = inner(t);
-  const ro = lerp(rout(t), ri + 0.14, tail);
-  const th = ro - ri, xi = XS(Math.max(t, 0)) - 0.004 + 0.02 * (1 - smooth(0, 0.2, t));
-  const hw = lerp(HW - 0.04 * Math.max(t, 0), xi, tail);
+  const tail = smooth(0.86, TEND, t);
+  const ri = seam(t);
+  const ro = lerp(rout(t), seam(0) + 0.07, tail);
+  const th = ro - ri, xi = XS(t) - 0.004;
+  const hw = lerp(HW - 0.045 * Math.max(t - 0.1, 0), XS(0) - 0.012, tail);
   const fs = 0.24, rs = 0.22;
   if (f < fs) { const k = f / fs; return [ri + th * rs * k, xi + (hw - xi) * Math.sin(k * Math.PI / 2) ** 0.75]; }
   const b = ((f - fs) / (1 - fs)) * Math.PI / 2;
@@ -47,19 +46,28 @@ function buildShell(G) {
   cols.push([0, 1], [-1, 0.5], [-1, 1]);
   const nc = cols.length;
   G.grid(2 * (nc - 1), 56, (u, v, i) => {
-    const t = v, side = i < nc ? 1 : -1, [k, f] = cols[i < nc ? i : 2 * (nc - 1) - i];
+    const t = v * 1.004, side = i < nc ? 1 : -1, [k, f] = cols[i < nc ? i : 2 * (nc - 1) - i];
     let r, x, ao = 1;
     if (k === 9) { r = 0; x = XS(3); }
-    else if (k < 0) { r = seam(t) + 0.05 * f; x = XS(t) * (1 - f * f); }
+    else if (k < 0) { r = seam(t) + 0.04 * f; x = XS(t) * (1 - f * f); }
     else {
       const s = t + k, ro = seam(s), ri = seam(s + 1), th = ro - ri;
       r = ri + th * f;
-      const amp = 0.024 * smooth(0.015, 0.09, th);
+      const amp = 0.024 * smooth(0.03, 0.10, th);
       x = lerp(XS(s + 1), XS(s), f) + amp * Math.sin(Math.PI * f) ** 0.7;
       ao = 1 - 0.38 * (1 - smooth(0, 0.3, Math.min(f, 1 - f))) * (amp / 0.024);
     }
     return { p: P3(x * side, r, ang(t)), ao, d: [0, 1, 0, 0] };
   }, { w: 'shell', part: 0, flip: true });
+
+  // web closing the gap where the last whorl meets the first
+  G.grid(12, 10, (u, v) => {
+    const t = lerp(0.80, 1.06, v), a = u * TAU;
+    const r0 = seam(Math.min(t, 1)) - 0.01, r1 = seam(0) + 0.05 + 0.04 * smooth(0.4, 1.0, v);
+    const k = Math.sin(Math.PI * v) ** 0.5;
+    const r = lerp(r0, r1, 0.5 + 0.5 * Math.cos(a) * (0.3 + 0.7 * k)), x = Math.sin(a) * (XS(1) - 0.002) * (0.6 + 0.4 * k);
+    return { p: P3(x, r, ang(t)), ao: 0.8, d: [0, 0, 0, 0] };
+  }, { wrap: true, w: 'shell', part: 0 });
 
   // ---- outer whorl with lip and cavity
   const NF = 14;
@@ -71,78 +79,78 @@ function buildShell(G) {
   const rows = [];
   for (let i = 5; i >= 1; i--) rows.push({ kind: 2, k: i / 5 });
   for (let i = 6; i >= 1; i--) rows.push({ kind: 1, k: i / 6 });
+  const TF = 0.30; // beyond this the whorl is undisturbed
   const ts = [];
-  for (let t = 0; t < SEG0 - 0.025; t += 0.014) ts.push(t);
-  const nseg = Math.round((SEG1 - SEG0) * SEG);
-  for (let g = 0; g <= nseg; g++) for (const o of [-0.16, -0.07, 0, 0.07, 0.16, 0.36, 0.64]) { if (g === nseg && o > 0.2) continue; ts.push(SEG0 + (g + o) / SEG); }
-  for (let t = ts[ts.length - 1] + 0.025; t < TEND; t += 0.025) ts.push(t);
+  for (let t = 0; t < SEG0 - 0.02; t += 0.016) ts.push(t);
+    for (let g = 0; g <= NSEG; g++) for (const o of [-0.16, -0.07, 0, 0.07, 0.16, 0.36, 0.64]) { if (g === NSEG && o > 0.2) continue; ts.push(SEG0 + (g + o) / SEG); }
+  for (let t = ts[ts.length - 1] + 0.02; t < TEND; t += 0.02) ts.push(t);
   ts.push(TEND);
   for (const t of ts) rows.push({ kind: 0, t });
   for (let i = 1; i <= 4; i++) rows.push({ kind: 3, k: i / 4 });
 
-  const hoodDir = [0, -0.96, 0.28];
+  // Where the lip ends for each point around the section: high over the eyes, low on the flanks.
+  const lipT = (L) => {
+    const [, x] = outerProf(0.1, L.f), q = L.under ? 1.1 : 1 - L.f, ax = x / HW;
+    const fr = 1 - smooth(0.45, 0.8, q);
+    return 0.098 * (1 - smooth(0.3, 1.05, q) ** 1.1) + fr * (0.018 * gauss(ax - 0.46, 0.33) - 0.020 * gauss(ax, 0.16));
+  };
+  for (const L of loop) L.t0 = lipT(L);
+
   G.grid(loop.length, rows.length - 1, (u, v, i, j) => {
-    const L = loop[i], R = rows[j], t = R.kind === 3 ? TEND : R.kind ? 0 : R.t;
+    const L = loop[i], R = rows[j];
+    // rows near the lip are sheared to follow its outline; grooves keep their true angle
+    const tn = R.kind === 3 ? TEND : R.kind ? 0 : R.t;
+    const shear = L.t0 * (1 - smooth(0, TF, tn));
+    let t = tn + shear;
     let [r, x] = outerProf(t, L.f);
     const ri = outerProf(t, 0)[0], ro = outerProf(t, 1)[0], th = ro - ri;
-    if (L.under) { r = ri - 0.02 - 0.03 * L.under; x = x * (1 - L.under) * 0.95; }
-    const q = L.under ? 1.1 : 1 - L.f;
-    const ax = x / HW;
-    const fr = 1 - smooth(0.45, 0.8, q);
-    const arch = gauss(ax - 0.46, 0.33);
-    const beak = gauss(ax, 0.17);
-    const base = 0.066;
-    const shape = fr * (0.036 * beak - 0.064 * arch);
-    const sweep = 0.10 * smooth(0.35, 1.1, q) ** 1.3;
-    const lipK = 1 - smooth(0, 0.2, t), shK = 1 - smooth(0, SEG0 - 0.01, t);
-    const fl = 1 - smooth(0, 0.16, t);
-    const mid = ri + th * 0.3;
+    const fl = 1 - smooth(0, 0.2, tn);
+    if (L.under) { r = ri - 0.02 - 0.03 * L.under - 0.07 * fl * L.under; x = x * (1 - L.under) * (0.95 + 0.1 * fl); }
+    const mid = ri + th * 0.3 - 0.03 * fl;
     x *= 1 + 0.10 * fl; if (!L.under) r += 0.02 * fl * smooth(0.2, 1, L.f);
     let nr = (r - mid) / Math.max(th * 0.7, 0.02), nx = x / HW; const nl = Math.hypot(nr, nx) || 1; nr /= nl; nx /= nl;
-    let along = base * lipK + shape * shK, dt = -sweep * lipK, inside = 0, ao = 1;
+    let inside = 0, ao = 1;
+    const g = (t - SEG0) * SEG;
     if (R.kind === 0) {
-      const g = (t - SEG0) * SEG, gd = Math.abs(g - Math.round(g)) / SEG * TAU * r;
+      const gd = Math.abs(g - Math.round(g)) / SEG * TAU * r;
       const on = segAmt(t) * smooth(0.0, 0.25, L.f) * (L.under ? 0 : 1);
-      const dent = (0.005 * gauss(gd, 0.014) - 0.003 * Math.sin(Math.PI * (g - Math.floor(g)))) * on;
+      const dent = (0.004 * gauss(gd, 0.016) - 0.003 * Math.sin(Math.PI * (g - Math.floor(g)))) * on;
       r -= nr * dent; x -= nx * dent;
-      ao = (0.6 + 0.4 * smooth(0, 0.22, L.f)) * (1 - 0.2 * gauss(gd, 0.02) * on);
+      ao = (0.6 + 0.4 * smooth(0, 0.22, L.f)) * (1 - 0.15 * gauss(gd, 0.02) * on);
     } else if (R.kind === 3) {
       const b = (R.k * Math.PI) / 2, sc = Math.cos(b);
-      r = mid + (r - mid) * sc; x *= sc; dt = (Math.sin(b) * 0.06) / (TAU * mid);
+      r = mid + (r - mid) * sc; x *= sc; t += (Math.sin(b) * 0.04) / (TAU * mid);
     } else {
       const wall = 0.036;
       if (R.kind === 1) {
         const b = R.k * Math.PI, inset = wall * 0.5 * (1 - Math.cos(b));
         r -= nr * inset; x -= nx * inset;
-        along += Math.sin(b) * wall * 0.55;
+        t -= (Math.sin(b) * wall * 0.55) / (TAU * Math.max(r, 0.2));
         inside = smooth(0.5, 1, R.k);
       } else {
         const sc = 1 - 0.85 * R.k ** 1.6;
         r = mid + (r - nr * wall - mid) * sc; x = (x - nx * wall) * sc;
-        along = (base + shape) * (1 - R.k) - R.k * 0.05; dt = -sweep * (1 - R.k) + R.k * 0.16;
+        t = lerp(t, TF, R.k * 0.9);
         inside = 1;
       }
     }
-    const p = P3(x * L.side, r, ang(t + dt));
-    p[1] += hoodDir[1] * along; p[2] += hoodDir[2] * along;
-    const ph = (t - SEG0) * SEG * TAU, on2 = R.kind === 0 && !L.under ? segAmt(t) : 0;
-    return { p, ao, d: [inside, 0, L.under ? 0 : L.f, on2, Math.sin(ph) * 0.5 + 0.5, Math.cos(ph) * 0.5 + 0.5, clamp(r / 0.5, 0, 1)] };
+    return { p: P3(x * L.side, r, ang(t)), ao, d: [inside, 0, L.under ? 0 : L.f, 0] };
   }, { wrap: true, w: 'shell', part: 0, flip: true });
 }
 
 // ---------------------------------------------------------------- tentacles
 function fan(a, len, curl, w) {
   const d = [Math.sin(a), Math.cos(a)], n = [Math.cos(a), -Math.sin(a)];
-  const o = [d[0] * 0.10, 0.16 + d[1] * 0.08];
+  const o = [d[0] * 0.09, 0.14 + d[1] * 0.10];
   const P = (k, y, c) => [o[0] + d[0] * len * k + n[0] * c, y, o[1] + d[1] * len * k + n[1] * c];
-  return { w, h: 0.040, pts: [P(-0.2, 0.23, 0), P(0.34, 0.175, 0), P(0.62, 0.092, curl * 0.2), P(0.85, 0.042, curl * 0.6), P(1.03, 0.030, curl)] };
+  return { w, h: 0.040, pts: [P(-0.25, 0.24, 0), P(0.30, 0.185, 0), P(0.60, 0.105, curl * 0.2), P(0.84, 0.048, curl * 0.6), P(1.04, 0.030, curl)] };
 }
 const TENTS = [
-  { horn: true, w: 0.105, h: 0.075, pts: [[0.0, 0.222, 0.238], [0.12, 0.216, 0.250], [0.215, 0.228, 0.262], [0.287, 0.278, 0.264], [0.320, 0.352, 0.258], [0.308, 0.420, 0.250]] },
-  fan(0.25, 0.26, 0.045, 0.09),
-  fan(0.76, 0.26, 0.055, 0.09),
-  fan(1.27, 0.27, 0.055, 0.087),
-  fan(1.85, 0.26, 0.045, 0.082),
+  { horn: true, w: 0.108, h: 0.078, pts: [[0.0, 0.222, 0.240], [0.12, 0.218, 0.250], [0.215, 0.230, 0.262], [0.287, 0.280, 0.264], [0.320, 0.354, 0.258], [0.308, 0.422, 0.250]] },
+  fan(0.26, 0.27, 0.05, 0.095),
+  fan(0.80, 0.27, 0.06, 0.095),
+  fan(1.36, 0.28, 0.06, 0.092),
+  fan(2.0, 0.28, 0.05, 0.086),
 ];
 for (const T of TENTS) {
   T.c = new THREE.CatmullRomCurve3(T.pts.map((p) => new THREE.Vector3(...p)), false, 'centripetal');
@@ -155,32 +163,38 @@ const HUP = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 0, 1), TENTS[0
 const tname = (i, j) => `t${i}_${j}L`;
 
 function buildBody(G) {
-  G.blob(BODY, BODYR, {
+  const soft = [];
+  soft.push(G.blob(BODY, BODYR, {
     nu: 28, nv: 18, w: 'head', part: 0.5,
     warp(l, d) {
-      if (l.y < 0) l.y *= 0.8;
-      if (d.z < 0) { l.z *= 1.2; l.y += -d.z * 0.10; l.x *= 1 + d.z * 0.4; }
+      if (l.y < 0) l.y *= 0.85;
+      if (d.z < 0) { l.z *= 1.15; l.y += -d.z * 0.10; l.x *= 1 + d.z * 0.35; }
       if (d.y > 0) { l.y += d.y * 0.10 * smooth(0.8, -0.2, d.z); l.x *= 1 - 0.25 * d.y; }
     },
     at: (p, d) => ({ ao: 1 - 0.5 * smooth(0.2, 0.9, d.y) - 0.4 * smooth(0, -0.7, d.z), d: [0, 0.5, 0, 0, smooth(0.3, 0.8, d.y) * smooth(0.95, 0.5, d.z)] }),
-  });
+  }));
+  // shadowed hollow behind the eyes
   G.blob([0, 0.345, 0.245], [0.205, 0.11, 0.10], { nu: 20, nv: 12, w: 'head', part: 0.5, d: [0, 0.5, 0, 0, 1] });
-  G.both(() => {
-    const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(EYEX, EYEY, EYEN));
-    G.blob(EYE, EYER, { nu: 28, nv: 18, q, w: 'eyeL', part: 1 });
-    TENTS.forEach((T, i) => {
-      const bones = ['head', ...T.j.map((_, j) => tname(i, j))];
-      const cap = (t) => (t > 0.96 ? Math.sqrt(Math.max(0, 1 - ((t - 0.96) / 0.04) ** 2)) : 1);
-      const prof = (t) => (T.horn ? 1 - 0.86 * smooth(0.35, 1.02, t) ** 1.25 : 1 - 0.9 * clamp((t - 0.35) / 0.65, 0, 1) ** 1.5);
-      G.tube(T.pts, {
-        nu: 12, nv: 18, part: 0.5, up: T.horn ? [0, 0, 1] : [0, 1, 0],
-        ease: (v) => 1 - (1 - v) ** 1.25,
-        shape: T.horn ? (cu, sv, t) => { const k = gauss(t, 0.16); const up = smooth(-0.3, 0.6, cu * HUP); return [cu * (1 + 0.32 * k * up), sv * (1 + 0.2 * k)]; } : null,
-        w: (t) => T.w * prof(t) * cap(t), h: (t) => T.h * (T.horn ? 0.15 + 0.85 * prof(t) ** 1.2 : 0.3 + 0.7 * prof(t)) * cap(t),
-        at: (t, cu, sv) => ({ w: chainW(bones, T.j, t, T.horn ? 0.08 : 0.1), d: [T.horn ? smooth(0.3, 1, t) : t, sv * 0.5 + 0.5, T.horn ? 1 : 0, i / 4], ao: T.horn ? 1 - 0.3 * smooth(0, -1, sv) : 0.72 + 0.28 * smooth(0.15, 0.5, t) }),
-      });
-    });
+  const from = G.n, t0 = G.idx.length, mine = [];
+  TENTS.forEach((T, i) => {
+    const bones = ['head', ...T.j.map((_, j) => tname(i, j))];
+    const cap = (t) => (t > 0.96 ? Math.sqrt(Math.max(0, 1 - ((t - 0.96) / 0.04) ** 2)) : 1);
+    const prof = (t) => (T.horn ? 1 - 0.86 * smooth(0.35, 1.02, t) ** 1.25 : 1 - 0.9 * clamp((t - 0.35) / 0.65, 0, 1) ** 1.5);
+    mine.push(G.tube(T.pts, {
+      nu: 12, nv: 18, part: 0.5, up: T.horn ? [0, 0, 1] : [0, 1, 0],
+      ease: (v) => 1 - (1 - v) ** 1.25,
+      shape: T.horn ? (cu, sv, t) => { const k = gauss(t, 0.2), up = smooth(-0.3, 0.6, cu * HUP); return [cu * (1 + 0.62 * k * up), sv * (1 + 0.3 * k)]; } : null,
+      w: (t) => T.w * prof(t) * cap(t), h: (t) => T.h * (T.horn ? 0.15 + 0.85 * prof(t) ** 1.2 : 0.3 + 0.7 * prof(t)) * cap(t),
+      at: (t, cu, sv) => ({ w: chainW(bones, T.j, t, T.horn ? 0.08 : 0.1), d: [T.horn ? smooth(0.3, 1, t) : t, sv * 0.5 + 0.5, T.horn ? 1 : 0, i / 4], ao: T.horn ? 1 - 0.3 * smooth(0, -1, sv) : 0.72 + 0.28 * smooth(0.15, 0.5, t) }),
+    }));
   });
+  const off = G.n - from; G.mirror(from, t0);
+  // the two halves of the face are one surface
+  for (let i = mine[0].base; i < mine[0].base + 12; i++) for (const k of [i, i + off]) { G.pos[k * 3] = 0; const l = Math.hypot(G.nor[k * 3 + 1], G.nor[k * 3 + 2]) || 1; G.nor[k * 3] = 0; G.nor[k * 3 + 1] /= l; G.nor[k * 3 + 2] /= l; }
+  for (const g of mine) soft.push(g, { base: g.base + off, end: g.end + off });
+  softenSeams(G, soft, 0.05, 0.7);
+  const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(EYEX, EYEY, EYEN));
+  G.both(() => G.blob(EYE, EYER, { nu: 28, nv: 18, q, w: 'eyeL', part: 1 }));
 }
 
 // ---------------------------------------------------------------- shading
@@ -198,13 +212,13 @@ if (vAux.z < .25) {
   col = mix(uPal[1], uPal[0], smoothstep(.12,.8,p.y));
   float nz = texture2D(uNoise, d*1.1+vec2(p.x*.8, 0.)).r;
   col *= .965+.06*nz;
-  float line = 0., along;
+  float line = 0.;
   vec2 rad = d/r, tan2 = vec2(-rad.y, rad.x);
   if (vP0.y > .5) {
-    float best = 1., sg = 1.; along = t+1.;
+    float best = 1., sg = 1.;
     for (int k=-1;k<4;k++){
       float s=t+float(k); if (s<0.) continue;
-      float e=r-seamR(s), tp = smoothstep(2.75,2.35,s);
+      float e=r-seamR(s), tp = smoothstep(2.75,2.35,s)*smoothstep(0.,.06,s);
       float ee = abs(e)+(1.-tp)*.05;
       if (ee<best){ best=ee; sg=sign(e); }
     }
@@ -212,26 +226,24 @@ if (vAux.z < .25) {
     line = fAA(best-.0040);
     float b = (1.-smoothstep(0.,.03,best))*sg*.5;
     gBump = vec3(0., rad.y, rad.x)*b;
-    along = t + clamp(floor(log(${f5(SA)}/r)/${f5(SG + 0.2)} - t + .5), 0., 3.);
   } else {
-    vec2 ph = vP1.xy*2.-1.;
-    float g = atan(ph.x, ph.y+1e-5);
-    float gd = abs(g)/${f5(SEG)}*vP1.z*.5;
-    float on = smoothstep(.3,.7,vP0.w);
-    float fade = smoothstep(.03,.22,vP0.z)*on;
+    float gg = (t-${f5(SEG0)})*${f5(SEG)};
+    float gi = clamp(floor(gg+.5), 0., ${f5(NSEG)});
+    float g = gg-gi;
+    float gd = abs(g)/${f5(SEG)}*6.2831853*r;
+    float fade = smoothstep(.03,.22,vP0.z);
     col = mix(col, col*vec3(.88,.83,.82), (1.-smoothstep(0.,.04,gd))*fade);
     line = fAA(gd-.0034*fade)*step(.05,fade);
     float b = (1.-smoothstep(0.,.03,gd))*sign(g)*.35*fade;
     gBump = vec3(0., tan2.y, tan2.x)*b;
-    along = t > .93 ? t-1. : t;
   }
   col = mix(col, uPal[2], line*.88);
   gGloss = .4*(1.-line); gGlossP = 26.; gSheen = .8*(1.-line);
-  // a band of light that runs around the coil when guarding or charging
+  // a band of light that sweeps the shell when guarding or charging
   if (uFx.x > 0.) {
-    float w = fract(uFx.y) * 3.2 - .4;
-    float band = fG(along - w, .12) + .5*fG(along - w + .25, .05);
-    gEmit += uGlowC*band*uFx.x*.55;
+    float w = mix(-.6,.7,fract(uFx.y));
+    float s = d.x*.7+d.y*.7+p.x*.4;
+    gEmit += uGlowC*(fG(s-w,.06)+.5*fG(s-w+.14,.02))*uFx.x*.7;
   }
   gEmit += uGlowC*line*uFace.z*.8;
   float ins = smoothstep(.3,.7,vP0.x);
@@ -278,7 +290,8 @@ if (vAux.z < .25) {
   // lids
   float ux = clamp(e.x,-1.2,1.2), bow = max(1.-ux*ux,0.);
   float closeY = -.25;
-  float top = mix(1.25, closeY, blink) + bow*mix(.25,-.15,blink) - angry*(.75-.55*ux)*(1.-blink);
+  float top = mix(1.25, closeY, blink) + bow*mix(.25,-.15,blink)*(1.-angry*.8);
+  top = min(top, mix(1.6, .42+.5*ux, angry));
   float bot = mix(-1.25, closeY, blink) - bow*mix(.25,.15,blink) + angry*.22*(1.-blink);
   float ap = max(e.y-top, bot-e.y);
   float open = eAA(ap)*(1.-shut)*(1.-smoothstep(.9,1.,blink));
@@ -301,7 +314,7 @@ if (vAux.z < .25) {
 // ---------------------------------------------------------------- animation
 const K = channels({
   lift: 'y', fwd: 'z', shift: 'x', pitch: 'tilt', yaw: 'spin', crouch: 'hy',
-  hide: 'aux', spread: 'aux2', curl: 'tCurl', reach: 'fold', trail: 'beat',
+  hide: 'aux', spread: 'aux2', curl: 'tCurl', reach: 'fold', trail: 'hz',
   horn: 'flap', hornF: 'bend', waveL: 'fyL', waveR: 'fyR',
   nod: 'ear', peek: 'bz', wiggle: 'fx', sheen: 'puff', dizzy: 'jaw', splay: 'by',
 });
@@ -311,10 +324,12 @@ const strike = { fwd: 0.18, lift: 0.04, pitch: 0.16, nod: 0.12, reach: 0.9, spre
 const inhale = { fwd: -0.06, crouch: 0.03, pitch: -0.25, nod: -0.12, spread: 0.5, curl: 0.5, horn: 0.6, hornF: -0.4, angry: 0.8, glow: 0.5, sq: 0.6, peek: -0.5 };
 const exhale = { fwd: 0.08, lift: 0.02, pitch: -0.12, nod: 0.05, spread: 0.9, trail: 0.6, curl: -0.2, horn: 0.3, hornF: -0.6, angry: 1, glow: 0.6, shake: 0.5, sq: -0.5, peek: 1, wiggle: 0.6 };
 const hit = { fwd: -0.1, pitch: -0.3, roll: 0.12, nod: -0.15, spread: 0.8, curl: -0.3, horn: -0.5, hornF: 0.4, hurt: 1, sq: 0.6, hide: 0.15 };
-const cheer = { lift: 0.2, pitch: -0.15, spread: 1, curl: 0.5, horn: 0.9, wiggle: 1.5, happy: 1, blush: 1, sq: -0.6 };
-const land = { crouch: 0.05, spread: 0.3, splay: 0.6, horn: 0.2, wiggle: 1.2, happy: 1, blush: 1, sq: 0.8 };
-const ko = { down: 1, roll: 1.25, pitch: -0.35, yaw: 0.5, splay: 0.6, spread: 0.3, curl: 0.2, horn: -0.6, dizzy: 1, hide: 0.12, crouch: 0.2 };
-const roar = { lift: 0.05, pitch: -0.22, nod: -0.1, spread: 1, curl: 0.4, horn: 1, wiggle: 1.2, angry: 0.8, sq: -0.5, peek: 0.6 };
+const cheer = { lift: 0.2, pitch: -0.12, spread: 0.9, curl: 0.3, horn: 0.9, wiggle: 1.5, happy: 1, blush: 1, sq: -0.6 };
+const land = { crouch: 0.03, spread: 0.1, splay: 0.5, horn: 0.2, wiggle: 1.2, happy: 1, blush: 1, sq: 0.8 };
+const ko = { down: 1, roll: 1.3, pitch: -0.3, yaw: 0.4, splay: 0.3, spread: 0.1, curl: 0.25, horn: -0.4, dizzy: 1, crouch: 0.25 };
+const roar = { lift: 0.03, pitch: -0.16, nod: -0.06, spread: 0.9, curl: 0.3, horn: 1, wiggle: 1.2, angry: 0.8, sq: -0.5, peek: 0.6 };
+
+const guard = { hide: 0.5, crouch: 0.16, pitch: 0.08, angry: 0.9, blink: 0.2, sheen: 1 };
 
 const clips = {
   intro: K.clip(1.3, [
@@ -336,10 +351,8 @@ const clips = {
   ], { hold: true }),
   guard: K.clip(0.9, [
     [0, {}], [0.08, { wide: 1, spread: 0.4, lift: 0.02 }],
-    [0.24, { hide: 0.72, crouch: 0.16, pitch: 0.12, angry: 0.8, blink: 0.35, glow: 0.4, sheen: 1 }, 'out'],
-    [0.34, { hide: 0.75, crouch: 0.16, pitch: 0.08, roll: 0.06, angry: 0.8, blink: 0.35, sheen: 1 }],
-    [0.46, { hide: 0.75, crouch: 0.16, pitch: 0.1, roll: -0.04, angry: 0.8, blink: 0.35, sheen: 1 }],
-    [0.76, { hide: 0.72, crouch: 0.16, pitch: 0.1, angry: 0.8, blink: 0.35, sheen: 0.6 }], [1, {}],
+    [0.24, { ...guard, glow: 0.4 }, 'out'], [0.34, { ...guard, roll: 0.06, pitch: 0.06 }], [0.46, { ...guard, roll: -0.04 }],
+    [0.76, { ...guard, sheen: 0.6 }], [1, {}],
   ]),
   happy: K.clip(1.4, [[0, {}], [0.12, land, 'out'], [0.3, { ...cheer, roll: 0.12 }, 'out'], [0.46, land, 'in'], [0.64, { ...cheer, roll: -0.12 }, 'out'], [0.8, land, 'in'], [1, {}]]),
   taunt: K.clip(1.2, [
@@ -357,9 +370,9 @@ const fidgets = [
   // look around curiously
   K.clip(2.6, [[0, {}], [0.2, { yaw: 0.5, roll: 0.08, waveL: 0.5 }], [0.42, { yaw: 0.55, roll: 0.1, waveL: 0.7, pitch: -0.08 }], [0.62, { yaw: -0.45, roll: -0.08, waveR: 0.6 }], [0.82, { yaw: -0.45, roll: -0.08, waveR: 0.4 }], [1, {}]]),
   // duck into the shell and peek back out
-  K.clip(2.8, [[0, {}], [0.08, { wide: 1, lift: 0.03, spread: 0.5 }], [0.2, { ...hid, blink: 0.5 }, 'out'], [0.45, { ...hid, blink: 0.5, roll: 0.05 }], [0.6, { hide: 0.55, crouch: 0.07, wide: 0.6, yaw: 0.2 }], [0.72, { hide: 0.55, crouch: 0.07, wide: 0.6, yaw: -0.2 }], [0.86, { lift: 0.04, spread: 0.5, sq: -0.4, happy: 1 }, 'back'], [1, {}]]),
+  K.clip(2.8, [[0, {}], [0.08, { wide: 1, lift: 0.03, spread: 0.5 }], [0.2, { ...hid, blink: 0.5 }, 'out'], [0.45, { ...hid, blink: 0.5, roll: 0.05 }], [0.6, { hide: 0.55, crouch: 0.07, wide: 0.6, yaw: 0.2 }], [0.72, { hide: 0.55, crouch: 0.07, wide: 0.6, yaw: -0.2 }], [0.86, { lift: 0.04, spread: 0.5, sq: -0.4, happy: 1 }, 'out'], [1, {}]]),
   // a lazy stretch
-  K.clip(2.2, [[0, {}], [0.35, { lift: 0.05, pitch: -0.2, spread: 0.9, horn: 1, curl: 0.6, blink: 1, sq: -0.6 }], [0.65, { lift: 0.05, pitch: -0.22, spread: 1, horn: 1.1, curl: 0.7, blink: 1, sq: -0.6, shake: 0.25 }], [1, {}]]),
+  K.clip(2.2, [[0, {}], [0.35, { lift: 0.03, pitch: -0.15, spread: 0.8, horn: -0.8, hornF: -0.4, curl: 0.3, blink: 1, sq: -0.6 }], [0.65, { lift: 0.03, pitch: -0.17, spread: 0.9, horn: -0.9, hornF: -0.4, curl: 0.35, blink: 1, sq: -0.6, shake: 0.25 }], [1, {}]]),
   // ripple the skirt
   K.clip(1.8, [[0, {}], [0.25, { wiggle: 1.6, spread: 0.5, roll: 0.08, happy: 1 }], [0.5, { wiggle: 1.6, spread: 0.5, roll: -0.08, happy: 1 }], [0.75, { wiggle: 1.2, spread: 0.4, roll: 0.05, happy: 1 }], [1, {}]]),
 ];
@@ -369,12 +382,12 @@ const HIPS = [0, 0.3, 0.05], NECK = [0, 0.36, 0.12];
 
 function rig(ctx) {
   const { B, o, u } = ctx;
-  const shellP = probes(ctx, ['shell']), bodyP = probes(ctx, ['head', 'eyeL', 'eyeR'], 16);
+  const shellP = probes(ctx, ['shell']), bodyP = probes(ctx, ['head', 'eyeL', 'eyeR', 't0_0L', 't0_0R'], 40);
   const limbs = [];
   for (const [s, sg] of [['L', 1], ['R', -1]]) TENTS.forEach((T, i) => {
     const bones = T.j.map((_, j) => B[tname(i, j).replace(/L$/, s)]);
     const tip = [T.tip[0] * sg, T.tip[1], T.tip[2]];
-    const L = new Limb(bones, tip, T.horn ? [0.06, 0.05, 0.035, 0.015] : [0.04, 0.036, 0.03, 0.014]);
+    const L = new Limb(bones, tip, T.horn ? [0.08, 0.065, 0.045, 0.02] : [0.06, 0.055, 0.04, 0.018], [0.05, 0.05, 0.04, 0.02]);
     const d = new THREE.Vector3(tip[0] - bones[0].userData.bind.x, 0, tip[2] - bones[0].userData.bind.z).normalize();
     L.lift = new THREE.Vector3().crossVectors(d, AY).normalize(); // + raises the tip
     L.T = T; L.i = i; L.sg = sg; L.d = d; L.ph = i * 1.3 + (sg < 0 ? 2.1 : 0);
@@ -392,7 +405,7 @@ function rig(ctx) {
       const hide = clamp(o.aux, 0, 1), down = clamp(o.down, 0, 1), alive = 1 - down;
       const wig = Math.max(0, o.fx);
       ph += dt * (2.2 + wig * 5 + bat * 1.5 + mv * 3);
-      gph += dt * 9 * (mv > 0.01 ? 1 : 0);
+      gph += dt * 11 * (mv > 0.01 ? 1 : 0);
       sheenT = o.puff > 0.02 ? sheenT + dt * 1.3 : 0;
 
       // reset what the kit did
@@ -405,10 +418,10 @@ function rig(ctx) {
       const sh = o.shake * 0.006;
       const look = o.hyaw * alive;
 
-      const y = Math.max(0, o.y) + hop * 0.035 + bob * 0.012 - o.hy + br * 0.006;
+      const y = Math.max(0, o.y) + hop * 0.02 - 0.035 * mv + bob * 0.012 - o.hy + br * 0.006;
       const z = o.z + Math.sin(gph * 2) * 0.008 * mv;
-      const pitch = o.tilt + o.lean * 0.6 + o.hp * 0.35 * alive + mv * 0.14 + br * 0.012 + bat * 0.04 * alive;
-      const roll = o.roll + Math.sin(t * 1.3) * 0.025 * alive + gait * 0.05 * mv;
+      const pitch = o.tilt + o.lean * 0.5 + clamp(o.hp, -0.4, 0.3) * 0.2 * alive + mv * 0.06 + br * 0.012 + bat * 0.03 * alive;
+      const roll = o.roll + Math.sin(t * 1.3) * 0.025 * alive + gait * 0.07 * mv;
       const yaw = o.spin + look * 0.55 + gait * 0.05 * mv;
 
       if (dt > 0) {
@@ -428,32 +441,33 @@ function rig(ctx) {
 
       // soft body
       const hd = B.head, sq = clamp(o.sq, -1, 1.2) * 0.1;
-      const sc = lerp(1, 0.42, hide * hide * (3 - 2 * hide) * 0.4 + hide * 0.6);
+      const deep = smooth(0.55, 1, hide), sc = 1 - 0.3 * hide - 0.3 * deep;
       hd.scale.set(sc * (1 + sq * 0.5), sc * (1 - sq), sc * (1 + sq * 0.5));
-      hd.position.y += hide * 0.07 - sq * 0.1; hd.position.z += -hide * 0.10 + o.bz * 0.035;
-      hd.rotation.set(-pitch * 0.25 * alive - o.ear * 0.3, look * 0.25, 0);
-      const pop = 1 + o.wide * 0.1 + hide * 0.25;
-      for (const e of [B.eyeL, B.eyeR]) { e.scale.setScalar(pop); e.position.z += hide * 0.03; }
+      hd.position.y += hide * 0.06 + deep * 0.04 - sq * 0.1; hd.position.z += -hide * 0.10 - deep * 0.04 + o.bz * 0.03;
+      hd.rotation.set(-pitch * 0.12 * alive + o.ear * 0.5, look * 0.2, 0);
+      const pop = 1 + o.wide * 0.1 + hide * 0.2;
+      for (const e of [B.eyeL, B.eyeR]) { e.scale.setScalar(pop); e.position.z += hide * 0.05; e.position.y -= hide * 0.03; }
 
       ground(c, H, shellP, 0.01);
-      if (hide < 0.5) ground(c, H, bodyP, 0.0);
+      if (hide < 0.5) ground(c, H, bodyP, down > 0.05 ? 0.01 : -0.03);
 
       modelMatrix(c, hd, M);
-      const spread = o.aux2, curl = o.tCurl, reach = o.fold, trail = clamp(o.beat + mv * 0.45, -0.5, 1.2), splay = o.by;
+      const spread = o.aux2, curl = o.tCurl, reach = o.fold, trail = clamp(o.hz + mv * 0.25, -0.5, 1.2), splay = o.by;
       for (const L of limbs) {
         const { sg, i } = L, n = L.b.length;
         if (L.T.horn) {
           const wave = sg > 0 ? o.fyL : o.fyR;
           const idle = Math.sin(ph * 0.9 + L.ph) * 0.06 * alive;
           const flapW = Math.sin(ph * 2.2 + (sg > 0 ? 0 : 1.5)) * (0.05 + wig * 0.16 + wave * 0.3) * alive;
-          const up = o.flap * 0.35 + wave * 0.45 + idle - yS * 0.4 - down * 0.5;
-          const fw = o.hornF * 0.6 + reach * 0.5 - trail * 0.5 - tS * 0.6;
+          const up = o.flap * 0.12 + wave * 0.2 + idle - yS * 0.3 - down * 0.4;
+          const fw = o.bend * 0.3 + reach * 0.2 - trail * 0.4 - tS * 0.5;
           for (let j = 0; j < n; j++) {
             const b = L.b[j], k = j === 0 ? 1 : 0.55;
+            if (j === 0) b.scale.setScalar(1 - 0.5 * hide);
             const w2 = Math.sin(ph * 1.1 + L.ph - j * 0.8) * (0.05 + wig * 0.1) * alive;
             turn(b, AY, -sg * fw * k * 0.6);
-            turn(b, AZ, sg * (up * k * 0.6 + (flapW * (j ? 0.8 : 0.5)) + (j ? (curl * 0.22 + w2 + hide * 0.5) : hide * 0.3)));
-            turn(b, AX, Math.sin(gph + L.ph - j) * 0.06 * mv);
+            turn(b, AZ, sg * (up * k * 0.6 + (flapW * (j ? 0.8 : 0.5)) + (j ? (curl * 0.22 + w2 + hide * 0.3) : hide * 0.2)));
+            turn(b, AX, Math.sin(gph + L.ph - j) * 0.1 * mv);
           }
         } else {
           const amp = (0.07 + wig * 0.16 + bat * 0.04) * alive;
@@ -463,16 +477,17 @@ function rig(ctx) {
             const w = Math.sin(ph - j * 0.9 - i * 1.1 + (sg > 0 ? 0 : 0.8));
             let lift, yw = 0;
             if (j === 0) {
-              lift = spread * 0.55 + splay * 0.25 - yS * 0.5 + w * amp * 0.6 + Math.max(0, crawl) * 0.25 + trail * 0.15 - hide * 0.5;
-              yw = -L.toF * reach * 0.55 + sg * trail * 0.45 * (0.4 + i * 0.2) + sg * crawl * 0.18 + w * amp * 0.5;
+              lift = spread * 0.32 + splay * 0.15 - yS * 0.4 + w * amp * 0.6 + Math.max(0, crawl) * 0.35 - Math.max(0, -crawl) * 0.1 + trail * 0.08 - hide * 0.2;
+              b.scale.setScalar(1 - 0.45 * hide);
+              yw = -L.toF * reach * 0.55 + sg * trail * 0.45 * (0.4 + i * 0.2) + sg * Math.cos(gph - i * 1.4 + (sg > 0 ? 0 : Math.PI)) * mv * 0.3 + w * amp * 0.5;
             } else {
-              lift = curl * 0.28 + spread * 0.12 + w * amp + trail * 0.12 - splay * 0.05 + hide * 0.55 + Math.max(0, -crawl) * 0.12;
+              lift = curl * 0.26 + spread * 0.1 + w * amp + trail * 0.1 - splay * 0.05 + hide * 0.25 + Math.max(0, -crawl) * 0.12;
               yw = Math.cos(ph * 0.8 - j + L.ph) * amp * 0.8 + sg * curl * 0.08;
             }
             turn(b, AY, yw); turn(b, L.lift, lift);
           }
         }
-        L.solve(M, 0.004, down * (L.T.horn ? 0.25 : 0.35));
+        L.solve(M, 0.004, down * (L.T.horn ? 0.5 : 0.7));
       }
     },
     face() {
@@ -497,7 +512,7 @@ export default fossil({
   mesh(G) { buildShell(G); buildBody(G); },
   glslHead: GLSL_HEAD, glsl: GLSL, rig,
   anim: {
-    clips, fast, fidgets, turn: 0,
+    clips, fast, fidgets,
     battle: K.battle({ angry: 0.55, horn: 0.25, spread: 0.15, curl: 0.25, wiggle: 0.3, crouch: 0.01 }),
     windup: K.windup(wind), strike: K.strike(strike),
   },
