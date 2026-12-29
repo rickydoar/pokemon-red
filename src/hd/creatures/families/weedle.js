@@ -125,7 +125,7 @@ export function stinger(S, a, b, r, o = {}) {
 }
 
 // ---------- GLSL ----------
-export const f = (v) => (+v).toFixed(5);
+export const f = (v) => (v < 0 ? `(${(+v).toFixed(5)})` : (+v).toFixed(5));
 export const v2 = (a, b) => `vec2(${f(a)},${f(b)})`;
 export const v3 = (a) => `vec3(${f(a[0])},${f(a[1])},${f(a[2])})`;
 
