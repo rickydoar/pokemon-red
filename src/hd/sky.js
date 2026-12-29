@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { SunLight } from 'three/addons/lights/SunLight.js';
 import { LOOK, QUALITY, ctx, shader } from './shared.js';
 import { skyBake, makeDome } from './sky/dome.js';
+import { makeAtmos, syncAtmos } from './sky/atmos.js';
 import { buildHorizon } from './sky/horizon.js';
 import { outdoorScenes } from './post/registry.js';
 import { makeEnv, bindEnv } from './light.js';
@@ -21,9 +22,9 @@ function envMap(renderer) {
 }
 
 const atmosCache = new WeakMap();
-function atmosFor(scene) {
+export function atmosFor(scene) {
   let a = atmosCache.get(scene);
-  if (!a) atmosCache.set(scene, (a = { uHazeCol: { value: new THREE.Color(LOOK.fog) }, uMist: { value: 0 } }));
+  if (!a) atmosCache.set(scene, (a = makeAtmos()));
   return a;
 }
 
@@ -38,7 +39,7 @@ export function createSky(scene, { far = 140, env: envOpts } = {}) {
   const sm = QUALITY.low ? 1024 : 2048; sun.shadow.mapSize.set(sm, sm); sun.shadow.camera.far = far; sun.shadow.normalBias = 0.04; scene.add(sun);
   scene.fog = new THREE.FogExp2(LOOK.fog, LOOK.fogDensity);
   const env = bindEnv(scene, makeEnv(envOpts), sun);
-  outdoorScenes.get(scene).sync = (e) => { atmos.uHazeCol.value.copy(e.fog); atmos.uMist.value = THREE.MathUtils.clamp((e.fogDensity - LOOK.fogDensity) / 0.011, 0, 1); };
+  outdoorScenes.get(scene).sync = (e) => { atmos.uHazeCol.value.copy(e.fog); atmos.uMist.value = THREE.MathUtils.clamp((e.fogDensity - LOOK.fogDensity) / 0.011, 0, 1); syncAtmos(atmos, e); };
   return {
     sky, sun, env, dir: env.sunDir, fog: env.fogDensity,
     update(dt, t, cam) {
@@ -50,6 +51,7 @@ export function createSky(scene, { far = 140, env: envOpts } = {}) {
 }
 
 // Distant layered scenery. openSouth leaves the +Z side open to the sea.
-export function createHorizon(scene, { x = 0, z = 0, radius = 600, height = 220, openSouth = false } = {}) {
-  return buildHorizon(scene, atmosFor(scene), { x, z, radius, height, openSouth: !!openSouth });
+// Optional: autumn (0..1 tints distant woods), snow (0..1), apron (false drops the ground ring).
+export function createHorizon(scene, { x = 0, z = 0, radius = 600, height = 220, openSouth = false, ...extra } = {}) {
+  return buildHorizon(scene, atmosFor(scene), { x, z, radius, height, openSouth: !!openSouth, ...extra });
 }

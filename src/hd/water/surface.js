@@ -6,7 +6,8 @@ import { waveTex, strokeTex, foamTex } from './textures.js';
 import { waterMaterial, col } from './material.js';
 import { createReflection, reflecting } from './reflect.js';
 import { registerField, fallsList, fallsShape } from './falls-shape.js';
-import { COMMON, VERT, FHEAD, OUTC, MAX_RIPPLES, MAX_FALLS } from './surface-glsl.js';
+import { COMMON, VERT, FHEAD, OUTC, MAX_RIPPLES, MAX_FALLS, STYLE_HEAD, styleOut, outerCommon, outerVert, outerOut } from './surface-glsl.js';
+import { waterStyle } from './style.js';
 
 const baked = new WeakMap();
 
@@ -70,9 +71,10 @@ export function createSurface(F, opts = {}) {
   registerField(F);
   const extent = opts.extent || 3000;
   const open = extent > Math.max(F.w, F.d) * 1.5;
-  const key = JSON.stringify([open, opts.flow || null]);
+  const key = JSON.stringify([open, opts.flow || null, opts.flows || null, !!opts.fresh, typeof opts.sea === 'function' ? String(opts.sea) : opts.sea ?? null]);
   let perF = baked.get(F); if (!perF) baked.set(F, (perF = {}));
-  const B = (perF[key] ||= bakeWater(F, { flow: opts.flow, open, fresh: opts.fresh }));
+  const B = (perF[key] ||= bakeWater(F, { flow: opts.flow, flows: opts.flows, open, fresh: opts.fresh, sea: opts.sea }));
+  const sty = waterStyle(opts), outer = open && opts.outer ? opts.outer : null;
 
   const cx = F.x0 + F.w / 2, cz = F.z0 + F.d / 2, half = extent / 2;
   const cell = QUALITY.low ? 2.5 : 2;
@@ -89,7 +91,7 @@ export function createSurface(F, opts = {}) {
 
   const wantRefl = opts.reflections ?? QUALITY.k >= 1;
   const refl = wantRefl ? createReflection(F.waterY, (fr, pos) => {
-    if (open && (pos.z < F.z0 || pos.x < F.x0 - 20 || pos.x > F.x0 + F.w + 20)) return false;
+    if (open && !outer && (pos.z < F.z0 || pos.x < F.x0 - 20 || pos.x > F.x0 + F.w + 20)) return false;
     for (const t of B.tiles) if (t.distanceToPoint(pos) < (QUALITY.k > 1 ? 160 : 110) && fr.intersectsBox(t)) return true;
     return false;
   }) : null;
@@ -108,9 +110,25 @@ export function createSurface(F, opts = {}) {
     uCDeep: { value: col(LOOK.waterDeep) }, uCAbyss: { value: col(0x0c4c9c) },
     ...(refl ? refl.uniforms : { uRefl: { value: null }, uReflMat: { value: new THREE.Matrix4() }, uReflOn: { value: 0 } }),
   };
+  if (sty) {
+    u.uCClear.value = sty.clear; u.uCShallow.value = sty.shallow; u.uCMid.value = sty.mid; u.uCDeep.value = sty.deep; u.uCAbyss.value = sty.abyss;
+    Object.assign(u, {
+      uStyA: { value: new THREE.Vector4(sty.clarity, sty.depth, sty.waves, Math.max(0.1, sty.scale)) },
+      uStyB: { value: new THREE.Vector4(sty.speed, sty.flowSpeed, sty.shoreFoam, sty.caustics) },
+      uStyC: { value: new THREE.Vector4(sty.sparkle, sty.reflectivity, sty.glow, sty.opacity) },
+      uCFoam: { value: sty.foam },
+    });
+  }
+  if (outer) Object.assign(u, { uOuter: { value: outer.tex }, uOuterRect: { value: outer.rect }, uCutRect: { value: outer.cut || new THREE.Vector4() } });
+  if (opts.bounds) u.uBounds.value.set(...opts.bounds);
   const stripGeo = open && B.hasSea ? shoreStrip(F, B) : null;
   const defs = [open && '#define W_OPEN', stripGeo && '#define W_SPLIT', B.river && '#define W_FLOW', QUALITY.low && '#define W_LOW'].filter(Boolean).join('\n');
-  const makeMat = (d) => { const common = COMMON(d); return waterMaterial({ premult: true, depthWrite: true, key: 'water-surface' + d, uniforms: u, vhead: common, fhead: common + FHEAD, vert: VERT, outc: OUTC }); };
+  const makeMat = (d) => {
+    let common = COMMON(d), fhead = FHEAD, vert = VERT, outc = OUTC, key = 'water-surface' + d;
+    if (sty) { fhead += STYLE_HEAD; outc = styleOut(outc); key += '|env-style'; }
+    if (outer) { common = outerCommon(common); vert = outerVert(vert); outc = outerOut(outc); key += '|env-outer'; }
+    return waterMaterial({ premult: true, depthWrite: true, key, uniforms: u, vhead: common, fhead: common + fhead, vert, outc });
+  };
   const mat = makeMat(defs);
   const mesh = new THREE.Mesh(geo, mat);
   const root = new THREE.Group(); root.name = 'water'; root.userData.noReflect = true; root.add(mesh);
@@ -126,8 +144,9 @@ export function createSurface(F, opts = {}) {
   const follow = (p) => {
     if (!open) return;
     const snap = cell * 4;
-    mesh.position.x = Math.round(clamp(p.x, cx - half, cx + half) / snap) * snap;
-    mesh.position.z = Math.round(clamp(p.z, cz - half, cz + half) / snap) * snap;
+    const b = u.uBounds.value;
+    mesh.position.x = Math.round(clamp(p.x, b.x, b.z) / snap) * snap;
+    mesh.position.z = Math.round(clamp(p.z, b.y, b.w) / snap) * snap;
   };
   mesh.onBeforeRender = (renderer, scene, camera) => {
     if (reflecting()) return;

@@ -1,2 +1,3 @@
-// museum interior. See ./index.js for the contract. Return true once built.
-export function build(A) { return false; }
+// Pewter Museum interior. See ./index.js for the contract.
+import { buildMuseum } from './civic/museum.js';
+export function build(A) { return buildMuseum(A); }

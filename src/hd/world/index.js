@@ -9,6 +9,8 @@ import { createSite } from '../town.js';
 import { buildCivic } from './civic.js';
 import { createMood } from './mood.js';
 import { buildBackdrop } from './backdrop.js';
+import { worldWaterOpts, splitWater } from './env/water.js';
+import { MOON_MASSIF } from './env/moon.js';
 import * as viridian from './regions/viridian.js';
 import * as forest from './regions/forest.js';
 import * as pewter from './regions/pewter.js';
@@ -81,13 +83,11 @@ export function buildWorld(area) {
     groups.push({ parts, box });
   }
 
-  // tuck this mesh under the finer Pallet terrain
-  const keep = F.H.slice();
-  for (let j = 0; j < F.nz; j++) for (let i = 0; i < F.nx; i++) { const x = F.x0 + i * F.step, z = F.z0 + j * F.step; if (z > 45 && Math.abs(x) < 109) { F.H[j * F.nx + i] -= 2; F.B[(j * F.nx + i) * 4] = 0; } }
-  const terrain = createTerrain(F); root.add(terrain); F.H.set(keep);
+  // join the finer Pallet terrain where both heights agree
+  const terrain = createTerrain(F, { lod: true, far: true, join: area.slice && { field: area.slice.F, rect: [-110, 46, 110] }, massif: MOON_MASSIF, pins: items }); root.add(terrain);
   const grass = createGrass(F), nature = createNature(items, { F });
   const falls = Object.values(G.FALLS);
-  const water = createWater(F, { extent: F.w, falls, fresh: true });
+  const water = createWater(F, worldWaterOpts(area, F, G)); splitWater(area);
   const amb = createAmbient(F);
   const always = [grass, nature, water, amb, ...falls.map((f) => createWaterfall(f))];
   for (const p of always) root.add(p.object);
