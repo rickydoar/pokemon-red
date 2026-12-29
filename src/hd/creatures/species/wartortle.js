@@ -38,67 +38,110 @@ const EYEN = norm(lerp3(normalAt(headF, EYE), norm(sub(EYE, HC)), 0.4));
 const MOUTH = onSurf(headF, HC, [0, -0.085, 0.2]);
 
 // ---------------------------------------------------------------- tail
-// Tail space: s backward from TB, h up.
+// Tail space: s backward from TB, h up. The tail is drawn as a 2D outline and puffed up into a pillow.
 const tp = (s, h, x = 0) => [x, TB[1] + h, TB[2] - s];
-// Spiral creases: u = 0 at the open outer end (angle `end`), winding clockwise inward over T turns.
-const CURLS = [{ c: [0.39, 0.41], R: 0.12, end: -2.8, T: 1.3 }, { c: [0.45, 0.16], R: 0.1, end: -3.5, T: 1.2 }];
-const crR = (C, u) => 0.006 + (C.R - 0.006) * pow(max(1e-4, 1 - u / C.T), 0.85);
+// Each curl is a rolled lock. Its crease leaves the outline at angle `end` and winds clockwise inward over T turns.
+const CURLS = [
+  { c: [0.38, 0.44], R: 0.095, end: -2.05, T: 1.3, th: 0.095, grow: 0.2, out: 1.32 },
+  { c: [0.425, 0.17], R: 0.09, end: -3.85, T: 1.3, th: 0.096, grow: 0.2, out: 1.34 },
+];
+const crR = (C, u) => 0.012 + (C.R - 0.012) * pow(max(1e-4, 1 - u / C.T), 0.7);
+const turnOf = (C, ds, dh) => { const b = (C.end - atan2(dh, ds)) / (2 * PI); return b - Math.floor(b); };
 function groove(C, s, h) {
-  const ds = s - C.c[0], dh = h - C.c[1], r = hypot(ds, dh), base = (C.end - atan2(dh, ds)) / (2 * PI); let best = 1;
-  for (let k = -1; k <= 2; k++) {
-    const u = base + k; if (u < 0 || u > C.T) continue;
-    const taper = ss(0, 0.12, u) * ss(C.T, C.T - 0.12, u);
-    best = min(best, abs(r - crR(C, u)) * 0.95 + (1 - taper) * 0.02);
+  const ds = s - C.c[0], dh = h - C.c[1], r = hypot(ds, dh), base = turnOf(C, ds, dh); let best = 1;
+  for (let k = 0; k <= 1; k++) {
+    const u = base + k; if (u > C.T) continue;
+    best = min(best, abs(r - crR(C, u)) * 0.9 + ss(C.T - 0.15, C.T, u) * 0.02);
   }
   return best;
 }
+// Outline of a curl: the tip of the roll hugs the crease, and further round the outline swells to full size.
+const curlR = (C, u) => mix(crR(C, u), C.R * C.out, sqrt(ss(-0.02, C.grow, u)));
+function curl2(C, s, h) {
+  const ds = s - C.c[0], dh = h - C.c[1], r = hypot(ds, dh), u = turnOf(C, ds, dh);
+  return (r - curlR(C, u)) * 0.9;
+}
+// Height profile across one turn of the roll, so each turn bulges between its creases.
+function roll(C, s, h) {
+  const ds = s - C.c[0], dh = h - C.c[1], r = hypot(ds, dh); let u = turnOf(C, ds, dh);
+  if (r < crR(C, u)) u += 1;
+  const ri = u > C.T ? 0 : crR(C, u), ro = u < 1 ? curlR(C, u) : crR(C, u - 1);
+  const t = sat((r - ri) / max(0.01, ro - ri));
+  return sin(t * PI);
+}
 const open0 = (C) => [C.c[0] + cos(C.end) * C.R, C.c[1] + sin(C.end) * C.R];
-const STRANDS = [[[0.13, 0.03], [0.27, 0.13], open0(CURLS[0])], [[0.12, -0.04], [0.28, -0.035], [0.37, 0.04]]];
+// lead-in crease that continues the spiral back down the stem
+const lead = (C, from, k) => { const o = open0(C), a = C.end - 0.35; return [from, [o[0] - sin(a) * k, o[1] + cos(a) * k], o]; };
+const STRANDS = [lead(CURLS[0], [0.15, 0.06], 0.17), [[0.1, -0.04], [0.27, -0.06], [0.39, 0.04]]];
+
+// 2D tapered stroke through [s, h, r] points
+function stroke2(pts) {
+  const P = [];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[max(0, i - 1)], b = pts[i], c = pts[i + 1], d = pts[min(pts.length - 1, i + 2)];
+    for (let k = 0; k < 6; k++) {
+      const t = k / 6, cr = (j) => 0.5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t * t * t);
+      P.push([cr(0), cr(1), mix(b[2], c[2], t)]);
+    }
+  }
+  P.push(pts[pts.length - 1]);
+  return (s, h) => {
+    let best = 1e9;
+    for (let i = 0; i < P.length - 1; i++) {
+      const [ax, ay, ar] = P[i], [bx, by, br] = P[i + 1], ex = bx - ax, ey = by - ay;
+      const t = clamp(((s - ax) * ex + (h - ay) * ey) / (ex * ex + ey * ey), 0, 1);
+      best = min(best, hypot(s - ax - ex * t, h - ay - ey * t) - mix(ar, br, t));
+    }
+    return best;
+  };
+}
+// Puff a 2D outline into a rounded pillow of half thickness th.
+function puff(d2, x, th, rnd = 0.09) {
+  const e = max(0, d2 + rnd) / rnd, w = abs(x) / th;
+  return (sqrt(e * e + w * w) - 1) * min(th, rnd);
+}
 
 function buildTail() {
-  const up = [1, 0, 0];
-  const lock = (C, lead, leadR, u0, u1, w0, w1, th, out) => {
-    const pts = lead.map((p) => tp(...p)), R = [...leadR];
-    for (let i = 0; i <= 20; i++) {
-      const t = i / 20, u = mix(u0, u1, t), a = C.end - u * PI * 2, w = mix(w0, w1, t);
-      const r = max(0.01, crR(C, max(u, 0)) + out * (1 - t * 0.7) - w);
-      pts.push(tp(C.c[0] + cos(a) * r, C.c[1] + sin(a) * r)); R.push(w);
-    }
-    return tube(pts, R, { flat: th, up, n: 90 });
-  };
-  const [A, B] = CURLS;
-  const main = lock(A, [[-0.06, 0.03], [0.08, 0.0], [0.2, 0.05], [0.275, 0.15], [0.3, 0.27]], [0.05, 0.075, 0.09, 0.092, 0.088], 0.05, 1.15, 0.082, 0.035, 1.0, 0.05);
-  const low = lock(B, [[0.1, -0.01], [0.25, -0.01], [0.39, 0.01], [0.49, 0.08]], [0.065, 0.08, 0.08, 0.07], 0.55, 1.1, 0.06, 0.03, 1.25, 0.06);
-  const lowFill = ellipsoid(tp(B.c[0] - 0.005, B.c[1] - 0.005), [0.082, 0.108, 0.115]);
-  const core = ellipsoid(tp(0.37, 0.25), [0.062, 0.13, 0.085]);
-  const fillA = ellipsoid(tp(A.c[0], A.c[1]), [0.062, 0.09, 0.09]);
+  const stem = stroke2([[-0.08, 0.04, 0.05], [0.06, 0.0, 0.075], [0.17, 0.05, 0.09], [0.245, 0.16, 0.085], [0.285, 0.3, 0.075], [0.31, 0.42, 0.058], [0.36, 0.505, 0.055]]);
+  const low = stroke2([[0.08, -0.01, 0.065], [0.21, -0.015, 0.085], [0.34, 0.03, 0.09], [0.44, 0.09, 0.08], [0.49, 0.17, 0.055]]);
+  const web = stroke2([[0.28, 0.13, 0.09], [0.345, 0.26, 0.085], [0.36, 0.36, 0.07]]);
   return (x, y, z) => {
-    let d = smin(main(x, y, z), core(x, y, z), 0.04);
-    d = smin(d, fillA(x, y, z), 0.03);
-    d = smin(d, smin(low(x, y, z), lowFill(x, y, z), 0.03), 0.02);
-    const k = ss(0.03, 0.055, abs(x));
-    if (k > 0 && d < 0.03) { const s = TB[2] - z, h = y - TB[1]; d += 0.012 * (1 - ss(0, 0.03, min(groove(A, s, h), groove(B, s, h)))) * k; }
+    const s = TB[2] - z, h = y - TB[1];
+    const out = max(abs(x) - 0.12, -0.15 - s, s - 0.6, -0.15 - h, h - 0.6);
+    if (out > 0.06) return out;
+    const body = smin(stem(s, h), low(s, h), 0.04);
+    let d = puff(body, x, mix(0.055, 0.085, ss(0, 0.2, s)), 0.1);
+    d = smin(d, puff(web(s, h), x, 0.068, 0.08), 0.04);
+    for (const C of CURLS) {
+      const c2 = curl2(C, s, h);
+      if (c2 > 0.06) { d = min(d, c2); continue; }
+      const dc = puff(c2, x, C.th * (0.84 + 0.16 * sqrt(roll(C, s, h))), 0.1);
+      d = smin(d, dc, 0.03);
+    }
     return d;
   };
 }
-const TAILB = [tp(0, 0.01), tp(0.12, 0.01), tp(0.23, 0.07), tp(0.31, 0.17), tp(0.35, 0.29), tp(0.37, 0.4)];
+const TAILB = [tp(0, 0.01), tp(0.12, 0.01), tp(0.21, 0.08), tp(0.26, 0.18), tp(0.3, 0.3), tp(0.35, 0.43)];
 
 // ---------------------------------------------------------------- ears
 // Ear plane: A up along the ear, O outward, N facing forward.
 const EA = norm([0.4, 1, -0.15]), EO = norm(cross(EA, [0.5, 0, 1])), EN = cross(EO, EA);
 const ep = (o, a, n = 0) => madd(EAR0, EO, o, EA, a, EN, n);
-// A soft plume. +cu points toward the inner (leading) edge.
+// A soft, wing-like plume. +cu points toward the inner (leading) edge.
 function plume(pts, o) {
-  const pk = o.pk ?? 0.35;
-  const env0 = (t) => (t < pk ? mix(o.base ?? 0.55, 1, sin((t / pk) * PI / 2)) : pow(max(0, 1 - pow((t - pk) / (1 - pk), 1.5)), 0.8));
-  const outer = (t) => o.W * env0(t), inner = (t) => o.W * (o.asym ?? 0.6) * env0(t);
+  const pk = o.pk ?? 0.4;
+  const env0 = (t) => (t < pk ? mix(o.base ?? 0.6, 1, sin((t / pk) * PI / 2)) : pow(max(0, 1 - pow((t - pk) / (1 - pk), o.full ?? 1.9)), o.tip ?? 0.62));
+  const outer = (t) => o.W * env0(t), inner = (t) => o.W * (o.asym ?? 0.5) * env0(t);
   return sweep(pts.map((p) => ep(...p)), {
     up: EN, fixedUp: true, nu: 20, nv: o.nv, w: 1, h: 1,
-    sec: (cu, sv, t) => { const w = cu > 0 ? inner(t) : outer(t), th = o.H * (0.4 + 0.6 * env0(t)) * (1 - 0.5 * t); return [cu * max(w, 4e-4), sv * max(th, 4e-4) + (o.cup ?? 0.012) * cu * cu * sin(PI * t)]; },
+    sec: (cu, sv, t) => {
+      const w = cu > 0 ? inner(t) : outer(t), th = o.H * (0.45 + 0.55 * env0(t)) * (1 - 0.45 * t) * (1 + 0.4 * cu);
+      return [cu * max(w, 4e-4), sv * max(th, 4e-4) + 0.014 * cu * cu * sin(PI * t)];
+    },
     d: (cu, t, sv) => {
-      const x = cu > 0 ? cu * inner(t) : cu * outer(t), edge = inner(t) * (o.lead ?? 0.2);
-      const panel = max(x - edge, -x - outer(t) * 0.68, (0.16 - t) * 0.3, (t - 0.84) * 0.3, (0.15 - sv) * 0.04);
-      const vein = abs(x - edge + 0.003) + max(0, 0.2 - t) * 0.2 + max(0, t - 0.7) * 0.2 + (sv < 0.2 || o.noVein ? 0.04 : 0);
+      const x = cu > 0 ? cu * inner(t) : cu * outer(t), edge = inner(t) * (o.lead ?? 0.15);
+      const panel = max(x - edge, -x - outer(t) * 0.82, (0.2 - t) * 0.3, (t - 0.88) * 0.3, (0.15 - sv) * 0.04);
+      const vein = abs(x - edge + 0.004) + max(0, 0.24 - t) * 0.2 + max(0, t - 0.72) * 0.2 + (sv < 0.2 || o.noVein ? 0.04 : 0);
       return [panel, vein, t, sv * 0.5 + 0.5];
     },
     w8: (t) => chainW(['ear0L', 'ear1L', 'ear2L'], t * (o.w1 ?? 2)),
@@ -165,15 +208,14 @@ function model() {
 
   // ears
   const ears = merge(
-    plume([[-0.01, -0.06, 0], [-0.012, 0.05, 0.006], [-0.006, 0.15, 0.005], [0.022, 0.24, -0.003], [0.068, 0.31, -0.015]], { W: 0.088, H: 0.04, nv: 20, base: 0.7 }),
-    plume([[0.0, -0.05, -0.018], [0.04, 0.04, -0.022], [0.085, 0.12, -0.028], [0.125, 0.205, -0.036]], { W: 0.062, H: 0.03, nv: 16, w1: 1.6, noVein: true, lead: 0.5, base: 0.7 }),
-    plume([[0.0, -0.06, 0.008], [0.04, -0.015, 0.02], [0.085, 0.025, 0.018], [0.118, 0.08, 0.01]], { W: 0.042, H: 0.026, nv: 12, w1: 1, noVein: true, lead: 0.4, base: 0.7 }),
+    plume([[-0.01, -0.06, 0], [-0.014, 0.05, 0.008], [-0.006, 0.15, 0.006], [0.025, 0.24, -0.004], [0.08, 0.305, -0.018]], { W: 0.095, H: 0.042, nv: 26, base: 0.7, pk: 0.42, asym: 0.52 }),
+    plume([[0.0, -0.06, -0.01], [0.035, 0.03, -0.014], [0.075, 0.12, -0.02], [0.118, 0.205, -0.028]], { W: 0.07, H: 0.034, nv: 18, w1: 1.6, noVein: true, lead: 0.5, base: 0.75, pk: 0.45, full: 2.2, tip: 0.55 }),
   );
   M.mesh('ears', 'fur', ears, { mirror: true });
 
   const tailF = buildTail();
   M.sdf('tail', 'fur', tailF, {
-    lo: [-0.15, 0.05, -0.78], hi: [0.15, 0.86, 0.03], res: 0.006, tris: 5200, cross: 0.5,
+    lo: [-0.14, 0.06, -0.7], hi: [0.14, 0.8, 0.06], res: 0.0055, tris: 5600, cross: 0.5,
     attr: (x, y, z) => { const s = TB[2] - z, h = y - TB[1]; return [0.04, 0.04, sat(s / 0.6), 1, 1, sat(h / 0.6)]; },
     skin: (x, y, z) => {
       const s = TB[2] - z, h = y - TB[1];
@@ -190,18 +232,18 @@ const glsl = shellGLSL(SHELL) + eyeGLSL(EYE, EYEN) + /* glsl */`
 const vec3 HC = ${v3(HC)}, TB = ${v3(TB)};
 const vec3 HOLE_A = ${v3(SH)}, HOLE_L = ${v3(HIP)}, HOLE_N = vec3(0.,.565,.04);
 float groove(vec2 s, vec4 G, float T){
-  vec2 d=s-G.xy; float r=length(d), base=(G.z-atan(d.y,d.x))/6.2831853, best=1.;
-  for(int k=-1;k<=2;k++){
-    float u=base+float(k); if(u<0.||u>T) continue;
-    float R=.006+(G.w-.006)*pow(max(1.-u/T,1e-4),.85), tp=smoothstep(0.,.12,u)*(1.-smoothstep(T-.12,T,u));
-    best=min(best,abs(r-R)*.95+(1.-tp)*.02);
+  vec2 d=s-G.xy; float r=length(d), base=fract((G.z-atan(d.y,d.x))/6.2831853), best=1.;
+  for(int k=0;k<=1;k++){
+    float u=base+float(k); if(u>T) continue;
+    float R=.01+(G.w-.01)*pow(max(1.-u/T,1e-4),.7);
+    best=min(best,abs(r-R)*.9+smoothstep(T-.15,T,u)*.02);
   }
   return best;
 }
 float strand(vec2 p, vec2 a, vec2 b, vec2 c){
   float best=1., bt=0.; vec2 prev=a;
   for(int i=1;i<=10;i++){ float t=float(i)/10.; vec2 q=mix(mix(a,b,t),mix(b,c,t),t); float k=segT(p,prev,q); float d=length(p-mix(prev,q,k)); if(d<best){best=d;bt=(float(i-1)+k)/10.;} prev=q; }
-  return best-0.0035*min(1.,sin(bt*3.14159)*1.6+.15);
+  return best-0.004*min(1.,bt*2.5);
 }
 const vec2 ES = vec2(.04, .056);
 float eyeShape(vec2 e){
@@ -320,15 +362,16 @@ vec3 paint(int part, vec3 p, vec3 col, vec2 D, vec4 A, float px){
     if(A.z>.5){
       vec2 s=vec2(TB.z-p.z,p.y-TB.y);
       float g=min(groove(s,${gl(CURLS[0])}),groove(s,${gl(CURLS[1])}));
-      float k=smoothstep(.03,.06,abs(p.x));
+      float k=smoothstep(.02,.045,abs(p.x));
       col=mix(uAcc,uAcc2,.45*(1.-smoothstep(.05,.35,s.x))+.3*smoothstep(.1,-.8,vBN.y));
-      col=mix(col,uAcc2,(1.-smoothstep(0.,.045,g))*k*.9);
-      float st=min(strand(s,${STRANDS[0].map(v2).join(',')}),strand(s,${STRANDS[1].map(v2).join(',')}));
-      col=mix(col,uAcc3,max(aaW(g-.004,px),aaW(st,px))*k*.8);
+      float s0=strand(s,${STRANDS[0].map(v2).join(',')});
+      col=mix(col,uAcc2,max(1.-smoothstep(0.,.035,g),1.-smoothstep(0.,.03,s0))*k*.8);
+      float st=min(s0,strand(s,${STRANDS[1].map(v2).join(',')})+.0015);
+      col=mix(col,uAcc3*.62,max(aaW(g-.004,px),aaW(st,px))*k*.9);
       return col;
     }
     col=mix(uAcc,uAcc2,aaW(D.x,max(px,.008))*.85);
-    return mix(col,uAcc3,aaW(D.y-.0022,px)*.75);
+    return mix(col,uAcc3*.75,aaW(D.y-.0028,px)*.85);
   }
   return col;
 }`;
@@ -369,14 +412,14 @@ const hit = track([
   [0.7, { hz: -0.02, hy: -0.04, sq: 0.05, pitch: 0.1, roll: 0, hp: 0.1, hroll: 0, az: 0.5, el: -0.5, fzL: 0, fyL: 0, fpL: 0, hurt: 0, det: 0.6, open: 0.1, smile: -0.2, ear: 0 }],
   [1, null],
 ]);
-const DOWN = { y: -0.2, z: 0.12, flip: -1.35, spin: 0.3, sq: 0, hx: 0, hy: 0, hz: 0, pitch: 0, roll: 0, yaw: 0, free: 1, hp: 0.2, hyaw: 0.25, hroll: 0.15, az: 0.1, el: 0.2, bd: 0.3, tw: 0.5, fx: 0.04, fy: 0.03, fz: 0.07, fp: 0.3, tyaw: 0, tpitch: 0, tcurl: 0, twag: 0, tlay: 1, dizzy: 1, hurt: 0, det: 0, open: 0.35, round: 0.5, smile: 0, wide: 0.7, ear: -0.2 };
+const DOWN = { y: -0.3, z: 0.12, flip: -1.68, spin: 0.3, sq: 0, hx: 0, hy: 0, hz: 0, pitch: 0, roll: 0, yaw: 0, free: 1, hp: -0.15, hyaw: 0.25, hroll: 0.15, az: -0.4, el: 0.15, bd: 0.3, tw: 0.5, fx: 0.06, fy: 0.02, fz: 0.0, fp: 0.3, tyaw: 0, tpitch: 0, tcurl: 0, twag: 0, tlay: 1, dizzy: 1, hurt: 0, det: 0, open: 0.35, round: 0.5, smile: 0, wide: 0.7, ear: -0.2 };
 const faint = track([
   [0, null],
   [0.1, { pitch: -0.2, hp: -0.25, sq: 0.08, hurt: 1, det: 0, open: 0.4, smile: -0.6, el: 0, az: 0.6 }, out],
   [0.45, { pitch: -0.05, hp: 0.1, sq: 0, hurt: 0, dizzy: 1, el: -0.9, az: 0.3, bd: 0.1, open: 0.3, round: 0.4, ear: -0.6 }],
   [0.74, { ...DOWN, sq: -0.05, el: 0.4, az: 0.7, fz: 0.1 }, ein],
   [0.8, { sq: 0.08, az: 0.1, el: 0.2, fz: 0.06 }, out],
-  [0.9, { sq: -0.02, y: -0.1, flip: -1.28, fzL: 0.1, fzR: 0.09 }],
+  [0.9, { sq: -0.02, y: -0.1, flip: -1.6, fzL: 0.1, fzR: 0.09 }],
   [1, DOWN],
 ]);
 const guard = track([
@@ -474,6 +517,6 @@ export default turtle({
     normal: { skin: 0x93a6f2, deep: 0x6a7cdc, shell: 0xa35e36, shell2: 0xbf7a46, groove: 0x55291a, rim: 0xf6efdc, belly: 0xf3dc94, bellyLine: 0xa98448, iris: 0x9a4a1c, iris2: 0xe08a3a, claw: 0xfbf8f0, acc: 0xf2f8ff, acc2: 0xb4d8f4, acc3: 0x6f94c8, line: 0x2c3270, lineShell: 0x4a2418, line3: 0x4a5c96 },
     shiny: { skin: 0xb09ae8, deep: 0x8670c8, shell: 0x8a7a4a, shell2: 0xa89860, groove: 0x443a20, belly: 0xf6c896, bellyLine: 0xb07a50, acc: 0xeefaf0, acc2: 0xa8e0c0, acc3: 0x5c9c80, line: 0x3c2c6a, lineShell: 0x3a3018, line3: 0x3c7060 },
   },
-  rig: { pivot: SC, armDir: AD, armBend: AB, maxEl: 0.7, wrist: 0.3, tailLen: 0.4, tailW: [0.3, 0.3, 0.2, 0.1, 0.05, 0.05], curlW: [0, 0, 0.05, 0.1, 0.15, 0.2], tailLay: [0, 1.3, 1.4] },
+  rig: { pivot: SC, armDir: AD, armBend: AB, maxEl: 0.7, wrist: 0.3, tailLen: 0.4, tailW: [0.3, 0.3, 0.2, 0.1, 0.05, 0.05], curlW: [0, 0, 0.05, 0.1, 0.15, 0.2], tailLay: [-0.823, -1.332, -0.19] },
   anim: { rest: { az: 0.5, el: -0.62, bd: 0.4, tw: 0.9, tyaw: -0.35, smile: 0.5 }, cadence: [8, 13], loco, clips, fidgets },
 });

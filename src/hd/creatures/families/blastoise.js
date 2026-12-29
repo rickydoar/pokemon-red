@@ -593,7 +593,7 @@ class Solver {
     const free = max(P.free, hk);
     for (const L of this.sides) {
       const s = L.s, sg = L.sg;
-      const az = clamp(P['az' + s], -0.1, 1.9), tw = P['tw' + s];
+      const az = clamp(P['az' + s], -0.1 - 0.6 * sat(P.free), 1.9), tw = P['tw' + s];
       let el = min(P['el' + s] + S.arm, R.maxEl ?? 0.8), bd = P['bd' + s];
       const lift = sat((el + 0.1) / 0.8); bd *= 1 - (R.liftRelax ?? 0.5) * lift;
       _d.set(cos(el) * cos(az) * sg, sin(el), cos(el) * sin(az));
