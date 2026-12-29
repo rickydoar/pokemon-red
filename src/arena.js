@@ -3,6 +3,7 @@ import { Batch, worldMats, rng, fbm, smooth, surface, glowTex, G as GEO } from '
 import { daylight, indoorLight, pointLight, mountains, waterMat, Foliage, wind, vegLib, inst, crystalMat } from './env.js';
 import { particles, textPlane, Area, fountain } from './world.js';
 import { addMat } from './fx.js';
+import { buildHDArena } from './hd/arena.js';
 
 // Arena layouts. Combatants stand on the Z axis: the player at +Z, the foe at -Z.
 const BIOMES = {
@@ -20,12 +21,12 @@ function build(id, B) {
   const A = new Area('arena-' + id), S = A.scene, R = rng(id.length * 131), r = (a = 0, b = 1) => a + R() * (b - a);
   A.biome = id; A.dust = B.dust; A.gym = !!B.gym;
   const batch = new Batch();
-  if (B.gym) buildGym(A, B, id, batch, r); else buildWild(A, B, id, batch, r);
+  if (id === 'meadow') buildHDArena(A); else if (B.gym) buildGym(A, B, id, batch, r); else buildWild(A, B, id, batch, r);
   batch.build(S, worldMats());
   // transient light for attacks; always present so shaders never recompile
   A.fxLight = pointLight(S, 0xffffff, 0, 30, 0, 3, 0);
   // tint key so creatures read well
-  const fill = new THREE.DirectionalLight(B.cave ? 0xc8d0ff : 0xfff0e0, B.cave ? 1.6 : B.gym ? 0.8 : id === 'meadow' ? 0.6 : 1.1); fill.position.set(-6, 8, 10); S.add(fill);
+  const fill = new THREE.DirectionalLight(B.cave ? 0xc8d0ff : 0xfff0e0, B.cave ? 1.6 : B.gym ? 0.8 : id === 'meadow' ? 0.6 : 1.1); fill.position.set(-6, 8, 10); if (!A.hd) S.add(fill);
   if (!B.gym && !B.cave) A.updaters.push((dt, t) => (wind.value = t));
   return A;
 }

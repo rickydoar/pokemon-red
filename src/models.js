@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { clamp, rand } from './core.js';
+import { makeHDCreature } from './hd/creatures/index.js';
+import { makeHDHuman } from './hd/humans.js';
 
 const SPH = new THREE.SphereGeometry(1, 24, 16);
 const HALF = new THREE.SphereGeometry(1, 24, 10, 0, Math.PI * 2, 0, Math.PI * 0.5);
@@ -246,6 +248,7 @@ const B = {
 const SIZE = { ivysaur: 1.35, venusaur: 1.9, charmeleon: 1.3, charizard: 1.9, wartortle: 1.3, blastoise: 1.9, caterpie: 0.75, weedle: 0.75, pidgey: 0.85, rattata: 0.85, spearow: 0.9, pidgeotto: 1.3, raticate: 1.4, onix: 1.8, gyarados: 1.8, pikachu: 0.85, geodude: 1.1, staryu: 1, starmie: 1.4, beedrill: 1.3, butterfree: 1.2, zubat: 1.1 };
 
 export function makeCreature(id, shiny = false) {
+  const hd = makeHDCreature(id, shiny); if (hd) return hd;
   const k = new Kit(shiny); B[id](k);
   const s = SIZE[id] || 1; k.g = k.body;
   const box = new THREE.Box3().setFromObject(k.body);
@@ -313,6 +316,7 @@ const HG = (key, f) => humanGeo[key] || (humanGeo[key] = f());
 const hmat = {};
 export function makeHuman(look) {
   const L = typeof look === 'string' ? LOOKS[look] : look;
+  const hd = makeHDHuman(look, L); if (hd) return hd;
   const mat = (c, r = 0.7) => (hmat[c + '_' + r] ||= new THREE.MeshStandardMaterial({ color: c, roughness: r }));
   const root = new THREE.Group(), rig = new THREE.Group(); root.add(rig);
   const M = (p, geo, c, x, y, z, sx, sy, sz, r) => { const o = new THREE.Mesh(geo, mat(c, r)); o.position.set(x, y, z); o.scale.set(sx, sy ?? sx, sz ?? sx); o.castShadow = true; p.add(o); return o; };

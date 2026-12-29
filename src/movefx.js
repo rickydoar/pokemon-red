@@ -5,6 +5,7 @@ import { typeColor } from './data.js';
 import { sfx } from './audio.js';
 import { vegLib } from './env.js';
 import { flashScreen } from './ui.js';
+import { playHDMove } from './hd/vfx/index.js';
 
 // Per-type look: secondary colour, particle style and sound.
 const T = {
@@ -54,6 +55,7 @@ function chunk(fx, pos, vel, s, color = 0x8a7a68, life = 1.2) {
 
 // Each move animation calls impact() at the moment of contact.
 export async function playMove(B, A, D, mv, surge, impact) {
+  if (!clock.skip && await playHDMove(B, A, D, mv, surge, impact)) { A.c.obj.position.copy(A.home); A.c.lunge = 0; A.c.move = 0; D.c.obj.position.y = 0; return; }
   const fx = B.fx, L = look(mv.type), type = mv.type, K = (surge ? 1.6 : 1) * (mv.pow >= 80 ? 1.25 : 1);
   const a0 = center(A), d0 = center(D), dir = d0.clone().sub(a0).setY(0).normalize(), side = V3(-dir.z, 0, dir.x);
   const o = A.c.obj, home = o.position.clone(), groundD = d0.clone().setY(0.1), light = (p, c, i) => B.light(p, c, i);

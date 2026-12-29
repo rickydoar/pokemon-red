@@ -1,13 +1,17 @@
 import * as THREE from 'three';
 import { Batch, worldMats, clamp, lerp, smooth, fbm, noise, rng, surface, signTex, G, glowTex } from './core.js';
-import { daylight, mountains, waterMat, Foliage, wind, vegLib } from './env.js';
+import { Foliage, wind, vegLib } from './env.js';
+import * as SL from './hd/layout.js';
+import { createSky, createHorizon } from './hd/sky.js';
+import { buildSlice } from './hd/overworld.js';
+import { buildSign } from './hd/town.js';
 
 // =====================================================================
 // Layout
 // =====================================================================
 export const ZONES = [
   { id: 'pallet', name: 'Pallet Town', sub: 'A quiet start by the southern sea', pts: [[0, 150]], w: 27, town: 1, entry: 'route1' },
-  { id: 'route1', name: 'Route 1', sub: 'Meadows north to Viridian', pts: [[0, 125], [8, 100], [-6, 72], [0, 45]], w: 14, biome: 'meadow', enc: [['pidgey', 2, 4, 5], ['rattata', 2, 4, 5]], grass: [[9, 110, 5], [-1, 96, 5], [-2, 78, 5], [-9, 60, 4.5]] },
+  { id: 'route1', name: 'Route 1', sub: 'Meadows north to Viridian', pts: [[0, 125], [8, 100], [-6, 72], [0, 45]], w: 14, biome: 'meadow', enc: [['pidgey', 2, 4, 5], ['rattata', 2, 4, 5]], grass: SL.GRASS },
   { id: 'viridian', name: 'Viridian City', sub: 'The ever-green city', pts: [[0, 15]], w: 32, town: 1, entry: 'route1' },
   { id: 'route22', name: 'Route 22', sub: 'The long road toward the League', pts: [[-30, 12], [-60, 18], [-95, 10]], w: 12, biome: 'meadow', enc: [['mankey', 3, 5, 4], ['spearow', 3, 5, 4], ['nidoran', 3, 5, 4], ['rattata', 3, 5, 2]], grass: [[-64, 22, 6], [-84, 7, 6]] },
   { id: 'route2', name: 'Route 2', sub: 'Toward the old forest', pts: [[0, -15], [0, -55]], w: 12, biome: 'meadow', enc: [['caterpie', 3, 5, 3], ['weedle', 3, 5, 3], ['pidgey', 3, 5, 3], ['nidoran', 4, 5, 2]], grass: [[-6, -34, 5], [6, -44, 5]] },
@@ -101,6 +105,16 @@ export const WATER_Y = -0.9;
 const X0 = -230, Z0 = -440, S = 720, N = 360, ST = S / N;
 let HG_ = null;
 export function groundY(x, z) {
+  if (sliceF && z > 46 && Math.abs(x) < 108) {
+    const h = sliceF.height(x, z);
+    if (SL.onBridge(x, z)) return Math.max(h, SL.bridgeY(x, z));
+    if (SL.onDock(x, z)) return Math.max(h, SL.DOCK.y);
+    return h;
+  }
+  return legacyY(x, z);
+}
+let sliceF = null;
+function legacyY(x, z) {
   if (Math.abs(x - 292) < 4 && z < -244 && z > -296) return 0.05;
   const fx = clamp((x - X0) / ST, 0, N - 0.001), fz = clamp((z - Z0) / ST, 0, N - 0.001), i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, W = N + 1;
   return lerp(lerp(HG_[j * W + i], HG_[j * W + i + 1], u), lerp(HG_[(j + 1) * W + i], HG_[(j + 1) * W + i + 1], u), v);
@@ -223,6 +237,7 @@ function lamp(area, B2, x, z) { const y = groundY(x, z); B2.cyl('metal', 0x2a303
 function bench(area, B2, x, z, ry) { B2.at(x, groundY(x, z), z, ry, () => { B2.box('wood', 0x9a6a40, 0, 0.5, 0, 2, 0.1, 0.55); B2.box('wood', 0x9a6a40, 0, 0.9, -0.28, 2, 0.4, 0.08); for (const s of [-1, 1]) B2.box('metal', 0x222222, s * 0.85, 0.25, 0, 0.08, 0.5, 0.5); }); area.rect(x, z, 1, 0.3, ry); }
 function flowerbed(area, B2, x, z, r, R) { const y = groundY(x, z); B2.cyl('brick', 0xa89888, x, y + 0.2, z, r, 0.45); B2.cyl('plaster', 0x4a3020, x, y + 0.22, z, r - 0.15, 0.45); for (let i = 0; i < r * 14; i++) { const a = R() * 6.28, d = Math.sqrt(R()) * (r - 0.3); B2.add('plain', G.blob, 0x3a6a24, x + Math.cos(a) * d, y + 0.5, z + Math.sin(a) * d, 0.5, 0.4, 0.5); B2.add('plain', G.blob, [0xff5070, 0xffcc30, 0xffffff, 0xc080ff][i % 7 % 4], x + Math.cos(a) * d, y + 0.72, z + Math.sin(a) * d, 0.24, 0.18, 0.24); } area.circ(x, z, r); }
 export function groundSign(area, x, z, ry, text) {
+  if (SL.inSlice(x, z) && buildSign(area, x, z, ry, text)) return;
   const B2 = new Batch(), y = area.ground(x, z); B2.at(x, y, z, ry, () => { for (const s of [-1, 1]) B2.box('wood', 0x6a4a30, s * 0.7, 0.7, 0, 0.14, 1.5, 0.14); B2.box('wood', 0x5a3a24, 0, 1.35, 0, 1.8, 0.8, 0.12); B2.box('tile', 0x8a4a30, 0, 1.8, 0, 2.1, 0.12, 0.4); }); B2.build(area.scene, worldMats());
   const sp = textPlane(text, 1.65, 0.62, { bg: '#3a2618' }); sp.position.set(x + Math.sin(ry) * 0.07, y + 1.35, z + Math.cos(ry) * 0.07); sp.rotation.y = ry; area.scene.add(sp); area.rect(x, z, 0.9, 0.15, ry);
 }
@@ -238,8 +253,8 @@ export { inGrass };
 export function buildOverworld() {
   const area = new Area('world'), S3 = area.scene, R = rng(11);
   area.ground = groundY;
-  area.inside = (x, z) => { for (const zn of ZONES) if (zoneDist(zn, x, z) < zn.w) return true; return false; };
-  area.light = daylight(S3, 'day', 140);
+  area.inside = (x, z) => { if (z > 60 && Math.abs(x) < 100) return SL.walkable(x, z); for (const zn of ZONES) if (zoneDist(zn, x, z) < zn.w) return true; return false; };
+  area.light = createSky(S3, { far: 140 });
   // paths from doors to town centers
   const walks = BUILDINGS.map((b) => { const zn = zoneAt(b.x, b.z); return [[b.door.x, b.door.z], zn.pts[zn.pts.length - 1]]; });
   for (const zn of ZONES) if (zn.town) for (const o of ZONES) if (o.pts.length > 1) for (const e of [o.pts[0], o.pts[o.pts.length - 1]]) if (Math.hypot(e[0] - zn.pts[0][0], e[1] - zn.pts[0][1]) < zn.w + 8) walks.push([zn.pts[0], e]);
@@ -262,29 +277,34 @@ export function buildOverworld() {
     if (inGrass(x, z, 1)) c.multiplyScalar(0.7);
     c.multiplyScalar(0.9 + n2 * 0.2); col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
   }
+  sliceF = SL.getSliceField(legacyY);
+  // sink the coarse legacy mesh under the detailed slice terrain
+  for (let i = 0; i < W * W; i++) { const x = P.getX(i), z = P.getZ(i); if (z > SL.BOUNDS.z0 + 1 && Math.abs(x) < 109) P.setY(i, Math.min(P.getY(i), sliceF.height(x, z)) - 3); }
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.computeVertexNormals();
   const ground = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, ...surface('soil', 2), roughness: 0.95 })); ground.receiveShadow = true; S3.add(ground);
-  const wm = waterMat(); const water = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000).rotateX(-Math.PI / 2), wm); water.position.set(100, WATER_Y, -50); S3.add(water);
   // terrain fringe beyond the grid
   buildFringe(S3);
-  mountains(S3, 130, -80, 600, 260, 0x4a5a48, 3, true);
-  area.updaters.push((dt, t) => { wm.uniforms.time.value = t; wind.value = t; area.light.sky.material.uniforms.time.value = t; });
+  createHorizon(S3, { x: 130, z: -80, radius: 600, height: 260, openSouth: true });
+  area.updaters.push((dt, t, cam) => { wind.value = t; area.light.update(dt, t, cam); });
 
   // buildings batched by zone
   const batches = {}; const bz = (x, z) => (batches[zoneAt(x, z).id] ||= new Batch());
-  for (const b of BUILDINGS) buildHouse(area, bz(b.x, b.z), b, R);
+  for (const b of BUILDINGS) if (!SL.inSlice(b.x, b.z)) buildHouse(area, bz(b.x, b.z), b, R);
   const fol = new Foliage(5);
+  const addFol = fol.add.bind(fol); fol.add = (k, x, y, z, s, c) => (SL.inSlice(x, z) ? {} : addFol(k, x, y, z, s, c));
+  const circ = area.circ.bind(area); area.circ = (x, z, r, t) => { if (!SL.inSlice(x, z)) circ(x, z, r, t); };
   const clear = (x, z, m) => !BUILDINGS.some((b) => inBuilding(b, x, z, m) || Math.hypot(b.door.x - x, b.door.z - z) < m + 3) && !reservedHit(x, z, m + 2) && !walks.some(([a, b]) => segDist(x, z, a, b) < m + 3) && segDist(x, z, ...CLEARING) > 9 + m && !PONDS.some(([a, b, r]) => Math.hypot(a - x, b - z) < r + m + 3);
 
   // town dressing
   // ease terrain down near the grid edge into the outer land
   for (const [px, pz, r, fnt] of PONDS) {
+    if (SL.inSlice(px, pz)) continue;
     area.circ(px, pz, r + 1.2);
     if (fnt) { const pr = [[r + 0.2, -2], [r + 1.5, -0.2], [r + 1.5, 0.4], [r + 1.6, 0.45], [r + 1.6, 0.6], [r + 0.9, 0.6], [r + 0.9, -2]].map((q) => new THREE.Vector2(...q)); bz(px, pz).add('brick', new THREE.LatheGeometry(pr, 48), 0xa89c88, px, 0, pz, 1, 1, 1, { uv: 1.5 }); }
     else for (let i = 0; i < 14; i++) { const a = i / 14 * 6.283; const x = px + Math.cos(a) * (r + 0.9), z = pz + Math.sin(a) * (r + 0.9); fol.add('rock', x, groundY(x, z) - 0.1, z, 0.5 + R() * 0.5); }
     if (fnt) { const B2 = bz(px, pz); B2.cyl('plain', 0xc8c0b0, px, -0.3, pz, 0.35, 2.5); B2.cyl('plain', 0xc8c0b0, px, 0.8, pz, 1.3, 0.25); B2.cyl('plain', 0xc8c0b0, px, 1.4, pz, 0.18, 1.2); fountain(area, px, 2.0, pz); }
   }
-  for (const zn of ZONES) if (zn.town) {
+  for (const zn of ZONES) if (zn.town && zn.id !== 'pallet') {
     const [cx, cz] = zn.pts[0];
     // paved plaza
     if (zn.id === 'cerulean') bz(cx, cz).add('paving', new THREE.RingGeometry(6.5, 10, 48).rotateX(-Math.PI / 2), 0xc8b8a0, cx, 0.04, cz + 3, 1, 1, 1);
@@ -301,15 +321,9 @@ export function buildOverworld() {
     }
     for (let i = 0; i < 4; i++) { const a = Math.PI / 4 + i * Math.PI / 2, rr = zn.id === 'cerulean' ? 11 : 8.6, x = cx + Math.cos(a) * rr, z = cz + (zn.id === 'cerulean' ? 3 : 0) + Math.sin(a) * rr; if (clear(x, z, -1.5) && !area.blocked(x, z, 1)) lamp(area, bz(cx, cz), x, z); }
   }
-  let B2 = bz(0, 150);
-  fence(area, B2, -19, 153, -15.5, 153); fence(area, B2, -10.5, 153, -7, 153); fence(area, B2, 7.5, 152, 10.5, 152); fence(area, B2, 15.5, 152, 19, 152);
-  // dock & boat
-  B2.box('wood', 0x8a6444, -4, 0.0, 184, 3, 0.3, 16); for (let i = 0; i < 5; i++) for (const s of [-1, 1]) B2.cyl('wood', 0x5a3a24, -4 + s * 1.5, -1, 177 + i * 3.6, 0.15, 3.4);
-  area.rect(-4, 179, 1.6, 0.3);
-  const boat = new THREE.Group(); const bb = new Batch(); bb.box('wood', G.sph, 0x8a3a2a, 0, 0, 0, 3, 1.6, 8); bb.cyl('wood', 0x6a4a30, 0, 4, 0, 0.12, 8); bb.add('plain', gable, 0xf4ecd8, 0, 1.5, -1.6, 0.08, 6, 3.5); bb.build(boat, worldMats()); boat.position.set(6, WATER_Y + 0.2, 196); S3.add(boat); area.updaters.push((dt, t) => { boat.rotation.z = Math.sin(t) * 0.05; boat.position.y = WATER_Y + Math.sin(t * 1.3) * 0.1; });
-
+  let B2;
   // route gate arches
-  for (const [x, z, ry, t] of [[0, 124, 0, 'ROUTE 1'], [0, -18, 0, 'ROUTE 2'], [-1, -55, 0.4, 'VIRIDIAN FOREST'], [34, -191, -1.4, 'ROUTE 3']]) {
+  for (const [x, z, ry, t] of [[0, -18, 0, 'ROUTE 2'], [-1, -55, 0.4, 'VIRIDIAN FOREST'], [34, -191, -1.4, 'ROUTE 3']]) {
     B2 = bz(x, z); B2.at(x, groundY(x, z), z, ry, () => { for (const s of [-1, 1]) { B2.box('brick', 0x9a9080, s * 4, 0.6, 0, 1.2, 1.4, 1.2); B2.box('wood', 0x7a5034, s * 4, 2.6, 0, 0.5, 5.4, 0.5); } B2.box('wood', 0x7a5034, 0, 5, 0, 10, 0.5, 0.6); B2.box('tile', 0x8a3a2a, 0, 5.4, 0, 11, 0.3, 1.4); for (let i = 0; i < 10; i++) B2.add('plain', G.cone, [0xe04a4a, 0xf0c040, 0x4a90e0, 0x60c060][i % 4], (i - 4.5) * 0.75, 4.45, 0.4, 0.4, 0.5, 0.05, { rx: Math.PI }); });
     for (const s of [-1, 1]) area.circ(x + Math.cos(ry) * s * 4, z - Math.sin(ry) * s * 4, 0.7);
     for (const s of [0, Math.PI]) { const sp = textPlane(t, 4.2, 0.9, { bg: '#2e3a22' }); sp.rotation.y = ry + s; sp.position.set(x + Math.sin(ry + s) * 0.45, groundY(x, z) + 5, z + Math.cos(ry + s) * 0.45); S3.add(sp); }
@@ -351,12 +365,15 @@ export function buildOverworld() {
     else if (r < 0.75 && d > 8) { fol.add(q.autumn ? 'autumn' : 'tree', x, y - 0.1, z, 0.9); area.circ(x, z, 0.45, 6); }
     else if (q.id === 'forest') { const B3 = bz(x, z); for (let i = 0; i < 3; i++) { B3.cyl('plain', 0xe8dcc0, x + i * 0.3, y + 0.15, z, 0.05, 0.35); B3.sph(i === 1 ? 'glow' : 'plain', i === 1 ? 0x3a8a70 : 0xc83020, x + i * 0.3, y + 0.33, z, 0.16 + i * 0.03, 0.6); } }
     else for (let i = 0; i < 25; i++) fol.add('flower', x + (R() - 0.5) * 4, y, z + (R() - 0.5) * 4, 1.3, [0xff6080, 0xffd040, 0xffffff][Math.floor(x) & 1]); });
-    fol.build(S3);
+    fol.build(S3); area.circ = circ;
   for (const b of Object.values(batches)) b.build(S3, worldMats());
+  const legacyObjs = S3.children.filter((o) => o !== area.light.sky && o.name !== 'horizon' && o.name !== 'clouds' && !o.isLight);
+  for (const o of legacyObjs) o.userData.noReflect = true;
+  buildSlice(area, { legacy: legacyY, buildings: BUILDINGS.filter((b) => SL.inSlice(b.x, b.z)) });
   ambience(area);
-  area.fol = fol; let ct = 0; area.updaters.push((dt, t, cam) => { if ((ct -= dt) < 0) { ct = 0.3; fol.cull(cam.position); area.light.sky.position.copy(cam.position); }
+  area.fol = fol; let ct = 0; area.updaters.push((dt, t, cam) => { if ((ct -= dt) < 0) { ct = 0.3; const deep = cam.position.z > 110 && Math.abs(cam.position.x) < 110; fol.cull(cam.position, deep ? 0.6 : 1); if (deep) for (const g of fol.far) if (g.userData.c.z < -120) g.userData.lo.visible = false; }
     // denser, greener air inside Viridian Forest
-    area.mist = lerp(area.mist || 0, zoneAt(cam.position.x, cam.position.z).id === 'forest' ? 1 : 0, Math.min(1, dt * 1.5)); S3.fog.density = lerp(area.light.fog, 0.013, area.mist); S3.fog.color.set(0xa9c0d8).lerp(MIST, area.mist); area.light.sun.intensity = lerp(4.2, 3.2, area.mist); });
+    area.mist = lerp(area.mist || 0, zoneAt(cam.position.x, cam.position.z).id === 'forest' ? 1 : 0, Math.min(1, dt * 1.5)); S3.fog.density = lerp(area.light.fog, 0.013, area.mist); if (!area.base) area.base = [S3.fog.color.clone(), area.light.sun.intensity]; S3.fog.color.copy(area.base[0]).lerp(MIST, area.mist); area.light.sun.intensity = area.base[1] * lerp(1, 0.75, area.mist); });
   return area;
 }
 
@@ -372,7 +389,7 @@ function buildFringe(S3) {
   const cx = X0 + S / 2, cz = Z0 + S / 2;
   ring.forEach(([x, z]) => {
     const h0 = groundY(x - Math.sign(x - cx) * 0.01, z - Math.sign(z - cz) * 0.01), dx = (x - cx) / (S / 2), dz = (z - cz) / (S / 2);
-    rows.forEach((r, j) => { const X = x + dx * r, Z = z + dz * r; const sea = smooth(150, 200, Z); const tgt = lerp(25 + fbm(X * 0.006, Z * 0.006) * 70, -8, sea); const y = j ? lerp(h0, tgt, smooth(0, 140, r)) : h0 - 0.3; pos.push(X, y, Z); c.set(y < 1 ? 0x8a7a58 : 0x3f5a2c).multiplyScalar(0.8 + fbm(X * 0.02, Z * 0.02) * 0.5); col.push(c.r, c.g, c.b); });
+    rows.forEach((r, j) => { const X = x + dx * r, Z = z + dz * r; const sea = smooth(150, 200, Z + (1 - smooth(150, 450, Math.abs(X))) * 120 * smooth(0, 60, r)); const tgt = lerp(25 + fbm(X * 0.006, Z * 0.006) * 70, -8, sea); const y = j ? lerp(h0, tgt, smooth(0, 140, r)) : h0 - 0.3; pos.push(X, y, Z); c.set(y < 1 ? 0x8a7a58 : 0x3f5a2c).multiplyScalar(0.8 + fbm(X * 0.02, Z * 0.02) * 0.5); col.push(c.r, c.g, c.b); });
   });
   const n = rows.length;
   for (let i = 0; i < ring.length - 1; i++) for (let j = 0; j < n - 1; j++) { const a = i * n + j, b = a + n; idx.push(a, b, a + 1, b, b + 1, a + 1); }
@@ -395,13 +412,14 @@ function ambience(area) {
   const birds = new THREE.InstancedMesh(bg, new THREE.MeshBasicMaterial({ color: 0x2a2a30, side: THREE.DoubleSide }), 24); birds.frustumCulled = false; area.scene.add(birds);
   const o = new THREE.Object3D();
   const motes = particles(160, 0xfff0b0, 0.12); area.scene.add(motes); const seeds = Array.from({ length: 160 }, () => [R() * 50, R() * 5, R() * 50, R() * 9]);
-  const chim = BUILDINGS.filter((b) => b.chimney).map((b) => b.chimney);
+  const chim = BUILDINGS.filter((b) => b.chimney && !SL.inSlice(b.x, b.z)).map((b) => b.chimney);
   const smoke = particles(chim.length * 8, 0xcccccc, 2.2, false); smoke.material.map = glowTex('smoke'); smoke.material.opacity = 0.6; area.scene.add(smoke);
   // butterflies
   const bf = new THREE.InstancedMesh(bg, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, color: 0xffffff }), 14); bf.frustumCulled = false; for (let i = 0; i < 14; i++) bf.setColorAt(i, new THREE.Color([0xffa020, 0x60c0ff, 0xffffff][i % 3])); area.scene.add(bf);
   let anchor = new THREE.Vector3(0, 0, 150);
   area.updaters.push((dt, t, cam) => {
-    const c = cam.position; if (Math.hypot(c.x - anchor.x, c.z - anchor.z) > 120) anchor.set(c.x, 0, c.z);
+    const c = cam.position; birds.visible = motes.visible = bf.visible = !(c.z > 50 && Math.abs(c.x) < 110);
+    if (Math.hypot(c.x - anchor.x, c.z - anchor.z) > 120) anchor.set(c.x, 0, c.z);
     for (let i = 0; i < 24; i++) { const fl = Math.floor(i / 8), a = t * 0.12 + fl * 2 + (i % 8) * 0.06, r = 40 + fl * 12 + (i % 3) * 2; o.position.set(anchor.x + Math.cos(a) * r, 22 + fl * 4 + Math.sin(i) * 2, anchor.z + Math.sin(a) * r); o.rotation.set(0, -a, 0); o.scale.set(1.1, Math.sin(t * 9 + i) * 2.5 + 0.01, 1.1); o.updateMatrix(); birds.setMatrixAt(i, o.matrix); }
     birds.instanceMatrix.needsUpdate = true;
     const wrap = (v, c0) => c0 + ((((v - c0) % 50) + 75) % 50) - 25;

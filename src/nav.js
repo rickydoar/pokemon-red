@@ -3,7 +3,7 @@ const cache = new WeakMap();
 function gridFor(area) {
   let g = cache.get(area); if (g) return g;
   let x0, z0, x1, z1, s;
-  if (area.id === 'world') { [x0, z0, x1, z1, s] = [-115, -330, 375, 185, 2]; }
+  if (area.id === 'world') { [x0, z0, x1, z1, s] = [-115, -330, 375, 200, 2]; }
   else if (area.cave) { [x0, z0, x1, z1, s] = [-26, -56, 26, 48, 1]; }
   else { [x0, z0, x1, z1, s] = [-area.hw, -area.hd, area.hw, area.hd, 0.5]; }
   const W = Math.ceil((x1 - x0) / s), H = Math.ceil((z1 - z0) / s), ok = new Uint8Array(W * H);

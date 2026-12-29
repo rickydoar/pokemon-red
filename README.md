@@ -15,6 +15,14 @@ Open the address Vite prints (usually http://localhost:5173).
 
 `npm run build` creates a static build in `dist/`, and `npm run preview` serves it.
 
+## Squirtle showcase
+
+Pallet Town, Route 1 and the meadow battle arena have been rebuilt with a stylized look: sculpted and rigged Squirtle, Charmander and Pidgey, animated trainers, GPU grass, reflective water and waterfalls, new battle effects and a cinematic camera. The rest of Kanto keeps its original scenery.
+
+- Choose **Squirtle Showcase** on the title screen, or open `?showcase`, to start in Pallet Town with Squirtle. Showcase progress is not saved.
+- Choose **Watch Trailer**, or open `?trailer`, for a scripted fly-through and battle.
+- `?q=low`, `?q=medium`, `?q=high` (default) or `?q=ultra` sets graphics quality. `?nohud` hides the interface.
+
 ## Controls
 
 | Action | Keys |
@@ -55,5 +63,9 @@ The code is plain JavaScript modules built with Vite and Three.js:
 - `src/battle.js`, `src/arena.js`, `src/movefx.js`, `src/fx.js`: battles and effects
 - `src/data.js`, `src/models.js`, `src/audio.js`: game data, procedural models and sound
 - `src/ui.js`, `src/menus.js`, `src/state.js`: interface, menus and saves
+- `src/hd/`: the rebuilt graphics. `shared.js` holds the common shading and uniforms, `layout.js` the geography, and `showcase.js` the showcase and trailer. Creatures, humans, sky, terrain, grass, nature, water, town, post-processing and effects each have their own module.
+- `tools/bake/`: optional scripts that regenerate the prebuilt meshes and cloud textures in `public/hd/`. The mesh bakers need a C++ compiler with OpenMP, and the cloud baker needs Playwright.
+
+To drive a scripted battle, set `DBG.G.battleScript = [{ p: 'watergun', e: 'ember', pDmg: 0.3, eDmg: 0.1 }]` before calling `DBG.fight(...)`.
 
 This is an unofficial, non-commercial fan project. Pokémon is a trademark of its respective owners.

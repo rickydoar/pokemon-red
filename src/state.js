@@ -24,7 +24,7 @@ export const flag = (k) => !!G.S.flags[k];
 export const setFlag = (k, v = 1) => { G.S.flags[k] = v; };
 
 export function saveGame() {
-  if (!G.S) return false;
+  if (!G.S || G.showcase) return false;
   try { if (G.player && G.area) { G.S.area = G.area.id; G.S.pos = { x: G.player.x, z: G.player.z }; G.S.yaw = G.cam.yaw; } localStorage.setItem(KEY, JSON.stringify(G.S)); return true; } catch { return false; }
 }
 export function loadGame() {

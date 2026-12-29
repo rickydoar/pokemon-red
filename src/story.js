@@ -196,6 +196,7 @@ for (const [id, x, z, yaw, t, txt] of [['s1', 7, 128, 0, 'ROUTE 1', 'North to Vi
 // ---------------- triggers ----------------
 // Returns a handler if stepping here should fire a story event.
 export function trigger(area, p) {
+  if (G.showcase) return p.z < 58 && area === 'world' ? async () => { await say('', 'The showcase ends here. Start a New Game from the title screen to travel on to Viridian City.'); G.nudge(0, 4); } : null;
   if (area === 'world') {
     if (!flag('oakmet') && p.z < 130) return oakMeets;
     if (G.S.starter && !flag('rival1')) return async () => { await G.warp('lab'); await rival1(); };

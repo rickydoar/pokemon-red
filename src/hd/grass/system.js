@@ -1,0 +1,175 @@
+import * as THREE from 'three';
+import { rng } from '../../core.js';
+import { U, QUALITY } from '../shared.js';
+import { groundData, GRASS_RANGE } from '../terrain/ground.js';
+import { grassMaterial } from './shader.js';
+
+// Builds one LOD geometry: `blades` copies of a strip with `segs` segments.
+function lodGeometry(blades, segs, maxTiles) {
+  const vpb = segs * 2 + 1, n = blades.length;
+  const pos = new Float32Array(n * vpb * 3), root = new Float32Array(n * vpb * 4), clump = new Float32Array(n * vpb * 4);
+  const idx = new Uint32Array(n * (segs * 2 - 1) * 3);
+  let q = 0;
+  for (let b = 0; b < n; b++) {
+    const o = b * vpb, B = blades[b];
+    for (let v = 0; v < vpb; v++) {
+      const i = o + v, tip = v === vpb - 1;
+      pos[i * 3] = tip ? 0 : v & 1 ? 1 : -1;
+      pos[i * 3 + 1] = tip ? 1 : (v >> 1) / segs;
+      root.set(B.r, i * 4); clump.set(B.c, i * 4);
+    }
+    for (let s = 0; s < segs - 1; s++) { const a = o + s * 2; idx.set([a, a + 1, a + 2, a + 1, a + 3, a + 2], q); q += 6; }
+    const a = o + (segs - 1) * 2; idx[q++] = a; idx[q++] = a + 1; idx[q++] = a + 2;
+  }
+  const g = new THREE.InstancedBufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const nor = new Float32Array(n * vpb * 3); for (let i = 1; i < nor.length; i += 3) nor[i] = 1;
+  g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  g.setAttribute('aRoot', new THREE.BufferAttribute(root, 4));
+  g.setAttribute('aClump', new THREE.BufferAttribute(clump, 4));
+  const tiles = new THREE.InstancedBufferAttribute(new Float32Array(maxTiles * 4), 4);
+  tiles.setUsage(THREE.DynamicDrawUsage);
+  g.setAttribute('aTile', tiles);
+  g.setIndex(new THREE.BufferAttribute(idx, 1));
+  g.instanceCount = 0;
+  return g;
+}
+
+function shortBlades(T, density) {
+  const R = rng(1234), n = Math.round(T * T * density), g = Math.ceil(Math.sqrt(n)), out = [];
+  // loose tufts: blades gather slightly toward tuft centers and share their character
+  const tg = Math.round(T / 0.5), tufts = [];
+  for (let j = 0; j < tg; j++) for (let i = 0; i < tg; i++) tufts.push([((i + R()) / tg) * T, ((j + R()) / tg) * T, R()]);
+  const wrap = (d) => d - T * Math.round(d / T);
+  for (let j = 0; j < g; j++) for (let i = 0; i < g; i++) {
+    let x = ((i + R()) / g) * T, z = ((j + R()) / g) * T, best = 1e9, bx = 0, bz = 0, bs = 0;
+    const ci = Math.floor((x / T) * tg), cj = Math.floor((z / T) * tg);
+    for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) {
+      const t = tufts[((cj + b + tg) % tg) * tg + ((ci + a + tg) % tg)], dx = wrap(x - t[0]), dz = wrap(z - t[1]), d = dx * dx + dz * dz;
+      if (d < best) { best = d; bx = dx; bz = dz; bs = t[2]; }
+    }
+    x -= bx * 0.15; z -= bz * 0.15;
+    out.push({ x, z, k: R(), a: Math.atan2(bz, bx), s: bs });
+  }
+  // shuffled so any prefix is evenly spread
+  out.sort((a, b) => a.k - b.k);
+  return out.slice(0, n).map((b, i) => ({ r: [b.x, b.z, (i + 0.5) / n, R()], c: [b.x, b.z, b.a, b.s] }));
+}
+
+function tallBlades(T, clumps, leaves) {
+  const R = rng(99), g = Math.ceil(Math.sqrt(clumps)), out = [];
+  for (let j = 0; j < g; j++) for (let i = 0; i < g; i++) {
+    const cx = ((i + 0.15 + R() * 0.7) / g) * T, cz = ((j + 0.15 + R() * 0.7) / g) * T, cs = R();
+    for (let l = 0; l < leaves; l++) {
+      const a = (l / leaves) * 6.283 + R() * 0.6, r = 0.03 + R() * 0.14;
+      out.push({ r: [cx + Math.cos(a) * r, cz + Math.sin(a) * r, 0, R()], c: [cx, cz, a, cs], k: (l * 0.618 + R() * 0.3) % 1 });
+    }
+  }
+  out.sort((a, b) => a.k - b.k);
+  out.forEach((b, i) => (b.r[2] = (i + 0.5) / out.length));
+  return out;
+}
+
+function makeLayer(F, G, shared, cfg) {
+  const { T, blades, d0, power, range, widen, lods, tall } = cfg;
+  const keep = (d) => Math.min(1, (d0 / Math.max(d, d0)) ** power);
+  // occupancy and height bounds per tile
+  const tx0 = Math.floor(F.x0 / T), tz0 = Math.floor(F.z0 / T);
+  const tw = Math.ceil((F.x0 + F.w) / T) - tx0, th = Math.ceil((F.z0 + F.d) / T) - tz0;
+  const lo = new Float32Array(tw * th).fill(1e9), hi = new Float32Array(tw * th).fill(-1e9), occ = new Uint8Array(tw * th), rot = new Uint8Array(tw * th);
+  const RR = rng(tall ? 5 : 6); for (let i = 0; i < rot.length; i++) rot[i] = Math.floor(RR() * 4);
+  for (let j = 0; j < F.nz; j++) for (let i = 0; i < F.nx; i++) {
+    const k = j * F.nx + i, x = F.x0 + i * F.step, z = F.z0 + j * F.step;
+    const on = tall ? F.B[k * 4 + 1] > 15 : G.D[k * 4 + 2] > 2 && Math.max(F.A[k * 4], F.A[k * 4 + 1], F.A[k * 4 + 2]) < 230;
+    // mark every tile this sample can influence
+    for (let b = Math.floor((z - F.step) / T); b <= Math.floor((z + F.step) / T); b++) for (let a = Math.floor((x - F.step) / T); a <= Math.floor((x + F.step) / T); a++) {
+      const u = a - tx0, v = b - tz0; if (u < 0 || v < 0 || u >= tw || v >= th) continue;
+      const c = v * tw + u;
+      if (F.H[k] < lo[c]) lo[c] = F.H[k]; if (F.H[k] > hi[c]) hi[c] = F.H[k];
+      if (on) occ[c] = 1;
+    }
+  }
+  const lodU = { value: new THREE.Vector4(d0, power, range, widen) }, tileU = { value: T };
+  const buckets = lods.map((L, i) => {
+    const start = i ? lods[i - 1].end : 0, end = Math.min(L.end, range);
+    const count = Math.max(1, Math.min(blades.length, Math.ceil(blades.length * Math.min(1, keep(start) * 1.25))));
+    const span = Math.ceil((2 * end) / T) + 3, maxTiles = Math.min(span * span, tw * th);
+    const next = lods[i + 1];
+    const morph = new THREE.Vector4(Math.max(start, end * 0.6), end, next && next.segs < L.segs && L.segs % next.segs === 0 ? next.segs : 0, L.segs === 1 ? 1 : 0);
+    const geo = lodGeometry(blades.slice(0, count), L.segs, maxTiles);
+    const mat = grassMaterial(G, { ...shared, uGLod: lodU, uGTile: tileU, uGMorph: { value: morph } }, tall);
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; mesh.renderOrder = -2;
+    mesh.name = (tall ? 'tallgrass' : 'grass') + i;
+    return { mesh, geo, end, maxTiles, n: 0, attr: geo.attributes.aTile };
+  });
+  const box = new THREE.Box3(), pad = tall ? 1.5 : 0.8;
+  return {
+    meshes: buckets.map((b) => b.mesh),
+    update(cam, frustum) {
+      for (const b of buckets) b.n = 0;
+      const a0 = Math.max(tx0, Math.floor((cam.x - range) / T)), a1 = Math.min(tx0 + tw - 1, Math.floor((cam.x + range) / T));
+      const b0 = Math.max(tz0, Math.floor((cam.z - range) / T)), b1 = Math.min(tz0 + th - 1, Math.floor((cam.z + range) / T));
+      for (let b = b0; b <= b1; b++) for (let a = a0; a <= a1; a++) {
+        const c = (b - tz0) * tw + a - tx0; if (!occ[c]) continue;
+        const x = a * T, z = b * T, y = (lo[c] + hi[c]) * 0.5;
+        const dx = Math.max(x - cam.x, 0, cam.x - x - T), dz = Math.max(z - cam.z, 0, cam.z - z - T);
+        const d = Math.max(0, Math.hypot(dx, cam.y - y, dz) - (tall ? 0.25 : 0.1));
+        if (d >= range) continue;
+        box.min.set(x - pad, lo[c] - 0.2, z - pad); box.max.set(x + T + pad, hi[c] + pad, z + T + pad);
+        if (!frustum.intersectsBox(box)) continue;
+        let B = buckets[buckets.length - 1];
+        for (const k of buckets) if (d < k.end) { B = k; break; }
+        if (B.n >= B.maxTiles) continue;
+        const arr = B.attr.array, o = B.n++ * 4;
+        arr[o] = x; arr[o + 1] = z; arr[o + 2] = y; arr[o + 3] = rot[c];
+      }
+      for (const b of buckets) {
+        b.geo.instanceCount = b.n; b.mesh.visible = b.n > 0;
+        if (b.n) { b.attr.clearUpdateRanges(); b.attr.addUpdateRange(0, b.n * 4); b.attr.needsUpdate = true; }
+      }
+    },
+  };
+}
+
+export function buildGrass(F, opts) {
+  opts = opts || {};
+  const G = groundData(F), k = QUALITY.k, object = new THREE.Group();
+  object.name = 'grass'; object.userData.noReflect = true;
+  const shared = {
+    uGCam: { value: new THREE.Vector3() },
+    uGWave: { value: new THREE.Vector4() },
+    uGWaveK: { value: new THREE.Vector2(0, opts.arena ? 1 : 0) },
+  };
+  const s = Math.sqrt(k), R = GRASS_RANGE;
+  const layers = [
+    makeLayer(F, G, shared, {
+      T: 4, blades: shortBlades(4, (opts.arena ? 95 : 80) * Math.min(1.2, 0.4 + 0.6 * k)), d0: (opts.arena ? 9 : 8) * s, power: 1.7, range: R, widen: 4.5,
+      lods: [{ end: 9 * s, segs: 4 }, { end: 13 * s, segs: 2 }, { end: 18 * s, segs: 2 }, { end: 25 * s, segs: 2 }, { end: 38 * s, segs: 1 }, { end: 1e9, segs: 1 }],
+    }),
+    makeLayer(F, G, shared, {
+      tall: true, T: 4, blades: tallBlades(4, 49, k < 0.6 ? 6 : 8), d0: 14 * s, power: 1.3, range: R * 1.3, widen: 2.2,
+      lods: [{ end: 12 * s, segs: 6 }, { end: 20 * s, segs: 3 }, { end: 32 * s, segs: 3 }, { end: 50 * s, segs: 3 }, { end: 1e9, segs: 3 }],
+    }),
+  ];
+  for (const l of layers) object.add(...l.meshes);
+  const frustum = new THREE.Frustum(), m4 = new THREE.Matrix4(), cam = shared.uGCam.value;
+  let waveK = 0;
+  return {
+    object,
+    update(dt, t, camera) {
+      if (!camera) return;
+      camera.updateMatrixWorld();
+      cam.setFromMatrixPosition(camera.matrixWorld);
+      frustum.setFromProjectionMatrix(m4.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+      const w = U.uWave.value;
+      if (w.w > 0) { shared.uGWave.value.copy(w); waveK = 1; } else waveK = Math.max(0, waveK - Math.max(dt || 0, 0) * 1.8);
+      shared.uGWaveK.value.x = waveK * waveK * (3 - 2 * waveK);
+      for (const l of layers) l.update(cam, frustum);
+    },
+    dispose() {
+      object.removeFromParent();
+      for (const m of object.children) { m.geometry.dispose(); m.material.dispose(); }
+    },
+  };
+}

@@ -7,15 +7,16 @@ import { makeCreature } from './models.js';
 import { sfx, cry, audio } from './audio.js';
 import { ZONES, zoneAt, BUILDINGS, CAVES, PONDS } from './world.js';
 import { CAVE_PATH } from './interiors.js';
+import * as SL from './hd/layout.js';
 import { hit } from './core.js';
 
 // ---------- shared 3D viewer ----------
 let V;
 function viewer() {
   if (V) return V;
-  const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setPixelRatio(Math.min(2, devicePixelRatio)); r.setSize(400, 400, false); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.2;
+  const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setPixelRatio(Math.min(2, devicePixelRatio)); r.setSize(400, 400, false); r.toneMapping = THREE.NeutralToneMapping;
   const s = new THREE.Scene(), cam = new THREE.PerspectiveCamera(32, 1, 0.05, 50); cam.position.set(0, 0.5, 4.6); cam.lookAt(0, 0, 0);
-  const k = new THREE.DirectionalLight(0xfff0e0, 3); k.position.set(2, 3, 4); const rim = new THREE.DirectionalLight(0x90b0ff, 3); rim.position.set(-3, 2, -3); s.environment = G.areas.world.scene.environment; s.environmentIntensity = 0.8; s.add(k, rim);
+  const k = new THREE.DirectionalLight(0xfff0e0, 2.4); k.position.set(2, 3, 4); const rim = new THREE.DirectionalLight(0x90b0ff, 1.6); rim.position.set(-3, 2, -3); s.environment = G.areas.world.scene.environment; s.environmentIntensity = 0.8; s.add(k, rim);
   const piv = new THREE.Group(); s.add(piv); const sil = new THREE.MeshBasicMaterial({ color: 0x050608 });
   let rot = 0.5, drag = false; const cv = r.domElement;
   cv.onpointerdown = (e) => { drag = true; cv.setPointerCapture(e.pointerId); }; cv.onpointerup = () => (drag = false); cv.onpointermove = (e) => { if (drag) rot += e.movementX * 0.012; };
@@ -38,7 +39,7 @@ const tell = (t) => say('', t);
 
 export async function openMenu() {
   for (;;) {
-    const entries = [['team', '✦ Pokémon', 'P'], ['bag', '🎒 Bag', 'B'], ...(flag('dex') ? [['dex', '◎ Pokédex', 'X']] : []), ['map', '🗺 Map', 'M'], ['card', '🏅 Trainer Card', ''], ['save', '💾 Save', ''], ['mute', audio.muted ? '🔇 Unmute' : '🔊 Mute', 'N'], ['help', '? Controls', 'H'], ['title', '⏏ Save & Quit', '']];
+    const entries = [['team', '✦ Pokémon', 'P'], ['bag', '🎒 Bag', 'B'], ...(flag('dex') ? [['dex', '◎ Pokédex', 'X']] : []), ['map', '🗺 Map', 'M'], ['card', '🏅 Trainer Card', ''], ...(G.showcase ? [] : [['save', '💾 Save', '']]), ['mute', audio.muted ? '🔇 Unmute' : '🔊 Mute', 'N'], ['help', '? Controls', 'H'], ['title', G.showcase ? '⏏ Leave Showcase' : '⏏ Save & Quit', '']];
     const v = await modal('Menu', 'mainmenu', () => entries.map(([k, l, h]) => `<button data-i="${k}">${l}<kbd>${h}</kbd></button>`).join(''), (i, a) => a.close(i), { keys: (n, a) => { if (hit('Tab')) { a.close(); return true; } for (const [k, , h] of entries) if (h && hit('Key' + h)) { a.close(k); return true; } } });
     if (!v) return;
     if (v === 'save') { toast(G.save() ? 'Game saved.' : 'Could not save.'); sfx('save'); return; }
@@ -111,7 +112,12 @@ function mapBase() {
   const line = (pts, w, c) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); pts.forEach((p) => g.lineTo(...p)); if (pts.length === 1) g.lineTo(pts[0][0] + 0.1, pts[0][1]); g.stroke(); };
   for (const z of ZONES) line(z.pts, z.w * 2, z.id === 'forest' ? '#2f6a3a' : z.autumn ? '#a8844a' : z.town ? '#9ab878' : '#6aa050');
   for (const z of ZONES) if (z.pts.length > 1) line(z.pts, z.bridge ? 8 : 3.5, z.bridge ? '#e8b040' : '#e8d4a8');
-  g.fillStyle = '#3a90c8'; for (const [x, z, r] of PONDS) { g.beginPath(); g.arc(x, z, r, 0, 7); g.fill(); }
+  line(SL.ROUTE.pts, SL.ROUTE.w * 2, '#6aa050'); g.fillStyle = '#9ab878'; g.beginPath(); g.arc(0, 150, 30, 0, 7); g.fill();
+  g.fillStyle = '#e6d2a4'; g.fillRect(-26, 172, 52, 8); g.fillStyle = '#2a6a98'; g.fillRect(MX, 180, MW, 40);
+  line(SL.ROUTE.pts, 3.5, '#e8d4a8'); line(SL.RIVER, 7, '#3a90c8'); g.fillStyle = '#3a90c8';
+  g.beginPath(); g.arc(SL.POOL.x, SL.POOL.z, SL.POOL.r, 0, 7); g.fill(); g.beginPath(); g.ellipse(SL.LAKE.x, SL.LAKE.z, SL.LAKE.rx, SL.LAKE.rz, 0, 0, 7); g.fill(); g.beginPath(); g.arc(SL.POND.x, SL.POND.z, SL.POND.r, 0, 7); g.fill();
+  g.fillStyle = '#a87a48'; g.fillRect(SL.DOCK.x - 1.6, SL.DOCK.z0, 3.2, SL.DOCK.z1 - SL.DOCK.z0);
+  g.fillStyle = '#3a90c8'; for (const [x, z, r] of PONDS) { if (SL.inSlice(x, z)) continue; g.beginPath(); g.arc(x, z, r, 0, 7); g.fill(); }
   for (const b of BUILDINGS) { g.save(); g.translate(b.x, b.z); g.rotate(-b.ry); g.fillStyle = b.kind === 'center' ? '#e8402e' : b.kind === 'mart' ? '#2a80e0' : b.kind === 'gym' ? '#ffc830' : '#f4eee0'; g.strokeStyle = '#0008'; g.lineWidth = 0.8; g.fillRect(-b.w / 2, -b.d / 2, b.w, b.d); g.strokeRect(-b.w / 2, -b.d / 2, b.w, b.d); g.restore(); }
   g.fillStyle = '#111'; for (const c of Object.values(CAVES)) { g.beginPath(); g.arc(c.x, c.z, 4, 0, 7); g.fill(); }
   return base;
