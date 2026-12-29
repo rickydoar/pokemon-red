@@ -2,7 +2,7 @@
 // secondary motion, ground contact and small GLSL utilities.
 import * as THREE from 'three';
 import { creature, clip } from '../kit/index.js';
-import { clamp, smooth, damp } from '../../../core.js';
+import { clamp, smooth } from '../../../core.js';
 
 export const V = (a) => (a.isVector3 ? a.clone() : new THREE.Vector3(a[0], a[1], a[2]));
 export const arr = (v) => [v.x, v.y, v.z];
@@ -10,7 +10,6 @@ export const f = (v) => (+v).toFixed(5);
 export const v2 = (x, y) => `vec2(${f(x)},${f(y)})`;
 export const v3 = (a) => `vec3(${f(a[0] ?? a.x)},${f(a[1] ?? a.y)},${f(a[2] ?? a.z)})`;
 export const curve = (pts) => new THREE.CatmullRomCurve3(pts.map(V), false, 'centripetal');
-export const ch = (i) => `vP${i >> 2}.${'xyzw'[i & 3]}`;
 
 /** Smooth (Catmull-Rom) lookup over evenly spaced keys. */
 export function keys(k, t) {
@@ -28,7 +27,7 @@ export function faceFrame(n) {
 // ---------- custom surfaces ----------
 /**
  * Collects parametric surfaces that are merged into the baked skinned mesh, so they share
- * its material, outline and draw call. Paint channels carry either colors or free data.
+ * its material, outline and draw call. Paint channels carry free per-vertex data for the shader.
  */
 export class Surfaces {
   constructor(S) { this.S = S; this.pos = []; this.nor = []; this.aux = []; this.si = []; this.sw = []; this.p0 = []; this.p1 = []; this.idx = []; this.mir = 1; }
@@ -36,7 +35,7 @@ export class Surfaces {
   both(fn) { this.mir = 1; fn(1); this.mir = -1; fn(-1); this.mir = 1; return this; }
   bone(n) { return this.S.idx(this.mir < 0 ? n.replace(/L$/, 'R') : n); }
   /**
-   * Grid surface. fn(u, v) -> { p: Vector3, n?, w: [[bone, weight]...], d?: [..0..1 per channel], ao?, face? }.
+   * Grid surface. fn(u, v) -> { p: Vector3, n?, w: [[bone, weight]...], d?: [..0..1 per channel], ao?, tag?, tag2? }.
    * The outward side is cross(du, dv) unless o.flip.
    */
   grid(nu, nv, fn, o = {}) {
@@ -70,7 +69,7 @@ export class Surfaces {
   vert(g, n) {
     const m = this.mir;
     this.pos.push(g.p.x * m, g.p.y, g.p.z); this.nor.push(n.x * m, n.y, n.z);
-    this.aux.push(Math.round(clamp(g.ao ?? 1, 0, 1) * 255), g.face ? 255 : 0, Math.round(clamp(g.tag ?? 1, 0, 1) * 255), Math.round(clamp(g.tag2 ?? 0, 0, 1) * 255));
+    this.aux.push(Math.round(clamp(g.ao ?? 1, 0, 1) * 255), 0, Math.round(clamp(g.tag ?? 1, 0, 1) * 255), Math.round(clamp(g.tag2 ?? 0, 0, 1) * 255));
     const w = g.w.filter((x) => x[1] > 0.001).slice(0, 4), tot = w.reduce((s, x) => s + x[1], 0); let acc = 0;
     const si = [0, 0, 0, 0], sw = [0, 0, 0, 0];
     w.forEach(([b, x], k) => { si[k] = this.bone(b); sw[k] = Math.round((x / tot) * 255); acc += sw[k]; });
@@ -81,7 +80,7 @@ export class Surfaces {
   sweep(c, nu, nv, up, sec, attr, o = {}) {
     const F = frames(c, nv, up, o.twist);
     return this.grid(nu, nv, (u, v, i, j) => {
-      const { C, S, N, T } = F[j], a = u * Math.PI * 2, [x, y] = sec(a, v);
+      const { C, S, N } = F[j], a = u * Math.PI * 2, [x, y] = sec(a, v);
       const p = C.clone().addScaledVector(S, x).addScaledVector(N, y);
       return { p, ...attr(v, a, x, y, p, F[j]) };
     }, { wrap: true });
@@ -223,10 +222,10 @@ const DIRS = [];
 for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) for (let z = -1; z <= 1; z++) if (x || y || z) DIRS.push(new THREE.Vector3(x, y, z).normalize());
 function hull(geo, nb) {
   if (geo.userData.hull) return geo.userData.hull;
-  const P = geo.attributes.position.array, SI = geo.attributes.skinIndex.array, SW = geo.attributes.skinWeight.array;
+  const P = geo.attributes.position.array, SI = geo.attributes.skinIndex.array;
   const best = new Float32Array(nb * DIRS.length).fill(-1e9), pick = new Int32Array(nb * DIRS.length).fill(-1);
   for (let i = 0; i < P.length / 3; i++) {
-    if (SW[i * 4] < 150) continue; const b = SI[i * 4];
+    const b = SI[i * 4];
     for (let d = 0; d < DIRS.length; d++) { const D = DIRS[d], s = P[i * 3] * D.x + P[i * 3 + 1] * D.y + P[i * 3 + 2] * D.z, k = b * DIRS.length + d; if (s > best[k]) { best[k] = s; pick[k] = i; } }
   }
   const out = [];
@@ -263,34 +262,27 @@ export function action(dur, fastDur, wind, strike, hold, t = [0.3, 0.46, 0.7]) {
     fast: clip(fastDur, [[0, wind], [0.2, strike, 'snap'], [0.65, hold || strike], [1, {}]]),
   };
 }
-export const ZERO = { hx: 0, hy: 0, hz: 0, lean: 0, twist: 0, side: 0, hp: 0, hyaw: 0, hr: 0, sq: 0, up: 0, fw: 0, bend: 0, fz: 0, angry: 0, mouth: 0, flap: 0, tLift: 0, wag: 0, ear: 0, aux: 0 };
+const ZERO = { hx: 0, hy: 0, hz: 0, lean: 0, twist: 0, side: 0, hp: 0, hyaw: 0, hr: 0, sq: 0, up: 0, fw: 0, bend: 0, fz: 0, angry: 0, mouth: 0, flap: 0, tLift: 0, wag: 0, ear: 0, aux: 0 };
 export const stance = (o) => ({ ...ZERO, ...o });
 
 /**
  * creature() plus optional custom surfaces and a per-instance rig.
- * def.surfaces(X, S) adds geometry (vAux.z marks it); def.refine(geo, S) may adjust the baked mesh; def.rig(ctx) -> { pose(ctx), post(ctx), flash, dispose }.
+ * def.surfaces(X, S) adds geometry (vAux.z marks it); def.rig(ctx) -> { pose(ctx), post(ctx) }.
  */
 export function mon(def) {
-  let X = null;
-  const user = def.attach;
   def.attach = (ctx) => {
     if (def.surfaces) {
       const geo = ctx.mesh.geometry;
-      if (!geo.userData.merged) { def.refine?.(geo, m.sculpt()); X = new Surfaces(m.sculpt()); def.surfaces(X, m.sculpt()); merge(geo, X); X = null; }
+      if (!geo.userData.merged) { const X = new Surfaces(m.sculpt()); def.surfaces(X, m.sculpt()); merge(geo, X); }
       ctx.mesh.boundingBox.copy(geo.boundingBox); ctx.mesh.boundingSphere.copy(geo.boundingSphere); ctx.mesh.boundingSphere.radius *= 1.6;
     }
     ctx.rig = def.rig ? def.rig(ctx) : {};
     ctx.motion = new Motion();
-    const ex = user ? user(ctx) : null;
-    return {
-      update(dt, c) { ctx.rig.post?.(c); ex?.update?.(dt, c); },
-      flash(col, v) { ctx.rig.flash?.(col, v); ex?.flash?.(col, v); },
-      dispose() { ctx.rig.dispose?.(); ex?.dispose?.(); },
-    };
+    return { update: (dt, c) => ctx.rig.post?.(c) };
   };
   def.anim = { ...def.anim, pose: (ctx) => { ctx.vel = ctx.motion.step(ctx.o, ctx.dt); ctx.rig.pose?.(ctx); } };
   const m = creature(def);
   return m;
 }
 
-export { clip, clamp, smooth, damp };
+export { clip, clamp, smooth };

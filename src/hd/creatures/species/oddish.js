@@ -1,6 +1,6 @@
 // Oddish: a round blue bulb on stubby feet, crowned with five springy leaves.
 import * as THREE from 'three';
-import { mon, clip, action, stance, V, arr, v2, v3, f, curve, frames, chainW, faceFrame, Spring, Limb, turn, rot, ground, pivotAbout, clamp, smooth, damp } from '../families/oddish.js';
+import { mon, clip, action, stance, V, arr, v3, f, curve, frames, chainW, faceFrame, Spring, Limb, turn, rot, ground, pivotAbout, clamp, smooth } from '../families/oddish.js';
 
 const CROWN = [0, 0.475, -0.02];
 const HIP = [0.09, 0.21, 0], KNEE = [0.106, 0.132, 0.02], ANKLE = [0.116, 0.064, 0.008];
@@ -8,7 +8,7 @@ const HIP = [0.09, 0.21, 0], KNEE = [0.106, 0.132, 0.02], ANKLE = [0.116, 0.064,
 // az: direction around the crown (0 = front, + toward +X). path: [out, up] from the crown.
 // face: how far the blade turns to show its face forward.
 const LEAVES = [
-  { az: -1.8, path: [[0, 0], [0.035, 0.14], [0.1, 0.3], [0.16, 0.44], [0.22, 0.54]], w: 0.118, face: 0.55, tw: -0.35 },
+  { az: -1.75, path: [[0, 0], [0.04, 0.14], [0.12, 0.3], [0.2, 0.43], [0.28, 0.52]], w: 0.118, face: 0.55, tw: -0.35 },
   { az: 2.8, path: [[0, 0], [0.04, 0.15], [0.12, 0.3], [0.23, 0.42], [0.35, 0.46]], w: 0.12, face: 0.3, tw: 0.5 },
   { az: 1.85, path: [[0, 0], [0.06, 0.15], [0.18, 0.3], [0.34, 0.37], [0.47, 0.34], [0.54, 0.25]], w: 0.128, face: 0.5, tw: 0.3 },
   { az: 1.25, path: [[0, 0], [0.08, 0.12], [0.22, 0.2], [0.38, 0.21], [0.52, 0.14]], w: 0.12, face: 0.55, tw: 0.25 },
@@ -94,8 +94,8 @@ function faceCode() {
     vec2 m = vec2(p.x, p.y - ${f(M[1])});
     if (p.z > .1 && abs(m.x) < .09 && abs(m.y) < .09) {
       float op = uFace.x, ang = uEye.y, hap = uEye.z, hurt = uEye.w;
-      float W = .028 + .012*op + .006*hap;
-      float H = .034 + .026*op + .008*hap;
+      float W = .032 + .012*op + .006*hap;
+      float H = .038 + .026*op + .008*hap;
       H *= 1. - .55*ang*(1.-smoothstep(.2,.6,op));
       float t = clamp(m.x/W, -1.5, 1.5);
       float smile = mix(.005, -.008, ang*(1.-hap));
@@ -117,7 +117,7 @@ function faceCode() {
       float bl = 1.-smoothstep(.0,.04,length((e-vec2(.03,-.045))*vec2(.8,1.3)));
       col = mix(col, vec3(1.,.25,.3), bl*.45*uFace.y);
       float blink=uEye.x, ang=uEye.y, hap=uEye.z, hurt=uEye.w;
-      vec2 er = vec2(.019,.0285)*(1.+uEye2.z*.18);
+      vec2 er = vec2(.0215,.032)*(1.+uEye2.z*.18);
       e -= vec2(uEye2.x*side, uEye2.y)*.004;
       float shape = cEll(e, er);
       float ux = e.x/er.x;
@@ -136,9 +136,9 @@ function faceCode() {
       col = mix(col, ic, inside); gEye = inside; gGlint = gl*inside; gSpec *= 1.-inside;
       float bow = max(1.-ux*ux*.6, 0.);
       float closed = cFill(max(abs(e.y-(-er.y*.2-bow*.006))-.0042*(.4+.6*bow), abs(e.x)-er.x*1.25))*smoothstep(.8,.95,blink)*(1.-smoothstep(.35,.6,max(hap,hurt)));
-      vec2 hp = e-vec2(0.,-.014); float R=.021;
+      vec2 hp = e-vec2(0.,-.014); float R=.023;
       float happy = cFill(max(abs(length(hp*vec2(1.,.9))-R)-.0048, -hp.y+R*.2))*smoothstep(.35,.6,hap);
-      float hd = min(cSeg(e, vec2(.016,.017), vec2(-.014,0.)), cSeg(e, vec2(.016,-.017), vec2(-.014,0.)))-.0048;
+      float hd = min(cSeg(e, vec2(.018,.019), vec2(-.016,0.)), cSeg(e, vec2(.018,-.019), vec2(-.016,0.)))-.0048;
       col = mix(col, uLine*.5, max(closed, max(happy, cFill(hd)*smoothstep(.35,.6,hurt))));
     }
   }`;
@@ -239,7 +239,7 @@ function rig(ctx) {
 
       const h = B.hips;
       h.position.set(h.userData.rest.x + o.hx + s * 0.012 * mv, h.userData.rest.y + o.hy - 0.012 * mv, h.userData.rest.z + o.hz);
-      rot(h, clamp(o.lean * 0.75 + o.hp * 0.5, -0.5, 0.5) + 0.06 * mv, o.twist * 0.6 + o.hyaw * 0.6 + s * 0.12 * mv, o.side * 0.7 + o.hr * 0.6 + s * 0.16 * mv);
+      rot(h, clamp(o.lean * 0.75 + o.hp * 0.5, -0.5, 0.5) + 0.06 * mv, o.twist * 0.6 + clamp(o.hyaw * 0.5, -0.45, 0.45) + s * 0.12 * mv, o.side * 0.7 + o.hr * 0.6 + s * 0.16 * mv);
       const pf = 1 + o.puff * 0.05; h.scale.setScalar(pf);
 
       // leaves

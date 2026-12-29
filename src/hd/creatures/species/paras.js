@@ -193,8 +193,8 @@ const glsl = /* glsl */`
 // ---------- animation ----------
 // up: raise claws. fw: reach claws forward. bend: draw claws inward.
 // aux: mushroom bounce. aux2: mushroom shake. wag: mandible chatter. ear: leg skitter.
-const wind = { hz: -0.08, hy: -0.03, lean: -0.25, twist: -0.4, upR: 1.1, fwR: -0.4, upL: 0.3, fwL: 0.2, angry: 1, wag: 1, aux: -0.5 };
-const strike = { hz: 0.14, hy: -0.02, lean: 0.25, twist: 0.45, upR: 0.35, fwR: 1.2, bend: 0.45, upL: 0.2, fwL: -0.3, angry: 1, wag: 1, aux: 1 };
+const wind = { hz: -0.08, hy: -0.03, lean: -0.25, twist: -0.25, upR: 1.0, fwR: -0.3, upL: 0.3, fwL: 0.2, bend: -0.3, angry: 1, wag: 1, aux: -0.5 };
+const strike = { hz: 0.14, hy: -0.02, lean: 0.2, twist: 0.3, upR: 0.4, fwR: 1.2, bend: 0.3, upL: 0.2, fwL: -0.3, angry: 1, wag: 1, aux: 1 };
 const inhale = { hz: -0.06, hy: -0.04, lean: -0.2, sq: 0.08, up: 0.3, fw: -0.2, angry: 0.7, aux: -1, glow: 0.5 };
 const exhale = { hz: 0.06, hy: 0.02, lean: 0.15, sq: -0.06, up: 0.6, fw: 0.3, bend: -0.4, angry: 1, aux: 1.2, aux2: 1, glow: 0.8, shake: 0.4, wag: 1 };
 const atk = action(0.75, 0.55, wind, strike, { ...strike, hz: 0.1, upL: 0.6, fwL: 0.8, fwR: 0.7, bend: 0.15, twist: 0.05, aux: 0.2 });
@@ -302,14 +302,14 @@ function rig(ctx) {
 }
 
 export default mon({
-  id: 'paras', size: 0.92, height: 0.76, radius: 0.52, center: 0.36, mouthBone: 'skull',
+  id: 'paras', size: 0.95, height: 0.735, radius: 0.52, center: 0.36, mouthBone: 'skull',
   res: 0.006, tris: 8000, skinSoft: 0.03, aoReach: 0.14,
   base: { c: 0xf47a34, c2: 0xe05a26, lo: 0.1, hi: 0.55 },
   colors: {
     cap: { c: 0xe8344a, c2: 0xc01e3c }, spot: 0xffc83a, stem: { c: 0xf6e6c8, c2: 0xf0c8a0 }, gill: 0xd8b48c,
     eye: { c: 0xeef4fc, c2: 0xa8bcdc }, dark: 0x2a1014, tooth: 0xfff8ec, seam: 0xa83a1c,
   },
-  shiny: { base: { c: 0xf59a5c, c2: 0xe47a48 }, cap: { c: 0xf59aa8, c2: 0xe07a90 }, spot: 0xfff04a, seam: 0xb85a34 },
+  shiny: { base: { c: 0xf68a44, c2: 0xe46c34 }, cap: { c: 0xf48aa0, c2: 0xdc6a88 }, spot: 0xfff23a, seam: 0xb0482a },
   line: 0x4a1a10, outline: 0x5a2014, ao: 0xd0a0a0, glow: 0xffe070,
   build, surfaces, rig, glsl, glslHead,
   anim: {
