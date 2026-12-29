@@ -103,12 +103,18 @@ export function buildLodChunks(F, G, material, { size = 64, cut = null, alt = nu
     const b = blocks.get(key); b.list.push(c); b.box.union(c.box);
   }
   const merge = (b) => {
-    const gs = b.list.map((c) => c.build(3)); let nv = 0, ni = 0;
-    for (const g of gs) { nv += g.attributes.position.count; ni += g.index.count; }
-    const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), idx = new Uint32Array(ni); let v = 0, q = 0;
-    for (const g of gs) { pos.set(g.attributes.position.array, v * 3); nor.set(g.attributes.normal.array, v * 3); for (const i of g.index.array) idx[q++] = i + v; v += g.attributes.position.count; }
+    const gs = b.list.map((c) => c.build(c.err[3] <= 190 * tol * c.k ? 3 : 2)); let ni = 0;
+    for (const g of gs) ni += g.index.count;
+    const pos = new Float32Array(ni * 3), nor = new Float32Array(ni * 3), idx = new Uint32Array(ni); let v = 0, q = 0;
+    for (const g of gs) {
+      const P = g.attributes.position.array, N = g.attributes.normal.array, map = new Int32Array(P.length / 3).fill(-1);
+      for (const i of g.index.array) {
+        if (map[i] < 0) { map[i] = v++; for (let k = 0; k < 3; k++) { pos[map[i] * 3 + k] = P[i * 3 + k]; nor[map[i] * 3 + k] = N[i * 3 + k]; } }
+        idx[q++] = map[i];
+      }
+    }
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1));
+    g.setAttribute('position', new THREE.BufferAttribute(pos.slice(0, v * 3), 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor.slice(0, v * 3), 3)); g.setIndex(new THREE.BufferAttribute(idx, 1));
     g.boundingBox = b.box; g.boundingSphere = b.box.getBoundingSphere(new THREE.Sphere());
     const m = new THREE.Mesh(g, b.list[0].mesh.material); m.receiveShadow = true; m.matrixAutoUpdate = false; group.add(m);
     return m;
