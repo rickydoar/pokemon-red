@@ -89,9 +89,7 @@ export class Geo {
     const C = V(c), q = o.q || new THREE.Quaternion();
     return this.grid(o.nu || 24, o.nv || 16, (u, v) => {
       const a = u * TAU, b = (v - 0.5) * Math.PI, d = new THREE.Vector3(Math.sin(a) * Math.cos(b), Math.sin(b), Math.cos(a) * Math.cos(b));
-      const l = new THREE.Vector3(d.x * r[0], d.y * r[1], d.z * r[2]); if (o.warp) o.warp(l, d);
-      const p = l.applyQuaternion(q).add(C).toArray();
-      return { p, ...(o.at ? o.at(p, d) : null) };
+      return { p: new THREE.Vector3(d.x * r[0], d.y * r[1], d.z * r[2]).applyQuaternion(q).add(C).toArray() };
     }, { wrap: true, ...o });
   }
   /**
@@ -102,7 +100,7 @@ export class Geo {
     const c = new THREE.CatmullRomCurve3(pts.map(V), false, 'centripetal'), nv = o.nv || 20, nu = o.nu || 12;
     const rows = []; let up = V(o.up || [0, 1, 0]).normalize();
     for (let j = 0; j <= nv; j++) {
-      const t = o.ease ? o.ease(j / nv) : j / nv, C = c.getPointAt(t), T = c.getTangentAt(Math.min(0.9999, t));
+      const t = j / nv, C = c.getPointAt(t), T = c.getTangentAt(Math.min(0.9999, t));
       let S = new THREE.Vector3().crossVectors(up, T); if (S.lengthSq() < 1e-8) S.set(1, 0, 0).cross(T); S.normalize();
       const N = new THREE.Vector3().crossVectors(T, S); up = N.clone();
       rows.push({ t, C, T, S, N, w: o.w(t), h: (o.h || o.w)(t) });
@@ -336,7 +334,11 @@ vAX=fM[0]; vAY=fM[1]; vAZ=fM[2];`).replace('#include <common>', '#include <commo
       const line = ctx.pivot.children.find((m) => m !== ctx.mesh && m.isSkinnedMesh);
       if (line && def.lines) line.material = outlineMat(def, ctx.shiny);
       ctx.rig = def.rig(ctx);
-      return { update(dt, c) { c.rig.face?.(c); } };
+      return { update(dt, c) {
+        // spontaneous blinks snap shut; squints authored in clips keep their value
+        const e = c.u.uEye.value; if (e.x > c.o.blink + 1e-3) e.x = Math.min(1, e.x * 1.8);
+        c.rig.face?.(c);
+      } };
     },
     anim: { plan: 'serpent', fall: 'none', squash: 0, energy: 0, ...def.anim, pose(ctx) { ctx.rig.pose(ctx); } },
   });
@@ -352,29 +354,6 @@ export function pivotAbout(bone, at, w = 1) {
   bone.position.addScaledVector(_o1.sub(_o2), w);
 }
 
-/** Soften the crease where separate soft parts meet by blending normals of nearby vertices. */
-export function softenSeams(G, groups, radius = 0.04, amt = 0.8) {
-  const cell = new Map(), key = (x, y, z) => `${x},${y},${z}`, P = G.pos, owner = new Int32Array(G.n).fill(-1);
-  groups.forEach((g, gi) => { for (let i = g.base; i < g.end; i++) { owner[i] = gi; const k = key(Math.floor(P[i * 3] / radius), Math.floor(P[i * 3 + 1] / radius), Math.floor(P[i * 3 + 2] / radius)); let c = cell.get(k); if (!c) cell.set(k, (c = [])); c.push(i); } });
-  const out = G.nor.slice();
-  for (const g of groups) for (let i = g.base; i < g.end; i++) {
-    const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2], cx = Math.floor(x / radius), cy = Math.floor(y / radius), cz = Math.floor(z / radius);
-    let ax = 0, ay = 0, az = 0, wsum = 0, near = 0;
-    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let c = -1; c <= 1; c++) {
-      const L = cell.get(key(cx + a, cy + b, cz + c)); if (!L) continue;
-      for (const j of L) {
-        if (owner[j] === owner[i]) continue;
-        const d = Math.hypot(P[j * 3] - x, P[j * 3 + 1] - y, P[j * 3 + 2] - z); if (d >= radius) continue;
-        const w = (1 - d / radius) ** 2; ax += G.nor[j * 3] * w; ay += G.nor[j * 3 + 1] * w; az += G.nor[j * 3 + 2] * w; wsum += w; near = Math.max(near, 1 - d / radius);
-      }
-    }
-    if (wsum <= 0) continue;
-    const l = Math.hypot(ax, ay, az) || 1, k = amt * near;
-    const nx = G.nor[i * 3] + (ax / l) * k, ny = G.nor[i * 3 + 1] + (ay / l) * k, nz = G.nor[i * 3 + 2] + (az / l) * k, m = Math.hypot(nx, ny, nz) || 1;
-    out[i * 3] = nx / m; out[i * 3 + 1] = ny / m; out[i * 3 + 2] = nz / m;
-  }
-  G.nor = out;
-}
 // ---------------------------------------------------------------- implicit bodies
 const smin = (a, b, k) => { if (k <= 1e-5) return Math.min(a, b); const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25; };
 
@@ -408,7 +387,7 @@ export class Field {
     }
     const seg = [];
     for (let j = 0; j < n; j++) { const A = S[j], B = S[j + 1], e = [0, 1, 2].map((i) => B.C[i] - A.C[i]); seg.push({ A, B, e, l2: e[0] ** 2 + e[1] ** 2 + e[2] ** 2 }); }
-    const hit = { t: 0, sv: 0, cu: 0 };
+    const hit = { t: 0, sv: 0 };
     return this.add({ hit, d(x, y, z) {
       const bx = Math.max(lo[0] - x, 0, x - hi[0]), by = Math.max(lo[1] - y, 0, y - hi[1]), bz = Math.max(lo[2] - z, 0, z - hi[2]);
       const far = Math.hypot(bx, by, bz) - R; if (far > 0.12) return far;
@@ -426,7 +405,7 @@ export class Field {
         const al2 = Math.max(0, l * l - a * a - b * b), ra = Math.min(w, h);
         const k0 = Math.sqrt((a / w) ** 2 + (b / h) ** 2 + al2 / (ra * ra)), k1 = Math.sqrt((a / (w * w)) ** 2 + (b / (h * h)) ** 2 + al2 / ra ** 4);
         const d = k1 < 1e-6 ? -ra : (k0 * (k0 - 1)) / k1;
-        if (d < best) { best = d; hit.t = A.t + (B.t - A.t) * u; hit.sv = clamp(b / h, -1, 1); hit.cu = clamp(a / w, -1, 1); }
+        if (d < best) { best = d; hit.t = A.t + (B.t - A.t) * u; hit.sv = clamp(b / h, -1, 1); }
       }
       return best;
     } }, o);

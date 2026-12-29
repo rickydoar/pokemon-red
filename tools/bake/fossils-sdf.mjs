@@ -9,7 +9,7 @@ function nets(F, lo, hi, h) {
   // coarse pass skips empty blocks
   const B = 4;
   for (let k0 = 0; k0 < nz; k0 += B) for (let j0 = 0; j0 < ny; j0 += B) for (let i0 = 0; i0 < nx; i0 += B) {
-    const c = F.dist(lo[0] + (i0 + 1.5) * h, lo[1] + (j0 + 1.5) * h, lo[2] + (k0 + 1.5) * h), far = Math.abs(c) > h * 7;
+    const c = F.dist(lo[0] + (i0 + 1.5) * h, lo[1] + (j0 + 1.5) * h, lo[2] + (k0 + 1.5) * h), far = Math.abs(c) > h * 12;
     for (let k = k0; k < Math.min(nz, k0 + B); k++) for (let j = j0; j < Math.min(ny, j0 + B); j++) for (let i = i0; i < Math.min(nx, i0 + B); i++) {
       const edge = !i || !j || !k || i === nx - 1 || j === ny - 1 || k === nz - 1;
       const d = far ? c : F.dist(lo[0] + i * h, lo[1] + j * h, lo[2] + k * h);
@@ -49,7 +49,7 @@ const grad = (F, x, y, z, e = 0.002) => {
 
 export function meshField(G, F, o) {
   const { P, I } = nets(F, o.lo, o.hi, o.res || 0.006);
-  const [si] = MeshoptSimplifier.simplify(I, P, 3, (o.tris || 8000) * 3, 0.02, ['Regularize']);
+  const [si] = MeshoptSimplifier.simplify(I, P, 3, Math.min(I.length, (o.tris || 8000) * 3), 0.02, ['Regularize']);
   const map = new Map(), V = [], T = [];
   for (const v of si) {
     if (!map.has(v)) {

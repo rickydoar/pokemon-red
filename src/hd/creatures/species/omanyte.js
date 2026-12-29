@@ -40,7 +40,7 @@ function outerProf(t, f) {
   const fs = 0.24, rs = 0.22;
   let r, x;
   if (f < fs) { const k = f / fs; r = ri + th * rs * k; x = xi + (hw - xi) * Math.sin(k * Math.PI / 2) ** 0.75; }
-  else { const b = ((f - fs) / (1 - fs)) * Math.PI / 2; r = ri + th * (rs + (1 - rs) * Math.sin(b) ** 0.85); x = hw * Math.max(0, Math.cos(b)) ** 0.72; }
+  else { const b = ((f - fs) / (1 - fs)) * Math.PI / 2; r = ri + th * (rs + (1 - rs) * Math.sin(b) ** 0.9); x = hw * Math.max(0, Math.cos(b)) ** 0.8; }
   // the last stretch of the whorl flows into the inner coil, keeping a narrow rim that tucks under the aperture
   const k = tailK(t);
   if (k > 0) {
@@ -154,7 +154,7 @@ function fan(a, len, sweep, w, lift = 0) {
   return { w, h: 0.044, pts: [P(-0.35, 0.27, 0), P(0.22, 0.215, 0), P(0.52, 0.140, 0.12), P(0.74, 0.070, 0.4), P(0.94, 0.042, 0.72), P(1.12, 0.036 + lift, 1.05)] };
 }
 const TENTS = [
-  { horn: true, w: 0.098, h: 0.072, pts: [[0.0, 0.222, 0.242], [0.12, 0.218, 0.252], [0.222, 0.230, 0.264], [0.298, 0.278, 0.266], [0.336, 0.355, 0.260], [0.320, 0.432, 0.252]] },
+  { horn: true, w: 0.098, h: 0.072, pts: [[0.0, 0.222, 0.242], [0.12, 0.218, 0.252], [0.222, 0.230, 0.264], [0.298, 0.278, 0.266], [0.338, 0.358, 0.260], [0.312, 0.462, 0.252]] },
   fan(0.22, 0.27, 0.30, 0.086, 0.0),
   fan(0.74, 0.27, 0.30, 0.086, 0.008),
   fan(1.28, 0.27, 0.28, 0.084, 0.014),
@@ -177,11 +177,11 @@ function buildBody(G) {
   for (const [s, sg] of [['L', 1], ['R', -1]]) TENTS.forEach((T, i) => {
     const bones = ['head', ...T.j.map((_, j) => tname(i, j).replace(/L$/, s))];
     const pts = T.pts.map((p) => [p[0] * sg, p[1], p[2]]);
-    const prof = (t) => (T.horn ? 1 - 0.86 * clamp((t - 0.3) / 0.7, 0, 1) ** 1.5 : (0.8 + 0.2 * smooth(0.1, 0.38, t)) * (1 - 0.88 * clamp((t - 0.36) / 0.64, 0, 1) ** 1.35));
+    const prof = (t) => (T.horn ? 1 - 0.9 * clamp((t - 0.3) / 0.7, 0, 1) ** 1.15 : (0.8 + 0.2 * smooth(0.1, 0.38, t)) * (1 - 0.88 * clamp((t - 0.36) / 0.64, 0, 1) ** 1.35));
     F.tube(pts, {
       limb: !T.horn, k: 0.05, kAt: (t) => 0.055 * (1 - smooth(0.35, 0.65, t)) + 0.008,
       up: T.horn ? [0, 0, 1] : [0, 1, 0],
-      w: (t) => T.w * prof(t), h: (t) => T.h * (T.horn ? 0.18 + 0.82 * prof(t) ** 1.2 : 0.32 + 0.68 * prof(t)),
+      w: (t) => T.w * prof(t), h: (t) => T.h * (T.horn ? 0.04 + 0.96 * prof(t) ** 1.1 : 0.32 + 0.68 * prof(t)),
       at: ({ t, sv }) => ({
         w: chainW(bones, T.j, t, T.horn ? 0.08 : 0.11), ln: T.horn ? 1 : smooth(0.3, 0.55, t),
         d: [T.horn ? smooth(0.3, 1, t) : t, T.horn ? 0.5 : sv * 0.5 + 0.5, T.horn ? 1 : 0, i / 4],
@@ -189,7 +189,7 @@ function buildBody(G) {
       }),
     });
   });
-  G.field(F, { lo: [-0.46, -0.01, -0.25], hi: [0.46, 0.48, 0.56], res: 0.0055, tris: 8600, part: 0.5 });
+  G.field(F, { lo: [-0.46, -0.01, -0.25], hi: [0.46, 0.52, 0.56], res: 0.0055, tris: 9600, part: 0.5 });
   // shadowed hollow behind the eyes
   G.blob([0, 0.355, 0.232], [0.215, 0.105, 0.11], { nu: 20, nv: 12, w: 'head', part: 0.5, d: [0, 0.5, 0, 0, 1] });
   const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(EYEX, EYEY, EYEN));
@@ -265,7 +265,7 @@ if (vAux.z < .25) {
   vec2 e = vec2(dot(ed, EX)/${f5(EYER[0])}, dot(ed, EY)/${f5(EYER[1])});
   float fz = dot(ed, EN)/${f5(EYER[2])};
   float blink=uEye.x, angry=uEye.y, happy=uEye.z, hurt=uEye.w, wide=uEye2.z, dizzy=uFx.z;
-  float shut = smoothstep(.35,.6,max(happy,hurt));
+  float shut = step(.5,max(happy,hurt));
   // eyeball
   vec3 ec = vec3(1.,.985,.96);
   float er = length(e);
@@ -290,19 +290,22 @@ if (vAux.z < .25) {
   // lids
   float ux = clamp(e.x,-1.2,1.2), bow = max(1.-ux*ux,0.);
   float closeY = -.25;
-  float top = mix(1.25, closeY, blink) + bow*mix(.25,-.15,blink)*(1.-angry*.8);
+  float bk = clamp(blink/.8, 0., 1.);
+  float top = mix(1.25, closeY, bk) + bow*mix(.25,-.15,bk)*(1.-angry*.8);
   top = min(top, mix(1.6, .42+.5*ux, angry));
-  float bot = mix(-1.25, closeY, blink) - bow*mix(.25,.15,blink) + angry*.22*(1.-blink);
+  float bot = mix(-1.25, closeY, bk) - bow*mix(.25,.15,bk) + angry*.22*(1.-bk);
   float ap = max(e.y-top, bot-e.y);
-  float vis = (1.-shut)*(1.-smoothstep(.75,.9,blink))*step(-.2, fz);
+  float shutB = step(.78, blink);
+  float vis = (1.-shut)*(1.-shutB)*step(-.2, fz);
   float open = eAA(ap)*vis;
-  float lidEdge = eAA(abs(ap)-.07)*vis*smoothstep(.0,.3,fz);
+  float lidEdge = eAA(abs(ap)-.06)*vis*smoothstep(.0,.3,fz);
   float front = smoothstep(-.1,.3,fz);
-  float cl = eAA(max(abs(e.y-(closeY-.15*bow))-.085*(.4+.6*bow), abs(e.x)-.85))*smoothstep(.75,.9,blink)*(1.-shut);
+  float cl = eAA(max(abs(e.y-(closeY-.15*bow))-.085*(.4+.6*bow), abs(e.x)-.85))*shutB*(1.-shut);
   vec2 hp = e-vec2(0.,-.45);
-  float hl = eAA(max(abs(length(hp)-.68)-.11, -hp.y+.12))*smoothstep(.35,.6,happy)*(1.-smoothstep(.35,.6,hurt));
+  float hurtOn = step(.5,hurt);
+  float hl = eAA(max(abs(length(hp)-.68)-.11, -hp.y+.12))*shut*(1.-hurtOn);
   float hd = min(cSeg(e, vec2(.55,.5), vec2(-.5,0.)), cSeg(e, vec2(.55,-.5), vec2(-.5,0.)))-.11;
-  float ink = max(max(cl, hl), eAA(hd)*smoothstep(.35,.6,hurt))*front;
+  float ink = max(max(cl, hl), eAA(hd)*hurtOn)*front;
   vec3 lid = mix(uPal[4], uPal[5], .25*smoothstep(.5,-1.,e.y));
   col = mix(lid, uPal[8], max(lidEdge, ink));
   col = mix(col, ec, open);
@@ -370,7 +373,7 @@ const fidgets = [
   // look around curiously
   K.clip(2.6, [[0, {}], [0.2, { yaw: 0.5, roll: 0.08, waveL: 0.5 }], [0.42, { yaw: 0.55, roll: 0.1, waveL: 0.7, pitch: -0.08 }], [0.62, { yaw: -0.45, roll: -0.08, waveR: 0.6 }], [0.82, { yaw: -0.45, roll: -0.08, waveR: 0.4 }], [1, {}]]),
   // duck into the shell and peek back out
-  K.clip(2.8, [[0, {}], [0.08, { wide: 1, lift: 0.03, spread: 0.5 }], [0.2, { ...hid, blink: 0.5 }, 'out'], [0.45, { ...hid, blink: 0.5, roll: 0.05 }], [0.6, { hide: 0.55, crouch: 0.07, wide: 0.6, yaw: 0.2 }], [0.72, { hide: 0.55, crouch: 0.07, wide: 0.6, yaw: -0.2 }], [0.86, { lift: 0.04, spread: 0.5, sq: -0.4, happy: 1 }, 'out'], [1, {}]]),
+  K.clip(2.8, [[0, {}], [0.08, { wide: 1, lift: 0.03, spread: 0.5 }], [0.2, hid, 'out'], [0.45, { ...hid, roll: 0.05 }], [0.6, { hide: 0.55, crouch: 0.07, wide: 0.6, yaw: 0.2 }], [0.72, { hide: 0.55, crouch: 0.07, wide: 0.6, yaw: -0.2 }], [0.86, { lift: 0.04, spread: 0.5, sq: -0.4, happy: 1 }, 'out'], [1, {}]]),
   // a lazy stretch
   K.clip(2.2, [[0, {}], [0.35, { lift: 0.03, pitch: -0.15, spread: 0.8, horn: -0.8, hornF: -0.4, curl: 0.3, blink: 1, sq: -0.6 }], [0.65, { lift: 0.03, pitch: -0.17, spread: 0.9, horn: -0.9, hornF: -0.4, curl: 0.35, blink: 1, sq: -0.6, shake: 0.25 }], [1, {}]]),
   // ripple the skirt
