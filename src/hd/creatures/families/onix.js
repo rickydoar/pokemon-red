@@ -41,17 +41,20 @@ export function shave(S, p, n, half, k = 0.01, up) {
   S.carve(() => S.box(add(p, A3(N), h), [half[0], half[1], h], { dir: A3(N), up: up || (Math.abs(N.y) > 0.9 ? [0, 0, 1] : [0, 1, 0]), round: 0.004 }), k);
 }
 
-/** A self-contained faceted boulder in its own shell. */
+/** A faceted boulder in its own shell. r is [x, y, z] in the frame q; y runs along the spine. */
 export function boulder(S, c, r, o = {}) {
-  const rr = typeof r === 'number' ? [r, r, r] : r, m = Math.min(...rr), seed = o.seed || 1, R = rng(seed * 13 + 1);
-  S.shell({ res: o.res || m / 14, tris: o.tris || 1000, group: o.group || 'rock', color: o.color }, () => {
-    S.ball(c, rr.map((v) => v * 1.25), { k: 0, bone: o.bone });
-    chisel(S, c, rr, { n: o.n || 14, seed, depth: o.depth ?? 0.06, vary: o.vary ?? 0.07, k: m * (o.soft ?? 0.16), jitter: 0.3 });
-    // a couple of chipped corners
-    for (const d of spread(7, seed + 90, 0.6).slice(1, 1 + (o.chips ?? 2))) {
-      const p = [c[0] + d.x * rr[0] * 1.08, c[1] + d.y * rr[1] * 1.08, c[2] + d.z * rr[2] * 1.08], s = m * (0.28 + R() * 0.12);
-      S.carve(() => S.box(p, [s, s, s], { rot: [R() * 3, R() * 3, R() * 3], round: m * 0.05 }), m * 0.06);
-    }
+  const m = Math.min(...r), seed = o.seed || 1, R = rng(seed * 13 + 1), q = o.q || new THREE.Quaternion();
+  const W = (v) => A3(v.clone().applyQuaternion(q)), P = (v) => add(c, W(v));
+  S.shell({ res: o.res || m / 13, tris: o.tris || 1000, group: o.group || 'rock', color: o.color }, () => {
+    const k = m * (o.soft ?? 0.14);
+    S.ball(c, r.map((v) => v * 1.3), { k: 0, bone: o.bone, dir: W(new THREE.Vector3(0, 0, 1)), up: W(new THREE.Vector3(0, 1, 0)) });
+    const face = (d, cut) => {
+      const rad = 1 / Math.hypot(d.x / r[0], d.y / r[1], d.z / r[2]);
+      const nrm = new THREE.Vector3(d.x / r[0] ** 2, d.y / r[1] ** 2, d.z / r[2] ** 2).normalize();
+      S.trim(() => S.plane(P(d.clone().multiplyScalar(rad * (1 - cut))), W(nrm)), k);
+    };
+    for (const d of spread(o.n || 18, seed, 0.22)) face(d, 0.03 + R() * 0.09);
+    for (const d of spread(9, seed + 77, 0.6).slice(3, 3 + (o.chips ?? 2))) face(d, 0.13 + R() * 0.05);
   });
 }
 
@@ -103,6 +106,14 @@ export function bakeCurvature(geo, scale = 1) {
   X.needsUpdate = true;
 }
 
+/** Per-vertex hook over the shared geometry, run once: fn(i, bone, pos, aux) may edit aux[i*4..]. */
+export function eachVertex(geo, fn) {
+  if (geo.userData.tagged) return; geo.userData.tagged = true;
+  const P = geo.attributes.position.array, I = geo.attributes.skinIndex.array, X = geo.attributes.aAux, p = new THREE.Vector3();
+  for (let i = 0; i < P.length / 3; i++) { p.set(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); fn(i * 4, I[i * 4], p, X.array); }
+  X.needsUpdate = true;
+}
+
 /**
  * Extends the kit skin for stone: a broader form gradient so facets separate on both the lit
  * and the shaded side, plus a sweeping sheen for Harden.
@@ -115,7 +126,7 @@ export function stoneSkin(ctx, key, { form = 0.5, shadow = 0.35, sweep = [0, 1],
     prev.call(mat, s, r);
     s.fragmentShader = s.fragmentShader
       .replace('float lit = ramp * mix(.72, 1., soft) * hdShadow;',
-        `float rkF = clamp(nl*.75+.3, 0., 1.); float lit = ramp * mix(${f(1 - form)}, 1.12, rkF) * hdShadow;`)
+        `float rkF = clamp(nl, 0., 1.); float lit = ramp * mix(${f(1 - form)}, 1.15, rkF) * hdShadow;`)
       .replace('o.indirectDiffuse += mix(alb, alb*alb*1.6, .25*(1.-hdLit)) * amb * uHdShade * uHdB.w;',
         `float rkS = dot(wn, normalize(vec3(-.5,.8,.45)));
     o.indirectDiffuse += mix(alb, alb*alb*1.6, .25*(1.-hdLit)) * amb * uHdShade * uHdB.w * (1. + ${f(shadow)}*rkS*(1.-hdLit*.7));`)
@@ -354,4 +365,30 @@ export function ik2(sh, target, l1, l2, pole, elbow, wrist) {
   _p.normalize();
   elbow.copy(sh).addScaledVector(D, a).addScaledVector(_p, h);
   wrist.copy(sh).addScaledVector(D, d);
+}
+
+// ---------- convex solids ----------
+/**
+ * A convex solid carved from a block by planes. planes: [[point, normal], ...]; with o.mirror
+ * every plane off the midline is repeated on the other side. o.at offsets all points.
+ */
+export function block(S, c, half, planes, o = {}) {
+  const at = o.at || [0, 0, 0], k = o.k ?? 0.005, s = o.scale || 1;
+  const P = (p) => [at[0] + p[0] * s, at[1] + p[1] * s, at[2] + p[2] * s];
+  const make = () => {
+    S.box(P(c), half.map((v) => v * s), { k: 0, round: 0.001, bone: o.bone, color: o.color ?? 'base' });
+    for (const [p, n, kk] of planes) {
+      S.trim(() => S.plane(P(p), n), (kk ?? k) * s);
+      if (o.mirror && Math.abs(n[0]) > 1e-6) S.trim(() => S.plane(P([-p[0], p[1], p[2]]), [-n[0], n[1], n[2]]), (kk ?? k) * s);
+    }
+    o.after?.(S);
+  };
+  if (o.here) S.with({ group: o.group }, make);
+  else S.shell({ res: o.res || 0.004, tris: o.tris || 800, group: o.group || 'rock' }, make);
+}
+/** Plane through three points, facing away from `inside`. */
+export function pl(a, b, c, inside) {
+  const A = V(a), n = V(b).sub(A).cross(V(c).sub(A)).normalize();
+  if (V(inside).sub(A).dot(n) > 0) n.negate();
+  return [a, A3(n)];
 }
