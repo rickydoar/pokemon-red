@@ -32,7 +32,6 @@ export function createAmbient(F, opts = {}) {
   const hasC = !!field.C && !!field.uniforms.uFieldC;
   const biome = !!mood || hasC || getSources(F).some((s) => LEAF_SRC[s.kind]?.[0] > 2);
   const base = { ...field.uniforms, uC, uSrc, uMood: { value: new THREE.Vector4(...(MOODS[mood] || [0, 0, 0, 0])) }, uMoodOn: { value: mood ? 1 : 0 } };
-  if (biome && !base.uFieldC) base.uFieldC = makeField({ x0: 0, z0: 0, w: 1, d: 1, step: 1, sample: () => {} }).uniforms.uFieldC;
   // Injected only when biomes are in play, so plain fields render exactly as before.
   const B = (src) => (biome && mood !== 'meadow' ? src : '');
 
@@ -219,7 +218,8 @@ export function createAmbient(F, opts = {}) {
   }), 0);
 
   root.add(petals, motes, bfly, birds);
-  const extra = biome && k > 0 ? createBiomeAmbient({ base, NS, k, arena, mood, shafts: opts.shafts ?? 1 }) : {};
+  const gain = opts.shafts === undefined ? 1 : Math.max(0, +opts.shafts || 0);
+  const extra = biome && k > 0 ? createBiomeAmbient({ base, NS, k, arena, mood, shafts: gain }) : {};
   for (const m of Object.values(extra)) root.add(m);
   if (mood === 'coast') { petals.visible = false; bfly.visible = false; }
   if (mood === 'forest') birds.visible = false;
@@ -237,11 +237,22 @@ export function createAmbient(F, opts = {}) {
   const tmp = new THREE.Vector3(), fwd = new THREE.Vector3();
   const slots = new Array(NS).fill(null);
   const score = (s, c) => Math.hypot(s.x - c.x, s.z - c.z) * (s.kind === 'blossom' ? 0.6 : LEAF_SRC[s.kind]?.[1] || 1);
+  // Other modules may dress the same forest with their own beams and fireflies; step back so they don't pile up.
+  let shared = null;
+  function share() {
+    let s = root; while (s.parent) s = s.parent;
+    if (!s.isScene) return;
+    shared = { shafts: false, flies: false };
+    s.traverse((o) => { if (o.parent === root || !o.name) return; if (/shafts|-rays$/.test(o.name)) shared.shafts = true; else if (/-fireflies$/.test(o.name)) shared.flies = true; });
+    if (shared.shafts && opts.shafts === undefined) extra.shafts.material.uniforms.uGain.value = 0.4;
+    if (shared.flies) for (const m of [extra.flies, extra.spores]) m.geometry.instanceCount = Math.round(m.geometry.instanceCount * 0.5);
+  }
   function pickSources(c) {
     const near = sourcesNear(F, c.x, c.z, 38).filter((s) => (s.kind === 'tree' || s.kind === 'blossom' || s.kind === 'great' || (LEAF_SRC[s.kind] && (biome || LEAF_SRC[s.kind][0] < 3))) && Math.hypot(s.x - c.x, s.z - c.z) < 38).sort((p, q) => score(p, c) - score(q, c));
     if (!mood && extra.leaves) {
       const fo = around('forest', c) > 0.02, au = around('autumn', c) > 0.02 || near.some((s) => LEAF_SRC[s.kind]?.[0] > 2);
-      extra.leaves.visible = au; extra.flies.visible = extra.spores.visible = extra.shafts.visible = fo;
+      if (fo && !shared) share();
+      extra.leaves.visible = au; extra.flies.visible = extra.spores.visible = fo; extra.shafts.visible = fo && gain > 0;
     }
     // blossom trees may take several slots
     const want = [];
@@ -269,7 +280,7 @@ export function createAmbient(F, opts = {}) {
       const cx = anchor.x + Math.cos(f * 2) * 15, cz = anchor.z + Math.sin(f * 2) * 15;
       const x = cx + Math.cos(a) * rad, z = cz + Math.sin(a) * rad;
       const gy = Math.max(field.height(x, z), field.waterY, 0);
-      uFlock.value[f].set(x, (hasC && !arena ? Math.max(gy, 0) : Math.max(gy, 0) * 0.5) + (mood === 'coast' ? 12 : 22) + f * 7 + Math.sin(t * 0.2 + f) * 3, z, a + (sp > 0 ? Math.PI / 2 : -Math.PI / 2));
+      uFlock.value[f].set(x, gy * (hasC && !arena ? 1 : 0.5) + (mood === 'coast' ? 12 : 22) + f * 7 + Math.sin(t * 0.2 + f) * 3, z, a + (sp > 0 ? Math.PI / 2 : -Math.PI / 2));
     }
   }
   return { object: root, update(dt, t, camera) { place(dt || 0, Number.isFinite(t) ? t : U.uTime.value, camera); } };

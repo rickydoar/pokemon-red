@@ -55,10 +55,10 @@ function trunk(Q, wood, top, maxR) {
   for (let i = 0; i < P.count; i++) { const y = P.getY(i); if (y > 0.5 && y < 3) { c.x += P.getX(i); c.z += P.getZ(i); n++; } }
   if (n) c.multiplyScalar(1 / n);
   for (let i = 0; i < P.count; i++) { const y = P.getY(i); if (y > 0.5 && y < 3) rr += Math.hypot(P.getX(i) - c.x, P.getZ(i) - c.z); }
-  rr = n ? Math.min(maxR, Math.max(0.18, (rr / n) * 1.0)) : 0.3;
+  rr = n ? Math.min(maxR, Math.max(0.18, (rr / n) * 0.8)) : 0.3;
   for (let j = 0; j < 3; j++) {
     const a = (j / 3) * 6.2832, b = ((j + 1) / 3) * 6.2832, na = ring(a, 1, 0), nb = ring(b, 1, 0);
-    Q.solid([ring(a, rr * 1.3, -1, c), ring(b, rr * 1.3, -1, c), ring(b, rr * 0.7, top, c), ring(a, rr * 0.7, top, c)], [na, nb, nb, na], 0, 0.8, 0, col);
+    Q.solid([ring(a, rr * 1.2, -1, c), ring(b, rr * 1.2, -1, c), ring(b, rr * 0.6, top, c), ring(a, rr * 0.6, top, c)], [na, nb, nb, na], 0, 0.8, 0, col);
   }
 }
 
@@ -72,7 +72,7 @@ export function makeFar(geo, K, kind) {
   for (let i = 0; i < P.count; i++) {
     const pal = Math.round(D.getZ(i)); if (pal === 19 || pal === 0) continue;
     const p = V(P.getX(i), P.getY(i), P.getZ(i));
-    if (K.h > 12 && p.y < K.h * 0.4) continue; // ignore ivy and low drapes
+    if (K.h > 12 && p.y < K.h * 0.4) continue; // ignore low drapes
     lo.min(p); hi.max(p);
     const o = Math.hypot(A.getX(i), A.getY(i)); if (o > 0) { pad += o * 0.7; np++; }
     if (i % stride === 0) { p.pal = pal; pts.push(p); }
@@ -93,7 +93,7 @@ export function makeFar(geo, K, kind) {
     }
     return Q;
   }
-  trunk(Q, geo.wood, C.y, K.h > 16 ? 1.6 : K.h > 12 ? 0.75 : 0.5);
+  trunk(Q, geo.wood, C.y, K.h > 16 ? 1.3 : K.h > 12 ? 0.6 : 0.4);
   const cl = kmeans(pts, 5), tile = kind === 'blossom' ? TILE.bloomFar : TILE.leafFar, hang = kind === 'willow';
   for (let q = 0; Q.n < QUADS; q++) {
     const { c, r, pal } = cl[q % cl.length], i = Math.floor(q / cl.length);
@@ -103,8 +103,8 @@ export function makeFar(geo, K, kind) {
     const a = i * 2.1 + R(), d = V(Math.cos(a), i === 0 ? 0.7 : -0.25, Math.sin(a)).normalize();
     const p = c.clone().add(V(d.x * rx * 0.35, d.y * ry * 0.35, d.z * rx * 0.35));
     const n = d.clone().lerp(gn, 0.6); n.y += 0.15; n.normalize();
-    const size = Math.max(ry, rx * 0.7) * 2.5;
-    Q.card(p, n, size, hang ? 0 : R() * 6.283, tile, Math.min(1.5, Math.max(0.75, (rx * 2.5) / size)), pal, lerp(0.7, 1, hgt) * (i === 0 ? 1 : 0.9), (hgt - 0.5) * 0.2 + (i === 0 ? 0.04 : -0.06));
+    const size = Math.max(ry, rx * 0.7) * (hang ? 2.9 : 2.5);
+    Q.card(p, n, size, hang ? 0 : R() * 6.283, tile, hang ? 0.7 : Math.min(1.5, Math.max(0.75, (rx * 2.5) / size)), pal, lerp(0.75, 1, hgt) * (i === 0 ? 1 : 0.92), (hgt - 0.5) * 0.16 + (i === 0 ? 0.06 : -0.03));
   }
   return Q;
 }

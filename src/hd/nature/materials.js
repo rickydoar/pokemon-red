@@ -435,17 +435,21 @@ export function getMaterials2() {
         } else if (st < 5.5) {
           bc = base*mix(.78,1.05,smoothstep(-.3,.6,sin(bu.x*150.)));
         } else {
-          float mn = texture2D(uNoise, vHdW.xz*1.3+vHdW.y).r;
-          bc = base*mix(.82,1.12,smoothstep(.3,.7,mn));
+          vec4 mt = texture2D(uNoise, vHdL.xz*1.6+vHdL.y*.9);
+          bc = base*mix(.9,1.08,smoothstep(.2,.8,mt.b*.4+mt.r*.6));
         }
         if (vW.z > .01) {
-          // triplanar so moss patches keep their shape on trunks and logs alike
+          // triplanar in object space, so patches keep their shape on trunks and logs alike
           vec3 bw = abs(N)+1e-3; bw *= bw; bw /= bw.x+bw.y+bw.z;
-          vec3 q = vHdW*uMossScale;
-          vec4 mt = texture2D(uNoise, q.zy)*bw.x + texture2D(uNoise, q.xz)*bw.y + texture2D(uNoise, q.xy)*bw.z;
-          float mn = mt.r*.85 + mt.a*.2 + .05;
-          float moss = smoothstep(.6,.66, vW.z*(.8+max(N.y,0.)*.6) + (mn-.55)*1.6);
-          vec3 mc = mix(vec3(.08,.21,.05), vec3(.25,.41,.07), smoothstep(.25,.85,mt.g*.6+mt.b*.3+N.y*.25));
+          vec3 q = vHdL*uMossScale + vSeed*3.7;
+          vec4 mt = texture2D(uNoise, q.zy*vec2(1.,.6))*bw.x + texture2D(uNoise, q.xz)*bw.y + texture2D(uNoise, q.xy*vec2(1.,.6))*bw.z;
+          vec3 q2 = q*1.25+.31;
+          float clump = texture2D(uNoise, q2.zy).b*bw.x + texture2D(uNoise, q2.xz).b*bw.y + texture2D(uNoise, q2.xy).b*bw.z;
+          // moss settles on upward faces; the authored weight decides where else it climbs
+          float mv = vW.z*(.55+max(N.y,0.)*1.1) - .62 + (mt.r-.5)*.8 + (clump-.55)*.3 + (mt.a-.5)*.12;
+          float moss = smoothstep(0.,.07,mv);
+          bc *= 1.-.25*smoothstep(-.08,0.,mv); // soft contact shade along the hem
+          vec3 mc = mix(vec3(.11,.26,.05), vec3(.27,.43,.07), smoothstep(.1,1.1,clump*.3+mt.g*.45+max(N.y,0.)*.3+smoothstep(0.,.4,mv)*.15));
           bc = mix(bc, mc, moss);
         }
         diffuseColor.rgb = bc*mix(.45,1.,vW.y);
@@ -460,7 +464,7 @@ export function getMaterials2() {
     patchSolid(m);
     return m;
   };
-  M.wood = wood('T', 0.8, 0.16); M.woodS = wood('S', 0, 0.45);
+  M.wood = wood('T', 0.8, 0.22); M.woodS = wood('S', 0, 0.6);
 
   // Stratified stone. aW = (edge light, ao, moss, cap); uv.x = strata strength.
   const crag = (key, cut) => {
@@ -483,17 +487,17 @@ export function getMaterials2() {
         if (vStrata > 0.) {
           float side = 1.-smoothstep(.55,.85,N.y);
           float hz = vHdL.x*.8+vHdL.z*.6;
-          float y = vHdL.y*1.3 + vHdL.x*.06 + vHdL.z*.03 + (t1.g-.5)*.5;
+          float y = vHdL.y*1.1 + vHdL.x*.08 + vHdL.z*.04 + (t1.g-.5)*.6;
           float f = fract(y), layer = floor(y), lh = hdHash(vec2(layer, 3.7));
           float brk = smoothstep(.3,.6,texture2D(uNoise, vec2(hz*.06, layer*.137)).g);
           vec3 band = mix(vec3(.86,.87,.97), vec3(1.12,1.02,.88), lh);
           rc *= mix(vec3(1.), band, side*vStrata*.8);
-          rc *= 1. - (1.-smoothstep(0.,.12,f))*.2*side*brk*vStrata;
+          rc *= 1. - (1.-smoothstep(0.,.12,f))*.16*side*brk*vStrata;
           rc *= 1. + smoothstep(.8,.97,f)*.08*side*brk*vStrata;
           float sk = texture2D(uNoise, vec2(hz*.3, vHdL.y*.07)).g;
           rc *= mix(1., mix(.88,1.06,smoothstep(.38,.56,sk)), side*vStrata*.8);
         }
-        float mv = (vW.w - .62)*2. + (vW.z-.42)*1.6 + (t1.g-.5)*1.3 + (t1.a-.5)*.4 - (1.-smoothstep(.35,.7,N.y))*1.5;
+        float mv = (vW.w - .62)*2. + (vW.z-.42)*1.6 + (t1.g-.5)*1.3 + (t1.a-.5)*.4 - (1.-smoothstep(.2,.65,N.y))*1.5;
         float moss = smoothstep(.0,.08,mv)*step(.01,vW.z);
         vec3 mc = mix(vec3(.12,.27,.045), vec3(.30,.46,.07), smoothstep(.3,.8,t1.r*.7+t2.r*.4));
         diffuseColor.rgb = mix(rc, mc, moss)*mix(.55,1.,vW.y);

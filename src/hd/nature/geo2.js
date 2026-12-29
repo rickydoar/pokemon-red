@@ -1,12 +1,11 @@
 import * as THREE from 'three';
 import { LeafGeo, SolidGeo, V, UP } from './geo.js';
-import { TILE2, tileUV2 } from './atlas2.js';
+import { tileUV2 } from './atlas2.js';
 
 export const TAU = Math.PI * 2;
 export const dirA = (a, y = 0) => V(Math.cos(a), y, Math.sin(a));
 export const mixc = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 export const scl = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
-const SOLID2 = tileUV2(TILE2.solid, 0.5, 0.5);
 
 /** LeafGeo that addresses the second atlas. */
 export class LeafGeo2 extends LeafGeo {
@@ -29,7 +28,6 @@ export class LeafGeo2 extends LeafGeo {
       if (k) { const a = b + (k - 1) * 2; this.i.push(a, a + 1, a + 3, a, a + 3, a + 2); }
     });
   }
-  sv(p, n, sw, ph = 0, ao = 1, bias = 0) { return this.v(p, n, SOLID2[0], SOLID2[1], 0, 0, ph, sw, ao, bias, 0); }
 }
 
 // Surface styles understood by the `wood` material.
@@ -43,7 +41,7 @@ export class WoodGeo extends SolidGeo {
 }
 
 /**
- * Closed-around grid surface. rows[i][j] = { p, c, w, uv, g? }. The last column duplicates the first.
+ * Closed-around grid surface. rows[i][j] = { p, c, w, uv, n?, g?, st? }. The last column duplicates the first.
  * Normals are smoothed across the seam; winding is fixed to face outward from `inside(i)`.
  */
 export function grid(G, rows, inside) {
@@ -104,29 +102,31 @@ export function lathe(G, prof, sides, M, { wob = null, style = STYLE.smooth, uvs
   G.style = prev; G.glow = 0;
 }
 
-/** Tube with a freely shaped cross-section. sec(t, a) -> [across, up] offsets in meters; `across` stays horizontal. */
-export function sweep(G, pts, sec, { seg = 10, sides = 8, col, attr, seed = 0, uvScale = 1, circ = 2 }) {
+/**
+ * Buttress fin: a rounded wall whose ridge runs along `pts` and whose flanks drop to `floor`.
+ * wid(t) is the half width at the ridge.
+ */
+export function fin(G, pts, wid, { seg = 10, sides = 8, col, attr, seed = 0, uvScale = 1, circ = 1, floor = -0.8, flare = 0.8 }) {
   const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal'), len = curve.getLength();
   const rows = [], cs = [];
-  let side = null;
+  const dir = pts[pts.length - 1].clone().sub(pts[0]).setY(0).normalize();
   for (let i = 0; i <= seg; i++) {
     const t = i / seg, c = curve.getPointAt(t), T = curve.getTangentAt(t);
-    let s = new THREE.Vector3().crossVectors(T, UP);
-    if (s.lengthSq() < 0.02) s = side ? side.clone() : V(1, 0, 0);
-    s.addScaledVector(T, -s.dot(T)).normalize();
-    if (side && s.dot(side) < 0) s.negate();
-    side = s;
-    const u = new THREE.Vector3().crossVectors(s, T).normalize();
-    cs.push(c);
-    const row = [];
+    const h = T.clone().setY(0); if (h.lengthSq() < 0.04) h.copy(dir); h.normalize();
+    const s = V(-h.z, 0, h.x), up = V().crossVectors(s, T).normalize();
+    if (up.dot(dir) + up.y < 0) up.negate();
+    const w = wid(t), row = [];
+    cs.push(c.clone().addScaledVector(up, -w).setY(Math.min(c.y - w, floor + 0.1)));
     for (let j = 0; j <= sides; j++) {
-      const a = (j / sides) * TAU, [x, y] = sec(t, a);
-      const d = s.clone().multiplyScalar(Math.cos(a)).addScaledVector(u, Math.sin(a));
-      row.push({ p: c.clone().addScaledVector(s, x).addScaledVector(u, y), c: col, w: null, d, uv: [(j / sides) * circ + seed, ((t * len) / 2.5) * uvScale + seed], t });
+      const v = (j / sides) * 2 - 1, av = Math.abs(v), sg = Math.sign(v) || 1;
+      const k = Math.min(1, av / 0.5), a = k * Math.PI * 0.5, f = Math.max(0, (av - 0.5) / 0.5);
+      const p = c.clone().addScaledVector(s, sg * w * (Math.sin(a) + f * f * flare + f * 0.15)).addScaledVector(up, -w * (1 - Math.cos(a)));
+      if (f > 0) p.y = p.y + (floor - p.y) * f;
+      const d = s.clone().multiplyScalar(sg * Math.sin(a)).addScaledVector(up, Math.cos(a) + f * 0.3).normalize();
+      row.push({ p, c: col, w: attr(t, p, d), uv: [(j / sides) * circ + seed, ((t * len) / 2.5) * uvScale + seed] });
     }
     rows.push(row);
   }
-  for (const row of rows) for (const q of row) q.w = attr(q.t, q.p, q.d);
   grid(G, rows, (i) => cs[i]);
   return curve;
 }

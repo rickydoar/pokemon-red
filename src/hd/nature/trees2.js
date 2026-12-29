@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { rng, clamp, lerp, smooth } from '../../core.js';
 import { tube, V, UP, lin } from './geo.js';
-import { LeafGeo2, WoodGeo, STYLE, TAU, dirA, grid, sweep } from './geo2.js';
+import { LeafGeo2, WoodGeo, STYLE, TAU, dirA, grid, fin } from './geo2.js';
 import { TILE2 as T } from './atlas2.js';
 import { roots, skeleton } from './trees.js';
 
@@ -237,14 +237,14 @@ export function makeWillow(idx, lod) {
   // soft domes
   canopy(L, heads.map((h) => lobe(h.c.clone().add(V(0, 0.15, 0)), h.r, h.r * 0.72)), LR, { lod, tiles: [T.willowTop, T.willowTop, T.birch], dense: lod === 2 ? T.far : T.broadDense, sway, size: 1.35, density: 0.95, global: 0.4, minY: -0.1, bias: 0.02, upright: 1 });
   for (const h of heads) {
-    const n = h.top ? [10, 6, 4][lod] : [11, 7, 4][lod], hb = (LR() - 0.5) * 0.1;
+    const n = h.top ? [10, 6, 4][lod] : [11, 7, 5][lod], hb = (LR() - 0.5) * 0.1;
     for (let i = 0; i < n; i++) {
       // outer heads hang mostly on their outward side
       const a = h.top ? (i / n) * TAU + LR() * 0.4 : h.a + ((i + LR() * 0.6) / n - 0.5) * 4.2;
       const d = dirA(a), outward = h.top ? 1 : Math.cos(a - h.a);
       const top = h.c.clone().addScaledVector(d, h.r * 0.55).setY(h.c.y + h.r * 0.45);
       const len = h.drop * (0.7 + LR() * 0.4) * (h.top ? 1 : lerp(0.6, 1, smooth(-0.5, 0.6, outward)));
-      const w = [0.62, 0.85, 1.2][lod] * (0.85 + LR() * 0.3);
+      const w = [0.62, 0.85, 1.35][lod] * (0.85 + LR() * 0.3);
       const g = top.clone().sub(C).setY(0); if (g.lengthSq() > 1e-4) g.normalize();
       curtain(L, top, d, h.r * (h.top ? 0.9 : 0.75), len, w, { segs: [4, 3, 2][lod], sw0: sway(top), sw1: 0.55, ao: h.top ? 0.9 : lerp(0.6, 1, smooth(-0.6, 0.4, outward)), bias: hb + (LR() - 0.5) * 0.14, ph: LR(), twist: (LR() - 0.5) * 0.8, nrm: d.clone().lerp(g, 0.4).normalize() });
     }
@@ -263,7 +263,7 @@ export function makeCanopy(idx, lod) {
   const seed = 3300 + idx * 41, R = rng(seed), W = new WoodGeo(), L = new LeafGeo2(), col = lin([0x8a7460, 0x80705e, 0x8e7a66][idx]);
   const sway = (p) => 0.2 * Math.pow(clamp((p.y - 3) / 11, 0, 1.2), 2) + 0.015 * Math.hypot(p.x, p.z) * smooth(6, 10, p.y);
   const fork = [7.8, 7.2, 8.4][idx];
-  const attr = (t, p, n, m = 1) => [sway(p), lerp(1, 0.6, smooth(fork, fork + 3, p.y)) * lerp(0.75, 1, smooth(-0.2, 1.2, p.y)) * clamp(1 + (m - 1) * 1.2, 0.8, 1.05), 0.4 + 0.25 * smooth(4, 0, p.y), 0.6];
+  const attr = (t, p, n, m = 1) => [sway(p), lerp(1, 0.6, smooth(fork, fork + 3, p.y)) * lerp(0.75, 1, smooth(-0.2, 1.2, p.y)) * clamp(1 + (m - 1) * 1.2, 0.8, 1.05), 0.5 + 0.75 * smooth(5, 0.5, p.y) * smooth(-0.3, 0.9, n.x * 0.8 + n.z * 0.6), 0.6];
   const la = R() * TAU, ld = dirA(la), sd = dirA(la + 1.57);
   const ax = (y) => ld.clone().multiplyScalar(0.7 * Math.max(y, 0) / fork).addScaledVector(sd, Math.sin(y * 0.5 + idx) * 0.35 * smooth(0, 3, y)).setY(y);
   const fl = R() * 6, len = fork + 2.8;
@@ -271,7 +271,7 @@ export function makeCanopy(idx, lod) {
     { seg: [16, 6, 3][lod], sides: [18, 8, 5][lod], col, attr, twist: 0.8, uvScale: 0.7, shape: lod === 2 ? null : (t, a) => 1 + (0.07 + 0.2 * smooth(0.35, 0.1, t)) * Math.sin(a * 6 + fl + t * 2) });
   if (lod < 2) for (let i = 0; i < 6; i++) {
     const a = la + (i / 6) * TAU + R() * 0.4, l = 1.8 + R() * 0.9, P = (d, y, da = 0) => dirA(a + da).multiplyScalar(d).setY(y);
-    sweep(W, [P(0.4, 1.8), P(0.95, 0.55), P(l * 0.75, 0.05, 0.1), P(l + 0.4, -0.4, 0.2)], (t, q) => { const r = lerp(0.36, 0.08, t); return [Math.cos(q) * r * 0.8, Math.sin(q) * r * lerp(1.6, 1, t)]; }, { seg: lod ? 3 : 7, sides: lod ? 4 : 7, col, attr, seed: R(), circ: 1 });
+    fin(W, [P(0.5, 2.4), P(1.05, 1.0), P(l * 0.8, 0.35, 0.1), P(l + 0.5, -0.2, 0.2)], (t) => lerp(0.3, 0.14, t), { seg: lod ? 3 : 7, sides: lod ? 4 : 8, col, attr, seed: R(), floor: -0.8 });
   }
   const lobes = [], nl = 5, spread = [4.0, 4.5, 3.7][idx], hangs = [];
   for (let i = 0; i < nl; i++) {
@@ -317,14 +317,14 @@ export const N_ANCIENT = 2;
 export function makeAncient(idx, lod) {
   const seed = 3500 + idx * 43, R = rng(seed), W = new WoodGeo(), L = new LeafGeo2(), col = lin(idx ? 0x8a7662 : 0x90785f);
   const sway = (p) => 0.22 * Math.pow(clamp((p.y - 5) / 13, 0, 1.2), 2) + 0.012 * Math.hypot(p.x, p.z) * smooth(6, 11, p.y);
-  const mossSide = R() * TAU;
-  const mossAt = (p, n) => 0.5 + 0.3 * Math.max(0, Math.cos(Math.atan2(n.z, n.x) - mossSide)) + 0.15 * smooth(4, 0, p.y) - 0.08 * Math.max(n.y, 0);
-  const attr = (t, p, n, m = 1) => [sway(p), lerp(1, 0.65, smooth(8, 13, p.y)) * clamp(0.95 + (m - 1) * 0.9, 0.72, 1.05), mossAt(p, n), 1];
+  const mossSide = R() * TAU, md = dirA(mossSide);
+  const mossAt = (p, n) => 0.42 + 0.8 * smooth(-0.2, 0.9, n.x * md.x + n.z * md.z) * lerp(1, 0.65, smooth(2, 9, p.y)) + 0.25 * smooth(3, 0, p.y) - 0.1 * Math.max(n.y, 0);
+  const attr = (t, p, n, m = 1) => [sway(p), lerp(1, 0.65, smooth(8, 13, p.y)) * clamp(0.95 + (m - 1) * 1.1, 0.7, 1.05) * lerp(0.8, 1, smooth(-0.3, 1.5, p.y)), mossAt(p, n), 1];
   const spine = new THREE.CatmullRomCurve3(idx ? [V(0, -2, 0), V(0, 1, 0), V(-1.0, 4, 0.5), V(0.2, 7, 0.9), V(0.8, 10.5, 0)] : [V(0, -2, 0), V(0, 1, 0), V(1.0, 4, -0.3), V(0.1, 7, -0.9), V(-0.4, 10.5, -0.2)], false, 'centripetal');
   const at = (y) => spine.getPoint(clamp((y + 2) / 12.5, 0, 1)).setY(y);
-  const core = (y) => 1.5 + 0.9 * Math.exp(-Math.max(y, -1) / 1.7) + 0.25 * Math.exp(-((y - 8) ** 2) / 2) - 0.4 * smooth(8.5, 10.5, y);
-  const a0 = R() * TAU, nb = 7, tw = idx ? -0.13 : 0.13;
-  const fins = Array.from({ length: nb }, (_, i) => ({ a: a0 + (i / nb) * TAU + (R() - 0.5) * 0.3, len: 2.8 + R() * 1.6, h: 3.8 + R() * 1.8, wig: (R() - 0.5) * 0.5 }));
+  const core = (y) => 1.45 + 0.8 * Math.exp(-Math.max(y, -1) / 1.8) + 0.2 * Math.exp(-((y - 8) ** 2) / 2) - 0.4 * smooth(8.5, 10.5, y);
+  const a0 = R() * TAU, nb = 7, tw = (idx ? -1 : 1) * 0.2;
+  const fins = Array.from({ length: nb }, (_, i) => ({ a: a0 + (i / nb) * TAU + (R() - 0.5) * 0.3, len: 2.6 + R() * 1.6, h: 3.6 + R() * 1.8, wig: (R() - 0.5) * 0.5 }));
 
   // fluted trunk whose grooves twist upward
   {
@@ -333,9 +333,9 @@ export function makeAncient(idx, lod) {
       const t = i / segs, y = lerp(-2, 10.5, Math.pow(t, 1.15)), c = at(y), row = [];
       cs.push(c);
       for (let j = 0; j <= sides; j++) {
-        const a = (j / sides) * TAU + tw * y * 0.5, f = Math.cos((a - tw * y * 0.5 - a0) * nb);
-        const m = 1 + (0.1 + 0.12 * smooth(5, 0, y)) * f + 0.04 * Math.sin(a * 3 + y * 1.3);
-        const d = dirA(a), p = c.clone().addScaledVector(d, core(y) * m * (y > 9.5 ? lerp(1, 0.6, smooth(9.5, 10.5, y)) : 1));
+        const a = (j / sides) * TAU + tw * y, f = Math.cos((a - tw * y - a0) * nb);
+        const m = 1 + (0.12 + 0.1 * smooth(5, 0, y)) * f + 0.05 * Math.sin(a * 3 + y * 1.3);
+        const d = dirA(a), p = c.clone().addScaledVector(d, core(y) * m * lerp(1, 0.6, smooth(9.5, 10.5, y)));
         row.push({ p, c: col, w: attr(t, p, d, m), uv: [(j / sides) * 5, y / 4] });
       }
       rows.push(row);
@@ -346,50 +346,41 @@ export function makeAncient(idx, lod) {
   const lobes = [], hangs = [];
   fins.forEach((F, i) => {
     const { a, len, h, wig } = F, P = (d, da, y) => dirA(a + da).multiplyScalar(d).setY(y);
-    // buttress: a tall rounded wall sweeping out of the trunk into a surface root
-    const e = 1.6 + len;
-    sweep(W, [at(h + 0.8).add(P(0.9, 0, 0)), at(h * 0.55).add(P(2.0, wig * 0.1, 0)), P(3.1, wig * 0.3, 1.0), P(lerp(3.1, e, 0.6), wig * 0.7, 0.3), P(e + 1.0, wig, -0.05), P(e + 2.0, wig * 1.1, -0.8)],
-      (t, q) => { const r = lerp(0.95, 0.2, Math.pow(t, 0.9)), up = Math.sin(q); return [Math.cos(q) * r * (up < 0 ? 1.2 : 0.8), up * r * (up < 0 ? lerp(2.8, 1.2, t) : lerp(1.3, 1, t))]; },
-      { seg: [11, 5, 3][lod], sides: [8, 5, 4][lod], col, attr, seed: R(), uvScale: 0.7 });
+    // buttress: a tall rounded wall sweeping out of the trunk
+    const e = 2.2 + len, fw = 0.42 + R() * 0.14;
+    const ridge = [at(h + 1.2).add(P(1.2, tw * 1.2, 0)), at(h * 0.7).add(P(core(h * 0.7) + 0.45, tw * 0.6, 0)), at(h * 0.35).lerp(V(0, h * 0.35, 0), 0.6).add(P(3.0, wig * 0.2, 0)), P(lerp(3.0, e, 0.55), wig * 0.6, 0.75), P(e + 0.4, wig, 0.3), P(e + 1.3, wig * 1.1, -0.4)];
+    fin(W, ridge, (t) => fw * lerp(1.15, 0.6, t), { seg: [12, 6, 3][lod], sides: [8, 6, 4][lod], col, attr, seed: R(), uvScale: 0.7, circ: 2, floor: -1.5, flare: 1.1 });
     if (!lod && i % 2 === 0) {
       const s = R() < 0.5 ? 1 : -1;
-      tube(W, [P(lerp(2.9, e, 0.5), wig * 0.6, 0.2), P(e + 0.6, wig + s * 0.35, 0.05), P(e + 1.8, wig + s * 0.5, -0.6)], (t) => lerp(0.32, 0.08, t), { seg: 6, sides: 6, col, attr, seed: R() });
+      fin(W, [P(lerp(3.0, e, 0.5), wig * 0.6, 0.5), P(e + 0.5, wig + s * 0.3, 0.25), P(e + 1.6, wig + s * 0.45, -0.3)], (t) => lerp(0.3, 0.15, t), { seg: 5, sides: 6, col, attr, seed: R(), floor: -1 });
     }
     // gnarled strand climbing the trunk and leaving as a limb
     const limb = i !== 3 && i !== 6;
-    const pts = [];
-    for (let k = 0; k <= 4; k++) { const y = h * 0.6 + k * ((7.6 - h * 0.6) / 4); pts.push(at(y).add(dirA(a + tw * (y - h * 0.6) * 1.6 + 0.08 * Math.sin(k * 2 + i)).multiplyScalar(core(y) * (k === 0 ? 0.7 : 0.8)))); }
-    const b = a + tw * (7.6 - h * 0.6) * 1.6;
+    const pts = [], y0 = h * 0.8;
+    for (let k = 0; k <= 4; k++) { const y = y0 + k * ((7.8 - y0) / 4); pts.push(at(y).add(dirA(a + tw * (y - y0) * 1.3 + 0.1 * Math.sin(k * 2 + i)).multiplyScalar(core(y) * (k === 0 ? 0.75 : 0.82)))); }
+    const b = a + tw * (7.8 - y0) * 1.3;
     if (!limb) {
-      if (lod < 2) { pts.push(at(9).add(dirA(b).multiplyScalar(0.5))); tube(W, pts, (t) => 0.5 * (0.6 + 0.5 * Math.sin(Math.PI * t)), { seg: lod ? 5 : 12, sides: lod ? 5 : 8, col, attr, seed: R(), uvScale: 0.7 }); }
+      if (lod < 2) { pts.push(at(9.2).add(dirA(b).multiplyScalar(0.5))); tube(W, pts, (t) => 0.55 * (0.6 + 0.5 * Math.sin(Math.PI * t)), { seg: lod ? 5 : 12, sides: lod ? 5 : 8, col, attr, seed: R(), uvScale: 0.7 }); }
       return;
     }
-    const sp = 6.0 + R() * 1.4, y = 10.6 + R() * 1.8 + (i % 2) * 1.2;
-    const m1 = at(9.0).addScaledVector(dirA(b + 0.25), 2.6), m2 = dirA(b + 0.05).multiplyScalar(sp * 0.68).setY(y - 1.5), end = dirA(b).multiplyScalar(sp).setY(y);
-    const th = 0.72 + R() * 0.15;
-    tube(W, [...pts, m1, m2, end], (t) => th * lerp(0.8, 1.2, smooth(0, 0.55, t)) * lerp(1, 0.3, smooth(0.65, 1, t)), { seg: [18, 8, 4][lod], sides: [9, 5, 4][lod], col, attr, seed: R(), uvScale: 0.7, shape: lod ? null : (t, an) => 1 + 0.1 * Math.sin(an * 3 + t * 25) });
-    lobes.push(lobe(end.clone().add(V(0, 0.8, 0)), 3.2, 2.3, { pal: 15 }));
-    lobes.push(lobe(m2.clone().add(V(0, 1.3, 0)), 2.5, 1.9, { pal: i % 2 ? 16 : 15 }));
-    const s = i % 2 ? 1 : -1, e2 = dirA(b + s * 0.55).multiplyScalar(sp * 0.95).setY(y - 1.0 + R() * 1.6);
+    const sp = 6.2 + R() * 1.4, y = 10.8 + R() * 1.8 + (i % 2) * 1.3;
+    const m1 = at(9.0).addScaledVector(dirA(b + 0.25), 2.8), m2 = dirA(b + 0.05).multiplyScalar(sp * 0.68).setY(y - 1.4), end = dirA(b).multiplyScalar(sp).setY(y);
+    const th = 0.75 + R() * 0.15;
+    tube(W, [...pts, m1, m2, end], (t) => th * lerp(0.8, 1.2, smooth(0, 0.5, t)) * lerp(1, 0.3, smooth(0.62, 1, t)), { seg: [18, 8, 4][lod], sides: [9, 5, 4][lod], col, attr, seed: R(), uvScale: 0.7, shape: lod ? null : (t, an) => 1 + 0.1 * Math.sin(an * 3 + t * 25) });
+    lobes.push(lobe(end.clone().add(V(0, 0.8, 0)), 3.3, 2.4, { pal: 15 }));
+    lobes.push(lobe(m2.clone().add(V(0, 1.5, 0)), 2.5, 1.9, { pal: i % 2 ? 16 : 15 }));
+    const s = i % 2 ? 1 : -1, e2 = dirA(b + s * 0.55).multiplyScalar(sp * 0.95).setY(y - 1.2 + R() * 1.6);
     if (lod < 2) tube(W, [m2, m2.clone().lerp(e2, 0.5).add(V(0, -0.5, 0)), e2], (t) => lerp(0.4, 0.1, t), { seg: lod ? 2 : 6, sides: lod ? 4 : 6, col, attr });
-    lobes.push(lobe(e2.clone().add(V(0, 0.6, 0)), 2.4, 1.7, { pal: 16 }));
+    lobes.push(lobe(e2.clone().add(V(0, 0.6, 0)), 2.4, 1.8, { pal: 16 }));
     hangs.push([m1.clone().lerp(m2, 0.6), b], [m2.clone().lerp(end, 0.5), b], [m2.clone().lerp(e2, 0.6), b + s * 0.4], [end.clone().add(V(0, -0.6, 0)), b]);
   });
   for (let i = 0; i < 3; i++) {
-    const a = a0 + i * 2.1 + 0.5, end = dirA(a).multiplyScalar(3.2).setY(14.4 + R() * 0.6);
+    const a = a0 + i * 2.1 + 0.5, end = dirA(a).multiplyScalar(3.4).setY(14.4 + R() * 0.8);
     tube(W, [at(8.5), dirA(a).multiplyScalar(1.4).setY(12), end], (t) => lerp(0.75, 0.2, t), { seg: [6, 3, 2][lod], sides: [8, 5, 3][lod], col, attr });
-    lobes.push(lobe(end.clone().add(V(0, 0.5, 0)), 3.3, 2.2, { pal: 15 }));
+    lobes.push(lobe(end.clone().add(V(0, 0.5, 0)), 3.3, 2.3, { pal: 15 }));
   }
   lobes.push(lobe(V(0.2, 15.9, 0), 3.2, 2.0, { pal: 16 }));
   canopy(L, lobes, rng(seed + 17 + lod), { ...leaves(BROAD, lod), sway, size: 2.3, density: 1.1, global: 0.4, minY: -0.9, aoMin: 0.5 });
   drape(L, hangs, rng(seed + 5), lod, sway, 0.6, 4.0);
-  // ivy clinging to the trunk
-  if (lod < 2) {
-    const IR = rng(seed + 8); L.pal = 16;
-    for (let i = 0; i < (lod ? 8 : 22); i++) {
-      const y = 1.5 + IR() * 6.5, a = mossSide + (IR() - 0.5) * 2.2, d = dirA(a), p = at(y).addScaledVector(d, core(y) * 1.2);
-      L.card(p, d.clone().setY(0.4).normalize(), 1.1 + IR() * 0.7, IR() * 6, i % 3 ? T.broad : T.tuft, { ph: IR(), sw: 0.03, ao: 0.85, bias: 0, bend: 0.4 });
-    }
-  }
   return out(W, L);
 }

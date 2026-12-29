@@ -67,6 +67,7 @@ export function createCuller({ groups, list, root, qk, maxDist }) {
     if (s.meshes) s.meshes.forEach((m, q) => {
       const o = next[q];
       o.instanceMatrix.array.set(m.instanceMatrix.array); o.instanceColor.array.set(m.instanceColor.array); o.geometry.attributes.aI.array.set(m.geometry.attributes.aI.array);
+      o.castShadow = m.castShadow; o.receiveShadow = m.receiveShadow; o.userData = m.userData; o.layers.mask = m.layers.mask;
       root.remove(m); m.dispose();
     });
     s.meshes = next; s.cap = cap; s.psig = NaN;

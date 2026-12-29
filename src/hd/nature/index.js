@@ -68,13 +68,22 @@ function meshes(M, K, kind, geo, cap, cast, large = false) {
 }
 const castsAt = (K, l) => K.cast && !(QUALITY.low && l > 1 && K.h < 5) && !((K.mat === 'rock' || K.mat === 'prop') && K.h < 2 && l > 0);
 
+// Scenery scattered far beyond any single scene, such as the woods outside the map.
+function sprawling(items) {
+  if (!items || items.length < 200) return false;
+  let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+  for (const it of items) if (it) { const x = it.x || 0, z = it.z || 0; x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+  return Math.max(x1 - x0, z1 - z0) > 500;
+}
+
 export function createNature(items = [], opts = {}) {
   const { F, arena } = opts || {};
   const root = new THREE.Group(); root.name = 'nature';
   let M = getMaterials();
   // Large worlds take the budgeted, spatially culled path. Small scenes keep the original behavior.
-  const large = opts?.large ?? (!arena && ((items?.length || 0) > 3000 || !!(F && F.w * F.d > 150000)));
-  const maxDist = opts?.maxDist > 0 ? opts.maxDist : 380 * clamp(0.6 + 0.4 * QUALITY.k, 0.75, 1.15);
+  const backdrop = !F && !arena && sprawling(items);
+  const large = opts?.large ?? (!arena && ((items?.length || 0) > 3000 || !!(F && F.w * F.d > 150000) || backdrop));
+  const maxDist = opts?.maxDist > 0 ? opts.maxDist : (backdrop ? 460 : 380) * clamp(0.6 + 0.4 * QUALITY.k, 0.75, 1.15);
   const qk = clamp(0.45 + 0.55 * QUALITY.k, 0.6, 1.3) * (arena ? 1.25 : 1);
   const groups = new Map(), list = [];
   const mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), pos = new THREE.Vector3(), scl = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), nrm = new THREE.Vector3();
@@ -91,7 +100,7 @@ export function createNature(items = [], opts = {}) {
     let v = Math.floor(h1 * K.n) % K.n;
     if (it.kind === 'flowers') { const t = Number.isFinite(it.tint) ? Math.floor(it.tint) : Math.floor(h1 * K.n); v = ((t % K.n) + K.n) % K.n; }
     if (K.pick) v = K.pick(it, v, h2, hasF && F.C && F.mask ? F.mask('forest', x, z) : 0);
-    if (Number.isInteger(it.variant)) v = ((it.variant % K.n) + K.n) % K.n;
+    if (Number.isInteger(it.variant) && !(K.pick && it.glow !== undefined)) v = ((it.variant % K.n) + K.n) % K.n;
     let key = it.kind + v, make = (l) => cached(key + ':' + l, () => K.make(v, l));
     if (it.kind === 'great' && hasF) {
       // unique roots that follow the terrain under this tree
@@ -113,7 +122,8 @@ export function createNature(items = [], opts = {}) {
         nrm.set(hx0 - hx1, 2 * e, hz0 - hz1).normalize(); if (!K.conform) nrm.lerp(up, 0.5).normalize();
         if (nrm.y > 0.7) q.premultiply(q2.setFromUnitVectors(up, nrm));
       }
-      if (K.mat === 'rock' && !K.conform) sink += clamp(y - Math.min(hx0, hx1, hz0, hz1), 0, K.h * s * (K.foot ? 0.3 : 0.5)) * 0.7;
+      if (K.solid && K.mat === 'rock' && !K.conform) sink += clamp(Math.min(y, F.height(x, z)) - Math.min(hx0, hx1, hz0, hz1), 0, K.h * s * 0.2) * 0.6;
+      else if (K.mat === 'rock' && !K.conform) sink += clamp(y - Math.min(hx0, hx1, hz0, hz1), 0, K.h * s * (K.foot ? 0.3 : 0.5)) * 0.7;
       else if (K.foot && !K.conform) sink += clamp(y - Math.min(hx0, hx1, hz0, hz1), 0, K.foot * s * 0.6) * 0.6;
     }
     const sy = arena && it.kind === 'flowers' ? 0.75 : K.vary && K.mat !== 'rock' ? 0.94 + h2 * 0.12 : 1;
@@ -158,7 +168,7 @@ export function createNature(items = [], opts = {}) {
     }
     if (farModels.length) { farPack = packFar(farModels); farMat = farMaterial(farPack.tex); }
     culler = createCuller({ groups, list, root, qk, maxDist });
-    } else for (const G of groups.values()) {
+  } else for (const G of groups.values()) {
     const K = G.K;
     G.dist = K.lods.map((d) => (d > 1e8 ? d : d * qk));
     G.lods = K.lods.map((_, l) => {

@@ -30,5 +30,5 @@ export const EXTRA_KINDS = {
   cliff: crag(N_CLIFF, makeCliff, [50, 120, 1e9], 6, 4.6, { sink: 0.3, foot: 2.5 }),
   pebbles: crag(N_PEBBLES, makePebbles, [18, 50], 0.2, 0.9, { solid: 'cragS', cast: 0, sink: 0, conform: 1, fade: 1, foot: 0.7 }),
 };
-// Stand-ins used until a kind exists: [kind, tint].
+// Stand-ins for kinds that do not exist: [kind, tint]. Every kind is implemented now.
 export const FALLBACK = {};

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { rng, lerp, smooth, clamp } from '../../core.js';
 import { tube, V, UP, lin } from './geo.js';
-import { LeafGeo2, WoodGeo, STYLE, TAU, dirA, mixc, scl, grid, lathe, sweep } from './geo2.js';
+import { LeafGeo2, WoodGeo, STYLE, TAU, dirA, mixc, scl, grid, lathe, fin } from './geo2.js';
 
 const mat4 = (p, dir, s = 1, spin = 0) => new THREE.Matrix4().compose(p, new THREE.Quaternion().setFromUnitVectors(UP, dir.clone().normalize()).multiply(new THREE.Quaternion().setFromAxisAngle(UP, spin)), V(s, s, s));
 
@@ -54,28 +54,33 @@ function shroom(W, S, base, lean, h, lod, R) {
   return V(0, ch * 0.4, 0).applyMatrix4(M);
 }
 
-// Low, lumpy cushion of moss.
-function cushion(W, x, y, z, rx, h, rz, lod, R, rot = 0) {
-  const c0 = lin(0x3a7034), c1 = lin(0x7aa83c), ph = R() * 6;
-  const M = new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromAxisAngle(UP, rot), V(rx, 1, rz));
-  const prof = lod ? [[1, -0.05, c0, 0.7], [0.6, h * 0.8, mixc(c0, c1, 0.6), 0.95], [0.001, h, c1, 1]] : [[1, -0.06, c0, 0.65], [0.9, h * 0.35, mixc(c0, c1, 0.3), 0.85], [0.6, h * 0.8, mixc(c0, c1, 0.75), 1], [0.001, h, c1, 1]];
-  lathe(W, prof, lod ? 6 : 12, M, { style: STYLE.moss, wob: (a, i) => [1 + 0.18 * Math.sin(a * 3 + ph) + 0.08 * Math.sin(a * 5 + ph * 2), i ? h * 0.15 * Math.sin(a * 4 + ph) : 0] });
+// A few overlapping rounded clumps of moss.
+function cushion(W, x, y, z, rx, h, rz, lod, R, rot = 0, n = 3) {
+  const c0 = lin(0x356a34), c1 = lin(0x7aa83c), cs = Math.cos(rot), sn = Math.sin(rot);
+  for (let i = 0; i < (lod ? 1 : n); i++) {
+    const a = i * 2.4 + R(), d = i ? 0.55 : 0, k = i ? 0.5 + R() * 0.15 : 0.7, hh = h * (i ? 0.7 : 1);
+    const ox = Math.cos(a) * rx * d, oz = Math.sin(a) * rz * d;
+    const M = new THREE.Matrix4().compose(V(x + ox * cs + oz * sn, y, z - ox * sn + oz * cs), new THREE.Quaternion().setFromAxisAngle(UP, rot), V(rx * k, 1, rz * k));
+    const prof = lod ? [[1, -0.05, c0, 0.7], [0.7, hh * 0.75, mixc(c0, c1, 0.6), 0.95], [0.001, hh, c1, 1]]
+      : [[1.02, -0.06, c0, 0.7], [0.92, hh * 0.4, mixc(c0, c1, 0.35), 0.9], [0.6, hh * 0.85, mixc(c0, c1, 0.8), 1], [0.001, hh, c1, 1]];
+    lathe(W, prof, lod ? 6 : 8, M, { style: STYLE.moss });
+  }
 }
 
 export const N_MUSHROOM = 3, GLOW_MUSHROOM = 2;
 export function makeMushroom(idx, lod) {
   const S = SHROOMS[idx], R = rng(6000 + idx * 7), W = new WoodGeo();
-  cushion(W, 0, 0, 0, 0.34, 0.06, 0.3, lod, R, idx);
+  if (!lod) cushion(W, 0, 0, 0, 0.3, 0.075, 0.28, lod, R, idx, 4);
   const set = S.glow ? [[0, 0, 0.52], [0.17, 0.08, 0.38], [-0.15, 0.12, 0.32], [0.03, -0.18, 0.28], [-0.19, -0.1, 0.2], [0.16, -0.14, 0.16]] : [[0, 0, 0.5], [0.22, 0.1, 0.33], [-0.17, 0.15, 0.25], [0.05, -0.22, 0.18], [-0.2, -0.1, 0.13]];
   const G = S.glow ? new LeafGeo2() : null;
   set.forEach(([x, z, h], i) => {
     const lean = V(x * 2.2 + (R() - 0.5) * 0.2, 0, z * 2.2 + (R() - 0.5) * 0.2), r2 = rng(idx * 100 + i);
     if (lod && i > 2) return;
     const c = shroom(W, S, V(x, 0.02, z), lean, h, lod || (i > 3 ? 2 : 0), r2);
-    if (G && i < 3) { G.col = lin(S.rim); G.tr = 0.3; G.card(c, UP, h * 1.9, 0, 12, { sw: 0 }); }
+    if (G && i < 3) { G.col = lin(S.rim); G.tr = 0.3; G.card(c, UP, h * 1.9, 0, 0, { sw: 0 }); }
   });
   const res = { wood: W.build() };
-  if (G) { G.col = lin(S.rim); G.tr = 0.16; G.card(V(0, 0.25, 0), UP, 1.8, 0, 12, { sw: 0 }); res.glow = G.build(); }
+  if (G) { G.col = lin(S.rim); G.tr = 0.16; G.card(V(0, 0.25, 0), UP, 1.8, 0, 0, { sw: 0 }); res.glow = G.build(); }
   return res;
 }
 
@@ -134,7 +139,7 @@ export function makeLog(idx, lod) {
   const ring = (t, k = 1, inside = false) => Array.from({ length: sides + 1 }, (_, j) => {
     const a = (j / sides) * TAU, y = Math.cos(a), z = Math.sin(a), m = shape(a, t);
     return inside ? { p: P(t, a, k), c: dark, w: [0, t > 0.9 ? 0.9 : 0.3, 0, 0.5], uv: [j / sides, t], st: STYLE.smooth, n: V(0, -y, -z) }
-      : { p: P(t, a, k), c: col, w: [0, lerp(0.5, 1, smooth(-0.8, 0.3, y)) * clamp(1 + (m - 1) * 2, 0.85, 1.05), 0.28 + 0.3 * smooth(0.2, 0.9, y), 0.5], uv: [(j / sides) * 3 + ph, (t * len) / 2], st: STYLE.bark };
+      : { p: P(t, a, k), c: col, w: [0, lerp(0.5, 1, smooth(-0.8, 0.3, y)) * clamp(1 + (m - 1) * 2, 0.85, 1.05), (0.2 + 0.28 * smooth(-0.2, 0.8, y)) * (0.6 + 0.6 * smooth(0, 0.25, t) * smooth(1, 0.8, t)), 0.5], uv: [(j / sides) * 3 + ph, (t * len) / 2], st: STYLE.bark };
   });
   const ts = Array.from({ length: segs + 1 }, (_, i) => i / segs);
   grid(W, ts.map((t) => ring(t)), (i) => axis(ts[i] + 0.5 / segs));
@@ -146,7 +151,7 @@ export function makeLog(idx, lod) {
     const o = ring(1), inn = ring(1, 0.7, true), deep = ring(0.62, 0.62, true);
     const face = (q, c) => ({ ...q, c, w: [0, 1, 0, 0.3], st: STYLE.smooth, n: V(1, 0, 0) });
     grid(W, [o.map((q) => face(q, scl(col, 0.85))), inn.map((q) => face(q, scl(inner, 0.85)))], () => axis(0.5));
-    grid(W, [inn, deep], () => axis(0.8).add(V(0, -50, 0))); // a probe point outside turns the wall inward
+    grid(W, [inn, deep], () => axis(0.8).add(V(0, 50, 0))); // a probe point outside turns the wall inward
     endCap(W, pts(0.62, 0.66), axis(0.62), V(1, 0, 0), dark, dark, 0.3);
   }
   W.style = STYLE.bark;
@@ -159,13 +164,14 @@ export function makeLog(idx, lod) {
   }
   // a thick blanket of moss draped over the back, with a scalloped hem
   {
-    const ms = lod ? 6 : 16, mw = lod ? 4 : 6, m0 = lin(0x3c7434), m1 = lin(0x80ac3e), rows = [];
+    const ms = lod ? 6 : 22, mw = lod ? 4 : 8, m0 = lin(0x3c7434), m1 = lin(0x80ac3e), rows = [];
     for (let i = 0; i <= ms; i++) {
       const u = i / ms, t = lerp(0.06, 0.9, u), env = Math.sin(Math.PI * u) ** 0.5 * (0.65 + 0.35 * Math.sin(u * 9 + ph));
-      const hem = 0.25 + 0.95 * env, row = [];
+      const hem = 0.3 + 1.0 * env + 0.12 * Math.abs(Math.sin(u * 22 + ph)) * env, row = [];
       for (let j = 0; j <= mw; j++) {
         const v = (j / mw) * 2 - 1, a = v * hem * (v > 0 ? 1 : 0.8 + 0.3 * Math.sin(u * 13)), th = (1 - v * v) * env;
-        row.push({ p: P(t, a, 0.97 + 0.16 * th + 0.03 * Math.sin(u * 30 + v * 5) * th), c: mixc(m0, m1, clamp(th * 1.3, 0, 1)), w: [0, lerp(0.8, 1, th), 0, 0.6], n: V(0, Math.cos(a), Math.sin(a)), st: STYLE.moss });
+        const lump = 0.5 + 0.5 * Math.sin(u * 27 + v * 4 + ph) * Math.cos(u * 11 - v * 3);
+        row.push({ p: P(t, a, 0.98 + (0.1 + 0.06 * lump) * Math.sqrt(th)), c: mixc(m0, m1, clamp(th * 1.1 + lump * 0.3, 0, 1)), w: [0, lerp(0.8, 1, th), 0, 0.6], n: V(0.12 * Math.cos(u * 27 + v * 4 + ph) * th, Math.cos(a), Math.sin(a)).normalize(), st: STYLE.moss });
       }
       rows.push(row);
     }
@@ -175,7 +181,7 @@ export function makeLog(idx, lod) {
   if (!lod) {
     shelves(W, axis(0.42).add(V(0, 0.02, rad(0.42) * 0.95)), V(0, 0, 1), 1.1, R);
     shelves(W, axis(0.8).add(V(0, 0.05, -rad(0.8) * 0.95)), V(0, 0, -1), 1.0, R);
-    for (let i = 0; i < 2; i++) { const c = axis(0.2 + i * 0.5); cushion(W, c.x, 0, c.z + (i % 2 ? 0.42 : -0.42), 0.45, 0.14, 0.25, 0, R); }
+    for (let i = 0; i < 2; i++) { const c = axis(0.2 + i * 0.5); cushion(W, c.x, 0, c.z + (i % 2 ? 0.42 : -0.42), 0.45, 0.16, 0.28, 0, R); }
     for (let i = 0; i < 2; i++) { const c = axis(0.62 + i * 0.05); shroom(W, SHROOMS[idx ? 0 : 1], V(c.x, 0, c.z + rad(0.6) + 0.12 + (i % 2) * 0.1), V(0, 0, 0.3), 0.26 - i * 0.05, 2, R); }
   }
   return { wood: W.build() };
@@ -184,30 +190,31 @@ export function makeLog(idx, lod) {
 // ---------- stump ----------
 export const N_STUMP = 2;
 export function makeStump(idx, lod) {
-  const R = rng(6400 + idx * 13), W = new WoodGeo(), col = lin(0x8c725a), inner = lin(idx ? 0xc0a078 : 0xdab484);
-  const H = 0.8, r = 0.4, sides = lod ? 10 : 25, ph = R() * 6;
+  const R = rng(6400 + idx * 13), W = new WoodGeo(), col = lin(0x8c725a), inner = lin(idx ? 0xc4a47c : 0xdab484);
+  const H = 0.8, r = 0.42, sides = lod ? 10 : 25, ph = R() * 6, ms = R() * 6;
   const lobeA = (a) => Math.sin(a * 5 + ph);
-  const shape = (a, t) => 1 + 0.04 * Math.sin(a * 9) + 0.28 * (1 - t) ** 2.5 * lobeA(a);
-  const rad = (t) => r * (1 + 0.6 * Math.pow(1 - t, 3));
+  const shape = (a, t) => 1 + 0.035 * Math.sin(a * 9) + 0.22 * (1 - t) ** 2.5 * lobeA(a);
+  const rad = (t) => r * (1 + 0.5 * Math.pow(1 - t, 3));
   // the second stump is snapped off, leaving a raised splinter on one side
   const topY = (a) => H + (idx ? -0.06 + 0.12 * Math.cos(a - ph) + 0.03 * Math.sin(a * 4) : 0.05 * Math.cos(a + ph));
+  const mossAt = (a, y) => (0.4 + 0.65 * smooth(-0.3, 0.8, Math.cos(a - ms))) * lerp(1.3, 0.7, smooth(0, H, y)) * (idx ? 1.15 : 1);
   const ts = lod ? [0, 0.35, 0.7, 1] : [0, 0.12, 0.25, 0.4, 0.6, 0.8, 1];
   const rows = ts.map((t) => Array.from({ length: sides + 1 }, (_, j) => {
     const a = (j / sides) * TAU, m = shape(a, t), y = lerp(-0.3, topY(a), t);
-    return { p: dirA(a).multiplyScalar(rad(t) * m).setY(y), c: col, w: [0, lerp(0.55, 1, smooth(0, 0.5, t)) * clamp(1 + (m - 1) * 1.2, 0.75, 1.05), lerp(0.55, 0.3, t), 0.5], uv: [(j / sides) * 3 + ph, y / 2] };
+    return { p: dirA(a).multiplyScalar(rad(t) * m).setY(y), c: col, w: [0, lerp(0.55, 1, smooth(0, 0.5, t)) * clamp(1 + (m - 1) * 1.2, 0.75, 1.05), mossAt(a, y), 0.5], uv: [(j / sides) * 3 + ph, y / 2] };
   }));
   grid(W, rows, (i) => V(0, lerp(-0.3, H, ts[i]), 0));
   endCap(W, rows[ts.length - 1].slice(0, sides).map((q) => q.p), V(0, H - (idx ? 0.06 : 0), 0), idx ? V(-Math.cos(ph) * 0.3, 1, -Math.sin(ph) * 0.3).normalize() : UP, inner, col);
-  if (!lod) for (let i = 0; i < 5; i++) {
-    const a = (Math.PI / 2 - ph) / 5 + (i / 5) * TAU, l = 0.85 + R() * 0.3, P = (q, y, da = 0) => dirA(a + da).multiplyScalar(q).setY(y);
-    sweep(W, [P(0.3, 0.4), P(0.58, 0.14, 0.04), P(l * 0.9, 0.03, 0.14), P(l + 0.25, -0.15, 0.1)], (t, q) => { const k = lerp(0.17, 0.04, t); return [Math.cos(q) * k * 0.85, Math.sin(q) * k * 1.2]; }, { seg: 6, sides: 7, col, attr: (t, p) => [0, lerp(0.65, 1, smooth(-0.1, 0.3, p.y)), 0.3, 0.5], seed: R(), circ: 1 });
+  for (let i = 0; i < 5; i++) {
+    const a = (Math.PI / 2 - ph) / 5 + (i / 5) * TAU, l = 0.8 + R() * 0.25, b = (R() - 0.5) * 0.4, P = (q, y, da = 0) => dirA(a + da).multiplyScalar(q).setY(y);
+    fin(W, [P(0.3, 0.55), P(0.5, 0.3, b * 0.2), P(0.68, 0.17, b * 0.6), P(l + 0.1, 0.08, b), P(l + 0.25, -0.1, b)], (t) => lerp(0.17, 0.09, t),
+      { seg: lod ? 3 : 7, sides: lod ? 4 : 8, col, floor: -0.3, flare: 0.7, attr: (t, p) => [0, lerp(0.65, 1, smooth(-0.1, 0.3, p.y)), mossAt(a, p.y) * 0.6, 0.5], seed: R() });
   }
-  const a = R() * 6;
-  if (idx) cushion(W, -Math.cos(ph) * 0.2, H - 0.14, -Math.sin(ph) * 0.2, 0.22, 0.1, 0.2, lod, R, a);
+  const a = ms + 2.6 + R() * 0.8;
   if (!lod) {
-    shelves(W, dirA(a).multiplyScalar(r * 1.02).setY(0.42), dirA(a), 1.0, R);
-    cushion(W, Math.cos(a + 2) * 0.6, 0, Math.sin(a + 2) * 0.6, 0.3, 0.12, 0.25, 0, R, a);
-    for (let i = 0; i < 2; i++) { const d = dirA(a + 3.6 + i * 0.35); shroom(W, SHROOMS[idx ? 1 : 0], d.clone().multiplyScalar(0.75 + (i % 2) * 0.1), d.clone().multiplyScalar(0.4), 0.24 - i * 0.05, 2, R); }
+    shelves(W, dirA(a).multiplyScalar(r * 1.02).setY(0.45), dirA(a), 1.0, R);
+    cushion(W, Math.cos(ms) * 0.62, 0, Math.sin(ms) * 0.62, 0.3, 0.14, 0.26, 0, R, a);
+    for (let i = 0; i < 2; i++) { const d = dirA(ms + 0.5 + i * 0.35); shroom(W, SHROOMS[idx ? 1 : 0], d.clone().multiplyScalar(0.78 + (i % 2) * 0.1), d.clone().multiplyScalar(0.4), 0.24 - i * 0.05, 2, R); }
   }
   return { wood: W.build() };
 }

@@ -134,4 +134,4 @@ export function makeRock(idx, lod, big = false) {
   }
   return { wood: G.build() };
 }
-export { box, clip, emit, stone };
+export { emit, stone };

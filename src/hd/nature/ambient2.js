@@ -153,9 +153,9 @@ export function createBiomeAmbient({ base, NS, k, arena, mood, shafts = 1 }) {
     }), 6, 'ambient-spores');
 
     // light shafts: world-anchored beams along the sun direction
-    const ns = Math.max(1, Math.round((arena ? 12 : 20) * Math.max(0.5, k) * (shafts > 0 ? 1 : 0))), SS = arena ? 44 : 60;
+    const ns = Math.max(1, Math.round((arena ? 12 : 20) * Math.max(0.5, k))), SS = arena ? 44 : 60;
     out.shafts = mesh(quads(ns, R, 4), shader({
-      uniforms: { ...U2, uGain: { value: Math.max(0, +shafts || 0) } }, ...ADD, side: THREE.DoubleSide,
+      uniforms: { ...U2, uGain: { value: shafts } }, ...ADD, side: THREE.DoubleSide,
       vertexShader: HEAD + `uniform float uGain; varying vec2 vUv; varying vec3 vCol; varying float vSeed;
       void main(){
         vUv = position.xy; vCol = vec3(0.); vSeed = aS.w;
@@ -188,6 +188,7 @@ export function createBiomeAmbient({ base, NS, k, arena, mood, shafts = 1 }) {
         gl_FragColor = vec4(vCol*body*streak*ends, 1.);
       }`,
     }), 4, 'ambient-shafts');
+    out.shafts.visible = shafts > 0;
   }
 
   if (mood === 'coast') {

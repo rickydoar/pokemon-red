@@ -12,7 +12,7 @@ function fib(i, n, j = 0) {
 }
 
 // Fill a set of lobes {c, r: Vector3} with leaf cards.
-export function canopy(G, lobes, R, o) {
+function canopy(G, lobes, R, o) {
   const { lod = 0, size = 1.5, density = 1, tiles, dense, sprig, sway, H, global = 0.5, minY = -0.75, bend = 0.55, bias = 0 } = o;
   // global bounds
   const lo = V(1e9, 1e9, 1e9), hi = V(-1e9, -1e9, -1e9);
@@ -35,8 +35,7 @@ export function canopy(G, lobes, R, o) {
     const area = (l.r.x * l.r.z + l.r.y * (l.r.x + l.r.z)) / 3;
     const cs = size * k * (l.cs || 1);
     const n = Math.max(lod === 2 ? 4 : 6, Math.round((area * 12.5) / (cs * cs) * 1.9 * density));
-    const j = R() * 6, lb = (R() - 0.5) * 0.08 + (l.bias || 0);
-    if (l.pal) G.pal = l.pal;
+    const j = R() * 6, lb = (R() - 0.5) * 0.08;
     for (let i = 0; i < n; i++) {
       const d = fib(i, n, j); d.x += (R() - 0.5) * 0.25; d.y += (R() - 0.5) * 0.25; d.z += (R() - 0.5) * 0.25; d.normalize();
       if (d.y < minY) continue;
