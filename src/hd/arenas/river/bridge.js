@@ -241,12 +241,10 @@ function ends(K, H) {
     stone(K, C.stone);
     for (let i = 0; i < 4; i++) K.box(s * (hl + 0.4 + i * 0.8), BRIDGE.low - 0.1 - i * 0.12 - 1, 0, 0.9, 2, hw * 2 + 0.4 + i * 0.3, { b: 0.04 });
     // festoon of pennants between tower and mast
-    for (const sz of [1]) {
-      const A = [s * (T1 + 2.2), deckY(T1) + 4.0, sz * (hw + 0.4)], B = [s * T2, deckY(T2) + 5.6, sz * (hw + 0.4)];
-      const at = (t) => [lerp(A[0], B[0], t), lerp(A[1], B[1], t) - 1.4 * 4 * t * (1 - t), A[2]];
-      K.mat(0xf0e0c0, 'rope'); K.tube(Array.from({ length: 13 }, (_, i) => at(i / 12)), 0.04, 4);
-      for (let i = 1; i < 10; i++) { const p = at(i / 10); if (i % 3 === 0) paperLantern(K, p[0], p[1] - 0.45, p[2], 1.1); else H.pennant(p[0], p[1], p[2], 0, 0.8, BANNERS[i % 5]); }
-    }
+    const A = [s * (T1 + 2.2), deckY(T1) + 4.0, hw + 0.4], B = [s * T2, deckY(T2) + 5.6, hw + 0.4];
+    const at = (t) => [lerp(A[0], B[0], t), lerp(A[1], B[1], t) - 1.4 * 4 * t * (1 - t), A[2]];
+    K.mat(0xf0e0c0, 'rope'); K.tube(Array.from({ length: 13 }, (_, i) => at(i / 12)), 0.04, 4);
+    for (let i = 1; i < 10; i++) { const p = at(i / 10); if (i % 3 === 0) paperLantern(K, p[0], p[1] - 0.45, p[2], 1.1); else H.pennant(p[0], p[1], p[2], 0, 0.8, BANNERS[i % 5]); }
   }
 }
 

@@ -19,7 +19,7 @@ export const POLES = [
 ];
 export const GATE = { u: 11.6, v: -42 };
 export const BOATS = [[-27, 12, 1.0], [25, 38, -0.4], [-35, -30, 1.3]];
-export const LANTERNS = [[3, -24], [12, -21], [6.5, -34], [15.5, -32], [7.5, -52], [16.5, -52], [7.5, -62], [16.5, -62], [24, -8], [26, 6]];
+export const LANTERNS = [[-0.5, -24], [9.5, -21], [6.5, -34], [15.5, -32], [7.5, -52], [16.5, -52], [7.5, -62], [16.5, -62], [24, -8], [26, 6]];
 
 function quay(K) {
   const n = 128, R = PLAZA_R;
@@ -168,10 +168,10 @@ export function buildBoats() {
   BOATS.forEach(([u, v, r], i) => {
     const K = new Kit(50 + i);
     const L = 3.4, W = 1.1;
-    const hull = (t, s, k = 1) => { // t 0..1 along, s -1..1 across
+    const hull = (t, s, k = 1) => { // t 0..1 along, s -1..1 across, k > 1 swells the hull for trim
       const q = t * 2 - 1, w = W * Math.pow(Math.max(0, 1 - q * q), 0.6) + 0.02;
       const sheer = 0.55 + 0.6 * q * q * q * q;
-      return [q * L, lerp(-0.35, sheer, Math.pow(Math.abs(s), 1.6)) * 1 + (1 - k) * 0.1, s * w * k];
+      return [q * L, lerp(-0.35, sheer, Math.pow(Math.abs(s), 1.6)), s * w * k];
     };
     const paint = [C.red, C.roof, 0x2a8a6a][i % 3];
     K.mat(0x9a6040, 'planks');

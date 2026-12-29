@@ -7,7 +7,7 @@ import { makeField } from '../../field.js';
 
 export const WATER_Y = -0.3;
 export const PLAZA_R = 16;
-export const BOUNDS = { x0: -150, z0: -160, w: 260, d: 280 };
+const BOUNDS = { x0: -150, z0: -160, w: 260, d: 280 };
 
 export const YAW = 0.3; // rotation of the view frame about Y; local -Z is +v
 const CS = Math.cos(YAW), SN = Math.sin(YAW);
@@ -16,6 +16,16 @@ export const wz = (u, v) => -u * SN - v * CS;
 export const toU = (x, z) => x * CS - z * SN;
 export const toV = (x, z) => -x * SN - z * CS;
 export const W3 = (u, y, v) => [wx(u, v), y, wz(u, v)];
+
+// ---------- plaza plan ----------
+// A round paved court, a promenade running through it toward the bridge, and curbed lawns on both flanks.
+export const COURT = { r: 8.0, walk: 3.6, rim: 14.7, round: 2.2 };
+const smax = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.max(a, b) + h * h * k * 0.25; };
+/** Signed distance to the plaza lawns in the view frame (negative inside). Mirrored in floor.js. */
+export function lawnUV(u, v) {
+  const r = Math.hypot(u, v), k = COURT.round;
+  return smax(smax(COURT.r + 0.7 - r, COURT.walk + 0.7 - Math.abs(u), k), r - COURT.rim, k);
+}
 
 // ---------- bridge ----------
 // Local +X of the bridge runs along the deck, local +Z faces the plaza.
@@ -38,10 +48,10 @@ export const FALLS = (() => {
 // ---------- river ----------
 // [u, v, half width] from the plunge pool downstream, bending away around the -X side.
 const COURSE = [
-  [FU + FALLS.du * 6, FV + FALLS.dv * 6, 19],
-  [2.5, 108, 22],
-  [...bridgeUV(0, -22), 30],
-  [...bridgeUV(0, 0), 31],
+  [FU + FALLS.du * 6, FV + FALLS.dv * 6, 22],
+  [1.5, 108, 27],
+  [...bridgeUV(0, -22), 32],
+  [...bridgeUV(0, 0), 32],
   [...bridgeUV(0, 16), 25],
   [-4, 36, 20],
   [-18, 24, 13],
@@ -85,7 +95,7 @@ export const waterDist = (x, z) => waterUV(toU(x, z), toV(x, z));
 
 // ---------- land ----------
 // Approach road leaving the plaza behind the camera side.
-export const ROAD = [[4, -14], [9, -28], [12, -44], [12, -64], [18, -110]];
+export const ROAD = [[0, -14], [7, -28], [12, -44], [12, -64], [18, -110]];
 // Landmarks placed on shaped ground.
 export const ELDER = { u: -40, v: 38 }; // ancient cherry on the far bank
 export const PAGODA = { u: -84, v: -44, y: 7 };
@@ -150,7 +160,7 @@ export function heightUV(u, v, wd = waterUV(u, v)) {
     const hard = lerp(h, WATER_Y - 1.3 - smooth(0, -10, wd) * 2, smooth(0.6, -0.4, wd));
     h = lerp(soft, hard, quay);
   }
-  if (r < PLAZA_R - 0.6) h = Math.min(h, -0.15); // hidden under the paving
+  if (r < PLAZA_R - 0.6) h = Math.min(h, -0.02); // hidden under the paving
   return cliff(u, v, n, h);
 }
 
@@ -175,8 +185,8 @@ export function getField() {
     if (v < -10 && u > -5 && u < 30) path = smooth(0.8, -0.8, roadDist(u, v));
     if (Math.abs(ba) > BRIDGE.hl - 8 && Math.abs(ba) < BRIDGE.hl + 40) path = Math.max(path, smooth(3.4, 2, Math.abs(bc)));
     path *= 1 - rock;
-    const under = r < PLAZA_R + 0.3 || (Math.abs(ba) < BRIDGE.hl + 1 && Math.abs(bc) < BRIDGE.hw + 1);
-    const grass = under || h < WATER_Y + 0.25 ? 0 : 1 - smooth(0.15, 0.6, Math.max(path, sand, rock));
+    const under = Math.abs(ba) < BRIDGE.hl + 1 && Math.abs(bc) < BRIDGE.hw + 1;
+    const grass = r < PLAZA_R + 0.3 ? smooth(0.1, -0.9, lawnUV(u, v)) : under || h < WATER_Y + 0.25 ? 0 : 1 - smooth(0.15, 0.6, Math.max(path, sand, rock));
     A[k * 4] = b8(path); A[k * 4 + 1] = b8(sand); A[k * 4 + 2] = b8(rock); A[k * 4 + 3] = 255;
     B[k * 4] = b8(grass); B[k * 4 + 3] = 255;
   }

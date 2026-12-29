@@ -27,7 +27,7 @@ export function buildElder(F) {
 
   const swap = { [TILE.leaf]: TILE.bloom, [TILE.leaf2]: TILE.bloom, [TILE.leafDense]: TILE.bloomDense, [TILE.sprig]: TILE.bloom2 };
   const uv = leaf.attributes.uv, d = leaf.attributes.aD, q = leaf.attributes.aQ;
-    for (let i = 0; i < uv.count; i += 4) {
+  for (let i = 0; i < uv.count; i += 4) {
     const cu = (uv.getX(i) + uv.getX(i + 2)) / 2, cv = (uv.getY(i) + uv.getY(i + 2)) / 2;
     const t = Math.floor(cu * 4) + Math.floor(cv * 4) * 4, n = swap[t] ?? TILE.bloom;
     const du = ((n % 4) - (t % 4)) / 4, dv = ((n >> 2) - (t >> 2)) / 4;

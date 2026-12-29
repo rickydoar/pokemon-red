@@ -48,7 +48,7 @@ function materials() {
           float x = abs(q.x), y = q.y;
           g = max(ln(x - .42, .018), ln(y - .12, .025));
           g = max(g, ln(y - .2, .01));
-          vec2 e = vec2(q.x, y - .72); float r = length(e), a = atan(e.y, e.x);
+          vec2 e = vec2(q.x, y - .72); float r = length(e), a = atan(e.y, e.x + 1e-5);
           g = max(g, ln(r - .3, .022));
           if (st < .5) { // nugget: faceted gem
             float d = abs(e.x) * 1.1 + abs(e.y) * .9 - .2;

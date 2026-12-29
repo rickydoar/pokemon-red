@@ -1,6 +1,6 @@
 import { rng, fbm } from '../../../core.js';
 import { QUALITY } from '../../shared.js';
-import { WATER_Y, PLAZA_R, BRIDGE, FALLS, ELDER, PAGODA, PAVILION, wx, wz, waterUV, roadDist, bridgeLocal, bridgeUV, inFeeder, fallsLocal } from './layout.js';
+import { WATER_Y, PLAZA_R, BRIDGE, FALLS, ELDER, PAGODA, PAVILION, wx, wz, waterUV, roadDist, bridgeLocal, bridgeUV, inFeeder, fallsLocal, lawnUV } from './layout.js';
 import { POLES, GATE, BOATS, LANTERNS } from './plaza.js';
 import { PIERS } from './bridge.js';
 import { riverPoint } from './current.js';
@@ -36,7 +36,7 @@ export function plantScenery(F) {
 
   // Hero cherries framing the view.
   const heroes = [[47, 40, 1.8], [40, 54, 1.6], [50, 26, 1.6], [-51, 20, 1.7], [-52, 4, 1.6], [-53, -12, 1.7], [-60, -14, 1.7], [-58, -52, 1.6],
-    [-14, -32, 1.6], [-5, -36, 1.8], [-12, -46, 1.7], [0, -50, 1.6], [-16, -58, 1.7], [-22, -72, 1.8], [-40, -84, 1.8], [-8, -80, 1.6],
+    [-14, -32, 1.6], [-6, -36, 1.8], [-12, -46, 1.7], [0, -50, 1.6], [-16, -58, 1.7], [-22, -72, 1.8], [-40, -84, 1.8], [-8, -80, 1.6],
     [32, -14, 1.5], [34, -2, 1.4], [28, -28, 1.5], [26, -52, 1.5], [24, -66, 1.5], [2, -68, 1.5]];
   for (const [u, v, s] of heroes) if (waterUV(u, v) > 2 && !onWorks(u, v, 2) && free(u, v, 0.5)) { taken.push([u, v, 4]); add('blossom', u, v, s, { variant: 0 }); }
 
@@ -81,6 +81,19 @@ export function plantScenery(F) {
   for (let i = 0; i < 14; i++) {
     const s = (i % 2 ? 1 : -1) * (28 + (i >> 1) * 5 + R() * 2), [u, v] = fw(18 - (Math.abs(s) - 20) * 0.5 + R() * 5, s);
     if (inside(u, v) && waterUV(u, v) > 0 && !onWorks(u, v, 3)) add(i % 3 ? 'blossom' : 'tree', u, v, 1.4 + R() * 0.6, { variant: 0 });
+  }
+  // flower drifts along the outer edge of the plaza lawns
+  for (let i = 0; i < 400; i++) {
+    const a = R() * 6.283, d = 11.8 + R() * 2.2, u = Math.cos(a) * d, v = Math.sin(a) * d;
+    if (lawnUV(u, v) < -0.7 && fbm(u * 0.22 + 2, v * 0.22) > 0.52 && free(u, v, 0.35)) { taken.push([u, v, 0.35]); add('flowers', u, v, 0.9 + R() * 0.4, { y: 0, tint: [2, 0, 7, 2][Math.floor(a * 1.3) % 4] }); }
+  }
+  // shrubs and outcrops on the open slope below the pagoda
+  const face = Math.atan2(-PAGODA.v, -PAGODA.u);
+  for (let i = 0; i < 40; i++) {
+    const a = face + (R() - 0.5) * 2.4, d = 12 + R() * 26, u = PAGODA.u + Math.cos(a) * d, v = PAGODA.v + Math.sin(a) * d;
+    if (waterUV(u, v) < 2) continue;
+    if (i % 4 === 0) add('boulder', u, v, 1.1 + R() * 0.9, { y: H(u, v) - 0.4 });
+    else add('bush', u, v, 1.8 + R() * 1.2);
   }
   for (const r of rapids) items.push({ kind: 'boulder', x: r.x, y: WATER_Y + 0.55 * r.k, z: r.z, s: r.k, r: R() * 6.28 });
 

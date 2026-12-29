@@ -14,7 +14,7 @@ for (let i = 1; i < PTS.length; i++) PTS[i].s = PTS[i - 1].s + Math.hypot(PTS[i]
 export const RIVER_LEN = PTS[PTS.length - 1].s;
 
 /** Nearest point on the centre line: distance along, signed offset across, direction. */
-export function riverAt(x, z) {
+function riverAt(x, z) {
   let best = 1e9, bi = 0, bt = 0;
   for (let i = 0; i < PTS.length - 1; i++) {
     const A = PTS[i], B = PTS[i + 1], ex = B.x - A.x, ez = B.z - A.z, l2 = ex * ex + ez * ez;
@@ -60,7 +60,7 @@ export function buildCurrent(F, wakes) {
 
   const W = Array.from({ length: MAX_WAKES }, (_, i) => {
     const w = wakes[i]; if (!w) return new THREE.Vector4(0, 0, 0, 0);
-    const R = riverAt(w.x, w.z); return new THREE.Vector4(R.s, R.c, w.r, w.len || 14);
+    const R = riverAt(w.x, w.z); return new THREE.Vector4(R.s, R.c, w.r, w.len);
   });
   const mat = waterMaterial({
     premult: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, key: 'riverarena-current',
@@ -74,9 +74,9 @@ export function buildCurrent(F, wakes) {
       float dist = length(cameraPosition - vHdW);
       float depth = uWaterY - fieldH(p);
       float sp = 2.6;
-      float bend = (texture2D(uNoise, vec2(c / 40., s / 90.)).r - .5) * 5.;
+      float bend = (texture2D(uNoise, vec2(c / 40., s / 90.)).r - .5) * 5. + (texture2D(uNoise, vec2(c / 14., s / 30.)).g - .5) * 1.6;
       vec2 q = vec2(c + bend, s);
-      vec4 A = texture2D(uStroke, vec2(q.x / 12., (q.y - uTime * sp) / 20.));
+      vec4 A = texture2D(uStroke, vec2(q.x / 12., (q.y - uTime * sp) / 14.));
       vec4 B = texture2D(uStroke, vec2(q.x / 17. + .37, (q.y - uTime * sp * .8) / 44.));
       vec4 Fm = texture2D(uFoam, vec2(q.x / 7., (q.y - uTime * sp) / 13.));
       float gate = smoothstep(.5, .75, B.a) * smoothstep(.35, .6, texture2D(uNoise, vec2(q.x / 30., (q.y - uTime * sp) / 50.)).g);
@@ -106,7 +106,7 @@ export function buildCurrent(F, wakes) {
       vec3 light = uAmbSky * 1.05 + uSunCol * (.8 * hdShadow);
       vec3 foamC = light * vec3(.95, 1., 1.);
       vec3 lineC = mix(vec3(.25, .75, .8), uSkyHorizon, .5) * light;
-      float la = (lines * .4 + broad * .14) * k * mix(.45, 1., near) * smoothstep(.1, .8, depth);
+      float la = (lines * .3 + broad * .12) * k * mix(.45, 1., near) * smoothstep(.1, .8, depth);
       float al = foam + la * (1. - foam);
       if (al < .004) discard;
       outgoingLight = foamC * foam + lineC * la * (1. - foam);

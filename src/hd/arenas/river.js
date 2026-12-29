@@ -7,7 +7,7 @@ import { createGrass } from '../grass.js';
 import { createNature, createAmbient } from '../nature.js';
 import { createWater, createWaterfall } from '../water.js';
 import { WATER_Y, PLAZA_R, BRIDGE, FALLS, FLOW, W3, getField, waterDist, deckY } from './river/layout.js';
-import { plazaFloor } from './river/mats.js';
+import { plazaFloor } from './river/floor.js';
 import { Cloth } from './river/cloth.js';
 import { buildBridge } from './river/bridge.js';
 import { buildPlaza, buildBoats } from './river/plaza.js';
@@ -30,7 +30,7 @@ export function build(A) {
   const items = plantScenery(F);
   const G = groundData(F);
   // fewer, larger chunks than the overworld uses: an arena sees most of its ground at once
-  S.add(buildChunks(F, G, terrainMaterial(G), 130), buildSkirt(F), plazaFloor(), buildBridge(cloth), buildPlaza(cloth), cloth.build(), buildCurrent(F, currentWakes()), buildElder(F));
+  S.add(buildChunks(F, G, terrainMaterial(G), 130), buildSkirt(F), plazaFloor(G), buildBridge(cloth), buildPlaza(cloth), cloth.build(), buildCurrent(F, currentWakes()), buildElder(F));
   const parts = [createGrass(F, { arena: true }), createNature(items, { F, arena: true }), water, createWaterfall(FALLS), createAmbient(F, { arena: true }), buildBoats(), buildPetals(F)];
   for (const p of parts) S.add(p.object);
 
@@ -39,7 +39,7 @@ export function build(A) {
   A.focus = new THREE.Vector3(BRIDGE.x, deckY(0) + 3, BRIDGE.z);
   // Glide down the river off the bridge and settle over the plaza.
   A.intro = {
-    pos: [W3(-16, 10, 36), W3(-2, 9, 26), W3(11, 5.5, 6), [8.5, 2.8, 11]],
+    pos: [W3(-9, 11, 38), W3(1, 9, 26), W3(11, 5.5, 6), [8.5, 2.8, 11]],
     look: [W3(BRIDGE.u, 11, BRIDGE.v), W3(2, 7, 50), W3(0, 2.5, 12), [-0.5, 1.3, -1.5]],
   };
   A.updaters.push((dt, t, cam) => { sky.update(dt, t, cam); for (const p of parts) p.update(dt, t, cam); });

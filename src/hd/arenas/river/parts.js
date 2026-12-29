@@ -2,7 +2,7 @@ import { chamferRect, curve } from '../../town/kit.js';
 import { QUALITY } from '../../shared.js';
 import { M, C } from './mats.js';
 
-export const seg = (n) => Math.max(4, Math.round(n * Math.min(1.2, 0.55 + 0.45 * QUALITY.k)));
+const seg = (n) => Math.max(4, Math.round(n * Math.min(1.2, 0.55 + 0.45 * QUALITY.k)));
 export const gold = (K, c = C.gold) => K.mat(c, 'plain', M.gold);
 export const lacquer = (K, c = C.red) => K.mat(c, 'plain', M.lacquer);
 export const stone = (K, c = C.stone, l = 'stone') => K.mat(c, l, M.matte);
@@ -74,8 +74,8 @@ export function paperLantern(K, x, y, z, s = 1, col = C.glow) {
  * Swept hip roof with upturned corners. (hw, hd) half extents at the eave; the ridge runs along X.
  */
 export function hipRoof(K, x, y, z, hw, hd, h, o = {}) {
-  const ridge = o.ridge ?? Math.max(0, hw - hd * 0.9), lift = o.lift ?? h * 0.35, col = o.col ?? C.roof;
-  const nu = o.nu ?? seg(10), nv = o.nv ?? 6, top = o.top ?? 0; // top > 0 leaves an opening (skirt roof)
+  const ridge = o.ridge ?? Math.max(0, hw - hd * 0.9), lift = o.lift ?? h * 0.35;
+  const nu = o.nu ?? seg(10), nv = 6, top = o.top ?? 0; // top > 0 leaves an opening (skirt roof)
   const prof = (t) => h * (0.25 * t + 0.75 * t * t);
   const rx = ridge + top, rz = top * (hd / hw);
   const P = (side, s, t) => { // s -1..1 across the face, t 0 eave .. 1 ridge
@@ -91,12 +91,12 @@ export function hipRoof(K, x, y, z, hw, hd, h, o = {}) {
   const th = o.th ?? 0.18;
   for (let f = 0; f < 4; f++) {
     const span = f < 2 ? hw : hd;
-    K.mat(col, 'shingle', M.tile);
+    K.mat(C.roof, 'shingle', M.tile);
     K.grid(nu, nv, (u, v) => [...P(f, u * 2 - 1, v), 0.85 + 0.25 * v], { su: span * 2, sv: Math.hypot(hd, h), n: (p, n) => (n[1] < 0 ? n.map((q) => -q) : n) });
     if (!o.simple && !QUALITY.low) {
       // rolled tile ribs running down each slope
       const ribs = Math.max(3, Math.round(span * 2.4));
-      K.mat(o.rib ?? C.roofRib, 'plain', M.tile);
+      K.mat(C.roofRib, 'plain', M.tile);
       for (let i = 1; i < ribs; i++) {
         const sv = (i / ribs) * 2 - 1, pts = [];
         for (let k = 0; k <= 4; k++) { const p = P(f, sv, (k / 4) * 0.96); pts.push([p[0], p[1] + th * 0.15, p[2]]); }
@@ -106,13 +106,13 @@ export function hipRoof(K, x, y, z, hw, hd, h, o = {}) {
     K.mat(C.redDark, 'wood');
     K.grid(nu, 2, (u, v) => { const p = P(f, u * 2 - 1, v * 0.6); return [p[0], p[1] - th, p[2], 0.7]; }, { n: () => [0, -1, 0] });
     // gilded fascia
-    gold(K, o.trim ?? C.gold);
+    gold(K);
     const edge = []; for (let i = 0; i <= nu; i++) { const p = P(f, (i / nu) * 2 - 1, 0); edge.push([p[0], p[1] - th * 0.5, p[2]]); }
     K.sweep(edge, chamferRect(th * 0.8, th * 1.3, th * 0.2), { cap: false });
   }
   for (const s of [-1, 1]) for (const f of [0, 1]) {
     const pts = []; for (let i = 0; i <= 6; i++) { const p = P(f, s, i / 6); pts.push([p[0], p[1] + 0.05, p[2]]); }
-    gold(K, o.trim ?? C.gold); K.tube(pts, (t) => th * (0.85 - t * 0.4), 6);
+    gold(K); K.tube(pts, (t) => th * (0.85 - t * 0.4), 6);
     const p = P(f, s, 0), ox = p[0] - x, oz = p[2] - z, ol = Math.hypot(ox, oz) || 1, e = th * 3;
     K.tube(curve([[p[0] - (ox / ol) * e * 0.5, p[1], p[2] - (oz / ol) * e * 0.5], [p[0] + (ox / ol) * e * 0.5, p[1] + e * 0.3, p[2] + (oz / ol) * e * 0.5], [p[0] + (ox / ol) * e * 0.8, p[1] + e, p[2] + (oz / ol) * e * 0.8]], 5), (t) => th * (0.9 - t * 0.75), 6);
     if (o.lanterns) { K.mat(C.ink); const q = P(f, s * 0.9, 0.08); K.rod([q[0], q[1] - th, q[2]], [q[0], q[1] - th - 0.5, q[2]], 0.03, 0.03, 4, { top: false }); paperLantern(K, q[0], q[1] - th - 0.85, q[2], 1.1); }
