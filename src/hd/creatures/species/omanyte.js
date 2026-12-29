@@ -27,7 +27,7 @@ const BODY = [0, 0.225, 0.12], BODYR = [0.185, 0.115, 0.21];
 // One band of the inner coil; s is the seam on its outer edge, f runs from inner to outer edge.
 function coil(s, f) {
   const ro = seam(s), ri = seam(s + 1), th = ro - ri;
-  const amp = 0.026 * smooth(0.028, 0.09, th);
+  const amp = 0.026 * smooth(0.035, 0.095, th);
   return [ri + th * f, lerp(XS(s + 1), XS(s), f) + amp * Math.sin(Math.PI * f) ** 0.7, amp];
 }
 const coilAO = (f, amp) => 1 - 0.38 * (1 - smooth(0, 0.3, Math.min(f, 1 - f))) * (amp / 0.026);
@@ -69,9 +69,9 @@ function buildShell(G) {
     const t = v, side = i < nc ? 1 : -1, [k, f] = cols[i < nc ? i : 2 * (nc - 1) - i];
     let r, x, ao = 1;
     if (k === 9) { r = 0; x = XS(3); }
-    else if (k < 0) { r = seam(t) + 0.04 * f; x = XS(t) * (1 - f * f); ao = coilAO(1, 0.026); }
+    else if (k < 0) { r = seam(t) + 0.03 * f; x = XS(t) * (f < 1 ? 0.75 : 0); ao = coilAO(1, 0.026); }
     else { let amp; [r, x, amp] = coil(t + k, f); ao = coilAO(f, amp); }
-    return { p: P3(x * side, r, ang(t)), ao, d: [0, 1, 0, 0] };
+    return { p: P3(x * side, r, ang(t)), ao, ln: 0, d: [0, 1, 0, 0] };
   }, { w: 'shell', part: 0, flip: true });
 
   // ---- outer whorl with lip and cavity
@@ -140,7 +140,8 @@ function buildShell(G) {
         inside = 1;
       }
     }
-    return { p: P3(x * L.side, r, ang(t)), ao, d: [inside, 0, L.under ? 0 : L.f, R.kind === 0 || R.kind === 3 ? tailK(t) : 0] };
+    const ln = R.kind === 0 || R.kind === 3 ? (L.under ? 0 : 1 - tailK(t) * (1 - smooth(0.55, 0.75, L.f))) : 1;
+    return { p: P3(x * L.side, r, ang(t)), ao, ln, d: [inside, 0, L.under ? 0 : L.f, R.kind === 0 || R.kind === 3 ? tailK(t) : 0] };
   }, { wrap: true, w: 'shell', part: 0, flip: true });
 }
 

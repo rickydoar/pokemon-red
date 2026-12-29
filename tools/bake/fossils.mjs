@@ -16,7 +16,7 @@ function encode(G, S) {
   for (let i = 0; i < nv * 3; i++) Q[i] = Math.round((G.pos[i] / q) * 32767);
   for (let i = 0; i < nv; i++) {
     for (let k = 0; k < 3; k++) N[i * 4 + k] = Math.round(G.nor[i * 3 + k] * 127);
-    X[i * 4] = u8(G.ao[i]); X[i * 4 + 1] = 0; X[i * 4 + 2] = u8(G.part[i]); X[i * 4 + 3] = 255;
+    X[i * 4] = u8(G.ao[i]); X[i * 4 + 1] = 0; X[i * 4 + 2] = u8(G.part[i]); X[i * 4 + 3] = u8(G.ln[i]);
     for (let k = 0; k < 8; k++) C[i * 8 + k] = u8(G.dat[i * 8 + k]);
   }
   let meta = JSON.stringify({ nv, ni: G.idx.length, q, nl: 8, bones: S.bones.map((b) => [b.name, b.parent, b.pos.map((v) => +v.toFixed(4))]) });

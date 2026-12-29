@@ -29,10 +29,10 @@ export function keys(K, x) {
 
 // ---------------------------------------------------------------- mesh building
 export class Geo {
-  constructor(S) { this.S = S; this.pos = []; this.nor = []; this.ao = []; this.dat = []; this.si = []; this.sw = []; this.idx = []; this.part = []; }
+  constructor(S) { this.S = S; this.pos = []; this.nor = []; this.ao = []; this.ln = []; this.dat = []; this.si = []; this.sw = []; this.idx = []; this.part = []; }
   get n() { return this.ao.length; }
   /**
-   * Grid surface. fn(u, v, i, j) -> { p:[x,y,z], ao, d:[8 values 0..1], w:[[bone, weight],...] | bone }.
+   * Grid surface. fn(u, v, i, j) -> { p:[x,y,z], ao, ln (outline width), d:[8 values 0..1], w:[[bone, weight],...] | bone }.
    * Front faces point along cross(du, dv) unless o.flip.
    */
   grid(nu, nv, fn, o = {}) {
@@ -51,7 +51,7 @@ export class Geo {
     return { base, end: this.n };
   }
   push(r, o) {
-    this.pos.push(r.p[0], r.p[1], r.p[2]); this.nor.push(0, 1, 0); this.ao.push(r.ao ?? 1);
+    this.pos.push(r.p[0], r.p[1], r.p[2]); this.nor.push(0, 1, 0); this.ao.push(r.ao ?? 1); this.ln.push(r.ln ?? o.ln ?? 1);
     const d = r.d || o.d || []; for (let k = 0; k < 8; k++) this.dat.push(d[k] ?? 0);
     this.part.push(r.part ?? o.part ?? 0);
     let w = r.w ?? o.w ?? 'root'; if (typeof w === 'string') w = [[w, 1]];
@@ -119,7 +119,7 @@ export class Geo {
     const end = this.n, off = end - from;
     for (let i = from; i < end; i++) {
       this.pos.push(-this.pos[i * 3], this.pos[i * 3 + 1], this.pos[i * 3 + 2]); this.nor.push(-this.nor[i * 3], this.nor[i * 3 + 1], this.nor[i * 3 + 2]);
-      this.ao.push(this.ao[i]); this.part.push(this.part[i]);
+      this.ao.push(this.ao[i]); this.ln.push(this.ln[i]); this.part.push(this.part[i]);
       for (let k = 0; k < 8; k++) this.dat.push(this.dat[i * 8 + k]);
       for (let k = 0; k < 4; k++) { const b = this.S.bones[this.si[i * 4 + k]].name; this.si.push(this.S.bi[b.replace(/L$/, 'R')] ?? this.si[i * 4 + k]); this.sw.push(this.sw[i * 4 + k]); }
     }
@@ -187,7 +187,7 @@ function outlineMat(def, shiny) {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aAux; varying float vPart;')
       .replace('#include <project_vertex>', `vPart = aAux.z;
 vec4 mvPosition = modelViewMatrix * vec4(transformed, 1.);
-float wpx = clamp(max(-mvPosition.z, .1)*.0022, .0012, .012);
+float wpx = clamp(max(-mvPosition.z, .1)*.0022, .0012, .012)*aAux.w;
 mvPosition.xyz += normalize(normalMatrix * objectNormal)*wpx; mvPosition.z -= wpx*1.5;
 gl_Position = projectionMatrix*mvPosition;`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uL0, uL1, uL2; varying float vPart;')
