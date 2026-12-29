@@ -31,8 +31,8 @@ function gooArms(S, p, n, len, r, pal, o = {}) {
 function geyser(S, p, r, h, dur, pal, lo = false) {
   tube(S, 'goo', { lo, a: V(p.x, -0.2, p.z), b: V(p.x, h, p.z), pal, life: dur, r0: r * 1.3, r1: r * 0.8, cap: 0.15, wob: [r * 0.2, 1, 7, 0.5], lobe: [5, 0.2, r, 0], flow: [1, 0.08, 0.2, -1.0], mask: [0, 0, 0.15, 0], ext: [0.05, 0.5, 0, 0], glow: 0.5,
     fn: (f, k) => { f.win(0, ease.out(seg(k, 0, 0.25)) * (1 - 0.5 * ease.in(seg(k, 0.5, 1)))); f.rad(r * 1.3 * (1 - k * 0.5), r * (0.8 + k * 0.5)); f.ero = seg(k, 0.5, 1) * 0.95; f.u.uLobe.value.w = f.t * 4; } });
-  gooCrown(S, V(p.x, 0, p.z), r * 3, r * 1.8, pal, { life: dur });
-  S.after(dur * 0.2, () => { goo(S, V(p.x, h * 0.85, p.z), lo ? 16 : 40, 8, pal, { up: 5, s: 0.12, life: 1.5 }); gooArms(S, V(p.x, h * 0.85, p.z), lo ? 3 : 6, r * 3, r * 0.35, pal, { life: 0.8 }); });
+  if (!lo) gooCrown(S, V(p.x, 0, p.z), r * 3, r * 1.8, pal, { life: dur });
+  S.after(dur * 0.2, () => { goo(S, V(p.x, h * 0.85, p.z), lo ? 16 : 40, 8, pal, { up: 5, s: 0.12, life: 1.5 }); gooArms(S, V(p.x, h * 0.85, p.z), lo ? 2 : 6, r * 3, r * 0.35, pal, { life: 0.8 }); });
 }
 
 // ---------- Poison Sting ----------
@@ -114,7 +114,7 @@ async function acid(C) {
   for (let i = 0; i < nj; i++) {
     const o = i - (nj - 1) / 2, main = i === (nj - 1) / 2, e = b.clone().add(V(o * 0.4 * D.k, main ? 0 : (i % 2 ? 0.3 : -0.2) * D.h, 0)), c = a.clone().lerp(e, 0.5).add(V(o * 1.2 * K, (main ? 1.3 : 0.8 + (i % 3) * 0.7) * K, 0));
     // the main jet holds; side jets spit in short pulses
-    tube(S, 'goo', { lo: !G && !main, a, b: e, c1: c, pal: i === 0 ? ACIDV : ACID, life: total, r0: R * 0.6, r1: R * (main ? 2.4 : 1.1), cap: 0.12, taper: main ? 0.05 : 0.5, wob: [0.1 * K, 2, 20, 0.6], lobe: [4, 0.25, 0, i], flow: [1, 0.2, 0.2, -3], mask: [0, main ? 0.1 : 0.4, 0, 0], ext: [0.05, 0.5, 0, 0], glow: 0.6,
+    tube(S, 'goo', { lo: !main, a, b: e, c1: c, pal: i === 0 ? ACIDV : ACID, life: total, r0: R * 0.6, r1: R * (main ? 2.4 : 1.1), cap: 0.12, taper: main ? 0.05 : 0.5, wob: [0.1 * K, 2, 20, 0.6], lobe: [4, 0.25, 0, i], flow: [1, 0.2, 0.2, -3], mask: [0, main ? 0.1 : 0.4, 0, 0], ext: [0.05, 0.5, 0, 0], glow: 0.6,
       fn: (f) => {
         if (main) { f.win(ease.in(seg(f.t, dur, total)), ease.out(seg(f.t, 0, travel))); f.ero = seg(f.t, dur - 0.1, total) * 0.8; f.u.uLobe.value.w = f.t * 10; return; }
         const per = 0.26, u = ((f.t + i * 0.09) % per) / per, h = u * 1.5;

@@ -51,7 +51,7 @@ async function sleeppowder(C) {
   if (ok) {
     const rt = camRight(S), o = C.D.c.obj;
     const m = G ? 6 : 3;
-    sprites(S, m, { life: 2.2, top: true, init: (B) => { for (let i = 0; i < m; i++) B.add(SP.z, C.dh.clone().setY(D.h + 0.1).addScaledVector(rt, D.r * 0.4 + (G ? (i % 2 ? -1.5 : 0.5) : 0)), rt.clone().multiplyScalar(0.7).setY(1.1), { c: i % 2 ? 0x90b0ff : 0xb8a0ff, s: (0.28 + (i % 3) * 0.08) * clamp(D.k, 0.9, 1.5) * (G ? 1.5 : 1), s1: (0.4 + (i % 3) * 0.1) * clamp(D.k, 0.9, 1.5) * (G ? 1.5 : 1), life: 1.3, delay: i * (0.8 / m), rot: -0.25 + (i % 2) * 0.3, pop: true, att: 0.2, wob: 1, I: 0.6 }); } });
+    sprites(S, m, { life: 2.2, top: true, init: (B) => { for (let i = 0; i < m; i++) B.add(SP.z, C.dh.clone().setY(D.h + 0.1).addScaledVector(rt, D.r * 0.7 + (G ? (i % 2 ? -1.5 : 0.5) : 0)), rt.clone().multiplyScalar(0.7).setY(1.1), { c: i % 2 ? 0x7090ff : 0xa080ff, s: (0.36 + (i % 3) * 0.1) * clamp(D.k, 0.9, 1.5) * (G ? 1.5 : 1), s1: (0.5 + (i % 3) * 0.12) * clamp(D.k, 0.9, 1.5) * (G ? 1.5 : 1), life: 1.3, delay: i * (0.8 / m), rot: -0.25 + (i % 2) * 0.3, pop: true, att: 0.2, wob: 1, I: 0.6 }); } });
     glowAt(S, C.dh, W + 1, { pal, ground: true, life: 1.2, glow: 0.3 });
     C.dFlash = true;
     await C.tw(G ? 1.0 : 0.75, (k, t) => { const e = Math.sin(Math.PI * t); o.rotation.z = Math.sin(t * TAU * 1.5) * 0.12 * e; o.scale.set(C.D.s * (1 + 0.04 * e), C.D.s * (1 - 0.08 * e), C.D.s * (1 + 0.04 * e)); C.D.c.flash?.(pal[1], 0.2 * e); }, ease.lin);

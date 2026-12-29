@@ -397,9 +397,9 @@ void main(){
   } else if (sh==1 || sh==2) { // Z and plus, with an outline
     float d = sh==1 ? min(min(sdSeg(q,vec2(-.42,.45),vec2(.42,.45)), sdSeg(q,vec2(.42,.45),vec2(-.42,-.45))), sdSeg(q,vec2(-.42,-.45),vec2(.42,-.45)))-.13
                     : min(sdBox(q,vec2(.55,.16)), sdBox(q,vec2(.16,.55)))-.06;
-    float fill = aa(0.,-d), line = aa(0.,.12-d);
+    float fill = aa(0.,-d), line = aa(0.,.16-d);
     g = c*exp(-max(d,0.)*7.)*.5*I*(1.-smoothstep(.8,1.,max(abs(q.x),abs(q.y))));
-    c = mix(c*.45, mix(c,vec3(1.),.55+.3*q.y), fill); a = line;
+    c = mix(c*.25, mix(c,vec3(1.),.6+.3*q.y), fill); a = line;
   } else if (sh==3) { // spiky spore
     float an = atan(q.y,q.x+1e-5);
     float R = .5+.16*pow(abs(cos(an*5.)),6.);

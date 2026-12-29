@@ -103,12 +103,12 @@ async function stringshot(C) {
     const rr = R * tight(t);
     coils.forEach((c, i) => {
       const h = ease.out(seg(t, c.d, c.d + 0.35)); if (h <= 0) return B.hide(i);
-      B.set(i, (u, out) => { const q = u * h, a = c.a + q * c.turns * TAU * c.dir, y = lerp(c.y0, c.y1, q), prof = 0.75 + 0.3 * Math.sin(Math.PI * clamp(y / D.h, 0, 1)); out.set(C.dh.x + Math.cos(a) * rr * prof, y, C.dh.z + Math.sin(a) * rr * prof); return w * 1.2; });
+      B.set(i, (u, out) => { const q = u * h, a = c.a + q * c.turns * TAU * c.dir, y = lerp(c.y0, c.y1, q), prof = 0.65 + 0.3 * Math.sin(Math.PI * clamp(y / D.h, 0, 1)); out.set(C.dh.x + Math.cos(a) * rr * prof, y, C.dh.z + Math.sin(a) * rr * prof); return w; });
     });
     anchors.forEach((c, i) => {
       const h = ease.out(seg(t, 0.2 + i * 0.03, 0.4 + i * 0.03)); if (h <= 0) return B.hide(nc + i);
       _p.set(C.dh.x + Math.cos(c.a) * rr * 0.9, c.y, C.dh.z + Math.sin(c.a) * rr * 0.9);
-      B.set(nc + i, (u, out) => { out.lerpVectors(_p, c.g, u * h); out.y -= Math.sin(Math.PI * u) * 0.1; return w * (u > 0.9 ? 1 + (u - 0.9) * 20 : 1); });
+      B.set(nc + i, (u, out) => { out.lerpVectors(_p, c.g, u * h); out.y -= Math.sin(Math.PI * u) * 0.1; return w * (u > 0.85 ? 1 + (u - 0.85) * 8 : 1); });
     });
   } });
   if (G) {

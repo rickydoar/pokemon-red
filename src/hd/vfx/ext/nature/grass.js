@@ -1,4 +1,3 @@
-import { GEO } from '../../geo.js';
 import { towardCam, ring, groundRing, star, flare, glowAt, cracks, sparks, dust, gather, leaves, slash, streak, pillar } from '../../kit.js';
 import { tube, band, strands, props, sprites } from './core.js';
 import { V, UP, TAU, cnt, seg, rdir, ease, clamp, lerp, rand, SH, SP, NC, orient, snd, NP, LEAVES, Q, bez, qbez, env, outBack, toCam, wide, two, close, surgeOn, surgeHit, hitPost, scatter, flowers, burst, motes, helix, decal, rays, heal } from './common.js';
@@ -29,7 +28,7 @@ async function vinewhip(C) {
   const S = C.S, G = C.G, pal = NP.grass, A = C.a, D = C.d;
   const K = G ? 1.5 : 1, R = 0.15 * clamp(A.k, 0.85, 1.4) * K;
   surgeOn(C, pal);
-  wide(C, G ? 7 : 3.6 * C.sz, { bias: 0.5, back: 0.4, extra: G ? 5 : 1 });
+  wide(C, G ? 7 : 3.6 * C.sz, { bias: G ? 0.58 : 0.5, back: 0.35, extra: G ? 7 : 1 });
   C.play('charge', 0.3);
   const wind = G ? 0.4 : 0.28, gap = G ? 0.1 : 0.2, lash = 0.16, hold = 0.12, ret = 0.3;
   const n = G ? 5 : 2, total = wind + (n - 1) * gap + lash + hold + ret;
@@ -338,7 +337,7 @@ async function seedflare(C) {
   burst(S, 30 * K, ch + 0.2, (B, i) => { const a = rand(TAU), d = rand(2, 5) * K, p0 = C.home.clone().add(V(Math.cos(a) * d, 0.2, Math.sin(a) * d)), T = 0.45; B.add(SP.mote, p0, src.clone().sub(p0).divideScalar(T), { c: i % 3 ? pal[2] : 0xffa0c0, s: 0.18 * K, s1: 0.08, life: T, delay: rand(0, ch - 0.3) }); });
   await C.tw(ch, (k, t) => { st.seed = R * 1.3 * outBack(seg(t, 0, 0.5)); st.r = R * 2.2 * ease.out(seg(t, 0.15, 0.8)); st.open = ease.out(seg(t, 0.3, 1)); st.glow = 0.3 + t; C.lunge(-k); C.o.position.y = (G ? 1 : 0.3) * k; C.A.c.flash?.(pal[1], 0.2 * k); S.light(src, pal[2], 120 * k); S.shake(0.06 * k); }, ease.out);
   C.A.c.flash?.(); C.play('shoot', 0.7); C.lunge(1.1); snd('whoosh');
-  wide(C, G ? 9 : 6.5, { bias: 0.58, back: 0.35, extra: G ? 6 : 4 });
+  wide(C, G ? 9 : 6.5, { bias: 0.62, back: 0.3, extra: G ? 7 : 5 });
   const ctl = src.clone().lerp(dst, 0.5).add(V(0, 2.5 * K, 0));
   for (let i = 0; i < 3; i++) streak(S, src, dst, { c1: ctl, pal: i ? pal : [0xc03070, 0xff70a0, 0xffc0d8, 0xffffff], r: 0.25 * K, life: fly + 0.4, len: 0.7, hel: [R, R * 1.4, 1.2, i * 2.1], ease: ease.io });
   await C.tw(fly, (k) => { qbez(src, ctl, dst, k, st.p); st.open = 1 - k * 0.8; st.r = R * 2.2 * (1 - 0.4 * k); }, ease.io);
@@ -354,8 +353,8 @@ async function seedflare(C) {
   flare(S, dst, 3 * E, { pal, life: 0.3, sx: 2, glow: 1.0 });
   star(S, dst, 2.6 * E, { pal, life: 0.25, n: 14, glow: 0.9 });
   rays(S, dst, 9 * E, pal, { life: 1.2, glow: 0.6 });
-  // expanding dome of light
-  S.shape('energy', GEO.dome(), { pal, life: 0.7, flow: [3, 1, 0.3, -1], mask: [0, 0, 0.5, 0.8], ext: [0, 0.35, 1, 0], glow: 0.8, fn: (f, k) => { f.mesh.position.copy(C.dh); f.mesh.scale.setScalar(0.5 + 5.5 * E * ease.out(k)); f.ero = 0.1 + k * 0.9; } });
+  // arcs of light flung out in every direction
+  for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU, o = V(Math.cos(a), 0, Math.sin(a)), e = C.dh.clone().addScaledVector(o, 6 * E).setY(0.2); streak(S, dst, e, { c1: dst.clone().addScaledVector(o, 3 * E).add(V(0, 3.5 * E, 0)), pal, r: 0.3 * E, life: 0.7, len: 0.6, delay: (i % 2) * 0.05 }); }
   for (let i = 0; i < 3; i++) S.after(i * 0.1, () => { groundRing(S, C.dh, (6 + i * 3.5) * E, { pal, life: 0.8, w: 0.15, glow: 0.9 }); if (i < 2) ring(S, dst, (4 + i * 2.5) * E, { pal, face: 'cam', life: 0.5, w: 0.18, glow: 0.8 }); });
   pillar(S, C.dh, 1.3 * E, 10, { pal, life: 0.9, glow: 0.7 });
   // rings of giant petals thrown outward
