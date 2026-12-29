@@ -7,7 +7,6 @@ import { clip } from '../kit/index.js';
 export const V = (x = 0, y = 0, z = 0) => (Array.isArray(x) ? new THREE.Vector3(x[0], x[1], x[2]) : x.isVector3 ? x.clone() : new THREE.Vector3(x, y, z));
 export const f = (v) => (+v).toFixed(5);
 export const v3 = (a) => { const v = V(a); return `vec3(${f(v.x)},${f(v.y)},${f(v.z)})`; };
-export const v2 = (a, b) => `vec2(${f(a)},${f(b)})`;
 const TAU = Math.PI * 2;
 
 // ---------- curves ----------
@@ -17,7 +16,6 @@ export function curve(pts, closed = false) {
   c.arcLengthDivisions = 200;
   const fn = (t) => c.getPointAt(clamp(t, 0, 1));
   fn.tan = (t) => c.getTangentAt(clamp(t, 0, 1));
-  fn.len = c.getLength(); fn.c = c;
   return fn;
 }
 /** Polyline sampled by arc length, keeping sharp corners. */
@@ -28,13 +26,6 @@ export function poly(pts) {
   const fn = (t) => {
     const d = clamp(t, 0, 1) * len; let i = 1; while (i < L.length - 1 && L[i] < d) i++;
     return P[i - 1].clone().lerp(P[i], (d - L[i - 1]) / Math.max(L[i] - L[i - 1], 1e-9));
-  };
-  fn.len = len; fn.knots = L.map((l) => l / len);
-  /** n+1 samples that include every corner. */
-  fn.samples = (n) => {
-    const out = [0];
-    for (let i = 1; i < L.length; i++) { const k = Math.max(1, Math.round(((L[i] - L[i - 1]) / len) * n)); for (let j = 1; j <= k; j++) out.push((L[i - 1] + ((L[i] - L[i - 1]) * j) / k) / len); }
-    return out;
   };
   return fn;
 }
@@ -79,10 +70,9 @@ const asW = (w, ...a) => (typeof w === 'function' ? asW(w(...a)) : typeof w === 
 // ---------- geometry ----------
 /**
  * Collects parametric surfaces. Each vertex carries aFx = (u, v, part, extra) for the shader.
- * Part 0 is the baked mesh.
  */
 export class Geo {
-  constructor() { this.p = []; this.n = []; this.fx = []; this.ao = []; this.face = []; this.w = []; this.i = []; this.mir = 1; }
+  constructor() { this.p = []; this.n = []; this.fx = []; this.ao = []; this.w = []; this.i = []; this.mir = 1; }
   get count() { return this.p.length / 3; }
   vert(p, n, o, u = 0, v = 0, extra = 0) {
     const s = this.mir;
@@ -90,7 +80,6 @@ export class Geo {
     const uv = o.uv ? o.uv(u, v, p) : [u, v];
     this.fx.push(uv[0], uv[1], o.part || 1, typeof o.extra === 'function' ? o.extra(u, v, p) : o.extra ?? extra);
     this.ao.push(typeof o.ao === 'function' ? o.ao(u, v, p) : o.ao ?? 1);
-    this.face.push(o.face ? 1 : 0);
     let w = asW(o.w, u, v, p);
     if (s < 0) w = w.map(([b, k]) => [b.replace(/L$/, 'R'), k]);
     this.w.push(w);
@@ -110,7 +99,7 @@ export class Geo {
     const N = gridNormals(P, U, W, o.wrap, o.flip);
     const base = this.count;
     for (let j = 0; j < W; j++) for (let i = 0; i < U; i++) {
-      const k = j * U + i; if (o.norm) o.norm(N[k], us[i], vs[j], P[k]);
+      const k = j * U + i;
       this.vert(P[k], N[k], o, us[i], vs[j]);
     }
     for (let j = 0; j < W - 1; j++) for (let i = 0; i < U - 1; i++) {
@@ -120,7 +109,7 @@ export class Geo {
     return this;
   }
 
-  /** Tube along a curve. r(t) radius. o.flat squashes along o.up. Ends are capped by default. */
+  /** Tube along a curve. r(t) radius. o.flat squashes along o.up. The far end is capped, the near end with o.capA. */
   tube(c, r, o) {
     const nv = o.seg || 16, nu = o.nu || 8, R = typeof r === 'function' ? r : () => r;
     let up = V(o.up || [0, 1, 0]);
@@ -131,10 +120,10 @@ export class Geo {
       up = N; fr.push({ C: c(t), S, N, T, t });
     }
     const flat = o.flat || 1, rows = [];
-    const capA = o.capA ?? false, capB = o.capB ?? true;
+    const capA = o.capA ?? false;
     if (capA) { const F = fr[0], rr = R(0); for (const a of [1, 0.6]) rows.push({ ...F, C: F.C.clone().addScaledVector(F.T, -rr * Math.sin(a * 1.57) * 0.8), r: rr * Math.cos(a * 1.57) }); }
     for (const F of fr) rows.push({ ...F, r: R(F.t) });
-    if (capB) { const F = fr[nv], rr = R(1); for (const a of [0.5, 1]) rows.push({ ...F, C: F.C.clone().addScaledVector(F.T, rr * Math.sin(a * 1.57) * 0.8), r: rr * Math.cos(a * 1.57) }); }
+    { const F = fr[nv], rr = R(1); for (const a of [0.5, 1]) rows.push({ ...F, C: F.C.clone().addScaledVector(F.T, rr * Math.sin(a * 1.57) * 0.8), r: rr * Math.cos(a * 1.57) }); }
     const vs = rows.map((_, j) => j / (rows.length - 1));
     const row = (v) => rows[Math.round(v * (rows.length - 1))];
     const map = (x) => (typeof x === 'function' ? (u, v, p) => x(u, row(v).t, p) : x);
@@ -167,7 +156,6 @@ export class Geo {
         if (ev < rim) { const q = P[Math.max(0, j - 1) * U + i], d = P[Math.min(W - 1, j + 1) * U + i].clone().sub(q).normalize(); out.addScaledVector(d, 1 - ev / rim); }
         if (sides && eu * (o.sideK ?? 2) < rim) { const q = P[j * U + Math.max(0, i - 1)], d = P[j * U + Math.min(U - 1, i + 1)].clone().sub(q).normalize(); out.addScaledVector(d, (u < 0.5 ? -1 : 1) * (1 - (eu * (o.sideK ?? 2)) / rim)); }
         n.addScaledVector(out, bevel).normalize();
-        if (o.norm) o.norm(n, u, v, p, s);
         this.vert(p, n, o, u, v, s);
       }
       for (let j = 0; j < W - 1; j++) for (let i = 0; i < U - 1; i++) {
@@ -190,18 +178,12 @@ export class Geo {
     }
     return this;
   }
-  /** Ellipsoid. */
-  blob(c, r, o) {
-    const q = o.q || new THREE.Quaternion(), C = V(c), R = V(r);
-    return this.grid(o.nu || 16, o.seg || 10, (u, v) => { const a = u * TAU, b = v * Math.PI; return V(Math.sin(b) * Math.cos(a) * R.x, Math.cos(b) * R.y, Math.sin(b) * Math.sin(a) * R.z).applyQuaternion(q).add(C); }, { ...o, wrap: true });
-  }
-
   /** Pack into typed arrays in the kit's layout. */
   pack(bones) {
     const bi = {}; bones.forEach((b, i) => (bi[b.name] = i));
     const n = this.count, aux = new Uint8Array(n * 4), si = new Uint8Array(n * 4), sw = new Uint8Array(n * 4);
     for (let i = 0; i < n; i++) {
-      aux[i * 4] = Math.round(clamp(this.ao[i], 0, 1) * 255); aux[i * 4 + 1] = this.face[i] * 255;
+      aux[i * 4] = Math.round(clamp(this.ao[i], 0, 1) * 255);
       const L = this.w[i].filter((x) => x[1] > 0.002).sort((a, b) => b[1] - a[1]).slice(0, 4); let tot = 0, acc = 0; for (const x of L) tot += x[1];
       L.forEach(([b, k], j) => { if (bi[b] === undefined) throw new Error('unknown bone ' + b); si[i * 4 + j] = bi[b]; sw[i * 4 + j] = Math.round((k / tot) * 255); acc += sw[i * 4 + j]; });
       sw[i * 4] += 255 - acc;
@@ -227,9 +209,6 @@ function gridNormals(P, U, W, wrap, flip) {
   return N;
 }
 
-/** Ruled membrane between a root curve and an edge curve, with optional bow along a direction. */
-export const ruled = (root, edge, bow) => (u, v) => { const p = root(u).lerp(edge(u), v); if (bow) bow(p, u, v); return p; };
-
 /**
  * Spiky fin: `edge` alternates valley, tip, valley, ... Each blade edge bows by `bow`.
  * Returns { fn, us } for Geo.fin.
@@ -247,7 +226,7 @@ export function spikes(root, edge, { bow = 0.08, n = 4, center = null } = {}) {
   pts.push(E[E.length - 1].clone());
   const N = pts.length - 1, us = pts.map((_, i) => i / N);
   const at = (u) => pts[Math.round(u * N)].clone();
-  return { us, fn: (u, v) => root(u).lerp(at(u), v), at };
+  return { us, fn: (u, v) => root(u).lerp(at(u), v) };
 }
 
 // ---------- shader plumbing ----------
@@ -261,7 +240,7 @@ float gBump = 0., gGloss = 0., gSoft = 0.;
 `;
 
 // Surface-gradient bump from gBump (model units) and a soft wet sheen scaled by gGloss.
-export const FX_HOOKS = {
+const FX_HOOKS = {
   fnorm: `{
   vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition);
   vec3 r1 = cross(sy, normal), r2 = cross(normal, sx);
@@ -300,19 +279,21 @@ export function withSurface(mod) {
     .then((r) => { if (!r.ok) throw new Error(mod.def.id + ' asset ' + r.status); return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); })
     .then((buf) => {
       const hl = new DataView(buf).getUint32(0, true), m = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, hl)));
-      const q = new Int16Array(buf.slice(m.fxAt, m.fxAt + m.nv * 8)), out = new Float32Array(m.nv * 4);
+      const at = +m.fxAt, q = new Int16Array(buf.slice(at, at + m.nv * 8)), out = new Float32Array(m.nv * 4);
       for (let i = 0; i < out.length; i++) out[i] = (q[i] / 32767) * m.fxScale[i & 3];
       fx = new THREE.BufferAttribute(out, 4);
     }).catch((e) => { pending = null; throw e; }));
+  // `sculpt` stays hidden so that tools/bake/kit.mjs --all skips these species.
   return {
-    ...mod,
+    def: mod.def, skeleton: mod.sculpt,
     preload: () => Promise.all([mod.preload(), load()]),
     make(shiny) { mod.def.surface = fx; return fx ? mod.make(shiny) : null; },
   };
 }
 
 /** Feed the surface coordinates to the kit material and add the shared shading hooks. */
-export function install(ctx, def, hooks = FX_HOOKS) {
+export function install(ctx, def) {
+  const hooks = FX_HOOKS;
   const geo = ctx.mesh.geometry, m = ctx.mesh.material, prev = m.onBeforeCompile;
   if (!geo.attributes.aFx) geo.setAttribute('aFx', def.surface);
   ctx.u.uFx = { value: new THREE.Vector4() };
@@ -337,7 +318,6 @@ export function channels(names) {
   const conv = (o) => { const r = {}; for (const k in o) { if (map[k]) r[map[k]] = o[k]; else if (SPARE.includes(k) && names[SPARE.indexOf(k)]) throw new Error('channel taken ' + k); else r[k] = o[k]; } return r; };
   const zero = {}; for (const k of [...SPARE, ...DRIVEN]) zero[k] = 0;
   return {
-    map: conv,
     /** Pose for idle/battle/windup/strike, clearing the kit defaults. */
     pose: (o) => ({ ...zero, ...conv(o) }),
     clip: (dur, keys, extra) => clip(dur, keys.map(([t, o, e]) => [t, conv(o), e]), extra),
@@ -362,7 +342,7 @@ export class Spring3 {
 
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _a = V(), _b = V(), _c = V();
 /** Transform of a bone in pivot space. */
-export function inPivot(bone, pivot, out) {
+function inPivot(bone, pivot, out) {
   out.copy(bone.matrix);
   for (let b = bone.parent; b && b !== pivot; b = b.parent) out.premultiply(b.matrix);
   return out;
@@ -380,26 +360,26 @@ export class Dangle {
     this.seg = this.rest.slice(1).map((p, i) => p.clone().sub(this.rest[i]));
     this.len = this.seg.map((s) => s.length());
     this.pts = this.rest.map((p) => p.clone()); this.vel = this.rest.map(() => V());
-    this.k = o.k ?? 160; this.fall = o.fall ?? 0.6; this.c = o.c ?? 9; this.grav = o.grav ?? 0; this.floor = o.floor ?? 0.01; this.bend = o.bend ?? 0.7; this.ready = false; this.wq = new THREE.Quaternion();
-    this.M = new THREE.Matrix4(); this.rq = new THREE.Quaternion(); this.tg = this.rest.map(() => V());
+    this.k = o.k ?? 160; this.fall = o.fall ?? 0.6; this.c = o.c ?? 9; this.floor = o.floor ?? 0.01; this.bend = o.bend ?? 0.7; this.ready = false; this.wq = new THREE.Quaternion();
+    this.M = new THREE.Matrix4(); this.tg = this.rest.map(() => V());
   }
-  /** offset(i, out) adds a pivot-space displacement to the target of point i. */
-  update(dt, offset, stiff = 1, collide = null) {
+  /** offset(i, p) shifts the target of point i; collide(p) may push a simulated point. */
+  update(dt, offset, collide = null) {
     const { b, pts, vel, seg, len } = this, n = b.length;
     inPivot(b[0].parent, this.ctx.pivot, this.M);
-    this.M.decompose(_a, _q, _b); this.rq.copy(_q);
+    this.M.decompose(_a, _q, _b);
     const root = _c.copy(b[0].position).applyMatrix4(this.M);
     const floor = this.floor - this.ctx.pivot.position.y;
     if (!this.ready) { pts[0].copy(root); for (let i = 0; i < n; i++) pts[i + 1].copy(seg[i]).applyQuaternion(_q).add(pts[i]); this.ready = true; }
     pts[0].copy(root); this.tg[0].copy(root);
     for (let i = 0; i < n; i++) {
-      const T = this.tg[i + 1].copy(seg[i]).applyQuaternion(this.rq).add(this.tg[i]);
-      T.y -= this.grav * len[i]; if (offset) offset(i, T);
+      const T = this.tg[i + 1].copy(seg[i]).applyQuaternion(_q).add(this.tg[i]);
+      if (offset) offset(i, T);
     }
     const steps = Math.ceil(dt / 0.012), h = dt / Math.max(steps, 1);
     for (let i = 0; i < n; i++) {
-      const tgt = _a.subVectors(this.tg[i + 1], this.tg[i]).add(pts[i]).lerp(this.tg[i + 1], 0.5);
-      const k = this.k * stiff * lerp(1, this.fall, n > 1 ? i / (n - 1) : 0), P = pts[i + 1], W = vel[i + 1];
+      const tgt = _a.subVectors(this.tg[i + 1], this.tg[i]).add(pts[i]).lerp(this.tg[i + 1], 0.8);
+      const k = this.k * lerp(1, this.fall, n > 1 ? i / (n - 1) : 0), P = pts[i + 1], W = vel[i + 1];
       for (let s = 0; s < steps; s++) { W.x += ((tgt.x - P.x) * k - W.x * this.c) * h; W.y += ((tgt.y - P.y) * k - W.y * this.c) * h; W.z += ((tgt.z - P.z) * k - W.z * this.c) * h; P.addScaledVector(W, h); }
       if (collide && i > 0) collide(P);
       _b.subVectors(P, pts[i]); if (_b.lengthSq() < 1e-12) _b.copy(seg[i]); _b.normalize();

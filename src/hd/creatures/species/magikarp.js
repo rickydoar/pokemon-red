@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { clamp, lerp, smooth, damp } from '../../../core.js';
 import { creature } from '../kit/index.js';
-import { V, f, v3, curve, poly, profile, chainW, mixW, Geo, spikes, FX_HEAD, install, withSurface, channels, Spring, Spring3, Dangle, Probes, refresh } from '../families/gyarados.js';
+import { V, f, v3, curve, poly, profile, chainW, mixW, Geo, spikes, FX_HEAD, install, withSurface, channels, Spring, Dangle, Probes, refresh, setBounds } from '../families/gyarados.js';
 
 const TAU = Math.PI * 2;
 const CY = 0.5, CZ = 0.12;          // body center
@@ -106,10 +106,10 @@ function buildGeo() {
   const top = (t, d = 0.035) => V(0, CY + HH(t) - d, zAt(t)), bot = (t, d = 0.035) => V(0, CY - HH(t) * 0.96 + d, zAt(t));
   const T = top(0.7, 0);
   const tp = (z, y) => V(0, T.y + y, T.z + z);
-  crown(G, [top(0.59), top(0.72), top(0.87)], [tp(0.085, -0.01), tp(0.065, 0.25), tp(0.01, 0.135), tp(-0.15, 0.28), tp(-0.1, 0.075), tp(-0.27, 0.1), tp(-0.14, -0.11)], { center: tp(-0.02, -0.1), bow: 0.03, w: (u, v) => mixW([['mid', 1]], [['crown', 1]], smooth(0, 0.6, v)) });
+  crown(G, [top(0.59), top(0.72), top(0.87)], [tp(0.085, -0.01), tp(0.065, 0.25), tp(0.01, 0.135), tp(-0.15, 0.28), tp(-0.1, 0.075), tp(-0.27, 0.1), tp(-0.14, -0.11)], { center: tp(-0.02, -0.1), bow: 0.03, w: (u, v) => mixW(bodyW(lerp(zAt(0.59), zAt(0.87), u)), [['crown', 1]], 0.5 * smooth(0.1, 1, v)) });
   const B = bot(0.62, 0);
   const bp = (z, y) => V(0, B.y - y, B.z + z);
-  crown(G, [bot(0.42), bot(0.62), bot(0.82)], [bp(0.13, -0.01), bp(0.13, 0.075), bp(0.095, 0.06), bp(0.07, 0.14), bp(0.02, 0.075), bp(-0.04, 0.15), bp(-0.06, 0.065), bp(-0.18, 0.1), bp(-0.13, -0.05)], { center: bp(0, -0.1), thick: 0.022, w: (u, v) => mixW(bodyW(lerp(zAt(0.42), zAt(0.82), u)), [['belly', 1]], smooth(0, 0.6, v)) });
+  crown(G, [bot(0.42), bot(0.62), bot(0.82)], [bp(0.13, -0.01), bp(0.13, 0.075), bp(0.095, 0.06), bp(0.07, 0.14), bp(0.02, 0.075), bp(-0.04, 0.15), bp(-0.06, 0.065), bp(-0.18, 0.1), bp(-0.13, -0.05)], { center: bp(0, -0.1), thick: 0.022, w: (u, v) => mixW(bodyW(lerp(zAt(0.42), zAt(0.82), u)), [['belly', 1]], 0.4 * smooth(0.1, 1, v)) });
 
   // tail
   const tz = Z1 + 0.02;
@@ -188,10 +188,10 @@ if (part < 1.5) {
   gIn = .8;
 } else if (part < 4.5) {
   vec2 e = uv;
-  float blink = uEye.x, hurt = uEye.w, happy = uEye.z;
+  float blink = uEye.x, hurt = uEye.w;
   vec3 ec = mix(uWhite, uWhite*vec3(.78,.8,.92), smoothstep(.55,1.,length(e))*.8);
-  vec2 ip = e - vec2(-.12, .02) - vec2(uEye2.x*side, uEye2.y)*.22 - uFx.xy*vec2(1.,1.);
-  float pr = .115*(1.-uEye2.z*.3-uEye.y*.2);
+  vec2 ip = e - vec2(-.12, .02) - vec2(uEye2.x*side, uEye2.y)*.22 - uFx.xy;
+  float pr = .115*(1.-uEye2.z*.3-uEye.y*.2+uEye.z*.4);
   ec = mix(ec, vec3(.01), fAA(length(ip)-pr));
   // X eyes when struck
   float xd = min(abs(e.x-e.y), abs(e.x+e.y))*.707-.07;
@@ -225,7 +225,7 @@ if (part < 1.5) {
 `;
 
 // ---------- animation ----------
-const K = channels(['lift', 'fwd', 'shift', 'pitch', 'yaw', 'bank', 'bend', 'arch', 'thrash', 'fins', 'spread', 'gape', 'squash', 'droop', 'flare', 'shiver', 'twirl']);
+const K = channels(['lift', 'fwd', 'shift', 'pitch', 'yaw', 'bank', 'bend', 'arch', 'thrash', 'spread', 'gape', 'squash', 'droop', 'flare', 'shiver', 'twirl']);
 
 const clips = {
   intro: K.clip(1.3, [
@@ -284,17 +284,16 @@ function rig(ctx) {
   install(ctx, def);
   const probes = new Probes(ctx, 400, (i, A) => A.aFx.getZ(i) !== P_BARB);
   const mir = (s) => BARB.map((p) => V(p.x * s, p.y, p.z));
-  const barbs = [1, -1].map((s) => new Dangle(ctx, BARB_B.map((n) => (s > 0 ? n : n.replace(/L$/, 'R'))), mir(s), { k: 140, fall: 0.35, c: 7, floor: 0.015 }));
-  ctx.st = { k: K.view(ctx.o), probes, barbs, swim: Math.random() * 6, flap: 0, lag: new Spring(90, 8), lagA: new Spring(90, 8), fin: new Spring(120, 9), vel: V(), prev: V(), look: V(), lookT: 0, lookC: V(), burst: 0, burstT: 3, twirl: 0 };
+  const barbs = [1, -1].map((s) => new Dangle(ctx, BARB_B.map((n) => (s > 0 ? n : n.replace(/L$/, 'R'))), mir(s), { k: 220, fall: 0.5, c: 14, floor: 0.015, bend: 0.4 }));
+  ctx.st = { k: K.view(ctx.o), probes, barbs, swim: Math.random() * 6, flap: 0, lag: new Spring(90, 8), lagA: new Spring(90, 8), fin: new Spring(120, 9), look: V(), lookT: 0, lookC: V(), burst: 0, burstT: 3, twirl: 0, keepOut: (p) => keepOut(p, ctx.B.core.matrix) };
 }
 
 const _e = new THREE.Euler(0, 0, 0, 'YXZ'), _o = V(), _inv = new THREE.Matrix4();
-let _core = null;
 // Push a barbel point out of the body ellipsoid.
-function keepOut(p) {
+function keepOut(p, M) {
   _o.copy(p).applyMatrix4(_inv); _o.z += 0.04;
   const rx = 0.21, ry = 0.28, rz = 0.37, d = Math.hypot(_o.x / rx, _o.y / ry, _o.z / rz);
-  if (d < 1 && d > 1e-4) { _o.multiplyScalar(1 / d); _o.z -= 0.04; p.copy(_o.applyMatrix4(_core.matrix)); }
+  if (d < 1 && d > 1e-4) { _o.multiplyScalar(1 / d); _o.z -= 0.04; p.copy(_o.applyMatrix4(M)); }
 }
 function pose(ctx) {
   const { B, o, t, dt, mv, bat, pivot, st } = ctx, k = st.k;
@@ -326,7 +325,7 @@ function pose(ctx) {
   for (let i = 1; i < SPINE.length; i++) {
     const b = B[SPINE[i]], w = Math.sin(sw - i * 1.1);
     const bend = lerp(k.bend, lag, i / 4);
-    b.rotation.set((lerp(k.arch, lagA, i / 4) * 0.16 + (i > 2 ? -0.05 * (1 - live) : 0)) * (0.5 + i * 0.2), (w * amp + bend * 0.28) * (0.6 + i * 0.25), 0);
+    b.rotation.set((lerp(k.arch, lagA, i / 4) * 0.16 + (i > 2 ? -0.05 * (1 - live) : 0)) * (0.5 + i * 0.2), (w * amp + bend * 0.24) * (0.6 + i * 0.25), 0);
   }
   B.crown.rotation.z = Math.sin(sw - 1.5) * amp * 0.5 + lag * 0.1;
   B.belly.rotation.z = -Math.sin(sw - 1.5) * amp * 0.6;
@@ -345,21 +344,22 @@ function pose(ctx) {
   // gulping lips
   const gulp = (Math.sin(t * 3.1) * 0.5 + 0.5) ** 2;
   const gape = clamp(k.gape + gulp * 0.6 * live + o.mouth * 0.5, -0.6, 1.3);
-  B.lip.scale.set(1 + gape * 0.14, 1 + gape * 0.1 - (gape < 0 ? -gape * 0.35 : 0), 1 + gape * 0.3);
+  B.lip.scale.set(1 + gape * 0.12, 1 + gape * 0.08 - (gape < 0 ? -gape * 0.25 : 0), 1 + gape * 0.2);
 
   // keep above ground
   refresh(B.root);
   const lo = st.probes.minY();
   if (lo < 0.005) { core.position.y += 0.005 - lo; refresh(B.root); }
+  if (!st.boxed) { st.boxed = true; const b = st.probes.box(new THREE.Box3()); b.min.y -= 0.1; setBounds(ctx, b); }
 
   // barbels
-  _inv.copy(core.matrix).invert(); _core = core;
+  _inv.copy(core.matrix).invert();
   for (let i = 0; i < 2; i++) {
     const s = i ? -1 : 1;
     st.barbs[i].update(dt, (j, p) => {
       p.x += s * (0.004 + k.flare * 0.03 + Math.sin(t * 2.3 - j * 0.8 + i) * 0.008 * live);
       p.z += Math.sin(t * 1.9 - j * 0.7 + i * 2) * 0.01 * live - mv * 0.02 - k.flare * 0.015;
-    }, 1, keepOut);
+    }, st.keepOut);
   }
   // darting pupils
   st.lookT -= dt; if (st.lookT < 0) { st.lookT = 0.8 + Math.random() * 2.5; st.look.set((Math.random() - 0.5) * 0.4, (Math.random() - 0.5) * 0.3, 0); }
@@ -395,7 +395,8 @@ const def = {
     S.mouth({ at: [0, MY, Z0], n: [0, 0, 1], none: true, inside: 0x7a1830 });
   },
   surfaceGeo: buildGeo,
-  attach(ctx) { rig(ctx); return {}; },
+  // Magikarp never blinks on its own.
+  attach(ctx) { rig(ctx); return { update: () => { ctx.u.uEye.value.x = clamp(ctx.o.blink, 0, 1); } }; },
   anim: {
     plan: 'float', pose, clips, fast, fidgets, fall: 'none',
     battle: K.pose({ pitch: 0.1, spread: 0.3, angry: 0.3 }),
