@@ -82,7 +82,7 @@ export const CAVE_PATH = [[0, 40, 6], [0, 26, 6], [-14, 14, 9], [-6, 0, 6], [12,
 function caveD(x, z) { let best = 1e9; for (let i = 0; i < CAVE_PATH.length - 1; i++) { const [ax, az, aw] = CAVE_PATH[i], [bx, bz, bw] = CAVE_PATH[i + 1]; const dx = bx - ax, dz = bz - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0, 1); best = Math.min(best, Math.hypot(x - ax - dx * t, z - az - dz * t) - (aw + (bw - aw) * t)); } return best; }
 function cave() {
   const a = new Area('cave'), S3 = a.scene, R = rng(21); a.indoor = true; a.cave = true; a.name = 'Mt. Moon'; a.biome = 'cave';
-  a.inside = (x, z) => caveD(x, z) < -0.6; a.ends = { west: { x: 0, z: 44, spawn: { x: 0, z: 40 } }, east: { x: -4, z: -51.5, spawn: { x: -4, z: -47 } } };
+  a.inside = (x, z) => caveD(x, z) < -0.6; a.ends = { west: { x: 0, z: 44, spawn: { x: 0, z: 40 } }, east: { x: -4, z: -51, spawn: { x: -4, z: -47 } } }; a.caveD = caveD;
   const L = indoorLight(S3, 0x8898d8, 0x2a2438, 1.1, 0x07060c); L.intensity = 1.3; Object.assign(L.shadow.camera, { left: -30, right: 30, top: 55, bottom: -55, far: 120 }); L.position.set(15, 50, 15); L.shadow.camera.updateProjectionMatrix();
   S3.fog = new THREE.FogExp2(0x0a0a18, 0.012);
   const W = 70, D = 130, g = new THREE.PlaneGeometry(W, D, 105, 195).rotateX(-Math.PI / 2), p = g.attributes.position, col = new Float32Array(p.count * 3), c = new THREE.Color();
@@ -96,7 +96,7 @@ function cave() {
   inst(S3, new THREE.SphereGeometry(1, 8, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color(2, 2, 2) }), mush);
   CAVE_PATH.forEach(([x, z], i) => pointLight(S3, i % 2 ? 0x70b0ff : 0xc090ff, 45, 26, x, 4, z));
   for (const [x, z] of [[-17, 12], [16, -9]]) { const wm = waterMat(0x102060, 0x3070c0); const wp = new THREE.Mesh(new THREE.CircleGeometry(3, 32).rotateX(-Math.PI / 2), wm); wp.position.set(x, 0.05, z); S3.add(wp); a.circ(x, z, 3); a.updaters.push((dt, t) => (wm.uniforms.time.value = t)); }
-  const B = new Batch(); for (const e of Object.values(a.ends)) { B.sph('glow', 0x8090a0, e.x, 1.5, e.z + Math.sign(e.z) * 1.5, 2.5); }
+  const B = new Batch(); for (const e of Object.values(a.ends)) { B.sph('glow', 0x606870, e.x, 1.2, e.z + Math.sign(e.z) * 2.2, 2.4); B.at(e.x, 0, e.z + Math.sign(e.z) * 1.2, 0, () => { for (const s of [-1, 1]) B.box('wood', 0x6a4a30, s * 2.4, 1.8, 0, 0.4, 3.8, 0.4); B.box('wood', 0x6a4a30, 0, 3.7, 0, 5.4, 0.4, 0.4); }); }
   B.cyl('rock', 0x8a8098, -4, 0.4, -38, 1.6, 0.8); a.circ(-4, -38, 1.7); B.build(S3, worldMats());
   a.follow = pointLight(S3, 0xffd0a0, 14, 16, 0, 4, 0);
   const sp = particles(200, 0x80a0ff, 0.15), pos = sp.geometry.attributes.position; S3.add(sp); const seeds = Array.from({ length: 200 }, () => { const q = CAVE_PATH[Math.floor(R() * 8)]; return [q[0] + (R() - 0.5) * 12, R() * 4, q[1] + (R() - 0.5) * 12]; });

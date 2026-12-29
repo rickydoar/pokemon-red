@@ -40,7 +40,7 @@ class Kit {
   mat(c, o = {}) {
     const key = c + JSON.stringify(o); if (this.cache[key]) return this.cache[key];
     const col = new THREE.Color(c); if (this.shiny && !o.keep && c !== 0x111111 && c !== 0xffffff) col.offsetHSL(0.13, 0.1, 0.03);
-    const { keep: _k, glow, ...rest } = o;
+    const { glow, ...rest } = o; delete rest.keep;
     const m = glow ? new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: glow, roughness: 0.4, ...rest }) : new THREE.MeshPhysicalMaterial({ color: col, roughness: 0.55, clearcoat: 0.25, clearcoatRoughness: 0.5, sheen: 0.6, sheenColor: new THREE.Color(0xffffff), sheenRoughness: 0.5, ...rest });
     m.userData.e = m.emissive.clone(); m.userData.ei = m.emissiveIntensity;
     this.mats.push(m); return (this.cache[key] = m);
@@ -243,7 +243,7 @@ const B = {
   omanyte: (k) => { const c = 0x78c0e8; k.float = 0.1; k.s(0xf0e4c8, 0, 0.55, -0.1, 0.18, 0.36, 0.36); k.both((sd) => { k.mesh(TOR, 0xb8a480, sd * 0.16, 0.55, -0.1, 0.2, 0.2, 0.1).rotation.y = Math.PI / 2; k.mesh(TOR, 0xb8a480, sd * 0.18, 0.55, -0.1, 0.09, 0.09, 0.1).rotation.y = Math.PI / 2; }); const h = k.head(c, 0, 0.38, 0.2, 0.2, 0.18, 0.16); k.eyes(h, 0.5, 0.25, 0.07, 0x111111, { w: 0.6, h: 1.4 }); for (let i = 0; i < 10; i++) { const a = (i / 10) * 6.28; k.grp(0, 0.3, 0.15, () => k.tube(c, [[Math.cos(a) * 0.1, 0, Math.sin(a) * 0.1], [Math.cos(a) * 0.25, -0.2, Math.sin(a) * 0.25], [Math.cos(a) * 0.4, -0.25, Math.sin(a) * 0.4]], 0.04, 0.02), (g, t) => { g.rotation.z = Math.sin(t * 4 + i) * 0.12; }); } },
   kabuto: (k) => { k.mesh(HALF, k.mat(0x9a6a40, { side: THREE.DoubleSide, clearcoat: 0.8 }), 0, 0.12, 0, 0.45, 0.32, 0.5); k.s(0x111111, 0, 0.14, 0.05, 0.4, 0.12, 0.42); k.both((sd) => { k.s(k.mat(0xff3060, { glow: 2 }), sd * 0.12, 0.1, 0.47, 0.06, 0.02, 0.02); k.s(0x111111, sd * 0.15, 0.36, 0.28, 0.03); for (let i = 0; i < 2; i++) k.spike(0xe0c050, sd * 0.2, 0.12, 0.1 + i * 0.15, sd * 0.1, -0.12, 0.1, 0.04); }); },
 };
-const SIZE = { ivysaur: 1.35, venusaur: 2, charmeleon: 1.3, charizard: 1.9, wartortle: 1.3, blastoise: 1.9, caterpie: 0.75, weedle: 0.75, pidgey: 0.85, rattata: 0.85, spearow: 0.9, pidgeotto: 1.3, raticate: 1.4, onix: 1.8, gyarados: 1.8, pikachu: 0.85, geodude: 1.1, staryu: 1, starmie: 1.4, beedrill: 1.3, butterfree: 1.2, zubat: 1.1 };
+const SIZE = { ivysaur: 1.35, venusaur: 1.9, charmeleon: 1.3, charizard: 1.9, wartortle: 1.3, blastoise: 1.9, caterpie: 0.75, weedle: 0.75, pidgey: 0.85, rattata: 0.85, spearow: 0.9, pidgeotto: 1.3, raticate: 1.4, onix: 1.8, gyarados: 1.8, pikachu: 0.85, geodude: 1.1, staryu: 1, starmie: 1.4, beedrill: 1.3, butterfree: 1.2, zubat: 1.1 };
 
 export function makeCreature(id, shiny = false) {
   const k = new Kit(shiny); B[id](k);
@@ -267,6 +267,7 @@ export function makeCreature(id, shiny = false) {
     flash(col = 0xffffff, v = 0) { for (const m of k.mats) { if (v > 0) { m.emissive.set(col); m.emissiveIntensity = v; } else { m.emissive.copy(m.userData.e); m.emissiveIntensity = m.userData.ei; } } },
     dispose() { k.mats.forEach((m) => m.dispose()); k.root.removeFromParent(); },
   };
+  c.scale = s; c.center = (box.min.y + box.max.y) / 2 * s + baseY * s; c.zoff = (box.min.z + box.max.z) / 2 * s;
   return c;
 }
 export const CREATURE_IDS = Object.keys(B);

@@ -158,10 +158,33 @@ export const ITEMS = {
   parcel: { name: "Oak's Parcel", key: 1, icon: '📦', desc: 'A parcel for Professor Oak.' },
   tm_bomb: { name: 'TM: Rock Tomb', key: 1, tm: 'rocktomb', icon: '💿', desc: 'Teaches Rock Tomb. Reusable.' },
   tm_pulse: { name: 'TM: Water Pulse', key: 1, tm: 'waterpulse', icon: '💿', desc: 'Teaches Water Pulse. Reusable.' },
+  helix: { name: 'Helix Fossil', key: 1, icon: '🐚', desc: 'A spiral fossil. The Pewter Museum can revive it.' },
+  dome: { name: 'Dome Fossil', key: 1, icon: '🪨', desc: 'A dome-shaped fossil. The Pewter Museum can revive it.' },
+  nugget: { name: 'Nugget', price: 1500, sellOnly: 1, icon: '🪙', desc: 'Pure gold. Sells for ₽1500 at any Mart.' },
   ticket: { name: 'S.S. Ticket', key: 1, icon: '🎫', desc: 'Passage aboard a cruise ship in Vermilion City.' },
 };
 
 export const expFor = (l) => (l <= 1 ? 0 : l * l * l);
+// Generous curve: low-level members catch up fast, members far ahead gain less.
+export function expGain(foe, me, trainer, active) {
+  let g = (DEX[foe.id].exp * foe.lv) / 3.2 * (trainer ? 1.5 : 1.15);
+  g *= clamp(1 + (foe.lv + 2 - me.lv) * 0.18, 0.3, 2.2);
+  if (!active) g *= me.lv < foe.lv ? 0.9 : 0.6;
+  return Math.max(1, Math.round(g));
+}
+export const STATUS = { par: ['PAR', '#e0b020', 'is paralyzed'], psn: ['PSN', '#a050c0', 'was poisoned'], brn: ['BRN', '#e06030', 'was burned'], slp: ['SLP', '#7a86a0', 'fell asleep'] };
+export const STATNAMES = { hp: 'HP', atk: 'Attack', def: 'Defense', spa: 'Sp. Atk', spd: 'Sp. Def', spe: 'Speed', acc: 'Accuracy' };
+// Raises a mon level by level. Returns list of {lv, learn:[ids], gain:{}}
+export function addExp(m, amt) {
+  const ups = []; m.exp += amt;
+  while (m.lv < 60 && m.exp >= expFor(m.lv + 1)) {
+    const old = m.stats; m.lv++; m.stats = calcStats(m);
+    if (m.hp > 0) m.hp += m.stats.hp - old.hp;
+    ups.push({ lv: m.lv, learn: learnable(m, m.lv), gain: Object.fromEntries(Object.keys(old).map((k) => [k, m.stats[k] - old[k]])) });
+  }
+  return ups;
+}
+export const learnable = (m, lv) => DEX[m.id].learn.filter(([l, id]) => l === lv && !m.moves.some((x) => x.id === id)).map(([, id]) => id);
 export const nameOf = (m) => m.nick || DEX[m.id].name;
 export function calcStats(m) {
   const b = DEX[m.id].base, L = m.lv;
@@ -178,6 +201,7 @@ export function movesAt(id, lv) {
 }
 export const mkMove = (id) => ({ id, pp: MOVES[id].pp });
 let uid = Date.now();
+export const BADGES = [['boulder', 'Boulder Badge', '#a8a29a'], ['cascade', 'Cascade Badge', '#4aa8ff']];
 export function makeMon(id, lv, o = {}) {
   const m = { uid: ++uid, id, lv, exp: expFor(lv), iv: Array.from({ length: 6 }, () => o.iv ?? randi(6, 31)), moves: (o.moves || movesAt(id, lv)).map(mkMove), status: null, slp: 0, shiny: o.shiny ?? Math.random() < 1 / 150, met: o.met || '' };
   m.stats = calcStats(m); m.hp = m.stats.hp;
@@ -211,7 +235,7 @@ export function calcDamage(a, d, mv, surge = false, fixed = false) {
   const def = D.stats[kd] * stageMul(crit ? Math.min(0, d.st[kd]) : d.st[kd]);
   let dmg = ((2 * A.lv) / 5 + 2) * mv.pow * (atk / def) / 50 + 2;
   if (DEX[A.id].types.includes(mv.type)) dmg *= 1.5;
-  dmg *= eff * (crit ? 1.5 : 1) * (fixed ? 0.92 : rand(0.85, 1)) * (surge ? 1.75 : 1);
+  dmg *= (eff > 2 ? 3 : eff) * (crit ? 1.5 : 1) * (fixed ? 0.92 : rand(0.85, 1)) * (surge ? 1.75 : 1);
   if (A.status === 'brn' && phys) dmg *= 0.5;
   return { dmg: Math.max(1, Math.floor(dmg)), eff, crit };
 }

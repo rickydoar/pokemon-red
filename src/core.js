@@ -171,10 +171,10 @@ export function signTex(text, { bg = '#1b2a24', fg = '#fff4dc', w = 512, h = 128
 }
 
 // ---------- game clock & tweens ----------
-export const clock = { t: 0, scale: 1, skip: false };
+export const clock = { t: 0, scale: 1, skip: false, stop: 0 };
 const tweens = new Set();
 export const ease = { lin: (t) => t, out: (t) => 1 - (1 - t) ** 3, in: (t) => t * t * t, io: (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2), back: (t) => 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2 };
-export function anim(dur, fn, e = ease.io) { return new Promise((res) => tweens.add({ t: 0, dur: Math.max(dur, 0.001), fn, e, res })); }
+export function anim(dur, fn, e = ease.io) { if (clock.skip) { fn?.(1, 1); return Promise.resolve(); } return new Promise((res) => tweens.add({ t: 0, dur: Math.max(dur, 0.001), fn, e, res })); }
 export const wait = (s) => anim(s, null);
 export function tickTweens(dt) {
   for (const tw of [...tweens]) {
@@ -188,7 +188,8 @@ export const input = { keys: new Set(), pressed: new Set(), dragX: 0, dragY: 0, 
 export function initInput(el) {
   addEventListener('keydown', (e) => {
     if (e.target.tagName === 'INPUT') return;
-    if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (['Space', 'Tab', 'Enter', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
     if (!e.repeat) input.pressed.add(e.code);
     input.keys.add(e.code);
   });
@@ -196,7 +197,7 @@ export function initInput(el) {
   addEventListener('blur', () => input.keys.clear());
   let down = false;
   el.addEventListener('pointerdown', (e) => { down = true; el.setPointerCapture(e.pointerId); });
-  el.addEventListener('pointerup', () => { down = false; });
+  el.addEventListener('pointerup', () => { down = false; }); el.addEventListener('pointercancel', () => { down = false; }); el.addEventListener('contextmenu', (e) => e.preventDefault());
   el.addEventListener('pointermove', (e) => { if (down) { input.dragX += e.movementX; input.dragY += e.movementY; } });
   el.addEventListener('wheel', (e) => { input.wheel += e.deltaY; }, { passive: true });
 }
