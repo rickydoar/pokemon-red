@@ -32,6 +32,7 @@ export const HUMAN_ANIMS = ANIMATIONS;
  *            knockouts in battle, and slump after losing. Off in the showcase and trailer.
  *   playing  name of the current animation, or null.
  *   height   standing height in metres.
+ *   jump     null, or { phase: 'wind' | 'air' | 'land', k, run, lead } to pose a jump (see humans/jump.js).
  *
  * play(name, opts) returns the duration in seconds, or 0 for an unknown name.
  *   opts.dur   overrides the duration.

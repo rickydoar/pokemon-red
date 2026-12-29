@@ -29,9 +29,11 @@ Pallet Town, Route 1 and the meadow battle arena have been rebuilt with a styliz
 | --- | --- |
 | Move | WASD or arrow keys |
 | Sprint | Shift |
-| Orbit camera | Drag with the mouse, or Q / R |
+| Jump | Space |
+| Orbit camera | Drag with the mouse, or Q / R. Outdoors and in Mt. Moon the camera follows behind you as you move. |
 | Zoom | Mouse wheel |
-| Interact, talk, confirm | E, Enter or Space |
+| Interact, talk | E or Enter |
+| Confirm in menus, dialogue and battles | E, Enter or Space |
 | Back / cancel | Esc, X or Backspace |
 | Menu | Esc or Tab |
 | Party / Bag / Pokédex / Map | P / B / X / M |
