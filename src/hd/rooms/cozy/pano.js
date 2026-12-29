@@ -70,9 +70,9 @@ function meadow(g, R) {
 
 function sea(g, R) {
   const hz = 240;
-  sky(g, '#3c88d8', '#9cccf0', '#fff0d8', hz);
+  sky(g, '#2f78d0', '#78b8ec', '#f4ecd8', hz);
   for (let i = 0; i < 7; i++) cumulus(g, R, (i / 7) * W + R() * 100, 130 + R() * 80, 40 + R() * 45);
-  const gr = g.createLinearGradient(0, hz, 0, H); gr.addColorStop(0, '#5aa8d8'); gr.addColorStop(0.4, '#3a98cc'); gr.addColorStop(1, '#48c8c0');
+  const gr = g.createLinearGradient(0, hz, 0, H); gr.addColorStop(0, '#3a88c8'); gr.addColorStop(0.4, '#2a88c4'); gr.addColorStop(1, '#38b8b8');
   g.fillStyle = gr; g.fillRect(0, hz, W, H - hz);
   for (const [x, w, h, c] of [[300, 260, 50, '#8aa8c8'], [1100, 180, 34, '#9ab8d0'], [1600, 320, 70, '#7aa0b8']]) {
     g.fillStyle = c; g.beginPath(); g.moveTo(x - w, hz + 1); g.bezierCurveTo(x - w * 0.5, hz - h * 1.3, x - w * 0.1, hz - h * 1.2, x + w * 0.2, hz - h * 0.6); g.bezierCurveTo(x + w * 0.5, hz - h * 0.5, x + w * 0.7, hz - h * 0.3, x + w, hz + 1); g.fill();
@@ -82,7 +82,7 @@ function sea(g, R) {
   g.fillStyle = '#e05040'; g.fillRect(1525, 140, 20, 12); g.fillRect(1523, 165, 25, 12); g.beginPath(); g.moveTo(1524, 112); g.lineTo(1535, 98); g.lineTo(1546, 112); g.fill();
   g.fillStyle = '#ffe080'; g.fillRect(1528, 111, 14, 10);
   for (let i = 0; i < 500; i++) { const t = R(), y = hz + 4 + t * t * (H - hz), l = 6 + t * 50; g.fillStyle = R() < 0.6 ? 'rgba(255,255,255,.35)' : 'rgba(20,80,150,.18)'; g.beginPath(); g.ellipse(R() * W, y, l, 1 + t * 2.5, 0, 0, 7); g.fill(); }
-  for (const [x, y, s, c] of [[700, 290, 1, '#ffffff'], [1900, 330, 1.5, '#ffd8a0'], [1250, 265, 0.6, '#ffffff']]) {
+  for (const [x, y, s, c] of [[640, 300, 1.3, '#ffffff'], [1850, 320, 1.5, '#ffd8a0'], [1250, 270, 0.7, '#ffffff'], [420, 268, 0.6, '#ffffff']]) {
     g.fillStyle = '#8a5a48'; g.beginPath(); g.moveTo(x - 30 * s, y); g.lineTo(x + 30 * s, y); g.lineTo(x + 20 * s, y + 10 * s); g.lineTo(x - 22 * s, y + 10 * s); g.fill();
     g.fillStyle = c; g.beginPath(); g.moveTo(x, y - 60 * s); g.lineTo(x + 26 * s, y - 6 * s); g.lineTo(x, y - 6 * s); g.fill();
     g.fillStyle = '#f08070'; g.beginPath(); g.moveTo(x - 4 * s, y - 48 * s); g.lineTo(x - 24 * s, y - 6 * s); g.lineTo(x - 4 * s, y - 6 * s); g.fill();

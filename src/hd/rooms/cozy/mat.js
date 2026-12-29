@@ -299,7 +299,7 @@ export function viewMat(U2, pano, o = {}) {
         float dn = max(-dot(V, vN), .3);
         vec2 sl = vec2(dot(V, T), V.y) / dn;
         vec2 base = (vUv - .5) * vSz.xy;
-        vec2 uv = vec2(vSz.z + base.x * .16 + sl.x * .12, .5 + base.y * .36 + clamp(sl.y + .75, -.8, .8) * .12);
+        vec2 uv = vec2(vSz.z + base.x * .16 + sl.x * .12, .5 - uSea * .07 + base.y * mix(.36, .3, uSea) + clamp(sl.y + .75, -.8, .8) * .12);
         uv.y = clamp(uv.y, .01, .99);
         // foliage sways, water ripples
         float sway = (1. - uSea) * smoothstep(.75, .3, uv.y);
@@ -310,7 +310,7 @@ export function viewMat(U2, pano, o = {}) {
         if (sea > 0.) {
           float w = texture2D(uNoise, vec2(uv.x * 6. + uTime * .01, uv.y * 14. + uTime * .004)).r;
           float w2 = texture2D(uNoise, vec2(uv.x * 9. - uTime * .012, uv.y * 20.)).g;
-          c += smoothstep(.62, .7, w * .6 + w2 * .5) * vec3(1., .95, .85) * .8 * sea;
+          c += smoothstep(.66, .72, w * .6 + w2 * .5) * vec3(1., .95, .85) * .5 * sea;
         }
         c *= uGain;
         // sunlight haze gathering at the frame
