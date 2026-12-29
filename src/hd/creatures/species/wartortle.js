@@ -1,18 +1,18 @@
 // Wartortle. Bake with: node tools/bake/blastoise.mjs wartortle
-import { turtle, Model, makeShell, shellGLSL, eyeGLSL, v3, v2, f5, ell, smin, smax, ss, mix, sat, clamp, cone, ellipsoid, tube, sweep, claw, merge, grid,
-  add, sub, mul, dot, cross, norm, lerp3, madd, frame, chainW, onSurf, normalAt, track, E, env, arc, ring } from '../families/blastoise.js';
+import { turtle, Model, makeShell, shellGLSL, eyeGLSL, v3, v2, f5, ell, smin, smax, ss, mix, sat, clamp, cone, ellipsoid, tube, sweep, claw, merge, add, sub,
+  dot, cross, norm, lerp3, madd, frame, chainW, onSurf, normalAt, track, E, env, arc, ring } from '../families/blastoise.js';
 
 const { sin, cos, PI, abs, max, min, atan2, hypot, pow, sqrt } = Math;
 
 // ---------------------------------------------------------------- layout
-const HC = [0, 0.69, 0.05], HR = [0.21, 0.182, 0.19];
+const HC = [0, 0.69, 0.05], HR = [0.212, 0.176, 0.19];
 const SC = [0, 0.355, -0.01];
 const SH = [0.155, 0.47, 0.07], AD = norm([0.86, -0.36, 0.36]), AL = 0.19;
 const AB = norm(add([-0.3, 0.35, 1], AD, -dot([-0.3, 0.35, 1], AD))); // elbow bends toward this
 const DIG = [[0.6, -0.9], [-0.7, 0], [0.6, 0.9]];
 const HIP = [0.115, 0.2, 0.04], KNEE = [0.14, 0.125, 0.07], ANK = [0.15, 0.058, 0.05];
 const TB = [0, 0.2, -0.1];
-const EAR0 = [0.14, 0.76, 0.035];
+const EAR0 = [0.135, 0.755, 0.03];
 
 const SHELL = makeShell({
   c: SC, a: 0.2, b: 0.22, back: 0.22, front: 0.17, rimR: 0.02, egg: 0.06, swell: [0.12, 0.06], uvk: 0.2, relief: 0.007,
@@ -33,7 +33,7 @@ function headF(x, y, z) {
 const neckF = cone([0, 0.5, 0.03], [0, 0.62, 0.04], 0.085, 0.09);
 const headAll = (x, y, z) => smin(headF(x, y, z), neckF(x, y, z), 0.04);
 
-const EYE = onSurf(headF, HC, [sin(0.56), 0.0, cos(0.56)]);
+const EYE = onSurf(headF, HC, [sin(0.55), 0.06, cos(0.55)]);
 const EYEN = norm(lerp3(normalAt(headF, EYE), norm(sub(EYE, HC)), 0.4));
 const MOUTH = onSurf(headF, HC, [0, -0.085, 0.2]);
 
@@ -93,11 +93,11 @@ function plume(pts, o) {
   const env0 = (t) => (t < pk ? mix(o.base ?? 0.55, 1, sin((t / pk) * PI / 2)) : pow(max(0, 1 - pow((t - pk) / (1 - pk), 1.5)), 0.8));
   const outer = (t) => o.W * env0(t), inner = (t) => o.W * (o.asym ?? 0.6) * env0(t);
   return sweep(pts.map((p) => ep(...p)), {
-    up: EN, fixedUp: true, nu: 16, nv: o.nv, w: 1, h: 1,
+    up: EN, fixedUp: true, nu: 20, nv: o.nv, w: 1, h: 1,
     sec: (cu, sv, t) => { const w = cu > 0 ? inner(t) : outer(t), th = o.H * (0.4 + 0.6 * env0(t)) * (1 - 0.5 * t); return [cu * max(w, 4e-4), sv * max(th, 4e-4) + (o.cup ?? 0.012) * cu * cu * sin(PI * t)]; },
     d: (cu, t, sv) => {
       const x = cu > 0 ? cu * inner(t) : cu * outer(t), edge = inner(t) * (o.lead ?? 0.2);
-      const panel = max(x - edge, -x - outer(t) * 0.7, (0.14 - t) * 0.3, (t - 0.86) * 0.3, -sv * 0.06 - 0.005);
+      const panel = max(x - edge, -x - outer(t) * 0.68, (0.16 - t) * 0.3, (t - 0.84) * 0.3, (0.15 - sv) * 0.04);
       const vein = abs(x - edge + 0.003) + max(0, 0.2 - t) * 0.2 + max(0, t - 0.7) * 0.2 + (sv < 0.2 || o.noVein ? 0.04 : 0);
       return [panel, vein, t, sv * 0.5 + 0.5];
     },
@@ -165,9 +165,9 @@ function model() {
 
   // ears
   const ears = merge(
-    plume([[0, -0.05, 0], [-0.012, 0.05, 0.006], [-0.008, 0.15, 0.005], [0.02, 0.24, -0.003], [0.065, 0.31, -0.015]], { W: 0.085, H: 0.03, nv: 20 }),
-    plume([[0.0, -0.04, -0.016], [0.04, 0.04, -0.018], [0.085, 0.12, -0.022], [0.125, 0.205, -0.03]], { W: 0.062, H: 0.024, nv: 16, w1: 1.6, noVein: true, lead: 0.5 }),
-    plume([[0.0, -0.055, 0.01], [0.04, -0.02, 0.016], [0.085, 0.02, 0.014], [0.12, 0.075, 0.006]], { W: 0.042, H: 0.02, nv: 12, w1: 1, noVein: true, lead: 0.4 }),
+    plume([[-0.01, -0.06, 0], [-0.012, 0.05, 0.006], [-0.006, 0.15, 0.005], [0.022, 0.24, -0.003], [0.068, 0.31, -0.015]], { W: 0.088, H: 0.04, nv: 20, base: 0.7 }),
+    plume([[0.0, -0.05, -0.018], [0.04, 0.04, -0.022], [0.085, 0.12, -0.028], [0.125, 0.205, -0.036]], { W: 0.062, H: 0.03, nv: 16, w1: 1.6, noVein: true, lead: 0.5, base: 0.7 }),
+    plume([[0.0, -0.06, 0.008], [0.04, -0.015, 0.02], [0.085, 0.025, 0.018], [0.118, 0.08, 0.01]], { W: 0.042, H: 0.026, nv: 12, w1: 1, noVein: true, lead: 0.4, base: 0.7 }),
   );
   M.mesh('ears', 'fur', ears, { mirror: true });
 
@@ -225,8 +225,8 @@ vec3 paintFace(vec3 col, vec3 p, float px){
     vec2 es=e/(1.+.07*sur);
     float d=eyeShape(es);
     // the brow always slants down toward the nose
-    float slant=mix(.8,1.05,det)*(1.-sur*.7);
-    float lidY=mix(.026-.014*det+.03*sur, -.026, blink);
+    float slant=mix(.8,.95,det)*(1.-sur*.7);
+    float lidY=mix(.026-.009*det+.03*sur, -.026, blink);
     float lidLine=lidY+slant*es.x*(1.-blink*.8)-mix(2.,-6.,blink)*es.x*es.x;
     float lid=es.y-lidLine;
     float low=-(es.y-(-ES.y*1.1+det*.012+blink*.03));
@@ -277,7 +277,7 @@ vec3 paintFace(vec3 col, vec3 p, float px){
   col=mix(col,mc,fill);
   col=mix(col,mline,aaW(edge-lw,px));
   // fangs
-  float fx=mw*.66, fu=fx/mw, fy=MY+sm*.016*fu*fu*(1.-rnd)+open*.005+H*mix(.18,.5,rnd)*sqrt(1.-fu*fu);
+  float fx=mw*.66, fu=fx/mw, fy=MY+sm*.016*fu*fu*(1.-rnd)+.01*pow(fu,6.)*max(sm,0.)*(1.-rnd)*(1.-open)+open*.005+H*mix(.18,.5,rnd)*sqrt(1.-fu*fu)+.002;
   float fd=tri(fm,vec2(fx-.011,fy+.001),vec2(fx+.011,fy+.001),vec2(fx+.001,fy-.024))-.001;
   float fv=1.-smoothstep(.3,.7,rnd);
   col=mix(col,mline,aaW(fd-.0026,px)*fv*step(fc.y,fy+.001));
@@ -327,7 +327,7 @@ vec3 paint(int part, vec3 p, vec3 col, vec2 D, vec4 A, float px){
       col=mix(col,uAcc3,max(aaW(g-.004,px),aaW(st,px))*k*.8);
       return col;
     }
-    col=mix(uAcc,uAcc2,aaW(D.x,max(px,.006))*.85);
+    col=mix(uAcc,uAcc2,aaW(D.x,max(px,.008))*.85);
     return mix(col,uAcc3,aaW(D.y-.0022,px)*.75);
   }
   return col;
@@ -426,7 +426,7 @@ const clips = {
 };
 
 const look = track([[0, null], [0.15, { hyaw: 0.7, yaw: 0.15, hroll: 0.08, hp: -0.06, ex: 0.9, ear: 0.4 }], [0.4, { hyaw: 0.75 }], [0.58, { hyaw: -0.7, yaw: -0.15, hroll: -0.1, ex: -0.9 }], [0.82, { hyaw: -0.75 }], [1, null]]);
-const groom = track([[0, null], [0.2, { spin: 0.5, yaw: 0.4, hyaw: 0.9, hp: 0.25, hroll: 0.1, tyaw: -1.3, tpitch: 0.1, azL: 0.0, elL: -0.3, bdL: 0.8, twL: 1.4, smile: 0.9, shut: 0 }], [0.45, { happy: 1, open: 0.2 }], [0.8, {}], [1, null]]);
+const scratch = track([[0, null], [0.2, { azR: 0.5, elR: 0.6, bdR: 1.3, twR: 1.3, hroll: 0.35, hp: 0.12, hup: -0.03, roll: 0.08, hx: 0.012, happy: 1, smile: 0.9, open: 0.25, earR: -0.4 }], [0.8, {}], [1, null]]);
 const shadow = track([[0, null], [0.15, { hy: -0.04, pitch: 0.12, az: 0.9, el: -0.2, bd: 1.2, tw: 1.2, det: 0.9, smile: 0.2, fx: 0.03 }],
   [0.28, { yaw: -0.4, hyaw: 0.35, azL: 1.5, elL: 0.05, bdL: 0.1, hz: 0.04, open: 0.3 }, snap], [0.4, { yaw: 0, hyaw: 0, azL: 0.9, elL: -0.2, bdL: 1.2, hz: 0, open: 0 }],
   [0.52, { yaw: 0.4, hyaw: -0.35, azR: 1.5, elR: 0.05, bdR: 0.1, hz: 0.04, open: 0.3 }, snap], [0.64, { yaw: 0, hyaw: 0, azR: 0.9, elR: -0.2, bdR: 1.2, hz: 0, open: 0 }],
@@ -434,7 +434,7 @@ const shadow = track([[0, null], [0.15, { hy: -0.04, pitch: 0.12, az: 0.9, el: -
 const flick = track([[0, null], [0.2, { hroll: 0.15, earL: -0.8 }], [0.35, { earL: 0.6 }, back], [0.5, { hroll: -0.15, earL: 0, earR: -0.8 }], [0.65, { earR: 0.6 }, back], [1, null]]);
 const fidgets = {
   look: { dur: 3.2, fn: look },
-  groom: { dur: 3.0, fn: (P, u, t) => { groom(P, u); const k = env(u, 0.25, 0.35, 0.75, 0.85); P.elL += sin(t * 12) * 0.2 * k; P.bdL += sin(t * 12) * 0.2 * k; } },
+  scratch: { dur: 2.4, fn: (P, u, t) => { scratch(P, u); const k = env(u, 0.2, 0.3, 0.7, 0.8); P.bdR += sin(t * 26) * 0.25 * k; P.elR += sin(t * 26) * 0.06 * k; P.earR += sin(t * 26) * 0.15 * k; } },
   shadow: { dur: 2.0, fn: shadow },
   flick: { dur: 1.4, fn: flick },
 };
@@ -460,7 +460,7 @@ function loco(P, { t, m, b, idle, ph, sd, turn, lead, rear }) {
     P.y += bounce * 0.035 * m; P.sq += (0.05 - bounce * 0.1) * m;
     P.roll += s * 0.1 * m; P.hx -= s * 0.018 * m; P.yaw += s * 0.16 * m;
     P.pitch += 0.2 * m; P.hp -= (0.16 + sin(ph * 2 - 1) * 0.04) * m; P.hroll -= sin(ph - 0.6) * 0.08 * m; P.hyaw -= s * 0.12 * m;
-    P.fzL += co * 0.085 * m; P.fzR -= co * 0.085 * m; P.fyL += max(0, -s) * 0.06 * m; P.fyR += max(0, s) * 0.06 * m;
+    P.fzL += co * 0.07 * m; P.fzR -= co * 0.07 * m; P.fyL += max(0, -s) * 0.05 * m; P.fyR += max(0, s) * 0.05 * m;
     P.fpL -= co * 0.3 * m; P.fpR += co * 0.3 * m;
     P.azL += (0.1 - co * 0.45) * m; P.azR += (0.1 + co * 0.45) * m; P.elL += 0.4 * m; P.elR += 0.4 * m; P.bdL += 0.5 * m; P.bdR += 0.5 * m;
     P.tyaw += (0.35 - sin(ph - 1) * 0.3) * m; P.tpitch += (-0.1 + sin(ph * 2 - 1.2) * 0.1) * m; P.ear -= 0.5 * m;

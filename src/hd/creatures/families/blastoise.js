@@ -15,10 +15,10 @@ const hyp = (x, y, z) => sqrt(x * x + y * y + z * z);
 const hyp2 = (x, y) => sqrt(x * x + y * y);
 export const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
 export const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-export const mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
+const mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
 export const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 export const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-export const len = (a) => hyp(a[0], a[1], a[2]);
+const len = (a) => hyp(a[0], a[1], a[2]);
 export const norm = (a) => mul(a, 1 / (len(a) || 1));
 export const lerp3 = (a, b, t) => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)];
 export const madd = (o, ...terms) => { const r = [...o]; for (let i = 0; i < terms.length; i += 2) for (let k = 0; k < 3; k++) r[k] += terms[i][k] * terms[i + 1]; return r; };
@@ -26,7 +26,7 @@ export const madd = (o, ...terms) => { const r = [...o]; for (let i = 0; i < ter
 export function frame(dir, toward) { const w = norm(dir), u = norm(add(toward, w, -dot(toward, w))); return [u, cross(w, u), w]; }
 
 export const RANGE = 0.04; // signed-distance range of the first two vertex channels
-export const PART = { head: 0, shell: 1, rim: 2, belly: 3, limb: 4, claw: 5, fur: 6, tail: 7, metal: 8, dark: 9, mouth: 10 };
+const PART = { head: 0, shell: 1, rim: 2, limb: 4, claw: 5, fur: 6, tail: 7, metal: 8, mouth: 10 };
 
 // ---------------------------------------------------------------- distance fields
 export const smin = (a, b, k) => { const h = max(k - abs(a - b), 0) / k; return min(a, b) - h * h * k * 0.25; };
@@ -35,7 +35,7 @@ export function ell(x, y, z, a, b, c) {
   const k0 = hyp(x / a, y / b, z / c), k1 = hyp(x / (a * a), y / (b * b), z / (c * c));
   return k1 < 1e-9 ? -min(a, b, c) : (k0 * (k0 - 1)) / k1;
 }
-export const sph = (c, r) => (x, y, z) => hyp(x - c[0], y - c[1], z - c[2]) - r;
+const sph = (c, r) => (x, y, z) => hyp(x - c[0], y - c[1], z - c[2]) - r;
 /** Ellipsoid at c with radii r, optionally in frame F = [u, v, w]. */
 export function ellipsoid(c, r, F) {
   const [cx, cy, cz] = c, [a, b, d] = r;
@@ -56,14 +56,6 @@ export function cone(A, B, r1, r2 = r1) {
     return (sqrt(x2 * a2 * il2) + yy * rr) * il2 - r1;
   };
 }
-export function rbox(c, h, r, F = [[1, 0, 0], [0, 1, 0], [0, 0, 1]]) {
-  const [cx, cy, cz] = c, [[ux, uy, uz], [vx, vy, vz], [wx, wy, wz]] = F, a = h[0] - r, b = h[1] - r, d = h[2] - r;
-  return (x, y, z) => {
-    x -= cx; y -= cy; z -= cz;
-    const ex = abs(x * ux + y * uy + z * uz) - a, ey = abs(x * vx + y * vy + z * vz) - b, ez = abs(x * wx + y * wy + z * wz) - d;
-    return hyp(max(ex, 0), max(ey, 0), max(ez, 0)) + min(max(ex, ey, ez), 0) - r;
-  };
-}
 /** Capped cylinder from A along dir. */
 export function cyl(A, dir, L, r, round = 0) {
   const w = norm(dir), c = add(A, w, L / 2), [cx, cy, cz] = c, [wx, wy, wz] = w, hl = L / 2 - round, rr = r - round;
@@ -73,12 +65,9 @@ export function cyl(A, dir, L, r, round = 0) {
     return hyp2(max(ex, 0), max(ey, 0)) + min(max(ex, ey), 0) - round;
   };
 }
-export const union = (k, ...fs) => (x, y, z) => { let d = fs[0](x, y, z); for (let i = 1; i < fs.length; i++) d = k > 0 ? smin(d, fs[i](x, y, z), k) : min(d, fs[i](x, y, z)); return d; };
-export const mirrorX = (f) => (x, y, z) => f(abs(x), y, z);
-export const cut = (f, g, k = 0.005) => (x, y, z) => smax(f(x, y, z), -g(x, y, z), k);
 
-export function curve(pts, closed = false) { return new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)), closed, 'centripetal'); }
-export const sample1 = (arr, t) => { if (typeof arr === 'function') return arr(t); if (typeof arr === 'number') return arr; const f = clamp(t, 0, 1) * (arr.length - 1), i = min(arr.length - 2, Math.floor(f)); return mix(arr[i], arr[i + 1], f - i); };
+function curve(pts) { return new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)), false, 'centripetal'); }
+const sample1 = (arr, t) => { if (typeof arr === 'function') return arr(t); if (typeof arr === 'number') return arr; const f = clamp(t, 0, 1) * (arr.length - 1), i = min(arr.length - 2, Math.floor(f)); return mix(arr[i], arr[i + 1], f - i); };
 
 /** Tube along a spline. radii per control point. flat < 1 squashes the section along `up`. */
 export function tube(pts, radii, o = {}) {
@@ -104,7 +93,7 @@ export function tube(pts, radii, o = {}) {
     }
     f.t = bt / n; return best * (st ? mix(flat, 1, 0.3) : 1);
   };
-  f.lo = lo; f.hi = hi; f.curve = c; f.t = 0;
+  f.t = 0;
   return f;
 }
 
@@ -112,7 +101,7 @@ export function normalAt(f, p, e = 0.002) {
   const [x, y, z] = p; return norm([f(x + e, y, z) - f(x - e, y, z), f(x, y + e, z) - f(x, y - e, z), f(x, y, z + e) - f(x, y, z - e)]);
 }
 /** First surface hit marching from `from` (outside) along dir. */
-export function cast(f, from, dir, far = 2) {
+function cast(f, from, dir, far = 2) {
   const d = norm(dir); let t = 0;
   for (let i = 0; i < 200 && t < far; i++) { const p = add(from, d, t), s = f(p[0], p[1], p[2]); if (s < 1e-4) return p; t += max(s * 0.8, 0.0005); }
   return add(from, d, t);
@@ -126,7 +115,6 @@ export class Model {
   /** Adds the L bone and its mirrored R twin. */
   bone2(name, parent, pos) { this.bone(name, parent, pos); return this.bone(name.replace(/L$/, 'R'), parent.replace(/L$/, 'R'), [-pos[0], pos[1], pos[2]]); }
   idx(n) { const i = this.bi[n]; if (i === undefined) throw new Error('unknown bone ' + n); return i; }
-  at(n) { return this.bones[this.idx(n)].pos; }
   sdf(name, part, f, o) { this.parts.push({ name, part: PART[part], f, ...o }); return this; }
   mesh(name, part, geo, o) {
     const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
@@ -138,7 +126,7 @@ export class Model {
 export const chainW = (names, c) => { c = clamp(c, 0, names.length - 1); const i = min(names.length - 2, Math.floor(c)), t = c - i; return [[names[i], 1 - t], [names[i + 1], t]]; };
 
 // ---------------------------------------------------------------- swept meshes
-/** Grid surface. fn(i/nu, j/nv) -> {p, d?, w?, ao?}. Normals from the grid; `flip` reverses facing. */
+/** Grid surface. fn(u, v, i, j) -> {p, d?, w?, ao?}. Normals from the grid; `flip` reverses facing. */
 export function grid(nu, nv, fn, o = {}) {
   const wrap = o.wrap !== false, cols = wrap ? nu : nu + 1, n = cols * (nv + 1);
   const V = new Float32Array(n * 3), N = new Float32Array(n * 3), D = new Float32Array(n * 6), AO = new Float32Array(n).fill(1), W = [], T = [];
@@ -149,17 +137,14 @@ export function grid(nu, nv, fn, o = {}) {
     if (r.d) r.d.forEach((v, m) => { if (v !== undefined) D[k * 6 + m] = v; });
     if (r.ao !== undefined) AO[k] = r.ao;
     if (r.w) { W[k] = r.w; hasW = true; }
-    if (r.n) N.set(r.n, k * 3);
   }
   const at = (i, j) => { const k = (clamp(j, 0, nv) * cols + (wrap ? (i + nu) % nu : clamp(i, 0, nu))) * 3; return [V[k], V[k + 1], V[k + 2]]; };
   for (let j = 0; j <= nv; j++) for (let i = 0; i < cols; i++) {
     const k = j * cols + i;
-    if (!N[k * 3] && !N[k * 3 + 1] && !N[k * 3 + 2]) {
-      let du = sub(at(i + 1, j), at(i - 1, j)); const dv = sub(at(i, j + 1), at(i, j - 1));
-      if (len(du) < 1e-6) { const jj = j === 0 ? 1 : j - 1; du = sub(at(i + 1, jj), at(i - 1, jj)); }
-      let nn = norm(cross(du, dv)); if (o.flip) nn = mul(nn, -1);
-      N.set(nn, k * 3);
-    }
+    let du = sub(at(i + 1, j), at(i - 1, j)); const dv = sub(at(i, j + 1), at(i, j - 1));
+    if (len(du) < 1e-6) { const jj = j === 0 ? 1 : j - 1; du = sub(at(i + 1, jj), at(i - 1, jj)); }
+    const nn = norm(cross(du, dv));
+    N.set(o.flip ? mul(nn, -1) : nn, k * 3);
     if (j < nv && i < nu) {
       const a = k, b = j * cols + ((i + 1) % cols), c = b + cols, d = a + cols;
       if (o.flip) T.push(a, c, b, a, d, c); else T.push(a, b, c, a, c, d);
@@ -176,31 +161,28 @@ export function merge(...gs) {
 
 /**
  * Closed sweep along a spline. w(t) half width across, h(t) half thickness along `up`.
- * o.sec(a, t) may reshape the section; o.d(u, t, s) and o.w8(t) fill data and weights.
+ * o.sec(cu, sv, t) may reshape the section; o.d(cu, t, sv) and o.w8(t) fill data and weights.
  */
 export function sweep(pts, o) {
-  const c = pts.getPoint ? pts : curve(pts), nu = o.nu || 12, nv = o.nv || 12, fr = [];
+  const c = curve(pts), nu = o.nu || 12, nv = o.nv || 12, fr = [];
   let up = norm(o.up || [0, 1, 0]);
   for (let j = 0; j <= nv; j++) {
-    const t = o.tmap ? o.tmap(j / nv) : j / nv, C = c.getPoint(t).toArray(), T = c.getTangent(clamp(t, 0.001, 0.999)).toArray();
+    const t = j / nv, C = c.getPoint(t).toArray(), T = c.getTangent(clamp(t, 0.001, 0.999)).toArray();
     let S = cross(o.fixedUp ? norm(o.up) : up, T); S = len(S) < 1e-5 ? frame(T, [1, 0, 0])[0] : norm(S);
-    let N = cross(T, S); up = N;
-    if (o.twist) { const a = sample1(o.twist, t), ca = cos(a), sa = sin(a); [S, N] = [add(mul(S, ca), N, sa), add(mul(N, ca), S, -sa)]; }
-    fr.push({ t, C, T, S, N, w: max(1e-4, sample1(o.w, t)), h: max(1e-4, sample1(o.h ?? o.w, t)) });
+    const N = cross(T, S); up = N;
+    fr.push({ t, C, S, N, w: max(1e-4, sample1(o.w, t)), h: max(1e-4, sample1(o.h ?? o.w, t)) });
   }
   return grid(nu, nv, (u, v, i, j) => {
-    const F = fr[j], a = u * PI * 2 + (o.phase || 0), cu = cos(a), sv = sin(a);
-    let x = cu * F.w * (cu < 0 && o.asym ? sample1(o.asym, F.t) : 1), y = sv * F.h;
-    if (o.sec) [x, y] = o.sec(cu, sv, F.t, F.w, F.h, x, y);
-    const p = madd(F.C, F.S, x, F.N, y + (o.cup ? sample1(o.cup, F.t) * cu * cu : 0));
-    return { p, d: o.d?.(cu, F.t, sv, p), w: o.w8?.(F.t), ao: o.ao?.(F.t, cu, sv) };
+    const F = fr[j], a = u * PI * 2, cu = cos(a), sv = sin(a);
+    const [x, y] = o.sec ? o.sec(cu, sv, F.t) : [cu * F.w, sv * F.h];
+    return { p: madd(F.C, F.S, x, F.N, y), d: o.d?.(cu, F.t, sv), w: o.w8?.(F.t), ao: o.ao?.(F.t) };
   });
 }
 /** Curved claw from base along dir, bending toward `bend`. */
 export function claw(base, dir, L, r, o = {}) {
   const d = norm(dir), b = norm(o.bend || [0, -1, 0]), k = o.curve ?? 0.25;
   const pts = [add(base, d, -r * 0.8), base, madd(base, d, L * 0.5, b, L * k * 0.2), madd(base, d, L, b, L * k)];
-  const prof = (t) => r * pow(max(0, 1 - t), o.pow ?? 0.75) * (t < 0.2 ? 0.9 + t * 0.5 : 1) + 0.0006;
+  const prof = (t) => r * pow(max(0, 1 - max(0, t - 0.15) / 0.85), o.pow ?? 0.75) + 0.0006;
   return sweep(pts, { w: (t) => prof(t) * (o.wide || 1), h: (t) => prof(t) * (o.flat || 0.85), up: mul(b, -1), nu: o.nu || 10, nv: o.nv || 7, d: (u, t) => [undefined, undefined, t], ao: (t) => mix(0.7, 1, ss(0.1, 0.5, t)) });
 }
 /** Surface of revolution about axis dir from origin. prof: [[radius, along, data?], ...]. */
@@ -214,7 +196,7 @@ export function lathe(origin, dir, prof, o = {}) {
 
 // ---------------------------------------------------------------- turtle shell
 /**
- * Shell in its own frame: origin c, tilted forward by `tilt`. +y runs up the spine, -z out the back.
+ * Shell in its own frame: origin c, pitched by `tilt` (negative leans forward). +y runs up the spine, -z out the back.
  * a, b: half width and half length of the rim. back, front: depths.
  */
 export function makeShell(o) {
@@ -222,7 +204,7 @@ export function makeShell(o) {
   const ct = cos(tilt), st = sin(tilt);
   const toL = (x, y, z) => { y -= c[1]; z -= c[2]; return [x - c[0], y * ct - z * st, y * st + z * ct]; };
   const toW = (x, y, z) => [x + c[0], y * ct + z * st + c[1], -y * st + z * ct + c[2]];
-  const rimZ = o.rimZ || ((x, y) => { const u = x / a, v = y / b; return 0.04 * u * u - 0.02 * v; });
+  const rimZ = o.rimZ;
   const shape = o.shape || ((ang) => 1);
   // rim outline radius scale by angle; ang 0 = +x, PI/2 = top
   const rimPt = (ang) => { const s = shape(ang), cy = sin(ang), e = 1 - egg * cy; return [cos(ang) * a * e * s, cy * b * s]; };
@@ -248,8 +230,8 @@ export function makeShell(o) {
     if (grooves && zz < 0.01 && d < 0.05) { const [u, v] = uv(x, y, z); d -= ss(-0.01, -0.06, zz) * relief * (ss(0, rw, edge(u, v)) - 0.4); }
     return d;
   };
-  const belly = o.belly || ((x, y, z) => { const zz = z - rimZ(x, y), v = y / b, s = shape(atan2(y / b, x / a)); return ell(x, y + 0.006, zz, a * (1 - egg * v) * s * (0.97 - 0.08 * v * v), b * s * 0.98, zz < 0 ? 0.06 : front); });
-  const S = { ...o, tilt, toL, toW, rimZ, rimPt, rimPlane, uv, edge, dome, belly, uvk };
+  const belly = (x, y, z) => { const zz = z - rimZ(x, y), v = y / b, s = shape(atan2(y / b, x / a)); return ell(x, y + 0.006, zz, a * (1 - egg * v) * s * (0.97 - 0.08 * v * v), b * s * 0.98, zz < 0 ? 0.06 : front); };
+  const S = { ...o, tilt, toL, rimZ, dome, belly, uvk };
   // rim as a swept band; sec(ang) -> [half width in plane, half depth]
   S.rimGeo = (nu = 72, nv = 10, sec = () => [o.rimR, o.rimR], off = () => [0, 0]) => grid(nv, nu, (u, v) => {
     const ang = v * PI * 2, [x, y] = rimPt(ang), [x2, y2] = rimPt(ang + 0.01), [x1, y1] = rimPt(ang - 0.01);
@@ -260,8 +242,6 @@ export function makeShell(o) {
   }, { flip: true });
   S.rimF = (x, y, z) => { const r = o.rimR; return hyp2(rimPlane(x, y), z - rimZ(x, y)) - r; };
   S.world = (f) => (x, y, z) => { y -= c[1]; z -= c[2]; return f(x - c[0], y * ct - z * st, y * st + z * ct); };
-  const R = max(a, b, back, front) * 1.35;
-  S.lo = [c[0] - R, c[1] - R, c[2] - R]; S.hi = [c[0] + R, c[1] + R, c[2] + R];
   return S;
 }
 
@@ -401,9 +381,9 @@ const PKEYS = { skin: 'uSkin', deep: 'uSkinDeep', shell: 'uShell', shell2: 'uShe
 function makeMaterial(spec, pal) {
   const z4 = () => ({ value: new THREE.Vector4() });
   const u = { uEye: z4(), uExpr: z4(), uMouth: z4(), uMisc: z4(), uX: z4(), uFlash: z4(), uGlowC: { value: new THREE.Color(0x60c8ff) } };
-  for (const k in PKEYS) u[PKEYS[k]] = { value: new THREE.Color(pal[k] ?? 0xff00ff) };
+  for (const k in PKEYS) u[PKEYS[k]] = { value: new THREE.Color(pal[k] ?? 0) };
   return toon({
-    character: true, rim: 0.28, soft: 0.24, ramp: -0.12, shade: 0xf0f2ff, amb: 1.4, ...(spec.shade || {}), key: 'blastoise-fam-' + spec.id, uniforms: u,
+    character: true, rim: 0.28, soft: 0.24, ramp: -0.12, shade: 0xf0f2ff, amb: 1.4, key: 'blastoise-fam-' + spec.id, uniforms: u,
     vhead: 'attribute vec4 aAux; attribute vec4 aP0; varying vec4 vAux; varying vec4 vDat; varying vec3 vBN; varying vec3 vAX; varying vec3 vAY; varying vec3 vAZ;',
     vert: `vAux=aAux; vDat=aP0; vBN=normal;
 #ifdef USE_SKINNING
@@ -430,7 +410,7 @@ const outlines = new Map();
 function makeOutline(spec, pal, key) {
   if (outlines.has(key)) return outlines.get(key);
   const m = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.BackSide });
-  const u = { uL1: { value: new THREE.Color(pal.line) }, uL2: { value: new THREE.Color(pal.lineShell) }, uL3: { value: new THREE.Color(pal.line3 ?? pal.line) } };
+  const u = { uL1: { value: new THREE.Color(pal.line) }, uL2: { value: new THREE.Color(pal.lineShell) }, uL3: { value: new THREE.Color(pal.line3) } };
   m.customProgramCacheKey = () => 'blastoise-fam-outline';
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
@@ -450,8 +430,8 @@ gl_Position = projectionMatrix*mvPosition;`);
 }
 
 // ---------------------------------------------------------------- animation
-export const REST = {
-  x: 0, y: 0, z: 0, sq: 0, spin: 0, flip: 0, roll0: 0,
+const REST = {
+  x: 0, y: 0, z: 0, sq: 0, spin: 0, flip: 0,
   hx: 0, hy: -0.01, hz: 0, pitch: 0.03, yaw: 0, roll: 0, puff: 0,
   hp: 0, hyaw: 0, hroll: 0, hfwd: 0, hup: 0, cheek: 0,
   azL: 0.5, elL: -0.8, bdL: 0.3, twL: 0.6, wrL: 0, azR: 0.5, elR: -0.8, bdR: 0.3, twR: 0.6, wrR: 0,
@@ -467,8 +447,8 @@ const KEYS = Object.keys(REST);
 const MIR = ['az', 'el', 'bd', 'tw', 'wr', 'fx', 'fy', 'fz', 'fp'];
 const copyPose = (d, s) => { for (let i = 0; i < KEYS.length; i++) d[KEYS[i]] = s[KEYS[i]]; return d; };
 const mixPose = (d, a, b, k) => { for (let i = 0; i < KEYS.length; i++) { const n = KEYS[i]; d[n] = a[n] + (b[n] - a[n]) * k; } return d; };
-export function expand(o) { const r = {}; for (const k in o) { if (MIR.includes(k)) { r[k + 'L'] = o[k]; r[k + 'R'] = o[k]; } else if (k in REST) r[k] = o[k]; else throw new Error('unknown channel ' + k); } return r; }
-export const E = { in: (t) => t * t, in3: (t) => t * t * t, out: (t) => 1 - (1 - t) ** 3, snap: (t) => 1 - (1 - t) ** 5, back: (t) => 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2, lin: (t) => t };
+function expand(o) { const r = {}; for (const k in o) { if (MIR.includes(k)) { r[k + 'L'] = o[k]; r[k + 'R'] = o[k]; } else if (k in REST) r[k] = o[k]; else throw new Error('unknown channel ' + k); } return r; }
+export const E = { in: (t) => t * t, out: (t) => 1 - (1 - t) ** 3, snap: (t) => 1 - (1 - t) ** 5, back: (t) => 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2 };
 export const env = (u, a, b, c, d) => ss(a, b, u) * (1 - ss(c, d, u));
 export const arc = (u, a, b) => { const t = sat((u - a) / (b - a)); return 4 * t * (1 - t); };
 export const ring = (u, a, f = 30, k = 8) => (u < a ? 0 : Math.exp(-(u - a) * k) * cos((u - a) * f));
@@ -485,7 +465,7 @@ export function track(keys) {
   };
 }
 
-export class Spring {
+class Spring {
   constructor(k = 120, c = 9) { this.x = 0; this.v = 0; this.k = k; this.c = c; }
   step(target, dt) {
     const n = Math.ceil(dt / (1 / 120)), h = dt / max(1, n);
@@ -533,7 +513,7 @@ class Solver {
       const g = (n) => B[n + s], m = (a) => V([a[0] * sg, a[1], a[2]]).normalize();
       const leg = g('leg'), shin = g('shin'), foot = g('foot'), u = shin.userData.rest.clone(), l = foot.userData.rest.clone();
       const ad = m(R.armDir), ab = m(R.armBend), ax = u.clone().add(l).normalize();
-      const pole = R.pole ? m(R.pole) : u.clone().addScaledVector(ax, -u.dot(ax)).normalize(); // the bind-pose knee bend
+      const pole = u.clone().addScaledVector(ax, -u.dot(ax)).normalize(); // the bind-pose knee bend
       const ears = []; for (let i = 0; g('ear' + i); i++) ears.push(g('ear' + i));
       return { s, sg, arm: g('arm'), fore: g('fore'), hand: g('hand'), leg, shin, foot, u, l, lu: u.length(), ll: l.length(), pole, ears, gun: g('gun'),
         ad, ai: basis(new THREE.Quaternion(), ad, ab).invert(), bax: V().crossVectors(ad, ab).normalize(),
@@ -567,7 +547,7 @@ class Solver {
     this.pivot.scale.set(sxz, sy, sxz); this.pivot.rotation.set(0, 0, 0);
     this.pivot.position.set(P.x, P.y, P.z);
     const root = b.root;
-    root.quaternion.setFromEuler(_e.set(P.flip, P.spin, P.roll0, 'YXZ'));
+    root.quaternion.setFromEuler(_e.set(P.flip, P.spin, 0, 'YXZ'));
     root.position.copy(this.piv).sub(_a.copy(this.piv).applyQuaternion(root.quaternion));
 
     const hide = P.hide, hk = sat(hide), tuck = P.tuck;
@@ -577,10 +557,11 @@ class Solver {
     const pf = 1 + P.puff * (R.puff ?? 0.05);
     hips.scale.set(pf, 1 + P.puff * 0.02, pf);
 
-    const head = b.head, hh = R.headHide || [0, -0.16, -0.07], ht = R.headTuck || [0, -0.05, -0.04];
+    const head = b.head, hh = [0, -0.16, -0.07], ht = R.headTuck || [0, -0.05, -0.04];
     head.position.copy(head.userData.rest);
     head.position.y += P.hup + hh[1] * hide + ht[1] * tuck; head.position.z += P.hfwd + hh[2] * hide + ht[2] * tuck;
-    head.quaternion.setFromEuler(_e.set(P.hp + S.head + hk * 0.3, P.hyaw + S.headY, P.hroll, 'YXZ'));
+    const my = R.maxYaw ?? 1.2;
+    head.quaternion.setFromEuler(_e.set(P.hp + S.head + hk * 0.3, clamp(P.hyaw + S.headY, -my, my), P.hroll, 'YXZ'));
     const hs = max(0.05, 1 - hide * 0.95) * (1 - tuck * 0.08);
     head.scale.set(hs * (1 + P.cheek * 0.06), hs, hs * (1 + P.cheek * 0.03));
     if (b.jaw) b.jaw.rotation.set(pow(clamp(P.open, 0, 1.2), R.jawPow || 1) * (R.jaw ?? 0.14), 0, 0);
@@ -588,7 +569,7 @@ class Solver {
     const free = max(P.free, hk);
     for (const L of this.sides) {
       const s = L.s, sg = L.sg;
-      const az = clamp(P['az' + s], R.minAz ?? -0.1, 1.9), tw = P['tw' + s];
+      const az = clamp(P['az' + s], -0.1, 1.9), tw = P['tw' + s];
       let el = min(P['el' + s] + S.arm, R.maxEl ?? 0.8), bd = P['bd' + s];
       const lift = sat((el + 0.1) / 0.8); bd *= 1 - (R.liftRelax ?? 0.5) * lift;
       _d.set(cos(el) * cos(az) * sg, sin(el), cos(el) * sin(az));
@@ -599,7 +580,7 @@ class Solver {
       basis(L.arm.quaternion, _d, _c).multiply(L.ai);
       L.fore.quaternion.setFromAxisAngle(L.bax, bd);
       L.hand.quaternion.setFromAxisAngle(L.bax, bd * (R.wrist ?? 0.4) + P['wr' + s]);
-      L.arm.position.copy(L.arm.userData.rest).addScaledVector(L.ad, -hide * 0.1 - tuck * (R.armTuck ?? 0.03));
+      L.arm.position.copy(L.arm.userData.rest).addScaledVector(L.ad, -hide * 0.1 - tuck * 0.03);
       L.arm.position.x += sg * (R.liftOut ?? 0.03) * lift * (1 - hk);
       L.arm.scale.setScalar(max(0.05, 1 - hide * 0.95));
 
@@ -639,7 +620,7 @@ class Solver {
         const g = L.gun, aim = P.aim;
         // level the barrel against body pitch and swing it toward the target
         _a.copy(L.gd); _b.set(L.gd.x * (1 - (R.converge ?? 0.8)), R.aimY ?? 0.05, 1).normalize();
-        _b.applyAxisAngle(XA, -P.pitch * (R.aimComp ?? 0.9));
+        _b.applyAxisAngle(XA, -P.pitch * R.aimComp);
         _a.lerp(_b, sat(aim)).normalize();
         g.quaternion.setFromUnitVectors(L.gd, _a);
         const slide = P.ext * (R.gunExt ?? 0.04) - P.kick * (R.gunKick ?? 0.05) + S.gun * 0.01 - hk * 0.1 + (P.fire > 0 ? sin(t * 70 + sg) * 0.003 * P.fire : 0);
@@ -652,7 +633,7 @@ class Solver {
     for (let i = 0; i < n; i++) {
       const w = tw8[i], ph = sin(t * (R.wagRate || 14) - i * 0.9) * P.twag;
       const cw = R.curlW ? R.curlW[i] : w;
-      this.tail[i].quaternion.setFromEuler(_e.set((P.tpitch + S.tp[i]) * w * 1.5 + P.tcurl * cw, (P.tyaw + S.ty[i]) * w + ph * 0.2 * (R.wagAmp ?? 1), 0, 'YXZ'));
+      this.tail[i].quaternion.setFromEuler(_e.set((P.tpitch + S.tp[i]) * w * 1.5 + P.tcurl * cw, (P.tyaw + S.ty[i]) * w + ph * 0.2, 0, 'YXZ'));
     }
     if (n) {
       const t0 = this.tail[0];
@@ -660,7 +641,6 @@ class Solver {
       t0.position.copy(t0.userData.rest); t0.position.z += hide * 0.06; t0.position.y += hide * 0.05;
       t0.scale.setScalar(max(0.05, 1 - hide * 0.95));
     }
-    R.post?.(this, P, t);
 
     // raise the tail rather than let it dig into the floor
     if (n && hk < 0.5 && P.tlay < 0.5) for (let i = 0; i < 4; i++) {

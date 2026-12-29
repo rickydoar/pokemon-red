@@ -99,7 +99,7 @@ function bakeAO(M, self, p, n, reach, crossK) {
       const x = ox + dx * s, y = oy + dy * s, z = oz + dz * s;
       let d = self ? self.f(x, y, z) : 1;
       if (d < 0.0015) { o = Math.max(o, 1 - s / reach); break; }
-      for (const q of near) { const e = q.f(x, y, z); if (e < 0.0015) o = Math.max(o, crossK * (q.k ?? 1) * (1 - s / reach)); else if (e < d) d = e; }
+      for (const q of near) { const e = q.f(x, y, z); if (e < 0.0015) o = Math.max(o, crossK * (1 - s / reach)); else if (e < d) d = e; }
       s += Math.max(0.006, Math.min(d, 0.04));
     }
     occ += o;
@@ -115,10 +115,10 @@ for (const id of ids) {
   const M = mod.model();
   M.occ = [];
   for (const P of M.parts) {
-    const f = P.f || P.occ; if (!f || P.noOcc) continue;
+    const f = P.f || P.occ; if (!f) continue;
     const box = [...P.lo, ...P.hi];
-    P.self = { f, box, k: P.occK }; M.occ.push(P.self);
-    if (P.mirror) M.occ.push({ f: (x, y, z) => f(-x, y, z), box: [-box[3], box[1], box[2], -box[0], box[4], box[5]], k: P.occK });
+    P.self = { f, box }; M.occ.push(P.self);
+    if (P.mirror) M.occ.push({ f: (x, y, z) => f(-x, y, z), box: [-box[3], box[1], box[2], -box[0], box[4], box[5]] });
   }
   const pos = [], nor = [], aux = [], dat = [], si = [], sw = [], idx = [];
   const reach = M.aoReach || 0.15;
@@ -129,18 +129,12 @@ for (const id of ids) {
       let { V, T } = surfaceNets(P.f, P.lo, P.hi, h);
       relax(P.f, V, T, h);
       const target = Math.round(P.tris * (draft ? 0.7 : 1)) * 3;
-      let S;
-      if (P.keep) {
-        // Preserve detail where attributes change or where the author asks for it.
-        const n = V.length / 3, A = new Float32Array(n * 2);
-        for (let i = 0; i < n; i++) { const k = P.keep(V[i * 3], V[i * 3 + 1], V[i * 3 + 2]); A[i * 2] = k[0]; A[i * 2 + 1] = k[1]; }
-        [S] = MeshoptSimplifier.simplifyWithAttributes(T, V, 3, A, 2, [P.keepW || 1, P.keepW || 1], null, target, 0.05, ['Regularize']);
-      } else [S] = MeshoptSimplifier.simplify(T, V, 3, target, 0.05, ['Regularize']);
+      const [S] = MeshoptSimplifier.simplify(T, V, 3, target, 0.05, ['Regularize']);
       ({ V, T } = compact(V, S));
       const n = V.length / 3; G = { V, T, N: new Float32Array(n * 3), D: new Float32Array(n * 6), W: [] };
       for (let i = 0; i < n; i++) {
         project(P.f, V, i, h, 2);
-        const x = V[i * 3], y = V[i * 3 + 1], z = V[i * 3 + 2], nn = grad(P.f, x, y, z, P.ne || Math.max(0.0015, h * 0.5));
+        const x = V[i * 3], y = V[i * 3 + 1], z = V[i * 3 + 2], nn = grad(P.f, x, y, z, Math.max(0.0015, h * 0.5));
         G.N.set(nn, i * 3);
         G.D.set([RANGE, RANGE, 0, 0, 0, 0], i * 6);
         if (P.attr) { const a = P.attr(x, y, z, nn); for (let k = 0; k < a.length; k++) if (a[k] !== undefined) G.D[i * 6 + k] = a[k]; }
@@ -153,7 +147,7 @@ for (const id of ids) {
     const n = G.V.length / 3; let ao = new Float32Array(n);
     for (let i = 0; i < n; i++) {
       const p = [G.V[i * 3], G.V[i * 3 + 1], G.V[i * 3 + 2]], nn = [G.N[i * 3], G.N[i * 3 + 1], G.N[i * 3 + 2]];
-      ao[i] = (P.noAO ? 1 : bakeAO(M, P.self, p, nn, P.reach || reach, P.cross ?? 0.55)) * (G.AO ? G.AO[i] : 1);
+      ao[i] = (P.noAO ? 1 : bakeAO(M, P.self, p, nn, reach, P.cross ?? 0.55)) * (G.AO ? G.AO[i] : 1);
     }
     if (P.f) for (let it = 0; it < 2; it++) {
       const acc = new Float32Array(n), cnt = new Uint16Array(n);
@@ -165,7 +159,7 @@ for (const id of ids) {
       const base = pos.length / 3;
       for (let i = 0; i < n; i++) {
         pos.push(G.V[i * 3] * m, G.V[i * 3 + 1], G.V[i * 3 + 2]); nor.push(G.N[i * 3] * m, G.N[i * 3 + 1], G.N[i * 3 + 2]);
-        const D = G.D.subarray ? G.D.subarray(i * 6, i * 6 + 6) : G.D.slice(i * 6, i * 6 + 6);
+        const D = G.D.subarray(i * 6, i * 6 + 6);
         aux.push(u8(ao[i]), P.part * 16, u8(0.5 + D[0] / (2 * RANGE)), u8(0.5 + D[1] / (2 * RANGE)));
         dat.push(u8(D[2]), u8(D[3]), u8(D[4]), u8(D[5]));
         const w = G.W[i].filter((q) => q[1] > 0.004).sort((a, b) => b[1] - a[1]).slice(0, 4), tot = w.reduce((s, q) => s + q[1], 0);
