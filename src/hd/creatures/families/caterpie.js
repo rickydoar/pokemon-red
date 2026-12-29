@@ -55,13 +55,17 @@ export function clipSet(clips, attack, shoot) {
 }
 
 const DIRS = [];
-for (let i = 0; i < 42; i++) { const y = 1 - (2 * (i + 0.5)) / 42, r = Math.sqrt(1 - y * y), a = i * 2.39996; DIRS.push([r * Math.cos(a), y, r * Math.sin(a)]); }
+const ND = 96;
+for (let i = 0; i < ND; i++) { const y = 1 - (2 * (i + 0.5)) / ND, r = Math.sqrt(1 - y * y), a = i * 2.39996; DIRS.push([r * Math.cos(a), y, r * Math.sin(a)]); }
+DIRS.push([0, -1, 0], [0, 1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]);
 
 // Extreme vertices of each bone, used to keep the posed mesh above the floor.
 function probes(geo, nb) {
   const P = geo.attributes.position.array, SI = geo.attributes.skinIndex.array, SW = geo.attributes.skinWeight.array;
   const best = new Float32Array(nb * DIRS.length).fill(-1e9), who = new Int32Array(nb * DIRS.length).fill(-1);
+  const skip = geo.userData.noProbe;
   for (let i = 0; i < P.length / 3; i++) {
+    if (skip && skip.has(SI[i * 4])) continue;
     const b = SI[i * 4], x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2];
     for (let d = 0; d < DIRS.length; d++) { const D = DIRS[d], s = x * D[0] + y * D[1] + z * D[2], k = b * DIRS.length + d; if (s > best[k]) { best[k] = s; who[k] = i; } }
   }
@@ -128,7 +132,7 @@ export function reweigh(g, fn) {
 // (shell plates, wings) are generated here once and merged into the shared geometry.
 
 export class Geo {
-  constructor(bi) { this.bi = bi; this.pos = []; this.nor = []; this.aux = []; this.p0 = []; this.p1 = []; this.si = []; this.sw = []; this.uv = []; this.idx = []; }
+  constructor(bi) { this.bi = bi; this.pos = []; this.nor = []; this.aux = []; this.p0 = []; this.p1 = []; this.si = []; this.sw = []; this.uv = []; this.idx = []; this.bare = []; }
   get n() { return this.pos.length / 3; }
   /** o: { w: bone name | [[name, w]...], ao, face, layer: index 0..7, uv: [a,b,c,d] } */
   v(p, n, o = {}) {
@@ -142,7 +146,7 @@ export class Geo {
     const uv = o.uv || [0, 0, 0, 0]; this.uv.push(uv[0], uv[1], uv[2], uv[3]);
     return this.n - 1;
   }
-  tri(a, b, c) { this.idx.push(a, b, c); }
+  tri(a, b, c) { (this.noLine ? this.bare : this.idx).push(a, b, c); }
   /**
    * Grid surface. fn(u, v) -> [x,y,z]; attr(u, v, p, n) -> vertex options.
    * o.wrap closes u; o.flip reverses facing; o.mirror also emits the -X copy.
@@ -213,8 +217,17 @@ export class Geo {
     cat('position', Float32Array, this.pos, 3); cat('normal', Float32Array, this.nor, 3); cat('aAux', Uint8Array, this.aux, 4, true);
     cat('aP0', Uint8Array, this.p0, 4, true); cat('aP1', Uint8Array, this.p1, 4, true); cat('skinIndex', Uint8Array, this.si, 4); cat('skinWeight', Uint8Array, this.sw, 4, true);
     const uv = new Float32Array((n0 + this.n) * 4); uv.set(this.uv, n0 * 4); g.setAttribute('aK', new THREE.BufferAttribute(uv, 4));
-    const i0 = replace ? [] : g.index.array, I = new Uint16Array(i0.length + this.idx.length); I.set(i0); for (let i = 0; i < this.idx.length; i++) I[i0.length + i] = this.idx[i] + n0;
+    const i0 = replace ? [] : g.index.array, lined = i0.length + this.idx.length, I = new Uint16Array(lined + this.bare.length); I.set(i0);
+    for (let i = 0; i < this.idx.length; i++) I[i0.length + i] = this.idx[i] + n0;
+    for (let i = 0; i < this.bare.length; i++) I[lined + i] = this.bare[i] + n0;
     g.setIndex(new THREE.BufferAttribute(I, 1)); g.computeBoundingBox(); g.computeBoundingSphere();
+    if (this.bare.length) {
+      // Parts without an outline sit at the end of the index buffer.
+      const L = new THREE.BufferGeometry();
+      for (const k of ['position', 'normal', 'skinIndex', 'skinWeight']) L.setAttribute(k, g.attributes[k]);
+      L.setIndex(g.index); L.setDrawRange(0, lined); L.boundingBox = g.boundingBox; L.boundingSphere = g.boundingSphere;
+      g.userData.lineGeo = L;
+    }
   }
 }
 
@@ -229,7 +242,7 @@ export function extendSkin(ctx, key, { fnorm = '', outc = '' } = {}) {
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + fnorm)
       .replace('#include <opaque_fragment>', outc + '\n#include <opaque_fragment>');
   };
-  for (const c of ctx.pivot.children) if (c.isSkinnedMesh) { c.boundingBox = g.boundingBox.clone(); c.boundingSphere = g.boundingSphere.clone(); c.boundingSphere.radius *= 1.6; }
+  for (const c of ctx.pivot.children) if (c.isSkinnedMesh) { if (c !== ctx.mesh && g.userData.lineGeo) c.geometry = g.userData.lineGeo; c.boundingBox = g.boundingBox.clone(); c.boundingSphere = g.boundingSphere.clone(); c.boundingSphere.radius *= 1.6; }
 }
 
 /** Smooth piecewise curve through [[t, value], ...]. */
@@ -268,3 +281,21 @@ export function polyG(name, P) {
 export const BUMP = `{ vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition); vec3 r1 = cross(sy, normal), r2 = cross(normal, sx);
   float det = dot(sx, r1); vec3 gr = sign(det)*(dFdx(gH)*r1 + dFdy(gH)*r2); vec3 nn = abs(det)*normal - gr;
   if (dot(nn,nn) > 1e-20) normal = normalize(nn); }`;
+
+/** Diffuse skin weights across the surface to remove hard seams. `keep(i)` pins a vertex. */
+export function relax(g, nb, iters = 6, keep = () => false) {
+  const n = g.attributes.position.count, SI = g.attributes.skinIndex.array, SW = g.attributes.skinWeight.array, I = g.index.array;
+  let A = new Float32Array(n * nb), B = new Float32Array(n * nb); const cnt = new Float32Array(n);
+  for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++) A[i * nb + SI[i * 4 + k]] += SW[i * 4 + k] / 255;
+  const pin = new Uint8Array(n); for (let i = 0; i < n; i++) pin[i] = keep(i) ? 1 : 0;
+  for (let it = 0; it < iters; it++) {
+    B.set(A); cnt.fill(1);
+    for (let t = 0; t < I.length; t += 3) for (let k = 0; k < 3; k++) {
+      const a = I[t + k], b = I[t + (k + 1) % 3]; cnt[a]++; cnt[b]++;
+      for (let j = 0; j < nb; j++) { B[a * nb + j] += A[b * nb + j]; B[b * nb + j] += A[a * nb + j]; }
+    }
+    for (let i = 0; i < n; i++) for (let j = 0; j < nb; j++) B[i * nb + j] = pin[i] ? A[i * nb + j] : B[i * nb + j] / cnt[i];
+    [A, B] = [B, A];
+  }
+  reweigh(g, (x, y, z, b, i) => { if (pin[i]) return null; const r = []; for (let j = 0; j < nb; j++) if (A[i * nb + j] > 0.01) r.push([j, A[i * nb + j]]); return r; });
+}

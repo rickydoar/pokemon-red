@@ -113,7 +113,7 @@ function pose(ctx) {
   const wg = Math.sin(t * 14) * 0.12 * o.wag;
   for (const [i, n] of ['tail0', 'tail1'].entries()) B[n].rotation.set(clamp(o.tLift * 0.14 + sp * 0.3 + air * 0.08 * hop + br * 0.01, -0.12, 0.22), clamp(o.tCurl * 0.15 + wg + sr * 0.3 - hs * 0.08 * hop, -0.2, 0.2) * (1 + i * 0.3), 0);
   ctx.sheen = clamp(o.aux, 0, 1);
-  ground(ctx, 1 - smooth(0, 0.03, Math.max(0, o.y) + air * 0.11 * hop) , 0.006);
+  ground(ctx, 1 - smooth(0, 0.03, Math.max(0, o.y) + air * 0.11 * hop), -0.004);
 }
 
 const crouch = { sq: 0.14, lean: 0.15, blink: 0.6 };
@@ -171,7 +171,7 @@ export default creature({
   gH += .008*smoothstep(0.,.8,fr)*(1.-smoothstep(.85,1.,fr))*inT;
   col *= 1. - .1*inT*(1.-smoothstep(0.,.5,fr));
   col = mix(col, uPal[2], rim*.18);
-  col = mix(col, uPal[1], kFill(seam-.0032)*.8);
+  col = mix(col, uPal[1], kFill(seam-.0028)*.7);
   gH -= .004*(1.-smoothstep(0.,.008,seam));
   }`,
   glslFace: /* glsl */`{
@@ -180,17 +180,18 @@ export default creature({
       e = cRot(.28)*e;
       vec2 er = vec2(.07, .064)*(1.+uEye2.z*.08);
       float blink = uEye.x, angry = uEye.y, happy = smoothstep(.35,.6,uEye.z), hurt = smoothstep(.35,.6,uEye.w);
-      float lid = clamp(max(blink, .46*(1.-uEye2.z*.9)), 0., 1.);
+      float lid = clamp(max(blink, .5*(1.-uEye2.z*.9)), 0., 1.);
       float ux = clamp(e.x/er.x, -1.2, 1.2), bow = max(1.-ux*ux, 0.);
       float cy = -er.y*.45;
-      float top = mix(er.y*1.05, cy, lid) + bow*er.y*mix(.12,-.1,smoothstep(.6,1.,lid)) - angry*er.y*(.25 - .45*ux)*(1.-blink);
-      float bot = mix(-er.y*1.1, cy, smoothstep(.5,1.,lid)) - bow*er.y*.1*smoothstep(.5,1.,lid);
+      float top = mix(er.y*1.05, cy, lid) + bow*er.y*mix(.12,-.1,smoothstep(.6,1.,lid)) - angry*er.y*(.02 - .4*ux)*(1.-blink);
+      float bot = mix(-er.y*1.3, cy, smoothstep(.7,1.,lid)) - bow*er.y*.1*smoothstep(.7,1.,lid);
       float shape = cEll(e, er);
-      // brow shadow above the lid
-      float brow = max(cEll(e - vec2(0., .008), er*vec2(1.12, 1.15)), top - e.y);
-      col = mix(col, col*.82, kFill(brow));
-      col = mix(col, uPal[1], kFill(abs(cEll(e - vec2(0., .008), er*vec2(1.12, 1.15)))-.0025)*step(top, e.y)*.6);
       float vis = 1.-max(happy,hurt);
+      // brow shadow above the lid
+      float bd = cEll(e - vec2(0., .01), er*vec2(1.1, 1.2));
+      float brow = max(bd, top - e.y);
+      col = mix(col, col*.86, kFill(brow)*vis);
+      col = mix(col, uPal[1], kFill(abs(bd)-.0025)*smoothstep(.0,.03,e.y-top)*.45*vis);
       float ap = max(shape, max(e.y-top, bot-e.y));
       float open = vis*(1.-smoothstep(.88,1.,lid));
       col = mix(col, vec3(.03,.04,.03), kFill(ap-.0045)*open);
