@@ -6,9 +6,9 @@ import { A3, f, v3, ROCK_HEAD, rockEyes, stoneSkin, clipSet, animator, Spring, h
 // Onix: a chiseled stone serpent. Geometry is sculpted offline by tools/bake/onix.mjs; this file
 // holds the shared landmarks, the shading and the spine rig that drives every clip.
 
-const SIZE = 3.3;
-const HC = [0, 0.78, 0.21]; // head origin in bind space
-const HK = 0.84;
+const SIZE = 3.1;
+const HC = [0, 0.86, 0.22]; // head origin in bind space; x stays 0 so the face mirrors
+const HK = 0.83;
 const H = (x, y, z) => [HC[0] + x * HK, HC[1] + y * HK, HC[2] + z * HK];
 
 // Head-local frame shared with the offline sculpt in tools/bake/onix-head.mjs.
@@ -17,8 +17,9 @@ const HEAD = {
   QUAD: [[-1.0, -0.05], [1.05, 0.72], [1.0, -0.42], [-0.72, -0.72]],
   CUT: [[0.35, -0.62], [1.0, -0.05]],
   lipY: (z) => -0.115 - z * 0.12,
+  HINGE: [0, -0.1, -0.02],
 };
-const HINGE = H(0, -0.105, -0.03), EYE = H(...HEAD.EYE_L);
+const HINGE = H(...HEAD.HINGE), EYE = H(...HEAD.EYE_L);
 
 function build(S) {
   S.bone('skull', 'root', HC);
@@ -33,8 +34,8 @@ const face = rockEyes({ at: EYE, n: HEAD.EN, s: HEAD.ES * HK, depth: 0.12, quad:
 // vAux: x occlusion, y face mask, z curvature, w per-boulder tint. vP0: x mouth, y tongue.
 const TONE = /* glsl */`{
   vec4 n = rkNoise(p*1.6);
-  col *= mix(vec3(.94,.94,.99), vec3(1.05,1.03,1.0), smoothstep(.4,.6,n.r));
-  col *= mix(vec3(.9,.9,.96), vec3(1.07,1.05,1.02), vAux.w);
+  col *= mix(vec3(.96,.96,1.), vec3(1.04,1.03,1.0), smoothstep(.4,.6,n.r));
+  col *= mix(vec3(.92,.92,.97), vec3(1.06,1.05,1.02), vAux.w);
   float cv = (vAux.z-.5)*2.;
   col *= 1. + smoothstep(.05,.7,cv)*.16*vec3(1.,.97,.92);
   col *= mix(vec3(1.), vec3(.62,.6,.72), smoothstep(.05,.7,-cv));
@@ -48,20 +49,21 @@ const TONE = /* glsl */`{
 
 // ---------- spine ----------
 // Segment 0 sits behind the head; segment NA anchors the neck on the ground; the rest trail as the tail.
-const RAD = [0.112, 0.126, 0.132, 0.13, 0.124, 0.116, 0.107, 0.098, 0.089, 0.08, 0.071, 0.063, 0.055, 0.048, 0.041, 0.035];
+const RAD = [0.115, 0.132, 0.14, 0.138, 0.13, 0.12, 0.11, 0.1, 0.091, 0.082, 0.073, 0.065, 0.057, 0.05, 0.043, 0.037];
 const N = RAD.length, NA = 5;
-const GAP = (i, j) => (RAD[i] + RAD[j]) * 0.73;
-const SOCK = [0, 0.0, -0.13]; // where the neck enters the skull, head-local
-const SOCK_D = 0.07;
-const ANCHOR = new THREE.Vector3(-0.16, RAD[NA] * 0.9, -0.1);
-const REST_T = new THREE.Vector3(0, 0.78, 0.1); // neck socket at rest
+const GAP = (i, j) => (RAD[i] + RAD[j]) * 0.77;
+const SOCK = [0, 0.0, -0.12]; // where the neck enters the skull, head-local
+const SOCK_D = 0.06;
+const RISE = 0.07; // the anchor rides above the ground so the body curves smoothly into the tail
+const ANCHOR = new THREE.Vector3(-0.26, RAD[NA] * 0.9 + RISE, -0.1);
+const REST_T = new THREE.Vector3(0.1, 0.86, 0.12); // neck socket at rest
 const REST_PITCH = 0.16;
 
 // neck chain lengths from the anchor upward
 const NL = []; for (let i = NA; i > 0; i--) NL.push(GAP(i, i - 1)); NL.push(SOCK_D);
 const NECK_LEN = NL.reduce((a, b) => a + b, 0);
 // tail turn per joint at rest (radians), curling out to the +X side
-const CURL = [0.3, 0.45, 0.5, 0.5, 0.45, 0.35, 0.15, -0.15, -0.4, -0.45];
+const CURL = [0.05, 0.35, 0.45, 0.5, 0.5, 0.4, 0.2, -0.15, -0.45, -0.5];
 
 const _g = Array.from({ length: 25 }, () => new THREE.Vector3());
 const _t1 = new THREE.Vector3(), _t2 = new THREE.Vector3(), _t3 = new THREE.Vector3(), _t4 = new THREE.Vector3();
@@ -102,7 +104,7 @@ function solveNeck(out, a, target, d0, d1) {
   }
 }
 
-const D0 = new THREE.Vector3(-0.4, 1, -0.5).normalize(), D1 = new THREE.Vector3(0.3, 0.55, 1).normalize();
+const D0 = new THREE.Vector3(-0.9, 0.9, -0.3).normalize(), D1 = new THREE.Vector3(0.55, 0.2, 1).normalize();
 
 function makeSpine() { return { neck: Array.from({ length: NL.length + 1 }, () => new THREE.Vector3()), p: RAD.map(() => new THREE.Vector3()), q: RAD.map(() => new THREE.Quaternion()) }; }
 
@@ -126,14 +128,14 @@ function layout(S, c) {
     p.x += c.wave * Math.sin(c.ph - j * 0.9) * (j / NA) * (1 - (j / NA) * 0.5);
   }
   // tail
-  let th = c.turn0 + 0.5 * (1 - c.mv);
+  let th = c.turn0 + 0.95 * (1 - c.mv);
   for (let i = NA + 1; i < N; i++) {
     const j = i - NA - 1, u = j / (N - NA - 2);
     const rest = CURL[j] * (1 + c.curl), run = Math.sin(c.gait - j * 0.75) * (0.12 + 0.3 * u);
     th += lerp(rest, run, c.mv) + c.wag * Math.sin(c.ph - j * 0.7) * (0.06 + 0.16 * u);
     const L = GAP(i - 1, i), prev = S.p[i - 1];
     const lift = c.tail * smooth(0.45, 1, u) * 0.16 + c.ripple * Math.max(0, Math.sin(c.ph - i * 0.8)) * 0.03;
-    const y = RAD[i] * 0.9 + lift, dy = clamp(y - prev.y, -L * 0.8, L * 0.8), hz = Math.sqrt(L * L - dy * dy);
+    const y = RAD[i] * 0.9 + lift + (j === 0 ? RISE * 0.3 : 0), dy = clamp(y - prev.y, -L * 0.8, L * 0.8), hz = Math.sqrt(L * L - dy * dy);
     S.p[i].set(prev.x + Math.sin(th) * hz, prev.y + dy, prev.z - Math.cos(th) * hz);
   }
   // frames, transported outward from the anchor
@@ -209,7 +211,7 @@ const SOCK_V = new THREE.Vector3(...SOCK).multiplyScalar(HK);
 
 function attach(ctx) {
   const geo = ctx.mesh.geometry, H_ = hull(geo);
-  stoneSkin(ctx, 'onix', { form: 0.6, shadow: 0.45, sweep: [-0.3, 1.3] });
+  stoneSkin(ctx, 'onix', { form: 0.7, shadow: 0.5, sky: 0.16, sweep: [-0.3, 1.3] });
   const idx = (b) => ctx.bones.indexOf(b);
   const rig = { S: makeSpine(), c: { ...CTRL }, segs: [], gait: 0, ph: 0, run: 0,
     sx: new Spring(40, 7), sy: new Spring(40, 7), sz: new Spring(45, 7), sp: new Spring(50, 8) };
@@ -257,18 +259,18 @@ function apply(ctx, st) {
     b.quaternion.copy(S.q[i]).multiply(s.inv);
     _m.makeRotationFromQuaternion(b.quaternion);
     const lo = b.position.y + lowY(s.pts, _m);
-    if (lo < 0.002 || (i >= NA && c.tail + c.ripple < 0.01)) b.position.y += 0.002 - lo;
+    if (lo < 0.002 || (i > NA + 1 && c.tail + c.ripple < 0.01)) b.position.y += 0.002 - lo;
   }
 
   // head
   const sk = ctx.B.skull;
   const pitch = REST_PITCH + o.pitch + st.lookP * 0.7 + br * 0.03 * calm + R.sp.lag(c.y, dt, 0.1, st.fresh) * 2.5 + mv * 0.05;
-  const yaw = o.yaw + st.lookY * 0.9 + st.glance * 0.35 - dn * 0.9;
+  const yaw = o.yaw + st.lookY * 0.9 + st.glance * 0.35 - dn * 0.9 + 0.12 * (1 - dn);
   const roll = o.roll + Math.sin(t * 38) * 0.08 * st.wobble - g * 0.06 * mv;
   sk.quaternion.setFromEuler(_e.set(pitch, yaw, roll));
   sk.position.copy(S.neck[NL.length]).sub(_v.copy(SOCK_V).applyQuaternion(sk.quaternion));
   if (sh) { sk.position.x += Math.sin(t * 67) * sh; sk.position.y += Math.sin(t * 71) * sh * 0.7; }
-  const open = clamp(0.1 + o.mouth + o.jaw * 0.12 + Math.sin(t * 1.6) * 0.03 * live, 0, 1.3), mw = ctx.B.maw;
+  const open = clamp(0.2 + o.mouth + o.jaw * 0.2 + Math.sin(t * 1.6) * 0.03 * live, 0, 1.3), mw = ctx.B.maw;
   mw.rotation.x = open * 0.4;
   _m.makeRotationFromQuaternion(sk.quaternion);
   let lo = lowY(R.headPts, _m);
@@ -278,12 +280,12 @@ function apply(ctx, st) {
 }
 
 const mod = creature({
-  id: 'onix', size: SIZE, height: 1.09, center: 0.54, radius: 0.45, mouthBone: 'skull',
-  base: { c: 0xb0aca6, c2: 0x918d8e, lo: 0, hi: 0.9 },
-  colors: { maw: 0x452833, tongue: 0x74404c },
+  id: 'onix', size: SIZE, height: 1.16, center: 0.56, radius: 0.48, mouthBone: 'skull',
+  base: { c: 0xaeaba6, c2: 0x929092, lo: 0, hi: 0.9 },
+  colors: { maw: 0x3a2630, tongue: 0x6a3c46 },
   shiny: { base: { c: 0xc4c25a, c2: 0x8f9a3c } },
-  line: 0x2a2834, ao: 0x8e88a0, glow: 0xffc070,
-  shade: { ramp: 0.02, soft: 0.16, rim: 0.4, spec: 0, shade: 0xf2eefc, amb: 1.15 },
+  line: 0x2a2834, ao: 0x7e7a90, glow: 0xffc070,
+  shade: { ramp: 0.12, soft: 0.14, rim: 0.4, spec: 0, shade: 0xf0ecf8, amb: 1.0 },
   glslHead: ROCK_HEAD, glsl: TONE, glslFace: face,
   build, bake: { head: HEAD, spine: { rad: RAD, p: BIND.p, q: BIND.q } }, attach, anim: { plan: 'serpent', fall: 'none', pose },
 });

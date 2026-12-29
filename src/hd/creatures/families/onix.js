@@ -103,7 +103,7 @@ export function eachVertex(geo, fn) {
  * Extends the kit skin for stone: a broader form gradient so facets separate on both the lit
  * and the shaded side, plus a sweeping sheen for Harden.
  */
-export function stoneSkin(ctx, key, { form = 0.5, shadow = 0.35, sweep = [0, 1], sheen = [1, 0.95, 0.85] } = {}) {
+export function stoneSkin(ctx, key, { form = 0.5, shadow = 0.35, sweep = [0, 1], sheen = [1, 0.95, 0.85], sky = 0.12 } = {}) {
   const mat = ctx.mesh.material, prev = mat.onBeforeCompile, u = { uRock: { value: new THREE.Vector4() } };
   Object.assign(mat.userData.u, u);
   mat.customProgramCacheKey = () => 'onixfam-' + key;
@@ -117,7 +117,8 @@ export function stoneSkin(ctx, key, { form = 0.5, shadow = 0.35, sweep = [0, 1],
     o.indirectDiffuse += mix(alb, alb*alb*1.6, .25*(1.-hdLit)) * amb * uHdShade * uHdB.w * (1. + ${f(shadow)}*rkS*(1.-hdLit*.7));`)
       .replace('base += uGlowC*uFace.z*smoothstep(.5,.95,fr)*.9;', 'base += uGlowC*uFace.z*smoothstep(.5,.95,fr)*.9*(1.-gMouth);')
       .replace('outgoingLight = base + totalEmissiveRadiance',
-        `if (uRock.y > 0.) { float sw = (vHdL.y + vHdL.x*.6 - ${f(sweep[0])})/${f(sweep[1] - sweep[0])}; float b = 1.-smoothstep(0.,.09,abs(sw-uRock.x)); base += ${v3(sheen)}*(b*b*.45 + smoothstep(.6,.95,fr)*.3)*uRock.y*(1.-gEye)*(1.-gMouth); }
+        `{ vec3 rkN = transformDirectionByInverseViewMatrix(normal, viewMatrix); base *= mix(1., 1. + ${f(sky)}*(rkN.y*1.2 - .1), (1.-gEye)*(1.-gIn)); }
+  if (uRock.y > 0.) { float sw = (vHdL.y + vHdL.x*.6 - ${f(sweep[0])})/${f(sweep[1] - sweep[0])}; float b = 1.-smoothstep(0.,.09,abs(sw-uRock.x)); base += ${v3(sheen)}*(b*b*.45 + smoothstep(.6,.95,fr)*.3)*uRock.y*(1.-gEye)*(1.-gMouth); }
   outgoingLight = base + totalEmissiveRadiance`);
   };
   return u.uRock.value;
