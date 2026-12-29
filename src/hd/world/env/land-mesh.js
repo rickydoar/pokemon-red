@@ -60,13 +60,14 @@ const FRAG = /* glsl */`
   float woodN = textureLod(uNoise, xz/420.+.2, 0.).r*.7 + textureLod(uNoise, xz/130., 0.).g*.3;
   float wood = smoothstep(.40,.48, woodN + .12*smoothstep(20.,160.,vLand.w) + gBio.x*.2 - gBio.z*.25) * smoothstep(10.,60.,vLand.w) * smoothstep(2.,6.,above);
   if (wood > 0.) {
-    float det = 1.-smoothstep(1.5, 4., px);
-    vec2 cr = det > 0. ? lCrowns(xz, 9., px) : vec2(.5,.3);
+    float det = 1.-smoothstep(1., 3., px);
+    vec2 cr = det > 0. ? lCrowns(xz + (p3.rg-.5)*6., 6.5, px) : vec2(.5,.3);
     float pick = textureLod(uNoise, xz/90., 0.).a;
     vec3 lo = mix(${glc(0x24502e)}, ${glc(0x1c4636)}, gBio.x), hi = mix(${glc(0x5c8e3a)}, ${glc(0x3e7a48)}, gBio.x);
     lo = mix(lo, ${glc(0x7a3a22)}, gBio.y); hi = mix(hi, mix(${glc(0xc8642c)}, ${glc(0xd8a040)}, smoothstep(.4,.6,pick)), gBio.y);
     float sh = cr.x < 0. ? 0. : clamp(cr.y+.2, 0., 1.);
-    sh = mix(.45, smoothstep(.1,.8,sh), det);
+    float clump = smoothstep(.3,.7,p3.a*.6+p3.g*.4);
+    sh = mix(clump, mix(clump, smoothstep(.0,.9,sh), .55), det);
     col = mix(col, mix(lo, hi, sh)*(.9+.2*p3.g), wood);
   }
   // rock on steep slopes
@@ -159,7 +160,8 @@ export function landTrees(L, F) {
     if (Math.abs(L.height(px + 4, pz) - h) > 2.6 || Math.abs(L.height(px, pz + 4) - h) > 2.6) continue;
     L.biome(px, pz, N, bio);
     if (bio[2] > 0.5 && keep > 0.25) continue;
-    items.push({ kind: r < 0.25 ? 'pine' : bio[1] > 0.5 ? 'autumn' : 'tree', x: px, y: h - 0.4, z: pz, s, r: r * 40 });
+    // few variants keep the draw calls down
+    items.push({ kind: r < 0.25 ? 'pine' : bio[1] > 0.5 ? 'autumn' : 'tree', variant: Math.floor(r * 97) % 2, x: px, y: h - 0.4, z: pz, s, r: r * 40 });
   }
   return items;
 }
@@ -167,12 +169,14 @@ export function landTrees(L, F) {
 /** Coarse map of the water beyond the field for the water shader. */
 export function outerWater(L, F) {
   const N = 192, size = 3200, ox = F.x0 + F.w / 2 - size / 2, oz = F.z0 + F.d / 2 - size / 2, cs = size / N;
-  const data = new Uint16Array(N * N * 4), half = THREE.DataUtils.toHalfFloat;
+  const data = new Uint16Array(N * N * 4), half = THREE.DataUtils.toHalfFloat, one = half(1);
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const x = ox + (i + 0.5) * cs, z = oz + (j + 0.5) * cs, k = (j * N + i) * 4;
-    const depth = F.waterY - L.height(x, z);
-    const sd = Math.max(-20, Math.min(80, -L.coast(x, z)));
-    data[k] = half(sd); data[k + 1] = half(depth); data[k + 2] = half(1);
+    data[k + 2] = one;
+    if (L.covered(x, z) && L.covered(x + cs, z) && L.covered(x - cs, z) && L.covered(x, z + cs) && L.covered(x, z - cs)) { data[k] = half(20); data[k + 1] = half(4); continue; }
+    const c = L.coast(x, z), E = L.nearest(x, z);
+    const depth = E.d > 160 ? (c > 0 ? -5 : Math.min(12, -c * 0.18)) : F.waterY - L.height(x, z, E);
+    data[k] = half(Math.max(-20, Math.min(80, -c))); data[k + 1] = half(depth);
   }
   const t = new THREE.DataTexture(data, N, N, THREE.RGBAFormat, THREE.HalfFloatType);
   t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true;

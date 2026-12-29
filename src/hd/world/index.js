@@ -83,7 +83,7 @@ export function buildWorld(area) {
   }
 
   // join the finer Pallet terrain where both heights agree
-  const terrain = createTerrain(F, { lod: true, far: true, join: area.slice && { field: area.slice.F, rect: [-108, 46, 108] } }); root.add(terrain);
+  const terrain = createTerrain(F, { lod: true, far: true, join: area.slice && { field: area.slice.F, rect: [-110, 46, 110] } }); root.add(terrain);
   const grass = createGrass(F), nature = createNature(items, { F });
   const falls = Object.values(G.FALLS);
   const water = createWater(F, worldWaterOpts(area, F, G)); splitWater(area);

@@ -27,7 +27,7 @@ export function stitch(outer, inner, rect) {
   const P = makeField({
     x0: rx0 - pad, z0: rz0 - pad, w: rx1 - rx0 + 2 * pad, d: outer.z0 + outer.d - rz0 + pad + 8, step: 1, waterY: outer.waterY,
     sample(x, z, o) {
-      const F = inside(x, z) ? inner : outer;
+      const F = inside(x, z) || z > outer.z0 + outer.d ? inner : outer;
       o.h = F.height(x, z); o.path = F.mask('path', x, z); o.sand = F.mask('sand', x, z); o.rock = F.mask('rock', x, z);
       o.ao = F.mask('ao', x, z); o.grass = F.mask('grass', x, z); o.tall = F.mask('tall', x, z);
     },

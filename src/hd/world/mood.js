@@ -3,9 +3,13 @@ import { makeEnv, mixEnv } from '../light.js';
 import { MOON, edgeDist } from './geo.js';
 import { createShafts, forestSpots } from './env/shafts.js';
 
+// createShafts([[x, y, z, radius], ...], { color, length }) -> { object, set(0..1) }
+export { createShafts, forestSpots };
+
 // Blends the overworld lighting as the camera travels between regions.
 
-/** makeEnv() options per region. Arena builders may reuse them: createSky(scene, { env: MOODS.forest }). */
+/** makeEnv() options per region. Arena builders may reuse them: createSky(scene, { env: MOODS.forest }).
+ * `autumn` tints distant woods; pass it on as createHorizon(scene, { autumn: MOODS.autumn.autumn }). */
 export const MOODS = {
   pallet: {},
   viridian: {

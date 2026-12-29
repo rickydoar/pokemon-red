@@ -57,8 +57,9 @@ export function makeLand(F, S) {
     land = Math.max(land, 3);
     // shore profile
     const tgt = c > 0 ? lerp(W + 0.4, land, smooth(4, 70, c)) : W - Math.min(12, -c * 0.18);
-    const reach = h0 < W || tgt < W ? 70 : 160;
+    const reach = h0 < W || tgt < W ? 70 : 130;
     let h = lerp(h0, tgt, smooth(0, reach, d));
+    if (c > 10) h += (m - 0.45) * 12 * smooth(0, 30, d) * smooth(10, 40, c);
     // keep the immediate edge continuous but let the coast bite in quickly
     if (c < 0 && h0 >= W) h = Math.min(h, lerp(h0, tgt, smooth(0, 40, d)));
     return h;
