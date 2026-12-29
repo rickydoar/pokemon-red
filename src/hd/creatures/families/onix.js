@@ -130,9 +130,9 @@ export function frame(n) {
 
 /**
  * Angular white eye with a small dark pupil, mirrored. Corners in units of `s`, clockwise from
- * inner-top: it, ot, ob, ib. +x points away from the midline.
+ * inner-top: it, ot, ob, ib. +x points away from the midline. `cut` [low, high] trims the outer lower corner.
  */
-export function rockEyes({ at, n, s, quad, pupil = [-0.2, -0.05], pr = [0.2, 0.3], depth = 1.6, round = 0.3, line = 0.08, blush = true, glint = 1, glare = 1 }) {
+export function rockEyes({ at, n, s, quad, pupil = [-0.2, -0.05], pr = [0.2, 0.3], depth = 1.6, round = 0.3, line = 0.08, blush = true, glint = 1, glare = 1, cut }) {
   const F = frame(n), [it, ot, ob, ib] = quad;
   const cx = (it[0] + ot[0] + ob[0] + ib[0]) / 4, cy = (it[1] + ot[1] + ob[1] + ib[1]) / 4;
   const hw = (Math.max(ot[0], ob[0]) - Math.min(it[0], ib[0])) / 2;
@@ -148,7 +148,8 @@ export function rockEyes({ at, n, s, quad, pupil = [-0.2, -0.05], pr = [0.2, 0.3
     vec2 mt = mix(ib, it, .3), mo = mix(ob, ot, .3);
     vec2 ct = mix(it, mt, blink), co = mix(ot, mo, blink), cb = mix(ib, mt, blink), cbo = mix(ob, mo, blink);
     ct.y += .02*blink; co.y += .02*blink;
-    float d = rkQuad(e, ct, co, cbo, cb, ${f(round)});
+    float d = rkQuad(e, ct, co, cbo, cb, ${f(round)});${cut ? `
+    d = rkSmax(d, rkHalf(e, ${v2(...cut[1])}, ${v2(...cut[0])}), ${f(round)});` : ''}
     float vis = (1.-smoothstep(.35,.6,max(happy,hurt)))*(1.-smoothstep(.8,.95,blink));
     float top = rkHalf(e, ct, co);
     float inside = cFill(d${S})*vis;

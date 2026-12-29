@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { creature } from '../kit/index.js';
 import { clamp, lerp, smooth } from '../../../core.js';
-import { V, A3, add, mix3, f, chisel, shave, ROCK_HEAD, rockTone, rockEyes, frame, bakeCurvature, stoneSkin, clipSet, animator, Spring, hull, lowY, skinMat, aim, ik2 } from '../families/onix.js';
+import { V, A3, add, mix3, f, chisel, shave, ROCK_HEAD, rockTone, rockEyes, frame, bakeCurvature, eachVertex, stoneSkin, clipSet, animator, Spring, hull, lowY, skinMat, aim, ik2 } from '../families/onix.js';
 
 const C = [0, 0.33, 0], R = [0.35, 0.32, 0.32];
 const SH = [0.27, 0.3, 0.0], EL = [0.52, 0.23, 0.04], WR = [0.64, 0.43, 0.16];
-const HOVER = 0.26, SIZE = 1.1;
+const HOVER = 0.28, SIZE = 1.14;
 
 // Eye frame and mouth curve, shared by the sculpt and the shader.
 const EYE_N = [0.42, 0.03, 1], EYE_S = 0.08;
@@ -26,41 +26,42 @@ function fist(S) {
   const at = (l, p, t) => A3(V(WR).addScaledVector(L, l * k).addScaledVector(P, p * k).addScaledVector(T, t * k));
   const o = { bone: 'fistL' };
   const blk = (c, hl, hp, ht, round, kk) => S.box(c, [ht * k, hp * k, hl * k], { ...o, dir: A3(L), up: A3(P), round: round * k, k: kk });
-  blk(at(0.07, -0.012, 0), 0.07, 0.05, 0.092, 0.04, 0.04);
-  blk(at(0.095, 0.012, 0), 0.045, 0.055, 0.088, 0.025, 0.012);
+  blk(at(0.07, -0.008, 0), 0.07, 0.054, 0.093, 0.04, 0.04);
+  blk(at(0.1, 0.012, 0), 0.05, 0.058, 0.092, 0.03, 0.015);
   for (let i = 0; i < 4; i++) {
     const t = 0.072 - i * 0.048, s = [1, 1.05, 1.01, 0.92][i], l = 0.13 + (s - 1) * 0.12, r = 0.0262 * s;
     blk(at(l - 0.02, -0.03, t), 0.045, r, r, r * 0.85, 0.012);
     blk(at(l + 0.005, 0.012, t), r * 1.02, 0.062, r, r * 0.9, 0.006);
-    blk(at(l - 0.025, 0.055, t), 0.045, r * 0.95, r * 0.97, r * 0.85, 0.005);
+    blk(at(l - 0.028, 0.055, t), 0.05, r * 0.95, r * 0.97, r * 0.85, 0.005);
   }
   S.limb(at(0.03, 0.0, 0.07), at(0.065, 0.05, 0.1), 0.048 * k, 0.037 * k, { ...o, k: 0.03 });
-  S.limb(at(0.068, 0.058, 0.1), at(0.095, 0.1, 0.03), 0.036 * k, 0.031 * k, { ...o, k: 0.008 });
+  S.limb(at(0.068, 0.06, 0.098), at(0.098, 0.096, 0.03), 0.035 * k, 0.03 * k, { ...o, k: 0.008 });
 }
 
 function build(S) {
   S.bone('hips', 'root', C);
   S.ball(C, R, { k: 0 });
   S.ball([0, 0.26, 0.03], [0.335, 0.23, 0.29], { k: 0.08 });
-  // asymmetric crags around the crown and back
+  // asymmetric crags around the crown and back: rounded blocks set into the core
   const lumps = [
-    [0.4, 0.95, -0.05, 0.19, 0.72], [-0.45, 0.9, 0.05, 0.17, 0.74], [0.0, 0.75, -0.7, 0.2, 0.74], [0.75, 0.55, -0.4, 0.17, 0.75],
-    [-0.75, 0.55, -0.35, 0.17, 0.75], [0.4, 0.1, -0.9, 0.19, 0.75], [-0.45, 0.0, -0.9, 0.18, 0.75], [0.0, -0.55, -0.85, 0.18, 0.78],
-    [0.6, -0.7, -0.3, 0.17, 0.78], [-0.6, -0.72, -0.2, 0.17, 0.78], [0.9, 0.45, 0.1, 0.14, 0.76], [-0.92, 0.42, 0.15, 0.14, 0.76],
-    [0.6, -0.65, 0.4, 0.14, 0.8], [-0.6, -0.68, 0.35, 0.14, 0.8],
+    [0.4, 0.95, -0.1, 0.15, 0.3], [-0.5, 0.9, 0.0, 0.14, 1.1], [0.05, 0.75, -0.7, 0.16, 0.6], [0.78, 0.55, -0.4, 0.14, 2.0],
+    [-0.78, 0.55, -0.35, 0.14, 0.2], [0.45, 0.1, -0.9, 0.15, 1.4], [-0.45, 0.05, -0.9, 0.15, 0.9], [0.0, -0.5, -0.85, 0.15, 0.4],
+    [0.6, -0.7, -0.35, 0.14, 1.8], [-0.6, -0.72, -0.25, 0.14, 0.7], [0.9, 0.5, 0.1, 0.11, 1.2], [-0.92, 0.45, 0.12, 0.11, 0.5],
+    [0.62, -0.65, 0.4, 0.11, 0.1], [-0.62, -0.68, 0.35, 0.11, 1.6], [0.1, -1, 0.0, 0.15, 0.8],
   ];
-  for (const [x, y, z, s, b] of lumps) {
-    const d = new THREE.Vector3(x, y, z).normalize(), k = 1 - (s * b) / 0.33;
-    S.ball([C[0] + d.x * R[0] * k, C[1] + d.y * R[1] * k, C[2] + d.z * R[2] * k], [s * 1.05, s * 0.95, s], { k: 0.035, dir: A3(d) });
+  for (const [x, y, z, s, roll] of lumps) {
+    const d = new THREE.Vector3(x, y, z).normalize(), k = 1 - (s * 0.62) / 0.33;
+    S.box([C[0] + d.x * R[0] * k, C[1] + d.y * R[1] * k, C[2] + d.z * R[2] * k], [s, s * 0.85, s * 0.8], { k: 0.04, dir: A3(d), up: Math.abs(d.y) > 0.9 ? [0, 0, 1] : [0, 1, 0], roll, round: s * 0.55 });
   }
-  chisel(S, C, R, { n: 20, seed: 11, depth: 0.0, vary: 0.045, k: 0.03, skip: (d) => d.z > 0.5 && d.y < 0.65 });
+  chisel(S, C, R, { n: 22, seed: 11, depth: -0.01, vary: 0.04, k: 0.025, skip: (d) => d.z > 0.5 && d.y < 0.65 });
   // forehead cleft between two crags
-  S.ball([0.13, 0.56, 0.08], [0.13, 0.1, 0.13], { k: 0.04 });
-  S.ball([-0.14, 0.55, 0.08], [0.12, 0.09, 0.12], { k: 0.04 });
+  S.box([0.14, 0.555, 0.07], [0.11, 0.085, 0.11], { k: 0.04, round: 0.06, rot: [0.3, 0.3, -0.25] });
+  S.box([-0.15, 0.545, 0.07], [0.1, 0.08, 0.1], { k: 0.04, round: 0.055, rot: [0.3, -0.4, 0.3] });
   S.carve(() => S.limb([-0.01, 0.5, 0.3], [-0.03, 0.64, 0.17], 0.02, 0.045), 0.03);
-  S.carve(() => S.limb([-0.03, 0.65, 0.16], [-0.07, 0.68, -0.05], 0.045, 0.03), 0.03);
-  for (const [x, y, z, s] of [[0.75, 0.6, 0.3, 0.08], [-0.3, 0.45, -0.85, 0.11], [0.55, -0.1, -0.85, 0.09], [-0.8, 0.55, 0.25, 0.07], [0.3, 0.95, -0.4, 0.08]]) {
-    const p = S.surf(C, [x, y, z], s * 0.78); S.carve(() => S.ball(p, [s, s * 0.8, s], { dir: [x, y, z] }), 0.015);
+  S.carve(() => S.limb([-0.03, 0.65, 0.16], [-0.07, 0.69, -0.05], 0.045, 0.03), 0.03);
+  // a few broad, shallow weathering hollows
+  for (const [x, y, z, s] of [[-0.3, 0.45, -0.85, 0.16], [0.55, -0.1, -0.85, 0.14], [0.3, 0.95, -0.45, 0.13]]) {
+    const p = S.surf(C, [x, y, z], s * 0.86); S.carve(() => S.ball(p, s), 0.02);
   }
 
   const F = frame(EYE_N);
@@ -72,12 +73,12 @@ function build(S) {
 
   // muzzle: a heavy upper lip overhanging a tucked chin
   const mpt = (t, dy, r) => { const a = (t * MW) / MR; return [Math.sin(a) * r, mouthY(t) + dy, Math.cos(a) * r]; };
-  S.carve(() => S.ball([0, 0.13, 0.375], [0.2, 0.09, 0.07]), 0.06);
-  S.ball([0, 0.13, 0.2], [0.155, 0.085, 0.12], { k: 0.04 });
+  S.carve(() => S.ball([0, 0.13, 0.38], [0.2, 0.09, 0.07]), 0.06);
+  S.ball([0, 0.13, 0.205], [0.155, 0.085, 0.12], { k: 0.04 });
   S.both(() => {
     S.ball([0.22, 0.27, 0.16], [0.1, 0.1, 0.1], { k: 0.07 });
     const ts = [0, 0.3, 0.55, 0.78, 0.95, 1.12];
-    S.tube(ts.map((t, i) => mpt(t, 0.042, [0.29, 0.29, 0.29, 0.288, 0.282, 0.265][i])), [0.05, 0.05, 0.05, 0.05, 0.05, 0.045], { k: 0.04, inner: 0.02 });
+    S.tube(ts.map((t, i) => mpt(t, 0.042, [0.284, 0.284, 0.285, 0.285, 0.28, 0.265][i])), [0.05, 0.05, 0.05, 0.05, 0.05, 0.045], { k: 0.04, inner: 0.02 });
     S.tube(ts.slice(0, 5).map((t) => mpt(t, 0.08, 0.265)), [0.06, 0.06, 0.06, 0.06, 0.05], { k: 0.05, inner: 0.02 });
   });
 
@@ -87,10 +88,10 @@ function build(S) {
   const wedgeUp = up.clone().addScaledVector(F.N, 0.55).normalize();
   S.both(() => {
     S.bone('browL', 'hips', E(0.1, 1.1, -0.05));
-    S.box(E(0.05, 1.2, -0.045), [0.075, 0.05, 0.115], { dir: A3(slope), up: A3(wedgeUp), round: 0.04, k: 0.022 });
-    S.limb(E(-1.0, 0.7, -0.008), E(0.9, 1.42, -0.01), 0.042, 0.044, { k: 0.02 });
+    S.box(E(-0.05, 1.18, -0.05), [0.075, 0.05, 0.105], { dir: A3(slope), up: A3(wedgeUp), round: 0.04, k: 0.022 });
+    S.tube([E(-1.0, 0.7, -0.008), E(0.0, 1.08, -0.006), E(0.85, 1.4, -0.02)], [0.042, 0.045, 0.043], { k: 0.02, inner: 0.01 });
     S.limb(E(-1.0, 0.7, -0.008), E(-1.5, 0.75, -0.05), 0.042, 0.035, { k: 0.025 });
-    S.limb(E(0.9, 1.42, -0.01), E(1.65, 1.4, -0.1), 0.042, 0.04, { k: 0.03 });
+    S.limb(E(0.85, 1.4, -0.02), E(1.5, 1.4, -0.11), 0.043, 0.04, { k: 0.03 });
     S.ball(E(0.2, 1.9, -0.1), [0.12, 0.07, 0.09], { k: 0.04, dir: EYE_N, roll: 0.35, bone: 'hips' });
   });
   S.on('hips');
@@ -174,6 +175,8 @@ const SET = clipSet(
           [0.7, ko, 'in'], [0.82, { ...ko, dy: 0.08, roll: 0.2 }, 'out'], [0.93, ko, 'in2'], [1, ko]], { hold: true }),
         guard: clip(1.0, [[0, {}], [0.12, { dy: 0.05, pitch: -0.1, hx: 0.06, hy: 0.04, hz: 0.15, angry: 0.6 }, 'out'], [0.26, { ...block, shake: 0.9 }, 'back'], [0.3, { ...block, shake: 0.5, sheen: 0.02 }], [0.7, { ...block, sheen: 1 }, 'lin'], [0.8, { ...block, sheen: 1 }], [1, {}]]),
         happy: clip(1.4, [[0, {}], [0.12, dip, 'out'], [0.3, { ...cheer, roll: 0.15 }, 'out'], [0.46, dip, 'in2'], [0.64, { ...cheer, roll: -0.15 }, 'out'], [0.8, dip, 'in2'], [1, {}]]),
+        hop: clip(0.5, [[0, {}], [0.25, { dy: -0.06, hy: -0.08 }, 'out'], [0.55, { dy: 0.12, hy: 0.1, pitch: -0.1, wide: 1, brow: -1 }, 'out'], [1, {}]]),
+        look: clip(1.4, [[0, {}], [0.25, { yaw: 0.4, pitch: 0.15, lx: -0.1, ly: -0.15, lz: 0.2, wide: 0.7, brow: -0.8 }], [0.65, { yaw: -0.4, pitch: 0.15, rx: -0.1, ry: -0.15, rz: 0.2, wide: 0.7, brow: -0.8 }], [1, {}]]),
         taunt: clip(1.2, [[0, {}], [0.2, flexA, 'back'], [0.38, { ...flexA, ly: 0.16, flex: 1.3 }], [0.56, flexB, 'back'], [0.78, { ...flexB, ry: 0.16, flex: 1.3 }], [1, {}]]),
       },
       fast: {
@@ -205,6 +208,14 @@ function outside(p, pad) {
 function attach(ctx) {
   const { B } = ctx, geo = ctx.mesh.geometry, H = hull(geo);
   bakeCurvature(geo, 14);
+  // Occlusion baked where the arms meet the body would show as a stain once the arms swing away.
+  eachVertex(geo, (i, b, p, X) => {
+    const d = Math.hypot(Math.abs(p.x) - 0.36, p.y - SH[1], p.z - SH[2]), w = 1 - smooth(0.1, 0.24, d);
+    X[i] = Math.max(X[i], Math.round(lerp(X[i], 225, w)));
+  });
+  // Report the hovering extents to anything that measures the bind geometry.
+  if (!geo.userData.lifted) { geo.userData.lifted = true; geo.boundingBox.min.y += HOVER; geo.boundingBox.max.y += HOVER; }
+  ctx.mesh.boundingBox.copy(geo.boundingBox); geo.boundingBox.getBoundingSphere(ctx.mesh.boundingSphere); ctx.mesh.boundingSphere.radius *= 1.6;
   stoneSkin(ctx, 'geodude', { form: 0.4, shadow: 0.3, sweep: [-0.5, 1.2] });
   const rig = { arms: [], lagY: new Spring(60, 7), lagZ: new Spring(60, 7), lagR: new Spring(50, 7), gait: 0, body: H[ctx.bones.indexOf(B.hips)] };
   const { L } = fistFrame();
@@ -298,12 +309,12 @@ function apply(ctx, st) {
 }
 
 export default creature({
-  id: 'geodude', size: SIZE, hover: HOVER, height: 0.74, center: 0.36, radius: 0.6,
+  id: 'geodude', size: SIZE, hover: HOVER, height: 0.69, center: 0.35, radius: 0.6,
   res: 0.0055, tris: 13000, skinSoft: 0.02, aoReach: 0.13,
   base: { c: 0xa69e90, c2: 0x857e78, lo: 0.0, hi: 0.7 },
   shiny: { base: { c: 0xf0c440, c2: 0xd0902a } },
   line: 0x33282a, ao: 0x9c8aa4, glow: 0xffc070,
   shade: { ramp: 0.05, soft: 0.12, rim: 0.4, spec: 0, shade: 0xf0ecff },
-  glslHead: ROCK_HEAD, glsl: rockTone(1.4, 1, 0.9), glslFace: face(),
+  glslHead: ROCK_HEAD, glsl: rockTone(1.4, 0.9, 0.7), glslFace: face(),
   build, attach, anim: { plan: 'serpent', fall: 'none', pose },
 });

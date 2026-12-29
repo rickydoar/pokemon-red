@@ -1,117 +1,67 @@
 import * as THREE from 'three';
 import { creature } from '../kit/index.js';
 import { clamp, lerp, smooth, damp } from '../../../core.js';
-import { V, A3, add, mix3, f, v3, Cage, halfLoft, StoneMesh, boulderCage, ROCK_HEAD, rockEyes, frame, stoneSkin, clipSet, animator, Spring, hull, lowY, aim } from '../families/onix.js';
+import { A3, f, v3, ROCK_HEAD, rockEyes, stoneSkin, clipSet, animator, Spring, hull, lowY, aim } from '../families/onix.js';
 
-const SIZE = 3.6;
-const HC = [-0.04, 0.7, 0.2]; // head origin in bind space
-const HK = 0.9;
+// Onix: a chiseled stone serpent. Geometry is sculpted offline by tools/bake/onix.mjs; this file
+// holds the shared landmarks, the shading and the spine rig that drives every clip.
+
+const SIZE = 3.3;
+const HC = [0, 0.78, 0.21]; // head origin in bind space
+const HK = 0.84;
 const H = (x, y, z) => [HC[0] + x * HK, HC[1] + y * HK, HC[2] + z * HK];
 
-// Head-local frame: +Z forward, origin near the middle of the skull.
-const EN = new THREE.Vector3(0.6, 0.28, 1).normalize(), EF = frame(A3(EN)), ES = 0.052;
-const EYE_L = [0.076, -0.005, 0.112];
-const E = (x, y, z = 0) => A3(V(EYE_L).addScaledVector(EF.R, x * ES).addScaledVector(EF.U, y * ES).addScaledVector(EF.N, z));
-const HINGE = H(0, -0.1, -0.02), EYE = H(...EYE_L);
+// Head-local frame shared with the offline sculpt in tools/bake/onix-head.mjs.
+const HEAD = {
+  HC, HK, EYE_L: [0.085, 0.0, 0.125], EN: [0.55, 0.3, 1], ES: 0.052,
+  QUAD: [[-1.0, -0.05], [1.05, 0.72], [1.0, -0.42], [-0.72, -0.72]],
+  CUT: [[0.35, -0.62], [1.0, -0.05]],
+  lipY: (z) => -0.115 - z * 0.12,
+};
+const HINGE = H(0, -0.105, -0.03), EYE = H(...HEAD.EYE_L);
 
 function build(S) {
   S.bone('skull', 'root', HC);
   S.bone('maw', 'skull', HINGE);
   S.eyes({ at: [0, -50, 0], n: [0, 0, 1], w: 0.01, color: 0x1a1820, color2: 0x3a3644 });
-  S.mouth({ at: H(0, -0.12, 0.2), n: [0, 0, 1], none: true });
+  S.mouth({ at: H(0, -0.13, 0.2), n: [0, 0, 1], none: true });
   for (let i = 0; i < N; i++) S.bone('seg' + i, 'root', A3(BIND.p[i]));
 }
 
-// Cross-sections from the back of the skull to the snout tip. Columns: ridge, ridge edge,
-// ridge foot, inner face, outer face, temple, flank, lip, underside.
-const SKULL = [
-  [[0, 0.06, -0.165], [0.015, 0.06, -0.165], [0.03, 0.058, -0.164], [0.05, 0.055, -0.163], [0.075, 0.035, -0.16], [0.085, 0.005, -0.16], [0.08, -0.03, -0.158], [0.06, -0.06, -0.155], [0, -0.065, -0.155]],
-  [[0, 0.125, -0.115], [0.02, 0.124, -0.115], [0.045, 0.122, -0.114], [0.078, 0.117, -0.112], [0.122, 0.085, -0.11], [0.143, 0.03, -0.108], [0.136, -0.03, -0.108], [0.1, -0.085, -0.11], [0, -0.09, -0.11]],
-  [[0, 0.148, -0.04], [0.02, 0.147, -0.04], [0.05, 0.144, -0.04], [0.088, 0.137, -0.04], [0.142, 0.1, -0.04], [0.17, 0.035, -0.04], [0.162, -0.035, -0.04], [0.12, -0.098, -0.04], [0, -0.1, -0.04]],
-  [[0, 0.137, 0.05], [0.018, 0.135, 0.05], [0.045, 0.13, 0.048], [0.082, 0.121, 0.045], [0.132, 0.095, 0.03], [0.162, 0.04, 0.02], [0.157, -0.03, 0.015], [0.125, -0.105, 0.01], [0, -0.105, 0.01]],
-  // forehead
-  [[0, 0.112, 0.112], [0.012, 0.108, 0.11], [0.035, 0.098, 0.1], E(-0.7, 1.4, -0.008), E(0.9, 1.8, -0.018), [0.152, 0.045, 0.055], [0.149, -0.03, 0.045], [0.125, -0.11, 0.04], [0, -0.11, 0.04]],
-  // brow lip
-  [[0, 0.072, 0.152], [0.011, 0.068, 0.15], [0.03, 0.045, 0.14], E(-1.0, 0.08, 0.024), E(1.15, 0.8, 0.024), [0.144, 0.03, 0.078], [0.144, -0.035, 0.065], [0.124, -0.113, 0.06], [0, -0.113, 0.06]],
-  // socket top
-  [[0, 0.056, 0.164], [0.011, 0.052, 0.162], [0.026, 0.03, 0.14], E(-1.15, 0.14, 0), E(1.25, 0.92, 0), [0.14, 0.012, 0.082], [0.141, -0.04, 0.075], [0.123, -0.115, 0.07], [0, -0.115, 0.07]],
-  // socket bottom
-  [[0, 0.01, 0.196], [0.011, 0.005, 0.194], [0.03, -0.025, 0.158], E(-1.0, -0.72, 0), E(1.05, -0.56, 0), [0.136, -0.028, 0.092], [0.137, -0.058, 0.092], [0.122, -0.117, 0.085], [0, -0.117, 0.085]],
-  // snout
-  [[0, -0.025, 0.22], [0.012, -0.03, 0.218], [0.036, -0.055, 0.19], [0.058, -0.062, 0.176], [0.098, -0.062, 0.148], [0.124, -0.076, 0.132], [0.123, -0.098, 0.135], [0.115, -0.125, 0.13], [0, -0.125, 0.13]],
-  [[0, -0.072, 0.248], [0.012, -0.077, 0.246], [0.034, -0.094, 0.228], [0.052, -0.098, 0.22], [0.082, -0.102, 0.205], [0.1, -0.108, 0.192], [0.101, -0.122, 0.192], [0.092, -0.135, 0.19], [0, -0.137, 0.2]],
-  [[0, -0.115, 0.258], [0.011, -0.117, 0.256], [0.028, -0.123, 0.246], [0.04, -0.125, 0.241], [0.06, -0.127, 0.23], [0.068, -0.131, 0.224], [0.068, -0.137, 0.224], [0.062, -0.141, 0.222], [0, -0.143, 0.238]],
-];
-const JAW = [
-  [[0, -0.1, -0.05], [0.05, -0.1, -0.05], [0.1, -0.1, -0.05], [0.09, -0.125, -0.05], [0.06, -0.14, -0.045], [0, -0.145, -0.045]],
-  [[0, -0.108, 0.03], [0.06, -0.108, 0.03], [0.118, -0.108, 0.03], [0.108, -0.145, 0.03], [0.075, -0.172, 0.03], [0, -0.178, 0.03]],
-  [[0, -0.124, 0.13], [0.055, -0.124, 0.13], [0.108, -0.124, 0.13], [0.098, -0.158, 0.13], [0.068, -0.185, 0.13], [0, -0.19, 0.13]],
-  [[0, -0.136, 0.195], [0.042, -0.135, 0.19], [0.085, -0.134, 0.185], [0.076, -0.162, 0.183], [0.05, -0.18, 0.18], [0, -0.184, 0.185]],
-  [[0, -0.141, 0.225], [0.025, -0.141, 0.222], [0.05, -0.14, 0.215], [0.045, -0.158, 0.21], [0.03, -0.168, 0.205], [0, -0.17, 0.208]],
-];
+const face = rockEyes({ at: EYE, n: HEAD.EN, s: HEAD.ES * HK, depth: 0.12, quad: HEAD.QUAD, cut: HEAD.CUT, pupil: [-0.25, -0.12], pr: [0.12, 0.3], round: 0.18, line: 0.085, blush: false, glint: 0.8 });
 
-// Pull the snout in a little so the head stays compact.
-const snug = (rows) => rows.map((r) => r.map(([x, y, z]) => [x, y, z > 0.17 ? 0.17 + (z - 0.17) * 0.8 : z]));
-
-// Inner edge of the stone lip that frames the dark mouth.
-const lip = (mid, edge, front) => { const p = mix3(mid, edge, 0.78); if (front) p[2] -= 0.02; return p; };
-
-function headMesh(S, M) {
-  const skull = S.idx('skull'), maw = S.idx('maw'), dark = S.layer('maw');
-  const T = new THREE.Matrix4().makeScale(HK, HK, HK).setPosition(...HC);
-  const put = (cage, o = {}) => M.add(cage.transform(T), { bone: skull, bevel: 0.005, soft: 0.12, rings: 0, tagLayer: (t) => (t === 1 ? dark : -1), ...o });
-  put(halfLoft(snug(SKULL).map((r, j) => [...r.slice(0, 8), lip(r[8], r[7], j === 10), r[8]]), (j, i) => (j >= 3 && j < 10 && i === 8 ? 1 : 0)), { face: true, proxy: proxy([[0, 0.02, -0.04, 0.14]]) });
-  put(halfLoft(snug(JAW).map((r, j) => [r[0], lip(r[0], r[2], j === 4), ...r.slice(2)]), (j, i) => (j >= 0 && j < 4 && i === 0 ? 1 : 0)), { bone: maw, occlude: false });
-  // throat plug behind the gape
-  put(boulderCage([0.09, 0.05, 0.06], 5, { n: 12, chips: 0 }).transform(new THREE.Matrix4().makeTranslation(0, -0.1, -0.01)), { layer: dark, occlude: false, rings: 0, bevel: 0.002 });
-  // horn
-  const hr = (y, w, z0, z1) => [[w * 0.45, y, z1], [w, y, z1 - 0.012], [w, y, z0 + 0.012], [w * 0.45, y, z0], [-w * 0.45, y, z0], [-w, y, z0 + 0.012], [-w, y, z1 - 0.012], [-w * 0.45, y, z1]];
-  put(Cage.loft([hr(0.09, 0.034, -0.07, 0.105), hr(0.155, 0.025, -0.035, 0.09), hr(0.2, 0.019, -0.005, 0.076), hr(0.32, 0.013, 0.01, 0.056), hr(0.345, 0.009, 0.02, 0.044)]), { bevel: 0.003, occlude: false, soft: 0 });
-}
-function proxy([[x, y, z, r]]) {
-  const c = V(H(x, y, z));
-  return boulderCage([r * HK, r * HK, r * HK], 1, { n: 14 }).transform(new THREE.Matrix4().makeTranslation(c.x, c.y, c.z));
-}
-
-function stone(S) {
-  const M = new StoneMesh();
-  headMesh(S, M);
-  for (let i = 0; i < N; i++) {
-    const r = RAD[i], w = 1 + ((i * 7) % 5 - 2) * 0.03;
-    const cage = boulderCage([r * 1.04 * w, r * 0.95, r * 1.02 / w], 11 + i * 5, { n: r > 0.07 ? 18 : 14, vary: 0.08, chips: 2 });
-    cage.transform(new THREE.Matrix4().compose(BIND.p[i], BIND.q[i], new THREE.Vector3(1, 1, 1)));
-    M.add(cage, { bone: S.idx('seg' + i), bevel: r * 0.12, soft: 0.2, tint: 0.2 + ((i * 97) % 7) / 10 });
-  }
-  const maw = S.idx('maw');
-  return M.bakeAO(0.06, (a, b) => a === maw || b === maw, 0.35);
-}
-
-const face = rockEyes({ at: EYE, n: A3(EN), s: ES * HK, depth: 0.4, quad: [[-1.0, 0.04], [1.08, 0.74], [0.88, -0.42], [-0.72, -0.6]], pupil: [-0.2, -0.1], pr: [0.12, 0.28], round: 0.2, line: 0.08, blush: false, glint: 0.8 });
-
+// vAux: x occlusion, y face mask, z curvature, w per-boulder tint. vP0: x mouth, y tongue.
 const TONE = /* glsl */`{
-  vec4 n = rkNoise(p*2.2);
-  col *= mix(vec3(.93,.93,.98), vec3(1.05,1.03,1.0), smoothstep(.38,.62,n.r));
-  col *= mix(vec3(.9,.9,.95), vec3(1.07,1.05,1.02), vAux.w);
-  col *= 1. + vAux.z*.12*vec3(1.,.97,.92);
+  vec4 n = rkNoise(p*1.6);
+  col *= mix(vec3(.94,.94,.99), vec3(1.05,1.03,1.0), smoothstep(.4,.6,n.r));
+  col *= mix(vec3(.9,.9,.96), vec3(1.07,1.05,1.02), vAux.w);
+  float cv = (vAux.z-.5)*2.;
+  col *= 1. + smoothstep(.05,.7,cv)*.16*vec3(1.,.97,.92);
+  col *= mix(vec3(1.), vec3(.62,.6,.72), smoothstep(.05,.7,-cv));
   gMouth = cLayer(vP0.x); gIn = gMouth;
+  vec3 h = (p - ${v3(HC)})/${f(HK)};
+  float deep = smoothstep(-.03,.2,h.z);
+  vec3 mc = mix(uPal[1]*.35, uPal[1]*1.25, deep);
+  mc = mix(mc, uPal[2]*mix(.4,1.,deep), cLayer(vP0.y));
+  col = mix(col, mc, gMouth);
 }`;
 
 // ---------- spine ----------
 // Segment 0 sits behind the head; segment NA anchors the neck on the ground; the rest trail as the tail.
-const RAD = [0.118, 0.13, 0.134, 0.13, 0.122, 0.112, 0.102, 0.092, 0.082, 0.072, 0.063, 0.054, 0.046, 0.039];
-const N = RAD.length, NA = 4;
-const GAP = (i, j) => (RAD[i] + RAD[j]) * 0.78;
-const SOCK = [0, -0.005, -0.12]; // where the neck enters the skull, head-local
-const SOCK_D = 0.085;
-const ANCHOR = new THREE.Vector3(-0.16, RAD[NA] * 0.9, -0.04);
-const REST_T = new THREE.Vector3(-0.04, 0.7, 0.1); // neck socket at rest
+const RAD = [0.112, 0.126, 0.132, 0.13, 0.124, 0.116, 0.107, 0.098, 0.089, 0.08, 0.071, 0.063, 0.055, 0.048, 0.041, 0.035];
+const N = RAD.length, NA = 5;
+const GAP = (i, j) => (RAD[i] + RAD[j]) * 0.73;
+const SOCK = [0, 0.0, -0.13]; // where the neck enters the skull, head-local
+const SOCK_D = 0.07;
+const ANCHOR = new THREE.Vector3(-0.16, RAD[NA] * 0.9, -0.1);
+const REST_T = new THREE.Vector3(0, 0.78, 0.1); // neck socket at rest
 const REST_PITCH = 0.16;
 
 // neck chain lengths from the anchor upward
 const NL = []; for (let i = NA; i > 0; i--) NL.push(GAP(i, i - 1)); NL.push(SOCK_D);
 const NECK_LEN = NL.reduce((a, b) => a + b, 0);
 // tail turn per joint at rest (radians), curling out to the +X side
-const CURL = [0.25, 0.45, 0.5, 0.5, 0.5, 0.48, 0.42, 0.3, 0.05];
+const CURL = [0.3, 0.45, 0.5, 0.5, 0.45, 0.35, 0.15, -0.15, -0.4, -0.45];
 
 const _g = Array.from({ length: 25 }, () => new THREE.Vector3());
 const _t1 = new THREE.Vector3(), _t2 = new THREE.Vector3(), _t3 = new THREE.Vector3(), _t4 = new THREE.Vector3();
@@ -152,7 +102,7 @@ function solveNeck(out, a, target, d0, d1) {
   }
 }
 
-const D0 = new THREE.Vector3(-0.3, 1, -0.45).normalize(), D1 = new THREE.Vector3(0.25, 0.3, 1).normalize();
+const D0 = new THREE.Vector3(-0.4, 1, -0.5).normalize(), D1 = new THREE.Vector3(0.3, 0.55, 1).normalize();
 
 function makeSpine() { return { neck: Array.from({ length: NL.length + 1 }, () => new THREE.Vector3()), p: RAD.map(() => new THREE.Vector3()), q: RAD.map(() => new THREE.Quaternion()) }; }
 
@@ -176,7 +126,7 @@ function layout(S, c) {
     p.x += c.wave * Math.sin(c.ph - j * 0.9) * (j / NA) * (1 - (j / NA) * 0.5);
   }
   // tail
-  let th = c.turn0;
+  let th = c.turn0 + 0.5 * (1 - c.mv);
   for (let i = NA + 1; i < N; i++) {
     const j = i - NA - 1, u = j / (N - NA - 2);
     const rest = CURL[j] * (1 + c.curl), run = Math.sin(c.gait - j * 0.75) * (0.12 + 0.3 * u);
@@ -328,14 +278,14 @@ function apply(ctx, st) {
 }
 
 const mod = creature({
-  id: 'onix', size: SIZE, height: 1.0, center: 0.5, radius: 0.42, mouthBone: 'skull',
-  base: { c: 0x9f9c9a, c2: 0x86838a, lo: 0, hi: 0.9 },
-  colors: { maw: 0x3b2630 },
+  id: 'onix', size: SIZE, height: 1.09, center: 0.54, radius: 0.45, mouthBone: 'skull',
+  base: { c: 0xb0aca6, c2: 0x918d8e, lo: 0, hi: 0.9 },
+  colors: { maw: 0x452833, tongue: 0x74404c },
   shiny: { base: { c: 0xc4c25a, c2: 0x8f9a3c } },
-  line: 0x2a2834, ao: 0x9c96ac, glow: 0xffc070,
-  shade: { ramp: 0.1, soft: 0.1, rim: 0.45, spec: 0, shade: 0xf4eef6, amb: 1.15 },
+  line: 0x2a2834, ao: 0x8e88a0, glow: 0xffc070,
+  shade: { ramp: 0.02, soft: 0.16, rim: 0.4, spec: 0, shade: 0xf2eefc, amb: 1.15 },
   glslHead: ROCK_HEAD, glsl: TONE, glslFace: face,
-  build, stone, attach, anim: { plan: 'serpent', fall: 'none', pose },
+  build, bake: { head: HEAD, spine: { rad: RAD, p: BIND.p, q: BIND.q } }, attach, anim: { plan: 'serpent', fall: 'none', pose },
 });
 // Baked by tools/bake/onix.mjs; hiding `sculpt` keeps the kit's SDF baker from overwriting it.
 const { sculpt, ...rest } = mod;
