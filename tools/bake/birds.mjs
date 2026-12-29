@@ -42,6 +42,7 @@ for (const id of ids) {
   const A = fs.readFileSync(F('a'));
 
   const G = buildPlumage(def, S), n = nb + G.n;
+  for (const w of G.rig.wings) { const o = w.F.o; S.bones[S.bi[w.name]].pos = [...o]; S.bones[S.bi[w.name.replace(/L$/, 'R')]].pos = [-o[0], o[1], o[2]]; }
   if (n > 65535) throw new Error('too many vertices');
   const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), D = new Uint8Array(n * 4), E = new Uint8Array(n * 4), SI = new Uint8Array(n * 4), SW = new Uint8Array(n * 4);
   pos.set(bp); pos.set(G.pos, nb * 3); nor.set(G.nor, nb * 3);
@@ -65,17 +66,21 @@ for (const id of ids) {
     putW(nb + i, [0, 1, 2, 3].map((k) => [G.si[j + k], G.sw[j + k]]));
     if (G.mp[i * 3] || G.mp[i * 3 + 1] || G.mp[i * 3 + 2]) { if (m0 < 0) m0 = i; m1 = i; }
   }
-  for (let i = 0; i < n * 3; i++) if (!Number.isFinite(pos[i] + nor[i])) throw new Error(id + ': NaN in geometry at ' + i / 3);
+  for (let i = 0; i < n * 3; i++) if (!Number.isFinite(pos[i] + nor[i])) throw new Error(id + ': NaN in geometry at vertex ' + Math.floor(i / 3));
   for (const v of G.idx) idx.push(v + nb);
 
   // ground probes: extreme vertices per bone
   const dirs = []; for (const x of [-1, 0, 1]) for (const y of [-1, 0, 1]) for (const z of [-1, 0, 1]) if (x || y || z) dirs.push([x, y, z]);
   const best = new Map();
   for (let i = 0; i < n; i++) {
-    const b = SI[i * 4], nm = S.bones[b].name; if (/^(shank|foot|toe)/.test(nm) || SW[i * 4] < 110) continue;
-    const wing = /^w\d/.test(nm); if (wing && (+nm.match(/\d+/)[0]) % 2) continue;
+    const b = SI[i * 4], nm = S.bones[b].name; if (/^shank/.test(nm) || SW[i * 4] < 110) continue;
+    const wing = /^w\d/.test(nm); if (wing && +nm.match(/\d+/)[0] % 2) continue;
     let r = best.get(b); if (!r) best.set(b, (r = dirs.map(() => [-1e9, -1])));
-    dirs.forEach((d, k) => { if (wing && (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]) > 1) return; const v = pos[i * 3] * d[0] + pos[i * 3 + 1] * d[1] + pos[i * 3 + 2] * d[2]; if (v > r[k][0]) r[k] = [v, i]; });
+    dirs.forEach((d, k) => {
+      if ((wing || /^(foot|toe)/.test(nm)) && (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]) > (/^(foot|toe)/.test(nm) ? 2 : 1)) return;
+      const j = (i - nb) * 3, v = (pos[i * 3] + (wing ? G.mp[j] : 0)) * d[0] + (pos[i * 3 + 1] + (wing ? G.mp[j + 1] : 0)) * d[1] + (pos[i * 3 + 2] + (wing ? G.mp[j + 2] : 0)) * d[2];
+      if (v > r[k][0]) r[k] = [v, i];
+    });
   }
   const probes = [...new Set([...best.values()].flat().map((r) => r[1]).filter((i) => i >= 0))];
 

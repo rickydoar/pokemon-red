@@ -1,6 +1,6 @@
-import { bird, PART, ss, mix, sat, add, sub, mul, mad, mixv, norm, bez, bez3, spline, ramp, field, plume, lance, frame, planar, hanging, chainW, wingBones, buildWings, buildBeak, buildFeet, polyFn, eyeGLSL, gl3, tr, bump, env, flap, hover } from '../families/birds.js';
+import { bird, PART, ss, mix, sat, add, mad, norm, spline, field, plume, lance, frame, planar, hanging, chainW, wingBones, buildWings, buildBeak, buildFeet, polyFn, eyeGLSL, gl3, tr, bump, env, flap } from '../families/birds.js';
 
-const { sin, cos, PI, abs, max, min, pow, sqrt } = Math;
+const { sin, cos, PI, abs, max, min, pow } = Math;
 const HEAD = [0, 0.72, 0.11];
 const H = (x, y, z) => [HEAD[0] + x, HEAD[1] + y, HEAD[2] + z];
 const BEAK = H(0, -0.028, 0.13);
@@ -14,11 +14,11 @@ const WING = {
   cov: { n: 7, point: 0.9, len: 1.05, flen: 0.95 },
   med: { n: 5 },
 };
-const CREST = [H(0, 0.05, 0.13), H(0, 0.15, 0.1), H(0, 0.21, -0.04), H(0, 0.18, -0.22), H(0, 0.08, -0.37), H(0, -0.06, -0.46)];
+const CREST = [H(0, 0.05, 0.13), H(0, 0.13, 0.1), H(0, 0.18, -0.04), H(0, 0.16, -0.22), H(0, 0.09, -0.37), H(0, 0.0, -0.48)];
 
 function skin(p) {
   const hn = p[1] - 0.64 + (p[2] - 0.09) * 0.3;
-  const wh = ss(-0.07, 0.05, hn);
+  const wh = ss(-0.11, 0.06, hn);
   const wc = ss(0.37, 0.55, p[1] + p[2] * 0.2) * (1 - wh);
   const wt = ss(-0.18, -0.31, p[2]) * 0.6 * (1 - wh);
   const chin = (1 - ss(0.02, 0.08, Math.hypot(p[0], p[1] - (BEAK[1] - 0.035), p[2] - (BEAK[2] + 0.01)))) * ss(0, -0.02, p[1] - BEAK[1]) * 0.6;
@@ -26,14 +26,14 @@ function skin(p) {
   return [['hips', max(0, 1 - wh - wc - wt) * k + 1e-4], ['chest', wc * k], ['head', wh * k], ['tail', wt * k], ['jaw', chin]];
 }
 
-const MASK = [[0.045, -0.005, 1], [0.085, 0.04], [0.14, 0.064], [0.2, 0.062], [0.27, 0.04, 1], [0.245, 0.0], [0.25, -0.05, 1], [0.222, -0.04], [0.2, -0.115, 1], [0.198, -0.05], [0.17, -0.026], [0.12, -0.022], [0.08, -0.016]];
+const MASK = [[0.045, -0.005, 1], [0.085, 0.04], [0.14, 0.064], [0.2, 0.06], [0.265, 0.035, 1], [0.24, 0.005], [0.228, -0.04], [0.2, -0.115, 1], [0.198, -0.05], [0.17, -0.026], [0.12, -0.022], [0.08, -0.016]];
 const WHITE = [[0.062, 0.0, 1], [0.1, 0.03], [0.165, 0.046, 1], [0.165, 0.01], [0.145, -0.014], [0.1, -0.012]];
 const FACE = [[-0.1, -0.4, 1], [-0.1, 0.12, 1], [0.06, 0.12, 1], [0.1, 0.03, 1], [0.23, 0.03, 1], [0.225, -0.03, 1], [0.2, -0.11, 1], [0.16, -0.14], [0.14, -0.4, 1]];
 
 export default bird({
-  id: 'pidgeotto', size: 1.3, height: 1.0, radius: 0.42, center: 0.5, tris: 4600, mouthAt: add(BEAK, [0, -0.01, 0.12]), fluff: [0.55, 0.67],
+  id: 'pidgeotto', size: 1.35, height: 0.96, radius: 0.42, center: 0.48, tris: 4600, mouthAt: add(BEAK, [0, -0.01, 0.12]), fluff: [0.55, 0.67],
   pal: { brown: 0xb0713c, brownD: 0x7f4a2a, brownL: 0xd39758, cream: 0xf8e9b8, creamD: 0xdcc092, beak: 0xeaa6b4, beakD: 0xc27a90, foot: 0xe8a2b0, footD: 0xbf7890, mask: 0x2a2030, red: 0xe2404a, redD: 0xa8243a, redL: 0xff7a62, gold: 0xf6c24a, goldD: 0xd08a2c },
-  shinyPal: { brown: 0xb5a03c, brownD: 0x82722a, brownL: 0xdcc862, cream: 0xf9efc0, creamD: 0xe0cc90, beak: 0xeac66a, beakD: 0xc09a44, foot: 0xe8c46a, footD: 0xbc9844, mask: 0x2e2a22, red: 0xf08a2a, redD: 0xc0561c, redL: 0xffb850, gold: 0xf8e07a, goldD: 0xd4b048 },
+  shinyPal: { brown: 0xa8a040, brownD: 0x76722c, brownL: 0xccc462, cream: 0xf4f0c4, creamD: 0xd2cc98, beak: 0xe6cc78, beakD: 0xbca050, foot: 0xe2c878, footD: 0xb49c50, mask: 0x2c2a22, red: 0xf2b21e, redD: 0xc07a14, redL: 0xffd860, gold: 0xf6f0c8, goldD: 0xcfc690 },
   build(S) {
     S.bone('hips', 'root', [0, 0.39, -0.02]);
     S.ball([0, 0.4, -0.04], [0.225, 0.205, 0.26], { rot: [-0.4, 0, 0], group: 'torso' });
@@ -70,25 +70,23 @@ export default bird({
     G.both(() => {
       for (let i = 0; i < 8; i++) {
         const a = (i / 8) * 2 * PI + 0.3, d = [sin(a), 0, cos(a)], side = [cos(a), 0, -sin(a)];
-        G.feather((s, c) => ({ p: mad(mad([0.115, mix(0.25, 0.135 + (i % 2) * 0.018, s), 0.005], d, mix(0.06, 0.058, s) + 0.014 * sin(s * PI)), side, c), n: norm(add(d, [0, 0.3, 0])) }),
+        G.feather((s, c) => ({ p: mad(mad([0.115, mix(0.25, 0.135 + (i % 2) * 0.018, s), 0.005], d, 0.06 + 0.014 * sin(s * PI)), side, c), n: norm(add(d, [0, 0.3, 0])) }),
           { part: PART.TUFT, ns: 5, nc: 2, thick: 0.007, width: lance(0.034, 1, 0.3, 0.8), w: 'hips', ao0: 0.85, ex: 1 });
       }
     });
 
-    // crest: long swept plumes that drape behind the head
+    // crest: long swept plumes that stream back from the brow
     const cw = (v, t) => { v.w = chainW(['head', 'crest0', 'crest1', 'crest2', 'crest3'], t, 0.05, 0.85); };
-    const plumeW = (W) => (t) => W * mix(0.4, 1, sin((sat(t / 0.28) * PI) / 2)) * pow(max(0, 1 - pow(sat((t - 0.45) / 0.55), 1.7)), 0.85) + 0.0006;
-    const lockC = (pts, W, o = {}) => G.lock(spline(pts.map((p) => H(...p))), { ns: 18, nr: 10, width: plumeW(W), flat: 0.4, up: [0, 0.6, 1], up1: [0, 1, -0.4], mod: cw, ...o });
-    lockC([[0, 0.02, 0.15], [0, 0.15, 0.16], [0, 0.235, 0.02], [0, 0.24, -0.17], [0, 0.19, -0.35], [0, 0.1, -0.5]], 0.09);
-    lockC([[0, 0.05, 0.13], [0, 0.14, 0.08], [0, 0.18, -0.08], [0, 0.14, -0.26], [0, 0.04, -0.4], [0, -0.08, -0.47]], 0.095, { ex: 0.5 });
-    lockC([[0, 0.06, 0.08], [0, 0.12, -0.02], [0, 0.11, -0.16], [0, 0.03, -0.28], [0, -0.09, -0.35]], 0.09, { ex: 0.9, ns: 12, mod: (v, t) => cw(v, 0.1 + t * 0.75) });
+    const plumeW = (W) => (t) => W * mix(0.35, 1, sin((sat(t / 0.3) * PI) / 2)) * pow(max(0, 1 - pow(sat((t - 0.4) / 0.6), 1.5)), 0.9) + 0.0006;
+    const lockC = (pts, W, { len: l = 1, ...o } = {}) => G.lock(spline(pts.map((p) => H(...p))), { ns: 18, nr: 10, width: plumeW(W), flat: 0.34, under: 0.6, up: [0, 0.6, 1], up1: [0, 1, -0.4], mod: (v, t) => cw(v, t * l), ...o });
+    lockC([[0, 0.02, 0.15], [0, 0.13, 0.16], [0, 0.205, 0.04], [0, 0.215, -0.14], [0, 0.19, -0.32], [0, 0.13, -0.5]], 0.085);
+    lockC([[0, 0.04, 0.13], [0, 0.13, 0.09], [0, 0.17, -0.06], [0, 0.15, -0.24], [0, 0.08, -0.4], [0, -0.01, -0.52]], 0.1, { ex: 0.5 });
+    lockC([[0, 0.06, 0.08], [0, 0.12, -0.02], [0, 0.115, -0.17], [0, 0.05, -0.3], [0, -0.06, -0.39]], 0.095, { ex: 0.9, ns: 12, len: 0.85 });
     G.both(() => {
-      lockC([[0.01, 0.035, 0.145], [0.05, 0.14, 0.13], [0.08, 0.2, -0.01], [0.1, 0.19, -0.2], [0.12, 0.12, -0.36], [0.135, 0.03, -0.47]], 0.068, { up: [0.5, 0.6, 1], up1: [0.7, 1, -0.3], ex: 0.25 });
-      lockC([[0.02, 0.04, 0.135], [0.08, 0.115, 0.1], [0.115, 0.145, -0.04], [0.135, 0.11, -0.21], [0.15, 0.03, -0.34], [0.16, -0.05, -0.4]], 0.06, { up: [0.7, 0.6, 1], up1: [1, 0.8, -0.2], ex: 0.6, ns: 14, mod: (v, t) => cw(v, t * 0.9) });
-      lockC([[0.03, 0.045, 0.125], [0.1, 0.095, 0.08], [0.14, 0.1, -0.05], [0.155, 0.06, -0.18], [0.165, -0.01, -0.27]], 0.048, { up: [0.8, 0.6, 1], up1: [1, 0.5, 0], ex: 1, ns: 12, mod: (v, t) => cw(v, t * 0.7) });
+      lockC([[0.01, 0.025, 0.148], [0.055, 0.125, 0.14], [0.085, 0.18, 0.01], [0.105, 0.18, -0.17], [0.125, 0.14, -0.34], [0.15, 0.08, -0.47]], 0.07, { up: [0.5, 0.6, 1], up1: [0.6, 1, -0.3], ex: 0.25 });
+      lockC([[0.02, 0.03, 0.14], [0.085, 0.105, 0.11], [0.125, 0.135, -0.03], [0.145, 0.115, -0.2], [0.165, 0.05, -0.34], [0.185, -0.03, -0.43]], 0.062, { up: [0.7, 0.6, 1], up1: [0.9, 0.9, -0.2], ex: 0.6, ns: 14, len: 0.92 });
+      lockC([[0.03, 0.035, 0.13], [0.105, 0.09, 0.09], [0.148, 0.1, -0.04], [0.165, 0.07, -0.17], [0.185, 0.01, -0.29]], 0.05, { up: [0.8, 0.6, 1], up1: [1, 0.6, 0], ex: 1, ns: 12, len: 0.72 });
     });
-    // forelock
-    G.lock((t) => bez3(H(0, 0.02, 0.12), H(0, 0.1, 0.2), H(0, 0.17, 0.2), H(0, 0.235, 0.13), t), { w0: 0.04, flat: 0.6, up: [0, 0.3, 1], ns: 8, nr: 8, peak: 0.35, mod: (v, t) => { v.w = chainW(['head', 'crest0'], t * 0.6); } });
 
     // tail: five long notched feathers
     for (let i = 0; i < 5; i++) {
@@ -121,7 +119,7 @@ export default bird({
   }`,
     TUFT: `col = mix(mix(cCreamD, cCream, smoothstep(.2, .55, p.y)), cCreamD*.93, smoothstep(.5, 1., abs(c))*smoothstep(.4,.9,s)*.7); if (face<0.) col = cCreamD*.8;`,
     CREST: `col = mix(cRedD, cRed, smoothstep(0., .3, s)); col = mix(col, cRedL, smoothstep(.5, 1., s)*.6);
-  col = mix(col, cRedL, (1.-smoothstep(0.,.35,abs(c+.25)))*.35*step(0.,face)); col = mix(col, cRedD, ex*.35 + smoothstep(.7,1.,abs(c))*.3);
+  col = mix(col, cRedL, (1.-smoothstep(0.,.3,abs(c+.2)))*.3*step(0.,face)*smoothstep(.15,.4,s)); col = mix(col, cRedD, ex*.4 + smoothstep(.6,1.,abs(c))*.4);
   if (face < 0.) col = mix(col, cRedD, .5);`,
     TAIL: `vec3 a = ex > .5 ? cGold : cRed, d = ex > .5 ? cGoldD : cRedD;
   col = mix(d, a, smoothstep(.05, .5, s)); col = mix(col, a*1.12, smoothstep(.7,1.,s)*.5);
@@ -136,7 +134,7 @@ export default bird({
   if (face < 0.) { col = mix(cCreamD, cCream*1.1, smoothstep(.2,.9,s)*.8); gLift = .35; }`,
     ARM: `col = mix(cBrown, cBrownL, .12*(1.-s)); col = mix(col, cCreamD, (1.-smoothstep(-.75, -.45, face))*.9);`,
   },
-  tune: { rate: 3.4, gaze: 0.8, snap: 14, gazeHold: 1.4, tilt: 0.6, fan: 0.5, jaw: 0.4, idles: ['scan', 'ruffle', 'preen', 'stretch', 'scan', 'cry'], idle: (P) => { P.anger = 0.25; P.tfan = 0.15; } },
+  tune: { rate: 3.4, gaze: 0.8, snap: 14, gazeHold: 1.4, tilt: 0.6, fan: 0.5, jaw: 0.4, wingReach: 0.7, idles: ['scan', 'ruffle', 'preen', 'stretch', 'scan', 'cry'], idle: (P) => { P.anger = 0.25; P.tfan = 0.15; } },
   pose(R, P, t) {
     const B = R.B, cr = Math.max(-0.8, Math.min(1, P.crest));
     B.tail.rotation.z = -1.2 * P.down;
@@ -156,13 +154,13 @@ export default bird({
   },
   move(Q, S) {
     const f = flap(Q, S.flapPh, 1, 0.25);
-    Object.assign(Q, { open: 1, y: 0.22 - f * 0.025, air: 1, fy: 0.06, fz: -0.1, fpitch: 1.0, curl: 0.8, pitch: 0.55, hpitch: -0.45, squash: 0, tfan: 0.7, tpitch: -0.1, crest: -0.2, roll: 0.06 * sin(S.t * 1.5), x: 0 });
+    Object.assign(Q, { open: 1, y: 0.22 - f * 0.025, air: 1, fy: 0.05, fz: -0.08, fpitch: 1.0, curl: 0.8, pitch: 0.55, hpitch: -0.45, squash: 0, tfan: 0.7, tpitch: -0.1, crest: -0.2, roll: 0.06 * sin(S.t * 1.5), x: 0 });
     Q.sweep -= 0.15;
   },
   idles: {
     scan: { dur: 2.6, fn(P, k) {
       const g = env(k, 0.15, 0.2);
-      P.hyaw = tr(k, [[0, 0], [0.15, 0.9], [0.4, 0.9], [0.55, -0.9], [0.8, -0.9], [1, 0]]); P.cyaw = P.hyaw * 0.3;
+      P.hyaw = tr(k, [[0, 0], [0.15, 0.85], [0.4, 0.85], [0.55, -0.85], [0.8, -0.85], [1, 0]]); P.yaw += P.hyaw * 0.25;
       P.hpitch -= 0.15 * g; P.pitch -= 0.08 * g; P.y += 0.015 * g; P.anger = 0.6 * g; P.crest += 0.4 * g; P.fluff += 0.4 * g;
     } },
     cry: { dur: 1.6, fn(P, k, t) {
@@ -172,7 +170,7 @@ export default bird({
     } },
   },
   actions: {
-    intro: { dur: 1.5, fn(P, k, t) {
+    intro: { dur: 1.5, in: 0, fn(P, k, t) {
       // drop in from above, flare the wings and screech
       const fall = tr(k, [[0, 1], [0.3, 0, 'o']]), cry = env(ss(0.25, 0.85, k), 0.2, 0.3);
       soar(P, t * 4, 0.2 + 0.5 * fall, 1);
@@ -185,9 +183,9 @@ export default bird({
       const rise = tr(k, [[0, 0], [0.32, 1, 'o'], [0.5, 0, 'i']]), hit = tr(k, [[0.3, 0], [0.48, 1, 'o'], [0.62, 1], [0.95, 0]]);
       const rake = tr(k, [[0.3, 0], [0.45, 1, 'o'], [0.62, 0.3], [0.9, 0]]);
       soar(P, t * 5, 0.2, 1 - hit * 0.7);
-      P.y = 0.2 + 0.2 * rise + 0.02 * hit; P.z = (-0.12 * rise + 0.4 * hit) * (o.windup === false ? 0.5 : 1);
-      P.pitch = -0.1 - 0.25 * rise - 0.45 * rake + 0.5 * bump(0.5, 0.8, k); P.hpitch = 0.25 * rake - 0.1 * rise;
-      P.fL = P.fR = 1.3 * rake; P.fz = 0.08 * rake; P.curl = -0.3 * rake + 0.8 * bump(0.5, 0.8, k); P.fx = 0.03 * rake;
+      P.y = 0.2 + 0.2 * rise + 0.06 * hit; P.z = (-0.12 * rise + 0.4 * hit) * (o.windup === false ? 0.5 : 1);
+      P.pitch = -0.1 - 0.2 * rise - 0.3 * rake + 0.45 * bump(0.5, 0.8, k); P.hpitch = 0.25 * rake - 0.1 * rise;
+      P.fL = P.fR = 0.55 * rake; P.fz = 0.1 * rake; P.fy = 0.03; P.curl = -0.3 * rake + 0.8 * bump(0.5, 0.8, k); P.fx = 0.03 * rake;
       P.lift += 0.5 * rise - 0.3 * hit; P.sweep += 0.5 * hit;
       P.jaw = bump(0.25, 0.65, k); P.anger = 1; P.crest = 0.6 * rise - 0.4 * hit; P.tfan = 1;
       P.squash = -0.06 * bump(0.35, 0.55, k);
@@ -221,7 +219,7 @@ export default bird({
       const g = tr(k, [[0, 0], [0.15, 1, 'o'], [1, 1]]);
       soar(P, t * 3, 0.16, 0.2);
       P.z = -0.05 * g; P.squash = 0.06 * g; P.pitch = 0.15 * g; P.hpitch = 0.2 * g; P.hyaw = 0; P.hy = -0.02 * g; P.hz = -0.02;
-      P.open = 1 - 0.4 * g; P.lift = 0.3; P.sweep = 0.95 * g; P.twist = -1.0 * g; P.drag = 0;
+      P.open = 1 - 0.15 * g; P.lift = 0.1; P.sweep = 1.25 * g; P.twist = mix(0.9, 1.25, g); P.drag = 0.2 * g;
       P.anger = 1; P.blink = 0.3; P.fluff = 0.8; P.crest = -0.4; P.tfan = 0.3; P.x = sin(t * 50) * 0.003 * bump(0.1, 0.4, k);
     } },
     taunt: { dur: 1.3, fn(P, k, t) {
@@ -237,7 +235,7 @@ export default bird({
 
 // Upright hover with the pale underside of the wings toward the foe.
 function soar(P, ph, h, amp) {
-  const f = flap(P, ph, amp, 0.3);
+  const f = flap(P, ph, amp * 0.8, 0.45);
   P.open = 1; P.twist = 1.0 - cos(ph * 2 * PI) * 0.2 * amp; P.sweep = -0.05 + cos(ph * 2 * PI) * 0.15 * amp;
   P.y = h - f * 0.025 * amp; P.air = 1; P.fy = 0.05; P.fz = 0.06; P.fpitch = 0.2; P.curl = 0.5; P.fx = 0.02;
   P.pitch = -0.12; P.hpitch += 0.1; P.tfan = 0.9; P.tpitch = -0.35;
