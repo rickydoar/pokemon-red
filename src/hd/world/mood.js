@@ -33,8 +33,8 @@ export const MOODS = {
     cloudShadow: 0.25, wind: 1.2, bloom: 1.2, shafts: 1.5, vignette: 0.05, autumn: 1,
   },
   moon: {
-    sunDir: [0.6, 0.7, 0.4], sunColor: 0xe4ecff, sunPower: 2.3,
-    ambSky: [0.38, 0.45, 0.66], ambGround: [0.3, 0.31, 0.4], charFill: [0.05, 0.06, 0.1],
+    sunDir: [0.3, 0.78, 0.6], sunColor: 0xe4ecff, sunPower: 2.3,
+    ambSky: [0.42, 0.47, 0.62], ambGround: [0.33, 0.33, 0.38], charFill: [0.05, 0.06, 0.1],
     zenith: 0x34508e, horizon: 0xb8c4e4, fog: 0x9aa8d0, fogDensity: 0.0042,
     cloudShadow: 0.4, wind: 1.3, vignette: 0.08, tint: [0.95, 0.98, 1.05], autumn: 0.3,
   },

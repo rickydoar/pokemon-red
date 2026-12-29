@@ -10,8 +10,9 @@ function axis(a, b, s) { const out = []; for (let i = a; i < b; i += s) out.push
 
 /**
  * cut: [x0, z0, x1, z1] rectangle left empty (another terrain covers it).
+ * alt: { box, material } chunks touching box use another material and finer levels.
  */
-export function buildLodChunks(F, G, material, { size = 64, cut = null } = {}) {
+export function buildLodChunks(F, G, material, { size = 64, cut = null, alt = null } = {}) {
   const { nx, nz, H, x0, z0, step } = F, { NX, NY, NZ } = G;
   const group = new THREE.Group(); group.name = 'terrain';
   // Split so that chunk borders land on the cut rectangle.
@@ -87,10 +88,11 @@ export function buildLodChunks(F, G, material, { size = 64, cut = null } = {}) {
       g.boundingBox = box; g.boundingSphere = sphere;
       return (geos[l] = g);
     };
-    const mesh = new THREE.Mesh(build(2), material);
+    const inAlt = alt && box.max.x > alt.box[0] && box.min.x < alt.box[2] && box.max.z > alt.box[1] && box.min.z < alt.box[3];
+    const mesh = new THREE.Mesh(build(2), inAlt ? alt.material : material);
     mesh.receiveShadow = true; mesh.matrixAutoUpdate = false;
     group.add(mesh);
-    chunks.push({ mesh, box, err, build, l: 2 });
+    chunks.push({ mesh, box, err, build, l: 2, k: inAlt ? 0.6 : 1 });
   }
 
   const tol = 0.006 / Math.sqrt(QUALITY.k), near = 30 * Math.sqrt(QUALITY.k);
@@ -102,7 +104,7 @@ export function buildLodChunks(F, G, material, { size = 64, cut = null } = {}) {
       const d = c.box.distanceToPoint(p);
       let l = 0;
       // allow a fixed screen-space error; never coarsen the ground right around the viewer
-      const budget = d * tol + (d > near ? 0.05 : 0.012);
+      const budget = (d * tol + (d > near ? 0.05 : 0.012)) * c.k;
       while (l < LEVELS.length - 1 && c.err[l + 1] <= budget * (l < c.l ? 1.15 : 0.9)) l++;
       if (d > 450) l = Math.max(l, 2);
       if (l !== c.l) { c.l = l; c.mesh.geometry = c.build(l); }

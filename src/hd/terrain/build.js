@@ -1,7 +1,8 @@
 import { groundData } from './ground.js';
 import { buildChunks } from './mesh.js';
 import { buildLodChunks } from './lod.js';
-import { terrainMaterial } from './material.js';
+import { terrainMaterial, massifMaterial } from './material.js';
+import { buildMassif } from './massif.js';
 import { stitch, track } from './stitch.js';
 
 export function buildTerrain(F, opts) {
@@ -11,7 +12,8 @@ export function buildTerrain(F, opts) {
   const lod = opts.lod ?? F.nx * F.nz > 250000;
   if (lod) G.lod = true;
   if (opts.far) G.far = true;
-  const t = lod ? buildLodChunks(F, G, terrainMaterial(G), { cut }) : buildChunks(F, G, terrainMaterial(G));
+  const M = lod && G.biome && opts.massif ? buildMassif(F, opts.massif, opts.pins) : null;
+  const t = lod ? buildLodChunks(M ? { ...F, H: M.H } : F, G, terrainMaterial(G), { cut, alt: M && { box: M.box, material: massifMaterial(G, M) } }) : buildChunks(F, G, terrainMaterial(G));
   track(F, 'terrain', t);
   return t;
 }
