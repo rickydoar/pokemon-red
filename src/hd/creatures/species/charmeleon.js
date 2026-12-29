@@ -5,7 +5,7 @@ const HIP = [0.1, 0.265, 0.0], KNEE = [0.155, 0.16, 0.065], ANK = [0.16, 0.065, 
 const TAIL = [[0, 0.27, -0.05], [0, 0.21, -0.16], [0, 0.17, -0.27], [0, 0.16, -0.375], [0, 0.185, -0.47], [0, 0.24, -0.545], [0, 0.31, -0.59], [0, 0.38, -0.61]];
 const TR = [0.12, 0.106, 0.088, 0.07, 0.054, 0.041, 0.031, 0.023];
 
-const eye = { at: [0.08, 0.78, 0.12], n: [0.7, 0, 0.7], w: 0.046, h: 0.043, ir: [0.46, 0.66], look: [-0.32, -0.1], pupil: [0.38, 0.62], brow: 0.3, slant: 0.62, arch: 0.08, low: 0.72, lowBow: 0.45, lowSlant: 0.2, rx: 1.08, ry: 1.6, ox: -0.05, lash: 0.15 };
+const eye = { at: [0.08, 0.78, 0.12], n: [0.7, 0, 0.7], w: 0.046, h: 0.043, ir: [0.46, 0.66], look: [-0.32, -0.1], pupil: [0.38, 0.62], brow: 0.4, slant: 0.6, arch: 0.08, low: 0.72, lowBow: 0.45, lowSlant: 0.2, rx: 1.08, ry: 1.6, ox: -0.05, lash: 0.15 };
 const nose = { at: [0, 0, 0], n: [0, 0, 1], r: [0.003, 0.006], rot: -0.35 };
 
 const mouth = { cz: 0.06, sx: 1.3, y: 0.712, smile: 0.002, hook: 0.014, end: 1.6, band: 0.005, low: [0.6, 0.665], chinZ: [0.12, 0.17], scale: 0.15, hold: 0.4,
@@ -61,7 +61,7 @@ function build(S) {
       for (const k of [-1, 1, 0]) {
         const b = H.at(k * 0.033, 0, 0.03), d = H.dir(k * 0.28, -0.1, 1), t = add(b, d, 0.03);
         S.limb(b, t, 0.023, 0.02, { bone: 'handL', k: 0.008 });
-        claw(S, add(t, d, 0.008), d, H.dir(0, -1, 0), 0.072, 0.019, { extra: { bone: 'handL' } });
+        claw(S, add(t, d, 0.008), d, H.dir(0, -1, 0), 0.072, 0.019, 'handL');
       }
       S.ball(mix3(HIP, KNEE, 0.5), [0.085, 0.112, 0.102], { bone: 'thighL', rot: [-0.5, 0, 0.3], k: 0.035 });
       S.limb(KNEE, ANK, 0.066, 0.05, { bone: 'shinL', k: 0.035 });
@@ -70,7 +70,7 @@ function build(S) {
       for (const k of [-1, 1, 0]) {
         const b = Ft.at(k * 0.03, -0.01, 0.04), d = Ft.dir(k * 0.32, -0.05, 1), t = add(b, d, k ? 0.055 : 0.065);
         S.limb(b, t, 0.025, 0.021, { bone: 'footL', k: 0.01 });
-        claw(S, add(t, d, 0.01), norm(add(d, [0, 0.1, 0])), [0, -1, 0], 0.052, 0.019, { hook: 0.35, extra: { bone: 'footL' } });
+        claw(S, add(t, d, 0.01), norm(add(d, [0, 0.1, 0])), [0, -1, 0], 0.052, 0.019, 'footL', { hook: 0.35 });
       }
     });
   });
@@ -79,18 +79,18 @@ function build(S) {
 // ---------------------------------------------------------------- animation
 const crouch = { hy: -0.06, lean: 0.3, hp: -0.15, sq: 0.08, el: -0.2, az: -0.1, bd: 0.3, cu: 0.2 };
 const roar = { lean: -0.28, hp: -0.35, sq: -0.07, el: 0.45, az: 0.1, bd: 0.7, cu: 0.1, wr: -0.3, mouth: 1.1, angry: 1, flare: 1, tLift: 0.6, wag: 1.2, fx: 0.03 };
-const wind = { hz: -0.07, hy: -0.05, yaw: -0.3, twist: -0.55, lean: -0.05, hyaw: 0.7, hp: 0.05, sq: 0.06, elR: 0.95, azR: -0.6, bdR: 0.7, elL: 0.3, azL: 0.8, bdL: 0.3, cu: -0.2, wr: -0.4, angry: 1, mouth: 0.35, tCurl: -0.8, fzL: 0.05, flare: 0.3 };
-const slash = { hz: 0.14, hy: -0.04, yaw: 0.22, twist: 0.6, lean: 0.45, hyaw: -0.7, hp: -0.35, sq: -0.08, elR: 0.7, azR: 1.0, bdR: 0.2, elL: 0.2, azL: -0.9, bdL: 0.2, cu: -0.25, wr: -0.3, angry: 1, mouth: 1.1, flare: 0.8, tCurl: 1, tLift: 0.4, fzL: 0.13, fzR: 0.0, fyR: 0.03, fpR: 0.5 };
+const wind = { hz: -0.07, hy: -0.05, yaw: -0.3, twist: -0.55, lean: -0.05, hyaw: 0.7, hp: 0.05, sq: 0.06, elR: 0.95, azR: -0.6, bdR: 0.7, elL: 0.3, azL: 0.8, bdL: 0.3, cu: -0.2, wr: -0.4, angry: 1, mouth: 0.35, tCurl: -0.6, fzL: 0.05, flare: 0.3 };
+const slash = { hz: 0.14, hy: -0.04, yaw: 0.22, twist: 0.6, lean: 0.45, hyaw: -0.7, hp: -0.35, sq: -0.08, elR: 0.7, azR: 1.0, bdR: 0.2, elL: 0.2, azL: -0.9, bdL: 0.2, cu: -0.25, wr: -0.3, angry: 1, mouth: 1.1, flare: 0.8, tCurl: 0.5, tLift: 0.4, fzL: 0.13, fzR: 0.0, fyR: 0.03, fpR: 0.5 };
 const follow = { ...slash, hz: 0.12, hy: -0.06, yaw: 0.25, twist: 0.7, hyaw: -0.8, sq: 0.03, elR: 0.2, azR: 1.1, bdR: 0.3, cu: 0.15, mouth: 0.6, flare: 0.5, fyR: 0, fpR: 0 };
 const inhale = { hz: -0.06, hy: -0.02, lean: -0.38, hp: -0.4, sq: -0.05, el: 0.3, az: -0.3, bd: 0.6, angry: 0.8, mouth: 0.2, fire: 1, flare: 0.7, tLift: 0.4 };
 const exhale = { hz: 0.09, hy: -0.05, lean: 0.45, hp: -0.45, sq: -0.04, el: 0.25, az: -1.0, bd: 0.2, cu: -0.3, wr: -0.2, angry: 1, mouth: 1.2, fire: 1, flare: 1.1, tLift: 0.5, fzL: 0.1, fzR: -0.05, shake: 0.5 };
-const gather = { hy: -0.07, lean: 0.35, hp: 0.15, sq: 0.1, el: 0.1, az: 0.6, bd: 0.9, cu: 0.6, wr: 0.2, fx: 0.04, blink: 0.5, angry: 1, flare: 0.5, heat: 0.4, shake: 0.4 };
+const gather = { hy: -0.07, lean: 0.35, hp: 0.15, sq: 0.1, el: -0.1, az: 0.5, bd: 0.7, cu: 0.3, wr: 0.2, fx: 0.04, blink: 0.5, angry: 1, flare: 0.5, heat: 0.4, shake: 0.4 };
 const hit = { hz: -0.1, hy: -0.03, lean: -0.45, hp: -0.35, hr: 0.25, twist: 0.3, sq: 0.1, el: 0.6, az: 0.2, bd: 0.4, cu: -0.3, hurt: 1, mouth: 0.9, fyL: 0.05, fzL: 0.06, fpL: -0.3, tLift: -0.2 };
 const ko = { down: 1, lean: -0.15, hp: -0.95, hyaw: 0.45, hr: 0.1, el: 0.8, az: -0.2, bd: 0.3, cu: -0.1, wr: -0.4, fy: 0.0, fz: -0.05, fx: 0.05, fp: 1.2, blink: 1, mouth: 0.25 };
-const guard = { hy: -0.07, hz: -0.03, yaw: 0.35, lean: 0.25, hp: -0.05, hyaw: -0.3, sq: 0.05, el: 0.2, az: 0.7, bdL: 1.25, bdR: 1.35, cu: 0.3, wr: -0.5, fx: 0.04, fzL: 0.06, fzR: -0.05, angry: 1, blink: 0.25, tCurl: 1.3, tLift: 0.15 };
+const guard = { hy: -0.07, hz: -0.03, yaw: 0.35, lean: 0.25, hp: -0.05, hyaw: -0.3, sq: 0.05, el: 0.1, az: 0.75, bdL: 1.1, bdR: 1.2, cu: 0.25, wr: -0.5, fx: 0.04, fzL: 0.06, fzR: -0.05, angry: 1, blink: 0.25, tCurl: 0.8, tLift: 0.15 };
 const cheer = { y: 0.15, sq: -0.1, lean: -0.15, hp: -0.2, elR: 1.0, azR: 0.2, bdR: 0.6, elL: 0.3, azL: 0.2, bdL: 0.9, cu: 0.3, wr: -0.2, fy: 0.02, fp: 0.5, happy: 1, mouth: 1, blush: 0.6, flare: 0.8, wag: 1.8, tLift: 0.5 };
 const land = { ...crouch, el: 0.3, bd: 0.8, happy: 1, mouth: 0.7, blush: 0.6, flare: 0.5, wag: 1.8 };
-const beckon = { yaw: 0.5, lean: -0.2, side: -0.1, hyaw: -0.45, hp: -0.2, hr: 0.18, elL: 0.4, azL: 1.0, bdL: 0.1, elR: 0.1, azR: -0.6, bdR: 0.2, cu: 0.1, wr: -0.5, angry: 0.6, mouth: 0.25, tCurl: 0.8, wag: 1, flare: 0.4 };
+const beckon = { yaw: 0.5, lean: -0.2, side: -0.1, hyaw: -0.45, hp: -0.2, hr: 0.18, elL: 0.4, azL: 1.0, bdL: 0.1, elR: 0.1, azR: -0.6, bdR: 0.2, cu: 0.1, wr: -0.5, angry: 0.6, mouth: 0.25, tCurl: 0.5, wag: 1, flare: 0.4 };
 const snarl = { hy: -0.04, lean: 0.35, hp: -0.35, el: 0.35, az: 0.1, bd: 0.8, cu: 0.2, wr: -0.3, angry: 1, mouth: 1.05, fire: 0.8, flare: 1, tLift: 0.5, wag: 1.5, shake: 0.5, fx: 0.03 };
 
 const clips = {
@@ -151,7 +151,7 @@ const clips = {
 };
 const fast = { attack: retimed(clips.attack, [0, 0.3, 0.55, 1], 0.55), shoot: retimed(clips.shoot, [0, 0.1, 0.72, 1], 0.8) };
 
-const inspect = { twist: 0.15, hyaw: 0.4, hp: 0.3, hr: 0.12, elL: 0.35, azL: 0.75, bdL: 1.0, cu: 0.3, wr: -0.3 };
+const inspect = { twist: 0.15, hyaw: 0.4, hp: 0.3, hr: 0.12, elL: 0.2, azL: 0.7, bdL: 0.8, cu: 0.1, wr: -0.3 };
 const lookBack = { twist: -0.4, hyaw: -0.9, hp: 0.2, hr: -0.12, tCurl: 1.6, tLift: 0.4 };
 const fidgets = [
   zclip(2.4, [ // admires its claws, then flexes them
@@ -179,9 +179,9 @@ export default fireCreature({
   id: 'charmeleon', size: 1.45, height: 1.0, radius: 0.36, center: 0.5,
   res: 0.0045, tris: 15000, floor: 0.002, blend: 0.04, skinSoft: 0.02,
   base: { c: 0xf0523a, c2: 0xe03e30, lo: 0.1, hi: 0.9 },
-  shiny: { base: { c: 0xf6c45a, c2: 0xeea83e } },
+  shiny: { base: { c: 0xf8d488, c2: 0xf0bc68 } },
   pal: { belly: 0xffe9b0, belly2: 0xf8d492, claw: 0xfff8ee, iris: 0x2a78c8, iris2: 0x7cc8f4, iris3: 0x10285e, line: 0x3e0e0c, outline: 0x6a1a14, ao: 0xd8b0c0 },
-  palShiny: { belly: 0xfff6dc, belly2: 0xf8e8c0, line: 0x5a3208, outline: 0x7a4a10, ao: 0xe0c4b0 },
+  palShiny: { belly: 0xfff6dc, belly2: 0xf8e8c0, line: 0x5a3208, outline: 0x8a5a20, ao: 0xe4c8b4 },
   mouth, eye, nose, tail: { pts: TAIL, radii: TR },
   mouthAt: [0, 0.7, 0.26],
   build,
@@ -194,17 +194,25 @@ export default fireCreature({
     d = cSmin(d, max(x-.075, max(y-.17, abs(q.z+.02)-.12)), .03);
     if (q.z < .1 && y < .5) d = cSmin(d, max(zTail(q), q.z-.02), .04);
     return d;`,
+  glsl: `
+    if (q.z > .1 && q.y > .78 && q.y < .88) {
+      // short furrows between the brows
+      vec2 b = q.xy;
+      float fd = cSeg(b, vec2(.015,.808), vec2(.02,.832));
+      float fw = .002*sin(clamp((b.y-.805)/.03,0.,1.)*3.1416);
+      col = mix(col, uLine*1.5, cFill(fd-fw)*.55*step(.0004,fw));
+    }`,
   rig: {
-    neck: ['neck'], jaw: 0.4, pole: 0.35,
+    neck: ['neck'], jaw: 0.4, pole: 0.35, stoop: 0.08, chin: -0.06,
     arm: { el: -0.45, az: 0.4, bd: -0.1, cu: 0.55, wr: 0.45 },
-    fall: { tilt: 1.5, y: 0.085, z: -0.35 },
-    tail: { sweep: 0.25, radii: TR, downY: [0.1, 0.15, 0.2, 0.2, 0.2, 0.15, 0.1], downP: [-0.75, -0.5, -0.25, -0.2, -0.25, -0.25, -0.2] },
+    fall: { tilt: 1.5, y: 0.125, z: -0.35 },
+    tail: { sweep: 0.22, sweep2: 0.04, radii: TR, downY: [0.1, 0.15, 0.2, 0.2, 0.2, 0.15, 0.1], downP: [-0.75, -0.5, -0.25, -0.2, -0.25, -0.25, -0.2] },
   },
-  flame: { scale: 1.0 },
+  flame: { scale: 0.92 },
   anim: {
     clips, fast, fidgets, cadence: 10, stride: 0.11, lift: 0.065, squash: 0.7, waddle: 0.05,
     battle: { hy: -0.04, yaw: 0.25, twist: -0.1, lean: 0.18, hp: -0.14, hyaw: -0.15, el: 0.2, az: 0.45, bd: 0.7, cu: 0.1, wr: -0.2, fx: 0.025, fzL: 0.06, fzR: -0.05, angry: 0.7, tLift: 0.25, wag: 0.6, flare: 0.2 },
-    windup: { hz: -0.07, hy: -0.05, lean: -0.25, hp: -0.15, sq: 0.07, el: 0.3, az: -0.5, bd: 0.7, angry: 1, mouth: 0.2, flare: 0.5, tLift: 0.3 },
-    strike: { hz: 0.09, hy: -0.03, lean: 0.4, hp: -0.35, sq: -0.05, el: 0.4, az: 0.9, bd: 0.1, cu: -0.2, angry: 1, mouth: 1, flare: 0.6, tLift: 0.3, fzL: 0.08 },
+    windup: { hz: -0.07, hy: -0.05, lean: -0.25, hp: -0.15, sq: 0.07, el: 0.15, az: -0.6, bd: 0.5, angry: 1, mouth: 0.2, flare: 0.5, tLift: 0.3 },
+    strike: { hz: 0.09, hy: -0.03, lean: 0.4, hp: -0.35, sq: -0.05, el: 0.25, az: 0.9, bd: 0.1, cu: -0.3, angry: 1, mouth: 1, flare: 0.6, tLift: 0.3, fzL: 0.08 },
   },
 });

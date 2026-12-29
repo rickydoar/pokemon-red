@@ -7,8 +7,7 @@ import { makeFlame } from '../charmander/flame.js';
 // The kit bakes the body; everything it cannot express (a hinged jaw, custom skin weights,
 // membrane wings, the tail flame) is layered on in attach().
 
-export const V = (a) => (a.isVector3 ? a.clone() : new THREE.Vector3(a[0], a[1], a[2]));
-export const A3 = (v) => [v.x, v.y, v.z];
+const V = (a) => (a.isVector3 ? a.clone() : new THREE.Vector3(a[0], a[1], a[2]));
 export const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
 export const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 export const mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
@@ -29,14 +28,14 @@ export function frame(o, fwd, up = [0, 1, 0]) {
 }
 
 /** Curved claw. `down` is the direction the tip hooks toward. */
-export function claw(S, base, dir, down, len, r, o = {}) {
+export function claw(S, base, dir, down, len, r, bone, o = {}) {
   const d = norm(dir), dn = norm(add(down, d, -dot(down, d))), hook = o.hook ?? 0.3;
   const tip = add(add(base, d, len), dn, len * hook);
-  S.spike(add(base, d, -r * 0.8), tip, r, { bend: mul(dn, -len * hook * 0.35), color: 'claw', pow: o.pow ?? 1.5, nu: o.nu || 8, seg: o.seg || 5, normal: mul(dn, -1), flat: o.flat ?? 1, r1: 0.0008, ...o.extra });
+  S.spike(add(base, d, -r * 0.8), tip, r, { bone, bend: mul(dn, -len * hook * 0.35), color: 'claw', pow: 1.5, nu: o.nu || 8, seg: o.seg || 5, normal: mul(dn, -1), r1: 0.0008 });
 }
 
 /** Samples a tail spline in the YZ plane. */
-export function tailPath(pts, radii, n = 14) {
+function tailPath(pts, radii, n = 14) {
   const c = new THREE.CatmullRomCurve3(pts.map(V), false, 'centripetal'), out = [];
   for (let i = 0; i <= n; i++) {
     const t = i / n, k = Math.min(pts.length - 1.0001, t * (pts.length - 1)), j = Math.floor(k);
@@ -50,7 +49,7 @@ export function tailPath(pts, radii, n = 14) {
 
 // The mouth line runs around a vertical axis inside the head. `sx` stretches x so a long snout
 // spreads evenly over the parameter.
-export function mouthModel(M) {
+function mouthModel(M) {
   const sx = M.sx ?? 1, end = M.end, band = M.band ?? 0.005;
   const ang = (x, z) => Math.atan2(Math.abs(x) * sx, z - M.cz + 1e-6);
   const yAt = (a) => { const t = clamp(a / end, 0, 1.3); return M.y + (M.smile || 0) * t * t + (M.hook || 0) * smooth(0.7, 1, t); };
@@ -75,9 +74,9 @@ float zMouthY(float a){ float t = clamp(a/MEND,0.,1.3); return MY0+${f(M.smile |
 // ---------------------------------------------------------------- geometry refinement
 
 class Mesh {
-  constructor(geo, nb) {
+  constructor(geo) {
     const g = geo.attributes, n = g.position.count;
-    this.nb = nb; this.n = n;
+    this.n = n;
     this.pos = Array.from(g.position.array); this.nor = Array.from(g.normal.array);
     this.aux = Array.from(g.aAux.array); this.p0 = Array.from(g.aP0.array); this.p1 = Array.from(g.aP1.array);
     this.w = new Array(n);
@@ -104,7 +103,7 @@ class Mesh {
     this.aux.push(Math.round(clamp(ao, 0, 1) * 255), 0, kind, Math.round(clamp(side, 0, 1) * 255));
     this.p0.push(255, 255, 255, 255);
     this.p1.push(Math.round(clamp(u, 0, 1) * 255), Math.round(clamp(v, 0, 1) * 255), 255, 255);
-    this.w.push(w instanceof Map ? w : new Map(w));
+    this.w.push(w);
     return i;
   }
   /** Adds a triangle wound to agree with its vertex normals. */
@@ -118,9 +117,12 @@ class Mesh {
   quad(a, b, c, d) { this.tri(a, b, c); this.tri(a, c, d); }
 }
 
-function splitIso(m, field, region) {
+function splitIso(m, field, region, y0, y1) {
   const P = m.pos, val = new Float32Array(m.n);
-  for (let i = 0; i < m.n; i++) { let v = field(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); if (Math.abs(v) < 1e-5) v = 1e-5; val[i] = v; }
+  for (let i = 0; i < m.n; i++) {
+    const y = P[i * 3 + 1];
+    let v = y < y0 ? -1 : y > y1 ? 1 : field(P[i * 3], y, P[i * 3 + 2]); if (Math.abs(v) < 1e-5) v = 1e-5; val[i] = v;
+  }
   const key = (a, b) => (a < b ? a * 65536 + b : b * 65536 + a);
   const want = new Set(), cut = new Map(), I = m.idx;
   for (let i = 0; i < I.length; i += 3) {
@@ -152,27 +154,36 @@ function splitIso(m, field, region) {
 // Laplacian smoothing of skin weights over the body, which removes the hard seams the
 // per-primitive weights leave where unrelated bones meet.
 function smoothWeights(m, nb, count, iters) {
-  const W = new Float32Array(count * nb), T = new Float32Array(count * nb);
-  for (let i = 0; i < count; i++) for (const [b, v] of m.w[i]) W[i * nb + b] = v;
+  // compact to the bones that carry weight
+  const map = new Int32Array(nb).fill(-1), used = [];
+  for (let i = 0; i < count; i++) for (const b of m.w[i].keys()) if (map[b] < 0) { map[b] = used.length; used.push(b); }
+  const K = used.length;
+  let W = new Float32Array(count * K), T = new Float32Array(count * K);
+  for (let i = 0; i < count; i++) for (const [b, v] of m.w[i]) W[i * K + map[b]] = v;
   const deg = new Int32Array(count + 1), I = m.idx;
-  for (let i = 0; i < I.length; i += 3) for (let k = 0; k < 3; k++) { const a = I[i + k]; if (a < count) deg[a + 1]++; }
+  for (let i = 0; i < I.length; i++) if (I[i] < count) deg[I[i] + 1]++;
   for (let i = 0; i < count; i++) deg[i + 1] += deg[i];
   const fill = deg.slice(0, count), adj = new Int32Array(deg[count]);
   for (let i = 0; i < I.length; i += 3) for (let k = 0; k < 3; k++) { const a = I[i + k]; if (a < count) adj[fill[a]++] = I[i + (k + 1) % 3]; }
-  // only bones actually used near each vertex need visiting; track a coarse active set
+  // active bone range per vertex keeps the inner loop short
+  const lo = new Int32Array(count).fill(K), hi = new Int32Array(count).fill(-1);
+  for (let i = 0; i < count; i++) for (let b = 0; b < K; b++) if (W[i * K + b] > 0) { if (b < lo[i]) lo[i] = b; hi[i] = b; }
+  const lo2 = new Int32Array(count), hi2 = new Int32Array(count);
   for (let it = 0; it < iters; it++) {
     for (let i = 0; i < count; i++) {
-      const o = i * nb, s = deg[i], e = deg[i + 1], d = e - s;
-      if (!d) { for (let b = 0; b < nb; b++) T[o + b] = W[o + b]; continue; }
-      const inv = 0.5 / d;
-      for (let b = 0; b < nb; b++) T[o + b] = W[o + b] * 0.5;
-      for (let j = s; j < e; j++) { const q = adj[j] * nb; for (let b = 0; b < nb; b++) T[o + b] += W[q + b] * inv; }
+      const o = i * K, s = deg[i], e = deg[i + 1], d = e - s;
+      let l = lo[i], h = hi[i];
+      for (let j = s; j < e; j++) { const a = adj[j]; if (lo[a] < l) l = lo[a]; if (hi[a] > h) h = hi[a]; }
+      lo2[i] = l; hi2[i] = h;
+      const self = d ? 0.4 : 1, inv = d ? 0.6 / d : 0;
+      for (let b = l; b <= h; b++) T[o + b] = W[o + b] * self;
+      for (let j = s; j < e; j++) { const a = adj[j], q = a * K; for (let b = lo[a], z = hi[a]; b <= z; b++) T[o + b] += W[q + b] * inv; }
     }
-    W.set(T);
+    [W, T] = [T, W]; lo.set(lo2); hi.set(hi2);
   }
   for (let i = 0; i < count; i++) {
     const w = new Map();
-    for (let b = 0; b < nb; b++) { const v = W[i * nb + b]; if (v > 0.004) w.set(b, v); }
+    for (let b = lo[i]; b <= hi[i]; b++) { const v = W[i * K + b]; if (v > 0.004) w.set(used[b], v); }
     m.w[i] = w;
   }
 }
@@ -199,26 +210,23 @@ function toGeometry(m, geo) {
   geo.computeBoundingBox(); geo.computeBoundingSphere();
 }
 
-/** Tube along a polyline with per-ring weights, for runtime parts. */
-export function tubeMesh(m, pts, radii, weightAt, o = {}) {
-  const nu = o.nu || 8, rows = [], n = pts.length;
-  let up = o.up || [0, 0, 1];
+/** Tube along a polyline with one weight map per ring, for runtime parts. */
+export function tubeMesh(m, pts, radii, weights, up, kind, nu = 8) {
+  const rows = [], n = pts.length;
   for (let j = 0; j < n; j++) {
     const T = norm(sub(pts[Math.min(n - 1, j + 1)], pts[Math.max(0, j - 1)]));
     let S = cross(up, T); if (Math.hypot(...S) < 1e-5) S = cross([1, 0, 0], T); S = norm(S); up = cross(T, S);
-    const r = radii[j], w = weightAt(j / (n - 1), j), row = [], fl = o.flat ?? 1;
+    const row = [];
     for (let i = 0; i < nu; i++) {
-      const a = (i / nu) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
-      const p = add(add(pts[j], S, c * r), up, s * r * fl);
-      row.push(m.vert(p, norm(add(add(mul(S, c), up, s / fl), T, o.lean || 0)), w, { kind: o.kind || 0, ao: o.ao ?? 1, u: j / (n - 1) }));
+      const a = (i / nu) * Math.PI * 2, d = add(mul(S, Math.cos(a)), up, Math.sin(a));
+      row.push(m.vert(add(pts[j], d, radii[j]), d, weights[j] || weights, { kind }));
     }
     rows.push(row);
   }
   for (let j = 0; j < n - 1; j++) for (let i = 0; i < nu; i++) { const k = (i + 1) % nu; m.quad(rows[j][i], rows[j][k], rows[j + 1][k], rows[j + 1][i]); }
-  return rows;
 }
 
-export const KIND = { claw: 60, spar: 120, wing: 180, tooth: 240 };
+export const KIND = { claw: 60, spar: 120, wing: 180 };
 
 // ---------------------------------------------------------------- shading
 
@@ -237,7 +245,6 @@ function eyeGLSL(E) {
       float blink=uEye.x, angry=uEye.y, happy=uEye.z, hurt=uEye.w, wide=uEye2.z;
       float bl = 1.-smoothstep(0.,.8,length((e-vec2(.3,-H-0.55))*vec2(.7,1.5)));
       col = mix(col, vec3(1.,.18,.14), bl*.35*uFace.y);
-      e = cRot(${f(E.tilt || 0)})*e;
       e /= 1.+wide*.08;
       float ux = clamp(e.x,-1.3,1.3), bow = max(1.-ux*ux,0.);
       // resting lids: a straight, slanted brow over a rounded lower lid
@@ -308,7 +315,7 @@ function mouthCode(M) {
   }`;
 }
 
-function tailGLSL(T, o = {}) {
+function tailGLSL(T) {
   const seg = [];
   for (let i = 0; i < T.length - 1; i++) {
     const a = T[i], b = T[i + 1], v4 = (t) => `vec4(${f(t.y)},${f(t.z)},${f(t.r)},${f(t.u)})`, v2 = (t) => g2(t.ty, t.tz);
@@ -316,10 +323,10 @@ function tailGLSL(T, o = {}) {
   }
   return /* glsl */`
 void zTailSeg(vec3 p, vec4 a, vec4 b, vec2 ta, vec2 tb, inout float acc){
-  vec2 ca=a.xy+vec2(ta.y,-ta.x)*a.z*${f(o.off ?? 0.75)}, cb=b.xy+vec2(tb.y,-tb.x)*b.z*${f(o.off ?? 0.75)};
+  vec2 ca=a.xy+vec2(ta.y,-ta.x)*a.z*0.75, cb=b.xy+vec2(tb.y,-tb.x)*b.z*0.75;
   vec2 ba=cb-ca; float h=clamp(dot(p.yz-ca,ba)/dot(ba,ba),0.,1.);
   float u=mix(a.w,b.w,h);
-  float r=mix(a.z,b.z,h)*(mix(${f(o.r0 ?? 1.12)},${f(o.r1 ?? 1.0)},u)-.95*smoothstep(${f(o.fade0 ?? 0.6)},${f(o.fade1 ?? 0.9)},u));
+  float r=mix(a.z,b.z,h)*(mix(1.12,1.0,u)-.95*smoothstep(0.6,0.9,u));
   acc=cSmin(acc, length(vec3(p.x*.92,p.yz-(ca+ba*h)))-r, .01);
 }
 float zTail(vec3 q){ float acc=1.; ${seg.join('\n')} return acc; }`;
@@ -330,11 +337,11 @@ float zTail(vec3 q){ float acc=1.; ${seg.join('\n')} return acc; }`;
 // Friendly names over the kit's channels, so custom controls crossfade with everything else.
 const MAP = {
   elL: 'upL', elR: 'upR', azL: 'fwL', azR: 'fwR', bdL: 'bend', bdR: 'bz',
-  cu: 'by', wr: 'ear', yaw: 'spin', roll2: 'x', fpL: 'aux2', fpR: 'jaw',
+  cu: 'by', wr: 'ear', yaw: 'spin', fpL: 'aux2', fpR: 'jaw',
   fire: 'aux', flare: 'glow', heat: 'puff',
 };
 const ALIAS = { el: ['elL', 'elR'], az: ['azL', 'azR'], bd: ['bdL', 'bdR'], fp: ['fpL', 'fpR'] };
-export function ch(o) {
+function ch(o) {
   const r = {};
   for (const k in o) {
     if (ALIAS[k]) for (const a of ALIAS[k]) r[MAP[a]] = o[k];
@@ -351,7 +358,7 @@ export const retimed = (c, times, dur) => ({ ...c, dur, keys: c.keys.slice(1).ma
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _e = new THREE.Vector3(), _g = new THREE.Vector3();
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion(), _q4 = new THREE.Quaternion(), _m = new THREE.Matrix4(), _eu = new THREE.Euler(0, 0, 0, 'YXZ');
 const X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3();
-export function frameQ(out, dir, pole) { Y.copy(dir).normalize(); X.crossVectors(Y, pole); if (X.lengthSq() < 1e-8) X.set(1, 0, 0); X.normalize(); Z.crossVectors(X, Y); return out.setFromRotationMatrix(_m.makeBasis(X, Y, Z)); }
+function frameQ(out, dir, pole) { Y.copy(dir).normalize(); X.crossVectors(Y, pole); if (X.lengthSq() < 1e-8) X.set(1, 0, 0); X.normalize(); Z.crossVectors(X, Y); return out.setFromRotationMatrix(_m.makeBasis(X, Y, Z)); }
 export class Spring {
   constructor(k = 120, c = 11) { this.x = 0; this.v = 0; this.k = k; this.c = c; }
   step(t, dt) { const n = Math.ceil(dt / 0.014), h = dt / Math.max(n, 1); for (let i = 0; i < n; i++) { this.v += ((t - this.x) * this.k - this.v * this.c) * h; this.x += this.v * h; } return this.x; }
@@ -370,7 +377,7 @@ function makeRig(ctx, R) {
     const arm = B['arm' + s], fore = B['fore' + s], hand = B['hand' + s];
     const d1 = new THREE.Vector3().subVectors(fore.userData.bind, arm.userData.bind).normalize();
     const d2 = new THREE.Vector3().subVectors(hand.userData.bind, fore.userData.bind).normalize();
-    const ap = new THREE.Vector3(...(R.armPole || [0, 1, 0])); ap.x *= sg;
+    const ap = new THREE.Vector3(0, 1, 0);
     return { s, sg, leg, arm, fore, hand, d2, i1: frameQ(new THREE.Quaternion(), d1, ap).invert(), i2: frameQ(new THREE.Quaternion(), d2, ap).invert() };
   });
   const tail = ctx.bones.filter((b) => b.name.startsWith('tail'));
@@ -393,7 +400,7 @@ function solveLeg(L, hips, target, footQ) {
   const pole = _e.copy(L.pole).applyQuaternion(footQ);
   const P = _c.copy(pole).addScaledVector(D, -pole.dot(D)).normalize();
   const K = _d.copy(H).addScaledVector(D, al).addScaledVector(P, hg);
-  const A = new THREE.Vector3().copy(H).addScaledVector(D, d);
+  const A = _k.copy(H).addScaledVector(D, d);
   frameQ(_q, _g.subVectors(K, H), pole).multiply(L.i1);
   up.quaternion.copy(_q2.copy(hips.quaternion).invert()).multiply(_q);
   frameQ(_q3, _g.subVectors(A, K), pole).multiply(L.i2);
@@ -401,17 +408,17 @@ function solveLeg(L, hips, target, footQ) {
   ft.quaternion.copy(_q2.copy(_q3).invert()).multiply(footQ);
 }
 
-const _t = new THREE.Vector3(), _fq = new THREE.Quaternion(), _wq = new THREE.Quaternion(), _wp = new THREE.Vector3(), _ax = new THREE.Vector3();
+const _k = new THREE.Vector3(), _t = new THREE.Vector3(), _fq = new THREE.Quaternion(), _wq = new THREE.Quaternion(), _wp = new THREE.Vector3(), _ax = new THREE.Vector3();
 
 function poseRig(ctx, G, R) {
   const { o, dt, t, mv, gait, pivot } = ctx, B = G.B, st = G.st;
   const dn = clamp(o.down, 0, 1);
-  const yaw = o.spin, hipRoll = o.x;
-  const sh = o.shake * (R.shake ?? 0.005);
+  const yaw = o.spin;
+  const sh = o.shake * 0.005;
   // whole body: the fall is authored here so it can be fitted to each build
   const F = R.fall;
-  pivot.position.set(Math.sin(t * 71) * sh, Math.max(o.y, -0.0) + Math.abs(Math.sin(t * 83)) * sh * 0.5 + dn * F.y + Math.sin(dn * Math.PI) * (F.arc ?? 0.04), o.z + dn * F.z);
-  pivot.rotation.set(o.tilt + dn * F.tilt, 0, o.roll + dn * (F.roll || 0));
+  pivot.position.set(Math.sin(t * 71) * sh, Math.max(o.y, 0) + Math.abs(Math.sin(t * 83)) * sh * 0.5 + dn * F.y + Math.sin(dn * Math.PI) * 0.04, o.z + dn * F.z);
+  pivot.rotation.set(o.tilt + dn * F.tilt, 0, o.roll);
 
   // secondary motion
   _a.set(o.hx + yaw * 0.2 + o.twist * 0.1, o.y + o.hy - o.lean * 0.1, o.z + o.hz + o.lean * 0.1);
@@ -427,9 +434,9 @@ function poseRig(ctx, G, R) {
   const co = Math.cos(gait), s = Math.sin(gait);
   const hyaw = yaw - s * 0.12 * mv;
   B.hips.position.copy(B.hips.userData.rest);
-  B.hips.position.x += o.hx - co * (R.sway ?? 0.01) * mv; B.hips.position.y += o.hy - (R.drop ?? 0.01); B.hips.position.z += o.hz;
-  B.hips.rotation.set(o.lean * 0.12, hyaw, hipRoll + co * (R.hipRoll ?? 0.05) * mv + o.side * 0.3);
-  const lean = o.lean < 0 ? o.lean * (R.back ?? 0.7) : o.lean * (R.fwd ?? 0.9);
+  B.hips.position.x += o.hx - co * 0.01 * mv; B.hips.position.y += o.hy - 0.01; B.hips.position.z += o.hz;
+  B.hips.rotation.set(o.lean * 0.12, hyaw, co * 0.05 * mv + o.side * 0.3);
+  const lean = (o.lean < 0 ? o.lean * 0.7 : o.lean * 0.9) + (R.stoop || 0) * (1 - dn);
   B.spine.rotation.set(lean * 0.45, o.twist * 0.45, o.side * 0.35);
   B.chest.rotation.set(lean * 0.45, o.twist * 0.45, o.side * 0.35);
   const br = Math.sin(t * (R.breath || 2.6)) * 0.012 + clamp(o.puff, 0, 1.5) * 0.02;
@@ -437,18 +444,18 @@ function poseRig(ctx, G, R) {
 
   const mo = clamp(o.mouth, 0, 1.25);
   const hp = o.hp + hs - mo * 0.05 + (R.chin || 0) * (1 - dn), n = G.neck.length, share = R.neckShare ?? 0.4;
-  for (let i = 0; i < n; i++) G.neck[i].rotation.set((hp * share + lean * (R.neckLean || 0)) / n, (o.hyaw * share) / n, (o.hr * share) / n);
+  for (let i = 0; i < n; i++) G.neck[i].rotation.set((hp * share) / n, (o.hyaw * share) / n, (o.hr * share) / n);
   B.head.rotation.set(hp * (1 - share), o.hyaw * (1 - share), o.hr * (1 - share));
   B.jaw.rotation.x = mo * R.jaw;
 
   // arms
   const A = R.arm;
   for (const S of G.sides) {
-    const el = clamp(A.el + o['up' + S.s] + as + Math.max(0, lean) * 0.6 * (1 - dn), A.elMin ?? -1.35, A.elMax ?? 0.9);
+    const el = clamp(A.el + o['up' + S.s] + as + Math.max(0, lean) * 0.6 * (1 - dn), -1.35, 0.9);
     // the kit's gait swings both arms and bends only one of our channels; rebalance it
     const gm = ctx.clip && ctx.clip !== 'fidget' ? 0 : mv;
-    let az = A.az + o['fw' + S.s] + s * S.sg * 0.7 * gm * (1 - (R.swing ?? 0.8));
-    az = clamp(az, A.azMin ?? -0.9, (A.azMax ?? 1.5));
+    let az = A.az + o['fw' + S.s] + s * S.sg * 0.7 * gm * 0.2;
+    az = clamp(az, -0.9, 1.5);
     const bd = clamp(A.bd + (S.s === 'L' ? o.bend - 0.4 * gm : o.bz) + 0.3 * mv, -0.4, 1.8);
     const cu = A.cu + o.by;
     const d1 = armDir(_a, S.sg, el, az);
@@ -461,21 +468,20 @@ function poseRig(ctx, G, R) {
     // wrist: flex toward the palm and twist
     _ax.crossVectors(S.d2, _d.set(0, 1, 0)).normalize();
     S.hand.quaternion.setFromAxisAngle(_ax, -((A.wr ?? 0) + o.ear));
-    if (A.twist) S.hand.quaternion.premultiply(_q2.setFromAxisAngle(S.d2, S.sg * A.twist));
 
     const fp = (S.s === 'L' ? o.aux2 : o.jaw) + (-co * S.sg * 0.25 + 0.08) * mv;
     const fy = Math.max(0, o['fy' + S.s]);
     _t.copy(S.leg.ft.userData.bind);
     _t.x += S.sg * o.fx; _t.z += o['fz' + S.s];
     // keep the toes above ground when the foot pitches
-    const lift = fp > 0 ? Math.sin(Math.min(fp, 1.4)) * (R.toe ?? 0.17) : Math.sin(Math.min(-fp, 1.4)) * 0.08;
+    const lift = fp > 0 ? Math.sin(Math.min(fp, 1.4)) * 0.17 : Math.sin(Math.min(-fp, 1.4)) * 0.08;
     _t.y += fy + lift * (1 - dn);
     _fq.setFromEuler(_eu.set(fp, hyaw * 0.5, 0));
     solveLeg(S.leg, B.hips, _t, _fq);
   }
 
   // tail
-  G.wag += dt * ((R.wagRate || 2.6) + o.wag * 3.5 + mv * 4);
+  G.wag += dt * (2.6 + o.wag * 3.5 + mv * 4);
   const T = R.tail, nt = G.tail.length;
   _wq.copy(pivot.quaternion).multiply(B.hips.quaternion);
   _wp.copy(B.hips.position).applyQuaternion(pivot.quaternion).add(pivot.position);
@@ -496,8 +502,8 @@ function poseRig(ctx, G, R) {
     const need = floor - (_wp.y + _b.y);
     if (need > 0) {
       const L = seg.length();
-      const cur = _b.clone().normalize();
-      const ny = clamp((_b.y + need) / L, -1, 0.95), hl = Math.hypot(cur.x, cur.z) || 1, k = Math.sqrt(1 - ny * ny) / hl;
+      const cur = _b.normalize();
+      const ny = clamp(_b.y + need / L, -1, 0.95), hl = Math.hypot(cur.x, cur.z) || 1, k = Math.sqrt(1 - ny * ny) / hl;
       _c.set(cur.x * k, ny, cur.z * k);
       _q.premultiply(_q2.setFromUnitVectors(cur, _c));
       b.quaternion.copy(_q3.copy(_wq).invert()).multiply(_q);
@@ -514,15 +520,17 @@ function poseRig(ctx, G, R) {
 // ---------------------------------------------------------------- assembly
 
 /**
- * def: kit fields plus
- *  mouth: mouth model, eye: custom eye, tail: { pts, radii, paint }, belly: GLSL body of zBelly(q),
- *  rig, extra(mesh, S), palette extras in `extraColors`.
+ * Wraps a kit definition. On top of the kit fields it takes:
+ *  pal, palShiny  belly, claw, eye, line and outline colors (x1..x3 reach GLSL as uZc[3..5])
+ *  mouth, eye, nose  face layout
+ *  tail  { pts, radii }  and  belly  GLSL returning the signed distance of the cream region
+ *  rig  posing setup,  extra(mesh, S)  runtime geometry,  glslExtra, outc  extra shading
  */
 export function fireCreature(def) {
   const M = mouthModel(def.mouth);
   const T = tailPath(def.tail.pts, def.tail.radii);
   const E = def.eye;
-  let S = null, refined = false, mod = null;
+  let S = null, refined = false, cache = null;
 
   const N = () => eyeFrame(def.nose.n);
   const head = () => /* glsl */`
@@ -533,8 +541,7 @@ uniform float uFireR;
 uniform vec3 uZc[6];
 float gKind = 0.;
 float zFill(float d){ float w = clamp(fwidth(d), 1e-4, .5)*.75; return 1.-smoothstep(-w, w, d); }
-${tailGLSL(T, def.tail.paint)}
-${def.glslHead || ''}
+${tailGLSL(T)}
 float zBelly(vec3 q){ ${def.belly} }
 `;
   const frag = () => /* glsl */`
@@ -546,7 +553,7 @@ float zBelly(vec3 q){ ${def.belly} }
     gSpec = 0.; gGlow = 0.;
     float limb = (.5-vP0.y)*.08; // >0 on arms and legs
     float bd = zBelly(q);
-    bd = -cSmin(-bd, -limb+${f(def.limbGap ?? 0.004)}, .02);
+    bd = -cSmin(-bd, -limb+.004, .02);
     col = mix(col, mix(uZc[1], uZc[0], smoothstep(.12,.45,p.y)), cFill(bd));
     ${def.glsl || ''}
     if (vAux.y > .5) {
@@ -555,7 +562,7 @@ float zBelly(vec3 q){ ${def.belly} }
       if (abs(dot(nd,${g3(N().N)}))<.03) col = mix(col, uLine*1.6, cFill(cEll(cRot(${f(def.nose.rot || 0)})*vec2(dot(nd,${g3(N().R)}),dot(nd,${g3(N().U)})), ${g2(...def.nose.r)}))*.85);
       ${eyeGLSL(E)}
     }
-  } else if (gKind < .35 || gKind > .85) {
+  } else if (gKind < .35) {
     col = uZc[2]; gSpec = .12; gGlow = 0.;
   } else {
     col = mix(uPal2[0], uPal[0], smoothstep(uMat[0].z, uMat[0].w, p.y)); gSpec = 0.; gGlow = 0.;
@@ -589,7 +596,7 @@ if (aAux.y>.5 && aAux.z<.1 && uFace.x>0. && position.y>${f(M.y - 0.06)} && posit
 }`;
 
   function refine(geo) {
-    const nb = S.bones.length, m = new Mesh(geo, nb);
+    const nb = S.bones.length, m = new Mesh(geo);
     // claws are the only baked parts; they follow the body shell
     const body = m.n - S.parts.reduce((a, p) => a + p.nu * (p.seg + 1), 0);
     for (let i = body; i < m.n; i++) { m.aux[i * 4 + 2] = KIND.claw; m.p0[i * 4] = 255; }
@@ -609,23 +616,26 @@ if (aAux.y>.5 && aAux.z<.1 && uFace.x>0. && position.y>${f(M.y - 0.06)} && posit
         const d = Math.hypot(y - a.y - dy * h, z - a.z - dz * h) - lerp(a.r, b.r, h);
         if (d < best) { best = d; u = lerp(a.u, b.u, h); }
       }
-      const c = u * nt - 0.5 - (def.tail.lag ?? 0.3), i0 = Math.floor(c), fr = c - i0;
+      const c = u * nt - 0.5 - 0.3, i0 = Math.floor(c), fr = c - i0;
       const put = (j, v) => { const b = j < 0 ? hp : tb[Math.min(j, nt - 1)]; w.set(b, (w.get(b) || 0) + v * tw); };
       put(i0, 1 - fr); put(i0 + 1, fr);
     }
     // Fade the top of each thigh and the root of each arm into the torso.
     for (const sd of ['L', 'R']) {
-      const th = S.bi['thigh' + sd], ar = S.bi['arm' + sd], chs = S.bi.chest, hy = S.bones[th].pos[1], sx = Math.abs(S.bones[ar].pos[0]);
+      const th = S.bi['thigh' + sd], sn = S.bi['shin' + sd], ar = S.bi['arm' + sd], chs = S.bi.chest, hy = S.bones[th].pos[1], hx = Math.abs(S.bones[th].pos[0]), sx = Math.abs(S.bones[ar].pos[0]);
       for (let i = 0; i < body; i++) {
-        const w = m.w[i], a = w.get(th), b = w.get(ar);
-        if (a) { const k = smooth(hy - 0.06, hy + 0.07, m.pos[i * 3 + 1]) * 0.8; w.set(th, a * (1 - k)); w.set(hp, (w.get(hp) || 0) + a * k); }
+        const w = m.w[i], b = w.get(ar), x = Math.abs(m.pos[i * 3]), y = m.pos[i * 3 + 1];
+        const inner = (1 - smooth(hx * 0.4, hx * 1.25, x)) * smooth(0.04, 0.1, y);
+        for (const [lb, k] of [[th, Math.max(smooth(hy - 0.06, hy + 0.07, y) * 0.8, inner * 0.7)], [sn, inner * 0.6]]) {
+          const a = w.get(lb); if (a && k > 0) { w.set(lb, a * (1 - k)); w.set(hp, (w.get(hp) || 0) + a * k); }
+        }
         if (b) { const k = (1 - smooth(sx - 0.02, sx + 0.05, Math.abs(m.pos[i * 3]))) * 0.8; w.set(ar, b * (1 - k)); w.set(chs, (w.get(chs) || 0) + b * k); }
       }
     }
-    smoothWeights(m, nb, body, def.smooth ?? 20);
+    smoothWeights(m, nb, body, 16);
     const inHead = (i) => (m.w[i].get(hb) || 0) > 0.05;
     const region = (x, y, z, i) => y > M.low[0] && y < M.y + 0.1 && M.ang(x, z) < M.end * 1.15 && z > M.cz - 0.08 && inHead(i);
-    for (const k of [1, -1, -0.5, 0, 0.5]) splitIso(m, (x, y, z) => y - M.yAt(M.ang(x, z)) + M.band * k, region);
+    for (const k of [1, -1, -0.5, 0, 0.5]) splitIso(m, (x, y, z) => y - M.yAt(M.ang(x, z)) + M.band * k, region, M.low[0] - 0.1, M.y + 0.2);
     for (let i = 0; i < m.n; i++) {
       if (m.aux[i * 4 + 2]) continue;
       const w = m.w[i], hw = w.get(hb) || 0; if (hw <= 0) continue;
@@ -645,7 +655,7 @@ if (aAux.y>.5 && aAux.z<.1 && uFace.x>0. && position.y>${f(M.y - 0.06)} && posit
     const C = (h) => new THREE.Color(h);
     const u = ctx.u;
     u.uIris.value.set(pal.iris); u.uIris2.value.set(pal.iris2); u.uIris3.value.set(pal.iris3); u.uLine.value.set(pal.line);
-    u.uAO.value.set(pal.ao ?? def.ao ?? 0xdab9c5);
+    u.uAO.value.set(pal.ao);
     Object.assign(u, { uZ: { value: new THREE.Vector4() }, uFire: { value: new THREE.Vector4() }, uFireR: { value: 0.2 }, uZc: { value: [pal.belly, pal.belly2, pal.claw, pal.x1 ?? 0, pal.x2 ?? 0, pal.x3 ?? 0].map(C) } });
     const mat = ctx.mesh.material, prev = mat.onBeforeCompile;
     mat.customProgramCacheKey = () => 'charfam-' + def.id;
@@ -663,7 +673,7 @@ if (aAux.y>.5 && aAux.z<.1 && uFace.x>0. && position.y>${f(M.y - 0.06)} && posit
         s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 aAux; uniform vec4 uFace;\n${mouthGLSL(M)}`)
           .replace('#include <project_vertex>', `${vert}
 vec4 mvPosition = modelViewMatrix * vec4(transformed, 1.);
-float wpx = clamp(max(-mvPosition.z, .1)*.0022, .0012, .012) * (aAux.z>.85 ? .3 : aAux.z>.1 && aAux.z<.35 ? .55 : 1.) * (1.-.8*min(zIn*2.,1.));
+float wpx = clamp(max(-mvPosition.z, .1)*.0022, .0012, .012) * (aAux.z>.1 && aAux.z<.35 ? .55 : 1.) * (1.-.8*min(zIn*2.,1.));
 mvPosition.xyz += normalize(normalMatrix * objectNormal)*wpx; mvPosition.z -= wpx*1.5;
 gl_Position = projectionMatrix*mvPosition;`);
       };
@@ -675,7 +685,7 @@ gl_Position = projectionMatrix*mvPosition;`);
     G.tip = V(tip).sub(last.userData.bind);
     def.rig.init?.(ctx, G);
     const flame = makeFlame(ctx.shiny);
-    flame.group.position.copy(G.tip).add(V(def.flame.off || [0, 0, 0]));
+    flame.group.position.copy(G.tip);
     flame.group.scale.setScalar(def.flame.scale);
     last.add(flame.group);
     const prevP = new THREE.Vector3(), vel = new THREE.Vector3(), bend = new THREE.Vector3(), bendV = new THREE.Vector3(), w = new THREE.Vector3(), d = new THREE.Vector3(), tg = new THREE.Vector3();
@@ -703,7 +713,7 @@ gl_Position = projectionMatrix*mvPosition;`);
         }
         life = dt > 0 ? damp(life, 1 - st.down * 0.62, 5, dt) : 1 - st.down * 0.62;
         const fl = st.flare, flick = 1 + Math.sin(t * 13) * 0.03 + Math.sin(t * 7.3) * 0.04;
-        const size = life * (1 + fl * 0.4) * flick;
+        const size = life * (1 + fl * 0.3) * flick;
         flame.u.uF.value.set(t, size, fl, 1);
         flame.u.uBend.value.copy(bend);
         const fs = scale * def.flame.scale;
@@ -718,16 +728,19 @@ gl_Position = projectionMatrix*mvPosition;`);
   const R = def.rig, an = def.anim;
   const zero = { hy: 0, lean: 0, hp: 0, up: 0, fw: 0, bend: 0, fzL: 0, fzR: 0, angry: 0, tLift: 0, wag: 0, hz: 0, sq: 0, mouth: 0, flap: 0, ear: 0, aux: 0 };
   const kdef = {
-    ...def, get glslHead() { return head(); }, get glsl() { return frag(); }, glslFace: '',
+    ...def, get glslHead() { return (cache ||= { head: head(), frag: frag() }).head; }, get glsl() { return (cache ||= { head: head(), frag: frag() }).frag; }, glslFace: '',
     colors: { claw: 0xffffff, limb: 0x000000 },
     attach,
     build(s) { S = s; def.build(s, M); },
     anim: {
       ...an, plan: 'biped', fall: 'none',
-      battle: ch({ ...zero, ...an.battle }), windup: ch({ ...zero, ...an.windup }), strike: ch({ ...zero, ...an.strike }), idle: ch(an.idle || {}),
+      battle: ch({ ...zero, ...an.battle }), windup: ch({ ...zero, ...an.windup }), strike: ch({ ...zero, ...an.strike }),
       pose: (ctx) => poseRig(ctx, ctx.G, R),
     },
   };
-  mod = creature(kdef);
+  const mod = creature(kdef);
+  // Refine the shared geometry while loading, so the first spawn does not hitch.
+  const preload = mod.preload;
+  mod.preload = () => preload().then(() => { if (!refined) mod.make(false)?.dispose(); });
   return mod;
 }
