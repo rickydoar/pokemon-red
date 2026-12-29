@@ -44,9 +44,33 @@ export function planter(K, x, z, s = 1, pot = C.white, kind = 0, leafCol = PAL.l
     }
   } else if (kind === 1) {
     K.m(0x8a5a40, 0, 'wood'); K.tube(curve([[0, 0.6, 0], [0.06, 1.1, 0], [-0.04, 1.6, 0.03], [0, 2.0, 0]], 6), (t) => 0.06 - t * 0.03, 6);
-    bush(K, 0, 2.05, 0, 0.55, { n: 5, col: leafCol }); bush(K, 0.25, 1.6, 0.1, 0.3, { n: 2, col: leafCol });
+    if (leafCol === PAL.leaf) { bush(K, 0, 2.05, 0, 0.55, { n: 5, col: leafCol }); bush(K, 0.25, 1.6, 0.1, 0.3, { n: 2, col: leafCol }); }
+    else {
+      K.tube(curve([[0.03, 1.3, 0], [0.2, 1.45, 0.08], [0.3, 1.65, 0.1]], 4), 0.03, 5);
+      canopy(K, 0, 2.1, 0, 0.55, leafCol); canopy(K, 0.32, 1.72, 0.12, 0.3, leafCol);
+    }
   } else bush(K, 0, 1.0, 0, 0.48, { n: 4, col: leafCol, flowers: Array.isArray(kind) ? kind : null, nf: 10, fs: 0.1 });
   K.pop();
+}
+/** Leafy crown in any hue. */
+export function canopy(K, x, y, z, r, col) {
+  const hi = mix(col, 0xfff0c8, 0.35), lo = mul(col, 0.7);
+  K.swayFn = (a, b) => Math.max(0, b - y + r) * 0.03;
+  for (let i = 0; i < 6; i++) {
+    const a = i * 1.26, d = i ? r * 0.55 : 0, s = i ? r * 0.6 : r * 0.8, cx = x + Math.cos(a) * d, cy = y + (i ? -r * 0.12 : r * 0.25), cz = z + Math.sin(a) * d;
+    K.m(K.vary(i ? col : hi, 0.06), F.leaf, 'leaf'); K.ball(cx, cy, cz, s, s * 0.85, s, 10, 7, { ao: 0.5, wob: 0.1 });
+    K.m(col, F.leaf);
+    const n = Math.round(16 * Math.max(0.6, Q));
+    for (let j = 0; j < n; j++) {
+      const e = Math.asin(1 - (1.4 * (j + 0.5)) / n), b = j * 2.4, dx = Math.cos(b) * Math.cos(e), dy = Math.sin(e), dz = Math.sin(b) * Math.cos(e), q = s * 0.42;
+      K.c = K.vary(mix(lo, hi, dy * 0.6 + 0.4), 0.08);
+      const px = cx + dx * s * 0.95, py = cy + dy * s * 0.8, pz = cz + dz * s * 0.95, tx = -Math.sin(b), tz = Math.cos(b);
+      const v = (u, w, o) => K.v(px + tx * u * q + dx * o * q, py + w * q, pz + tz * u * q + dz * o * q, dx + tx * u * 0.4, dy + 0.4, dz + tz * u * 0.4);
+      const A = v(0, 0.6, -0.1), B = v(0.6, 0, 0.15), Cc = v(0, -0.8, 0.35), D = v(-0.6, 0, 0.15), M = v(0, 0, 0.4);
+      K.otri(A, B, M); K.otri(B, Cc, M); K.otri(Cc, D, M); K.otri(D, A, M);
+    }
+  }
+  K.swayFn = null;
 }
 export function vase(K, x, y, z, flowers = [0xff7a8a, 0xfff4e0, 0xffc93a], col = 0x7ab8d8, s = 1) {
   K.push(x, y, z, 0, 0, 0, s);

@@ -1,13 +1,14 @@
 import * as THREE from 'three';
 import { stoneWall } from '../../town/parts.js';
-import { Build, CKit, F, PI, TAU, Q, seg, cached, part, mesh, mount, setupRoom, floorTex, addFloor, setLight, eventTimer, archPts, roundRect, curve, mix, mul, FONT } from './kit.js';
-import { C, ball, ballGeo, emblem, planter, vase, vine, sofa, coffeeTable, floorLamp, sconce, books, windowFrame, sunbeam, frame, shell, surroundings, bush, tuft, flower, leaf, PAL } from './props.js';
+import { Build, F, PI, TAU, seg, cached, part, mesh, mount, setupRoom, floorTex, addFloor, setLight, eventTimer, archPts, roundRect, curve } from './kit.js';
+import { C, ball, ballGeo, emblem, planter, vase, vine, sofa, coffeeTable, floorLamp, sconce, windowFrame, sunbeam, frame, shell, surroundings, bush, tuft, flower, PAL } from './props.js';
 import * as P from './paint.js';
 import { particles, beam, wave, setA } from './fx.js';
+import { gem, ammonite } from './exhibits.js';
 import { clamp, smooth, ease, rng } from '../../../core.js';
 
 const HW = 8, HD = 6, H = 5.2;
-const MX = -1.95, MZ = -4.25, LIFT = 0.36; // healing machine
+const MX = -1.68, MY = 0.1, MZ = -4.6, MRY = 0.12, LIFT = 0.36, CZ = -0.25; // healing machine
 const RED = 0xe8503f, RED2 = 0xc23c3c, WHITE = 0xfaf4ec;
 
 const THEMES = {
@@ -44,16 +45,16 @@ function mat2d(g, w, h) {
 function counterPath(off = 0) {
   // U-shaped counter centerline, left back -> front -> right back
   const pts = [], r = 1.1, x = 3.15, z = -3.05;
-  pts.push([-x, 0, -HD]);
+  pts.push([-x, 0, -HD - CZ]);
   for (let i = 0; i <= 8; i++) { const a = PI - (i / 8) * (PI / 2); pts.push([-x + r + Math.cos(a) * r, 0, z - r + Math.sin(a) * r]); }
   for (let i = 0; i <= 8; i++) { const a = PI / 2 - (i / 8) * (PI / 2); pts.push([x - r + Math.cos(a) * r, 0, z - r + Math.sin(a) * r]); }
-  pts.push([x, 0, -HD]);
+  pts.push([x, 0, -HD - CZ]);
   return pts;
 }
 const prof = (hw, y0, y1, b = 0.05, k0 = 0.8) => [[-hw, y0, k0], [hw, y0, k0], [hw, y1 - b], [hw - b, y1], [-hw + b, y1], [-hw, y1 - b]];
 
 function layout() {
-  const B = new Build(11, HW, HD), K = B.K, S = B.S;
+  const B = new Build(11, HW, HD), K = B.K;
   shell(B, H, { wallSlot: 1, cap: 0xc8706a, curb: RED, outer: 0xf0dccb, step: [2.6, 1.25] });
 
   // wainscot, cornice
@@ -86,7 +87,6 @@ function layout() {
     K.m(RED, F.gloss); K.extrude(A(7.6, 5.0, 2.0), 0, 0.22, { back: false, b: 0.06 });
     K.m(WHITE, F.gloss); K.extrude(A(7.0, 4.7, 1.8), 0.1, 0.3, { back: false, b: 0.05 });
     K.m(0xfbd3c8); K.extrude(A(6.5, 4.45, 1.65), 0.2, 0.34, { back: false, b: 0.03 });
-    // radiating soft stripes
     K.e(0xffb0a0, 0.75, F.pulse); K.tube(A(6.75, 4.57, 1.72).slice(1).concat([A(6.75, 4.57, 1.72)[0]]).map(([x, y]) => [x, y, 0.32]), 0.035, 5);
     // sign
     K.m(WHITE, F.gloss); K.panel(0, 3.72, 0.34, 4.7, 0.92, 0.14, 0.45, { seg: 6, b: 0.05 });
@@ -113,47 +113,55 @@ function layout() {
 
   // ---- counter
   const path = counterPath();
-  K.m(RED2); K.sweep(path, prof(0.36, 0, 0.14, 0.02, 0.7), { cap: false });
-  K.m(RED, F.gloss); K.sweep(path, prof(0.42, 0.12, 0.8, 0.03, 0.78), { cap: false });
-  K.m(WHITE, F.gloss); K.sweep(path, prof(0.435, 0.42, 0.54, 0.01, 1), { cap: false });
-  K.e(0xffc0a0, 0.6, F.pulse); K.sweep(path, prof(0.44, 0.72, 0.78, 0.01, 1), { cap: false });
-  K.m(WHITE, F.gloss); K.sweep(path, [[-0.5, 0.78, 0.8], [0.5, 0.78, 0.8], [0.55, 0.83], [0.55, 0.88], [0.5, 0.93], [-0.5, 0.93], [-0.55, 0.88], [-0.55, 0.83]], { cap: false });
-  emblem(K, 0, 0.48, -2.63, 0.28, 0.07);
-  for (const s of [-1, 1]) { K.m(0xf58a78, F.gloss); K.panel(s * 1.35, 0.28, -2.64, 1.3, 0.16, 0.03, 0.08); K.panel(s * 1.35, 0.63, -2.64, 1.3, 0.08, 0.03, 0.04); }
-  K.m(0xe8b8b0); K.box(0, LIFT / 2, -4.5, 6, LIFT, 3, { b: 0, skip: 'y' });
+  K.push(0, 0, CZ);
+  K.m(RED2); K.sweep(path, prof(0.34, 0, 0.14, 0.02, 0.7), { cap: false });
+  K.m(RED, F.gloss); K.sweep(path, prof(0.4, 0.12, 0.8, 0.03, 0.78), { cap: false });
+  K.m(WHITE, F.gloss); K.sweep(path, prof(0.415, 0.42, 0.54, 0.01, 1), { cap: false });
+  K.e(0xffc0a0, 0.6, F.pulse); K.sweep(path, prof(0.42, 0.72, 0.78, 0.01, 1), { cap: false });
+  K.m(WHITE, F.gloss); K.sweep(path, [[-0.46, 0.78, 0.8], [0.46, 0.78, 0.8], [0.51, 0.83], [0.51, 0.88], [0.46, 0.93], [-0.46, 0.93], [-0.51, 0.88], [-0.51, 0.83]], { cap: false });
+  emblem(K, 0, 0.48, -2.65, 0.28, 0.07);
+  for (const s of [-1, 1]) { K.m(0xf58a78, F.gloss); K.panel(s * 1.35, 0.28, -2.66, 1.3, 0.16, 0.03, 0.08); K.panel(s * 1.35, 0.63, -2.66, 1.3, 0.08, 0.03, 0.04); }
+  K.m(0xe8b8b0); K.box(0, LIFT / 2, -4.5, 6, LIFT, 2.9, { b: 0, skip: 'y' });
+  K.m(0xf6d0c4); K.lathe(0, LIFT, -4.05 - 0.05, [[0.7, 0.005], [0, 0.005]], 28);
   K.push(0, -0.12, 0);
-  B.rect(0, -4.25, 3.65, 1.75);
-  B.blob(0, -4.2, 3.5, 1.6, 0.6, 0.4);
   // countertop items
-  K.m(C.brass, F.metal); K.lathe(1.0, 1.05, -2.95, [[0.11, 0], [0.11, 0.03], [0.09, 0.04], [0.08, 0.1], [0.04, 0.14], [0.015, 0.15], [0.015, 0.18], [0, 0.18]], 12);
-  K.m(0x5a80c8); K.rbox(1.7, 1.07, -3.0, 0.36, 0.03, 0.46, 0, 0.2); K.m(0xffffff); K.rbox(1.7, 1.09, -3.0, 0.3, 0.01, 0.38, 0, 0.2, 0, { b: 0 });
+  K.m(C.brass, F.metal); K.lathe(0.95, 1.05, -2.95, [[0.11, 0], [0.11, 0.03], [0.09, 0.04], [0.08, 0.1], [0.04, 0.14], [0.015, 0.15], [0.015, 0.18], [0, 0.18]], 12);
+  K.m(0x5a80c8); K.rbox(1.6, 1.07, -3.0, 0.36, 0.03, 0.46, 0, 0.2); K.m(0xffffff); K.rbox(1.6, 1.09, -3.0, 0.3, 0.01, 0.38, 0, 0.2, 0, { b: 0 });
   vase(K, 2.75, 1.05, -3.45);
-  // tray of balls on the right wing
-  K.m(0xf0b8b0, F.gloss); K.block(3.15, 1.05, -4.7, 0.5, 0.06, 1.1, 0.15);
-  for (let i = 0; i < 3; i++) ball(K, 3.15, 1.22, -5.05 + i * 0.35, 0.13, [0xe8483c, 0x3a78e0, 0xe8483c][i], 0.6);
-  K.pop();
+  K.m(0xf0b8b0, F.gloss); K.block(3.15, 1.05, -4.6, 0.5, 0.06, 1.1, 0.15);
+  for (let i = 0; i < 3; i++) ball(K, 3.15, 1.22, -4.95 + i * 0.35, 0.13, [0xe8483c, 0x3a78e0, 0xe8483c][i], 0.6);
+  // brochure stand on the left wing
+  K.m(WHITE, F.gloss); K.block(-3.15, 1.05, -4.7, 0.4, 0.12, 0.8, 0.05);
+  [0x70c0a0, 0xffc060, 0x80b0f0].forEach((c, i) => { K.m(c); K.rbox(-3.15, 1.25, -4.95 + i * 0.25, 0.04, 0.3, 0.2, 0, 0, 0.2, { b: 0 }); });
+  K.pop(); K.pop();
+  B.rect(0, -4.3 + CZ / 2, 3.62, 1.72 + CZ / 2);
+  B.blob(0, -4.25 + CZ, 3.5, 1.6, 0.6, 0.4);
 
   // ---- healing machine body
-  K.push(MX, 0.1, MZ, 0.18);
-  K.m(0xd8d0d8, F.gloss); K.block(0, 0, 0, 1.7, 0.15, 1.0, 0.25);
-  K.m(WHITE, F.gloss); K.block(0, 0.12, 0, 1.8, 1.15, 1.05, 0.3, { seg: 5, b: 0.06, ks: 0.9 });
-  K.m(RED, F.gloss); K.block(0, 0.95, 0, 1.83, 0.14, 1.08, 0.31, { seg: 5 });
-  K.m(0x5a5470, F.gloss); K.block(0, 1.26, 0.08, 1.5, 0.06, 0.78, 0.2, { seg: 4 });
-  for (let i = 0; i < 6; i++) { const [x, z] = slotPos(i); K.e(0xff90b0, 0.7, F.pulse); K.ring(x, 1.33, z, 0.15, 0.025, 14, 4); }
-  // back tower and hood
-  K.m(WHITE, F.gloss); K.panel(0, 1.95, -0.52, 1.8, 1.6, 0.22, 0.4, { seg: 5, b: 0.06, back: true });
-  K.m(RED, F.gloss); K.panel(0, 2.62, -0.54, 1.9, 0.36, 0.75, 0.18, { seg: 5, b: 0.06, back: true });
-  K.e(0xffd0e0, 0.9, F.pulse); K.box(0, 2.43, -0.05, 1.3, 0.04, 0.3, { b: 0.01 });
-  for (const s of [-1, 1]) { K.m(C.steel, F.metal); K.cyl(s * 0.82, 1.25, 0.12, 0.04, 0.04, 1.25, 8, { top: false }); }
-  K.pop();
-  B.at(MX, 0.1, MZ, 0.18, () => {
-    const scr = B.A.add(320, 180, (g, w, h) => {
+  B.at(MX, MY, MZ, MRY, () => {
+    K.m(0xd8d0d8, F.gloss); K.block(0, 0, 0, 1.8, 0.3, 1.0, 0.25);
+    K.m(WHITE, F.gloss); K.block(0, 0.25, 0, 1.95, 0.95, 1.1, 0.32, { seg: 6, b: 0.07, ks: 0.92 });
+    K.m(RED, F.gloss); K.block(0, 0.98, 0, 1.98, 0.12, 1.13, 0.33, { seg: 6 });
+    for (let i = 0; i < 3; i++) { K.e([0x80e0b0, 0xffd060, 0xff8090][i], 1.3); K.ball(-0.3 + i * 0.3, 0.86, 0.56, 0.05, 0.05, 0.03, 8, 5, { ao: 0 }); }
+    // two-tier tray
+    K.m(0x6a6488, F.gloss); K.block(0, 1.19, 0.27, 1.62, 0.06, 0.44, 0.16, { seg: 4 });
+    K.m(WHITE, F.gloss); K.block(0, 1.19, -0.14, 1.7, 0.2, 0.46, 0.16, { seg: 4 });
+    K.m(0x6a6488, F.gloss); K.block(0, 1.38, -0.13, 1.6, 0.05, 0.42, 0.15, { seg: 4 });
+    for (let i = 0; i < 6; i++) { const [x, y, z] = slotPos(i); K.e(0xff90b0, 0.7, F.pulse); K.ring(x, y - 0.13, z, 0.15, 0.028, 16, 4); }
+    // arched tower
+    const arch = (w, h) => archPts(w, h, 0.55, 16).map(([x, y]) => [x, y + 1.1]);
+    K.m(RED, F.gloss); K.extrude(arch(2.0, 1.85), -0.58, -0.36, { b: 0.06 });
+    K.m(WHITE, F.gloss); K.extrude(arch(1.76, 1.7), -0.4, -0.33, { back: false, b: 0.03 });
+    K.e(0xffc0d0, 0.7, F.pulse); K.tube(arch(1.88, 1.78).slice(2).map(([x, y]) => [x, y, -0.35]), 0.025, 5);
+    for (const s of [-1, 1]) { K.m(WHITE, F.gloss); K.tube(curve([[s * 0.92, 1.15, 0.4], [s * 0.95, 1.6, 0.3], [s * 0.95, 2.1, -0.05], [s * 0.93, 2.35, -0.4]], 10), 0.06, 8); }
+    const scr = B.A.add(320, 150, (g, w, h) => {
       P.fill(g, w, h, P.grad(g, 0, 0, 0, h, ['#3a4a80', '#28305a']));
       g.strokeStyle = 'rgba(120,220,255,.18)'; g.lineWidth = 2; for (let x = 0; x < w; x += 32) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); } for (let y = 0; y < h; y += 30) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
-      P.heart(g, 70, 92, 42, '#ff7090');
-      g.strokeStyle = '#80f0c0'; g.lineWidth = 7; g.lineJoin = 'round'; g.beginPath(); [[130, 95], [165, 95], [180, 60], [200, 135], [220, 45], [238, 95], [300, 95]].forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke();
+      P.heart(g, 66, 78, 38, '#ff7090');
+      g.strokeStyle = '#80f0c0'; g.lineWidth = 7; g.lineJoin = 'round'; g.beginPath(); [[125, 78], [160, 78], [175, 48], [195, 115], [215, 35], [235, 78], [300, 78]].forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke();
     });
-    B.decalPoly(scr, roundRect(1.3, 0.72, 0.12, 4).map(([x, y]) => [x, y + 1.98]), -0.295, 1, 1.15);
+    B.decalPoly(scr, roundRect(1.36, 0.62, 0.12, 4).map(([x, y]) => [x, y + 2.12]), -0.325, 1, 1.15);
+    emblem(K, 0, 2.62, -0.33, 0.13, 0.04);
   });
 
   // ---- PC
@@ -212,24 +220,32 @@ function layout() {
   // wall decor
   const nt = B.A.add(360, 240, P.notice(4)), ps = B.A.add(220, 290, poster);
   B.at(-HW, 0, 1.0, PI / 2, () => { frame(B, 0, 2.45, 1.8, 1.2, nt, C.wood); sconce(B, -1.45, 2.6, 0); });
-  B.at(HW, 0, 1.0, -PI / 2, () => { frame(B, -0.55, 2.45, 0.95, 1.25, ps, WHITE); sconce(B, 1.45, 2.6, 0); });
-  B.at(0, 0, -HD, 0, () => { for (const s of [-1, 1]) sconce(B, s * 4.15, 2.9, 0); });
+  B.at(HW, 0, 1.0, -PI / 2, () => frame(B, -0.75, 2.45, 0.95, 1.25, ps, WHITE));
+  B.at(0, 0, -HD, 0, () => { sconce(B, 4.4, 2.9, 0); sconce(B, 7.55, 2.9, 0); });
   // wall clock above the PC
   B.at(6, 3.65, -HD, 0, () => {
     K.m(RED, F.gloss); K.disc(0, 0, 0, 0.45, 0.1, 28); K.m(WHITE); K.disc(0, 0, 0.1, 0.37, 0.02, 28);
     K.m(C.ink); for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; K.box(Math.cos(a) * 0.31, Math.sin(a) * 0.31, 0.125, 0.03, 0.03, 0.01, { b: 0 }); }
     K.rbox(0.07, 0.07, 0.13, 0.04, 0.22, 0.01, 0, 0, -0.8, { b: 0 }); K.rbox(-0.1, 0.03, 0.135, 0.26, 0.03, 0.01, 0, 0, -0.3, { b: 0 });
   });
-  // vending / water cooler right of the counter? keep the aisle clear; a low cabinet left of the arch is themed.
+  // refreshment corner on the right wall
+  B.at(HW - 0.4, 0, -3.9, -PI / 2, () => {
+    K.m(WHITE, F.gloss); K.block(0, 0, 0, 0.6, 1.05, 0.55, 0.1);
+    K.m(0x8ac8f0, F.gloss); K.lathe(0, 1.05, 0, [[0.08, 0], [0.22, 0.1], [0.23, 0.5], [0.18, 0.56], [0, 0.57]], 16, { crease: 0.2 });
+    K.m(RED); K.box(-0.1, 0.85, 0.29, 0.07, 0.07, 0.06); K.m(C.blue); K.box(0.1, 0.85, 0.29, 0.07, 0.07, 0.06);
+  });
+  B.circ(HW - 0.4, -3.9, 0.38);
   return B.finish();
 }
-const slotPos = (i) => [-0.45 + (i % 3) * 0.45, -0.1 + Math.floor(i / 3) * 0.36];
+const slotPos = (i) => [-0.48 + (i % 3) * 0.48, i < 3 ? 1.57 : 1.39, i < 3 ? -0.12 : 0.28];
 
 // ---------------------------------------------------------------- local touches
-function crystal(K, x, y, z, r, h, col, rx = 0, rz = 0) {
-  K.push(x, y, z, K.R() * 3, rx, rz);
-  K.e(col, 1.0, F.soft); for (let i = 0; i < 6; i++) { const k = [1.25, 0.8, 1.0, 0.65, 1.1, 0.9][i]; K.lathe(0, 0, 0, [[r, 0, 0.6 * k], [r, h * 0.7, k], [0, h, 1.4 * k]], 1, { a0: (i / 6) * TAU, arc: TAU / 6, crease: 2 }); }
-  K.pop();
+function cluster(K, x, y, z, s) {
+  K.m(0x8a80a0, 0, 'stone');
+  K.ball(x, y, z, 0.5 * s, 0.28 * s, 0.42 * s, 10, 6, { wob: 0.15, ao: 0.5 });
+  for (let i = 0; i < 5; i++) { const a = i * 1.26; K.m(K.vary(0x9a90b0, 0.1), 0, 'stone'); K.ball(x + Math.cos(a) * 0.38 * s, y - 0.05 * s, z + Math.sin(a) * 0.3 * s, 0.2 * s, 0.16 * s, 0.18 * s, 8, 5, { wob: 0.15, ao: 0.5 }); }
+  gem(K, x, y, z, 0.13 * s, 1.0 * s, 0x78c8ff, 0.05, 0.05, 1.25);
+  for (let i = 0; i < 7; i++) { const a = i * 0.9 + 0.3, t = 0.45 + (i % 2) * 0.25; gem(K, x + Math.cos(a) * 0.15 * s, y + 0.05 * s, z + Math.sin(a) * 0.12 * s, (0.07 + (i % 3) * 0.02) * s, (0.4 + ((i * 7) % 5) * 0.08) * s, i % 2 ? 0xc890ff : 0x90e0ff, Math.sin(a) * t, -Math.cos(a) * t, 1.2); }
 }
 function local(id, T) {
   const B = new Build(id.charCodeAt(0) * 13, HW, HD, [1024, 1280]), K = B.K;
@@ -242,7 +258,7 @@ function local(id, T) {
     B.decal(tag, 0, 3.17, 0.505, 1.6, 0.26, 0);
   });
   if (id !== 'c_center') sunbeam(B, -6.0, 1.75, 1.9, 2.5, -HD, 0xffe2b0, 0.14, 1.0, 4.5);
-  B.at(HW, 0, 1.0, -PI / 2, () => frame(B, 0.6, 2.45, 1.0, 0.65 * 1.3, view2, T.pal[4]));
+  B.at(HW, 0, 1.0, -PI / 2, () => frame(B, 0.6, 2.45, 1.2, 0.78, view2, T.pal[4]));
   B.at(-HW, 0, -3.4, PI / 2, () => windowFrame(B, 0, 1.75, 1.7, 2.3, view));
   B.at(HW, 0, -2.6, -PI / 2, () => frame(B, 0, 2.5, 2.0, 1.3, view2, T.pal[4]));
   vase(K, -5.95, 0.53, 0.85, T.flowers, T.pal[2], 0.8);
@@ -263,30 +279,28 @@ function local(id, T) {
     K.m(0x9a9088, 0, 'stone'); K.block(-6, 0, -5.55, 3.0, 0.75, 0.75, 0.1);
     K.m(C.woodDark, 0, 'wood'); K.block(-6, 0.75, -5.55, 3.15, 0.1, 0.85, 0.1);
     // ammonite and geode
-    K.m(0xd8c0a0, F.bone, 'stone'); const sp = []; for (let i = 0; i <= 40; i++) { const t = i / 40, a = t * 13, r = 0.03 + t * t * 0.28; sp.push([-6.7 + Math.cos(a) * r, 1.2 + Math.sin(a) * r, -5.5]); }
-    K.tube(sp, (t) => 0.02 + t * t * 0.13, 8, { cap: true, k: (t) => 0.85 + 0.15 * Math.sin(t * 120) });
+    K.push(-6.8, 1.2, -5.5, 0.3); ammonite(K, 0.36, 0xd8c0a0); K.pop();
     K.m(0x8a8078, 0, 'stone'); K.ball(-5.2, 1.08, -5.55, 0.32, 0.26, 0.24, 10, 7, { wob: 0.1 });
-    for (let i = 0; i < 7; i++) crystal(K, -5.2 + K.rnd(-0.15, 0.15), 1.08 + K.rnd(-0.1, 0.1), -5.38, 0.05, 0.16, 0xc090f0, 1.3 + K.rnd(-0.5, 0.5), K.rnd(-0.5, 0.5));
+    for (let i = 0; i < 7; i++) gem(K, -5.2 + K.rnd(-0.15, 0.15), 1.08 + K.rnd(-0.1, 0.1), -5.4, 0.05, 0.18, 0xc090f0, 1.3 + K.rnd(-0.5, 0.5), K.rnd(-0.5, 0.5), 1.2);
     vase(K, -5.95, 0.85, -5.55, T.flowers, 0x7f93a8, 1.2);
     planter(K, -7.3, -1.9, 1.0, 0xa8a09a, 1, 0xd8782e); B.circ(-7.3, -1.9, 0.45);
     planter(K, 7.3, -2.4, 1.0, 0xa8a09a, T.flowers); B.circ(7.3, -2.4, 0.45);
   } else if (id === 'm_center') {
     K.m(C.woodDark, 0, 'planks'); K.block(-6, 0, -5.55, 3.1, 0.8, 0.75, 0.08);
     K.m(C.wood, 0, 'wood'); K.block(-6, 0.8, -5.55, 3.25, 0.1, 0.85, 0.08);
-    K.m(0x7a7090, 0, 'stone'); K.ball(-6.6, 0.98, -5.55, 0.6, 0.22, 0.32, 10, 6, { wob: 0.15 });
-    for (let i = 0; i < 9; i++) crystal(K, -6.6 + K.rnd(-0.4, 0.4), 1.0, -5.55 + K.rnd(-0.15, 0.15), K.rnd(0.09, 0.15), K.rnd(0.35, 0.8), i % 3 ? 0x70d0ff : 0xd090ff, K.rnd(-0.3, 0.4), K.rnd(-0.5, 0.5));
+    cluster(K, -6.7, 1.0, -5.55, 0.8);
     B.halo(-6.6, 1.4, -5.9, 1.3, 1.1, 0x60b0ff, 0.4);
     // crescent moon on a stand
     K.m(C.brass, F.metal); K.cyl(-5.1, 0.9, -5.55, 0.18, 0.14, 0.06, 12); K.cyl(-5.1, 0.9, -5.55, 0.02, 0.02, 0.3, 6);
-    const cres = []; for (let i = 0; i <= 16; i++) { const a = 0.9 + (i / 16) * 4.5; cres.push([-5.1 + Math.cos(a) * 0.32, 1.48 + Math.sin(a) * 0.32]); } for (let i = 15; i > 0; i--) { const a = 0.9 + (i / 16) * 4.5; cres.push([-5.1 + 0.14 + Math.cos(a) * 0.22, 1.48 + Math.sin(a) * 0.27]); }
-    K.e(0xffe090, 1.3, F.soft); K.extrude(cres, -5.6, -5.5, { b: 0.02 });
+    const cres = Array.from({ length: 17 }, (_, i) => { const a = 0.8 + (i / 16) * (TAU - 1.6); return [-5.1 + Math.cos(a) * 0.26, 1.5 + Math.sin(a) * 0.26, -5.55]; });
+    K.e(0xffe090, 1.3, F.soft); K.tube(cres, (t) => 0.012 + 0.1 * Math.sin(t * PI), 10);
+    B.halo(-5.1, 1.5, -5.9, 0.8, 0.8, 0xffd080, 0.35);
     // timber beams and a hiker's pack
     for (const x of [-7.8, 7.8]) { K.m(C.woodDark, 0, 'wood'); K.box(x, 2.4, -5.88, 0.28, 4.8, 0.24, { ao: 0.3 }); }
-    for (const s of [-1, 1]) for (const z of [-5.0, -1.8, -0.6, 2.1]) { if (z === -0.6) continue; K.box(s * 7.9, 2.4, z, 0.22, 4.8, 0.26, { ao: 0.3 }); }
+    for (const s of [-1, 1]) for (const z of s < 0 ? [-5.0, -1.8, -0.7] : [-4.6, -0.7]) { K.box(s * 7.9, 2.4, z, 0.22, 4.8, 0.26, { ao: 0.3 }); }
     K.push(7.3, 0, -2.4, -0.6); K.m(0xe08a40, F.cloth, 'cloth'); K.puff(0, 0.4, 0, 0.6, 0.8, 0.42, 0.4); K.m(0x5a8a60, F.cloth, 'cloth'); K.puff(0, 0.3, 0.22, 0.42, 0.36, 0.16, 0.4);
     K.m(0x6a90d0, F.cloth, 'cloth'); K.rod([-0.38, 0.88, 0], [0.38, 0.88, 0], 0.14, 0.14, 12, { bottom: true }); K.pop(); B.circ(7.3, -2.4, 0.4);
-    K.m(0x7a7090, 0, 'stone'); K.ball(-7.3, 0.25, -1.9, 0.5, 0.4, 0.5, 10, 6, { wob: 0.15 });
-    for (let i = 0; i < 7; i++) crystal(K, -7.3 + K.rnd(-0.25, 0.25), 0.4, -1.9 + K.rnd(-0.25, 0.25), 0.15, K.rnd(0.6, 1.2), i % 2 ? 0x70d0ff : 0xd090ff, K.rnd(-0.4, 0.4), K.rnd(-0.4, 0.4));
+    cluster(K, -7.25, 0.22, -1.9, 1.15);
     B.circ(-7.3, -1.9, 0.5); B.pool(-7.0, 0.03, -1.9, 1.5, 1.5, 0x60b0ff, 0.35);
   } else {
     // aquarium
@@ -324,45 +338,54 @@ export function buildCenter(A) {
   const tex = cached('cfloor' + id, () => floorTex(HW, HD, (g) => {
     g.fillStyle = T.floor; g.fillRect(-HW, -HD, 16, 12);
     g.strokeStyle = '#e8a898'; g.lineWidth = 0.5; g.strokeRect(-7.2, -5.2, 14.4, 10.4);
-    g.fillStyle = '#f0b8a8'; g.fillRect(-1.3, 3, 2.6, 3); g.fillRect(-1.3, -2.6, 2.6, 1.6); g.fillStyle = '#e88a7c'; for (const s of [-1.3, 1.15]) { g.fillRect(s, 3, 0.15, 3); g.fillRect(s, -2.6, 0.15, 1.6); }
+    g.fillStyle = '#f0b8a8'; g.fillRect(-1.3, 3, 2.6, 3); g.fillRect(-1.3, -2.9, 2.6, 1.9); g.fillStyle = '#e88a7c'; for (const s of [-1.3, 1.15]) { g.fillRect(s, 3, 0.15, 3); g.fillRect(s, -2.9, 0.15, 1.9); }
   }, 48));
   addFloor(A, R, tex, { style: 1, tile: 1, sheen: 0.1, grout: 0.1 });
   mount(A, cached('center', layout), R);
   mount(A, cached('center:' + id, () => local(id, T)), R);
   A.pcSpot = { x: 6, z: -4 };
-  A.ground = (x, z) => (Math.abs(x) < 3 && z < -3 ? LIFT : 0);
+  A.ground = (x, z) => (Math.abs(x) < 3 && z < -3.3 ? LIFT : 0);
   A.cam = { pitch: 0.62, dist: 11, minPitch: 0.45, maxYaw: 0.4, maxDist: 15 };
 
   // healing animation
-  const grp = new THREE.Group(); grp.position.set(MX, 0.1, MZ); grp.rotation.y = 0.18; A.scene.add(grp);
-  const balls = [];
-  for (let i = 0; i < 6; i++) { const [x, z] = slotPos(i), b = mesh(ballGeo(0xe8483c, 0.14, true), R.mat, false); b.position.set(x, 1.46, z); b.userData.home = b.position.clone(); grp.add(b); balls.push(b); }
-  const lid = mesh(part('healGlow', (K) => { K.e(0xffa0c0, 2.2); K.ball(0, 0, 0, 0.15, 0.15, 0.15, 12, 8, { ao: 0 }); }), R.mat, false);
-  const glows = balls.map((b) => { const m = lid.clone(); m.visible = false; grp.add(m); return m; });
-  const col = beam(0.85, 1.3, 3.6, 0xff70a8); col.position.set(0, 1.3, 0.1); grp.add(col);
-  const hearts = particles({ n: 26, box: [1.7, 3.0, 1.3], size: 0.22, col: 0xff4f88, k: 1.5, solid: true, speed: 0.45, shape: 2, swirl: 4, drift: 0.1, seed: 3 }); hearts.position.set(0, 1.3, 0.1); grp.add(hearts);
-  const sparks = particles({ n: 40, box: [1.4, 3.2, 1.0], size: 0.2, col: 0xffe0a0, k: 2.5, speed: 0.6, shape: 1, swirl: -5, drift: 0.1, seed: 4 }); sparks.position.set(0, 1.2, 0.1); grp.add(sparks);
-  const rings = [0, 1, 2].map(() => { const w = wave(0xff90c0); w.position.set(0, 1.4, 0.1); grp.add(w); return w; });
-  const floorWave = wave(0xff90b0); floorWave.position.set(0, 0.05, 1.1); A.scene.add(floorWave);
-  const motes = particles({ n: 50, box: [7.5, 4.5, 5.5], size: 0.05, col: 0xfff0d0, k: 1.2, speed: 0.03, drift: 0.5, alpha: 0.6 }); A.scene.add(motes);
+  const grp = new THREE.Group(); grp.position.set(MX, MY, MZ); grp.rotation.y = MRY; A.scene.add(grp);
+  const glowG = part('healGlow', (K) => { K.e(0xffb0c8, 2.4); K.ball(0, 0, 0, 0.155, 0.155, 0.155, 14, 10, { ao: 0 }); });
+  const balls = [], glows = [];
+  for (let i = 0; i < 6; i++) {
+    const b = mesh(ballGeo(0xe8483c, 0.14, true), R.mat, false); b.position.set(...slotPos(i)); b.userData.home = b.position.clone(); grp.add(b); balls.push(b);
+    const g = mesh(glowG, R.mat, false, false); grp.add(g); glows.push(g);
+  }
+  const add = (o, y, z = 0.1) => { o.position.set(0, y, z); grp.add(o); return o; };
+  const col = add(beam(0.8, 1.1, 3.0, 0xff70a8), 1.3);
+  const hearts = add(particles({ n: 22, box: [1.5, 2.8, 1.0], size: 0.2, col: 0xff4f88, k: 1.4, solid: true, speed: 0.45, shape: 2, swirl: 4, drift: 0.1, seed: 3 }), 1.5, 0.3);
+  const sparks = add(particles({ n: 36, box: [1.4, 3.0, 1.0], size: 0.2, col: 0xffe0a0, k: 2.6, speed: 0.6, shape: 1, swirl: -5, drift: 0.1, seed: 4 }), 1.3, 0.3);
+  const rings = [0, 1, 2].map(() => add(wave(0xff90c0), 1.4));
+  const floorWave = wave(0xff6a98); floorWave.position.set(0, 0.05, 1.1); A.scene.add(floorWave);
+  const lobby = particles({ n: 40, box: [2.4, 2.6, 2.4], size: 0.16, col: 0xffb0c8, k: 2.2, speed: 0.5, shape: 1, swirl: 3, drift: 0.1, seed: 9 }); lobby.position.set(0, 0, 1.1); A.scene.add(lobby);
+  A.scene.add(particles({ n: 50, box: [7.5, 4.5, 5.5], size: 0.05, col: 0xfff0d0, k: 1.2, speed: 0.03, drift: 0.5, alpha: 0.6 }));
 
-  const ev = eventTimer(3.6);
+  const ev = eventTimer(3.8);
   A.onEvent = (name) => { if (name === 'heal') ev.fire(); };
-  const update = (dt, t) => {
+  const update = (dt) => {
     ev.step(dt);
-    const e = ev.on ? ev.t : -1, k = ev.on ? smooth(0, 0.35, e) * (1 - smooth(2.6, 3.6, e)) : 0;
-    R.u.uPulse.value = k * (0.7 + 0.3 * Math.sin(e * 12));
-    setLight(R.u, 4, MX, 2.0, MZ + 0.8, 7, 0xff70a0, k * 1.3);
+    const e = ev.on ? ev.t : -1, k = ev.on ? smooth(0, 0.35, e) * (1 - smooth(2.8, 3.8, e)) : 0;
+    // three pulses, like the healing chime
+    const beat = ev.on && e > 1.1 && e < 2.6 ? Math.max(0, Math.sin(((e - 1.1) / 0.5) * PI)) : 0;
+    R.u.uPulse.value = k * (0.45 + 0.6 * beat);
+    setLight(R.u, 4, MX, 2.2, MZ + 1.0, 6, 0xff70a0, k * (0.5 + 0.5 * beat));
     balls.forEach((b, i) => {
-      const h = b.userData.home, lt = e - 0.25 - i * 0.16;
-      const on = ev.on && lt > 0 && e < 3.0;
-      const hop = on ? Math.sin(clamp(lt / 0.4, 0, 1) * PI) * 0.22 + 0.08 * k + Math.sin(e * 8 + i) * 0.03 * k : 0;
-      b.position.set(h.x, h.y + hop, h.z); b.rotation.y = on ? ease.out(clamp(lt / 0.6, 0, 1)) * TAU : 0; b.rotation.z = on ? Math.sin(e * 10 + i) * 0.15 * k : 0;
-      const g = glows[i]; g.visible = on && k > 0.05; if (g.visible) { g.position.copy(b.position); g.scale.setScalar(1.08 * (0.6 + 0.4 * k) * (1 + 0.12 * Math.sin(e * 12 + i)) * (lt < 0.25 ? 1.3 : 0.0)); g.visible = lt < 0.25 || Math.sin(e * 9) > 0.6; if (lt >= 0.25) g.scale.setScalar(1.06); }
+      const h = b.userData.home, lt = e - 0.2 - i * 0.14, on = ev.on && lt > 0;
+      const hop = on ? Math.sin(clamp(lt / 0.4, 0, 1) * PI) * 0.25 + (0.1 + beat * 0.08) * k : 0;
+      b.position.set(h.x, h.y + hop, h.z);
+      b.rotation.y = on ? ease.out(clamp(lt / 0.6, 0, 1)) * TAU : 0;
+      b.rotation.z = on ? Math.sin(e * 10 + i) * 0.12 * k : 0;
+      const g = glows[i], gs = !on ? 0 : lt < 0.3 ? 1 + 0.35 * Math.sin((lt / 0.3) * PI) : beat > 0.25 ? 0.98 + beat * 0.12 : 0;
+      g.visible = gs > 0; g.position.copy(b.position); g.scale.setScalar(Math.max(gs, 0.001));
     });
-    setA(col, k * 1.3); setA(hearts, k); setA(sparks, k);
-    rings.forEach((w, i) => { const p = ev.on ? ((e * 1.1 + i / 3) % 1) : 0; w.position.y = 1.35 + p * 2.2; w.scale.setScalar(0.6 + p * 0.9); setA(w, k * (1 - p) * 1.6); });
-    const fp = ev.on ? clamp((e - 1.2) / 1.6, 0, 1) : 0; floorWave.scale.setScalar(0.5 + ease.out(fp) * 7); setA(floorWave, fp > 0 && fp < 1 ? (1 - fp) * 1.2 : 0);
+    setA(col, k * (0.5 + 0.5 * beat)); setA(hearts, k); setA(sparks, k);
+    rings.forEach((w, i) => { const p = ev.on ? (e * 1.1 + i / 3) % 1 : 0; w.position.y = 1.35 + p * 2.0; w.scale.setScalar(0.7 + p * 0.8); setA(w, k * (1 - p) * 1.4); });
+    const fp = ev.on ? clamp((e - 1.1) / 1.8, 0, 1) : 0; floorWave.scale.setScalar(0.5 + ease.out(fp) * 7); setA(floorWave, fp > 0 && fp < 1 ? (1 - fp) * 1.6 : 0);
+    setA(lobby, ev.on ? smooth(1.0, 1.5, e) * (1 - smooth(2.8, 3.8, e)) : 0);
   };
   update(0, 0); A.updaters.push(update);
   return true;
