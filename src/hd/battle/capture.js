@@ -137,20 +137,18 @@ export async function capture(B, E, { item = 'pokeball', ok, n }) {
       throwCam(B, h, hitAt, { f: 2.7, r: 2.0, y: 0.62, roll: -0.05 });
       from = await windup(S, h, ball, hitAt, 0.85);
     } else { from = V(0, 2, 10); snd('whoosh'); }
-    const f = hitAt.clone().sub(from).setY(0).normalize(), right = V(-f.z, 0, f.x);
-    // Travel on the +X side, wide of the player's own fighter.
-    if (right.x < 0) right.negate();
-    const camA = from.clone().addScaledVector(f, 2.5).addScaledVector(right, 3.5).setY(2.3), look = V(), pos = V();
-    const clearX = (B.P ? extents(B.P).w : 1) + 5;
-    const dist = from.distanceTo(hitAt), dur = clamp(dist / 22, 0.6, 0.85);
-    S.camSet(camA, from.clone().lerp(hitAt, 0.4), 46);
+
+    const dist = from.distanceTo(hitAt), dur = clamp(dist / 22, 0.6, 0.85), look = V(), pos = V();
+    // Track from outside the player's fighter, keeping the ball in frame the whole way.
+    const lane = Math.max(from.x + 3, (B.P ? B.P.home.x + extents(B.P).w : 1) + 4.5);
+    const track = (k, p) => {
+      pos.set(lane, lerp(2.4, 2.4 + E.h * 0.3, k), lerp(from.z + 1.5, hitAt.z + 6, k));
+      look.copy(p).lerp(hitAt, 0.12 + k * 0.5);
+      S.camLock(pos, look, lerp(50, 44, k));
+    };
+    S.camSet(V(lane, 2.4, from.z + 1.5), from, 50);
     if (D) D.featured = null;
-    await fly(S, ball, from, hitAt, 1.8, dur, pal, (k, p) => {
-      // Track alongside the ball, swinging wide of the player's fighter.
-      pos.copy(camA).addScaledVector(f, k * dist * 0.72).addScaledVector(right, 1.5 * ease.out(k)); pos.x = Math.max(pos.x, lerp(camA.x, clearX, ease.out(seg(k, 0, 0.35)))); pos.y = lerp(2.3, 2.6 + E.h * 0.3, k);
-      look.copy(p).lerp(hitAt, 0.35 + k * 0.55);
-      S.camLock(pos, look, lerp(48, 42, k));
-    });
+    await fly(S, ball, from, hitAt, 1.8, dur, pal, track);
 
     // 2. strike and absorb
     snd('pop'); clock.stop = 0.08; S.shake(0.25);

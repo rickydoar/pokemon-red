@@ -183,7 +183,7 @@ export async function badgeMoment(B, L, G) {
     // Seat the group in the upper part of the frame, clear of the caption.
     const top = Math.max(2.5, e ? e.hi + 0.2 : 0), half = e ? P.c.obj.position.x + Math.min(e.w, 2.6) : 2;
     const tv = Math.tan((19 * Math.PI) / 180), th = tv * (B.camera.aspect || 1.78);
-    const span = Math.max(top / 0.56, ((half + 1.9) / 0.9) * (tv / th)), endD = span / (2 * tv) - 1.2, endY = top + span * 0.08 - span / 2, endX = (half - 1.9) / 2;
+    const span = Math.max(top / 0.6, ((half + 1.9) / 0.9) * (tv / th)), endD = span / (2 * tv) - 1.2, endY = top * 0.5 - span * 0.1, endX = (half - 1.9) / 2;
     S.camSet(camAt(0.3, 4.2, 1.4), at, 38);
     snd('surge');
     sigil(S, spot, 2.2, gold, 6, 1, { glow: 0.5, op: 0.6 });

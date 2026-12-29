@@ -13,7 +13,6 @@ import * as brawl from './ext/brawl.js';
 const PACKS = [nature, earth, mind, brawl];
 const MOVES = Object.assign({ ...WATER_MOVES, ...OTHER_MOVES }, ...PACKS.map((p) => p.MOVES));
 export const hasMove = (id) => Object.prototype.hasOwnProperty.call(MOVES, id);
-export const moveIds = () => Object.keys(MOVES);
 
 // Follow-up beats an effect already shows in full, so the battle need not repeat them.
 const SHOWS = {
@@ -45,7 +44,7 @@ export async function runMove(B, A, D, mv, surge, impact, outcome) {
     if (C) { C.camOn = false; try { C.restore(); } catch (e) { console.error(e); } }
   }
   C.hit();
-  if (outcome && ok) outcome.shown = { ...(shown[id] ? { [shown[id]]: 'full' } : LIGHT.has(id) ? { stat: 'light' } : {}), ...C.shown };
+  if (outcome && ok) outcome.shown = { ...(shown[id] ? { [shown[id]]: 'full' } : LIGHT.has(id) ? { stat: 'light' } : {}) };
   return true;
 }
 

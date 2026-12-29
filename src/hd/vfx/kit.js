@@ -224,9 +224,7 @@ export class Ctx {
   constructor(S, B, A, D, mv, surge, impact, outcome) {
     Object.assign(this, { S, B, A, D, mv, surge: !!surge, _impact: impact, fired: false, landed: false });
     // Known up front: missed, immune, and failed (a status move the target will shrug off).
-    this.outcome = outcome || null;
     this.missed = !!outcome?.missed; this.immune = !!outcome?.immune; this.failed = !!outcome?.failed;
-    this.shown = {}; // beats this effect covered: { stat|status|heal|drain: 'full'|'light' }
     this.o = A.c.obj; this.home = A.home.clone(); this.dh = (D || A).home.clone();
     this.dir = D ? this.dh.clone().sub(this.home).setY(0) : V(0, 0, A.mine ? -1 : 1);
     if (this.dir.lengthSq() < 1e-4) this.dir.set(0, 0, A.mine ? -1 : 1);
