@@ -6,12 +6,11 @@ import { createTerrain } from '../../terrain.js';
 import { createGrass } from '../../grass.js';
 import { createNature } from '../../nature.js';
 import { EXTRA_KINDS } from '../../nature/extra.js';
-import { LeafGeo, SolidGeo, tube, V, UP, lin } from '../../nature/geo.js';
-import { TILE, getAtlas } from '../../nature/atlas.js';
-import { detailTextures } from '../../terrain/bake.js';
+import { SolidGeo, tube, V, UP, lin } from '../../nature/geo.js';
+import { Leaves, T, wildAtlas } from './atlas.js';
 
 // Shared building blocks for the forest and autumn arenas.
-export { LeafGeo, SolidGeo, tube, V, UP, lin, TILE };
+export { Leaves, SolidGeo, tube, V, UP, lin, T };
 export const TAU = Math.PI * 2;
 export const dirA = (a, y = 0) => V(Math.cos(a), y, Math.sin(a));
 export const glc = (hex, k = 1) => { const c = new THREE.Color(hex); return `vec3(${(c.r * k).toFixed(4)},${(c.g * k).toFixed(4)},${(c.b * k).toFixed(4)})`; };
@@ -23,6 +22,9 @@ export const count = (n, min = 1) => Math.max(min, Math.round(n * QUALITY.k));
 export const VIEW = Math.atan2(-0.93, -0.37);
 export const at = (f, s) => { const c = Math.cos(VIEW), n = Math.sin(VIEW); return [c * f - n * s, n * f + c * s]; };
 export const toView = (x, z) => { const c = Math.cos(VIEW), n = Math.sin(VIEW); return [c * x + n * z, -n * x + c * z]; };
+export const at3 = (f, y, s) => { const [x, z] = at(f, s); return V(x, y, z); };
+// How far out from the origin scenery may begin: cameras roam the +X side, the far side can close in.
+export const clearance = (x, z) => { const r = Math.hypot(x, z) || 1; return lerp(15.5, 23, smooth(-0.2, 0.6, x / r)); };
 
 // Worn oval of packed earth under the fighters.
 export function worn(x, z, k = 2.3) {
@@ -48,11 +50,12 @@ export function arenaField({ x0, z0, w, d, step = 0.5, biome, height, mask }) {
 // Until the shared ground shaders read biome weights, recolor them here. The check is tied to the
 // pre-biome shader versions, so real biome support takes over untouched.
 function standInGround(root, key, glsl) {
-  const done = new Set();
+  const done = new Set(); let hit = false;
   root.traverse((o) => {
     const m = o.material; if (!m || done.has(m)) return; done.add(m);
     const ck = m.customProgramCacheKey();
     if (!/^hd\|(terrain|grass|grass-tall)-v1(\|k)?$/.test(ck)) return;
+    hit = true;
     const prev = m.onBeforeCompile;
     m.customProgramCacheKey = () => ck + '|wild-' + key;
     m.onBeforeCompile = (s, r) => {
@@ -62,11 +65,12 @@ function standInGround(root, key, glsl) {
       s.fragmentShader = s.fragmentShader.replace('#include <alphamap_fragment>', `{ vec3 c = diffuseColor.rgb; float L = dot(c, vec3(.3,.59,.11)); float green = smoothstep(.02,.12,(c.g-c.r)/max(c.g,1e-3)); ${glsl} diffuseColor.rgb = c; }\n#include <alphamap_fragment>`);
     };
   });
+  return hit;
 }
 export function ground(F, key, glsl) {
   const terrain = createTerrain(F), grass = createGrass(F, { arena: true });
-  standInGround(terrain, key, glsl); standInGround(grass.object, key, glsl);
-  return { terrain, grass };
+  const legacy = standInGround(terrain, key, glsl); standInGround(grass.object, key, glsl);
+  return { terrain, grass, legacy };
 }
 
 // ---------- foliage ----------
@@ -99,24 +103,24 @@ vec3 wildLeaf(out vec3 off, out vec3 w0, out vec3 wn){
 }`;
 
 /** Leaf material in the style of the shared nature shading, with its own palettes. */
-export function leafMaterial(pals, { wind = 1, flut = 1, shadow = 0.6, offset = 1.5, shadeTint = [1, 1.15, 1.3], trans = [1.15, 1.1, 0.8], glow = 1, lift = 1 } = {}) {
-  const pal = [0, 0, 0, 0].map(() => new THREE.Color());
-  for (const p of pals) for (const h of p) pal.push(new THREE.Color(h));
+export function leafMaterial(pals, { wind = 1, flut = 1, shadow = 0.6, offset = 1.5, shadeTint = [1, 1.15, 1.3], trans = [1.15, 1.1, 0.8], glow = 1, lift = 1, accent = 0.35 } = {}) {
+  const pal = [0, 0, 0, 0, 0].map(() => new THREE.Color());
+  for (const p of pals) for (let i = 0; i < 5; i++) pal.push(new THREE.Color(p[i] ?? p[3]));
   const uWild = { value: new THREE.Vector4(wind, flut, shadow, offset) };
   const m = toon({
-    map: getAtlas(), side: THREE.DoubleSide, alphaTest: 0.5, alphaToCoverage: QUALITY.k >= 1, keepNormal: true, key: 'wild-leaf' + pal.length,
-    uniforms: { uWild, uWPal: { value: pal }, uWShade: { value: new THREE.Vector3(...shadeTint).multiplyScalar(lift) }, uWTrans: { value: new THREE.Vector3(...trans).multiplyScalar(glow) } },
+    map: wildAtlas(), side: THREE.DoubleSide, alphaTest: 0.5, alphaToCoverage: QUALITY.k >= 1, keepNormal: true, key: 'wild-leaf' + pal.length,
+    uniforms: { uWild, uWPal: { value: pal }, uWShade: { value: new THREE.Vector3(...shadeTint).multiplyScalar(lift) }, uWTrans: { value: new THREE.Vector3(...trans).multiplyScalar(glow) }, uWAcc: { value: accent } },
     vhead: LEAF_V + 'varying vec4 vD; varying vec4 vC; varying vec3 vN;',
     vert: `vec3 nOff, nW0, wn; vec3 nW = wildLeaf(nOff, nW0, wn); float ol = length(nOff);
       vN = normalize(wn + nOff/max(ol,1e-4)*aD.w*step(1e-5,ol)); vD = aD; vC = aC; vec4 wildW = vec4(nW,1.);`,
-    fhead: `uniform vec3 uWPal[${pal.length}]; uniform vec4 uWild; uniform vec3 uWShade; uniform vec3 uWTrans; varying vec4 vD; varying vec4 vC; varying vec3 vN;`,
+    fhead: `uniform vec3 uWPal[${pal.length}]; uniform vec4 uWild; uniform vec3 uWShade; uniform vec3 uWTrans; uniform float uWAcc; varying vec4 vD; varying vec4 vC; varying vec3 vN;`,
     frag: `
       vec4 tx = diffuseColor; vec3 N = normalize(vN); vec3 Vd = normalize(cameraPosition - vHdW);
-      float nl = dot(N, uSunDir); int pi = int(vD.z+.5)*4; float leafv = tx.r-.55;
+      float nl = dot(N, uSunDir); int pi = int(vD.z+.5)*5; float leafv = tx.r-.55;
       float g = clamp(nl*.5+.5 + vD.y + leafv*.45 + (tx.g-.5)*.06, 0., 1.2)*mix(.45, 1., vD.x);
       vec3 c0,c1,c2,c3;
       if (pi==0) { c2 = vC.rgb; c0 = c2*vec3(.55,.62,.85); c1 = c2*vec3(.8,.82,.95); c3 = c2*vec3(1.12,1.08,1.); }
-      else { c0=uWPal[pi]; c1=uWPal[pi+1]; c2=uWPal[pi+2]; c3=uWPal[pi+3]; }
+      else { c0=uWPal[pi]; c1=uWPal[pi+1]; c2=uWPal[pi+2]; c3=uWPal[pi+3]; float ac = tx.b*uWAcc; c2 = mix(c2,uWPal[pi+4],ac); c3 = mix(c3,uWPal[pi+4]*1.2,ac); c1 = mix(c1,uWPal[pi+4]*.6,ac); }
       vec3 alb = mix(mix(mix(c0,c1,smoothstep(.12,.42,g)),c2,smoothstep(.36,.66,g)),c3,smoothstep(.66,1.08,g));
       diffuseColor.rgb = alb;`,
     fnorm: 'normal = normalize((viewMatrix*vec4(N,0.)).xyz);',
@@ -151,8 +155,12 @@ export function leafMaterial(pals, { wind = 1, flut = 1, shadow = 0.6, offset = 
   return m;
 }
 
-// Fill lobes {c, r, pal} with leaf cards. `group` is the set that shades together.
-export function canopy(G, lobes, R, { size = 1.6, density = 1, sway = () => 0.1, global = 0.45, minY = -0.8, bias = 0, far = false, sprigs = true, aoMin = 0.25, tiles = [TILE.leaf, TILE.leaf2, TILE.leaf] } = {}) {
+export const BROAD = { tiles: [T.broad, T.broad, T.broadDense], dense: T.broadDense, far: T.far, sprig: T.tuft };
+export const MAPLE = { tiles: [T.maple, T.maple, T.mapleDense], dense: T.mapleDense, far: T.mapleFar, sprig: T.mapleSprig };
+export const GINKGO = { tiles: [T.ginkgo], dense: T.ginkgo, far: T.far, sprig: T.tuft };
+// Fill lobes {c, r, pal} with leaf cards.
+export function canopy(G, lobes, R, { size = 1.6, density = 1, sway = () => 0.1, global = 0.45, minY = -0.8, bias = 0, far = false, sprigs = true, aoMin = 0.25, kind = BROAD } = {}) {
+  const tiles = kind.tiles;
   const lo = V(1e9, 1e9, 1e9), hi = V(-1e9, -1e9, -1e9);
   for (const l of lobes) { lo.min(l.c.clone().sub(l.r)); hi.max(l.c.clone().add(l.r)); }
   const C = lo.clone().add(hi).multiplyScalar(0.5), E = hi.clone().sub(lo).multiplyScalar(0.5).max(V(0.1, 0.1, 0.1));
@@ -164,7 +172,7 @@ export function canopy(G, lobes, R, { size = 1.6, density = 1, sway = () => 0.1,
     return clamp(1.05 - occ * 0.6 - Math.max(0, 0.8 - shell) * 0.8, aoMin, 1);
   };
   const fib = (i, n, j) => { const y = 1 - (2 * (i + 0.5)) / n, r = Math.sqrt(Math.max(0, 1 - y * y)), a = i * 2.39996 + j; return V(Math.cos(a) * r, y, Math.sin(a)); };
-  const dense = far ? TILE.leafFar : TILE.leafDense;
+  const dense = far ? kind.far : kind.dense;
   const qk = Math.sqrt(clamp(QUALITY.k, 0.5, 1.2));
   for (const l of lobes) {
     if (l.pal) G.pal = l.pal;
@@ -188,31 +196,37 @@ export function canopy(G, lobes, R, { size = 1.6, density = 1, sway = () => 0.1,
     if (sprigs && !far) for (let i = 0; i < n * 0.2; i++) {
       const d = V(R() - 0.5, R() * 1.2 - 0.45, R() - 0.5).normalize(), p = V(l.c.x + d.x * l.r.x * 1.05, l.c.y + d.y * l.r.y * 1.05, l.c.z + d.z * l.r.z * 1.05);
       if (inside(p, l, 1.1)) continue;
-      G.card(p, d.clone().lerp(p.clone().sub(C).divide(E).normalize(), global).normalize(), cs * 0.8, R() * TAU, TILE.sprig, { ph: R(), sw: sway(p) + 0.08, ao: 1, bias: bias + lb + 0.05, bend: 0.4 });
+      G.card(p, d.clone().lerp(p.clone().sub(C).divide(E).normalize(), global).normalize(), cs * 0.8, R() * TAU, kind.sprig, { ph: R(), sw: sway(p) + 0.08, ao: 1, bias: bias + lb + 0.05, bend: 0.4 });
     }
   }
 }
 
 // ---------- solid surfaces ----------
-// aW: x sway, y ao, z moss, w glow (bark) or cap (rock)
-export function barkMaterial({ moss = [0x3f7a30, 0x8aa83c], veins = null, lift = 0.5 } = {}) {
+// aW: x sway, y ao, z moss, w vein glow
+export function barkMaterial({ moss = [0x3f7a30, 0x8aa83c], veins = null, lift = 0.5, amb = 1.25 } = {}) {
   const m = toon({
-    vertexColors: true, key: 'wild-bark' + (veins ? 'v' : ''), ramp: -0.05, soft: 0.3, rim: 0.14, shade: 0xdcd8f4, amb: 1.25,
+    vertexColors: true, key: 'wild-bark' + (veins ? 'v' : ''), ramp: -0.05, soft: 0.3, rim: 0.14, shade: 0xdcd8f4, amb,
     uniforms: { uM0: { value: new THREE.Color(moss[0]) }, uM1: { value: new THREE.Color(moss[1]) }, uVein: { value: new THREE.Color(...(veins || [0, 0, 0])) }, uLift: { value: lift } },
     vhead: WIND + 'attribute vec4 aW; varying vec4 vW; varying vec2 vUv2; varying vec3 vN;',
-    vert: 'vW=aW; vUv2=uv; vN=normalize(mat3(modelMatrix)*normal); transformed += wildWind(position, aW.x, 0., 0.);',
+    vert: `vW=aW; vUv2=uv; mat4 M = modelMatrix;
+      #ifdef USE_INSTANCING
+      M = M*instanceMatrix;
+      #endif
+      vN=normalize(mat3(M)*normal); transformed += wildWind((M*vec4(position,1.)).xyz, aW.x, 0., 0.);`,
     fhead: 'uniform vec3 uM0; uniform vec3 uM1; uniform vec3 uVein; uniform float uLift; varying vec4 vW; varying vec2 vUv2; varying vec3 vN;',
     frag: `
       vec2 bu = vUv2;
       float n1 = texture2D(uNoise, vec2(bu.x*.9, bu.y*.22)).r, n2 = texture2D(uNoise, vec2(bu.x*1.7+.3, bu.y*.35)).a;
+      float n3 = texture2D(uNoise, vec2(bu.x*.4+.7, bu.y*.1)).g;
       float groove = smoothstep(.36,.46,n1*.7+n2*.3);
-      vec3 bc = diffuseColor.rgb*mix(.72,1.08,groove)*(.92+.2*n2)*mix(vec3(.8,.85,1.05), vec3(1.), groove);
+      vec3 bc = diffuseColor.rgb*mix(.72,1.08,groove)*(.92+.2*n2)*(.88+.24*n3)*mix(vec3(.8,.85,1.05), vec3(1.), groove);
       vec3 N = normalize(vN);
       float mn = texture2D(uNoise, vHdW.xz*.3+vHdW.y*.2).r;
       float moss = smoothstep(.55,.65, vW.z*(.35+max(N.y,0.)*1.3) + (mn-.5)*.7);
       diffuseColor.rgb = mix(bc, mix(uM0, uM1, smoothstep(.3,.8,n2*.5+N.y*.5+.2)), moss)*mix(.45,1.,vW.y);`,
     outc: `outgoingLight *= mix(.75,1.,vW.y);
-      ${veins ? `if (vW.w > .01) { float vn = texture2D(uNoise, vec2(bu.x*.35, bu.y*.12)).g; float line = 1.-smoothstep(.0,.018,abs(vn-.5)); line *= smoothstep(.45,.6,texture2D(uNoise, bu*.2+.4).r);
+      ${veins ? `if (vW.w > .01) { float vn = texture2D(uNoise, vec2(bu.x*.3, bu.y*.1)).g; float line = 1.-smoothstep(.0,.022,abs(vn-.5));
+        line *= smoothstep(.42,.6,texture2D(uNoise, bu*.15+.4).r);
         float pulse = .55+.45*sin(vHdW.y*.9 - uTime*1.6 + bu.x);
         outgoingLight += uVein*line*vW.w*pulse*(1.-moss*.7); }` : ''}`,
   });
@@ -221,52 +235,23 @@ export function barkMaterial({ moss = [0x3f7a30, 0x8aa83c], veins = null, lift =
   return m;
 }
 
-/** Stratified cliff rock for custom outcrops. aW: y ao, z moss amount. */
-export function rockMaterial({ cap = [0x6a8a30, 0xb8a040], warm = 0xb8a08c, cool = 0x8e8a96 } = {}) {
-  const T = detailTextures();
-  return toon({
-    vertexColors: true, key: 'wild-rock', ramp: 0.02, soft: 0.18, rim: 0.08, shade: 0xdcd8f4, amb: 1.15,
-    uniforms: { uRockT: { value: T.rock }, uC0: { value: new THREE.Color(cap[0]) }, uC1: { value: new THREE.Color(cap[1]) }, uWarm: { value: new THREE.Color(warm) }, uCool: { value: new THREE.Color(cool) } },
-    vhead: 'attribute vec4 aW; varying vec4 vW; varying vec3 vN;',
-    vert: 'vW=aW; vN=normalize(mat3(modelMatrix)*normal);',
-    fhead: 'uniform sampler2D uRockT; uniform vec3 uC0; uniform vec3 uC1; uniform vec3 uWarm; uniform vec3 uCool; varying vec4 vW; varying vec3 vN; vec3 rN;',
-    frag: `
-      vec3 N = normalize(vN); vec3 P = vHdW;
-      vec3 bw = pow(abs(N)+1e-3, vec3(4.)); bw /= (bw.x+bw.y+bw.z);
-      const vec2 S = vec2(1./14., 1./15.);
-      vec4 a = texture2D(uRockT, P.zy*S), b = texture2D(uRockT, P.xz*S+.3), c = texture2D(uRockT, P.xy*S+.6);
-      vec4 t = a*bw.x + b*bw.y + c*bw.z;
-      vec2 tilt = t.rg*2.-1.;
-      vec3 tw = vec3(0., a.g*2.-1., a.r*2.-1.)*bw.x + vec3(b.r*2.-1., 0., b.g*2.-1.)*bw.y + vec3(c.r*2.-1., c.g*2.-1., 0.)*bw.z;
-      vec4 nz = texture2D(uNoise, P.xz/23. + P.y*.03);
-      float sy = P.y*.55 + nz.r*.8 + (t.b-.5)*.15, layer = floor(sy), f = fract(sy);
-      float lh = hdHash(vec2(layer, 3.7));
-      vec3 rc = mix(uCool, uWarm, smoothstep(.1,.7,lh)) * diffuseColor.rgb;
-      float side = 1.-smoothstep(.6,.85,N.y);
-      rc *= mix(1., .9+.16*f, side*.8);
-      rc *= .8 + .4*t.b;
-      float fs = tilt.x*.8 + tilt.y*.9;
-      float fstep = smoothstep(-.45,-.2,fs)*.5 + smoothstep(.1,.35,fs)*.5;
-      rc *= mix(vec3(.78,.76,.88), vec3(1.1,1.07,1.02), fstep);
-      rc = mix(rc, rc*vec3(.64,.6,.7), clamp(t.a*.7 + (1.-smoothstep(0.,.04,min(f,1.-f)))*side*.4, 0., 1.));
-      float mv = (N.y - .72)*5. + (vW.z-.5)*3. + (nz.g-.5)*1.6 + (t.b-.5)*1.2;
-      float mm = smoothstep(0.,.12,mv)*step(.01,vW.z);
-      rc *= 1.-.25*smoothstep(-.6,0.,mv)*(1.-mm)*step(.01,vW.z);
-      diffuseColor.rgb = mix(rc, mix(uC0,uC1,clamp(t.b*.8+nz.a*.6-.2+fstep*.2,0.,1.)), mm)*mix(.55,1.,vW.y);
-      rN = normalize(mix(N+tw*.5, N+vec3(0.,.6,0.), mm*.7));`,
-    fnorm: 'normal = normalize((viewMatrix*vec4(rN,0.)).xyz);',
-  });
-}
-
-/** Generic parametric surface. fn(u, v) -> Vector3; attr(p, n, u, v) -> [color, aW]. */
-export function surface(G, nu, nv, fn, attr, { wrap = false, flip = false } = {}) {
+/**
+ * Generic parametric surface. fn(u, v) -> Vector3; attr(p, n, u, v) -> [color, aW, uv?].
+ * With `inside` (a point or (u,v)->point) the winding is fixed to face away from it.
+ */
+export function surface(G, nu, nv, fn, attr, { wrap = false, flip = false, inside = null } = {}) {
   const P = [];
   for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) P.push(fn(i / nu, j / nv));
   const W = nu + 1, base = G.count, e1 = V(), e2 = V();
+  if (inside) {
+    const j = nv >> 1, i = nu >> 2, a = P[j * W + i], b = P[j * W + i + 1], c = P[(j + 1) * W + i];
+    const n = e2.subVectors(c, a).cross(e1.subVectors(b, a)), ctr = typeof inside === 'function' ? inside(i / nu, j / nv) : inside;
+    flip = n.dot(a.clone().sub(ctr)) < 0;
+  }
   for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
     const i0 = wrap ? (i + nu - 1) % nu : Math.max(0, i - 1), i1 = wrap ? (i + 1) % nu : Math.min(nu, i + 1);
     e1.subVectors(P[j * W + i1], P[j * W + i0]); e2.subVectors(P[Math.min(nv, j + 1) * W + i], P[Math.max(0, j - 1) * W + i]);
-    const n = e2.clone().cross(e1); if (n.lengthSq() < 1e-12) n.set(0, 1, 0); n.normalize(); if (flip) n.negate();
+    const n = e2.clone().cross(e1); if (n.lengthSq() < 1e-14) n.set(0, 1, 0); n.normalize(); if (flip) n.negate();
     const p = P[j * W + i], [c, w, uv] = attr(p, n, i / nu, j / nv);
     G.v(p, n, uv ? uv[0] : i / nu, uv ? uv[1] : j / nv, c, w);
   }
@@ -274,25 +259,6 @@ export function surface(G, nu, nv, fn, attr, { wrap = false, flip = false } = {}
     const a = base + j * W + i, b = a + W;
     if (flip) G.i.push(a, a + 1, b, b, a + 1, b + 1); else G.i.push(a, b, a + 1, b, b + 1, a + 1);
   }
-}
-
-/**
- * Chunky stratified outcrop standing at (x,y,z): a rounded prism with ledged sides and a flat top.
- * Returns the top height.
- */
-export function outcrop(G, R, x, y, z, { rx = 4, rz = 3, h = 5, rot = 0, taper = 0.15, steps = 2, moss = 0.6, tint = [1, 1, 1], seg = 28, rows = 12, lean = [0, 0], rough = 1 } = {}) {
-  const seed = R() * 50, c = Math.cos(rot), s = Math.sin(rot);
-  const prof = (u) => { const a = u * TAU; return 1 + rough * ((noise(Math.cos(a) * 1.6 + seed, Math.sin(a) * 1.6) - 0.5) * 0.5 + (noise(Math.cos(a) * 4 + seed, Math.sin(a) * 4 + 9) - 0.5) * 0.16); };
-  surface(G, seg, rows, (u, v) => {
-    const a = (u % 1) * TAU, wall = Math.min(1, v / 0.75), top = clamp((v - 0.75) / 0.25, 0, 1);
-    const q = wall * steps, fl = Math.floor(q), st = (fl + smooth(0.55, 1, q - fl)) / steps;
-    let k = prof(u % 1) * (1 - taper * lerp(wall, st, 0.8)) * (1 + 0.12 * smooth(0.25, 0, wall));
-    k *= 1 - 0.1 * smooth(0, 0.4, top) - 0.9 * smooth(0.3, 1, top);
-    const lx = Math.cos(a) * rx * k, lz = Math.sin(a) * rz * k;
-    const yy = y - 1.5 + (h + 1.5) * wall + Math.sin(top * 1.57) * Math.min(rx, rz) * 0.12 + (noise(Math.cos(a) + seed, Math.sin(a) + 3) - 0.5) * h * 0.08 * wall * (1 - top);
-    return V(x + lx * c - lz * s + lean[0] * wall, yy, z + lx * s + lz * c + lean[1] * wall);
-  }, (p, n, u, v) => [tint, [0, lerp(0.45, 1, smooth(0, 0.45, v)), moss, 0]], { wrap: true });
-  return y + h + Math.min(rx, rz) * 0.1;
 }
 
 export function mesh(geo, mat, { cast = true, receive = true, name = '' } = {}) {
@@ -303,21 +269,22 @@ export function mesh(geo, mat, { cast = true, receive = true, name = '' } = {}) 
 }
 
 // ---------- nature ----------
+export const hasKind = (k) => !!EXTRA_KINDS[k];
 /**
  * Collects shared nature items. New kinds are used when they exist; `stand(kind, ...)` may supply a
  * local stand-in until then. `h` is the height the layout expects, used to normalise unknown kinds.
  */
 export function planter(F, seed, stand) {
   const R = rng(seed), items = [], taken = [];
-  const free = (x, z, d) => !taken.some(([a, b, r]) => Math.hypot(a - x, b - z) < d + r);
+  const free = (x, z, d) => { for (const [a, b, r] of taken) { const dx = a - x, dz = b - z, m = d + r; if (dx * dx + dz * dz < m * m) return false; } return true; };
   const take = (x, z, r) => taken.push([x, z, r]);
   const add = (kind, x, z, s = 1, o = {}) => {
-    const y = o.y ?? F.height(x, z), r = o.r ?? R() * TAU;
+    const { h, alt, ...rest } = o, y = o.y ?? F.height(x, z), r = o.r ?? R() * TAU;
     const K = EXTRA_KINDS[kind];
-    if (K) { const k = o.h && K.h > 0 ? clamp(o.h / K.h, 0.3, 3) : 1; items.push({ kind, x, y, z, s: s * k, r }); return; }
-    if (stand && stand(kind, x, y, z, s, r, R)) return;
-    const { h, ...rest } = o;
-    items.push({ kind, x, y, z, s, r, ...rest });
+    if (K) { const k = h && K.h > 0 ? clamp(h / K.h, 0.4, 2.5) : 1; items.push({ ...rest, kind, x, y, z, s: s * k, r }); return true; }
+    if (stand && stand(kind, x, y, z, s, r, R)) return true;
+    if (alt === null) return false;
+    items.push({ ...rest, kind: alt || kind, x, y, z, s, r }); return true;
   };
   return { R, items, free, take, add, build: () => createNature(items, { F, arena: true }) };
 }
@@ -332,11 +299,11 @@ export function instances(geo, mat, list, { cast = true, receive = true, name = 
 }
 
 // ---------- assembly ----------
-export function assemble(A, { sky, F, terrain, parts, objects, focus, intro, dust, floorAt }) {
+export function assemble(A, { sky, F, terrain, parts, objects, focus, intro, dust, floorAt, camLimit }) {
   const S = A.scene;
   A.light = sky; A.field = F; A.dust = dust;
   S.add(terrain, ...objects); for (const p of parts) S.add(p.object);
-  A.focus = focus; A.intro = intro;
+  A.focus = focus; A.intro = intro; if (camLimit) A.camLimit = camLimit;
   A.floorAt = floorAt || ((x, z) => F.height(x, z));
   A.updaters.push((dt, t, cam) => { sky.update(dt, t, cam); for (const p of parts) p.update(dt, t, cam); });
   return true;
