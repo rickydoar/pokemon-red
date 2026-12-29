@@ -137,6 +137,11 @@ export class Mesher {
     }, { base: { id: o.id, line: o.line, k: o.k } });
     return { C, T, N, S: Sd, L };
   }
+  /** Tapered fur tuft from a to b. */
+  tuft(a, b, r, o = {}) {
+    const m = add(mix(a, b, 0.5), o.bend || [0, 0, 0]);
+    return this.tube([a, m, b], (t) => Math.max(0.002, r * (1 - t) ** (o.pow ?? 0.9) * (0.8 + 0.2 * smooth(0, 0.2, t))), { seg: 6, nu: 8, cap1: 1, flat: 0.55, ...o });
+  }
   /** Ellipsoid. */
   ball(c, r, o = {}) {
     const q = new THREE.Quaternion(); if (o.dir) q.setFromUnitVectors(new THREE.Vector3(0, 0, 1), V(o.dir).normalize()); else if (o.rot) q.setFromEuler(new THREE.Euler(...o.rot, 'YXZ'));
@@ -152,13 +157,13 @@ export class Mesher {
    */
   tooth(top, { w, h, d, dir = -1, yaw = 0, lean = 0, taper = 0.8, slant = 0, curl = 0.12, ...o }) {
     const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(lean, yaw, 0, 'YXZ'));
-    const se = (v, e = 0.5) => Math.sign(v) * Math.abs(v) ** e;
-    this.grid(16, 12, (u, v) => {
-      const a = u * Math.PI * 2, c0 = Math.cos(a), s0 = Math.sin(a), ca = se(c0), sa = se(s0, 0.6);
-      const t = Math.min(1, v / 0.85), e = clamp((v - 0.85) / 0.15, 0, 1), k = Math.cos(e * Math.PI / 2);
-      const ww = (w / 2) * lerp(1, taper, t * t) * lerp(0.75, 1, k) * (e >= 1 ? 0 : 1);
-      const dd = (d / 2) * lerp(1, 0.6, t) * k;
-      const along = h * (0.9 * t + 0.1 * Math.sin(e * Math.PI / 2)) * (1 - slant * (c0 * 0.5 + 0.5) * t);
+    const se = (v, e = 0.55) => Math.sign(v) * Math.abs(v) ** e;
+    this.grid(20, 12, (u, v) => {
+      const a = u * Math.PI * 2, c0 = Math.cos(a), s0 = Math.sin(a), ca = se(c0), sa = se(s0, 0.7);
+      const t = Math.min(1, v / 0.75), e = clamp((v - 0.75) / 0.25, 0, 1), k = Math.cos(e * Math.PI / 2);
+      const ww = (w / 2) * lerp(1, taper, t * t) * Math.sqrt(k) * (e >= 1 ? 0 : 1);
+      const dd = (d / 2) * lerp(1, 0.75, t) * k;
+      const along = h * (0.88 * t + 0.12 * Math.sin(e * Math.PI / 2)) * (1 - slant * (c0 * 0.5 + 0.5) * t);
       const l = new THREE.Vector3(ca * ww, dir * along, sa * dd - curl * h * t * t).applyQuaternion(q);
       return { p: [l.x + top[0], l.y + top[1], l.z + top[2]], x: [c0, v, s0], ao: lerp(0.7, 1, smooth(0.1, 0.5, v)) };
     }, { base: o, flip: dir > 0 });
@@ -577,6 +582,15 @@ export function gape({ hinge, pitch = 0, open = 0.6, len = 0.3 }) {
         for (let i = 0; i <= n; i++) {
           const d = lerp(from, to, i / n), r = Math.max(0.006, d * Math.sin(open / 2));
           S.limb(at(md, d, 0, -half), at(md, d, 0, half), r, r, { k: 0.004 });
+        }
+      }, k);
+    },
+    /** Carve a rounded opening: an oval tunnel along the mid axis that widens toward the front. */
+    hollow(S, { from = 0.05, to = len + 0.12, w0 = 0.06, w1 = 0.1, k = 0.015, n = 10, grow = 1, flare = 0, flareAt = 0.6 } = {}) {
+      S.carve(() => {
+        for (let i = 0; i <= n; i++) {
+          const u = i / n, d = lerp(from, to, u), h = Math.max(0.01, d * Math.tan(open / 2) * grow);
+          S.ball(at(md, d), [lerp(w0, w1, smooth(0, 0.7, u)) + flare * smooth(flareAt, 1, u), h, Math.max(0.03, ((to - from) / n) * 1.6)], { rot: [md.a, 0, 0], k: 0.02 });
         }
       }, k);
     },

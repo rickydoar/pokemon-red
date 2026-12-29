@@ -178,7 +178,7 @@ const brace = { hy: -0.07, hz: -0.04, lean: 0.2, hp: 0.15, sq: 0.1, fx: 0.05, fz
 const focus = { hy: -0.08, lean: 0.1, hp: 0.05, sq: 0.08, fx: 0.04, angry: 1, mouth: 0.2, flap: 1, ear: -0.6, glow: 0.8, shake: 0.8, tLift: 0.8, wag: 0.5 };
 
 def.anim = {
-  plan: 'quad', energy: 1.2, breath: 4.5, squash: 0.7,
+  plan: 'quad', fall: 'custom', energy: 1.2, breath: 4.5, squash: 0.7,
   battle: full({ hy: -0.04, lean: 0.1, hp: -0.08, fzL: 0.06, fzR: -0.02, fx: 0.02, angry: 0.55, mouth: 0.25, tLift: 0.3, wag: 0.4, ear: 0.2 }),
   windup: full(wind), strike: full({ ...strike, hy: 0, fy: 0.05, by: 0, mouth: 1.1 }),
   clips: {
