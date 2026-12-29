@@ -13,7 +13,7 @@ export const NP = {
   mega: [0x087a78, 0x2ee08a, 0xd8ff60, 0xffffe0],
   flare: [0x3aa860, 0xa8f060, 0xfff0a0, 0xffffff],
   sleep: [0x3a2aa8, 0x7a6cf0, 0xb8c8ff, 0xffffff],
-  stun: [0xc86a10, 0xffb81c, 0xffec60, 0xffffe0],
+  stun: [0xb86a08, 0xffc81c, 0xfff070, 0xffffe8],
   bug: [0x5a7a10, 0xa8c820, 0xe4f060, 0xfcffe0],
   silk: [0x8a98c0, 0xd8e0f4, 0xf0f4ff, 0xffffff],
   leech: [0x7a0c3a, 0xe8285a, 0xff8a90, 0xffe8e0],
@@ -37,7 +37,7 @@ export function body(s) {
   return { h, r, cy: s.cy ?? h * 0.5, k: clamp(Math.max(h, r * 1.6) / 1.8, 0.75, 1.8), top: h };
 }
 // Attach sizing to the context.
-export function prep(C) { C.a = body(C.A); C.d = body(C.D); C.G = C.surge; C.side = V(1, 0, 0); C.flip = C.dir.z < 0 ? 1 : -1; return C; }
+export function prep(C) { C.a = body(C.A); C.d = body(C.D); C.G = C.surge; C.flip = C.dir.z < 0 ? 1 : -1; return C; }
 export const camRight = (S) => V(1, 0, 0).applyQuaternion(S.cam.quaternion);
 export const camUp = (S) => V(0, 1, 0).applyQuaternion(S.cam.quaternion);
 export const toCam = (S, p, out = V()) => out.subVectors(S.cam.position, p).normalize();
@@ -56,9 +56,16 @@ export function wide(C, top, o = {}) {
   C.cam(p.clone().addScaledVector(C.dir, drift).lerp(look, 0.05), look, fov, false, 2);
   return { p, look };
 }
+// Two-shot: the director's own framing, or a fitted one when the fighters differ a lot in size.
+export function two(C, o = {}) {
+  const lo = Math.min(C.a.k, C.d.k), hi = Math.max(C.a.k, C.d.k);
+  if (hi > 1.35 || hi - lo > 0.5 || o.top) return wide(C, o.top || C.big + 1.2, { bias: 0.5, back: 0.3, extra: 1 + (hi > 1.35 ? 2 : 0) });
+  return C.camTwo(o);
+}
 // Close shot on one fighter with room for an effect of radius `R`.
 export function close(C, s, R, o = {}) {
   const { fov = 42, ang = 0.8, h = 0, lift = 0, lead = 0 } = o, b = body(s);
+  if (s === C.D && C.a.k > b.k + 0.3 && lead > 0) R += (C.a.k - b.k) * 1.2;
   const tv = Math.tan((fov * Math.PI) / 360), d = (Math.max(R, b.h * 0.75) / tv) * 1.15 + b.r * 0.5;
   const fw = s === C.A ? 1 : -1;
   const look = s.home.clone().setY(Math.max(b.cy, R * 0.55) + lift).addScaledVector(C.dir, fw * lead);
@@ -182,8 +189,9 @@ export function flowers(S, p, n, r, o = {}) {
   const { s = 0.4, life = 2.2, over = 0.3, cols = PETALS, inner = 0.5, glow = 0.25 } = o;
   const N = Math.max(1, Math.round(n)), F = [];
   for (let i = 0; i < N; i++) {
-    const a = (i / N) * TAU + rand(-0.3, 0.3), d = lerp(r * inner, r, rand());
-    F.push({ p: V(p.x + Math.cos(a) * d, 0, p.z + Math.sin(a) * d), h: s * rand(0.8, 1.6), d: rand(0, over), c: cols[i % cols.length], s: s * rand(0.8, 1.25), rot: rand(6), tilt: V(Math.cos(a) * 0.4 + 0.3, 1, Math.sin(a) * 0.4).normalize() });
+    // keep the camera side low so the fighter stays visible
+    const a = (i / N) * TAU + rand(-0.3, 0.3), d = lerp(r * inner, r, rand()), near = clamp(Math.cos(a), 0, 1), sc = s * rand(0.8, 1.2) * (1 - near * 0.45);
+    F.push({ p: V(p.x + Math.cos(a) * d, 0, p.z + Math.sin(a) * d), h: sc * rand(0.7, 1.3), d: rand(0, over), c: cols[i % cols.length], s: sc, rot: rand(6), tilt: V(Math.cos(a) * 0.4 + 0.3, 1, Math.sin(a) * 0.4).normalize() });
   }
   const q = Q(), base = Q(), dir = V(), top = V(), nrm = V();
   const st = (f, t) => { const g = outBack(seg(t, f.d, f.d + 0.35)), out = 1 - ease.in(seg(t, life - 0.4, life)); return [g * out, ease.out(seg(t, f.d + 0.1, f.d + 0.55))]; };
@@ -206,7 +214,7 @@ export function heal(C, pal = NP.life, K = 1) {
   glowAt(S, p, (A.r + 2) * K, { pal, ground: true, life: 0.8, glow: 0.5 });
   glints(S, c, 10 * K, A.r + 0.5, { pal, over: 0.5, rise: 1.2 });
   burst(S, 5 * K, 1.2, (B, i, N) => { const a = (i / N) * TAU; B.add(SP.plus, V(p.x + Math.cos(a) * (A.r + 0.2), A.cy * rand(0.6, 1.4), p.z + Math.sin(a) * (A.r + 0.2)), V(0, 1.6, 0), { c: pal[1], s: 0.17 * Math.sqrt(A.k * K), life: 0.75, drag: 1, delay: (i / N) * 0.4, pop: true, att: 0.25, I: 0.8 }); }, { top: true });
-  if (K > 1.2) pillar(S, p, A.r + 0.4, A.h + 4, { pal, life: 0.9 });
+  if (K > 1.2) pillar(S, p, A.r + 0.4, A.h + 4, { pal, life: 0.9, glow: 0.6 });
   flashA(C, pal[1], 0.3, 0.6);
-  flare(S, c, 1.2 * K, { pal, life: 0.3, glow: 0.8 });
+  flare(S, c, 0.9 * Math.sqrt(K), { pal, life: 0.3, glow: 0.6 });
 }

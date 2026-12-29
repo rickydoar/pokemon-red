@@ -41,13 +41,13 @@ export const NG = {
     return [x * w + 0.1 * Math.sin(Math.PI * v), v - 0.5, Math.abs(x) * w * 0.3];
   })),
   // Cupped petal, widest near the rounded tip.
-  petal: () => once('petal', () => grid(8, 10, (u, v) => {
+  petal: () => once('petal', () => grid(6, 8, (u, v) => {
     const x = u * 2 - 1, w = 0.36 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.04 + Math.pow(v, 1.25) * 0.96)), 0.6);
     return [x * w, v, x * x * w * 0.7 + 0.22 * v * v - 0.1 * Math.sin(Math.PI * v)];
   })),
   // Ribbed seed pod, centered.
   seed: () => once('seed', () => lathe(36, 20, (v) => 0.38 * Math.sqrt(Math.max(0, 1 - (2 * v - 1) ** 2)) * (1.1 - 0.45 * v), () => 0, 1, 0.07, 6).translate(0, -0.5, 0)),
-  ball: () => once('ball', () => grid(20, 14, (u, v) => { const a = u * TAU, b = v * Math.PI; return [Math.cos(a) * Math.sin(b) * 0.5, -Math.cos(b) * 0.5, -Math.sin(a) * Math.sin(b) * 0.5]; }, true)),
+  ball: () => once('ball', () => grid(16, 10, (u, v) => { const a = u * TAU, b = v * Math.PI; return [Math.cos(a) * Math.sin(b) * 0.5, -Math.cos(b) * 0.5, -Math.sin(a) * Math.sin(b) * 0.5]; }, true)),
     thorn: () => once('thorn', () => lathe(8, 6, (v) => 0.22 * (1 - v) ** 1.3, (v) => 0.35 * v * v)),
   // Stinger: long needle with a swollen venom sac at the base. Tip at +Y.
   needle: () => once('needle', () => lathe(12, 18, (v) => {
@@ -67,7 +67,7 @@ export const NG = {
   // Curved fang.
   fang: () => once('fang', () => lathe(14, 14, (v) => 0.2 * (1 - v) ** 0.85 * Math.sqrt(Math.min(1, 0.1 + v * 8)), (v) => 0.22 * v * v, 0.75)),
   // Mushroom cap, sitting on the origin.
-  cap: () => once('cap', () => grid(28, 12, (u, v) => {
+  cap: () => once('cap', () => grid(24, 10, (u, v) => {
     const a = u * TAU, t = v * Math.PI * 0.62 - 0.12 * Math.PI;
     const r = 0.5 * Math.cos(t) * (v < 0.15 ? 0.6 + (v / 0.15) * 0.4 : 1);
     return [Math.cos(a) * r, 0.42 * Math.sin(t) + 0.12, -Math.sin(a) * r];

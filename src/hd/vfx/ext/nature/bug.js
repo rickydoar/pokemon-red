@@ -1,6 +1,6 @@
 import { towardCam, ring, star, flare, glowAt, sparks, glints, dust, slash, chevrons } from '../../kit.js';
 import { tube, strands, props, sprites, card } from './core.js';
-import { V, TAU, cnt, seg, rdir, ease, clamp, lerp, rand, SH, PAL, SP, NC, orient, snd, NP, Q, qbez, env, outBack, toCam, camRight, camUp, wide, close, surgeOn, surgeHit, hitPost, dash, motes, helix, decal, heal } from './common.js';
+import { V, TAU, cnt, seg, rdir, ease, clamp, lerp, rand, SH, PAL, SP, NC, orient, snd, NP, Q, qbez, env, outBack, toCam, camRight, camUp, wide, two, close, surgeOn, surgeHit, hitPost, dash, motes, helix, decal, heal } from './common.js';
 
 const _p = V(), _d = V(), _q = Q(), _s = V();
 
@@ -17,7 +17,8 @@ function swarm(S, n, life, center, R, o = {}) {
 function pincers(S, p, size, o = {}) {
   const { open = 0.16, snap = 0.07, bites = 2, every = 0.24, roll = 0, hold = 0.15 } = o;
   const life = open + (bites - 1) * every + snap + hold + 0.2;
-  const c = towardCam(S, p, o.fwd ?? 1), rt = camRight(S), up = camUp(S), fw = toCam(S, c);
+  const c = towardCam(S, p, o.fwd ?? 1); c.y = Math.max(c.y, size * 0.95);
+  const rt = camRight(S), up = camUp(S), fw = toCam(S, c);
   const X = rt.clone().multiplyScalar(Math.cos(roll)).addScaledVector(up, Math.sin(roll)), Y = up.clone().multiplyScalar(Math.cos(roll)).addScaledVector(rt, -Math.sin(roll));
   const ql = Q(), qr = Q(), hinge = V();
   const shut = (t) => { let s = 0; for (let i = 0; i < bites; i++) { const t0 = open + i * every; const last = i === bites - 1; const v = ease.in(seg(t, t0, t0 + snap)) * (last ? 1 : 1 - ease.out(seg(t, t0 + snap + 0.04, t0 + every - 0.02)) * 0.75); if (t >= t0) s = v; } return s; };
@@ -25,9 +26,9 @@ function pincers(S, p, size, o = {}) {
     const g = outBack(seg(t, 0, open * 0.8)), s = shut(t), ero = seg(t, life - 0.2, life);
     for (const side of [-1, 1]) {
       // mandibles hook toward local +X; mirror the right one with negative X scale
-      const ang = lerp(0.55, -0.2, s);
+      const ang = lerp(0.4, -0.15, s);
       _d.copy(Y).multiplyScalar(Math.cos(ang)).addScaledVector(X, side * Math.sin(ang));
-      hinge.copy(c).addScaledVector(X, side * size * lerp(0.7, 0.55, s)).addScaledVector(Y, -size * 0.6);
+      hinge.copy(c).addScaledVector(X, side * size * lerp(0.55, 0.5, s)).addScaledVector(Y, -size * 0.6);
       orient(side < 0 ? ql : qr, _d, fw);
       P.put(hinge, side < 0 ? ql : qr, _s.set(-side * size * 1.25 * g, size * 1.25 * g, size * g), 0x3c5a14, 0xd8ec50, 0.3 + s * 0.4, ero, side);
     }
@@ -39,23 +40,23 @@ function pincers(S, p, size, o = {}) {
 async function bugbite(C) {
   const S = C.S, G = C.G, pal = NP.bug, D = C.d;
   surgeOn(C, pal);
-  const size = clamp(Math.max(D.h, D.r * 1.5) * 0.75, 1.1, 2.6) * (G ? 1.7 : 1);
-  if (G) swarm(S, 30, 2.4, () => C.mid(), C.a.r + 1.2, { s: 0.25 });
+  const size = clamp(Math.max(D.h, D.r * 1.5) * 0.75, 1.1, 2.6) * (G ? 1.5 : 1);
+  if (G) swarm(S, 24, 0.7, () => C.mid(), C.a.r + 1.2, { s: 0.25 });
   await dash(C, C.meleeSpot(0.4, 1.2), { w: G ? 0.35 : 0.2, d: 0.24, hop: G ? 1.5 : 0.6, pal });
-  close(C, C.D, size * 1.9, { ang: 0.75, h: 0.3, lead: 0.4 });
+  close(C, C.D, size * (G ? 1.6 : 1.8), { ang: 0.75, h: 0.3, lead: 0.4 });
   const p = C.target();
   const bite = (i, c, X, Y) => {
     snd('hit');
     if (!C.fired) { C.hit(); hitPost(C, p, 1.1); surgeHit(C, pal); }
     C.D.c.wobble = 1; S.shake(0.3);
-    star(S, c, size * 0.6, { pal, life: 0.16, glow: 0.6, n: 8 });
+    star(S, c, size * 0.5, { pal, life: 0.14, glow: 0.5, n: 8 });
     for (const s of [-1, 1]) { sparks(S, c, 10, 12, { pal, dir: Y.clone().multiplyScalar(s), spread: 0.5 }); }
     for (let j = 0; j < cnt(8); j++) S.P.add(SH.shard, c, rdir(7), { c: pal[1 + (j % 2)], s: 0.1 * size, s1: 0.05, life: 0.5, g: 14, drag: 2, spin: 12, I: 0.5 });
     slash(S, c, size * 1.2, { pal, roll: i % 2 ? 0.6 : 2.5, w: 0.2, span: 1.8, life: 0.25, flip: !!(i % 2) });
   };
-  const t = pincers(S, p, size, { bites: G ? 3 : 2, roll: -1.25 * C.flip, fwd: D.r + 0.4, onBite: bite });
+  const t = pincers(S, p, size, { bites: G ? 3 : 2, roll: -0.95 * C.flip, fwd: D.r + 0.4, onBite: bite });
   if (G) {
-    swarm(S, 40, 1.4, () => p, D.r + 1.8, { s: 0.28 });
+    swarm(S, 40, 1.4, () => p, D.r + 2.2, { s: 0.32 });
     S.after(0.3, () => pincers(S, p, size * 0.8, { bites: 1, roll: 0.3, fwd: D.r + 0.2, onBite: bite }));
     S.after(0.5, () => pincers(S, p, size * 0.8, { bites: 1, roll: 2.2, fwd: D.r + 0.2, onBite: bite }));
   } else swarm(S, 6, 0.8, () => p, D.r + 0.6, { s: 0.14 });
@@ -70,7 +71,7 @@ async function bugbite(C) {
 async function stringshot(C) {
   const S = C.S, G = C.G, pal = NP.silk, D = C.d, K = G ? 1.5 : 1;
   surgeOn(C, pal);
-  if (G) wide(C, 7, { bias: 0.6 }); else C.camTwo({ d: 1, bias: 0.55 });
+  if (G) wide(C, 7, { bias: 0.6 }); else two(C, { d: 1, bias: 0.55 });
   C.play('charge', 0.2);
   await C.windup(0.2, 0.3);
   C.play('shoot', 0.8); C.lunge(1); snd('whoosh');
@@ -93,7 +94,7 @@ async function stringshot(C) {
   if (!ok) { await C.wait(0.45); return; }
 
   // coils wind around the body, anchored to the ground
-  const life = 1.5, nc = G ? 9 : 5, na = G ? 8 : 5, R = D.r * 0.95 + 0.1;
+  const life = 1.5, nc = G ? 9 : 5, na = G ? 8 : 5, R = Math.min(D.r, D.h * 0.5 + 0.2) * 0.95 + 0.1;
   const coils = Array.from({ length: nc }, (_, i) => ({ a: (i / nc) * TAU, dir: i % 2 ? 1 : -1, y0: D.h * (0.15 + (i / nc) * 0.5), y1: D.h * (0.85 - (i / nc) * 0.45), turns: 1.3 + (i % 3) * 0.3, d: i * 0.05 }));
   const anchors = Array.from({ length: na }, (_, i) => { const a = (i / na) * TAU + 0.4; return { a, g: V(C.dh.x + Math.cos(a) * (R + 1.3 * K), 0.02, C.dh.z + Math.sin(a) * (R + 1.3 * K)), y: D.h * rand(0.4, 0.75) }; });
   const tight = (t) => lerp(1.35, 1, ease.out(seg(t, 0.2, 0.5)));
@@ -133,7 +134,7 @@ async function leechlife(C) {
   const p = C.target();
   // twin fangs sink in
   const fc = towardCam(S, p, D.r + 0.3), rt = camRight(S), up = camUp(S), fw = toCam(S, fc), fs = clamp(D.k, 0.9, 1.6) * (G ? 1.8 : 1.1);
-  const fsz = fs * 0.8;
+  const fsz = fs * (G ? 0.6 : 0.8), ks = G ? 1.25 : 1;
   props(S, 'fang', 'chitin', 2, { life: 0.45, order: 24, fn: (P, t, k) => {
     const drop = ease.in(seg(t, 0, 0.12));
     for (const s of [-1, 1]) {
@@ -148,8 +149,9 @@ async function leechlife(C) {
   if (!landed) { S.setDim(0); await C.wait(0.2); await C.back(0.35, 0.6); return; }
 
   // throbbing siphons
-  const beats = G ? 4 : 3, beat = 0.18, dur = beats * beat + 0.1, nt = G ? 8 : 4;
-  const sip = Array.from({ length: nt }, (_, i) => { const a = (i / nt) * TAU; return { off: rdir(D.r * 0.6), bow: V(Math.cos(a), Math.sin(a) * 0.8 + 0.7, Math.sin(a) * 0.5).multiplyScalar((1.6 + (i % 2) * 0.7) * K * clamp(D.k, 0.9, 1.4)) }; });
+  const beats = G ? 4 : 3, beat = 0.18, dur = beats * beat + 0.1, nt = G ? 6 : 4;
+  const bk = ks * clamp(D.k, 0.9, 1.4);
+  const sip = Array.from({ length: nt }, (_, i) => { const u = i / (nt - 1); return { off: V((u - 0.5) * D.r, (u - 0.5) * D.h * 0.6, 0), bow: V((i % 2 ? 1 : -1) * 0.9 * bk, lerp(-0.6, 2.2, u) * bk, 0).addScaledVector(C.dir, (u - 0.5) * 1.2 * bk) }; });
   const a0 = V(), b0 = V(), c0 = V();
   const throb = (t) => { const x = (t / beat) % 1; return Math.exp(-x * 5); };
   strands(S, 'flesh', nt, { segs: 28, sides: 8, pal: [0x50082a, 0xb01848, 0xff7090, 0xffe0e0], life: dur, glow: 0.5, fn: (B, t, k) => {
@@ -157,18 +159,18 @@ async function leechlife(C) {
     sip.forEach((s, i) => {
       a0.copy(C.mid(C.D)).add(s.off); b0.copy(C.mouth()); c0.lerpVectors(a0, b0, 0.5).add(s.bow);
       const pulse = (u) => Math.exp(-(((u - ph * 1.2) * 5) ** 2));
-      B.set(i, (u, out) => { qbez(a0, c0, b0, u, out); return (0.08 + 0.13 * pulse(u)) * fs * g; }, (u) => pulse(u) * 1.2);
+      B.set(i, (u, out) => { qbez(a0, c0, b0, u, out); out.y = Math.max(0.08, out.y + Math.sin(u * 8 - t * 15 + i) * 0.08 * Math.sin(Math.PI * u)); return (0.06 + 0.1 * pulse(u)) * (0.6 + 0.4 * Math.sin(Math.PI * u)) * clamp(D.k, 0.9, 1.6) * 1.1 * ks * g; }, (u) => pulse(u) * 0.6);
     });
   } });
   for (let i = 0; i < beats; i++) S.after(i * beat, () => {
     snd('pop');
-    S.card(0, { pal, life: 0.2, glow: 1, ext: [0.25, 0.85, 0, 0], order: 26, depthTest: false, fn: (f, k) => { f.mesh.position.copy(p); f.mesh.quaternion.copy(S.cam.quaternion); f.mesh.scale.setScalar(lerp(2.2, 0.5, k) * fs); f.k = 0.4; f.op = 0.7; } });
+    S.card(0, { pal, life: 0.2, glow: 1, ext: [0.25, 0.85, 0, 0], order: 26, depthTest: false, fn: (f, k) => { f.mesh.position.copy(p); f.mesh.quaternion.copy(S.cam.quaternion); f.mesh.scale.setScalar(lerp(2.2, 0.5, k) * fsz * 1.25); f.k = 0.4; f.op = 0.7; } });
     motes(S, p, 8, pal, { r: D.r, sp: 3, s: 0.18, sh: SP.orb, life: 0.5, over: 0 });
     C.D.c.wobble = 1; C.dFlash = true;
   });
   if (G) {
-    swarm(S, 36, dur + 0.5, () => p, D.r + 1.5, { s: 0.28, c: 0xff4060 });
-    helix(S, C.dh, D.r + 0.8, 6, dur + 0.3, pal, { n: 4, w: 0.3, r1: 0.5, spin: -12 });
+    swarm(S, 30, dur + 0.5, () => p, D.r + 2, { s: 0.28, c: 0xff4060 });
+    helix(S, C.dh, D.r + 1, 5, dur + 0.3, pal, { n: 3, w: 0.22, r1: 0.6, spin: -12, glow: 0.6 });
     decal(S, NC.bloom, C.dh, 5, pal, { life: dur + 0.5, glow: 1 });
   }
   glowAt(S, C.dh, 3 * K, { pal, ground: true, life: dur, glow: 0.6 });
@@ -177,7 +179,7 @@ async function leechlife(C) {
 
   // carry the stolen life home
   const from = C.mid(), to = C.home.clone().setY(A.cy), ret = 0.36;
-  if (!G) C.camTwo({ d: 1, bias: 0.4 }); else wide(C, 5, { bias: 0.4 });
+  if (!G) two(C, { d: 1, bias: 0.4 }); else wide(C, 5, { bias: 0.4 });
   tube(S, 'life', { a: from, b: to, c1: from.clone().lerp(to, 0.5).add(V(0, 2.4, 0)), lo: true, pal, life: ret + 0.3, r: 0.18 * K, taper: 0.6, cap: 0.2, fn: (f) => { const h = ease.io(seg(f.t, 0, ret)); f.win(clamp(h - 0.5 + seg(f.t, ret, ret + 0.3) * 0.5, 0, 1), h); } });
   await C.moveTo(C.home, ret, { hop: 1.2 });
   heal(C, NP.life, G ? 1.6 : 1);

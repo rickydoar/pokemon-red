@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { shader } from '../../../shared.js';
+import { shader, U } from '../../../shared.js';
 import { PREMUL, COMMON } from '../../mats.js';
 import { GEO } from '../../geo.js';
 import { vfxTex } from '../../tex.js';
@@ -44,27 +44,27 @@ const SKINS = {
 void main(){
   float T = uEro.z; vec2 uv = vUv*uFlow.xy + uFlow.zw*T + uWin.w;
   vec4 a = texture2D(uTex, uv); vec4 b = texture2D(uTex, uv*vec2(1.,1.2)+vec2(.31,.17)+(a.r-.5)*.2);
-  float e = ends(); float f = e*.8 + (a.r-.5)*.8 + .3 - uEro.x*1.5;
+  float e = ends(); float f = e*.8 + (a.r-.5)*.7 + .3 - uEro.x*1.5;
   if (uExt.z > .5) {
-    float fing = texture2D(uTex, vec2(vUv.x*2.+uWin.w, .2+uWin.w)).b, f2 = texture2D(uTex, vec2(vUv.x+uWin.w, .6)).r;
-    f = min(f, (.3+fing*.7+(f2-.5)*.6-vL.y)*2.4 + (b.a-.4)*.5 - uEro.x*.9);
+    float fing = texture2D(uTex, vec2(vUv.x+uWin.w, .2+uWin.w)).b, f2 = texture2D(uTex, vec2(vUv.x+uWin.w, .6)).r;
+    f = min(f, (.45+fing*.55+(f2-.5)*.5-vL.y)*2.4 + (b.a-.4)*.25 - uEro.x*.9);
   }
   if (f < 0.) discard;
   vec3 V = snorm(cameraPosition-vW), N = snorm(vN); if (dot(N,V)<0.) N=-N;
-  vec3 Np = snorm(N + vec3(a.r-.5, b.r-.5, b.a-.4)*.45);
+  vec3 Np = snorm(N + vec3(a.r-.5, b.r-.5, b.a-.4)*.2);
   float ndv = clamp(dot(Np,V),0.,1.), fr = 1.-ndv;
-  float l = dot(Np,keyDir())*.5+.5 + (a.r-.5)*.35 + uExt.x;
+  float l = dot(Np,keyDir())*.5+.5 + (a.r-.5)*.2 + uExt.x;
   vec3 c = ramp3(l-.08, uC0, uC1, mix(uC1,uC2,.45));
   // marbled accent veins
-  float vein = aa(.78, b.g*.75+a.r*.3 + uExt.y*.2)*step(.01,uExt.y);
-  float spots = aa(.74, a.a + (b.r-.5)*.3 + uExt.y*.12)*step(.01,uExt.y);
-  c = mix(c, uC2, vein*.4);
-  c = mix(c, mix(uC2,uC3,.2), spots*.6);
+  float vein = aa(.72, a.b*.8+b.r*.3 + uExt.y*.12)*step(.01,uExt.y);
+  float spots = aa(.78, b.a + uExt.y*.1)*step(.01,uExt.y);
+  c = mix(c, uC2, vein*.45);
+  c = mix(c, mix(uC2,uC3,.2), spots*.55);
   float rim = smoothstep(.6,.85,fr);
   c = mix(c, uC2, rim*.6);
   c = mix(c, uC2, (1.-smoothstep(0.,.12,f))*.5);
   vec3 vn = (viewMatrix*vec4(Np,0.)).xyz;
-  float sp = aa(.955, dot(vn, normalize(vec3(-.4,.62,.68))));
+  float sp = aa(.965, dot(vn, normalize(vec3(-.4,.62,.68))));
   float sp2 = aa(.985, dot(vn, normalize(vec3(.5,-.45,.74))));
   c = mix(c, uC2*1.1, sp2*.8); c = mix(c, vec3(1.15), sp);
   c = mix(c, hdFog(c,vW), .6);
@@ -80,8 +80,8 @@ void main(){
   float m = uMask.x>.5 ? 1.-abs(vL.x*2.-1.) : abs(dot(N,V));
   float e = ends();
   float n = a.r*.6+b.r*.4;
-  float f = m*e*1.2 + (n-.5)*.9 - .25 - uEro.x*1.3;
-  float cov = smoothstep(0.,.3,f);
+  float f = m*e*1.2 + (n-.5)*.8 - .25 - uEro.x*1.3;
+  float cov = smoothstep(0.,.45,f)*smoothstep(0.,.35,m);
   float l = (uMask.x>.5 ? vL.x : dot(N,keyDir())*.5+.5) + (b.r-.5)*.8;
   vec3 c = mix(uC0, uC1, smoothstep(.25,.5,l)); c = mix(c, uC2, smoothstep(.6,.85,l));
   float wisp = smoothstep(.55,.9,a.b)*m*e;
@@ -120,6 +120,12 @@ const SKIN_DEF = {
 };
 
 const skinPool = {};
+// Each skin owns a fixed set of uniforms: three.js caches the uniform list per material.
+function ownUniforms(src) {
+  const out = {};
+  for (const k in src) out[k] = k in U || k === 'uTex' ? src[k] : { value: src[k].value?.clone ? src[k].value.clone() : src[k].value };
+  return out;
+}
 function skin(f, kind, o) {
   const base = f.mat, d = SKIN_DEF[kind];
   let m = skinPool[kind]?.pop();
@@ -127,9 +133,10 @@ function skin(f, kind, o) {
     const [fs, solid] = SKINS[kind];
     m = shader({ ...PREMUL, side: THREE.DoubleSide, depthWrite: solid, vertexShader: '', fragmentShader: FHEAD + fs });
     m.vertexShader = base.vertexShader; // already carries the shared GLSL header
-  }
-  m.uniforms = base.uniforms; m.uniformsNeedUpdate = true; m.depthTest = base.depthTest;
-  f.mesh.material = m;
+    m.uniforms = ownUniforms(base.uniforms);
+  } else for (const k in m.uniforms) { if (k in U || k === 'uTex') continue; const v = base.uniforms[k].value; if (v?.clone) m.uniforms[k].value.copy(v); else m.uniforms[k].value = v; }
+  m.depthTest = base.depthTest;
+  f.mesh.material = m; f.u = m.uniforms;
   const u = f.u;
   u.uFlow.value.set(...(o.flow || d.flow)); u.uMask.value.set(...(o.mask || d.mask)); u.uExt.value.set(...(o.ext || d.ext)); u.uEro.value.w = o.glow ?? d.glow;
   const kill = f.kill.bind(f);
@@ -185,8 +192,8 @@ void main(){
     float sp = aa(.93, dot(vn, normalize(vec3(-.4,.62,.68))));
     float rim = smoothstep(.6,.85,1.-ndv);
     c = mix(c,uC2,rim*.5); c = mix(c,vec3(1.1),sp*.8);
-    c = mix(c,uC3,clamp(vS.y*.6,0.,.8));
-    gl_FragColor = outc(c, 1., uC2*(rim*.5+vS.y)*(uP.z+vS.y)+uC1*vS.y*.7);
+    c = mix(c,uC2,clamp(vS.y*.8,0.,.8));
+    gl_FragColor = outc(c, 1., uC2*(rim*.4+vS.y*.5)*(uP.z+vS.y)+uC1*vS.y*.5);
   }
 }`;
 const STR_STYLE = { vine: 0, silk: 1, light: 2, flesh: 3 };
@@ -294,7 +301,7 @@ void main(){
       c = mix(c, base*1.1+vec3(.06), .35);
       float st2 = .5+.5*sin(x*14.);
       c *= .95+.08*st2;
-      g = base*gl*(.3+.9*(1.-vUv.y)+fr*.5);
+      g = base*gl*(.15+.6*(1.-vUv.y)+fr*.4);
     }
   } else if (st==2) { // chitin / glossy solid
     vec3 dk = base*vec3(.3,.3,.5), lt = mix(base*1.3, vec3(1.), .2);
@@ -309,24 +316,20 @@ void main(){
     float vein = aa(.68, n.g*.8+n.r*.3);
     float s = max(seam, vein*.7)*clamp(gl*1.5,0.,1.);
     c = mix(c, vec3(1.,1.,.8), s*.8); c = mix(c, vec3(1.1), sp*.6);
-    g = (vB.rgb*1.2+vec3(.3,.3,.1))*s*gl*1.6 + vB.rgb*fr*fr*gl;
-  } else if (st==4) { // spotted cap
+    g = (vB.rgb*1.1+vec3(.2,.2,.05))*s*min(gl,2.)*1.2 + vB.rgb*fr*fr*min(gl,2.)*.6;
+  } else { // spotted cap
     vec3 dk = base*vec3(.4,.3,.5), lt = mix(base*1.25, vec3(1.), .2);
     c = ramp3(l, dk, base, lt);
-    float spot = aa(.55, texture2D(uTex, vO.xz*1.1+vC.x).a)*step(.3,vUv.y);
+    float spot = aa(.6, texture2D(uTex, vO.xz*.8+vC.x).a)*step(.3,vUv.y);
     c = mix(c, ramp3(l, vec3(.6,.55,.6), vec3(.95,.92,.85), vec3(1.1)), spot);
     if (vUv.y<.2) c = vec3(.75,.62,.5)*(.6+.4*l);
     g = base*gl*(.3+fr)+vec3(1.,.9,.6)*spot*gl*.6;
-  } else { // luminous
-    c = mix(vA.rgb, vB.rgb, smoothstep(.3,.9,ndv));
-    c = mix(c, vec3(1.), aa(.9,ndv)*.8);
-    g = mix(vA.rgb,vB.rgb,ndv)*gl;
   }
   if (er<.08) { c = vB.rgb; g += vB.rgb*1.2; }
   c = mix(c, hdFog(c,vW), .5);
   gl_FragColor = outc(c, 1., g);
 }`;
-const PROP_STYLE = { leaf: 0, petal: 1, chitin: 2, seed: 3, cap: 4, glow: 5 };
+const PROP_STYLE = { leaf: 0, petal: 1, chitin: 2, seed: 3, cap: 4 };
 const propMats = {};
 const propMat = (st) => (propMats[st] ||= shader({ ...PREMUL, side: THREE.DoubleSide, depthWrite: true, vertexShader: PROP_VS, fragmentShader: PROP_FS, uniforms: { uTex: { value: vfxTex() }, uP: { value: new THREE.Vector4(PROP_STYLE[st], 0, 0, 0) } } }));
 
@@ -407,8 +410,8 @@ void main(){
     g = vC.rgb*max(0.,1.-r)*I*.6;
   } else if (sh==4) { // soft cloud
     vec4 n = texture2D(uTex, q*.35+vSeed*13.+vec2(k*.15,0.));
-    float f = 1.-r*1.15+(n.r-.5)*.7-k*.5;
-    a = smoothstep(0.,.5,f)*edge;
+    float f = 1.-r*1.1+(n.r-.5)*.6-k*.45;
+    a = smoothstep(0.,.4,f)*edge;
     c = mix(c*vec3(.72,.72,.92), c, smoothstep(-.5,.4,q.y+(n.r-.5)));
     g = vC.rgb*a*I*.4;
   } else if (sh==5) { // zigzag spark
