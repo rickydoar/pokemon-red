@@ -218,12 +218,14 @@ export const lotusGeo = () => once('lotus', () => {
   });
   return merge(list);
 });
+// Lighter hoop than the shared torus: these rings are thin and often drawn in numbers.
+const hoopGeo = (th) => once('hoop' + th, () => grid(6, 56, (u, v) => { const a = v * TAU, b = u * TAU, r = 1 + Math.cos(b) * th; return [Math.cos(a) * r, Math.sin(a) * r, Math.sin(b) * th]; }));
 const beamGeo = () => once('beam', () => grid(24, 48, (u, v) => [u, v, 0]));
 const domeGeo = () => once('dome', () => new THREE.SphereGeometry(1, 32, 16));
 
 const GLASS = new Set([M.shell, M.column, M.hoop, M.petal]);
 export const solid = (S, mode, geo, o = {}) => spawn(S, GLASS.has(mode) ? 'glass' : 'solid', geo, { ...o, a: [mode, o.x || 0, o.y || 0, o.z || 0] });
-export const hoop = (S, o = {}) => solid(S, M.hoop, GEO.torus(o.th || 0.05), { order: 15, side: THREE.DoubleSide, ...o, b: [o.hue || 0, 0, 0, 0] });
+export const hoop = (S, o = {}) => solid(S, M.hoop, hoopGeo(o.th || 0.05), { order: 15, side: THREE.DoubleSide, ...o, b: [o.hue || 0, 0, 0, 0] });
 export const shell = (S, o = {}) => solid(S, M.shell, GEO.sphere(), { order: 14, x: 0.05, ...o });
 export const orb = (S, o = {}) => solid(S, M.orb, GEO.sphere(), o);
 export const column = (S, o = {}) => solid(S, M.column, GEO.cyl(o.top || 1), { order: 9, side: THREE.DoubleSide, ...o });

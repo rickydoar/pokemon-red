@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { shader } from '../../../shared.js';
+import { shader, QUALITY } from '../../../shared.js';
 import { PREMUL, COMMON } from '../../mats.js';
 import { driver, layer } from './core.js';
 
@@ -82,6 +82,7 @@ export function ghostSource(c) {
   const free = () => { if (done && !live && merged) { merged.dispose(); merged = null; } };
   return {
     heavy: tris > 40000, // detailed models keep fewer afterimages alive
+    roomy: tris * 4 <= 300000 * QUALITY.k, // whether four at once fit the budget
     release() { done = true; free(); },
     // Spawn one afterimage. fn(f, k, dt) moves f.obj and sets f.op.
     spawn(S, pal, life, fn) {

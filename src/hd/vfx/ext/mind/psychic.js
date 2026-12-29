@@ -192,7 +192,7 @@ export async function agility(C) {
     const lean = Math.sign(to.clone().sub(from).dot(side)) * 0.18;
     await C.moveTo(to, step, { e: ease.out, fn: (k, t) => { C.o.rotation.z = C.rot0.z + lean * Math.sin(Math.PI * t); } });
   }
-  const ne = Sg ? 4 : 2;
+  const ne = Sg && src.roomy ? 4 : 2;
   for (let i = 0; i < ne; i++) {
     const s = i % 2 ? 1 : -1, an = (i / ne) * TAU;
     src.spawn(S, i % 2 ? pal2 : pal, 0.7, (f, k) => {
