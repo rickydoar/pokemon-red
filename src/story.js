@@ -71,16 +71,16 @@ async function rival1() {
   const w = await rivalFight([[rivalStarter(), 5]], { biome: 'meadow', noWhiteout: true, tr: { smart: 0.1, boss: false, prize: 200, soft: 0.5 } }); setFlag('rival1');
   await say('{rival}', w ? 'Beginner\'s luck. Next time I won\'t be holding back. See you out there!' : 'Ha! Told you. Train up and maybe I\'ll give you a rematch.'); healed(); await say('Professor Oak', 'Let me patch your partner up. Now, about that parcel at the Viridian Mart…');
 }
-talker('lab', 'aide', 'Lab Aide', 'nerd', -3, 4, 'I file the Professor\'s notes. He has written more about Rattata than anyone should.', { yaw: 1 });
+talker('lab', 'aide', 'Lab Aide', 'aide', -3, 4, 'I file the Professor\'s notes. He has written more about Rattata than anyone should.', { yaw: 1 });
 talker('world', 't1', 'Neighbor', 'oldman', -6, 143, 'Modern Poké Balls fold space itself. In my day we just whistled and hoped.', { yaw: 1 });
 talker('world', 't2', 'Kid', 'kid', 7, 138, () => (flag('dex') ? 'Press M to check the map! The gold marker shows where you\'re headed.' : 'Race you to the gate! Well… you should probably check in with Professor Oak first.'), { yaw: -1, wander: 2 });
-talker('world', 't3', 'Scout', 'lass', ...xz(along('route1', 0.3, 0), 5), 'Pokémon peek out of the tall grass. Walk into one to battle it. Push deeper into the grass and hidden ones may jump out too.', { yaw: -1.6 });
+talker('world', 't3', 'Scout', 'scout', ...xz(along('route1', 0.3, 0), 5), 'Pokémon peek out of the tall grass. Walk into one to battle it. Push deeper into the grass and hidden ones may jump out too.', { yaw: -1.6 });
 function xz(p, dx = 0, dz = 0) { return [p.x + dx, p.z + dz]; }
 
 // ---------------- Viridian ----------------
-talker('world', 'v1', 'Coach', 'clerk', 6, 18, 'The Gym in this town has been shut for months. Head west to Route 22 if you want to catch Mankey or Nidoran. Both can handle rocky foes.', { yaw: -1.2 });
-talker('world', 'v2', 'Gardener', 'lass', -5, 22, 'A tip from the roadside: your whole team shares experience, so nobody falls far behind.', { yaw: 1, wander: 2 });
-talker('world', 'v3', 'Camper', 'hiker', 22, 18, 'Stock up on Poké Balls before the forest. They say a yellow spark darts between the trees in there.', { yaw: -1.5 });
+talker('world', 'v1', 'Coach', 'coach', 6, 18, 'The Gym in this town has been shut for months. Head west to Route 22 if you want to catch Mankey or Nidoran. Both can handle rocky foes.', { yaw: -1.2 });
+talker('world', 'v2', 'Gardener', 'gardener', -5, 22, 'A tip from the roadside: your whole team shares experience, so nobody falls far behind.', { yaw: 1, wander: 2 });
+talker('world', 'v3', 'Camper', 'camper', 22, 18, 'Stock up on Poké Balls before the forest. They say a yellow spark darts between the trees in there.', { yaw: -1.5 });
 async function parcel() {
   await say('Clerk', 'You must be from Pallet Town! Do you know Professor Oak?'); await say('Clerk', 'His parcel finally arrived. Could you run it down to him?'); await gotItem('parcel'); setFlag('parcel');
 }
@@ -88,25 +88,25 @@ npc('world', 'rival22', '{rival}', 'blue', -50, 12, { yaw: 0.1, sight: 16, trigg
   await say('{rival}', 'Sneaking off to scout the League gate, {name}? The guard only laughs at trainers with no badges.');
   if (await rivalFight([['pidgey', 8], [rivalStarter(), 9]], { biome: 'meadow' })) { setFlag('rival22'); await say('{rival}', 'Tch. I was saving my strength. See you in Cerulean.'); }
 } });
-talker('world', 'league', 'Gate Guard', 'clerk', -101, 12, 'Beyond here lies the road to the Pokémon League. Come back with eight badges.', { yaw: 1.57 });
+talker('world', 'league', 'Gate Guard', 'guard', -101, 12, 'Beyond here lies the road to the Pokémon League. Come back with eight badges.', { yaw: 1.57 });
 
 // ---------------- Forest ----------------
 route('forest', 0.3, 5, 'f1', 'Bug Catcher Pip', 'bug', [['weedle', 6], ['caterpie', 6]], 'Freeze! You nearly stepped on my best catch. Battle me for it!', 'Squashed flat…', 'Catching a Caterpie pays off. It becomes a Butterfree by level 10.');
-route('forest', 0.5, -5, 'f2', 'Bug Catcher Oren', 'bug', [['metapod', 8]], 'I\'ve camped here three days waiting for a challenger!', 'Three days for that?', 'I should go home. Which way was home?');
-route('forest', 0.78, 4, 'f3', 'Bug Catcher Wren', 'bug', [['caterpie', 7], ['kakuna', 8], ['weedle', 8]], 'My swarm and I rule this trail!', 'My swarm has filed a complaint.', 'Pewter City is just past those trees.', { heal: 1 });
+route('forest', 0.5, -5, 'f2', 'Bug Catcher Oren', 'bug2', [['metapod', 8]], 'I\'ve camped here three days waiting for a challenger!', 'Three days for that?', 'I should go home. Which way was home?');
+route('forest', 0.78, 4, 'f3', 'Bug Catcher Wren', 'bug3', [['caterpie', 7], ['kakuna', 8], ['weedle', 8]], 'My swarm and I rule this trail!', 'My swarm has filed a complaint.', 'Pewter City is just past those trees.', { heal: 1 });
 
 // ---------------- Pewter ----------------
-talker('world', 'p1', 'Guide', 'kid', -8, -182, 'Brock\'s rock Pokémon shrug off plain tackles. Water and Grass melt them, and Fighting or Steel moves crack them open.', { yaw: 1.5 });
-talker('world', 'p2', 'Fossil Fan', 'nerd', 6, -198, 'The museum scientist can bring fossils back to life. Fossils turn up in Mt. Moon, east of here.', { yaw: -0.5 });
-talker('world', 'p3', 'Stonemason', 'hiker', 8, -180, 'Every autumn the hills toward Mt. Moon turn gold. Best season for hiking.', { wander: 3 });
-npc('museum', 'museumguy', 'Dr. Vale', 'oak', 2, -3.5, { yaw: -0.3, talk: async () => {
+talker('world', 'p1', 'Guide', 'guide', -8, -182, 'Brock\'s rock Pokémon shrug off plain tackles. Water and Grass melt them, and Fighting or Steel moves crack them open.', { yaw: 1.5 });
+talker('world', 'p2', 'Fossil Fan', 'nerd2', 6, -198, 'The museum scientist can bring fossils back to life. Fossils turn up in Mt. Moon, east of here.', { yaw: -0.5 });
+talker('world', 'p3', 'Stonemason', 'mason', 8, -180, 'Every autumn the hills toward Mt. Moon turn gold. Best season for hiking.', { wander: 3 });
+npc('museum', 'museumguy', 'Dr. Vale', 'vale', 2, -3.5, { yaw: -0.3, talk: async () => {
   const f = count('helix') ? ['helix', 'omanyte'] : count('dome') ? ['dome', 'kabuto'] : null;
   if (!f) return say('Dr. Vale', flag('revived') ? 'How is our ancient friend adjusting to the modern world?' : 'Bring me any fossil and my revival chamber will do the rest. Mt. Moon is rich with them.');
   if (!await ask('Dr. Vale', `A genuine ${ITEMS[f[0]].name}! Shall I revive it?`)) return;
   give(f[0], -1); setFlag('revived'); sfx('surge'); G.area.onEvent?.('revive'); await wait(0.8); sfx('catch'); const b = addMon(makeMon(f[1], 15, { iv: 25, met: 'Pewter Museum' })); G.refreshHud();
   await say('', `The ${ITEMS[f[0]].name} hummed with light… and ${DEX[f[1]].name} emerged!${b ? ' It was sent to your PC.' : ''}`);
 } });
-trainer('p_gym', 'g1', 'Jr. Trainer Flint', 'kid', { x: 2.5, z: 1.8, yaw: -2.2 }, [['geodude', 9, ['tackle', 'rockthrow', 'harden']], ['sandshrew', 10, ['scratch', 'mudslap', 'harden']]], 'Nobody reaches Brock without going through me!', 'I\'m out of steam.', 'Brock is tougher than I am. Way tougher.', { sight: 5, biome: 'rock', heal: 1 });
+trainer('p_gym', 'g1', 'Jr. Trainer Flint', 'camper2', { x: 2.5, z: 1.8, yaw: -2.2 }, [['geodude', 9, ['tackle', 'rockthrow', 'harden']], ['sandshrew', 10, ['scratch', 'mudslap', 'harden']]], 'Nobody reaches Brock without going through me!', 'I\'m out of steam.', 'Brock is tougher than I am. Way tougher.', { sight: 5, biome: 'rock', heal: 1 });
 npc('p_gym', 'brock', 'Brock', 'brock', 0, -9.5, { talk: async () => {
   if (flag('brock')) return say('Brock', 'The road east leads through Mt. Moon. Stay steady.');
   await say('Brock', 'I\'m Brock, leader of the Pewter Gym. My Pokémon and I were shaped by this mountain stone.', 'Show me whether your resolve is harder than rock.');
@@ -116,16 +116,16 @@ npc('p_gym', 'brock', 'Brock', 'brock', 0, -9.5, { talk: async () => {
 } });
 
 // ---------------- Route 3 & Mt Moon ----------------
-route('route3', 0.18, 5, 'r31', 'Youngster Tobin', 'kid', [['rattata', 10], ['ekans', 10]], 'New shorts, new route, new battle!', 'Even my shorts are sad.', 'I\'ll win next autumn.');
+route('route3', 0.18, 5, 'r31', 'Youngster Tobin', 'kid2', [['rattata', 10], ['ekans', 10]], 'New shorts, new route, new battle!', 'Even my shorts are sad.', 'I\'ll win next autumn.');
 route('route3', 0.45, 5, 'r32', 'Lass Maren', 'lass', [['jigglypuff', 11], ['spearow', 11]], 'You\'re standing in my leaf pile. Duel!', 'Fair enough, you can keep a leaf.', 'Someone in black uniforms hiked into the cave this morning.');
-route('route3', 0.75, 5, 'r33', 'Youngster Ivo', 'kid', [['mankey', 12], ['spearow', 11]], 'Last one to the mountain buys lunch!', 'Guess lunch is on me.', 'There\'s a Pokémon Center at the foot of Mt. Moon.', { heal: 1 });
-npc('world', 'karpguy', 'Fish Merchant', 'oldman', 150, -195, { yaw: -2, talk: async () => {
+route('route3', 0.75, 5, 'r33', 'Youngster Ivo', 'kid3', [['mankey', 12], ['spearow', 11]], 'Last one to the mountain buys lunch!', 'Guess lunch is on me.', 'There\'s a Pokémon Center at the foot of Mt. Moon.', { heal: 1 });
+npc('world', 'karpguy', 'Fish Merchant', 'merchant', 150, -195, { yaw: -2, talk: async () => {
   if (flag('karp')) return say('Fish Merchant', 'No refunds. Be patient with that one.');
   if (!await ask('Fish Merchant', 'Psst. A legendary catch, only ₽500. Want my Magikarp?')) return say('Fish Merchant', 'Your loss, friend.');
   if (G.S.money < 500) return say('Fish Merchant', 'Come back when your pockets jingle.');
   G.S.money -= 500; setFlag('karp'); sfx('coin'); const b = addMon(makeMon('magikarp', 15, { iv: 28, met: 'Mt. Moon Foothills' })); G.refreshHud(); await say('', `You got a Magikarp!${b ? ' It was sent to the PC.' : ''}`);
 } });
-trainer('cave', 'c1', 'Hiker Gruff', 'hiker', { x: -8, z: 20, yaw: 0.6 }, [['geodude', 11], ['onix', 12]], 'Whoa! Mind the dark. A warm-up battle?', 'Solid as bedrock, kid.', 'Follow the glowing crystals to find your way.', { sight: 9, biome: 'cave' });
+trainer('cave', 'c1', 'Hiker Gruff', 'hiker2', { x: -8, z: 20, yaw: 0.6 }, [['geodude', 11], ['onix', 12]], 'Whoa! Mind the dark. A warm-up battle?', 'Solid as bedrock, kid.', 'Follow the glowing crystals to find your way.', { sight: 9, biome: 'cave' });
 const rocket = (id, pos, team, pre, post, o = {}) => trainer('cave', id, 'Rocket Grunt', 'rocket', pos, team, pre, post, '…', { sight: 11, biome: 'cave', when: () => !flag('t_' + id), ...o });
 rocket('c2', { x: 6, z: -4, yaw: -0.8 }, [['rattata', 12], ['zubat', 12]], 'Team Rocket business. This cave and every fossil in it belongs to us!', 'The boss is not going to like this.');
 rocket('c3', { x: 10, z: -20, yaw: 0 }, [['ekans', 12], ['sandshrew', 13], ['zubat', 12]], 'End of the tunnel for you, pipsqueak.', 'Retreat! Pretend you never saw us!', { heal: 1 });
@@ -143,10 +143,10 @@ npc('world', 'rival3', '{rival}', 'blue', 292, -234, { yaw: 0, sight: 10, trigge
   await say('{rival}', '{name}! Still one step behind me. I just cleaned out the Gym and flattened five trainers on that bridge.', 'Let me show you what real training looks like.');
   if (await rivalFight([['pidgeotto', 16], ['rattata', 15], ['abra', 15], [EVO[rivalStarter()] || 'ivysaur', 17]], { tr: { surge: true }, biome: 'meadow' })) { setFlag('rival3'); healed(); await say('{rival}', 'Grr. Fine. There\'s a collector named Bill out on the cape. Try not to get lost.'); }
 } });
-talker('world', 'k1', 'Officer Dana', 'clerk', 284, -214, 'Team Rocket has been nosing around Nugget Bridge. If a stranger offers you a job, think twice.', { yaw: 1.5 });
-talker('world', 'k2', 'Cyclist', 'swimmer', 304, -210, 'Misty\'s water team drowns most challengers. Grass and Electric moves turn the tide.', { wander: 2 });
-talker('world', 'k3', 'Angler', 'oldman', 300, -198, 'Abra naps in the grass past the bridge. Hard to catch, worth every ball.', { yaw: -2 });
-trainer('c_gym', 'g2', 'Swimmer Coral', 'lass', { x: -3.5, z: 1.6, yaw: 0.6 }, [['staryu', 15], ['psyduck', 16]], 'The water\'s fine. Dive in!', 'Wiped out!', 'Misty is the current you can\'t swim against.', { sight: 6, biome: 'water', heal: 1 });
+talker('world', 'k1', 'Officer Dana', 'officer', 284, -214, 'Team Rocket has been nosing around Nugget Bridge. If a stranger offers you a job, think twice.', { yaw: 1.5 });
+talker('world', 'k2', 'Cyclist', 'cyclist', 304, -210, 'Misty\'s water team drowns most challengers. Grass and Electric moves turn the tide.', { wander: 2 });
+talker('world', 'k3', 'Angler', 'angler', 300, -198, 'Abra naps in the grass past the bridge. Hard to catch, worth every ball.', { yaw: -2 });
+trainer('c_gym', 'g2', 'Swimmer Coral', 'coral', { x: -3.5, z: 1.6, yaw: 0.6 }, [['staryu', 15], ['psyduck', 16]], 'The water\'s fine. Dive in!', 'Wiped out!', 'Misty is the current you can\'t swim against.', { sight: 6, biome: 'water', heal: 1 });
 npc('c_gym', 'misty', 'Misty', 'misty', 0, -9.5, { talk: async () => {
   if (flag('misty')) return say('Misty', 'Cross Nugget Bridge and find Bill. He\'s odd, but brilliant.');
   await say('Misty', 'So you\'re the new challenger. I\'m Misty, and my strategy is simple: all-out attack with Water types.', 'Ready to get soaked?');
@@ -154,21 +154,21 @@ npc('c_gym', 'misty', 'Misty', 'misty', 0, -9.5, { talk: async () => {
   setFlag('misty'); G.S.badges.push('cascade'); await say('Misty', 'Whoa. You really rode that wave. Take this, you earned it.'); sfx('badge'); await say('', 'You earned the Cascade Badge!'); await gotItem('tm_pulse'); await gotItem('superpotion', 3); healed();
 } });
 // ---------------- Nugget Bridge ----------------
-const bridge = [['Bug Catcher Sol', 'bug', [['butterfree', 15], ['beedrill', 15]], 'Bridge rule number one: nobody crosses for free!', 'Rule two: lose gracefully.'],
-  ['Lass Juno', 'lass', [['nidoran', 15], ['oddish', 16]], 'One down, four to go. I\'m number two!', 'Okay, three to go.'],
-  ['Youngster Bram', 'kid', [['sandshrew', 16], ['mankey', 16]], 'You look tired. Perfect time to battle!', 'You were not tired.'],
-  ['Camper Elle', 'kid', [['pidgeotto', 16], ['ekans', 16]], 'I can smell victory from here.', 'That was just the river.'],
-  ['Jr. Trainer Rex', 'hiker', [['raticate', 17]], 'Last stop before the prize!', 'Go claim it, champ.']];
+const bridge = [['Bug Catcher Sol', 'bug4', [['butterfree', 15], ['beedrill', 15]], 'Bridge rule number one: nobody crosses for free!', 'Rule two: lose gracefully.'],
+  ['Lass Juno', 'lass3', [['nidoran', 15], ['oddish', 16]], 'One down, four to go. I\'m number two!', 'Okay, three to go.'],
+  ['Youngster Bram', 'kid4', [['sandshrew', 16], ['mankey', 16]], 'You look tired. Perfect time to battle!', 'You were not tired.'],
+  ['Camper Elle', 'elle', [['pidgeotto', 16], ['ekans', 16]], 'I can smell victory from here.', 'That was just the river.'],
+  ['Jr. Trainer Rex', 'camper3', [['raticate', 17]], 'Last stop before the prize!', 'Go claim it, champ.']];
 const cleared = () => bridge.every((_, i) => flag('t_nb' + i));
 bridge.forEach(([n, l, t, a, b], i) => trainer('world', 'nb' + i, n, l, { x: 292 + (i % 2 ? 2 : -2), z: -252 - i * 9 }, t, a, b, 'Nice match! Keep going.', { sight: 7, heal: i % 2 === 1, prize: 600, biome: 'river', when: () => flag('misty') }));
-npc('world', 'nbwall', 'Bridge Warden', 'clerk', 292, -246, { when: () => !flag('misty'), talk: () => say('Bridge Warden', 'Nugget Bridge is open to trainers holding the Cascade Badge. Earn it from Misty first.') });
-trainer('world', 'nbr', 'Recruiter', 'rocket', { x: 293, z: -302 }, [['ekans', 17], ['raticate', 17], ['zubat', 17]], 'Congratulations, you cleared the gauntlet! Have a Nugget.', 'You\'ll regret turning us down.', '', { sight: 12, biome: 'meadow', when: () => !flag('t_nbr'), prize: 1000 });
+npc('world', 'nbwall', 'Bridge Warden', 'warden', 292, -246, { when: () => !flag('misty'), talk: () => say('Bridge Warden', 'Nugget Bridge is open to trainers holding the Cascade Badge. Earn it from Misty first.') });
+trainer('world', 'nbr', 'Recruiter', 'recruiter', { x: 293, z: -302 }, [['ekans', 17], ['raticate', 17], ['zubat', 17]], 'Congratulations, you cleared the gauntlet! Have a Nugget.', 'You\'ll regret turning us down.', '', { sight: 12, biome: 'meadow', when: () => !flag('t_nbr'), prize: 1000 });
 { const n = NPCS[NPCS.length - 1]; n.talk = async () => {
   if (!flag('nugget')) { await say('Recruiter', 'Five for five! Have a Nugget on the house.'); setFlag('nugget'); await gotItem('nugget'); }
   await say('Recruiter', 'Now, how would you like to join Team Rocket? Great pay. Matching outfits.'); await choose('', 'Your answer?', [{ label: 'No way!', value: 1 }, { label: 'Absolutely not.', value: 1 }]);
-  if (await G.fight({ team: n.team, trainer: { name: 'Rocket Recruiter', look: 'rocket', smart: 0.5, prize: 1000 }, biome: 'meadow' })) { setFlag('t_nbr'); healed(); await say('Recruiter', 'You\'ll regret turning us down!'); }
+  if (await G.fight({ team: n.team, trainer: { name: 'Rocket Recruiter', look: 'recruiter', smart: 0.5, prize: 1000 }, biome: 'meadow' })) { setFlag('t_nbr'); healed(); await say('Recruiter', 'You\'ll regret turning us down!'); }
 }; }
-route('route25', 0.8, -4, 'r251', 'Hiker Dune', 'hiker', [['onix', 17], ['geodude', 17]], 'A stranger on my favorite hike! Let\'s rumble!', 'That rattled my canteen.', 'Bill\'s cottage sits at the tip of the cape.');
+route('route25', 0.8, -4, 'r251', 'Hiker Dune', 'hiker3', [['onix', 17], ['geodude', 17]], 'A stranger on my favorite hike! Let\'s rumble!', 'That rattled my canteen.', 'Bill\'s cottage sits at the tip of the cape.');
 
 // ---------------- Bill ----------------
 npc('cottage', 'billmon', 'Clefairy?', null, -1.5, -1.5, { prop: 'mon', mon: 'clefairy', yaw: 0.5, when: () => !flag('bill'), talk: async () => {
@@ -184,7 +184,7 @@ talker('cottage', 'bill', 'Bill', 'bill', -1.5, -1.5, 'Enjoy the S.S. Anne for m
 for (const id of ['v_center', 'p_center', 'm_center', 'c_center']) {
   npc(id, 'nurse', 'Nurse', 'nurse', 0, -4.3, { r: 3.6, talk: async () => { await say('Nurse', 'Welcome in! Let me take care of your team.'); sfx('heal'); G.area.onEvent?.('heal'); G.warpFlash('#ffd0e0'); healed(); G.S.respawn = id; G.save(); await wait(0.8); await say('Nurse', 'All rested and ready. I saved your progress too. Safe travels!'); } });
   npc(id, 'pc', 'PC', null, 6, -4.4, { prop: 'none', r: 2.2, talk: () => G.openPC() });
-  talker(id, 'guest', 'Trainer', { v_center: 'kid', p_center: 'lass', m_center: 'hiker', c_center: 'swimmer' }[id], -4, 1.5, { v_center: 'Extra Pokémon you catch go straight to the PC in the corner.', p_center: 'If you\'re struggling with Brock, try catching a Mankey on Route 22.', m_center: 'Clefairy hide deep in Mt. Moon. Carry a few extra balls.', c_center: 'Filled the Surge gauge? Save it for the foe\'s strongest Pokémon.' }[id], { yaw: 0.8 });
+  talker(id, 'guest', 'Trainer', { v_center: 'kid5', p_center: 'lass4', m_center: 'hiker4', c_center: 'swimmer' }[id], -4, 1.5, { v_center: 'Extra Pokémon you catch go straight to the PC in the corner.', p_center: 'If you\'re struggling with Brock, try catching a Mankey on Route 22.', m_center: 'Clefairy hide deep in Mt. Moon. Carry a few extra balls.', c_center: 'Filled the Surge gauge? Save it for the foe\'s strongest Pokémon.' }[id], { yaw: 0.8 });
 }
 for (const id of ['v_mart', 'p_mart', 'c_mart']) npc(id, 'clerk', 'Clerk', 'clerk', -6, -1.5, { yaw: Math.PI / 2, r: 3.8, talk: async () => { if (id === 'v_mart' && flag('rival1') && !flag('parcel')) return parcel(); await say('Clerk', 'Welcome! What can I get you?'); await G.openShop(); } });
 
