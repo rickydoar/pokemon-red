@@ -8,7 +8,7 @@ const HR = [0.258, 0.222, 0.238];
 const SN = [0, 0.645, 0.24];         // snout root
 const SND = norm([0, -0.5, 1]);
 const SNU = [0, SND[2], -SND[1]];
-const SNL = 0.168;                    // distance from SN to the snout face
+const SNL = 0.158;                    // distance from SN to the snout face
 const EYE_D = norm([0.8, 0.17, 0.58]);
 const EYE = [H[0] + EYE_D[0] * HR[0], H[1] + EYE_D[1] * HR[1], H[2] + EYE_D[2] * HR[2]];
 const EYE_N = norm([EYE_D[0] / HR[0], EYE_D[1] / HR[1], EYE_D[2] / HR[2]]);
@@ -37,59 +37,61 @@ function at(s) {
 const pt = (s, v = 0, x = 0) => { const F = at(s); return [x, F.y + F.vy * v, F.z + F.vz * v]; };
 const TIP = pt(NS);
 
-// Angle from the ventral midline where the cream belly ends.
+// Angle from the ventral midline where the cream belly ends. Mirrored in the shader.
 const bellyA = (s) => {
   const fr = s - Math.floor(s), bulge = Math.sin(Math.PI * fr);
-  return lerp(0.9 - 0.15 * bulge, 1.12 - 0.1 * bulge, smooth(1.9, 2.4, s)) - 0.7 * smooth(6.2, 6.9, s);
+  return lerp(1.2 - 0.24 * bulge, 1.12 - 0.1 * bulge, smooth(1.8, 2.5, s)) - 1.3 * smooth(6.0, 6.8, s);
 };
 
 function trunk(s, th) {
   const i = Math.min(NS - 1, Math.floor(s)), fr = s - i, r = RAD(s);
-  const upper = 1 - smooth(1.7, 2.6, s);
+  const upper = 1 - smooth(1.7, 2.8, s);
   // Each segment swells between creases; the two upper ones are rounder.
-  const sw = Math.pow(Math.max(0, Math.sin(Math.PI * fr)), 0.6);
-  const depth = lerp(0.085, 0.16, upper);
+  const sn1 = Math.max(0, Math.sin(Math.PI * fr));
+  const sw = Math.pow(sn1, 0.6);
+  const depth = lerp(0.085, 0.15, upper);
   const k = 1 - depth * (1 - sw);
-  const cs = Math.cos(th), sn = Math.sin(th);
+  const cs = Math.cos(th), sn = Math.sin(th), a = Math.abs(th), A = bellyA(s);
   let cap = 1, ext = 0;
-  if (s < 0.25) { const u = 1 - s / 0.25; cap = Math.sqrt(Math.max(0, 1 - u * u * 0.7)); ext = -u * 0.06; }
+  if (s < 0.3) { const u = 1 - s / 0.3; cap = Math.sqrt(Math.max(0, 1 - u * u * 0.75)); ext = -u * 0.05; }
   if (s > NS - 0.5) { const u = (s - (NS - 0.5)) / 0.5; cap = Math.sqrt(Math.max(0.02, 1 - u * u * 0.96)); ext = u * 0.012; }
   const F = at(s), R = r * k * cap;
-  // Tuck the front of the upper shell behind the pads.
-  const front = cs > 0 ? lerp(0.9, 0.66, 1 - smooth(2.0, 3.2, s)) : 1;
-  const x = sn * R * 1.08, v = cs * R * front;
+  // The shell stands proud of the belly, which swells forward on the upper segments.
+  const lip = smooth(A - 0.14, A + 0.14, a);
+  const belly = 1 - smooth(A * 0.35, A + 0.1, a);
+  const pad = Math.pow(sn1, 0.9);
+  const rr = R * (1 + upper * 0.07 * (lip - 1) + upper * belly * (0.08 * pad - 0.06));
+  const front = cs > 0 ? lerp(0.92, 1.0, upper) : 1;
+  const x = sn * rr * 1.08, v = cs * rr * front + upper * belly * (0.025 + 0.055 * pad) * cap;
   return [x, F.y + F.vy * v + F.ty * ext, F.z + F.vz * v + F.tz * ext];
 }
-
-// Rounded cream pads on the two upper segments: [s, forward, radii].
-const PADS = [[0.55, 0.095, [0.168, 0.118, 0.13]], [1.53, 0.085, [0.146, 0.1, 0.118]]].map(([s, v, r]) => ({ s, c: pt(s, v), r }));
 
 function weights(s) {
   const c = clamp(s - 0.5, 0, NS - 1.0001), i = Math.floor(c), w = smooth(0.15, 0.85, c - i);
   return [[BN(i), 1 - w], [BN(i + 1), w]];
 }
-const NUBS = PADS.map(({ c, r }) => { const d = norm([0.7, -0.36, 0.62]); return [c[0] + d[0] * r[0] * 0.98, c[1] + d[1] * r[1] * 0.98, c[2] + d[2] * r[2] * 1.0]; });
+// Suction feet: [s, angle, radius].
+const NUBS = [[0.74, 0.6, 0.05], [1.64, 0.6, 0.047]].map(([s, a, r]) => {
+  const p = trunk(s, a), c = pt(s), n = norm([p[0] - c[0], 0, p[2] - c[2]]);
+  return { s, r, n, c: add(p, n, -r * 0.2) };
+});
 
 function build(g) {
   const S = (v) => v * NS;
-  g.grid(40, 105, (u, v) => trunk(S(v), (u * 2 - 1) * Math.PI), (u, v) => {
+  g.grid(52, 112, (u, v) => trunk(S(v), (u * 2 - 1) * Math.PI), (u, v) => {
     const s = S(v), th = Math.abs(u * 2 - 1) * Math.PI, i = Math.min(NS - 1, Math.floor(s)), fr = s - i;
-    const sw = Math.sin(Math.PI * fr);
-    const ao = (0.72 + 0.28 * smooth(0, 0.5, sw)) * lerp(0.5, 1, smooth(0.15, 0.5, s));
-    return { w: weights(s), ao, uv: [th, s, bellyA(s), 1] };
+    const sw = Math.sin(Math.PI * fr), upper = 1 - smooth(1.7, 2.8, s);
+    const ao = (0.72 + 0.28 * smooth(0, 0.5, sw)) * lerp(0.5, 1, smooth(0.15, 0.55, s)) * (1 - upper * 0.2 * Math.exp(-(((th - bellyA(s) + 0.08) / 0.12) ** 2)));
+    return { w: weights(s), ao, uv: [th, s, 0, 1] };
   }, { wrap: true, cap0: true, cap1: true, flip: true });
-  PADS.forEach(({ c, r }, i) => g.ball(c, r, (u, v, p) => ({ w: weights(lerp(PADS[i].s, PADS[i].s + (c[1] - p[1]) / (r[1] * 2), 0.8)), layer: 0, ao: lerp(0.6, 1, smooth(c[2] - r[2] * 0.2, c[2] + r[2] * 0.5, p[2])) * (i ? 1 : lerp(0.6, 1, smooth(0.1, 0.4, v))), uv: [0, 0, 0, 4] }),
-    { nu: 24, seg: 16, fn: (d) => d.map((x) => Math.sign(x) * Math.abs(x) ** 0.92) }));
-  // Suction feet.
   g.noLine = true;
-  NUBS.forEach((c, i) => {
-    const r = i ? 0.046 : 0.052;
-    g.ball(c, [r, r, r * 1.05], (u, v) => ({ w: 'nub' + i + 'L', layer: 0, ao: 1, uv: [0, 0, 0, 2] }), { nu: 16, seg: 12, mirror: true });
+  NUBS.forEach(({ c, r, n }, i) => {
+    g.ball(c, [r, r, r * 1.1], (u, v, p) => ({ w: 'nub' + i + 'L', layer: 0, ao: 0.4 + 0.6 * smooth(-0.3, 0.7, ((p[0] - c[0]) * n[0] + (p[2] - c[2]) * n[2]) / r), uv: [((p[0] - c[0]) * n[0] + (p[2] - c[2]) * n[2]) / r, 0, 0, 2] }), { nu: 18, seg: 12, mirror: true, dir: n });
   });
   g.noLine = false;
   // Tail club.
-  g.ball(add(TIP, [0, 0.012, -0.006]), [0.024, 0.024, 0.024], () => ({ w: 'club', layer: 3, uv: [0, 0, 0, 3] }), { nu: 12, seg: 8 });
-  const CR = curve([[0, 0.008], [0.2, 0.013], [0.45, 0.03], [0.68, 0.047], [0.82, 0.047], [0.92, 0.036], [0.98, 0.018], [1, 0.002]]);
+  g.ball(add(TIP, [0, 0.012, -0.006]), [0.026, 0.026, 0.026], () => ({ w: 'club', layer: 3, uv: [0, 0, 0, 3] }), { nu: 12, seg: 8 });
+  const CR = curve([[0, 0.012], [0.2, 0.017], [0.45, 0.034], [0.68, 0.05], [0.82, 0.05], [0.92, 0.039], [0.98, 0.02], [1, 0.002]]);
   g.tube([add(TIP, [0, 0.02, -0.008]), add(TIP, [0, 0.12, -0.025]), add(TIP, [0, 0.22, -0.035]), add(TIP, [0, 0.3, -0.035])], CR, () => ({ w: 'club', layer: 3, uv: [0, 0, 0, 3] }), { seg: 20, nu: 16, up: [0, 0, 1] });
 }
 
@@ -113,8 +115,8 @@ function pose(ctx) {
   const surge = Math.sin(gait - 1) * crawl;
 
   const hip = B.hips;
-  hip.position.set(hip.userData.rest.x, hip.userData.rest.y + Math.max(0, wave(HIP)) * 0.03 * crawl, hip.userData.rest.z + o.hz * 0.5 + surge * 0.025);
-  hip.rotation.set(wave(HIP + 1) * 0.12 * crawl, 0, 0);
+  hip.position.set(hip.userData.rest.x, hip.userData.rest.y + Math.max(0, wave(HIP)) * 0.04 * crawl, hip.userData.rest.z + o.hz * 0.5 + surge * 0.035);
+  hip.rotation.set(wave(HIP + 1) * 0.16 * crawl, 0, 0);
   hip.scale.set(1, 1, 1);
 
   const curl = clamp(o.fold, 0, 1.2);
@@ -139,7 +141,7 @@ function pose(ctx) {
   for (let i = 4; i < NS; i++) {
     const b = B[BN(i)], n = i - 4, c = wave(i);
     const tk = [0.05, 0.22, 0.3][n];
-    b.rotation.set(clamp(tl, -0.5, 1.2) * tk + curl * tk * 1.2 + c * 0.14 * crawl + Math.sin(t * 2.6 - n) * 0.02 * live - dn * 0.15, (o.tCurl * 0.3 * live + Math.sin(ph * 0.6 - n * 0.9) * wg + Math.sin(gait * 0.5 + i) * 0.08 * crawl) * (0.7 + n * 0.25) + dn * 0.16, 0);
+    b.rotation.set(clamp(tl, -0.5, 1.2) * tk + curl * tk * 0.7 + c * 0.2 * crawl + Math.sin(t * 2.6 - n) * 0.02 * live - dn * 0.15, (o.tCurl * 0.3 * live + Math.sin(ph * 0.6 - n * 0.9) * wg + Math.sin(gait * 0.5 + i) * 0.08 * crawl) * (0.7 + n * 0.25) + dn * 0.16, 0);
     b.position.y += Math.max(0, c) * 0.012 * crawl;
   }
   // Follow-through on antenna and tail club.
@@ -154,10 +156,10 @@ function pose(ctx) {
   B.ant.rotation.set(clamp(-o.ear * 0.18 + a * 0.4, -0.22, 0.25) * live + dn * 0.4, 0, clamp(b2 * 0.4, -0.12, 0.12) + flick + Math.sin(t * 3.1) * 0.03 * live);
   B.ant.scale.setScalar(1 + clamp(o.aux2, -0.5, 1.5) * 0.16 * live);
   B.ant.scale.x *= 1 - dn * 0.3;
-  B.club.rotation.set(-tl * 0.15 + c2 + Math.sin(t * 2.2) * 0.05 * live - curl * 0.5, 0, d2 + Math.sin(ph * 0.6 - 3.2) * wg * 1.8 + dn * 0.6);
+  B.club.rotation.set(-tl * 0.25 + c2 * 0.7 + Math.sin(t * 2.2) * 0.05 * live - curl * 0.8 - Math.max(0, -bend) * 0.6, 0, d2 + Math.sin(ph * 0.6 - 3.2) * wg * 1.8 + dn * 0.6);
   for (const [s, sg, u] of [['L', 1, o.upL], ['R', -1, o.upR]]) for (let i = 0; i < 2; i++) {
     const n = B['nub' + i + s], k = Math.sin(gait + i * 1.5 + (sg > 0 ? 0 : 3.14)) * crawl * 0.7 + Math.sin(ph * 1.6 + i * 2 + sg) * 0.7 * (wig + o.wag * 0.3) * live;
-    n.position.y += (u * 0.02 + k * 0.016) * (1 - i * 0.2); n.position.z += Math.max(0, u) * 0.01 + k * 0.008;
+    n.position.y += (clamp(u, -0.5, 1.2) * 0.014 + k * 0.012) * (1 - i * 0.2); n.position.z += clamp(u, 0, 1.2) * 0.008 + k * 0.006;
   }
   ground(ctx, Math.max(dn, 1 - smooth(0, 0.04, o.y)), 0.004);
 }
@@ -166,7 +168,7 @@ const crouch = { hy: -0.07, lean: 0.25, hp: 0.15, sq: 0.14, ear: -0.6, tLift: -0
 const cheerUp = { hy: 0.08, lean: -0.25, hp: -0.2, sq: -0.08, mouth: 1, angry: 0.7, up: 1, tLift: 0.8, wag: 1.2, aux2: 1.2, aux: 0.6, puff: 0.5 };
 const wind = { hz: -0.1, hy: 0.03, lean: -0.35, hp: 0.1, sq: 0.08, angry: 1, ear: -0.8, tLift: 0.5, twist: -0.25, up: 0.6 };
 const strike = { z: 0.08, hz: 0.18, hy: 0, lean: 0.4, hp: 0.0, sq: -0.08, angry: 1, mouth: 1, ear: 1, tLift: 0.9, twist: 0.2, up: 1, aux2: 0.6 };
-const inhale = { hz: -0.07, hy: 0.06, lean: -0.35, hp: -0.25, sq: 0.06, angry: 0.8, mouth: 0.2, puff: 1.2, glow: 0.4, tLift: 0.6, ear: -0.5 };
+const inhale = { hz: -0.07, hy: 0.06, lean: -0.35, hp: -0.25, sq: 0.06, angry: 0.8, mouth: 0.2, puff: 1.2, glow: 0.4, tLift: 0.3, ear: -0.5 };
 const exhale = { hz: 0.12, hy: 0.02, lean: 0.3, hp: -0.05, sq: -0.05, angry: 1, mouth: 1.2, glow: 0.5, tLift: 0.8, ear: -0.6, shake: 0.5, aux: 0.5, aux2: 0.5 };
 const hit = { z: -0.08, hz: -0.08, lean: -0.4, hp: -0.3, hr: 0.25, sq: 0.1, hurt: 1, mouth: 0.8, ear: -1, tLift: 0.8, up: 1 };
 const joy = { y: 0.2, hy: 0.06, sq: -0.1, lean: -0.15, hp: -0.2, happy: 1, mouth: 1, blush: 1, wag: 1.6, tLift: 1, up: 1.2, aux: 1, aux2: 0.8, ear: 0.6 };
@@ -183,7 +185,7 @@ export default creature({
   base: { c: 0x7fd064, c2: 0x5cb45a, lo: 0.05, hi: 0.85, spec: 0.03 },
   colors: {
     cream: { c: 0xfff0b8, c2: 0xf2d48a, lo: 0.05, hi: 0.5 },
-    red: { c: 0xf4605e, c2: 0xdc4650, lo: 0.78, hi: 0.95, spec: 0.12 },
+    red: { c: 0xf05e64, c2: 0xd84454, lo: 0.78, hi: 0.95, spec: 0.1 },
     ring: { c: 0xffd85a, c2: 0xf4c048 },
     club: { c: 0xfbe890, c2: 0xe8c46a, lo: 0.28, hi: 0.55, spec: 0.08 },
   },
@@ -197,20 +199,20 @@ export default creature({
     for (let i = HIP + 1; i < NS; i++) S.bone(BN(i), BN(i - 1), pt(i));
     S.bone('club', BN(NS - 1), TIP);
     S.bone('ant', 'head', ANT);
-    S.both(() => NUBS.forEach((c, i) => S.bone('nub' + i + 'L', BN(i), c)));
+    S.both(() => NUBS.forEach(({ c }, i) => S.bone('nub' + i + 'L', BN(i), c)));
 
     S.with({ bone: 'head' }, () => {
       S.ball(H, HR);
       S.both(() => S.ball(add(H, [0.1, -0.07, -0.01]), [0.15, 0.13, 0.17], { k: 0.06 }));
       // Short, broad muzzle with a softly flattened face.
-      S.limb(add(SN, SND, -0.04), add(SN, SND, 0.1), 0.142, 0.13, { k: 0.024, flat: 0.84, up: SNU });
-      S.carve(() => S.box(add(SN, SND, SNL + 0.1), [0.2, 0.18, 0.1], { dir: SND, up: SNU, round: 0.02 }), 0.06);
+      S.limb(add(SN, SND, -0.04), add(SN, SND, 0.085), 0.146, 0.132, { k: 0.03, flat: 0.84, up: SNU });
+      S.carve(() => S.box(add(SN, SND, SNL + 0.1), [0.2, 0.18, 0.1], { dir: SND, up: SNU, round: 0.02 }), 0.07);
     });
     // Red Y-shaped osmeterium.
     S.shell({ res: 0.004, tris: 1600, color: 'red', group: 'ant' }, () => S.with({ bone: 'ant' }, () => {
-      const J = add(ANT, [0, 0.04, 0.035]);
-      S.limb(add(ANT, [0, -0.05, -0.02]), J, 0.022, 0.024, { k: 0.02 });
-      S.both(() => S.tube([J, add(J, [0.085, 0.028, 0.012]), add(J, [0.175, 0.068, 0.005])], [0.02, 0.027, 0.038], { k: 0.02 }));
+      const J = add(ANT, [0, 0.045, 0.035]);
+      S.limb(add(ANT, [0, -0.05, -0.02]), J, 0.024, 0.026, { k: 0.02 });
+      S.both(() => S.tube([J, add(J, [0.06, 0.02, 0.008]), add(J, [0.12, 0.048, 0.01]), add(J, [0.172, 0.08, 0.005])], [0.023, 0.025, 0.032, 0.04], { k: 0.025, sub: 4 }));
     }));
   },
   attach(ctx) {
@@ -223,27 +225,28 @@ export default creature({
   if (vK.w > .5 && vK.w < 1.5) {
     float th = vK.x, s = clamp(vK.y, 0., ${f(NS - 0.001)});
     int i = int(floor(s)); float fr = s - float(i), L = SL[i], R = SR[i];
-        float al = (fr-.5)*L;                       // along the segment
-    float ar = (th - vK.z)*R;                   // around, > 0 on the green shell
-    float seam = (.5-abs(fr-.5))*L;
+    float al = (fr-.5)*L, bulge = sin(3.14159*fr);   // along the segment
+    float A = mix(1.2-.24*bulge, 1.12-.1*bulge, smoothstep(1.8, 2.5, s)) - 1.3*smoothstep(6., 6.8, s);
+    float ar = (th - A)*R;                      // around, > 0 on the green shell
+    float seam = (.5-abs(fr-.5))*L, upper = 1.-smoothstep(1.9, 2.6, s);
     // side ring
     float rr = i == 0 ? .056 : min(R*.3, L*.3);
-    vec2 rc = vec2(al - (i == 0 ? .02 : 0.), (th - (i == 0 ? 1.72 : 1.68))*R);
+    vec2 rc = vec2(al - (i == 0 ? .02 : 0.), (th - (i == 0 ? 1.75 : 1.72))*R);
     float ring = abs(length(rc) - rr) - max(.0065, rr*.17);
     col = mix(col, mix(uPal[3], uPal[1], .45), kFill(ring)*.95);
     col *= 1. - .16*(1.-smoothstep(0., .012, seam))*step(.5, s);
     vec3 cream = mix(uPal2[1], uPal[1], smoothstep(uMat[1].z, uMat[1].w, p.y));
     cream = mix(cream, cream*vec3(.72,.6,.5), kFill(seam-.0035)*.75);
+    float nd = min(length(q - ${v3(NUBS[0].c)}) - ${f(NUBS[0].r)}, length(q - ${v3(NUBS[1].c)}) - ${f(NUBS[1].r)});
+    cream *= mix(vec3(.74,.62,.52), vec3(1.), smoothstep(0., .03, nd));
+    cream *= mix(vec3(1.), vec3(.8,.72,.64), upper*(1.-smoothstep(0., .04, -ar)));
     col = mix(col, cream, kFill(ar));
-    // dark gaps where the pads meet the shell
-    float gap = seam*1.3 + abs(ar - .01)*.6 - .026*(1.-smoothstep(2.1, 2.4, s));
+    // dark gaps where the belly meets the shell
+    float gap = length(vec2(seam*1.3, (ar + .01)*.8)) - .022*upper;
     gap = max(gap, .5 - s);
-    col = mix(col, uPal2[0]*vec3(.14,.17,.16), kFill(gap)*(1.-smoothstep(2.1, 2.4, s)));
+    col = mix(col, uPal2[0]*vec3(.2,.24,.22), kFill(gap)*upper*.9);
   } else if (vK.w > 1.5 && vK.w < 2.5) {
-    col = mix(col, uPal[3], .22);
-  } else if (vK.w > 3.5) {
-    float nd = min(length(q - ${v3(NUBS[0])}) - .052, length(q - ${v3(NUBS[1])}) - .046);
-    col *= mix(vec3(.78,.68,.6), vec3(1.), smoothstep(0., .025, nd));
+    col = mix(col, uPal[3], .38)*mix(vec3(.8,.7,.6), vec3(1.), smoothstep(.0, .5, vK.x));
   }`,
   glslFace: /* glsl */`{
     ${project(EYE, EYE_N)}
@@ -275,7 +278,7 @@ export default creature({
     vec3 so = p - ${v3(SN)}; vec3 sd = ${v3(SND)}; vec3 su = ${v3(SNU)};
     vec2 m = vec2(so.x, dot(so, su)); float mz = dot(so, sd);
     if (mz > .08) {
-      float cr = abs(cEll(m, vec2(.104, .087))) - .003;
+      float cr = abs(cEll(m, vec2(.1, .084))) - .003;
       col = mix(col, uLine, kFill(cr)*.32);
       float op = uFace.x;
       vec2 mm = m - vec2(0., -.004); float mw = .03+.018*min(op,1.2), mh = .006+.036*op;
@@ -303,7 +306,7 @@ export default creature({
     strikeClips('shoot', 1.0, 0.8, [[0.28, inhale, 'out']], [[0.4, exhale, 'snap'], [0.78, { ...exhale, hz: 0.09, shake: 0.3 }]])),
     fidgets: [
       clip(2.6, [[0, {}], [0.2, { hy: 0.1, lean: -0.1, hyaw: 0.7, hr: 0.15, aux2: 0.4 }], [0.45, { hy: 0.1, lean: -0.1, hyaw: 0.7, hr: 0.15, aux2: 0.6 }], [0.65, { hy: 0.1, lean: -0.1, hyaw: -0.7, hr: -0.15, aux2: 0.4 }], [0.85, { hy: 0.1, hyaw: -0.6, hr: -0.1 }], [1, {}]]),
-      clip(2.0, [[0, {}], [0.2, { lean: 0.55, hp: 0.35, hz: 0.05, mouth: 0.8, tLift: 0.6 }], [0.35, { lean: 0.55, hp: 0.45, hz: 0.05, mouth: 0, tLift: 0.6, wag: 0.6 }], [0.5, { lean: 0.55, hp: 0.35, hz: 0.05, mouth: 0.8, tLift: 0.6, wag: 0.6 }], [0.65, { lean: 0.55, hp: 0.45, hz: 0.05, mouth: 0, tLift: 0.6, wag: 0.6 }], [0.82, { happy: 1, puff: 0.8, hp: -0.1 }], [1, {}]]),
+      clip(2.0, [[0, {}], [0.2, { lean: 0.55, hp: 0.35, hz: 0.05, mouth: 0.8, tLift: 0.3 }], [0.35, { lean: 0.55, hp: 0.45, hz: 0.05, mouth: 0, tLift: 0.3, wag: 0.6 }], [0.5, { lean: 0.55, hp: 0.35, hz: 0.05, mouth: 0.8, tLift: 0.3, wag: 0.6 }], [0.65, { lean: 0.55, hp: 0.45, hz: 0.05, mouth: 0, tLift: 0.3, wag: 0.6 }], [0.82, { happy: 1, puff: 0.8, hp: -0.1 }], [1, {}]]),
       clip(1.6, [[0, {}], [0.25, { hr: 0.3, side: 0.15, wide: 1, aux2: 1, tLift: 0.8, wag: 1 }], [0.55, { hr: -0.3, side: -0.15, wide: 1, aux2: 1, tLift: 0.8, wag: 1 }], [0.8, { hr: 0.1, aux2: 0.3 }], [1, {}]]),
     ],
   },
