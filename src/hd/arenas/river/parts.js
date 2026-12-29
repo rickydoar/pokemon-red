@@ -26,9 +26,31 @@ export function spire(K, x, y, z, h) {
 /** Faceted golden nugget, the prize of the gauntlet. */
 export function nugget(K, x, y, z, s = 1) {
   gold(K);
-  K.ball(x, y, z, 1.0 * s, 0.85 * s, 0.9 * s, 12, 8, { ao: 0.1, wob: 0.22 });
-  K.ball(x + 0.55 * s, y + 0.35 * s, z + 0.2 * s, 0.55 * s, 0.5 * s, 0.5 * s, 10, 6, { ao: 0.1, wob: 0.2 });
-  K.ball(x - 0.5 * s, y - 0.2 * s, z + 0.35 * s, 0.5 * s, 0.45 * s, 0.5 * s, 10, 6, { ao: 0.1, wob: 0.2 });
+  const lump = (cx, cy, cz, rx, ry, rz, seed) => {
+    const n = 7, rings = [[-0.8, 0.55], [-0.35, 1], [0.3, 0.95], [0.75, 0.5]];
+    const pt = (i, j) => {
+      const [h, r] = rings[i], jj = j % n, a = ((jj + (i % 2) * 0.5) / n) * Math.PI * 2 + seed;
+      const w = r * (0.82 + 0.3 * Math.abs(Math.sin(jj * 12.9 + i * 7.1 + seed * 3)));
+      return [cx + Math.cos(a) * w * rx, cy + h * ry, cz + Math.sin(a) * w * rz];
+    };
+    const tri = (A, B, C) => {
+      const ux = B[0] - A[0], uy = B[1] - A[1], uz = B[2] - A[2], vx = C[0] - A[0], vy = C[1] - A[1], vz = C[2] - A[2];
+      let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      if (nx * (A[0] - cx) + ny * (A[1] - cy) + nz * (A[2] - cz) < 0) { nx = -nx; ny = -ny; nz = -nz; }
+      K.face([A, B, C], [nx, ny, nz]);
+    };
+    for (let j = 0; j < n; j++) {
+      tri([cx, cy - ry, cz], pt(0, j), pt(0, j + 1));
+      tri([cx, cy + ry, cz], pt(3, j), pt(3, j + 1));
+      for (let i = 0; i < 3; i++) {
+        if (i % 2 === 0) { tri(pt(i, j), pt(i, j + 1), pt(i + 1, j)); tri(pt(i, j + 1), pt(i + 1, j + 1), pt(i + 1, j)); }
+        else { tri(pt(i, j), pt(i + 1, j + 1), pt(i + 1, j)); tri(pt(i, j), pt(i, j + 1), pt(i + 1, j + 1)); }
+      }
+    }
+  };
+  lump(x, y, z, 1.0 * s, 0.95 * s, 0.9 * s, 1);
+  lump(x + 0.6 * s, y - 0.25 * s, z + 0.25 * s, 0.55 * s, 0.55 * s, 0.5 * s, 2);
+  lump(x - 0.6 * s, y - 0.3 * s, z + 0.1 * s, 0.5 * s, 0.5 * s, 0.5 * s, 3);
 }
 
 /** Cut gem facing +Z. */
@@ -71,6 +93,16 @@ export function hipRoof(K, x, y, z, hw, hd, h, o = {}) {
     const span = f < 2 ? hw : hd;
     K.mat(col, 'shingle', M.tile);
     K.grid(nu, nv, (u, v) => [...P(f, u * 2 - 1, v), 0.85 + 0.25 * v], { su: span * 2, sv: Math.hypot(hd, h), n: (p, n) => (n[1] < 0 ? n.map((q) => -q) : n) });
+    if (!o.simple && !QUALITY.low) {
+      // rolled tile ribs running down each slope
+      const ribs = Math.max(3, Math.round(span * 2.4));
+      K.mat(o.rib ?? C.roofRib, 'plain', M.tile);
+      for (let i = 1; i < ribs; i++) {
+        const sv = (i / ribs) * 2 - 1, pts = [];
+        for (let k = 0; k <= 4; k++) { const p = P(f, sv, (k / 4) * 0.96); pts.push([p[0], p[1] + th * 0.15, p[2]]); }
+        K.tube(pts, (t) => th * (0.5 - t * 0.3), 4);
+      }
+    }
     K.mat(C.redDark, 'wood');
     K.grid(nu, 2, (u, v) => { const p = P(f, u * 2 - 1, v * 0.6); return [p[0], p[1] - th, p[2], 0.7]; }, { n: () => [0, -1, 0] });
     // gilded fascia
@@ -80,8 +112,9 @@ export function hipRoof(K, x, y, z, hw, hd, h, o = {}) {
   }
   for (const s of [-1, 1]) for (const f of [0, 1]) {
     const pts = []; for (let i = 0; i <= 6; i++) { const p = P(f, s, i / 6); pts.push([p[0], p[1] + 0.05, p[2]]); }
-    K.mat(C.roofDark, 'clay', M.tile); K.tube(pts, (t) => th * (0.9 - t * 0.4), 6);
-    gold(K); const p = P(f, s, 0); K.ball(p[0], p[1] + 0.05, p[2], th * 1.3, th * 1.3, th * 1.3, 8, 5, { ao: 0 });
+    gold(K, o.trim ?? C.gold); K.tube(pts, (t) => th * (0.85 - t * 0.4), 6);
+    const p = P(f, s, 0), ox = p[0] - x, oz = p[2] - z, ol = Math.hypot(ox, oz) || 1, e = th * 3;
+    K.tube(curve([[p[0] - (ox / ol) * e * 0.5, p[1], p[2] - (oz / ol) * e * 0.5], [p[0] + (ox / ol) * e * 0.5, p[1] + e * 0.3, p[2] + (oz / ol) * e * 0.5], [p[0] + (ox / ol) * e * 0.8, p[1] + e, p[2] + (oz / ol) * e * 0.8]], 5), (t) => th * (0.9 - t * 0.75), 6);
     if (o.lanterns) { K.mat(C.ink); const q = P(f, s * 0.9, 0.08); K.rod([q[0], q[1] - th, q[2]], [q[0], q[1] - th - 0.5, q[2]], 0.03, 0.03, 4, { top: false }); paperLantern(K, q[0], q[1] - th - 0.85, q[2], 1.1); }
   }
   if (!top && ridge > 0.05) {
@@ -113,7 +146,8 @@ export function hanger(K, cloth) {
   };
 }
 
-export const BANNERS = [0xc23a32, 0x2f5aa8, 0xe0a030, 0x2a8a7a];
+// One colour for each of the five challengers of the gauntlet.
+export const BANNERS = [0xc23a32, 0x2f5aa8, 0x2a8a6a, 0x7a4aa8, 0xd8702a];
 
 /** Ceremonial banner pole; the banner hangs toward local +X and faces +Z. */
 export function bannerPole(K, H, h, col, st, o = {}) {

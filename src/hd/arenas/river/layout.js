@@ -5,9 +5,9 @@ import { makeField } from '../../field.js';
 // Geography of the Nugget Bridge arena. The scene is composed in a view frame that follows the
 // idle camera: `u` runs to screen right and `v` runs away from the camera, behind the foe.
 
-export const WATER_Y = -0.35;
+export const WATER_Y = -0.3;
 export const PLAZA_R = 16;
-export const BOUNDS = { x0: -140, z0: -156, w: 240, d: 240 };
+export const BOUNDS = { x0: -150, z0: -160, w: 260, d: 270 };
 
 export const YAW = 0.3; // rotation of the view frame about Y; local -Z is +v
 const CS = Math.cos(YAW), SN = Math.sin(YAW);
@@ -44,20 +44,20 @@ const COURSE = [
   [...bridgeUV(0, 0), 27],
   [...bridgeUV(0, 16), 24],
   [-4, 36, 20],
-  [-22, 26, 15],
+  [-18, 24, 13],
   [-31, 8, 13.5],
-  [-32, -16, 12.5],
-  [-42, -42, 12],
-  [-64, -64, 11],
-  [-100, -82, 11],
-  [-150, -92, 11],
+  [-33, -16, 12.5],
+  [-48, -34, 12],
+  [-74, -42, 11],
+  [-104, -46, 11],
+  [-140, -30, 11],
+  [-190, -20, 11],
 ];
 const curve = new THREE.CatmullRomCurve3(COURSE.map(([u, v, w]) => new THREE.Vector3(u, w, v)), false, 'centripetal');
 export const RIVER = curve.getSpacedPoints(70).map((p) => ({ u: p.x, v: p.z, w: p.y }));
-export const FLOW = COURSE.slice(0, 12).map(([u, v]) => [wx(u, v), wz(u, v)]);
+export const FLOW = COURSE.slice(0, 13).map(([u, v]) => [wx(u, v), wz(u, v)]);
 
 const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25; };
-const smax = (a, b, k) => -smin(-a, -b, k);
 
 // Signed distance to water in the view frame (negative inside).
 export function waterUV(u, v) {
@@ -71,14 +71,14 @@ export function waterUV(u, v) {
     if (s < d) d = s;
   }
   // a sheltered cove opening the right-hand side of the view
-  const cove = (Math.hypot((u - 20) / 24, (v - 36) / 15) - 1) * 15;
+  const cove = (Math.hypot((u - 20) / 22, (v - 37) / 13) - 1) * 13;
   d = smin(d, cove, 8);
   const r = Math.hypot(u, v);
   if (Math.abs(d) < 12) d += (noise(u * 0.07 + 3, v * 0.07) - 0.5) * 4 * smooth(19, 28, r);
-  // the plaza quay holds the water back
-  // hug the quay around the whole river side
+  // hug the quay around the whole river side, then hold the water back at its wall
   const hug = Math.max(r - 27, (u * 0.45 - 2 - v) * 0.9);
   d = smin(d, hug, 6);
+  d = Math.max(d, 9 - Math.hypot(u - ELDER.u, v - ELDER.v)); // promontory under the ancient cherry
   return Math.max(d, PLAZA_R - 0.2 - r);
 }
 export const waterDist = (x, z) => waterUV(toU(x, z), toV(x, z));
@@ -86,7 +86,11 @@ export const waterDist = (x, z) => waterUV(toU(x, z), toV(x, z));
 // ---------- land ----------
 // Approach road leaving the plaza behind the camera side.
 export const ROAD = [[4, -14], [9, -28], [12, -44], [12, -64], [18, -110]];
-function roadDist(u, v) {
+// Landmarks placed on shaped ground.
+export const ELDER = { u: -40, v: 38 }; // ancient cherry on the far bank
+export const PAGODA = { u: -58, v: -74, y: 7 };
+export const PAVILION = { u: 36, v: 14 };
+export function roadDist(u, v) {
   let d = 1e9;
   for (let i = 0; i < ROAD.length - 1; i++) {
     const [a, b] = ROAD[i], [c, e] = ROAD[i + 1], ex = c - a, ey = e - b;
@@ -122,12 +126,22 @@ export function heightUV(u, v, wd = waterUV(u, v)) {
   let h = smooth(28, 100, r) * (3 + n * 16) + (noise(u * 0.09, v * 0.09) - 0.4) * 1.6 * smooth(24, 34, r);
   // keep the valley behind the bridge low so the falls read
   h *= lerp(1, 0.35, smooth(50, 20, Math.abs(u - 2)) * smooth(40, 70, v));
+  // a wooded spur hides the river's exit downstream
+  h += smooth(34, 8, Math.hypot(u + 22, v + 84)) * 10;
+  h += smooth(95, 150, r) * 10;
   h = Math.max(0, h) * smooth(0, 16, wd);
+  const pg = Math.hypot(u - PAGODA.u, v - PAGODA.v);
+  if (pg < 45) h = lerp(h, PAGODA.y, smooth(40, 11, pg) * smooth(1, 10, wd));
+  if (pg < 14) h = lerp(h, PAGODA.y, smooth(14, 11, pg));
+  const el = Math.hypot(u - ELDER.u, v - ELDER.v);
+  if (el < 24) h = lerp(h, 1.2, smooth(24, 8, el));
+  const pv = Math.hypot(u - PAVILION.u, v - PAVILION.v);
+  if (pv < 18) h = lerp(h, 0.3, smooth(18, 7, pv));
   // terraces that receive both ends of the bridge
   const [ba, bc] = bridgeLocal(u, v);
   const land = smooth(16, 0, Math.max(Math.abs(Math.abs(ba) - BRIDGE.hl - 4) - 6, 0) + Math.max(Math.abs(bc) - 5, 0));
   if (land > 0) h = lerp(h, BRIDGE.low - 0.15, land * smooth(-1, 5, wd));
-  if (v < -10 && u > -30 && u < 60) h *= lerp(0.1, 1, smooth(0, 26, roadDist(u, v)));
+  if (v < 0 && u > -20 && u < 50) h *= lerp(0.1, 1, smooth(0, 24, roadDist(u, v)));
   if (wd < 5) {
     const quay = smooth(24, 19, r);
     const depth = 1.1 + smooth(0, -12, wd) * 2.6;
@@ -136,19 +150,8 @@ export function heightUV(u, v, wd = waterUV(u, v)) {
     const hard = lerp(h, WATER_Y - 1.3 - smooth(0, -10, wd) * 2, smooth(0.6, -0.4, wd));
     h = lerp(soft, hard, quay);
   }
-  if (r < PLAZA_R - 0.6) h = r > 9 && r < 15.6 ? -0.02 : -0.15; // flush under the garden beds
+  if (r < PLAZA_R - 0.6) h = Math.min(h, -0.15); // hidden under the paving
   return cliff(u, v, n, h);
-}
-export const height = (x, z) => heightUV(toU(x, z), toV(x, z));
-
-// Garden beds set into the outer ring of the plaza, flush with the paving. Negative inside.
-// Mirrored in the floor shader.
-export const BED = { r0: 10.6, r1: 14.4, n: 6, gap: 1.8 };
-export function bedDist(x, z) {
-  const r = Math.hypot(x, z); if (r < BED.r0 - 2 || r > BED.r1 + 2) return 2;
-  const seg = (Math.PI * 2) / BED.n, a = Math.atan2(z, x) / seg + 0.5, f = Math.abs(a - Math.floor(a) - 0.5);
-  const across = (0.5 - f) * seg * r - BED.gap, radial = Math.min(r - BED.r0, BED.r1 - r);
-  return -Math.min(across, radial);
 }
 
 let field;
@@ -173,7 +176,7 @@ export function getField() {
     if (Math.abs(ba) > BRIDGE.hl - 8 && Math.abs(ba) < BRIDGE.hl + 40) path = Math.max(path, smooth(3.4, 2, Math.abs(bc)));
     path *= 1 - rock;
     const under = r < PLAZA_R + 0.3 || (Math.abs(ba) < BRIDGE.hl + 1 && Math.abs(bc) < BRIDGE.hw + 1);
-    const grass = r < PLAZA_R ? smooth(0.3, -0.6, bedDist(x, z)) : under || h < WATER_Y + 0.25 ? 0 : 1 - smooth(0.15, 0.6, Math.max(path, sand, rock));
+    const grass = under || h < WATER_Y + 0.25 ? 0 : 1 - smooth(0.15, 0.6, Math.max(path, sand, rock));
     A[k * 4] = b8(path); A[k * 4 + 1] = b8(sand); A[k * 4 + 2] = b8(rock); A[k * 4 + 3] = 255;
     B[k * 4] = b8(grass); B[k * 4 + 3] = 255;
   }

@@ -44,13 +44,18 @@ function body(K) {
         return [a + (ox / l) * off, y + (oy / l) * off, z];
       });
       stone(K, C.ivory); K.sweep(path(ring * 0.5, sz * (hw + 0.08)), chamferRect(0.4, ring, 0.08));
-      gold(K); K.sweep(path(ring + 0.12, sz * (hw + 0.12)), chamferRect(0.3, c === 0 ? 0.3 : 0.2, 0.06));
-      K.sweep(path(0.08, sz * (hw + 0.26)), chamferRect(0.16, 0.16, 0.04));
+      gold(K); K.sweep(path(ring + 0.15, sz * (hw + 0.14)), chamferRect(0.36, c === 0 ? 0.42 : 0.28, 0.08));
+      K.sweep(path(0.1, sz * (hw + 0.28)), chamferRect(0.2, c === 0 ? 0.24 : 0.16, 0.05));
+      if (sz > 0 && !QUALITY.low) {
+        // gilded studs along the archivolt
+        const mid = path(ring * 0.5, hw + 0.3), every = c === 0 ? 2 : 3;
+        for (let i = every; i < m; i += every) if (Math.abs(i - m / 2) > 1) K.ball(mid[i][0], mid[i][1], mid[i][2], 0.17, 0.17, 0.1, 8, 4, { ao: 0 });
+      }
       // keystone
       if (c === 0) continue;
       const y = crownY(c);
       gold(K); K.push(c, y - 0.15, sz * (hw + 0.1), sz > 0 ? 0 : Math.PI);
-      const k = c === 0 ? 1.3 : 0.8;
+      const k = 0.8;
       K.extrude([[-0.4 * k, 0], [0.4 * k, 0], [0.65 * k, 1.25 * k], [-0.65 * k, 1.25 * k]], 0, 0.45, { b: 0.08 });
       K.pop();
     }
@@ -60,8 +65,18 @@ function body(K) {
   stone(K, C.ivory); K.sweep(along(-hl, hl, 48, -0.25, 0), chamferRect(hw * 2 + 0.9, 0.5, 0.1));
   K.mat(C.deck, 'planks'); K.grid(1, 40, (u, v) => { const a = lerp(-hl, hl, v); return [a, deckY(a) + 0.02, (u * 2 - 1) * (hw - 0.2)]; }, { su: 6, sv: 70, n: () => [0, 1, 0] });
   for (const sz of [-1, 1]) {
-    gold(K); K.sweep(along(-hl, hl, 48, -0.62, sz * (hw + 0.1)), chamferRect(0.35, 0.28, 0.06));
-    lacquer(K, C.redDark); K.sweep(along(-hl, hl, 48, -0.95, sz * (hw + 0.04)), chamferRect(0.2, 0.36, 0.04));
+    gold(K); K.sweep(along(-hl, hl, 48, -0.62, sz * (hw + 0.12)), chamferRect(0.4, 0.34, 0.08));
+    lacquer(K, C.red); K.sweep(along(-hl, hl, 48, -1.0, sz * (hw + 0.05)), chamferRect(0.22, 0.44, 0.04));
+    if (sz > 0) {
+      // roundels in the spandrels
+      for (const a of [-9.6, 9.6, -17.6, 17.6, -25.6, 25.6]) {
+        const big = Math.abs(a) < 12, r = big ? 0.75 : 0.45, y = deckY(a) - (big ? 2.3 : 1.85);
+        K.push(a, y, hw, 0);
+        lacquer(K, C.redDark); K.push(0, 0, 0, 0, Math.PI / 2); K.cyl(0, -0.05, 0, r, r, 0.12, 16, { b: 0 }); K.pop();
+        gold(K); K.torus(0, 0, 0.1, r, r * 0.16, 20, 5); gem(K, 0, 0, 0.05, r * 0.6);
+        K.pop();
+      }
+    }
   }
 
   // cutwaters
@@ -79,19 +94,19 @@ function rails(K) {
   const step = 3;
   for (const sz of [-1, 1]) {
     const z = sz * (hw + 0.05);
-    lacquer(K); K.sweep(along(-hl, hl, 48, 1.35, z), chamferRect(0.34, 0.24, 0.07));
-    gold(K); K.sweep(along(-hl, hl, 48, 1.5, z), chamferRect(0.16, 0.08, 0.02));
+    lacquer(K); K.sweep(along(-hl, hl, 48, 1.35, z), chamferRect(0.36, 0.26, 0.07));
+    gold(K); K.sweep(along(-hl, hl, 48, 1.52, z), chamferRect(0.24, 0.12, 0.03));
     lacquer(K); K.sweep(along(-hl, hl, 48, 0.85, z), chamferRect(0.14, 0.16, 0.03));
     K.sweep(along(-hl, hl, 48, 0.25, z), chamferRect(0.2, 0.2, 0.04));
     for (let a = -hl + 3; a <= hl - 2.9; a += step) {
       if (gap(a)) continue;
       const y = deckY(a);
       lacquer(K); K.box(a, y + 0.85, z, 0.34, 1.7, 0.34, { b: 0.05, skip: 'y' });
-      finial(K, a, y + 1.7, z, 0.2, 8);
+      finial(K, a, y + 1.7, z, 0.24, 8);
       if (!QUALITY.low && a + step < hl && !gap(a + step)) {
         lacquer(K, C.redDark);
         for (const o of [1, 2]) K.box(a + o, deckY(a + o) + 0.55, z, 0.12, 0.6, 0.12, { b: 0, skip: 'yY' });
-        gold(K); K.box(a + 1.5, deckY(a + 1.5) + 1.1, z, 0.22, 0.3, 0.16, { b: 0.04 });
+        gold(K); K.rbox(a + 1.5, deckY(a + 1.5) + 1.1, z, 0.3, 0.3, 0.14, 0, 0, Math.PI / 4, { b: 0.03 });
       }
     }
   }
@@ -116,13 +131,19 @@ function tower(K, H, a) {
     K.push(0, -2.3, sz * (hw + 0.72), sz > 0 ? 0 : Math.PI);
     lacquer(K, C.redDark); K.push(0, 0, 0, 0, Math.PI / 2); K.cyl(0, 0, 0, 1.05, 1.05, 0.1, 20); K.pop();
     gold(K); K.torus(0, 0, 0.12, 1.05, 0.14, 24, 6);
-    K.extrude([[0, -0.7], [0.5, 0], [0, 0.7], [-0.5, 0]], 0.05, 0.3, { b: 0.1 });
+    gem(K, 0, 0, 0.1, 0.7);
     K.pop();
   }
   lacquer(K, C.redDark);
   for (const sz of [-1, 1]) K.box(0, top - 0.5, sz * pz, px * 2 + 1.4, 0.5, 0.5, { b: 0.06 });
   for (const sx of [-1, 1]) K.box(sx * px, top - 0.5, 0, 0.5, 0.5, pz * 2 + 1.4, { b: 0.06 });
   gold(K); K.box(0, top, 0, px * 2 + 1.0, 0.4, pz * 2 + 1.0, { b: 0.08 });
+  // stepped brackets under the eaves
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    lacquer(K, C.redDark); K.box(sx * px, top - 0.15, sz * pz, 1.5, 0.3, 1.5, { b: 0.05 });
+    gold(K); K.box(sx * (px + 0.2), top + 0.1, sz * (pz + 0.2), 1.9, 0.22, 1.9, { b: 0.05 });
+    K.tube(curve([[sx * px, top - 1.8, sz * pz], [sx * (px - 0.2), top - 1.1, sz * pz], [sx * (px - 0.9), top - 0.75, sz * pz]], 5), 0.1, 5);
+  }
   // lower skirt roof
   K.push(0, top + 0.1, 0, Math.PI / 2); hipRoof(K, 0, 0, 0, pz + 1.6, px + 1.8, 1.3, { top: 2.6, ridge: 1.4, lift: 0.7, lanterns: true }); K.pop();
   // upper storey
@@ -142,7 +163,7 @@ function tower(K, H, a) {
   }
   K.push(0, y2 + 2.3, 0, Math.PI / 2); hipRoof(K, 0, 0, 0, 4.6, 3.6, 2.3, { lift: 0.8 }); K.pop();
   spire(K, 0, y2 + 4.4, 0, 2.6);
-  H.flag(0, y2 + 6.0, 0, -0.5, 3.2, 1.0, BANNERS[s > 0 ? 1 : 0]);
+  H.flag(0, y2 + 6.0, 0, -0.5, 3.6, 1.1, BANNERS[s > 0 ? 1 : 0]);
   // banners on the outward faces
   H.banner(0, top - 0.8, pz + 0.45, 0, 2.3, 4.1, BANNERS[s > 0 ? 1 : 0], s > 0 ? 2 : 0, 0.3);
   H.banner(0, top - 0.8, -pz - 0.45, Math.PI, 2.3, 4.1, BANNERS[s > 0 ? 1 : 0], 1, 0.3);
@@ -153,12 +174,14 @@ function tower(K, H, a) {
 function crest(K) {
   for (const sz of [1, -1]) {
     K.push(0, crownY(0) + 0.8, sz * (hw + 0.45), sz > 0 ? 0 : Math.PI);
-    lacquer(K, C.red); K.push(0, 0, 0, 0, Math.PI / 2); K.cyl(0, -0.3, 0, 1.45, 1.45, 0.4, 28, { bottom: true }); K.pop();
-    gold(K); K.torus(0, 0, 0.12, 1.45, 0.22, 32, 8);
-    gem(K, 0, 0, 0.1, 1.05);
+    lacquer(K, C.red); K.push(0, 0, 0, 0, Math.PI / 2); K.cyl(0, -0.3, 0, 1.5, 1.5, 0.4, 28, { bottom: true }); K.pop();
+    gold(K); K.torus(0, 0, 0.12, 1.5, 0.24, 32, 8);
+    for (let i = 0; i < 12; i++) { const t = (i / 12) * Math.PI * 2; K.ball(Math.cos(t) * 1.5, Math.sin(t) * 1.5, 0.3, 0.16, 0.16, 0.12, 6, 4, { ao: 0 }); }
+    gem(K, 0, 0, 0.1, 1.1);
+    // swept wings following the deck
     for (const s of [-1, 1]) for (let i = 0; i < 3; i++) {
-      const y = 0.5 - i * 0.5, l = 5.2 - i * 1.1;
-      K.tube(curve([[s * 1.5, y, 0], [s * (l * 0.6), y + 0.25, -0.05], [s * l, y + 0.1 - i * 0.2, -0.1]], 8), (t) => 0.2 - t * 0.17, 6);
+      const y = 0.55 - i * 0.5, l = 6.4 - i * 1.4, drop = (x) => deckY(x) - deckY(0);
+      K.tube(curve([[s * 1.5, y, 0], [s * (l * 0.55), y + 0.2 + drop(l * 0.55), -0.05], [s * l, y + drop(l) + (i ? -0.1 : 0.25), -0.1]], 10), (t) => 0.24 - t * 0.2, 6);
     }
     K.pop();
   }
@@ -174,7 +197,7 @@ function ends(K, H) {
       lacquer(K); K.cyl(a, y + 1.6, z, 0.22, 0.15, 5.4, 10);
       gold(K); K.rod([a - 1.3, y + 6.4, z + sz * 0.2], [a + 1.3, y + 6.4, z + sz * 0.2], 0.08, 0.08, 6);
       finial(K, a, y + 7, z, 0.3);
-      H.banner(a, y + 6.3, z + sz * 0.3, sz > 0 ? 0 : Math.PI, 1.9, 3.8, BANNERS[s > 0 ? 3 : 2], 1, 0.3);
+      H.banner(a, y + 6.3, z + sz * 0.3, sz > 0 ? 0 : Math.PI, 1.9, 3.8, BANNERS[s > 0 ? 2 : 3], 1, 0.3);
 
       // end pylon
       const e = s * (hl - 0.5), ey = deckY(e), ez = sz * (hw + 0.9);
@@ -182,14 +205,18 @@ function ends(K, H) {
       stone(K, C.ivory); K.box(e, ey + 4.1, ez, 2.7, 0.4, 2.7, { b: 0.08 });
       gold(K); K.box(e, ey + 3.4, ez, 2.35, 0.3, 2.35, { b: 0.05 });
       K.lathe(e, ey + 4.3, ez, [[0.9, 0], [0.5, 0.4], [0.8, 0.8], [0, 0.8]], 12);
-      nugget(K, e, ey + 5.7, ez, 0.9);
+      nugget(K, e, ey + 5.8, ez, 1.0);
+      gold(K); K.box(e, ey + 0.6, ez, 2.5, 0.5, 2.5, { b: 0.08 });
     }
+    // steps down to the bank
+    stone(K, C.stone);
+    for (let i = 0; i < 4; i++) K.box(s * (hl + 0.4 + i * 0.8), BRIDGE.low - 0.1 - i * 0.12 - 1, 0, 0.9, 2, hw * 2 + 0.4 + i * 0.3, { b: 0.04 });
     // festoon of pennants between tower and mast
     for (const sz of [1]) {
       const A = [s * (T1 + 2.2), deckY(T1) + 4.0, sz * (hw + 0.4)], B = [s * T2, deckY(T2) + 5.6, sz * (hw + 0.4)];
       const at = (t) => [lerp(A[0], B[0], t), lerp(A[1], B[1], t) - 1.4 * 4 * t * (1 - t), A[2]];
       K.mat(0xf0e0c0, 'rope'); K.tube(Array.from({ length: 13 }, (_, i) => at(i / 12)), 0.04, 4);
-      for (let i = 1; i < 10; i++) { const p = at(i / 10); if (i % 3 === 0) paperLantern(K, p[0], p[1] - 0.45, p[2], 1.1); else H.pennant(p[0], p[1], p[2], 0, 0.8, BANNERS[i % 4]); }
+      for (let i = 1; i < 10; i++) { const p = at(i / 10); if (i % 3 === 0) paperLantern(K, p[0], p[1] - 0.45, p[2], 1.1); else H.pennant(p[0], p[1], p[2], 0, 0.8, BANNERS[i % 5]); }
     }
   }
 }

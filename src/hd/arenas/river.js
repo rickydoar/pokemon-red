@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { createSky, createHorizon } from '../sky.js';
-import { createTerrain } from '../terrain.js';
+import { groundData } from '../terrain/ground.js';
+import { buildChunks } from '../terrain/mesh.js';
+import { terrainMaterial } from '../terrain/material.js';
 import { createGrass } from '../grass.js';
 import { createNature, createAmbient } from '../nature.js';
 import { createWater, createWaterfall } from '../water.js';
@@ -10,7 +12,9 @@ import { Cloth } from './river/cloth.js';
 import { buildBridge } from './river/bridge.js';
 import { buildPlaza, buildBoats } from './river/plaza.js';
 import { buildPetals, buildSkirt } from './river/life.js';
-import { plantScenery } from './river/scenery.js';
+import { plantScenery, currentWakes } from './river/scenery.js';
+import { buildCurrent } from './river/current.js';
+import { buildElder } from './river/elder.js';
 
 // River battle arena: the Nugget Bridge gauntlet. See ./index.js for the contract.
 export function build(A) {
@@ -24,7 +28,9 @@ export function build(A) {
   const cloth = new Cloth();
   const water = createWater(F, { extent: 200, flow: FLOW, falls: FALLS, fresh: true });
   const items = plantScenery(F);
-  S.add(createTerrain(F), buildSkirt(F), plazaFloor(), buildBridge(cloth), buildPlaza(cloth), cloth.build());
+  const G = groundData(F);
+  // fewer, larger chunks than the overworld uses: an arena sees most of its ground at once
+  S.add(buildChunks(F, G, terrainMaterial(G), 130), buildSkirt(F), plazaFloor(), buildBridge(cloth), buildPlaza(cloth), cloth.build(), buildCurrent(F, currentWakes()), buildElder(F));
   const parts = [createGrass(F, { arena: true }), createNature(items, { F, arena: true }), water, createWaterfall(FALLS), createAmbient(F, { arena: true }), buildBoats(), buildPetals(F)];
   for (const p of parts) S.add(p.object);
 
