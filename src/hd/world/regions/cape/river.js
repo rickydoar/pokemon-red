@@ -1,6 +1,7 @@
-import { C, CFX, TAU, seg, count, gold, glow, enamel, ashlar, finial, lamp, ring, prism, dome, face } from './kit.js';
-import { noise, fbm, smooth, lerp } from '../../../../core.js';
-import { rowboat, barge, floatLamp, buoy, jetty, piling } from './boats.js';
+import { CFX, TAU, seg, count, face } from './kit.js';
+import { noise, fbm, smooth } from '../../../../core.js';
+import { rowboat, floatLamp, buoy, jetty, piling } from './boats.js';
+import { pavilion, pagoda, festivalBoat } from './works.js';
 
 /**
  * An islet rising out of the water. r is the shoreline radius.
@@ -54,44 +55,6 @@ export function crag(B, x, z, r, h, o = {}) {
   return { top, put: (kind, dx, dz, s, opt = {}) => B.ctx.add(kind, x + dx, z + dz, s, { y: top - r * 0.25, ...opt }) };
 }
 
-/** Round riverside pavilion. */
-export function pavilion(K, r = 2.6, col = C.roof, alt = C.roof2) {
-  const n = 8;
-  ashlar(K, C.base); prism(K, 0, 0, 0, [[r + 0.9, -2, 0.7], [r + 0.75, 0.4]], { n: 8, ch: 0.08, cap: false });
-  K.mat(C.marble, 'stone'); prism(K, 0, 0.4, 0, [[r + 0.75, 0], [r + 0.9, 0.1], [r + 0.9, 0.3]], { n: 8, ch: 0.08 });
-  enamel(K); K.lathe(0, 0.71, 0, [[r * 0.7, 0], [r * 0.55, 0]], 16);
-  for (let i = 0; i < 3; i++) { K.mat(C.ivory, 'stone'); K.box(0, 0.55 - i * 0.25 - 0.3, r + 1.05 + i * 0.4, 1.8, 0.6, 0.5, { b: 0.04 }); }
-  for (let i = 0; i < n; i++) {
-    const a = ((i + 0.5) / n) * TAU, x = Math.sin(a) * r, z = Math.cos(a) * r;
-    K.mat(C.marble, 'stone'); K.lathe(x, 0.7, z, [[0.26, 0], [0.26, 0.15], [0.17, 0.3], [0.14, 3.0], [0.24, 3.2], [0.26, 3.35]], 8);
-    gold(K); ring(K, x, 3.75, z, 0.1, 0.21, 0.12, 8);
-    if (i !== n - 1) {
-      const b = ((i + 1.5) / n) * TAU, x2 = Math.sin(b) * r, z2 = Math.cos(b) * r;
-      K.mat(C.ivory, 'stone'); K.beam([x, 1.6, z], [x2, 1.6, z2], 0.16, 0.12);
-      for (let k = 1; k < 5; k++) K.box(lerp(x, x2, k / 5), 1.15, lerp(z, z2, k / 5), 0.1, 0.9, 0.1, { b: 0 });
-    }
-  }
-  K.mat(C.ivory, 'stone'); ring(K, 0, 4.25, 0, r - 0.3, r + 0.35, 0.45, 16);
-  enamel(K); ring(K, 0, 4.25, 0, r, r + 0.38, 0.2, 16);
-  K.mat(C.ivory2); K.lathe(0, 4.1, 0, [[0, 0, 0.7], [r, 0, 0.8]], 16);
-  dome(K, 0, 4.5, 0, r + 0.9, 3.4, { col, alt, shape: (t) => (t < 0.15 ? 1 - t : 0.85 * Math.pow(Math.max(0, Math.cos(((t - 0.15) / 0.85) * 1.5708)), 1.1) * (1 - 0.4 * t * t * t) + 0.03) });
-  finial(K, 0, 7.6, 0, 1.2);
-  K.rod([0, 4.2, 0], [0, 3.6, 0], 0.03, 0.03, 4); lamp(K, 0, 3.2, 0, 1.6);
-}
-
-/** Stone river lantern. */
-export function stoneLantern(K, s = 1) {
-  K.push(0, 0, 0, 0, 0, 0, s);
-  K.mat(0xc8bca6, 'stone');
-  prism(K, 0, 0, 0, [[0.5, -0.4, 0.7], [0.48, 0.2], [0.22, 0.4, 0.85], [0.18, 1.2], [0.42, 1.35], [0.42, 1.5]], { n: 6, ch: 0.1 });
-  glow(K); K.cyl(0, 1.5, 0, 0.24, 0.24, 0.45, 6, { top: false });
-  K.mat(0xc8bca6, 'stone');
-  for (let i = 0; i < 6; i++) K.box(Math.cos((i / 6) * TAU) * 0.28, 1.72, Math.sin((i / 6) * TAU) * 0.28, 0.08, 0.45, 0.08, { b: 0 });
-  prism(K, 0, 1.92, 0, [[0.3, -0.02, 0.7], [0.66, 0.04], [0.66, 0.12], [0.3, 0.3], [0.1, 0.45]], { n: 6, ch: 0.1 });
-  K.ball(0, 2.45, 0, 0.13, 0.15, 0.13, 6, 4);
-  K.pop();
-}
-
 /** Find the z of the shoreline at x, searching from the river center outward. */
 export function shoreZ(B, x, dir, z0 = -270) {
   for (let d = 0; d < 45; d += 0.5) if (B.h(x, z0 + dir * d) > B.wy) return z0 + dir * d;
@@ -138,8 +101,8 @@ export function buildRiver(B, fleet) {
   const add = (k, x, z, s, o) => ctx.add(k, x, z, s, o);
   fallsScenery(B);
 
-  B.chunk((K, at) => {
-    const lantern = (I, a, f, s) => { const [x, z] = I.at(a, f); at(x, z, 0.3, (k) => stoneLantern(k, s), I.y(x, z) - 0.05); };
+  B.chunk((K) => {
+    const lantern = (I, a, f, s) => { const [x, z] = I.at(a, f); B.works.lantern(x, I.y(x, z) - 0.05, z, s * 0.85); };
     // upstream: islets to either side so the falls stay in view
     const a = islet(B, K, 263, -281, 5.4, 1.7, { sx: 1.4, sz: 0.85, seed: 2 });
     a.put('blossom', 2.8, 0.3, 1.1); a.put('bush', 0.4, 0.5, 1.0); a.put('bush', 4.2, 0.5, 0.9); a.put('bush', 3.6, 0.6, 0.8);
@@ -156,8 +119,8 @@ export function buildRiver(B, fleet) {
     // downstream: pavilion island
     const d = islet(B, K, 340, -262, 8.5, 2.1, { sx: 1.3, sz: 0.95, seed: 3, flat: 1 });
     const pr = face(339, -262, 300, -270);
-    at(339, -262, pr, (k) => pavilion(k), d.y(339, -262) - 0.25);
-    d.put('blossom', 0.7, 0.6, 1.05); d.put('willow', -0.7, 0.6, 1.0); d.put('blossom', 0.0, 0.75, 0.7);
+    B.works.at(339, d.y(339, -262) - 0.3, -262, pr, pavilion, 0.85);
+    d.put('blossom', 0.7, 0.6, 1.05); d.put('blossom', -0.7, 0.62, 0.9); d.put('blossom', 0.0, 0.75, 0.7);
     for (let i = 0; i < 12; i++) { const an = i * 0.52 + 0.2; if (Math.abs(Math.atan2(Math.sin(an + 2.9), Math.cos(an + 2.9))) < 0.35) continue; d.put(i % 2 ? 'bush' : 'flowers', an, 0.62, 1.0 + (i % 3) * 0.15, i % 2 ? {} : { tint: [2, 3, 1, 0][(i / 2) % 4] }); }
     d.shore(6, 1.2);
     lantern(d, -2.9 + 0.4, 0.72, 1.1); lantern(d, -2.9 - 0.4, 0.72, 1.1);
@@ -177,8 +140,9 @@ export function buildRiver(B, fleet) {
     for (const [x, z] of [[281, -282], [282.2, -282.6], [303, -257], [304, -256.2]]) piling(K, x, z, -4, wy + 1.1 + D() * 0.5, 0.2, wy);
   }, { far: 380 });
 
-  fleet.moor(250, -276.5, 1.35, (k, w) => barge(k, w, 0xd8483a, 0x2f62b8), { r: 5 });
-  fleet.cruise(311, -267, 5, 6, 1.0, 1, (k, w) => barge(k, w, 0x2f8ad0, 0xb8402e));
+  fleet.moor(250, -276.5, 1.35, (k) => festivalBoat(k, 0), { r: 5 });
+  fleet.moor(330, -279, -1.2, (k) => festivalBoat(k, 2), { r: 5 });
+  fleet.cruise(311, -267, 5, 6, 1.0, 1, (k) => festivalBoat(k, 1));
   fleet.moor(254, -264, 2.2, (k) => rowboat(k, 0xe8a030));
   fleet.moor(278, -262, 0.6, (k) => rowboat(k, 0xd8483a));
   fleet.moor(322, -257, 1.4, (k) => rowboat(k, 0x3a9a6a, 0xf6e6c0));
@@ -190,6 +154,9 @@ export function buildRiver(B, fleet) {
   }
   for (const [x, z, c] of [[372, -266, 0xe8503a], [376, -280, 0xf2b83a]]) fleet.moor(x, z, 0, (k) => buoy(k, c), { amp: 0.1, r: 1 });
 
+  // a pagoda on the hill above the river, as in the arena
+  { const x = 262, z = -322; B.works.at(x, B.h(x, z) - 0.5, z, face(x, z, 292, -270), (k) => pagoda(k, 5), 0.8); B.take(x, z, 10); }
+
   // ---- banks ----
   for (let x = 228; x < 380; x += 1.5) for (const dir of [-1, 1]) {
     const px = x + D() * 1.5, sz = shoreZ(B, px, dir), cl = noise(px * 0.08, dir * 7.3);
@@ -199,7 +166,7 @@ export function buildRiver(B, fleet) {
     else if (r < 0.16) { const z = sz + dir * (D() * 2 - 0.5); if (ctx.free(px, z, 0.6) && ctx.owns(px, z)) add('rock', px, z, 0.6 + D() * 0.9, { space: 0.6 }); }
     if (cl < 0.45 && px < 350 && D() < 0.6) { const z = sz - dir * (2 + D() * 4); if (ctx.free(px, z, 0.8) && B.h(px, z) < wy - 0.3) add('lily', px, z, 1 + D() * 0.9, { y: wy }); }
   }
-  for (const [x, k, s] of [[238, 'willow', 1.3], [250, 'willow', 1.2], [258, 'blossom', 1.2], [270, 'willow', 1.1], [278, 'blossom', 1.0], [328, 'willow', 1.0]]) {
+  for (const [x, k, s] of [[238, 'blossom', 1.4], [248, 'blossom', 1.3], [258, 'willow', 1.2], [268, 'blossom', 1.3], [277, 'blossom', 1.1], [326, 'blossom', 1.1]]) {
     const z = shoreZ(B, x, -1) - 5;
     if (ctx.owns(x, z) && ctx.free(x, z, 2) && B.h(x, z) < 6) add(k, x, z, s, { space: 3 });
   }

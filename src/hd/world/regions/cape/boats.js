@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { C, FX, HP, TAU, seg, gold, glow, curve, sag, lamp, capeMesh } from './kit.js';
+import { C, FX, HP, TAU, seg, glow, curve, sag, lamp, capeMesh } from './kit.js';
 import { sailMat, motionDepth } from './mat.js';
 import { wake } from './fx.js';
 import { barrel, crate, flag } from '../../../town/props.js';
@@ -19,12 +19,12 @@ function hull(K, len, beam, depth, o) {
       K.grid(nu, 1, (u, v) => [...P(u, (i + v) / 4, s, -0.02 * (1 - v)), 0.78 + v * 0.27], { flip: s > 0, su: len, sv: 0.3 });
     }
     if (!o.deck) { K.mat(o.inner ?? 0xc89a68, 'planks'); K.grid(nu, 3, (u, v) => [...P(u, v, s, 0.05), 0.6 + v * 0.4], { flip: s < 0, su: len, sv: 1 }); }
-    if (o.gild) gold(K); else K.mat(o.rail ?? 0x9a6440, 'wood');
+    K.mat(o.rail ?? 0x9a6440, 'wood');
     K.tube(Array.from({ length: nu + 1 }, (_, i) => P(i / nu, 1, s, 0.02)), 0.05 * rs, 5);
   }
   const tp = []; for (let i = 4; i >= 0; i--) tp.push(P(0, i / 4, -1)); for (let i = 1; i <= 4; i++) tp.push(P(0, i / 4, 1));
   K.mat(o.hull, 'wood'); K.extrude(tp.map((p) => [p[0], p[1]]), -len / 2 - 0.03, -len / 2 + 0.05, { b: 0.01 });
-  if (o.gild) gold(K); else K.mat(o.rail ?? 0x9a6440, 'wood');
+  K.mat(o.rail ?? 0x9a6440, 'wood');
   K.rod(P(0, 1, -1), P(0, 1, 1), 0.05 * rs, 0.05 * rs, 5);
   const stem = []; for (let i = 0; i <= 5; i++) { const t = 0.7 + i * 0.06; stem.push([0, keel(t), (t - 0.5) * len]); } stem.push([0, sheer(1) + 0.1, len / 2 + 0.05]);
   K.tube(stem, 0.05 * rs, 5, { cap: true });
@@ -41,21 +41,6 @@ export function rowboat(K, top = 0x2f8a8a, body = 0xf6efe0) {
     K.mat(0xe0b888, 'wood'); K.rod([s * 0.3, 0.32, -1.2], [s * 0.15, 0.36, 1.0], 0.025, 0.025, 5);
     K.mat(top, 'wood'); K.rbox(s * 0.31, 0.32, -1.35, 0.16, 0.03, 0.6, 0, -s * 0.07, 0, { b: 0 });
   }
-}
-
-/** Pleasure barge with a striped canopy and lanterns. */
-export function barge(K, W, col = 0xd8483a, body = 0x2f62b8) {
-  const len = 7, H = hull(K, len, 2.3, 1.0, { hull: body, band: 0xfbf3e2, top: body, bottom: 0x8a3a30, inner: 0xd8b088, gild: true, rs: 1.3, transom: 0.3, sheer: 0.6, prow: 0.6 });
-  K.mat(0xc89868, 'planks'); K.box(0, 0.05, 0, 1.7, 0.06, 4.6, { b: 0 });
-  for (const z of [-1.6, 0, 1.6]) { K.mat(0xfff0d8, 'wood'); K.box(0, 0.4, z, 1.9, 0.08, 0.5, { b: 0.02 }); K.mat(col, 'cloth'); K.box(0, 0.5, z, 1.5, 0.12, 0.42, { b: 0.05 }); }
-  for (const x of [-0.9, 0.9]) for (const z of [-2, 0, 2]) { gold(K); K.rod([x, 0.3, z], [x, 2.35, z], 0.04, 0.04, 5); }
-  W.mat(col, 'cloth', FX.cloth); W.phase = W.R(); W.swayFn = (x) => Math.max(0, Math.abs(x) - 0.9) * 0.3;
-  W.cells(8, 8, (u, v) => { const x = (u - 0.5) * 2.5; return [x, 2.3 + 0.5 * Math.cos((x / 1.25) * HP), (v - 0.5) * 4.6]; }, (i, j) => (j % 2 ? 0xfff4e0 : col));
-  for (const s of [-1, 1]) W.cells(8, 1, (u, v) => [s * 1.25, 2.3 - v * (0.22 + 0.06 * Math.sin(u * 25)), (u - 0.5) * 4.6], (i) => (i % 2 ? 0xfff4e0 : col));
-  W.swayFn = null;
-  gold(K); K.tube(curve([[0, H.sheer(1) - 0.1, len / 2], [0, H.sheer(1) + 0.7, len / 2 + 0.4], [0, H.sheer(1) + 1.1, len / 2 + 0.2], [0, H.sheer(1) + 1.05, len / 2 - 0.15]], 8), (t) => 0.1 - t * 0.05, 6);
-  lamp(K, 0, H.sheer(1) + 0.7, len / 2 - 0.15, 1.1, { lite: true });
-  lamp(K, 0, 2.0, 0, 1.0, { lite: true });
 }
 
 /** Small fishing boat with a wheelhouse. */

@@ -2,63 +2,33 @@ import * as THREE from 'three';
 import { toon, U, GLSL } from '../../../shared.js';
 import { paintSign, canvasTexture } from '../../../town/tex.js';
 
-// Painted banners, pennants and signs for the cape, all in one atlas.
+// Pennants, windsocks, kites and the bridge's name board, all in one atlas.
 
-const W = 1024, H = 1024;
+const W = 1024, H = 512;
 // name -> [x, y, w, h]
 const RECTS = {
-  blue: [0, 0, 256, 512], red: [256, 0, 256, 512], white: [512, 0, 256, 512],
-  f1: [768, 0, 256, 128], f2: [768, 128, 256, 128], f3: [768, 256, 256, 128], sock: [768, 384, 256, 128],
-  sign: [0, 512, 1024, 200],
-  p0: [0, 712, 128, 100], p1: [128, 712, 128, 100], p2: [256, 712, 128, 100], p3: [384, 712, 128, 100],
-  kite: [512, 712, 256, 256], kite2: [768, 712, 256, 256],
-  shade: [0, 812, 512, 212], line: [512, 976, 64, 40],
+  sign: [0, 0, 1024, 200],
+  f1: [0, 200, 256, 100], f2: [256, 200, 256, 100], f3: [0, 300, 256, 100], sock: [256, 300, 256, 100],
+  p0: [0, 400, 100, 100], p1: [100, 400, 100, 100], p2: [200, 400, 100, 100], p3: [300, 400, 100, 100], line: [400, 400, 100, 100],
+  kite: [512, 200, 256, 256], kite2: [768, 200, 256, 256],
 };
-
-function star(g, x, y, r, n = 12, inner = 0.55) {
-  g.beginPath();
-  for (let i = 0; i < n * 2; i++) { const a = (i / (n * 2)) * Math.PI * 2 - Math.PI / 2, rr = i % 2 ? r * inner : r; g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
-  g.closePath(); g.fill();
-}
-function emblem(g, x, y, r, col, bg) {
-  g.fillStyle = col; g.strokeStyle = col;
-  g.lineWidth = r * 0.12; g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke();
-  star(g, x, y, r * 0.82);
-  g.fillStyle = bg; g.beginPath(); g.arc(x, y, r * 0.36, 0, 7); g.fill();
-  g.fillStyle = col; g.beginPath(); g.arc(x, y, r * 0.22, 0, 7); g.fill();
-}
 
 function paint() {
   const c = document.createElement('canvas'); c.width = W; c.height = H;
   const g = c.getContext('2d');
   const inRect = (k, fn) => { const [x, y, w, h] = RECTS[k]; g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x, y); fn(w, h); g.restore(); };
   const GOLD = '#f6c445';
-  for (const [k, bg, fg] of [['blue', '#2456b0', GOLD], ['red', '#c23a34', GOLD], ['white', '#f4ead2', '#2a5cb4']]) inRect(k, (w, h) => {
-    g.fillStyle = bg; g.fillRect(0, 0, w, h);
-    const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(0,0,20,.25)'); gr.addColorStop(0.3, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,30,.18)');
-    g.fillStyle = gr; g.fillRect(0, 0, w, h);
-    g.fillStyle = fg;
-    g.fillRect(14, 0, 14, h); g.fillRect(w - 28, 0, 14, h);
-    g.fillRect(36, 0, 5, h); g.fillRect(w - 41, 0, 5, h);
-    g.fillRect(0, 18, w, 16);
-    emblem(g, w / 2, 190, 72, fg, bg);
-    g.fillStyle = fg;
-    for (let i = -1; i <= 1; i++) { g.save(); g.translate(w / 2 + i * 46, 310 + (i ? 0 : 10)); g.rotate(Math.PI / 4); g.fillRect(-10, -10, 20, 20); g.restore(); }
-    g.strokeStyle = fg; g.lineWidth = 12;
-    g.beginPath(); g.moveTo(20, 400); g.lineTo(w / 2, 470); g.lineTo(w - 20, 400); g.stroke();
-  });
   for (const [k, a, b] of [['f1', '#d8403a', '#fbf3e0'], ['f2', '#2a62c0', GOLD], ['f3', GOLD, '#2a62c0']]) inRect(k, (w, h) => {
     g.fillStyle = a; g.fillRect(0, 0, w, h); g.fillStyle = b; g.fillRect(0, h * 0.36, w, h * 0.28); g.fillRect(0, 0, 30, h);
   });
   inRect('sock', (w, h) => { for (let i = 0; i < 5; i++) { g.fillStyle = i % 2 ? '#fbf6ec' : '#f0642e'; g.fillRect((i * w) / 5, 0, w / 5 + 1, h); } });
   const [sx, sy, sw, sh] = RECTS.sign;
-  paintSign(g, sx, sy, sw, sh, 'NUGGET BRIDGE', { bg: '#1f4590', fg: '#ffd45a', edge: '#f0b840', size: 0.56, shadow: 'rgba(5,10,40,.7)' });
+  paintSign(g, sx, sy, sw, sh, 'NUGGET BRIDGE', { bg: '#3a2c34', fg: '#f6c04a', edge: '#e0a030', size: 0.56, shadow: 'rgba(10,4,8,.8)' });
   ['#2a62c0', GOLD, '#fbf3e0', '#d8403a'].forEach((col, i) => inRect('p' + i, (w, h) => { g.fillStyle = col; g.fillRect(0, 0, w, h); }));
   for (const [k, a, b] of [['kite', '#e8483a', '#ffd04a'], ['kite2', '#2f8ad8', '#fbf6ec']]) inRect(k, (w, h) => {
     g.fillStyle = a; g.fillRect(0, 0, w, h); g.fillStyle = b; g.fillRect(0, 0, w / 2, h / 2); g.fillRect(w / 2, h / 2, w / 2, h / 2);
     g.fillStyle = '#fff8e8'; g.beginPath(); g.arc(w / 2, h / 2, 40, 0, 7); g.fill(); g.fillStyle = a; g.beginPath(); g.arc(w / 2, h / 2, 24, 0, 7); g.fill();
   });
-  inRect('shade', (w, h) => { for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#fbf6ec' : '#2a8a9a'; g.fillRect((i * w) / 8, 0, w / 8 + 1, h); } });
   inRect('line', (w, h) => { g.fillStyle = '#f4ecdc'; g.fillRect(0, 0, w, h); });
   return canvasTexture(c);
 }
@@ -126,18 +96,10 @@ export class Banners {
     }
     for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = base + j * (nu + 1) + i, b = a + nu + 1; this.i.push(a, b, b + 1, a, b + 1, a + 1); }
   }
-  /** Hanging pointed banner, top center at o. */
-  banner(name, o, ry, w, h, amp = 0.35) {
-    this.sheet(name, o, ry, 4, 8, (u, v) => { const s = Math.abs(u - 0.5) * 2; return [(u - 0.5) * w, -v * h * (1 - 0.16 * s * v), Math.sin(u * 9) * 0.03 * v, Math.pow(v, 1.3)]; }, amp, 0);
-  }
   /** Pennant flying downwind from o. */
   pennant(name, o, len, h, amp = 0.3) {
     const d = U.uWind.value, ry = Math.atan2(-d.y, d.x);
     this.sheet(name, o, ry, 8, 2, (u, v) => [u * len, (0.5 - v) * h * (1 - u * 0.92), 0, u], amp, 1);
-  }
-  flag(name, o, len, h, amp = 0.3) {
-    const d = U.uWind.value, ry = Math.atan2(-d.y, d.x);
-    this.sheet(name, o, ry, 8, 3, (u, v) => [u * len, (0.5 - v) * h, 0, u], amp, 1);
   }
   /** Windsock: an open tapered tube. */
   sock(o, len, r) {
@@ -146,14 +108,6 @@ export class Banners {
   }
   tri(name, o, ry, w, h) { this.sheet(name, o, ry, 1, 2, (u, v) => [(u - 0.5) * w * (1 - v * 0.98), -v * h, 0, v], 0.16, 0); }
   sign(o, ry, w, h) { this.sheet('sign', o, ry, 1, 1, (u, v) => [(u - 0.5) * w, (0.5 - v) * h, 0, 0], 0, 2); }
-  /** Sagging canopy between four corners. */
-  canopy(name, A, B, Cc, D, drop = 0.3) {
-    this.sheet(name, [0, 0, 0], 0, 8, 6, (u, v) => {
-      const p = [0, 1, 2].map((k) => (A[k] * (1 - u) + B[k] * u) * (1 - v) + (D[k] * (1 - u) + Cc[k] * u) * v);
-      const s = Math.sin(u * Math.PI) * Math.sin(v * Math.PI); p[1] -= drop * s;
-      return [...p, s];
-    }, 0.12, 0);
-  }
   /** String of pennants between two points. */
   bunting(A, B, drop, n) {
     const ry = Math.atan2(-(B[2] - A[2]), B[0] - A[0]), w = Math.min(0.5, (Math.hypot(B[0] - A[0], B[2] - A[2]) / n) * 0.8);
@@ -200,4 +154,3 @@ export class Banners {
     return m;
   }
 }
-export const bannerMaterial = () => { materials(); return mat; };

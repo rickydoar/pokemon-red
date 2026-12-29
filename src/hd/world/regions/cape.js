@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { makeBuilder } from './cape/kit.js';
-import { setDeck } from './cape/mat.js';
 import { Banners } from './cape/cloth.js';
 import { Foliage } from './cape/foliage.js';
 import { Rocks } from './cape/rocks.js';
 import { Foam, gulls, breeze } from './cape/fx.js';
 import { buildBridge } from './cape/bridge.js';
+import { makeWorks } from './cape/works.js';
 import { makeFleet } from './cape/boats.js';
 import { buildRiver } from './cape/river.js';
 import { buildCoast, buildWilds } from './cape/coast.js';
@@ -15,13 +15,12 @@ import { buildGarden } from './cape/garden.js';
 // Dressing for the cape region: Nugget Bridge, the river below the falls and Route 25.
 // See ../index.js for the context passed in.
 export function build(ctx) {
-  const N = ctx.G.NUGGET;
-  setDeck(N.x, (N.z0 + N.z1) / 2, N.hw, (N.z0 - N.z1) / 2);
   const B = makeBuilder(ctx);
   B.banners = new Banners();
   B.leaves = new Foliage();
   B.rocks = new Rocks(B.wy);
   B.foam = new Foam(B.wy);
+  B.works = makeWorks(B);
   const fleet = makeFleet(B);
 
   buildBridge(B);
@@ -31,6 +30,7 @@ export function build(ctx) {
   buildRiver(B, fleet);
   buildWilds(B);
   fleet.finish();
+  B.works.finish();
 
   const put = (m, far) => { if (m) B.object(m, far); };
   for (const m of B.rocks.build()) put(m, 600);

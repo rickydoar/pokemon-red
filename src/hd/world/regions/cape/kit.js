@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { Kit, FX, mul, mix, rgb, chamferRect, curve, sag, archPts, circlePts } from '../../../town/kit.js';
+import { Kit, FX, curve, sag, archPts } from '../../../town/kit.js';
 import { QUALITY } from '../../../shared.js';
 import { rng } from '../../../../core.js';
 import { CFX, solidMat, sailMat, motionDepth } from './mat.js';
 
-export { FX, CFX, mul, mix, rgb, chamferRect, curve, sag, archPts, circlePts };
+export { FX, CFX, curve, sag, archPts };
 export const Q = QUALITY.k;
 export const HP = Math.PI / 2, TAU = Math.PI * 2;
 export const seg = (n, min = 4) => Math.max(min, Math.round(n * Math.min(1.15, 0.55 + 0.45 * Q)));
@@ -12,10 +12,8 @@ export const count = (n) => Math.max(1, Math.round(n * Q));
 export const face = (x, z, tx, tz) => Math.atan2(tx - x, tz - z);
 
 export const C = {
-  ivory: 0xf2e2c4, ivory2: 0xe2cdaa, marble: 0xfbf0da, sand: 0xd6bc98, base: 0xb8a690,
-  gold: 0xf4c45a, goldDeep: 0xe8a848,
-  blue: 0x2c5cb0, blueDeep: 0x1f3f86, roof: 0x2f6cc0, roof2: 0x4a8ed8,
-  red: 0xd8483a, white: 0xfbf6ec, teal: 0x2a8a94, iron: 0x34404e, wood: 0xa8703f, woodDark: 0x7e5034,
+  gold: 0xf2b23a, goldDeep: 0xd8942c,
+  teal: 0x2a8a94, iron: 0x34404e, woodDark: 0x7e5034,
 };
 
 export const gold = (K, c = C.gold) => K.mat(c, 'plain', CFX.gold);
@@ -158,36 +156,6 @@ export function lamp(K, x, y, z, s = 1, o = {}) {
   K.pop();
 }
 
-/** Faceted gold nugget made of a few overlapping lumps. */
-export function nugget(K, x, y, z, r, flat = 1, lumps = 1) {
-  gold(K);
-  const one = (cx, cy, cz, rr) => {
-    const n = rr > 0.5 ? 9 : 7, m = 5, ph = K.R() * 6, P = [];
-    for (let i = 0; i <= m; i++) {
-      const row = [], t = (i / m) * Math.PI;
-      for (let j = 0; j < n; j++) {
-        const a = ((j + (i % 2) * 0.5) / n) * TAU + ph, kk = rr * (i === 0 || i === m ? 0.85 : 0.82 + K.R() * 0.36);
-        row.push([cx + Math.cos(a) * Math.sin(t) * kk * 1.1, cy - Math.cos(t) * kk, cz + Math.sin(a) * Math.sin(t) * kk * flat]);
-      }
-      P.push(row);
-    }
-    const tri = (a, b, c) => {
-      const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
-      let nx = u[1] * v[2] - u[2] * v[1], ny = u[2] * v[0] - u[0] * v[2], nz = u[0] * v[1] - u[1] * v[0];
-      const l = Math.hypot(nx, ny, nz); if (l < 1e-9) return; nx /= l; ny /= l; nz /= l;
-      if (nx * (a[0] + b[0] + c[0] - 3 * cx) + ny * (a[1] + b[1] + c[1] - 3 * cy) + nz * (a[2] + b[2] + c[2] - 3 * cz) < 0) { nx = -nx; ny = -ny; nz = -nz; }
-      const id = [a, b, c].map((p) => { const o = [p[0] - cx, p[1] - cy, p[2] - cz], ol = Math.hypot(...o) || 1; return K.v(p[0], p[1], p[2], nx + (o[0] / ol) * 0.25, ny + (o[1] / ol) * 0.25, nz + (o[2] / ol) * 0.25); });
-      K.otri(...id);
-    };
-    for (let i = 0; i < m; i++) for (let j = 0; j < n; j++) {
-      const a = P[i][j], b = P[i][(j + 1) % n], c = P[i + 1][(j + 1) % n], d = P[i + 1][j];
-      tri(a, b, c); tri(a, c, d);
-    }
-  };
-  one(x, y, z, r);
-  for (let i = 1; i < lumps; i++) { const [ox, oy, k] = [[0.62, -0.42, 0.62], [-0.6, -0.38, 0.55], [0.3, 0.55, 0.5]][(i - 1) % 3]; one(x + ox * r, y + oy * r, z, r * k, flat); }
-}
-
 /** Flat ring in the XZ plane. */
 export function ring(K, x, y, z, r0, r1, h, n = 16) {
   const b = Math.min(h * 0.3, (r1 - r0) * 0.5);
@@ -217,57 +185,4 @@ export function prism(K, x, y, z, prof, { n = 4, ch = 0.12, cap = true, a0 = 0, 
   }
   const [r, yy, k = 1] = prof[prof.length - 1];
   if (cap && r > 0) K.face(out.map((o) => [x + o[0] * r, y + yy, z + o[1] * r * sz]), [0, 1, 0], k);
-}
-
-/** Sunburst emblem in the XY plane. */
-export function sunburst(K, x, y, z, r, n = 12, depth = 0.08, back = true) {
-  gold(K);
-  K.push(x, y, z);
-  for (let i = 0; i < n; i++) {
-    const L = i % 2 ? r * 0.74 : r, w = r * (n > 12 ? 0.13 : 0.17);
-    K.push(0, 0, 0, 0, 0, (i / n) * TAU);
-    for (const f of back ? [1, -1] : [1]) {
-      const a = K.v(-w, r * 0.3, 0, -0.7, 0.1, f), b = K.v(w, r * 0.3, 0, 0.7, 0.1, f), t = K.v(0, L, 0, 0, 0.3, f), m = K.v(0, r * 0.3, depth * f, 0, 0.1, f);
-      K.otri(a, m, t); K.otri(m, b, t);
-    }
-    K.pop();
-  }
-  K.pop();
-}
-
-/** Enamel roundel with a gilded sun, facing +Z. */
-export function roundel(K, x, y, z, r) {
-  K.push(x, y, z);
-  enamel(K, C.blueDeep); K.extrude(circlePts(r, 18), -0.1, 0.06, { b: 0, back: false });
-  gold(K); K.torus(0, 0, 0.07, r, r * 0.12, seg(16, 12), 4);
-  sunburst(K, 0, 0, 0.09, r * 0.84, 12, r * 0.14, false);
-  K.ball(0, 0, 0.12, r * 0.3, r * 0.3, r * 0.2, 10, 5);
-  K.pop();
-}
-
-/** Raised lozenge on a +Z face. */
-export function lozenge(K, x, y, z, w, h, d = 0.06) {
-  const P = [[0, h], [w, 0], [0, -h], [-w, 0]];
-  for (let i = 0; i < 4; i++) {
-    const a = P[i], b = P[(i + 1) % 4], nx = (a[0] + b[0]) / w, ny = (a[1] + b[1]) / h;
-    K.otri(K.v(x + a[0], y + a[1], z, nx * 0.6, ny * 0.6, 1), K.v(x + b[0], y + b[1], z, nx * 0.6, ny * 0.6, 1), K.v(x, y, z + d, nx * 0.6, ny * 0.6, 1));
-  }
-}
-
-/** Smooth glazed dome with gilded ribs. shape(t) -> radius fraction. */
-export function dome(K, x, y, z, r, h, { col = C.roof, alt = C.roof2, ribs = 8, shape, n = 16, rows = 8 } = {}) {
-  const S = shape || ((t) => (t < 0.08 ? 1 - t * 1.2 : Math.pow(Math.max(0, Math.cos(((t - 0.08) / 0.92) * HP)), 0.9) * 0.9 * (1 - 0.35 * t * t) + 0.03));
-  const prof = (o = 0) => Array.from({ length: rows + 1 }, (_, i) => { const t = i / rows; return [S(t) * r + o, t * h, 0.8 + t * 0.3]; });
-  K.mat(C.ivory2, 'plain'); K.lathe(x, y, z, [[0, 0.1, 0.6], [S(0) * r, 0, 0.8]], n);
-  // alternating glazed gores
-  for (let i = 0; i < ribs; i++) {
-    K.mat(i % 2 ? alt : col, 'clay', FX.gloss);
-    K.lathe(x, y, z, prof(), Math.max(2, Math.round(n / ribs) + 1), { a0: (i / ribs) * TAU, arc: TAU / ribs });
-  }
-  gold(K);
-  ring(K, x, y + 0.02, z, S(0) * r - 0.15, S(0) * r + 0.1, 0.2, n);
-  for (let i = 0; i < ribs; i++) {
-    const a = (i / ribs) * TAU;
-    K.tube(prof(0.03).slice(0, rows).map(([rr, yy]) => [x + Math.cos(a) * rr, y + yy, z + Math.sin(a) * rr]), (t) => r * 0.05 * (1 - t * 0.6), 4);
-  }
 }

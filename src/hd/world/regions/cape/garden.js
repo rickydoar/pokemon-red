@@ -1,5 +1,4 @@
-import * as THREE from 'three';
-import { FX, HP, TAU, count, gold, glow, enamel, lamp, capeMesh } from './kit.js';
+import { FX, HP, TAU, count, gold, enamel, lamp } from './kit.js';
 import { FLOWERS, pot } from '../../../town/parts.js';
 import * as P from '../../../town/props.js';
 import { hedge, telescope, topiary, steppingStones } from './coast.js';
@@ -110,37 +109,6 @@ function border(B, a, b, tint, tint2 = tint) {
   }
 }
 
-/** Bill's backyard research gear: a dish, a console and an anemometer mast. */
-function research(B, K, x, z) {
-  const ok = B.prop(K, x, z, -2.2, 1.2, (k) => {
-    k.mat(0xc8c0b0, 'stone'); k.cyl(0, -0.3, 0, 0.9, 0.8, 0.6, 12);
-    enamel(k, 0x5a6a7a); k.cyl(0, 0.3, 0, 0.2, 0.15, 1.7, 8);
-    k.push(0, 2.1, 0, 0, 0.7);
-    enamel(k, 0xf4f0e6); k.lathe(0, 0, 0, [[0, -0.1], [0.7, 0.05], [1.3, 0.45], [1.35, 0.55], [1.28, 0.55], [0.7, 0.18], [0, 0.05]], 18);
-    enamel(k, 0xd8483a); k.lathe(0, 0, 0, [[1.34, 0.44], [1.38, 0.56]], 18);
-    k.mat(0x5a6a7a); for (let i = 0; i < 3; i++) { const a = (i / 3) * TAU; k.rod([Math.cos(a) * 1.1, 0.42, Math.sin(a) * 1.1], [0, 1.2, 0], 0.025, 0.025, 4); }
-    glow(k, 0x40c8ff); k.ball(0, 1.22, 0, 0.12, 0.12, 0.12, 8, 5);
-    k.pop();
-    enamel(k, 0x3f8a9a); k.box(1.1, 0.5, 0.3, 0.7, 1.1, 0.5, { b: 0.05 });
-    glow(k, 0x60ff90); k.box(1.1, 0.8, 0.56, 0.4, 0.22, 0.02, { b: 0 });
-    glow(k, 0xff6040); k.ball(1.0, 0.5, 0.56, 0.05, 0.05, 0.03, 6, 4); glow(k, 0xffd040); k.ball(1.2, 0.5, 0.56, 0.05, 0.05, 0.03, 6, 4);
-  }, 0.9);
-  if (!ok) return;
-  const mx = x + 2.2, mz = z - 1.2;
-  if (!B.prop(K, mx, mz, 0, 0.2, (k) => {
-    enamel(k, 0xd8dce0); k.cyl(0, -0.2, 0, 0.07, 0.05, 4.6, 6);
-    k.mat(WHITE, 'wood'); k.box(0, 1.6, 0, 0.6, 0.5, 0.5, { b: 0.03 }); k.mat(TEAL, 'wood'); k.box(0, 1.9, 0, 0.75, 0.08, 0.65, { b: 0.02 });
-  }, 0.3)) return;
-  const k = B.kit();
-  for (let i = 0; i < 3; i++) {
-    k.push(0, 0, 0, (i / 3) * TAU); k.mat(0x5a6a7a); k.rod([0, 0, 0], [0.5, 0, 0], 0.02, 0.02, 3);
-    enamel(k, 0xd8483a); k.ball(0.5, 0, 0.05, 0.12, 0.12, 0.12, 6, 4); k.pop();
-  }
-  const m = capeMesh(k); m.position.set(mx, B.h(mx, mz) + 4.45, mz);
-  B.object(m, 150, new THREE.Sphere(m.position.clone(), 1));
-  B.anim((dt, t) => { m.rotation.y = t * 5; });
-}
-
 function teaTable(K) {
   K.mat(WHITE, 'wood'); K.lathe(0, 0, 0, [[0.35, 0], [0.08, 0.1], [0.06, 0.7], [0.7, 0.74], [0.7, 0.8], [0, 0.8]], 14);
   enamel(K, 0x5aa8d8); K.ball(0, 0.93, 0, 0.15, 0.13, 0.15, 8, 6); K.rod([0.1, 0.92, 0], [0.25, 1.02, 0], 0.03, 0.02, 5);
@@ -177,28 +145,27 @@ export function buildGarden(B, fleet) {
     fence(B, K, [[gx, -313.1], [gx, -320.5], [357, -321.5]]);
     fence(B, K, [[gx, -303.5], [gx, -297.5], [356, -296.5]]);
     B.prop(K, 344.9, -312.9, -HP, 0.2, (k) => P.mailbox(k, TEAL), 0.15);
-    topiary(B, 348.2, -312.6, 0.55, { cone: true, h: 2.1 }); topiary(B, 348.2, -304.0, 0.55, { cone: true, h: 2.1 });
+    topiary(B, 347.8, -312.8, 0.5, { cone: true, h: 2.1 }); topiary(B, 347.8, -303.8, 0.5, { cone: true, h: 2.1 });
 
     // south garden: tea under a pergola
-    roseArch(B, K, 350.8, -302.2, 0.32, 1.2);
-    pergola(B, K, 357.5, -299.3, 0.1);
-    B.prop(K, 357.5, -299.3, 0.1, 1.0, teaTable, 0.8);
+    roseArch(B, K, 350.4, -302.0, 0.32, 1.2);
+    pergola(B, K, 357.5, -298.9, 0.1, 1.8, 1.3);
+    B.prop(K, 357.5, -298.9, 0.1, 1.0, teaTable, 0.8);
     bed(B, K, 348.3, -299.4, 1.1, 0);
     B.prop(K, 353, -298.4, 0.2, 0.5, birdbath, 0.4);
     shrub(361.8, -299.5, 0.8, 1);
-    B.prop(K, 360.5, -301.2, 0, 0.3, (k) => pot(k, 0, 0, 0, 1.3, FLOWERS[1]), 0.3);
+    B.prop(K, 361.2, -301.6, 0, 0.3, (k) => pot(k, 0, 0, 0, 1.3, FLOWERS[1]), 0.3);
     B.prop(K, 366.5, -302, 1.3, 2.0, (k, c) => P.vegPatch(c, 3.2, 2.8), 0);
     B.prop(K, 364.2, -299.6, 1, 0.2, (k) => P.wateringCan(k), 0);
     for (let i = 0; i < 8; i++) { const x = 370 + (i % 2) * 0.6, z = -300 - i * 0.8; if (B.ok(x, z, 0.2)) { K.push(x, B.h(x, z), z, -1.3); P.sunflower(K, 1.7 + (i % 3) * 0.25); K.pop(); } }
 
-    // north garden: blossoms and Bill's research corner
-    roseArch(B, K, 350.8, -314.3, 2.8, 1.2);
+    // north garden: blossoms and a quiet corner
+    roseArch(B, K, 350.4, -314.6, 2.8, 1.2);
     bed(B, K, 348.5, -318.2, 1.2, 2);
-    research(B, K, 360.5, -318);
+    bed(B, K, 360.5, -318.6, 1.3, 3);
     B.prop(K, 355, -319.4, 0.1, 0.9, (k, c) => { P.bench(k, 0x3f8a9a); c.rect(0, 0, 1, 0.35); }, 0);
     B.prop(K, 352.6, -318.6, -1.2, 0.15, birdhouse, 0.12);
     shrub(364.5, -316, 0.9, 3);
-    B.prop(K, 358.2, -320.3, 0.4, 0.5, (k) => { P.crate(k, 0.8); k.push(0, 0.8, 0, 0.5); P.crate(k, 0.5); k.pop(); });
 
     // back garden
     if (B.ok(366.5, -307, 0.2) && B.ok(366.5, -313, 0.2)) P.laundry(B.town(K), [366.5, -307], [366.5, -313]);
@@ -208,8 +175,8 @@ export function buildGarden(B, fleet) {
     B.prop(K, 371, -308, HP, 0.4, telescope, 0.3);
     B.prop(K, 370, -312.5, 1.2, 0.9, (k, c) => { P.bench(k, 0x3f8a9a); c.rect(0, 0, 1, 0.35); }, 0);
 
-    steppingStones(B, K, [[350, -304.6], [351.2, -301], [355, -299.8]]);
-    steppingStones(B, K, [[350, -312], [351.2, -315.5], [355, -317.2]]);
+    steppingStones(B, K, [[349.8, -304.6], [350.9, -300.6], [355, -299.8]]);
+    steppingStones(B, K, [[349.8, -312], [350.9, -316], [355, -317.4]]);
 
     // Bill's landing on the bay
     let sz = -322; while (B.h(362, sz) > B.wy && sz > -345) sz -= 0.5;

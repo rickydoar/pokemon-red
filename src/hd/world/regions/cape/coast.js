@@ -1,10 +1,12 @@
 import * as THREE from 'three';
-import { C, FX, HP, TAU, count, gold, enamel, sag, lamp, prism, face, capeMesh } from './kit.js';
+import { C, FX, HP, TAU, count, gold, enamel, lamp, prism, face, capeMesh } from './kit.js';
 import { U } from '../../../shared.js';
 import { coneRoof } from '../../../town/parts.js';
 import * as P from '../../../town/props.js';
 import { fbm, noise, lerp, smooth } from '../../../../core.js';
 import { sailboat, trawler, buoy } from './boats.js';
+import { C as NC } from '../../../arenas/river/mats.js';
+import { gold as gild, lacquer, stone, finial } from '../../../arenas/river/parts.js';
 
 const WHITE = 0xfbf6ec, WOODS = [0xc4925e, 0xb07c4c, 0xd2a470];
 
@@ -54,25 +56,25 @@ function reserve(B, W, x, z, r, view = 26) {
 function rail(B, K, pts, style) {
   pts.forEach(([px, pz], i) => {
     const y = B.h(px, pz);
-    if (style === 'stone') {
-      K.mat(C.ivory2, 'stone'); K.box(px, y + 0.35, pz, 0.42, 1.3, 0.42, { b: 0.05, ao: 0.25 });
-      K.mat(C.marble, 'stone'); K.box(px, y + 1.05, pz, 0.54, 0.12, 0.54, { b: 0.04 });
-      gold(K); K.ball(px, y + 1.22, pz, 0.14, 0.14, 0.14, 8, 5);
+    if (style === 'lacquer') {
+      const N = B.works.K;
+      lacquer(N); N.box(px, y + 0.45, pz, 0.26, 1.8, 0.26, { b: 0.04, skip: 'y' }); finial(N, px, y + 1.35, pz, 0.18, 8);
     } else {
-      K.mat(style === 'wood' ? 0x9a6a44 : WHITE, 'wood'); K.box(px, y + 0.3, pz, 0.18, 1.7, 0.18, { b: 0.03, ao: 0.3 });
+      K.mat(WHITE, 'wood'); K.box(px, y + 0.3, pz, 0.18, 1.7, 0.18, { b: 0.03, ao: 0.3 });
       K.mat(C.teal, 'wood'); K.ball(px, y + 1.2, pz, 0.13, 0.11, 0.13, 8, 4);
     }
     if (!i) return;
     const [qx, qz] = pts[i - 1], qy = B.h(qx, qz), len = Math.hypot(px - qx, pz - qz);
-    if (style === 'stone') {
-      K.mat(C.marble, 'stone'); K.beam([qx, qy + 0.9, qz], [px, y + 0.9, pz], 0.3, 0.14, { b: 0.04 });
-      K.mat(C.ivory2, 'stone'); K.beam([qx, qy + 0.05, qz], [px, y + 0.05, pz], 0.36, 0.4, { b: 0.04 });
-      K.mat(C.ivory, 'stone');
-      for (let k = 1; k < 4; k++) { const t = k / 4; K.lathe(lerp(qx, px, t), lerp(qy, y, t) + 0.22, lerp(qz, pz, t), [[0.09, 0], [0.11, 0.2], [0.05, 0.45], [0.09, 0.62]], 6); }
+    const seg = (N, h, w, t, o) => N.beam([qx, qy + h, qz], [px, y + h, pz], w, t, o);
+    if (style === 'lacquer') {
+      const N = B.works.K;
+      stone(N, NC.ivory); seg(N, 0.0, 0.5, 0.5, { b: 0.05 });
+      lacquer(N); seg(N, 1.05, 0.26, 0.18, { b: 0.05 }); seg(N, 0.68, 0.1, 0.12, { b: 0.02 });
+      gild(N); seg(N, 1.17, 0.16, 0.07, { b: 0.02 });
+      lacquer(N, NC.redDark); for (const t of [0.33, 0.67]) N.box(lerp(qx, px, t), lerp(qy, y, t) + 0.46, lerp(qz, pz, t), 0.1, 0.44, 0.1, { b: 0 });
     } else {
-      K.mat(style === 'wood' ? 0xc08a58 : WHITE, 'wood'); K.beam([qx, qy + 1.0, qz], [px, y + 1.0, pz], 0.16, 0.1, { b: 0.02 });
-      if (style === 'wood') { K.mat(0xdcc08a, 'rope'); for (const h of [0.4, 0.7]) K.tube(sag([qx, qy + h, qz], [px, y + h, pz], 0.14, 5), 0.035, 4); }
-      else { K.mat(WHITE, 'wood'); for (let k = 1; k < 5; k++) { const t = k / 5; K.box(lerp(qx, px, t), lerp(qy, y, t) + 0.5, lerp(qz, pz, t), 0.06, 1.0, 0.06, { b: 0 }); } }
+      K.mat(WHITE, 'wood'); seg(K, 1.0, 0.16, 0.1, { b: 0.02 });
+      for (let k = 1; k < 5; k++) { const t = k / 5; K.box(lerp(qx, px, t), lerp(qy, y, t) + 0.5, lerp(qz, pz, t), 0.06, 1.0, 0.06, { b: 0 }); }
     }
     B.rect((px + qx) / 2, (pz + qz) / 2, len / 2, 0.15, Math.atan2(-(pz - qz), px - qx));
   });
@@ -96,11 +98,11 @@ function terrace(B, K, x, z, r, rings) {
 /** Stone terrace above the falls. */
 function fallsLookout(B, K, x, z, ry) {
   const r = 3.2, { W, put } = frame(B, K, x, z, ry);
-  terrace(B, K, x, z, r, [[0.05, 1.0, 8, [0x4a78c0, 0xe8c070]], [1.0, 2.1, 12], [2.1, r, 18]]);
-  rail(B, K, arcPts(W, r, 1.8, 7), 'stone');
+  terrace(B, K, x, z, r, [[0.05, 1.0, 10, [0xd9a0a0, 0xeed8cc]], [1.0, 2.3, 12], [2.3, r, 18, [0x5f8f92, 0x7aa0a0]]]);
+  rail(B, K, arcPts(W, r, 1.8, 7), 'lacquer');
   put(1.0, r - 0.8, 0.1, telescope);
-  put(-1.9, -0.4, 1.0, (k) => P.bench(k, 0x3f6aa8), 0.6);
-  for (const a of [-2.1, 2.1]) { const [px, pz] = W(Math.sin(a) * (r + 0.7), Math.cos(a) * (r + 0.7)); B.leaves.topiary(px, B.h(px, pz) + 0.4, pz, 0.7, { h: 0.6, flowers: [0xffd23a, 0xfff4e0], pal: 7 }); }
+  put(-1.9, -0.4, 1.0, (k) => P.bench(k, 0xb8402e), 0.6);
+  for (const a of [-2.1, 2.1]) { const [px, pz] = W(Math.sin(a) * (r + 0.7), Math.cos(a) * (r + 0.7)); B.leaves.topiary(px, B.h(px, pz) + 0.4, pz, 0.7, { h: 0.6, flowers: [0xff8fb0, 0xfff4f0], pal: 7 }); }
   reserve(B, W, x, z, r, 40);
   return W;
 }
@@ -326,7 +328,7 @@ export function buildWilds(B) {
   const feeder = (x, z) => x < 222 && Math.abs(z + 272) < 13;
 
   // hand-placed trees inside the corridor (deterministic colliders)
-  for (const [k, x, z, s] of [['tree', 290, -312.5, 1.0], ['birch', 304, -293.5, 0.9], ['blossom', 325.5, -302.5, 0.85]]) {
+  for (const [k, x, z, s] of [['blossom', 290, -312.5, 1.0], ['birch', 304, -293.5, 0.9], ['blossom', 325.5, -302.5, 0.85]]) {
     if (B.ok(x, z, 0.8)) ctx.add(k, x, z, s, { solid: 0.5, space: 2.5, r: R() * 6.28 }); else B.skipped.push([x, z]);
   }
   // woodland on the hills; the cape itself stays open to the breeze
@@ -341,7 +343,7 @@ export function buildWilds(B) {
     if (fbm(x * 0.04, z * 0.04) < 0.38 + (e > 60 ? 0.05 : 0)) continue;
     if (slope(x, z) > 0.75 || !ctx.free(x, z, e > 50 ? 4.5 : 3.2)) continue;
     const r = D();
-    const kind = h > 16 ? (r < 0.6 ? 'pine' : 'tree') : r < 0.12 ? 'blossom' : r < 0.24 ? 'birch' : r < 0.38 ? 'pine' : 'tree';
+    const kind = z > -325 && x < 290 && h < 22 && r < 0.55 ? 'blossom' : h > 16 ? (r < 0.6 ? 'pine' : 'tree') : r < 0.12 ? 'blossom' : r < 0.24 ? 'birch' : r < 0.38 ? 'pine' : 'tree';
     ctx.add(kind, x, z, 0.9 + D() * 0.7, { space: e > 50 ? 3.4 : 2.6 });
   }
   // a few wind-shaped trees on the point
