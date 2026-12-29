@@ -128,7 +128,7 @@ function rowboat(K, col) {
 }
 /** Carp streamer swimming downwind. */
 function windsock(C, x, y, z, len, col) {
-  const yaw = C.K.world(1, 0, 0).sub(C.K.world(0, 0, 0)), dir = Math.atan2(-yaw.z, yaw.x) + Math.PI - 0.3;
+  const yaw = C.K.world(1, 0, 0).sub(C.K.world(0, 0, 0)), dir = Math.atan2(-yaw.z, yaw.x) - 0.35;
   const p = C.K.world(x, y, z), W = C.F2;
   W.M.identity(); W.NM.identity(); W.push(p.x, p.y, p.z, dir);
   W.mat(col, 'cloth'); W.phase = W.R();
@@ -210,9 +210,9 @@ export function fisherHouse(C, b) {
   C.put(hw + 1.3, 0.8, HP + 0.15, (P) => { rowboat(P.K, 0xe07a8a); P.rect(0, 0, 1.6, 0.65); });
   c.facade(K, 3, hw, hd, () => net(C, 0, 3.4, 0.3, 2.0, 1.8));
   // windsock mast
-  const mx = -hw - 1.0, mz = hd + 1.0;
-  K.mat(0xc8a07a, 'wood'); K.cyl(mx, -0.2, mz, 0.09, 0.06, 7.4, 8); K.mat(PAL.brass, 'plain', FX.gloss); K.ball(mx, 7.25, mz, 0.14, 0.14, 0.14, 8, 6);
-  windsock(C, mx, 6.7, mz, 2.8, 0xf0603a); windsock(C, mx, 5.6, mz, 2.3, 0x3a80e0); windsock(C, mx, 4.7, mz, 1.8, 0xf0a030);
+  const mx = -hw - 1.2, mz = hd + 2.0;
+  K.mat(0xc8a07a, 'wood'); K.cyl(mx, -0.2, mz, 0.09, 0.06, 8.4, 8); K.mat(PAL.brass, 'plain', FX.gloss); K.ball(mx, 8.25, mz, 0.14, 0.14, 0.14, 8, 6);
+  windsock(C, mx, 7.7, mz, 2.6, 0xf0603a); windsock(C, mx, 6.7, mz, 2.2, 0x3a80e0); windsock(C, mx, 5.85, mz, 1.8, 0xf0a030);
   C.circ(mx, mz, 0.15);
   return 9;
 }
