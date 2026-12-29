@@ -7,11 +7,10 @@ export const f = (v) => (+v).toFixed(5);
 export const v2 = (a, b) => `vec2(${f(a)},${f(b)})`;
 export const v3 = (a) => `vec3(${f(a[0])},${f(a[1])},${f(a[2])})`;
 export const add = (a, b, s = 1) => [a[0] + b[0] * s, a[1] + b[1] * s, a[2] + b[2] * s];
-export const mix3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 export const norm = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 
 /** Tangent frame on the surface, matching the kit's eye projection. */
-export function frame(n) {
+function frame(n) {
   const N = new THREE.Vector3(...n).normalize();
   const R = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), N).normalize();
   return { N: N.toArray(), R: R.toArray(), U: new THREE.Vector3().crossVectors(N, R).toArray() };
@@ -63,9 +62,7 @@ DIRS.push([0, -1, 0], [0, 1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]);
 function probes(geo, nb) {
   const P = geo.attributes.position.array, SI = geo.attributes.skinIndex.array, SW = geo.attributes.skinWeight.array;
   const best = new Float32Array(nb * DIRS.length).fill(-1e9), who = new Int32Array(nb * DIRS.length).fill(-1);
-  const skip = geo.userData.noProbe;
   for (let i = 0; i < P.length / 3; i++) {
-    if (skip && skip.has(SI[i * 4])) continue;
     const b = SI[i * 4], x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2];
     for (let d = 0; d < DIRS.length; d++) { const D = DIRS[d], s = x * D[0] + y * D[1] + z * D[2], k = b * DIRS.length + d; if (s > best[k]) { best[k] = s; who[k] = i; } }
   }
@@ -75,7 +72,7 @@ function probes(geo, nb) {
 }
 
 /** Lowest model-space height of the posed mesh, relative to the body group. */
-export function lowest(ctx) {
+function lowest(ctx) {
   const { pivot, bones, mesh } = ctx, pr = mesh.geometry.userData.probes || (mesh.geometry.userData.probes = probes(mesh.geometry, bones.length));
   const M = ctx.mats || (ctx.mats = bones.map(() => new THREE.Matrix4()));
   pivot.updateMatrix();
@@ -114,22 +111,10 @@ export function once(ctx, fn) {
   const bi = {}; ctx.bones.forEach((b, i) => (bi[b.name] = i));
   fn(g, bi);
 }
-/** Replace skin weights. fn(x, y, z, dominantBone, i) returns [[bone, w], ...] or null to keep. */
-export function reweigh(g, fn) {
-  const P = g.attributes.position.array, SI = g.attributes.skinIndex.array, SW = g.attributes.skinWeight.array;
-  for (let i = 0; i < P.length / 3; i++) {
-    const r = fn(P[i * 3], P[i * 3 + 1], P[i * 3 + 2], SI[i * 4], i); if (!r) continue;
-    const L = r.filter((a) => a[1] > 0.004).sort((a, b) => b[1] - a[1]).slice(0, 4), tot = L.reduce((s, a) => s + a[1], 0);
-    let acc = 0;
-    for (let k = 0; k < 4; k++) { SI[i * 4 + k] = L[k] ? L[k][0] : 0; const w = L[k] ? Math.round((L[k][1] / tot) * 255) : 0; SW[i * 4 + k] = w; acc += w; }
-    SW[i * 4] = Math.min(255, SW[i * 4] + 255 - acc);
-  }
-  g.attributes.skinIndex.needsUpdate = g.attributes.skinWeight.needsUpdate = true;
-}
 
 // ---------- parametric meshes ----------
 // The kit's sheets are double sided and skinned along one axis only, so shaped surfaces
-// (shell plates, wings) are generated here once and merged into the shared geometry.
+// (segmented bodies, shell plates, wings) are generated here once and merged into the shared geometry.
 
 export class Geo {
   constructor(bi) { this.bi = bi; this.pos = []; this.nor = []; this.aux = []; this.p0 = []; this.p1 = []; this.si = []; this.sw = []; this.uv = []; this.idx = []; this.bare = []; }
@@ -170,7 +155,7 @@ export class Geo {
       const base = this.n;
       for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
         const k = j * cols + i, u = i / nu, v = j / nv, p = P[k];
-        let n = norm(o.normal ? o.normal(u, v, p, norm(N[k])) : N[k]);
+        const n = norm(o.normal ? o.normal(u, v, p, norm(N[k])) : N[k]);
         const a = { ...attr(u, v, p, n) };
         if (m < 0) { const r = (s) => s.replace(/L$/, 'R'); a.w = typeof a.w === 'string' ? r(a.w) : a.w.map(([s, w]) => [r(s), w]); }
         this.v([p[0] * m, p[1], p[2]], [n[0] * m, n[1], n[2]], a);
@@ -190,7 +175,7 @@ export class Geo {
     let up = new THREE.Vector3(...(o.up || [0, 1, 0]));
     for (let j = 0; j <= nv; j++) {
       const t = j / nv, T = c.getTangent(Math.min(t, 0.9999));
-      let S = new THREE.Vector3().crossVectors(up, T); if (S.lengthSq() < 1e-6) S.set(1, 0, 0).cross(T);
+      const S = new THREE.Vector3().crossVectors(up, T); if (S.lengthSq() < 1e-6) S.set(1, 0, 0).cross(T);
       S.normalize(); up = new THREE.Vector3().crossVectors(T, S); fr.push([c.getPoint(t), S, up.clone()]);
     }
     return this.grid(nu, nv, (u, v) => {
@@ -198,12 +183,11 @@ export class Geo {
       return C.clone().addScaledVector(S, Math.cos(a) * r[0]).addScaledVector(U, Math.sin(a) * r[1]).toArray();
     }, attr, { wrap: true, cap0: true, cap1: true, ...o });
   }
-  /** Ellipsoid. o.fn(dir) may reshape the unit direction. */
+  /** Ellipsoid whose +Z axis points along o.dir. */
   ball(c, r, attr, o = {}) {
     const q = new THREE.Quaternion(); if (o.dir) q.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(...o.dir).normalize());
     return this.grid(o.nu || 16, o.seg || 12, (u, v) => {
-      const a = u * Math.PI * 2, b = v * Math.PI; let d = [Math.sin(b) * Math.cos(a), Math.cos(b), Math.sin(b) * Math.sin(a)];
-      if (o.fn) d = o.fn(d);
+      const a = u * Math.PI * 2, b = v * Math.PI; const d = [Math.sin(b) * Math.cos(a), Math.cos(b), Math.sin(b) * Math.sin(a)];
       return new THREE.Vector3(d[0] * r[0], d[1] * r[1], d[2] * r[2]).applyQuaternion(q).add(new THREE.Vector3(...c)).toArray();
     }, attr, { wrap: true, cap0: true, cap1: true, ...o });
   }
@@ -281,21 +265,3 @@ export function polyG(name, P) {
 export const BUMP = `{ vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition); vec3 r1 = cross(sy, normal), r2 = cross(normal, sx);
   float det = dot(sx, r1); vec3 gr = sign(det)*(dFdx(gH)*r1 + dFdy(gH)*r2); vec3 nn = abs(det)*normal - gr;
   if (dot(nn,nn) > 1e-20) normal = normalize(nn); }`;
-
-/** Diffuse skin weights across the surface to remove hard seams. `keep(i)` pins a vertex. */
-export function relax(g, nb, iters = 6, keep = () => false) {
-  const n = g.attributes.position.count, SI = g.attributes.skinIndex.array, SW = g.attributes.skinWeight.array, I = g.index.array;
-  let A = new Float32Array(n * nb), B = new Float32Array(n * nb); const cnt = new Float32Array(n);
-  for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++) A[i * nb + SI[i * 4 + k]] += SW[i * 4 + k] / 255;
-  const pin = new Uint8Array(n); for (let i = 0; i < n; i++) pin[i] = keep(i) ? 1 : 0;
-  for (let it = 0; it < iters; it++) {
-    B.set(A); cnt.fill(1);
-    for (let t = 0; t < I.length; t += 3) for (let k = 0; k < 3; k++) {
-      const a = I[t + k], b = I[t + (k + 1) % 3]; cnt[a]++; cnt[b]++;
-      for (let j = 0; j < nb; j++) { B[a * nb + j] += A[b * nb + j]; B[b * nb + j] += A[a * nb + j]; }
-    }
-    for (let i = 0; i < n; i++) for (let j = 0; j < nb; j++) B[i * nb + j] = pin[i] ? A[i * nb + j] : B[i * nb + j] / cnt[i];
-    [A, B] = [B, A];
-  }
-  reweigh(g, (x, y, z, b, i) => { if (pin[i]) return null; const r = []; for (let j = 0; j < nb; j++) if (A[i * nb + j] > 0.01) r.push([j, A[i * nb + j]]); return r; });
-}

@@ -33,7 +33,7 @@ function layout(rim, cell, veins, cap) {
     return { P, b, w, k, a: P[0], l: dist(P[0], b) };
   });
   const cc = loop(cell);
-  return { c, thick, veins: V, cap, rim: R.filter((_, i) => i % 6 === 0), cell: cc.getSpacedPoints(28).slice(0, -1).map(xy) };
+  return { c, veins: V, cap, rim: R.filter((_, i) => i % 6 === 0), cell: cc.getSpacedPoints(28).slice(0, -1).map(xy) };
 }
 
 const FW = layout(
@@ -138,10 +138,11 @@ function pose(ctx) {
   const tc = Math.max(0, o.tCurl);
   if (ctx.clip && k < 0.8 && tc > 0 && tc >= st.turn - 0.05) st.turn = tc;
   else if (st.turn > 0) { st.turn = Math.min(1, Math.max(tc, st.turn + dt * 2.5)); if (st.turn >= 1 && (!ctx.clip || tc < 0.01)) st.turn = 0; }
-  turnAbout(ctx.pivot, [0, 0.45, 0], pitch, o.spin + st.turn * Math.PI * 2 + o.twist * 0.6, o.roll + o.side * 0.6 + drift, o.x + o.hx + drift + Math.sin(t * 71) * sh, y, o.z + o.hz - dn * 0.05);
+  const yaw = clamp(o.hyaw, -0.8, 0.8);
+  turnAbout(ctx.pivot, [0, 0.45, 0], pitch, o.spin + st.turn * Math.PI * 2 + o.twist * 0.6 + yaw * 0.4, o.roll + o.side * 0.6 + drift, o.x + o.hx + drift + Math.sin(t * 71) * sh, y, o.z + o.hz - dn * 0.05);
 
   B.hips.position.copy(B.hips.userData.rest); B.hips.rotation.set(0, 0, 0); B.hips.scale.setScalar(1);
-  B.head.rotation.set(clamp(o.hp, -0.5, 0.5), clamp(o.hyaw, -0.8, 0.8) * 0.8, o.hr);
+  B.head.rotation.set(clamp(o.hp, -0.5, 0.5), yaw * 0.45, o.hr * 0.85);
   B.head.scale.setScalar(1 + o.puff * 0.04);
 
   if (dt > 0) {
@@ -178,7 +179,6 @@ function pose(ctx) {
   ground(ctx, smooth(0.7, 1, dn), 0.004);
 }
 
-
 // flap: sweep wings back. fold: close behind. aux: sweep forward. aux2: spread. beat: faster flapping.
 const proud = { y: 0.05, lean: -0.2, hp: -0.15, angry: 0.7, beat: 1, aux2: 0.8, up: 1, fw: 0.4, ear: 0.6, wag: 0.6 };
 const wind = { z: -0.14, y: 0.08, lean: -0.45, hp: 0.15, sq: 0.06, angry: 1, flap: 1, up: 0.5, fw: -0.4, ear: -0.6 };
@@ -192,7 +192,7 @@ const guard = { z: -0.04, lean: 0.2, hp: 0.25, sq: 0.06, aux: 1.7, angry: 0.8, b
 const charge = { y: 0, lean: 0.15, hp: 0.1, sq: 0.06, angry: 1, glow: 0.5, shake: 0.4, beat: 1, fw: 0.8, up: 0.3, aux2: 0.5 };
 
 export default creature({
-  id: 'butterfree', size: 1.12, height: 1.12, hover: HOVER, radius: 0.55, center: 0.52, res: 0.005, tris: 9000, blend: 0.03, aoReach: 0.08,
+  id: 'butterfree', size: 1.12, height: 1.12, hover: HOVER, radius: 0.55, center: 0.52, res: 0.005, tris: 9000, blend: 0.05, skinSoft: 0.035, aoReach: 0.08,
   base: { c: 0x8c7cb8, c2: 0x6c5c9a, lo: 0.25, hi: 0.72 },
   colors: {
     blue: { c: 0x6cc8ec, c2: 0x48a8dc, lo: 0, hi: 0.5, spec: 0.06 },

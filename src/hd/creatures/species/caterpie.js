@@ -124,7 +124,7 @@ function pose(ctx) {
   const yaw = clamp(o.hyaw + o.twist, -1, 1), side = o.side + Math.sin(t * 1.3) * 0.04 * live;
   const wig = o.aux;
   // Upper body. Positive x rotation tips it forward.
-  const bend = clamp(lean * 0.75 + reach * 1.1 - lift * 0.7, -0.42, 0.65) + (0.12 + surge * 0.1) * crawl + curl * 0.45 + bounce * 0.05;
+  const bend = clamp(lean * 0.95 + reach * 1.4 - lift * 0.7, -0.55, 0.8) + (0.12 + surge * 0.1) * crawl + curl * 0.45 + bounce * 0.05;
   const up = [[2, 0.3], [1, 0.38], [0, 0.32]];
   up.forEach(([i, k], n) => {
     const b = B[BN(i)];
@@ -133,7 +133,7 @@ function pose(ctx) {
     b.position.z += reach * 0.06; b.position.y += clamp(lift, -0.08, 0.08) * 0.1 + c * 0.008 + bounce * 0.004;
   });
   const head = B.head;
-  head.rotation.set(clamp(o.hp - bend * 0.8 + curl * 0.4 + br * 0.02 - wave(0) * 0.1 * crawl, -0.5, 0.55), yaw * 0.4, clamp(o.hr + side * 0.3, -0.35, 0.35));
+  head.rotation.set(clamp(o.hp - bend * 0.7 + curl * 0.4 + br * 0.02 - wave(0) * 0.1 * crawl, -0.5, 0.55), yaw * 0.4, clamp(o.hr + side * 0.3, -0.35, 0.35));
   head.scale.setScalar(1 + o.puff * 0.05);
 
   // Tail. Positive x rotation raises it.
@@ -166,11 +166,11 @@ function pose(ctx) {
 
 const crouch = { hy: -0.07, lean: 0.25, hp: 0.15, sq: 0.14, ear: -0.6, tLift: -0.2 };
 const cheerUp = { hy: 0.08, lean: -0.25, hp: -0.2, sq: -0.08, mouth: 1, angry: 0.7, up: 1, tLift: 0.8, wag: 1.2, aux2: 1.2, aux: 0.6, puff: 0.5 };
-const wind = { hz: -0.1, hy: 0.03, lean: -0.35, hp: 0.1, sq: 0.08, angry: 1, ear: -0.8, tLift: 0.5, twist: -0.25, up: 0.6 };
-const strike = { z: 0.08, hz: 0.18, hy: 0, lean: 0.4, hp: 0.0, sq: -0.08, angry: 1, mouth: 1, ear: 1, tLift: 0.9, twist: 0.2, up: 1, aux2: 0.6 };
+const wind = { z: -0.05, hz: -0.12, hy: 0.04, lean: -0.45, hp: -0.05, sq: 0.08, angry: 1, ear: -0.8, tLift: 0.5, twist: -0.25, up: 0.6 };
+const strike = { z: 0.14, hz: 0.2, hy: 0, lean: 0.5, hp: 0.05, sq: -0.08, angry: 1, mouth: 1, ear: 1, tLift: 0.9, twist: 0.2, up: 1, aux2: 0.6 };
 const inhale = { hz: -0.07, hy: 0.06, lean: -0.35, hp: -0.25, sq: 0.06, angry: 0.8, mouth: 0.2, puff: 1.2, glow: 0.4, tLift: 0.3, ear: -0.5 };
 const exhale = { hz: 0.12, hy: 0.02, lean: 0.3, hp: -0.05, sq: -0.05, angry: 1, mouth: 1.2, glow: 0.5, tLift: 0.8, ear: -0.6, shake: 0.5, aux: 0.5, aux2: 0.5 };
-const hit = { z: -0.08, hz: -0.08, lean: -0.4, hp: -0.3, hr: 0.25, sq: 0.1, hurt: 1, mouth: 0.8, ear: -1, tLift: 0.8, up: 1 };
+const hit = { z: -0.08, hz: -0.08, lean: -0.4, hp: -0.3, hr: 0.25, sq: 0.1, hurt: 1, mouth: 0.8, ear: -1, tLift: 0.4, up: 1 };
 const joy = { y: 0.2, hy: 0.06, sq: -0.1, lean: -0.15, hp: -0.2, happy: 1, mouth: 1, blush: 1, wag: 1.6, tLift: 1, up: 1.2, aux: 1, aux2: 0.8, ear: 0.6 };
 const land = { hy: -0.06, sq: 0.16, happy: 1, mouth: 0.6, blush: 1, wag: 1.6, ear: -0.6, aux: 0.6 };
 const ko = { down: 1, blink: 1, mouth: 0.4, lean: -0.1, hp: 0.1, tLift: -0.5, ear: -1 };
@@ -302,7 +302,7 @@ export default creature({
       guard: clip(0.9, [[0, {}], [0.2, guard, 'back'], [0.75, { ...guard, glow: 0 }], [1, {}]]),
       happy: clip(1.4, [[0, {}], [0.12, land, 'out'], [0.3, { ...joy, hr: -0.2 }, 'out'], [0.46, land, 'in'], [0.64, { ...joy, hr: 0.2 }, 'out'], [0.8, land, 'in'], [1, {}]]),
       taunt: clip(1.2, [[0, {}], [0.2, { hy: 0.07, lean: -0.25, hp: -0.2, hr: 0.25, side: 0.15, angry: 0.5, mouth: 0.5, aux2: 1.2, wag: 1.2, tLift: 0.8, upL: 1 }, 'back'], [0.4, { hy: 0.06, lean: -0.2, hp: -0.15, hr: -0.25, side: -0.15, angry: 0.5, mouth: 0.8, aux2: 1, wag: 1.2, tLift: 0.8, upR: 1 }], [0.6, { hy: 0.07, lean: -0.25, hp: -0.2, hr: 0.25, side: 0.15, angry: 0.5, mouth: 0.5, aux2: 1.2, wag: 1.2, tLift: 0.8, upL: 1 }], [0.8, { hy: 0.03, angry: 0.5, aux2: 0.5 }], [1, {}]]),
-    }, strikeClips('attack', 0.75, 0.55, [[0.3, wind, 'out']], [[0.46, strike, 'snap'], [0.68, { ...strike, hz: 0.15, mouth: 0.5 }]]),
+    }, strikeClips('attack', 0.75, 0.55, [[0.3, wind, 'out']], [[0.46, strike, 'snap'], [0.68, { ...strike, z: 0.1, hz: 0.15, lean: 0.4, mouth: 0.5 }]]),
     strikeClips('shoot', 1.0, 0.8, [[0.28, inhale, 'out']], [[0.4, exhale, 'snap'], [0.78, { ...exhale, hz: 0.09, shake: 0.3 }]])),
     fidgets: [
       clip(2.6, [[0, {}], [0.2, { hy: 0.1, lean: -0.1, hyaw: 0.7, hr: 0.15, aux2: 0.4 }], [0.45, { hy: 0.1, lean: -0.1, hyaw: 0.7, hr: 0.15, aux2: 0.6 }], [0.65, { hy: 0.1, lean: -0.1, hyaw: -0.7, hr: -0.15, aux2: 0.4 }], [0.85, { hy: 0.1, hyaw: -0.6, hr: -0.1 }], [1, {}]]),

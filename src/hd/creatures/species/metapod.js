@@ -4,40 +4,44 @@ import { clamp, lerp, smooth } from '../../../core.js';
 import { f, v2, norm, project, LIB, Spring, strikeClips, clipSet, ground, turnAbout, once, Geo, extendSkin, curve, polyD, polyG, BUMP } from '../families/caterpie.js';
 
 // Silhouette rails in (z, y), from the crest tip to the tail tip. Pairs share a parameter.
-const FRONT = [[0.08, 1.0], [0.155, 0.955], [0.19, 0.89], [0.225, 0.815], [0.275, 0.745], [0.33, 0.68], [0.365, 0.605], [0.375, 0.525], [0.355, 0.455], [0.305, 0.405], [0.27, 0.345], [0.225, 0.265], [0.16, 0.18], [0.075, 0.1], [-0.03, 0.04], [-0.15, 0.008], [-0.28, 0.0], [-0.41, 0.018], [-0.52, 0.06], [-0.61, 0.115]];
-const BACK = [[0.08, 1.0], [0.062, 0.945], [0.042, 0.89], [0.018, 0.835], [-0.012, 0.78], [-0.048, 0.728], [-0.085, 0.675], [-0.118, 0.62], [-0.145, 0.565], [-0.168, 0.51], [-0.19, 0.455], [-0.218, 0.4], [-0.252, 0.345], [-0.292, 0.295], [-0.338, 0.25], [-0.39, 0.21], [-0.445, 0.178], [-0.5, 0.152], [-0.555, 0.132], [-0.61, 0.115]];
+const FRONT = [[0.09, 1.0], [0.15, 0.955], [0.188, 0.89], [0.225, 0.815], [0.275, 0.745], [0.33, 0.68], [0.368, 0.605], [0.38, 0.525], [0.36, 0.455], [0.3, 0.41], [0.255, 0.35], [0.21, 0.27], [0.15, 0.185], [0.07, 0.105], [-0.03, 0.042], [-0.15, 0.008], [-0.29, 0.0], [-0.43, 0.018], [-0.55, 0.06], [-0.65, 0.12]];
+const BACK = [[0.08, 1.0], [0.062, 0.945], [0.042, 0.89], [0.018, 0.835], [-0.012, 0.78], [-0.048, 0.728], [-0.085, 0.675], [-0.118, 0.62], [-0.145, 0.565], [-0.168, 0.51], [-0.19, 0.455], [-0.218, 0.4], [-0.252, 0.345], [-0.292, 0.295], [-0.338, 0.25], [-0.395, 0.21], [-0.455, 0.18], [-0.52, 0.155], [-0.585, 0.136], [-0.65, 0.12]];
 const rail = (pts) => new THREE.CatmullRomCurve3(pts.map(([z, y]) => new THREE.Vector3(0, y, z)), false, 'centripetal');
 const RF = rail(FRONT), RB = rail(BACK);
-const W = curve([[0, 0.006], [0.05, 0.05], [0.11, 0.1], [0.18, 0.16], [0.26, 0.205], [0.36, 0.225], [0.5, 0.218], [0.62, 0.195], [0.72, 0.165], [0.82, 0.125], [0.91, 0.08], [0.97, 0.036], [1, 0.004]]);
-const KEEL = curve([[0, 0.6], [0.15, 0.4], [0.3, 0.55], [0.4, 0.6], [0.52, 0.3], [0.65, 0.15], [1, 0.1]]);
-const BOX = curve([[0, 0.8], [0.12, 0.8], [0.2, 0.6], [0.28, 1], [0.45, 1], [0.55, 0.7], [0.7, 0.5], [0.85, 0.1], [1, 0]]);
+const W = curve([[0, 0.008], [0.05, 0.052], [0.11, 0.1], [0.18, 0.158], [0.26, 0.202], [0.36, 0.222], [0.46, 0.216], [0.56, 0.198], [0.66, 0.172], [0.76, 0.14], [0.85, 0.108], [0.93, 0.07], [0.98, 0.03], [1, 0.005]]);
+const KEEL = curve([[0, 0.6], [0.15, 0.45], [0.3, 0.55], [0.42, 0.55], [0.56, 0.4], [0.7, 0.2], [1, 0.1]]);
+const BOX = curve([[0, 0.8], [0.12, 0.8], [0.2, 0.65], [0.28, 1], [0.48, 1], [0.6, 0.75], [0.72, 0.45], [0.86, 0.1], [1, 0]]);
 const TS = 0.39;
-const THORN = (s) => (s < TS ? Math.pow(clamp((s - 0.08) / (TS - 0.08), 0, 1), 1.8) : Math.pow(1 - clamp((s - TS) / 0.13, 0, 1), 1.5));
+const THORN = (s) => (s < TS ? Math.pow(clamp((s - 0.06) / (TS - 0.06), 0, 1), 1.5) : Math.pow(1 - clamp((s - TS) / 0.12, 0, 1), 1.8));
 
 // Faceted half-section [c, x]: a prow, a broad cheek and a tapering back.
-const FACET = [[0, 0], [0.14, 0.6], [0.36, 0.96], [0.55, 1], [0.8, 0.62], [1, 0]];
+const FACET = [[0, 0], [0.14, 0.6], [0.36, 0.96], [0.55, 1], [0.78, 0.68], [1, 0]];
 const facet = (c) => { for (let i = 1; i < FACET.length; i++) if (c <= FACET[i][0]) { const [c0, x0] = FACET[i - 1], [c1, x1] = FACET[i]; return lerp(x0, x1, (c - c0) / (c1 - c0)); } return 0; };
 
 function section(ay, az, by, bz, w, keel, box, thorn, c) {
   const sn = Math.sqrt(Math.max(0, 1 - (2 * c - 1) ** 2));
-  let x = lerp(sn, facet(c), box * 0.8 * (1 - smooth(0.45, 0.7, c)));
-  x *= 1 - keel * 0.5 * smooth(0.45, 1.1, c);
-  const q = clamp((c - 0.5) / 0.5, 0, 1), t = thorn * q * q * (1.5 - 0.5 * q);
-  return [x * w, lerp(ay, by, c) + t * 0.04, lerp(az, bz, c) - t * 0.19];
+  let x = lerp(sn, facet(c), box * 0.8 * (1 - smooth(0.4, 0.85, c)));
+  x *= 1 - keel * 0.55 * smooth(0.5, 1.0, c);
+  const q = clamp((c - 0.45) / 0.55, 0, 1), t = thorn * Math.pow(q, 1.7);
+  x *= 1 - 0.25 * thorn * q;
+  return [x * w, lerp(ay, by, c) + t * 0.05, lerp(az, bz, c) - t * 0.21];
 }
 
 // Tabulate each section by arc length so that `a` is even around the body.
 const NS = 240, NA = 64, NC = 128;
-const TAB = new Float32Array((NS + 1) * (NA + 1) * 3);
-for (let i = 0; i <= NS; i++) {
-  const s = i / NS, A = RF.getPoint(s), B = RB.getPoint(s), args = [A.y, A.z, B.y, B.z, W(s), KEEL(s), BOX(s), THORN(s)];
-  const flat = [...args.slice(0, 7), 0], P = [], C = [], L = [0];
-  for (let j = 0; j <= NC; j++) { C.push((1 - Math.cos((Math.PI * j) / NC)) / 2); P.push(section(...flat, C[j])); if (j) L.push(L[j - 1] + Math.hypot(P[j][0] - P[j - 1][0], P[j][1] - P[j - 1][1], P[j][2] - P[j - 1][2])); }
-  let j = 0;
-  for (let k = 0; k <= NA; k++) {
-    const l = (L[NC] * k) / NA; while (j < NC - 1 && L[j + 1] < l) j++;
-    const t = clamp((l - L[j]) / Math.max(1e-9, L[j + 1] - L[j]), 0, 1);
-    TAB.set(section(...args, lerp(C[j], C[j + 1], t)), (i * (NA + 1) + k) * 3);
+let TAB, PL, EYE, EYE_N;
+function tabulate() {
+  TAB = new Float32Array((NS + 1) * (NA + 1) * 3);
+  for (let i = 0; i <= NS; i++) {
+    const s = i / NS, A = RF.getPoint(s), B = RB.getPoint(s), args = [A.y, A.z, B.y, B.z, W(s), KEEL(s), BOX(s), THORN(s)];
+    const flat = [...args.slice(0, 7), 0], P = [], C = [], L = [0];
+    for (let j = 0; j <= NC; j++) { C.push((1 - Math.cos((Math.PI * j) / NC)) / 2); P.push(section(...flat, C[j])); if (j) L.push(L[j - 1] + Math.hypot(P[j][0] - P[j - 1][0], P[j][1] - P[j - 1][1], P[j][2] - P[j - 1][2])); }
+    let j = 0;
+    for (let k = 0; k <= NA; k++) {
+      const l = (L[NC] * k) / NA; while (j < NC - 1 && L[j + 1] < l) j++;
+      const t = clamp((l - L[j]) / Math.max(1e-9, L[j + 1] - L[j]), 0, 1);
+      TAB.set(section(...args, lerp(C[j], C[j + 1], t)), (i * (NA + 1) + k) * 3);
+    }
   }
 }
 function surf(s, a) {
@@ -59,36 +63,53 @@ const lift = (s, a, h) => { const p = surf(s, a), n = nrm(s, a); return [Math.ma
 const KA = 0.8, KS = 1.5;
 const U = (pts) => pts.map(([a, s]) => [a * KA, s * KS]);
 const n0 = [0, 0.195], n1 = [0.095, 0.25], n2 = [0, 0.305];
-const c1 = [0.2, 0.28], c2 = [0.44, 0.36], c3 = [0.4, 0.505], c4 = [0.2, 0.455], c5 = [0, 0.48];
-const T0 = 0.76, TN = 0.058;
+const c1 = [0.2, 0.28], c2 = [0.44, 0.36], c3 = [0.42, 0.5], c4 = [0.2, 0.455], c5 = [0, 0.48];
+const T0 = 0.73, TN = 0.065;
 const k1 = [0.33, 0.63], k2 = [0.27, T0];
+// Interior points that keep an edge straight when seen from the side.
+function straight(p, q, n = 6) {
+  const A = surf(p[1], p[0]), B = surf(q[1], q[0]), out = [];
+  for (let i = 1; i < n; i++) {
+    const s = lerp(p[1], q[1], i / n); let best = p[0], bd = 1e9;
+    for (let a = Math.min(p[0], q[0]) - 0.1; a < Math.max(p[0], q[0]) + 0.1; a += 0.004) {
+      const P = surf(s, a), d = Math.abs((P[2] - A[2]) * (B[1] - A[1]) - (P[1] - A[1]) * (B[2] - A[2]));
+      if (d < bd) { bd = d; best = a; }
+    }
+    out.push([best, s]);
+  }
+  return out;
+}
 const arc = (pts) => new THREE.SplineCurve(pts.map((p) => new THREE.Vector2(...p))).getPoints(16).map((p) => [p.x, p.y]);
 // h: height, b: bevel width, d: dome, r: reach of the dome.
-const PL = [
+const plates = () => [
   { n: 'nose', p: U([[-0.2, n0[1]], n0, n1, n2, [-0.2, n2[1]]]), h: 0.01, b: 0.03, d: 0.024, r: 0.06, tint: 1.08 },
   { n: 'chest', p: U([[-0.2, n2[1]], n2, [0.0475, 0.2775], c1, c4, c5, [-0.2, c5[1]]]), h: 0.014, b: 0.036, d: 0.02, r: 0.1, tint: 1.05 },
-  { n: 'cheek', p: U([c1, c2, c3, c4]), h: 0.018, b: 0.036, d: 0.03, r: 0.1, tint: 1.0 },
+  { n: 'cheek', p: U([c1, c2, ...straight(c2, c3), c3, c4]), h: 0.018, b: 0.036, d: 0.03, r: 0.1, tint: 1.0 },
   { n: 'keel', p: U([[-0.2, c5[1]], c5, c4, c3, k1, k2, [-0.2, T0]]), h: 0.01, b: 0.04, d: 0.018, r: 0.12, tint: 0.97 },
-  { n: 'wing', p: U([...arc([c2, [0.54, 0.43], [0.62, 0.52], [0.66, 0.62], [0.65, 0.7], [0.6, 0.748], [0.5, T0]]), k2, k1, c3]), h: 0.006, b: 0.06, d: 0.012, r: 0.12, tint: 0.96 },
+  { n: 'wing', p: U([...arc([c2, [0.53, 0.41], [0.61, 0.5], [0.66, 0.6], [0.66, 0.67], [0.61, 0.718], [0.5, T0]]), k2, k1, c3, ...straight(c3, c2)]), h: 0.006, b: 0.06, d: 0.012, r: 0.12, tint: 0.96 },
 ];
 const EYE_S = 0.212, EYE_A = 0.34;
 
 function relief(a, s) {
   const x = a * KA, y = s * KS; let h = 0;
   if (s > 0.18 && s < T0 + 0.02) for (const P of PL) {
-    const d = -polyD(x, y, P.p); if (d < -0.012) continue;
-    const t = smooth(-0.012, P.b, d), u = clamp(d / P.r, 0, 1);
+    const d = -polyD(x, y, P.p); if (d < -0.02) continue;
+    const t = smooth(-0.02, P.b * 1.3, d), u = clamp(d / P.r, 0, 1);
     h = Math.max(h, P.h * t + P.d * u * (1.6 - 0.6 * u));
   }
   if (s > T0 - 0.02) {
     const k = (s - T0) / TN, fr = k - Math.floor(k);
-    h = Math.max(h, 0.011 * (0.3 + 0.7 * smooth(0, 0.75, fr)) * (1 - smooth(0.8, 1, fr)) * smooth(T0 - 0.005, T0 + 0.015, s) * (1 - smooth(T0 + TN * 2.9, T0 + TN * 3.3, s)));
+    h = Math.max(h, 0.009 * smooth(0, 0.7, fr) * (1 - smooth(0.7, 1, fr)) * smooth(T0 - 0.005, T0 + 0.015, s) * (1 - smooth(T0 + TN * 2.9, T0 + TN * 3.3, s)));
   }
   const bx = (a - EYE_A - 0.005) * KA, by = (s - EYE_S + 0.026) * KS;
   h += 0.018 * Math.exp(-(bx * bx) / 0.008 - (by * by) / 0.0016);
   return h;
 }
-const EYE = surf(EYE_S, EYE_A), EYE_N = nrm(EYE_S, EYE_A);
+// Every species module loads at startup, so this work waits until Metapod is needed.
+function init() {
+  if (TAB) return;
+  tabulate(); PL = plates(); EYE = surf(EYE_S, EYE_A); EYE_N = nrm(EYE_S, EYE_A);
+}
 
 // Rig: a stiff shell with a little give in the upper body and tail.
 const RIG = [['top', 0.3], ['hips', 0.58], ['tail0', 0.77], ['tail1', 0.88]];
@@ -105,7 +126,7 @@ function build(g) {
     (u, v) => {
       const a = A(u), s = v, h = relief(a, s);
       let ao = 1 - 0.18 * (1 - smooth(0, 0.012, h)) * smooth(0.27, 0.32, s) * (1 - smooth(0.6, 0.72, a)) * (1 - smooth(T0, T0 + 0.02, s));
-      if (s > T0) { const fr = ((s - T0) / TN) % 1; ao -= 0.18 * (1 - smooth(0, 0.3, fr)) * (1 - smooth(T0 + TN * 2.9, T0 + TN * 3.2, s)); }
+      if (s > T0) { const fr = ((s - T0) / TN) % 1; ao -= 0.14 * (1 - smooth(0, 0.35, fr)) * (1 - smooth(T0 + TN * 2.9, T0 + TN * 3.2, s)); }
       return { w: weights(s), face: true, ao, uv: [a * KA, s * KS, 0, 1] };
     }, { wrap: true, cap0: true, cap1: true, flip: true });
 }
@@ -163,6 +184,7 @@ export default creature({
   shade: { spec: 0.03, gloss: 20, rim: 0.5 },
   mouthAt: [0, 0.6, 0.39], mouthBone: 'top',
   build(S) {
+    init();
     S.bone('hips', 'root', mid(0.58));
     S.bone('top', 'hips', mid(0.45));
     S.bone('tail0', 'hips', mid(0.68));
@@ -176,36 +198,35 @@ export default creature({
     extendSkin(ctx, 'metapod', { fnorm: BUMP, outc: `{ float band = 1.-smoothstep(0., .12, abs(fract(vHdL.y*.8 + vHdL.z*.5 - uFace.w*1.4)-.5)); outgoingLight += vec3(.9,1.,.95)*band*uSheen*.55*(1.-gEye); }` });
     return { update: (dt, c) => { uS.value = c.sheen || 0; } };
   },
-  glslHead: LIB + 'float gH = 0.; uniform float uSheen;\n' + PL.map((P) => polyG('pl_' + P.n, P.p)).join(''),
-  glsl: /* glsl */`{
+  get glslHead() { init(); return LIB + 'float gH = 0.; uniform float uSheen;\n' + PL.map((P) => polyG('pl_' + P.n, P.p)).join(''); },
+  get glsl() { init(); return /* glsl */`{
   vec2 m = vK.xy; float seam = 1., rim = 0.;
-  ${PL.map((P) => `{ float d = pl_${P.n}(m); float sd = abs(d)${P.n === 'wing' ? ` + (1.-smoothstep(${f(0.37 * KS)}, ${f(0.47 * KS)}, m.y))*.03*step(${f(0.45 * KA)}, m.x)` : ''};
+  ${PL.map((P) => `{ float d = pl_${P.n}(m); float sd = abs(d)${P.n === 'wing' ? ` + .0012*(1.-smoothstep(${f(0.36 * KS)}, ${f(0.5 * KS)}, m.y))*step(${f(0.445 * KA)}, m.x)` : ''};
     seam = min(seam, sd); { float t = clamp(-d/.025, 0., 1.), u = clamp(-d/${f(P.r)}, 0., 1.); gH = max(gH, ${f(P.h * 0.5)}*t*(2.-t) + ${f(P.d * 0.6)}*u*(1.6-.6*u)); } rim = max(rim, (1.-smoothstep(.004,.022,-d))*step(d,0.));
     col *= mix(1., ${f(P.tint)}, kFill(d)); }`).join('\n  ')}
-  seam = min(seam, ${seg(c1, [0.28, 0.24])});
+  seam = min(seam, ${seg(c1, [0.31, 0.228])});
   seam = min(seam, ${seg([0, 0.31], [0, 0.48])} + .001);
   // Diagonal ridge across the cheek plate.
   float rg = ${seg(c1, c3)};
   gH += .012*max(0., 1.-rg/.09)*smoothstep(0., .04, -pl_cheek(m));
   float tk = (m.y/${f(KS)} - ${f(T0)})/${f(TN)};
-  float inT = smoothstep(-.05, .05, tk)*(1.-smoothstep(2.9, 3.1, tk));
+  float inT = step(0., tk)*step(tk, 3.);
   float fr = fract(tk);
-  float ts = min(fr, 1.-fr)*${f(TN * KS)};
-  ts = min(ts, abs(m.x - ${f(0.45 * KA)} - .025*sin(fr*3.14159)));
-  seam = min(seam, ts + (1.-inT)*.05);
-  gH += .006*smoothstep(0.,.8,fr)*(1.-smoothstep(.85,1.,fr))*inT;
+  float ts = abs(tk - clamp(floor(tk+.5), 0., 3.))*${f(TN * KS)};
+  ts = min(ts, max(abs(m.x - ${f(0.45 * KA)} - .025*sin(fr*3.14159)), max(-tk, tk-3.)*${f(TN * KS)}));
+  seam = min(seam, ts);
+  gH += .005*smoothstep(0.,.75,fr)*(1.-smoothstep(.75,1.,fr))*inT;
   col *= 1. - .1*inT*(1.-smoothstep(0.,.5,fr));
   col = mix(col, uPal[2], rim*.12);
-  col = mix(col, uPal[1], kFill(seam-.0036)*.75);
+  col = mix(col, uPal[1], kFill(seam-.004)*.75);
   gH -= .002*(1.-smoothstep(0.,.012,seam));
-  }`,
-  glslFace: /* glsl */`{
+  }`; },
+  get glslFace() { init(); return /* glsl */`{
     ${project(EYE, EYE_N)}
     if (abs(ed) < .1 && length(e) < .16) {
-      e = cRot(.02)*e;
       vec2 er = vec2(.074, .07)*(1.+uEye2.z*.08);
       float blink = uEye.x, angry = uEye.y, happy = smoothstep(.35,.6,uEye.z), hurt = smoothstep(.35,.6,uEye.w);
-      float lid = clamp(max(blink, .5*(1.-uEye2.z*.9)), 0., 1.);
+      float lid = clamp(max(blink, .55*(1.-uEye2.z*.9)), 0., 1.);
       float ux = clamp(e.x/er.x, -1.2, 1.2), bow = max(1.-ux*ux, 0.);
       float cy = -er.y*.45;
       float top = mix(er.y*1.05, cy, lid) + bow*er.y*mix(.1,-.1,smoothstep(.6,1.,lid)) - angry*er.y*(.05 - .4*ux)*(1.-blink);
@@ -221,7 +242,7 @@ export default creature({
       col = mix(col, vec3(.03,.04,.03), kFill(ap-.004)*open);
       float inside = kFill(ap)*open;
       vec3 ec = mix(vec3(.97,.98,1.), vec3(.62,.66,.78), smoothstep(-.022,-.004,e.y-top)*.7);
-      vec2 pp = e - vec2(.0 + uEye2.x*side*.016, min(top, er.y*.5) - .012 + uEye2.y*.006);
+      vec2 pp = e - vec2(uEye2.x*side*.016, min(top, er.y*.5) - .014 + uEye2.y*.006);
       float pr = .028*(1.-uEye2.z*.25);
       ec = mix(ec, vec3(.02,.02,.03), kFill(length(pp)-pr));
       float gl = kFill(length(vec2(pp.x*side, pp.y)-vec2(.008,-.008))-.006);
@@ -231,7 +252,7 @@ export default creature({
       col = mix(col, vec3(.03,.04,.03), max(lidL, max(kFill(kHappy(e, er.x*.75, .009))*happy, kFill(kHurt(e, er.x*.7, .009))*hurt)));
       gH *= 1.-kFill(shape-.01);
     }
-  }`,
+  }`; },
   anim: {
     plan: 'hopper', hop: 0.06, cadence: 7, energy: 0.5, fall: 'none', pose,
     battle: { hy: 0, lean: 0.08, hp: 0, angry: 0.5, tLift: 0.3, wag: 0, fzL: 0, fzR: 0, up: 0, fw: 0, bend: 0 },
