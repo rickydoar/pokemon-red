@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { add, sub, mul, mix, norm, cross, dot, len, clamp, lerp, smooth, pulse, f, v2, v3, field, eyes, mouth, clipSet, clip, rot, turn, turnMore, Spring, pivotAbout, Limb, stepCycle, bez, make } from '../families/sandshrew.js';
+import { add, mix, norm, cross, clamp, smooth, pulse, f, v2, field, eyes, mouth, clipSet, clip, rot, Spring, pivotAbout, Limb, stepCycle, bez, make } from '../families/sandshrew.js';
 
 // Nidoran♀: a small, wary quadruped with great dish ears, whiskers and a buck tooth.
 
@@ -71,7 +71,7 @@ const bodyGLSL = /* glsl */`{
 }`;
 
 // ---------- animation ----------
-// aux: rear up. aux2: kick. fold: crouch flat. flap: bristle. bz/by hind feet.
+// aux: rear up. flap: bristle. jaw: release the legs. bz/by: hind feet.
 const crouch = { hy: -0.04, lean: 0.1, hp: 0.1, sq: 0.08, ear: -0.5 };
 const roar = { aux: 0.5, lean: -0.2, hp: -0.35, sq: -0.05, mouth: 1.1, angry: 0.8, ear: 0.6, flap: 1, fy: 0.05 };
 const wind = { hz: -0.05, hy: -0.04, lean: 0.05, hp: 0.05, sq: 0.08, angry: 1, mouth: 0.4, ear: -0.7, flap: 0.5 };
@@ -84,7 +84,7 @@ const cheer = { y: 0.16, sq: -0.08, aux: 0.3, hp: -0.25, happy: 1, mouth: 0.9, b
 const land = { hy: -0.05, sq: 0.12, happy: 1, mouth: 0.6, blush: 1, ear: -0.4 };
 const ko = { down: 1, blink: 1, mouth: 0.4, ear: -0.8, hp: 0.1, hr: -0.2, jaw: 1 };
 const growl = { hy: -0.04, hz: 0.04, lean: 0.15, hp: -0.15, angry: 1, mouth: 0.8, ear: -0.5, flap: 1, shake: 0.4, fzL: 0.06 };
-const guard = { hy: -0.06, lean: 0.1, hp: 0.25, sq: 0.08, angry: 0.8, blink: 0.3, ear: -1, flap: 1, fold: 1 };
+const guard = { hy: -0.06, lean: 0.1, hp: 0.25, sq: 0.08, angry: 0.8, blink: 0.3, ear: -1, flap: 1 };
 
 const anim = {
   plan: 'quad', fall: 'none', headAmp: 0.8, stride: 0, lift: 0, cadence: 13, waddle: 0.03, squash: 0.7,
@@ -138,7 +138,7 @@ function rig(ctx) {
       const ear = clamp(o.ear, -1.2, 1.2);
       // ear+: perk up and forward, ear-: sweep back and down
       const back = -ear * 0.35 + sz * 0.5 + mv * 0.15 + tw * 0.2;
-      const lift = ear * 0.2 - sy * 0.5 + Math.sin(t * 2 + i) * 0.025 + gc * 0.06 * mv - (i ? 0 : 0);
+      const lift = ear * 0.2 - sy * 0.5 + Math.sin(t * 2 + i) * 0.025 + gc * 0.06 * mv;
       rot(B['ear' + s], sg, 0, back, lift + (i === 0 ? -0.1 : 0.5) * dn, 'YZX');
       rot(B['earTip' + s], sg, 0, back * 0.4 + tw * 0.15, lift * 0.5 - sy * 0.3, 'YZX');
       rot(B['whisk' + s], sg, Math.sin(t * 9) * 0.02 * pulse(t, 2.5, 0.6, 0.4), -o.flap * 0.15 + o.mouth * 0.05, o.mouth * 0.08 + sy * 0.2);
@@ -230,7 +230,7 @@ function parts(P, S) {
     P.sweep(bez(a, add(a, [0, -0.03, 0.012]), add(a, [0, -0.052, 0.006])), (t) => { const k = t < 0.75 ? 1 : Math.sqrt(Math.max(0, 1 - ((t - 0.75) / 0.25) ** 2)) * 0.5 + 0.5; return [0.0135 * k, 0.011 * k]; }, { up: [0, 0, 1], nu: 10, nv: 7, w: 'head', part: 1 });
   }
   const NU = 72, out = earOutline(NU);
-  const bowl = new THREE.CatmullRomCurve3(BOWL.map(([x, y]) => new THREE.Vector3(x, y, 0)), true, 'centripetal').getSpacedPoints(60).slice(0, 60).map((p) => [p.x, p.y]);
+  const bowl = new THREE.CatmullRomCurve3(BOWL.map(([x, y]) => new THREE.Vector3(x, y, 0)), true, 'centripetal').getSpacedPoints(36).slice(0, 36).map((p) => [p.x, p.y]);
   // rings from the front center over the rim to the back center: [fraction of radius, side]
   const rings = [[0, 1], [0.25, 1], [0.45, 1], [0.6, 1], [0.7, 1], [0.77, 1], [0.82, 1], [0.87, 1], [0.92, 1], [0.96, 1], [0.99, 1], [1, 0], [0.97, -1], [0.88, -1], [0.7, -1], [0.4, -1], [0, -1]];
   P.both(() => {
@@ -279,5 +279,5 @@ export default make({
   shiny: { base: { c: 0xe8c0ec, c2: 0xd4a4dc }, spot: { c: 0x8a3a98, c2: 0x7a3088 }, deep: { c: 0xa83a98, c2: 0x8a2c84 }, lite: { c: 0xa8c860, c2: 0x88ac48 } },
   line: 0x2a2448, lineCol: [0x3c3c78, 0x6a3478], ao: 0xb0a8e0, glow: 0xd8a0ff,
   shade: { rim: 0.4, soft: 0.2, ramp: -0.08, shade: 0xf0f0ff },
-  glsl: bodyGLSL, build, parts, anim, rig, smoothSkin: 6,
+  glsl: bodyGLSL, build, parts, anim, rig, smoothSkin: 5,
 });

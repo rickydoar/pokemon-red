@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { add, sub, mul, mix, norm, cross, dot, len, clamp, lerp, smooth, pulse, rng, f, v2, v3, field, eyes, mouth, clipSet, mirror, clip, rot, Spring, pivotAbout, Limb, stepCycle, bez, spline, boneAt, boneQ, make } from '../families/sandshrew.js';
+import { add, sub, mix, norm, cross, dot, len, clamp, lerp, smooth, pulse, rng, f, v2, v3, field, eyes, mouth, mirror, clipSet, clip, rot, Spring, pivotAbout, Limb, stepCycle, layTail, bez, spline, boneAt, boneQ, make } from '../families/sandshrew.js';
 
 // Mankey: a furious ball of fur with oversized fists.
 
@@ -69,7 +69,7 @@ function bodyGLSL() {
 
 // ---------- animation ----------
 // fw: punch forward. up: raise fist. aux: guard. aux2: fists overhead. fold: fists down. flap: fists wide.
-// jaw: legs dangle. beat: stomp.
+// jaw: legs dangle.
 const crouch = { hy: -0.06, lean: 0.15, sq: 0.1, aux: 0.6, angry: 0.6 };
 const rage = { lean: -0.2, sq: -0.06, aux2: 1, angry: 1, mouth: 1, shake: 0.8, tLift: 0.5, wag: 1.5, ear: 0.5 };
 const wind = { hz: -0.06, hy: -0.04, twist: -0.5, lean: -0.1, hyaw: 0.4, sq: 0.06, fwR: -0.6, upR: 0.2, fwL: 0.5, angry: 1, tCurl: -0.5 };
@@ -126,14 +126,14 @@ function rig(ctx) {
   }));
   const tail = TAIL.slice(0, -1).map((_, i) => B['tail' + i]);
   const hc = new THREE.Vector3(), tgt = new THREE.Vector3(), hq = new THREE.Quaternion(), aq = new THREE.Quaternion(), fq = new THREE.Quaternion(), e = new THREE.Euler();
-  const bob = new Spring(150, 10); let py = 0, wag = 0;
+  const bob = new Spring(150, 10); let py = 0, wag = 0, calm = 1;
   return (c) => {
     const { o, t, dt, mv, bat, gait } = c;
     const dn = clamp(o.down, 0, 1), free = clamp(o.jaw, 0, 1), live = 1 - dn;
     const y = o.y + o.hy; if (dt > 0) bob.v += clamp((y - py) / dt, -3, 3) * dt * 3; py = y;
     const lag = clamp(bob.step(0, dt), -0.08, 0.08);
     wag += dt * (3 + o.wag * 5 + mv * 5);
-    const calm = c.clip ? 0.3 : 1;
+    calm += ((c.clip ? 0.3 : 1) - calm) * Math.min(1, dt * 8);
     const hop = Math.abs(Math.sin(t * 7)) * (0.012 + 0.02 * bat) * (1 - mv) * live * calm;
     B.hips.position.y += hop + Math.abs(Math.sin(gait)) * 0.03 * mv;
     B.hips.rotation.z += Math.sin(gait) * 0.06 * mv;
@@ -177,9 +177,9 @@ function rig(ctx) {
     tail.forEach((b, i) => {
       const k = (i + 1) / tail.length;
       const w = Math.sin(wag - i * 0.8) * (0.07 + 0.12 * o.wag) * (0.5 + k) * live;
-      b.rotation.set((i < 3 ? o.tLift * 0.15 : -o.tLift * 0.05) + Math.sin(wag * 0.7 - i) * 0.03 * live - lag * 2, w + o.tCurl * 0.15 + (i === 0 ? -0.7 - dn * 0.6 : i < 3 ? -0.12 : 0), 0);
+      b.rotation.set(((i < 3 ? o.tLift * 0.15 : -o.tLift * 0.05) + Math.sin(wag * 0.7 - i) * 0.03 - lag * 2) * live, (w + o.tCurl * 0.15 + (i === 0 ? -0.7 : i < 3 ? -0.12 : 0)) * live, 0);
     });
-    if (dn > 0) { pivotAbout(c, C, -dn * 1.3, 0, dn * 0.2); c.pivot.position.y -= dn * 0.2; }
+    if (dn > 0) { pivotAbout(c, C, -dn * 1.3, 0, dn * 0.2); c.pivot.position.y -= dn * 0.2; layTail(c, tail[0], TAIL[4], [0.8, 0.1, 0.6], dn); }
   };
 }
 
@@ -234,11 +234,11 @@ function build(S, def) {
   });
 
   const E = eyes(S, F, {
-    from: C, dir: [0.4, 0.13, 1], front: 0.3, w: 0.064, h: 0.044, tilt: -0.36, line: 0.0045, lineLo: 0.6,
+    from: C, dir: [0.42, 0.14, 1], front: 0.3, w: 0.07, h: 0.05, tilt: -0.36, line: 0.0055, lineLo: 0.6,
     color: 0xe8501e, color2: 0xffa040, color3: 0x8a1a10, anger: 0.35, closedW: 0.05, closedT: 0.006, blushAt: [0.03, -0.07],
     shape: `float tri = cTri(e, vec2(-er.x, -er.y * .35), vec2(er.x * .9, -er.y * .7), vec2(er.x * .85, er.y * 1.05)) - er.y * .15;
       shape = fSmax(tri, cEll(e - vec2(er.x * .15, 0.), er * vec2(1.3, 1.25)), er.y * .3);`,
-    fill: `vec2 ic = ip - vec2(-er.x * .15, -er.y * .15); vec2 ir = vec2(er.y * .5, er.y * 1.05);
+    fill: `vec2 ic = ip - vec2(-er.x * .15, -er.y * .15); vec2 ir = vec2(er.y * .56, er.y * 1.05);
       float id = cEll(ic, ir), gy = ic.y / ir.y;
       vec3 icol = mix(uIris2, uIris, smoothstep(-.8, -.1, gy)); icol = mix(icol, uIris3, smoothstep(0., .7, gy));
       icol = mix(icol, uIris3 * .4, smoothstep(-.005, -.001, id));

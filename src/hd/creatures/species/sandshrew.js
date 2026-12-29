@@ -1,4 +1,4 @@
-import { add, sub, mul, mix, norm, cross, dot, clamp, lerp, smooth, pulse, f, v2, v3, field, eyes, mouth, clipSet, mirror, clip, rot, turn, Spring, pivotAbout, Limb, stepCycle, spline, make } from '../families/sandshrew.js';
+import { add, sub, mul, mix, norm, cross, dot, clamp, lerp, smooth, pulse, f, v3, field, eyes, mouth, mirror, clipSet, clip, rot, Spring, pivotAbout, Limb, stepCycle, spline, make } from '../families/sandshrew.js';
 
 // Sandshrew: a stocky armadillo mouse in a brick-plated hide.
 
@@ -207,10 +207,10 @@ function rig(ctx) {
     tail.forEach((b, i) => {
       const k = (i + 1) / 5;
       const w = Math.sin(wag - i * 0.7) * (0.06 + 0.16 * o.wag) * (0.6 + k * 0.6) * (1 - dn);
-      b.rotation.set(Math.max(o.tLift, -0.1) * 0.12 + (i === 0 ? cu * 0.3 : 0) + Math.sin(wag * 0.5 - i) * 0.015, w + o.tCurl * 0.16 * (1 - dn) + o.flap * 0.42 + dn * (i === 0 ? 0.9 : 0.12), 0);
+      b.rotation.set(Math.max(o.tLift, -0.1) * 0.12 + (i === 0 ? cu * 0.3 : 0) + Math.sin(wag * 0.5 - i) * 0.015 * (1 - dn), (w + o.tCurl * 0.16 + o.flap * 0.42) * (1 - dn) + dn * 0.08, 0);
     });
     if (o.fold > 0.001) { pivotAbout(c, [0, 0.36, 0], -o.fold * Math.PI * 2, 0, 0); c.pivot.position.z -= o.fold * 0.8; }
-    if (dn > 0) { pivotAbout(c, [0, 0.3, 0], -dn * 1.4, 0, dn * 0.12); c.pivot.position.z += dn * 0.1; }
+    if (dn > 0) { pivotAbout(c, [0, 0.35, 0], -dn * 0.25, 0, dn * 1.4); c.pivot.position.x += dn * 0.2; }
   };
 }
 

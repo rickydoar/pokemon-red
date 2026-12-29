@@ -28,7 +28,6 @@ export const v3 = (a) => `vec3(${f(a[0])},${f(a[1])},${f(a[2])})`;
 
 const LIB = /* glsl */`
 varying vec4 vExt;
-uniform vec4 uExt;
 float gBump = 0., gSheen = 0., gFlat = 0., gFw = 1e-3; // gFw: pixel footprint in model units
 float fHash(vec2 c){ vec3 p3 = fract(vec3(c.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 float fFill(float d){ float w = gFw * .75; return 1. - smoothstep(-w, w, d); }
@@ -98,17 +97,14 @@ function primDist(P, x, y, z) {
 }
 const smin = (a, b, k) => { if (k <= 1e-6) return Math.min(a, b); const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25; };
 
-/** Distance field over the current shell's shapes (optionally filtered). Coordinates are unmirrored. */
-export function field(S, filter) {
-  const prims = S.prims.filter((P) => P.shell === S.cur.shell && P.op <= 2 && (!filter || filter(P)));
+/** Surface queries over the shapes added so far to the current shell. */
+export function field(S) {
+  const prims = S.prims.filter((P) => P.shell === S.cur.shell && P.op <= 2);
   const d = (x, y, z) => { let v = 1e3; for (const P of prims) { const e = primDist(P, x, y, z); v = P.op === 0 ? smin(v, e, P.k) : P.op === 1 ? -smin(-v, e, P.k) : -smin(-v, -e, P.k); } return v; };
   const F = {
-    d: (p) => d(p[0], p[1], p[2]),
     n: (p) => { const e = 0.006, [x, y, z] = p; return norm([d(x + e, y, z) - d(x - e, y, z), d(x, y + e, z) - d(x, y - e, z), d(x, y, z + e) - d(x, y, z - e)]); },
     /** March from inside `from` outward to the surface. */
     out: (from, dir, off = 0) => { const D = norm(dir); let t = 0; for (let i = 0; i < 200; i++) { const s = d(from[0] + D[0] * t, from[1] + D[1] * t, from[2] + D[2] * t); if (s > -2e-4) break; t += Math.max(-s * 0.8, 0.001); } return add(from, D, t + off); },
-    /** March from outside `from` inward to the surface. */
-    hit: (from, dir) => { const D = norm(dir); let t = 0; for (let i = 0; i < 200; i++) { const s = d(from[0] + D[0] * t, from[1] + D[1] * t, from[2] + D[2] * t); if (s < 3e-4) break; t += Math.max(s * 0.9, 0.001); if (t > 3) break; } return add(from, D, t); },
   };
   return F;
 }
@@ -118,7 +114,7 @@ export function field(S, filter) {
  * Collects explicit geometry that is merged into the baked skinned mesh at load.
  * Each vertex carries `ext` = (u, v, w, part) readable in GLSL as vExt; baked vertices have part 0.
  */
-export class Parts {
+class Parts {
   constructor(S) { this.S = S; this.pos = []; this.nor = []; this.ao = []; this.si = []; this.sw = []; this.ext = []; this.idx = []; this.mir = 1; }
   get n() { return this.pos.length / 3; }
   both(fn) { this.mir = 1; fn(1); this.mir = -1; fn(-1); this.mir = 1; }
@@ -176,7 +172,7 @@ export class Parts {
   }
   /**
    * Closed sweep along a path. path(t) -> point, r(t) -> radius or [rx, ry].
-   * o: { up, nu, nv, w(t), ext(u, t), ao(t), nrm(p, n, t), part, cap }
+   * o: { up, nu, nv, w, ext(u, t), ao(t), n, nb (blend toward a shared normal), part }
    */
   sweep(path, r, o = {}) {
     const nu = o.nu || 10, nv = o.nv || 8, fr = [];
@@ -187,7 +183,6 @@ export class Parts {
       X = norm(X); const Y = cross(T, X); up = Y;
       let R = r(t); if (typeof R === 'number') R = [R, R];
       if (j === nv) R = [0, 0];
-      if (j === 0 && o.cap) R = [0, 0];
       fr.push({ C, X, Y, R, T });
     }
     return this.grid(nu, nv, (u, t, i, j) => {
@@ -236,7 +231,7 @@ function merge(geo, P) {
 /** Relax baked skin weights across the surface so unrelated neighbouring bones blend. */
 function smoothSkin(geo, nb, iters) {
   const SI = geo.attributes.skinIndex.array, SW = geo.attributes.skinWeight.array, I = geo.index.array, n = SI.length / 4;
-  let W = new Float32Array(n * nb), T = new Float32Array(n * nb);
+  const W = new Float32Array(n * nb), T = new Float32Array(n * nb);
   for (let v = 0; v < n; v++) for (let k = 0; k < 4; k++) W[v * nb + SI[v * 4 + k]] += SW[v * 4 + k] / 255;
   const deg = new Float32Array(n);
   for (let i = 0; i < I.length; i++) deg[I[i]] += 2;
@@ -383,14 +378,9 @@ export function mirror(p) {
 // ---------- posing ----------
 const _e = new THREE.Euler(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion(), _hq = new THREE.Quaternion();
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _c = new THREE.Vector3(), _m = new THREE.Matrix4();
-const AX = new THREE.Vector3(1, 0, 0), AY = new THREE.Vector3(0, 1, 0), AZ = new THREE.Vector3(0, 0, 1);
-export { AX, AY, AZ };
 
 /** Mirrored euler. x+ pitches forward/down, y+ swings the front outward, z+ raises the outer side. */
 export function rot(b, sg, x, y, z, order = 'YXZ') { b.rotation.set(x, y * sg, z * sg, order); }
-/** Rotate a bone about an arbitrary axis given for the +X side. */
-export function turn(b, sg, axis, ang) { _v.set(axis[0], axis[1] * sg, axis[2] * sg).normalize(); b.quaternion.setFromAxisAngle(_v, ang); }
-export function turnMore(b, sg, axis, ang) { _v.set(axis[0], axis[1] * sg, axis[2] * sg).normalize(); b.quaternion.premultiply(_q.setFromAxisAngle(_v, ang)); }
 
 export class Spring {
   constructor(k = 120, c = 10) { this.x = 0; this.v = 0; this.k = k; this.c = c; }
@@ -460,6 +450,19 @@ export function boneAt(ctx, bone, off, out) {
 }
 export function boneQ(ctx, bone, out) { relTo(bone, ctx.bones[0], _w, out); return out; }
 
+/**
+ * Swing a tail root so that `tip` (bind-space point on the tail) ends up pointing along the
+ * world-horizontal direction `dir`, blended by w. Call after the pivot is final.
+ */
+const _t1 = new THREE.Vector3(), _t2 = new THREE.Vector3(), _tq = new THREE.Quaternion(), _tq2 = new THREE.Quaternion(), _tq3 = new THREE.Quaternion();
+export function layTail(ctx, bone, tip, dir, w) {
+  if (w <= 0) return;
+  relTo(bone.parent, ctx.bones[0], _t1, _tq); _tq.premultiply(ctx.pivot.quaternion);
+  _t1.set(tip[0], tip[1], tip[2]).sub(bone.userData.bind).normalize();
+  _t2.set(dir[0], dir[1], dir[2]).normalize().applyQuaternion(_tq2.copy(_tq).invert());
+  bone.quaternion.slerp(_tq3.setFromUnitVectors(_t1, _t2), w);
+}
+
 /** Walk cycle sample: returns [forward -1..1, lift 0..1] for a phase in radians. */
 export function stepCycle(ph, duty = 0.55) {
   const u = (((ph / (Math.PI * 2)) % 1) + 1) % 1;
@@ -471,7 +474,8 @@ export function stepCycle(ph, duty = 0.55) {
 // ---------- floor contact ----------
 function hull(geo, nb) {
   const P = geo.attributes.position.array, SI = geo.attributes.skinIndex.array, n = P.length / 3, dirs = [];
-  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (let k = -1; k <= 1; k++) if (i || j || k) dirs.push(norm([i, j, k]));
+  for (let i = 0; i < 96; i++) { const y = 1 - (2 * (i + 0.5)) / 96, r = Math.sqrt(1 - y * y); dirs.push([Math.cos(i * 2.4) * r, y, Math.sin(i * 2.4) * r]); }
+  dirs.push([0, -1, 0], [0, 1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]);
   const nd = dirs.length, best = new Float32Array(nb * nd).fill(-1e9), idx = new Int32Array(nb * nd).fill(-1);
   for (let v = 0; v < n; v++) {
     const b = SI[v * 4] * nd, x = P[v * 3], y = P[v * 3 + 1], z = P[v * 3 + 2];
@@ -483,7 +487,6 @@ function hull(geo, nb) {
 /**
  * Wraps creature(). Extra definition fields:
  *   parts(P, S)   hand-built geometry merged into the skin
- *   vert, vhead   extra vertex code (after skinning; `transformed`, aExt, uExt, uFace in scope)
  *   bump          enable gBump normal perturbation
  *   rig(ctx)      returns a per-instance function (ctx) => void run after the kit poses the bones
  *   settle(ctx)   0..1, pulls an airborne body down to the floor
@@ -511,13 +514,12 @@ export function make(def) {
         merge(geo, parts); H = hull(geo, ctx.bones.length);
       }
       ctx.mesh.boundingBox.copy(geo.boundingBox); ctx.mesh.boundingSphere.copy(geo.boundingSphere); ctx.mesh.boundingSphere.radius *= 1.8;
-      ctx.u.uExt = { value: new THREE.Vector4() };
       const base = mat.onBeforeCompile;
       mat.onBeforeCompile = (s, r) => {
         base(s, r);
         s.vertexShader = s.vertexShader
-          .replace('varying vec4 vAux;', 'attribute vec4 aExt; varying vec4 vExt; uniform vec4 uExt; uniform vec4 uFace; varying vec4 vAux;' + (def.vhead || ''))
-          .replace('vAux=aAux;', 'vAux=aAux; vExt=aExt;' + (def.vert || ''));
+          .replace('varying vec4 vAux;', 'attribute vec4 aExt; varying vec4 vExt; varying vec4 vAux;')
+          .replace('vAux=aAux;', 'vAux=aAux; vExt=aExt;');
         if (def.bump) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + BUMP);
         s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', SHADE + '\n#include <opaque_fragment>');
       };
@@ -548,5 +550,7 @@ export function make(def) {
     },
   };
   const mod = creature(full);
-  return mod;
+  // Build the extra geometry while loading so the first make() stays cheap.
+  const preload = () => mod.preload().then(() => { if (!H) mod.make(false)?.dispose(); });
+  return { ...mod, preload };
 }
