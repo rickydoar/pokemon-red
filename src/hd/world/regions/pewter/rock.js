@@ -1,111 +1,11 @@
 import * as THREE from 'three';
-import { toon, QUALITY } from '../../../shared.js';
+import { QUALITY } from '../../../shared.js';
 import { rng, lerp, smooth, clamp, noise } from '../../../../core.js';
+import { rockMat, lin } from './rockmat.js';
+
+export { rockMat, lin };
 
 // Chiseled, stratified rock for outcrops, the cave mouth and Mt. Moon.
-
-export const lin = (hex) => { const c = new THREE.Color(hex); return [c.r, c.g, c.b]; };
-const glc = (hex) => `vec3(${lin(hex).map((v) => v.toFixed(3)).join(',')})`;
-
-// Tileable chiseled-slab map: RG tilt, B value, A crevice.
-let facetTex;
-function facets() {
-  if (facetTex) return facetTex;
-  const n = 256, R = rng(616), TX = new Float32Array(n * n), TY = new Float32Array(n * n), V = new Float32Array(n * n).fill(0.45), K = new Float32Array(n * n).fill(0.2);
-  const slab = (cx, cy, hw, hh, st) => {
-    const ridge = (R() - 0.5) * 0.8, skew = (R() - 0.5) * 0.5, bias = (R() - 0.5) * 0.6, open = (0.3 + R() * 0.3) * st, ty0 = (R() - 0.4) * 0.4, v0 = 0.5 + (R() - 0.5) * 0.2;
-    const tl = 0.7 + R() * 0.3, tr = 0.7 + R() * 0.3, crown = 0.12 + R() * 0.15, bl = -0.6 - R() * 0.4, br = -0.6 - R() * 0.4, taper = 0.1 + R() * 0.3, lean = (R() - 0.5) * 0.5;
-    const ext = Math.ceil(hw * 1.6), m = st < 1 ? 0.5 : 1;
-    for (let y = -Math.ceil(hh) - 6; y <= hh * 1.05; y++) for (let x = -ext; x <= ext; x++) {
-      const fy = y / hh, fx = x / hw - lean * fy, w = 1 - taper * Math.max(0, fy) - 0.15 * Math.max(0, -fy), r = ridge + skew * fy;
-      const top = fx < r ? tl + ((1 - tl) * (fx + 1)) / (r + 1) : 1 + ((tr - 1) * (fx - r)) / (1 - r);
-      const bot = fx < r ? bl + ((-1 - bl) * (fx + 1)) / (r + 1) : -1 + ((br + 1) * (fx - r)) / (1 - r);
-      const i = ((cy + y) & (n - 1)) * n + ((cx + x) & (n - 1)), de = Math.min((w - Math.abs(fx)) * hw, (top - fy) * hh, (fy - bot) * hh);
-      if (de < 0) { const sh = (1 - smooth(0, 4, -de)) * 0.6 * st; K[i] = Math.max(K[i], sh); continue; }
-      const sd = smooth(-1, 1, (fx - r) * hw), cr = smooth(-1, 1, (fy - (top - crown)) * hh), un = 1 - smooth(-1, 1, (fy - (bot + 0.18)) * hh);
-      const tx = (bias + (sd * 2 - 1) * open) * (1 - 0.4 * cr) + Math.sign(fx) * (1 - smooth(0, 2.5, (w - Math.abs(fx)) * hw)) * 0.3, ty = ty0 + cr * 0.6 * st - un * 0.45 * st;
-      TX[i] += (tx - TX[i]) * m; TY[i] += (ty - TY[i]) * m; V[i] += (v0 + fy * 0.12 + cr * 0.08 - un * 0.08 - V[i]) * m; K[i] *= 1 - m;
-    }
-  };
-  const list = [];
-  for (let l = 0; l < 2; l++) for (let j = 0; j < 3; j++) for (let i = 0; i < 6; i++) list.push([Math.round(((i + l * 0.5 + R() * 0.6) / 6) * n), Math.round(((j + l * 0.5 + R() * 0.6) / 3) * n), 24 + R() * 15, 55 + R() * 35, R()]);
-  list.sort((a, b) => a[4] - b[4]);
-  for (const [x, y, w, h] of list) slab(x, y, w, h, 1);
-  for (let i = 0; i < 24; i++) slab(Math.round(R() * n), Math.round(R() * n), 11 + R() * 11, 18 + R() * 18, 0.6);
-  const data = new Uint8Array(n * n * 4), q8 = (v) => Math.round(clamp(v, 0, 1) * 255);
-  for (let i = 0; i < n * n; i++) { data[i * 4] = q8(TX[i] * 0.5 + 0.5); data[i * 4 + 1] = q8(TY[i] * 0.5 + 0.5); data[i * 4 + 2] = q8(V[i]); data[i * 4 + 3] = q8(K[i]); }
-  facetTex = new THREE.DataTexture(data, n, n);
-  facetTex.wrapS = facetTex.wrapT = THREE.RepeatWrapping; facetTex.magFilter = THREE.LinearFilter; facetTex.minFilter = THREE.LinearMipmapLinearFilter; facetTex.generateMipmaps = true; facetTex.needsUpdate = true;
-  return facetTex;
-}
-
-let mat;
-// aR: x ambient occlusion, y turf, z edge light, w scale (0 = boulder, 1 = mountain). Negative w darkens tunnel interiors.
-export function rockMat() {
-  return (mat ||= toon({
-    vertexColors: true, key: 'pewter-rock2', ramp: 0.02, soft: 0.22, rim: 0.06, shade: 0xf4f0fa, amb: 1.1,
-    uniforms: { uFacet: { value: facets() } },
-    vhead: 'attribute vec4 aR; varying vec4 vR; varying vec3 vRN;',
-    vert: 'vR = aR; vRN = normalize(mat3(modelMatrix) * objectNormal);',
-    fhead: 'uniform sampler2D uFacet; varying vec4 vR; varying vec3 vRN; vec3 rN;',
-    frag: /* glsl */`
-      vec3 N = normalize(vRN);
-      vec3 P = vHdW;
-      float big = max(vR.w, 0.);
-      float inner = clamp(-vR.w, 0., 1.);
-      float S = mix(1./14., 1./40., big);
-      float topw = smoothstep(.6, .8, N.y);
-      // two vertical projections with a narrow handoff, plus the ground plane
-      float kx = smoothstep(.42, .58, abs(N.x)/(abs(N.x)+abs(N.z)+1e-4));
-      vec4 fx = texture2D(uFacet, vec2(P.z, P.y) * S);
-      vec4 fz = texture2D(uFacet, vec2(P.x, P.y) * S + .37);
-      vec4 fy = texture2D(uFacet, P.xz * S * 1.3 + .71);
-      vec4 F = mix(mix(fz, fx, kx), fy, topw);
-      vec2 tl = F.rg*2. - 1.;
-      vec3 tilt = mix(mix(vec3(tl.x, tl.y, 0.), vec3(0., tl.y, tl.x), kx), vec3(tl.x, 0., tl.y), topw);
-      float hz = P.x*.7 + P.z*.7;
-      vec4 t0 = texture2D(uNoise, P.xz*.011 + P.y*.004);
-      vec4 t1 = texture2D(uNoise, vec2(hz, P.y + P.x*.3) * S * 1.3);
-      float side = 1. - topw;
-      float fs = tl.x*.8 + tl.y*.9;
-      float rF = mix(smoothstep(-.45, -.2, fs)*.5 + smoothstep(.1, .35, fs)*.5, clamp(fs+.5, 0., 1.), .35);
-      float amt = mix(.4, .9, big);
-      vec3 rc = diffuseColor.rgb * mix(1., .8 + .42*F.b, amt) * (.94 + .12*t0.g) * (.95 + .1*t1.r);
-      rc *= mix(vec3(1.), mix(vec3(.78, .77, .88), vec3(1.1, 1.07, 1.02), rF), amt);
-      float sy = P.y*mix(.3, .09, big) + t0.r*.9 + P.z*.01;
-      float band = texture2D(uNoise, vec2(.21, sy*.3)).r;
-      rc *= mix(vec3(1.), mix(vec3(.93, .93, 1.02), vec3(1.08, 1.01, .92), smoothstep(.42, .55, band)), side*.8);
-      rc = mix(rc, rc*vec3(.64, .6, .7), F.a*.6*amt);
-      rc *= mix(vec3(.94, .95, 1.04), vec3(1.05, 1.02, .97), smoothstep(-.3, .8, N.y));
-      rc *= 1. + vR.z*.14;
-      // turf on ledges
-      float tv = (N.y - .72)*5. + (vR.y - .5)*2. + (t1.g - .5)*1.2;
-      float on = smoothstep(.05, .15, vR.y);
-      float turf = smoothstep(0., .15, tv) * on;
-      rc *= 1. - .25*smoothstep(-.6, 0., tv)*(1.-turf)*on;
-      float gk = clamp(t1.r*.9 + rF*.25, 0., 1.);
-      vec3 gc = mix(${glc(0x467c36)}, ${glc(0x8cb043)}, gk);
-      gc = mix(gc, mix(${glc(0x9a8a34)}, ${glc(0xc8b04a)}, gk), smoothstep(.55, .75, t0.r)*.45);
-      // pale moonstone on the summit
-      float snow = smoothstep(0., .1, (P.y - 158.)*.05 + (N.y - .5)*1.6 + (t1.g-.5)*1.3 + (F.b-.5)*1.5) * step(.5, big);
-      rc = mix(rc, mix(${glc(0xc4cce2)}, ${glc(0xf0eeec)}, rF), snow);
-      diffuseColor.rgb = mix(rc, gc, turf) * mix(.55, 1., vR.x);
-      rN = normalize(mix(N + tilt*mix(.2, .5, big), N + vec3(0., .6, 0.), turf*.6));
-    `,
-    fnorm: 'normal = normalize((viewMatrix*vec4(rN, 0.)).xyz);',
-    outc: /* glsl */`
-      {
-        // art-directed fill from the south-west so shaded faces keep their form
-        float big = max(vR.w, 0.), inner = clamp(-vR.w, 0., 1.);
-        float f = smoothstep(-.2, .7, dot(rN, normalize(vec3(-.6, .6, .55))));
-        vec3 fill = diffuseColor.rgb * (uAmbSky*.35 + uSunCol*.12) * f * mix(.8, 1.4, big) * (1.-hdLit) * (1.-inner);
-        outgoingLight += fill;
-        outgoingLight *= mix(.6, 1., vR.x);
-        outgoingLight *= 1. - inner*.85;
-      }
-    `,
-  }));
-}
 
 // ---------- convex polytopes ----------
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -177,7 +77,7 @@ export class RockGeo {
    * o: { col, turf, taper, tilt, cuts, sides, ay, ax, az, bevel, ao, lod, aoH }
    */
   block(x, y, z, rx, ry, rz, o = {}) {
-    const R = this.R, lod = o.lod ?? (QUALITY.low ? 1 : 0);
+    const R = this.R, lod = QUALITY.low ? 1 : o.lod ?? 0;
     const taper = o.taper ?? 0.15, tilt = o.tilt ?? 0.2, sides = o.sides || 6, cuts = o.cuts ?? (lod ? 2 : 4), boxy = o.boxy ?? 0.45;
     let f = cube(rx * 1.15, ry * 1.1, rz * 1.15);
     // Cut in unit space, then map the plane back, so tall blocks keep their proportions.
@@ -196,7 +96,7 @@ export class RockGeo {
     const m = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(o.ax || 0, o.ay ?? R() * 6.283, o.az || 0, 'YXZ')).elements;
     const rot = (p) => [m[0] * p[0] + m[4] * p[1] + m[8] * p[2], m[1] * p[0] + m[5] * p[1] + m[9] * p[2], m[2] * p[0] + m[6] * p[1] + m[10] * p[2]];
     const kv = this.rnd(0.93, 1.07), col = lin(o.col ?? 0xaea294).map((v) => v * kv);
-    const turf = o.turf ?? 0.45, aoK = o.ao ?? 1, size = Math.min(rx, ry, rz), bev = o.bevel ?? clamp(size * 0.12, 0.04, 0.6);
+    const turf = o.turf ?? 0.45, aoK = o.ao ?? 1, size = Math.min(rx, ry, rz), bev = o.bevel ?? clamp(size * 0.16, 0.04, 0.8);
     const aoH = o.aoH ?? clamp(ry * 1.2, 0.6, 8), g0 = o.g ?? this.groundAt(x, z), w = o.w ?? this.big;
     const verts = [], weld = (p) => { for (let i = 0; i < verts.length; i++) { const q = verts[i]; if (Math.abs(q[0] - p[0]) + Math.abs(q[1] - p[1]) + Math.abs(q[2] - p[2]) < 2e-3) return i; } verts.push(p); return verts.length - 1; };
     const F = [];
@@ -207,6 +107,10 @@ export class RockGeo {
       F.push({ ids, pts, n: fnorm(pts), c: centroid(pts) });
     }
     let top = -1e9; for (const q of F) for (const p of q.pts) top = Math.max(top, p[1]);
+    // averaged corner normals, blended in so that faces shade as one rounded mass
+    const VN = verts.map(() => [0, 0, 0]);
+    for (const q of F) for (const i of q.ids) { VN[i][0] += q.n[0]; VN[i][1] += q.n[1]; VN[i][2] += q.n[2]; }
+    const soft = o.soft ?? 0.3;
     const put = (p, n, e, k) => {
       const ao = aoK * lerp(0.4, 1, smooth(g0 - 0.2, g0 + aoH, p[1])) * lerp(0.75, 1, smooth(-0.8, 0.1, n[1]));
       const tf = turf * lerp(0.3, 1, smooth(top - ry * 1.2, top - ry * 0.2, p[1]));
@@ -214,14 +118,14 @@ export class RockGeo {
     };
     const edges = new Map(), corners = new Map();
     F.forEach((q, fi) => {
-      const k = q.pts.length, tint = 0.94 + ((fi * 0.618) % 1) * 0.12;
+      const k = q.pts.length, tint = 0.97 + ((fi * 0.618) % 1) * 0.06;
       let minD = 1e9;
       for (let i = 0; i < k; i++) { const a = q.pts[i], e = norm(sub(q.pts[(i + 1) % k], a)); minD = Math.min(minD, Math.hypot(...cross(sub(q.c, a), e))); }
       const s = lod ? 0 : Math.min(0.4, bev / Math.max(minD, 1e-3));
       const ins = q.pts.map((p) => mixv(p, q.c, s));
       const cc = [q.c[0] + q.n[0] * bev * 0.2, q.c[1] + q.n[1] * bev * 0.2, q.c[2] + q.n[2] * bev * 0.2];
       const ci = put(cc, q.n, 0, tint);
-      const vi = ins.map((p) => put(p, norm(mixv(q.n, norm(sub(p, q.c)), 0.06)), 0, tint));
+      const vi = ins.map((p, i) => put(p, norm(mixv(q.n, norm(VN[q.ids[i]]), lod ? soft * 1.5 : soft)), 0, tint));
       for (let i = 0; i < k; i++) this.I.push(ci, vi[i], vi[(i + 1) % k]);
       if (lod) return;
       q.ins = ins; q.bi = ins.map((p) => put(p, q.n, 1, 1.02));
@@ -242,20 +146,69 @@ export class RockGeo {
     return top;
   }
 
-  /** Stacked column of beds standing on (x,y,z). Returns the top center. */
+  /**
+   * Fluted rock column standing on (x,y,z): vertical ribs broken by ledges between beds,
+   * closed by a tilted crown. Returns the top center.
+   */
   crag(x, y, z, r, h, o = {}) {
-    const R = this.R, beds = o.beds ?? clamp(Math.round(h / (r * 1.8)), 1, 4), taper = o.taper ?? 0.7, sx = o.sx || 1, sz = o.sz || 1;
+    const R = this.R, lod = QUALITY.low ? 1 : o.lod ?? 0;
+    const beds = o.beds ?? clamp(Math.round(h / (r * 1.8)), 1, 4), taper = o.taper ?? 0.7, sx = o.sx || 1, sz = o.sz || 1;
     const lean = o.lean || [this.rnd(-0.1, 0.1) * h, this.rnd(-0.1, 0.1) * h], rot = o.ry ?? R() * 6.28, sink = o.sink ?? Math.min(r, 4) * 0.5;
-    const hs = Array.from({ length: beds }, (_, i) => (i ? 0.7 + R() * 0.6 : 1.3)), sum = hs.reduce((a, b) => a + b);
-    let yy = y - sink, top = y;
+    const cr = Math.cos(rot), sr = Math.sin(rot);
+    const kv = this.rnd(0.95, 1.05), col = lin(o.col ?? 0xaea294).map((v) => v * kv);
+    const turf = o.turf ?? 0.5, w = o.w ?? this.big, g0 = o.g ?? y, aoH = o.aoH ?? clamp(h * 0.4, 0.8, 8);
+    const crown = o.crown ?? 0.28, tilt = o.tilt ?? 0.3, ta = R() * 6.28, tdx = Math.cos(ta) * tilt, tdz = Math.sin(ta) * tilt;
+    const seg = lod ? 12 : clamp(Math.round(14 + r * 2.2), 16, 28);
+    // ribs around the column
+    const nR = 5 + Math.floor(R() * 3), ribs = Array.from({ length: nR }, (_, i) => ({ a: ((i + this.rnd(-0.3, 0.3)) / nR) * 6.2832, k: this.rnd(0.85, 1.12), w: (3.1416 / nR) * this.rnd(1.1, 1.6) }));
+    const seed = R() * 40;
+    const rib = (a, t) => {
+      let best = 0.72;
+      for (const q of ribs) { const d = Math.abs(((a - q.a - t * 0.25) % 6.2832 + 9.4248) % 6.2832 - 3.1416) / q.w; if (d < 1) best = Math.max(best, lerp(q.k, 0.7, d * d * 0.3 + d * 0.7)); }
+      return best + (noise(Math.cos(a) * 1.7 + seed, Math.sin(a) * 1.7 + t * 2.5) - 0.5) * 0.14;
+    };
+    // profile rings: [t, scale, ao, turfK]
+    const hs = Array.from({ length: beds }, (_, i) => (i ? 0.7 + R() * 0.6 : 1.3)), sum = hs.reduce((p, q) => p + q);
+    const H = h + sink, y0 = y - sink, rings = [], slope = o.slope ?? 0.12, step = Math.min(0.06, (r * 0.25) / H);
+    let t0 = 0;
     for (let i = 0; i < beds; i++) {
-      const t = beds > 1 ? i / (beds - 1) : 0, bh = (hs[i] / sum) * (h + sink), k = lerp(1, taper, t) * this.rnd(0.94, 1.05), last = i === beds - 1;
-      const hy = bh / 2 + (last ? bh * 0.06 : bh * 0.15);
-      const tp = this.block(x + lean[0] * t + this.rnd(-0.08, 0.08) * r, yy + bh / 2, z + lean[1] * t + this.rnd(-0.08, 0.08) * r, r * sx * k, hy, r * sz * k,
-        { ...o, ay: rot + this.rnd(-0.3, 0.3), taper: last ? (o.crown ?? 0.28) : (o.slope ?? 0.12), tilt: last ? (o.tilt ?? 0.3) : 0.12, cuts: last ? (o.cuts ?? 4) : 2, turf: last ? (o.turf ?? 0.5) : (o.turf ?? 0.5) * 0.5, g: o.g ?? y });
-      top = tp; yy += bh;
+      const t1 = t0 + hs[i] / sum, k = lerp(1, taper, beds > 1 ? i / (beds - 1) : 0) * this.rnd(0.96, 1.04), last = i === beds - 1;
+      const off = [this.rnd(-0.07, 0.07) * r, this.rnd(-0.07, 0.07) * r];
+      const add = (t, s, ao, tf, e = 0) => rings.push({ t, s, ao, tf, e, off });
+      add(i ? t0 + step * 0.3 : 0, k * (i ? 1.0 : 1.12), i ? 0.55 : 0.7, 0);
+      if (!lod) add(lerp(t0, t1, 0.4), k * (1.03 - slope * 0.3), 0.9, 0);
+      if (!last) { add(t1 - step, k * (1 - slope), 1, 0.1, 0.5); add(t1, k * (0.96 - slope), 1, 0.6, 0.8); }
+      else {
+        const c = Math.min(0.35, (r * (0.35 + crown)) / H);
+        add(1 - c, k * (1 - slope - crown * 0.25), 1, 0.15, 0.5);
+        add(1 - c * 0.45, k * (0.9 - slope - crown * 0.6), 1, 0.8, 0.8);
+        add(1 - c * 0.1, k * Math.max(0.15, 0.62 - crown * 0.7), 1, 1, 0.3);
+        add(1, 0.02, 1, 1);
+      }
+      t0 = t1;
     }
-    return [x + lean[0], Math.min(top, y + h), z + lean[1]];
+    const base = this.P.length / 3, G = [];
+    for (const q of rings) {
+      const row = [], lt = q.t;
+      for (let i = 0; i < seg; i++) {
+        const a = (i / seg) * 6.2832, rb = rib(a, q.t), ca = Math.cos(a), sa = Math.sin(a);
+        const rad = r * q.s * rb * 1.08, lx = ca * rad * sx, lz = sa * rad * sz;
+        const lift = (ca * tdx + sa * tdz) * r * q.s * smooth(0.5, 1, q.t) * 1.2;
+        const wob = (noise(ca * 1.3 + seed, sa * 1.3 + q.t * 3) - 0.5) * Math.min(r * 0.3, H * 0.08);
+        row.push([x + lx * cr + lz * sr + lean[0] * lt + q.off[0], y0 + q.t * H + lift + wob, z - lx * sr + lz * cr + lean[1] * lt + q.off[1], rb]);
+      }
+      G.push(row);
+    }
+    for (let j = 0; j < G.length; j++) for (let i = 0; i < seg; i++) {
+      const p = G[j][i], q = rings[j], u = sub(G[j][(i + 1) % seg], G[j][(i + seg - 1) % seg]), v = sub(G[Math.min(G.length - 1, j + 1)][i], G[Math.max(0, j - 1)][i]);
+      let n = cross(v, u); if (Math.hypot(...n) < 1e-9) n = [0, 1, 0];
+      if (j === G.length - 1) n = [0, 1, 0];
+      const ao = q.ao * lerp(0.45, 1, smooth(g0 - 0.2, g0 + aoH, p[1])) * lerp(0.7, 1, smooth(0.75, 1.0, p[3]));
+      this.v(p[0], p[1], p[2], n[0], n[1], n[2], col, ao * (o.ao ?? 1), turf * q.tf * 1.15, q.e * 0.6, w);
+    }
+    for (let j = 0; j < G.length - 1; j++) for (let i = 0; i < seg; i++) { const a = base + j * seg + i, b = base + j * seg + ((i + 1) % seg); this.quad(a, b, b + seg, a + seg); }
+    const e = rings[rings.length - 1].off;
+    return [x + lean[0] + e[0], y + h, z + lean[1] + e[1]];
   }
 
   /** Boulder resting at (x,y,z). */
@@ -266,7 +219,8 @@ export class RockGeo {
    * (x,z) apex; y0 base height; h height above y0; rx, rz base radii.
    */
   peak(x, y0, z, h, rx, rz, o = {}) {
-    const R = this.R, seg = o.seg || (QUALITY.low ? 48 : 80), rows = o.rows || (QUALITY.low ? 14 : 24);
+    const R = this.R, seg = o.seg || (QUALITY.low ? 40 : QUALITY.k < 1 ? 56 : 72);
+    let rows = o.rows || (QUALITY.low ? 12 : QUALITY.k < 1 ? 16 : 22);
     const nA = o.aretes || 6, ar = [];
     for (let i = 0; i < nA; i++) ar.push({ a: ((i + this.rnd(-0.25, 0.25)) / nA) * 6.2832, k: this.rnd(0.95, 1.25), tw: this.rnd(-0.3, 0.3) });
     const seed = R() * 50, lean = o.lean || [0, 0], pw = o.pw ?? 1.35, col = lin(o.col ?? 0xaaa096), turf = o.turf ?? 0.4;
@@ -279,22 +233,25 @@ export class RockGeo {
       return 0.58 + best * 0.5 + (g1 - 0.5) * 0.26 + (g2 - 0.5) * 0.12;
     };
     const grid = [];
-    for (let j = 0; j <= rows; j++) {
-      const t = j / rows, row = [];
+    for (let j = -1; j <= rows; j++) {
+      const t = Math.max(0, j) / rows, row = [];
       for (let i = 0; i < seg; i++) {
         const a = (i / seg) * 6.2832, s = shape(a, t);
         // concave profile with a few cliff steps
         let tt = t; const q = t * 5 + s, f = q - Math.floor(q); tt += (smooth(0.3, 0.8, f) - f) * 0.05 * (1 - t);
         const r = Math.pow(Math.max(0, 1 - tt), pw) * lerp(s, 1, smooth(0.8, 1, t)) * (1 + (o.blunt ?? 0.12) * smooth(0.6, 0.95, t) * (1 - smooth(0.96, 1, t))) + 0.002;
-        const px = x + Math.cos(a) * r * rx + lean[0] * t, pz = z + Math.sin(a) * r * rz + lean[1] * t;
-        row.push([px, y0 + h * t + (s - 0.9) * h * 0.08 * Math.sin(t * 3.14), pz, s]);
+        const ca = Math.cos(a), ex = ca > 0 ? (o.rxE ?? rx) : rx;
+        let px = x + ca * r * ex + lean[0] * t, pz = z + Math.sin(a) * r * rz + lean[1] * t, py = y0 + h * t + (s - 0.9) * h * 0.08 * Math.sin(t * 3.14);
+        // skirt that tucks the base into the ground
+        if (j < 0) { px = lerp(px, x, 0.6); pz = lerp(pz, z, 0.5); py = y0 - 30; }
+        row.push([px, py, pz, s]);
       }
       grid.push(row);
     }
-    const base = this.P.length / 3;
+    const base = this.P.length / 3; rows++;
     for (let j = 0; j <= rows; j++) for (let i = 0; i < seg; i++) {
       const p = grid[j][i], u = sub(grid[j][(i + 1) % seg], grid[j][(i + seg - 1) % seg]), v = sub(grid[Math.min(rows, j + 1)][i], grid[Math.max(0, j - 1)][i]);
-      let n = cross(v, u); if (n[1] < 0 && j > 0) n = [-n[0], -n[1], -n[2]];
+      let n = cross(v, u); if (n[0] * (p[0] - x) + n[2] * (p[2] - z) < 0) n = [-n[0], -n[1], -n[2]];
       if (j === rows) n = [0, 1, 0];
       const t = j / rows, k = smooth(0.7, 1.05, p[3]);
       this.v(p[0], p[1], p[2], n[0], n[1], n[2], col, lerp(0.55, 1, k) * lerp(0.8, 1, smooth(0, 0.3, t)), turf * smooth(0.6, 0.2, t), k * 0.6, 1);

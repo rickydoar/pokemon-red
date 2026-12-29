@@ -3,6 +3,7 @@ import { PAL } from '../../../town/parts.js';
 import * as P from '../../../town/props.js';
 import { QUALITY } from '../../../shared.js';
 import { face } from './common.js';
+import { PAINTED_GROUND } from './env.js';
 import { ST, AUTUMN_FLOWERS, MUMS, wallRun, stoneLantern, brazier, stoneBench, planter, obelisk, banner, prism, cairn, bowl } from './stone.js';
 import { serpentStatue, guardianStatue, fossilStatue, wingStatue } from './statues.js';
 
@@ -40,18 +41,14 @@ function medallion(K) {
   oct(2.15, 0.035, 0x7c808a); oct(1.7, 0.042, 0xcfc6b6); oct(0.85, 0.048, 0xc89a50);
 }
 
-/** Straight strip of flagstones from (x0,z0) to (x1,z1). */
-function strip(C, x0, z0, x1, z1, w = 1.8) {
-  const { K } = C, len = Math.hypot(x1 - x0, z1 - z0), a = Math.atan2(x1 - x0, z1 - z0), n = Math.max(1, Math.round(len / 0.7));
+/** Loose stepping stones from (x0,z0) to (x1,z1). */
+function steps(C, x0, z0, x1, z1) {
+  const { K } = C, len = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(len / 1.1)), ux = (x1 - x0) / len, uz = (z1 - z0) / len;
   for (let i = 0; i < n; i++) {
-    const t = (i + 0.5) / n, x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t;
-    K.push(x, C.gy(x, z), z, a);
-    K.mat(0x77726e, 'stone'); K.box(0, -0.06, 0, w + 0.1, 0.16, len / n + 0.02, { b: 0, skip: 'y' });
-    const cut = (i % 2 ? 0.35 : 0.65) * w - w / 2;
-    for (const [l, r] of [[-w / 2, cut], [cut, w / 2]]) { K.mat(K.vary(K.pick(ST.cols), 0.06), 'stone'); K.box((l + r) / 2, 0.0, 0, r - l - 0.05, 0.06, len / n - 0.05, { b: 0, skip: 'y' }); }
-    K.pop();
+    const t = (i + 0.5) / n, o = (i % 2 ? 0.2 : -0.2), x = x0 + (x1 - x0) * t - uz * o, z = z0 + (z1 - z0) * t + ux * o, r = K.rnd(0.42, 0.55);
+    K.mat(K.vary(K.pick(ST.cols), 0.06), 'stone'); K.lathe(x, C.gy(x, z) - 0.1, z, [[r, 0, 0.7], [r, 0.15], [r * 0.88, 0.19], [0, 0.2]], 8, { a0: K.R() * 3 });
+    C.mow(x, z, r, r, 0, 0.3);
   }
-  C.mow((x0 + x1) / 2, (z0 + z1) / 2, w / 2, len / 2, a);
 }
 
 function masonYard(C) {
@@ -103,7 +100,7 @@ function terrace(W, C, cx, cz, r, a0, a1, h) {
     const [x0, z0] = pts[i], [x1, z1] = pts[i + 1], mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, len = Math.hypot(x1 - x0, z1 - z0) + 0.1, ry = face(mx, mz, cx, cz);
     K.push(mx, 0, mz, ry);
     K.mat(K.vary(ST.base, 0.04), 'masonry'); K.box(0, (top - 1.5) / 2, -2, len, top + 1.5, 4, { b: 0, ao: 0.35, skip: 'y' });
-    K.mat(0x6a8a3c, 'leaf'); K.box(0, top + 0.02, -2.2, len, 0.06, 3.6, { b: 0, skip: 'y' });
+    K.mat(0x8a8a3c, 'leaf'); K.box(0, top + 0.02, -2.2, len, 0.06, 3.6, { b: 0, skip: 'y' });
     K.mat(ST.trim, 'stone'); K.box(0, top + 0.05, 0, len, 0.25, 0.7, { b: 0.04 }); K.box(0, top + 0.85, 0, len, 0.16, 0.4, { b: 0.03 });
     for (let b = 0; b < 5; b++) K.box(-len / 2 + ((b + 0.5) * len) / 5, top + 0.47, 0, 0.16, 0.65, 0.16, { b: 0, skip: 'yY' });
     if (i % 2 === 0) { K.mat(ST.cols[1], 'stone'); K.box(-len / 2, (top - 1) / 2, 0.15, 0.7, top + 1, 0.5, { b: 0.05 }); K.mat(ST.trim, 'stone'); K.box(-len / 2, top + 0.6, 0, 0.6, 1.1, 0.6, { b: 0.05 }); K.ball(-len / 2, top + 1.35, 0, 0.25, 0.25, 0.25, 8, 5); }
@@ -126,28 +123,27 @@ export function buildCity(W) {
     if (!p) return null;
     let best = null, bd = 1e9;
     for (let i = 0; i < 32; i++) { const a = (i / 32) * 6.2832; for (let d = m; d < 14; d += 0.5) { const qx = p[0] + Math.cos(a) * d, qz = p[1] + Math.sin(a) * d; if (G.buildingDist(qx, qz) < 0.5) break; if (G.pathDist(qx, qz) < 0) { if (d < bd) { bd = d; best = [Math.cos(a), Math.sin(a)]; } break; } } }
-    if (best) { const [ux, uz] = best; strip(C, p[0] + ux * (m + 1.2), p[1] + uz * (m + 1.2), p[0] + ux * (bd + 0.6), p[1] + uz * (bd + 0.6)); for (let d = m; d < bd; d += 1.5) ctx.take(p[0] + ux * d, p[1] + uz * d, 1.2); }
+    if (best) { const [ux, uz] = best; steps(C, p[0] + ux * (m + 1.6), p[1] + uz * (m + 1.6), p[0] + ux * (bd + 0.3), p[1] + uz * (bd + 0.3)); for (let d = m; d < bd; d += 1.5) ctx.take(p[0] + ux * d, p[1] + uz * d, 1.2); }
     return p;
   };
 
   // ---- plaza ----
   site.chunk(0, 0, 0, 0, (C) => {
-    C.put(cx, cz, 0, (c) => medallion(c.K));
+    if (!PAINTED_GROUND) C.put(cx, cz, 0, (c) => medallion(c.K));
     monument(C, -13, -198.5, (x, z) => face(x, z, 2, -184), 2.3, (K) => serpentStatue(K, 1.1), 8);
-    monument(C, 18.5, -181.5, (x, z) => face(x, z, 2, -176), 2.0, (K) => wingStatue(K, 1.1), 7);
+    monument(C, 18.5, -181.5, (x, z) => face(x, z, 6, -186), 2.0, (K) => wingStatue(K, 1.1), 7);
     monument(C, -11, -173.5, (x, z) => face(x, z, 0, -165), 2.0, (K) => fossilStatue(K, 1.05), 5);
     // guardians flanking the gym approach
     W.put(C, -11.5, -190.8, 1.5708, 0.9, (K) => guardianStatue(K, 0.75), { reach: 1.5, r: 0.9, space: 1.2 });
-    W.put(C, -12, -181, 1.5708, 0.9, (K) => guardianStatue(K, 0.75), { reach: 1.5, r: 0.9, space: 1.2 });
+    W.put(C, -12, -181, 1.5708, 0.9, (K) => guardianStatue(K, 0.75), { reach: 3, r: 0.9, space: 1.2 });
     // braziers at the mouths of the square
-    for (const [x, z] of [[-4.6, -177.5], [12.5, -184.6], [13, -194.6], [-7.2, -198.5], [4.8, -165.5], [-4.8, -165.5], [4.8, -176.5]]) W.put(C, x, z, 0, 0.55, (K) => brazier(W, K, 1.5, 1.1), { reach: 2, space: 1 });
-    for (const [x, z, col] of [[-4.8, -161, ST.red], [23, -185.6, ST.red], [22, -196, ST.ochre], [-8.5, -195.8, ST.ochre]]) W.put(C, x, z, toC, 0.5, (K, c) => pole(c, col), { reach: 2, r: 0.45, space: 1 });
+    for (const [x, z] of [[-4.6, -177.5], [13, -194.6], [-7.2, -198.5], [4.8, -165.5], [-4.8, -165.5], [4.8, -176.5]]) W.put(C, x, z, 0, 0.55, (K) => brazier(W, K, 1.5, 1.1), { reach: 2, space: 1 });
+    for (const [x, z, col] of [[-4.8, -161, ST.red], [22, -196, ST.ochre], [27.5, -186.5, ST.red]]) W.put(C, x, z, toC, 0.5, (K, c) => pole(c, col), { reach: 2, r: 0.45, space: 1 });
     // low walls edging the square and avenues
     wallRun(W, C, arcPts(cx, cz, 11.3, -0.8, -0.4, 3), { lamp: true, h: 0.7 });
     wallRun(W, C, arcPts(cx, cz, 11.3, -2.75, -2.25, 3), { lamp: true, h: 0.7 });
     wallRun(W, C, arcPts(cx, cz, 11.3, 2.05, 2.5, 3), { lamp: true, h: 0.7 });
     wallRun(W, C, [[4.6, -168.5], [4.6, -173]], { h: 0.6 });
-    wallRun(W, C, [[15, -184.6], [21, -185]], { h: 0.7 });
     wallRun(W, C, [[15.5, -194.8], [20, -195.6]], { h: 0.7, lamp: true });
   }, 220);
 
@@ -158,8 +154,7 @@ export function buildCity(W) {
     W.put(C, 10.5, -213, 0, 0.8, (K) => obelisk(K, 4), { r: 0.8, space: 1.5 });
     const planted = (kind, x, z, s) => { const p = W.put(C, x, z, 0, 1.4, (K) => planter(K, 1.4, 0.45, AUTUMN_FLOWERS, false), { r: 1.4, space: 2.6 }); if (p) { ctx.add(kind, p[0], p[1], s, { y: F.height(p[0], p[1]) + 0.45 }); trees.push(p); } };
     planted('maple', -9.5, -162.5, 1.1);
-    planted('ginkgo', 13.5, -163, 0.95);
-    planted('ginkgo', -27, -191, 0.9);
+    planted('ginkgo', 12, -160, 0.95);
     planted('maple', 27, -200, 1.1);
     planted('autumn', -23, -175.5, 0.95);
     W.put(C, 18, -198.5, 0, 1.1, (K) => planter(K, 1.1, 0.5, MUMS), { reach: 3 });
@@ -177,16 +172,15 @@ export function buildCity(W) {
     W.put(C, 25, -207, 1.2, 1.6, (K, c) => { P.cart(K); c.rect(0.3, 0, 1.5, 0.9); }, { r: 0, reach: 4 });
     W.put(C, -8, -216, 0, 1.0, (K) => P.woodpile(K, 2), { r: 0.9 });
     W.put(C, 4, -216.5, 0.3, 1.0, (K) => { P.hayBale(K); K.push(1.4, 0, 0.3, 0.8); P.hayBale(K); K.pop(); }, { r: 1.1 });
-        W.put(C, 19, -161, 0, 0.5, (K) => cairn(K, 1.1));
+    W.put(C, 19, -161, 0, 0.5, (K) => cairn(K, 1.1));
   }, 160);
 
   for (const [k, x, z, s] of [['maple', -27, -201, 1.25], ['autumn', -17, -211, 1.1], ['ginkgo', -29.5, -182, 1], ['autumn', 30, -204, 1.05], ['maple', -19, -177, 1.0], ['ginkgo', 21, -161.5, 0.9], ['maple', 12.5, -216, 1.1], ['ginkgo', -15, -161, 0.85], ['autumn', -22, -208, 1.0]]) tree(k, x, z, s);
 
-  // leaf litter under the town trees and along the plaza edge
-  site.chunk(0, 0, 0, 0, (C) => {
+  // leaf litter under the town trees
+  if (!PAINTED_GROUND) site.chunk(0, 0, 0, 0, (C) => {
     const { K } = C;
     for (const [x, z] of trees) for (let i = 0; i < 50 * QUALITY.k; i++) { const a = K.R() * 6.28, d = 1.5 + K.R() * 3, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d; leafBit(K, px, F.height(px, pz) + (G.pathDist(px, pz) < 0 ? 0.05 : 0.16), pz, 0.12); }
-    for (let i = 0; i < 260 * QUALITY.k; i++) { const a = K.R() * 6.28, d = 5 + K.R() * 4.5; leafBit(K, cx + Math.cos(a) * d, 0.04, cz + Math.sin(a) * d, 0.11); }
   }, 90);
 
   // ---- terraces stepping up the northern hillside ----
@@ -197,7 +191,9 @@ export function buildCity(W) {
     }
   }, 260);
 
-  const tx = 34, tz = -248;
+  const tx = -30, tz = -244;
   site.chunk(tx, F.height(tx, tz), tz, 0, (C) => tower(W, C), 450);
   ctx.take(tx, tz, 8);
+  // keep the sightline from the plaza open
+  for (let t = 0.15; t < 0.5; t += 0.1) ctx.take(tx + (cx - tx) * t, tz + (cz - tz) * t, 4);
 }

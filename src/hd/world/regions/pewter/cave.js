@@ -66,7 +66,7 @@ export function buildCave(W) {
   const faceZ = (a, y) => { const aa = Math.abs(a) < 7.5 ? (a < 0 ? -7.5 : 7.5) : a; for (let b = 8; b > -18; b -= 0.5) if (gy(aa, b) > y) return b; return -18; };
 
   const HW = 3.6, HH = 6.0, LIP = 1.0, BACK = -DEPTH;
-  const R = new RockGeo(404); R.frame(cv.x, y0, cv.z, cv.ry);
+  const R = new RockGeo(404, { big: 0.6 }); R.frame(cv.x, y0, cv.z, cv.ry);
 
   // Irregular arch, u in 0..1 from the left foot over the crown to the right foot.
   const ring = (u) => {
@@ -87,29 +87,39 @@ export function buildCave(W) {
   R.surface(nu, 12, (u, v) => {
     const [x, y] = ring(u);
     let dx = x, dy = y - 0.5; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l;
-    const spread = v * 14, px = x + dx * spread * 1.2, py = y + Math.max(dy, -0.1) * spread * 1.1;
+    const spread = v * 11, px = x + dx * spread * 1.1, py = y + Math.max(dy, -0.1) * spread * 0.9;
     const n = fbm(px * 0.2 + 5, py * 0.2, 3) - 0.5;
-    const bulge = LIP - 0.2 + 0.5 * Math.sin(Math.min(1, v * 6) * Math.PI * 0.5) - v * 6 + n * 3 * smooth(0, 0.2, v);
+    const bulge = LIP - 0.6 - v * 7 + n * 3 * smooth(0, 0.2, v);
     const fz = faceZ(px, Math.max(0.3, py));
-    const z = lerp(Math.max(bulge, fz + 1.0), fz - 2, smooth(0.75, 1, v));
-    return [px, py, Math.min(z, LIP + 0.8), lerp(0.55, 0.9, smooth(0, 0.2, v)), 0.2 * smooth(0.2, 0.5, v)];
+    const z = lerp(Math.max(bulge, fz + 0.8), fz - 2.5, smooth(0.6, 1, v));
+    return [px, py, Math.min(z, LIP + 0.8), lerp(0.5, 0.85, smooth(0, 0.3, v)), 0];
   }, ROCK2, (p) => [p[0] * 0.05, 0.2, 1]);
 
-  // jambs and a heavy, uneven lintel of natural slabs
-  const B = (x, y, z, rx, ry, rz, o = {}) => R.block(x, y, z, rx, ry, rz, { col: ROCK, turf: 0.3, ay: 0, g: 0, aoH: 3, ...o });
-  B(-5.4, 2.0, 0.0, 1.9, 2.8, 2.3, { az: -0.06, turf: 0.2 });
-  B(-5.2, 5.0, -0.2, 1.9, 2.1, 2.2, { az: -0.35, col: ROCK2 });
-  B(5.5, 2.2, 0.4, 2.0, 3.0, 2.5, { az: 0.08, col: ROCK2, turf: 0.2 });
-  B(5.3, 5.3, 0.2, 2.0, 2.2, 2.3, { az: 0.4 });
-  B(-2.4, 7.6, 0.0, 2.7, 1.9, 2.6, { az: 0.2, col: ROCK3, turf: 0.5, cuts: 4, boxy: 0.35 });
-  B(2.5, 7.9, 0.3, 2.9, 2.1, 2.7, { az: -0.16, turf: 0.55, cuts: 4, boxy: 0.35 });
-  B(0.3, 10.4, -1.2, 4.0, 2.3, 3.2, { az: 0.05, col: ROCK2, turf: 0.65 });
+  // A heavy natural brow wrapping the mouth: thick over the crown, swelling at the feet.
+  const nb = QUALITY.low ? 28 : 48;
+  R.surface(nb, QUALITY.low ? 7 : 11, (u, v) => {
+    const [x, y] = ring(u);
+    let dx = x - 0.2, dy = y - 1.2; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l;
+    const n = fbm(u * 7 + 3, 1.7, 3) - 0.5, n2 = noise(u * 19, v * 3) - 0.5;
+    const crown = smooth(0.25, 0.5, u) * smooth(0.8, 0.55, u), foot = smooth(0.25, 0.05, u) + smooth(0.75, 0.95, u);
+    const thick = 2.3 + crown * 1.3 + foot * 1.0 + n * 2.2 + (u > 0.5 ? 0.4 : 0);
+    const out = 1.5 + crown * 1.1 + foot * 0.5 + n * 1.6;
+    // cross-section from inside the lip, around the brow and back into the face
+    const a = v * Math.PI * 1.05 - 0.25, ca = Math.cos(a), sa = Math.sin(a);
+    const rad = thick * (0.5 - 0.5 * ca) - 0.15 + n2 * 0.35 + smooth(0.75, 1, v) * 1.5;
+    const z = LIP - 0.9 + Math.max(sa, -0.2) * (out + 0.6) + (v < 0.1 ? -0.6 : 0) - smooth(0.8, 1, v) * 2.5 + n2 * 0.3;
+    const ao = lerp(0.35, 1, smooth(0.05, 0.4, v)) * lerp(1, 0.7, smooth(0.8, 1, v)) * lerp(0.6, 1, smooth(0, 3, y));
+    return [x + dx * rad, y + dy * rad, z, ao, 0.4 * smooth(0.5, 0.75, v)];
+  }, ROCK, (p, u, v) => { const [x, y] = ring(u); const a = v * Math.PI * 1.05 - 0.25, l = Math.hypot(x - 0.2, y - 1.2) || 1; return [(-(x - 0.2) / l) * Math.cos(a), (-(y - 1.2) / l) * Math.cos(a), Math.sin(a)]; });
+  const B = (x, y, z, rx, ry, rz, o = {}) => R.block(x, y, z, rx, ry, rz, { col: ROCK, turf: 0.3, ay: 0, g: 0, aoH: 3, soft: 0.45, ...o });
+  B(-6.6, 1.6, 0.6, 1.6, 2.4, 1.8, { az: -0.1, turf: 0.3 });
+  B(6.9, 1.8, 0.9, 1.8, 2.6, 2.0, { az: 0.1, col: ROCK2, turf: 0.4 });
   // small teeth hanging from the lip
-  for (const [x, l] of [[-1.8, 0.7], [-1.1, 0.45], [1.7, 0.6], [2.3, 0.9]]) R.block(x, 6.0 - Math.abs(x) * 0.25, 0.2, 0.3, l, 0.32, { ax: Math.PI, taper: 0.5, col: ROCK2, turf: 0, ao: 0.6, g: -5, sides: 5, cuts: 1 });
+  for (const [x, l] of [[-1.8, 0.7], [-1.1, 0.45], [1.7, 0.6], [2.3, 0.9]]) R.block(x, 6.0 - Math.abs(x) * 0.25, 0.0, 0.3, l, 0.32, { ax: Math.PI, taper: 0.5, col: ROCK2, turf: 0, ao: 0.6, g: -5, sides: 5, cuts: 1 });
 
   // flanking masses stepping back into the mountain
   const tops = [];
-  const C = (x, y, z, r, h, o) => R.crag(x, y, z, r, h, { col: ROCK, turf: 0.6, g: 0, aoH: 5, ...o });
+  const C = (x, y, z, r, h, o) => R.crag(x, y, z, r, h, { col: ROCK, turf: 0.5, g: 0, aoH: 5, crown: 0.4, ...o });
   C(-8.6, -0.5, -2.4, 3.0, 9.5, { beds: 2, taper: 0.8, lean: [-0.4, -0.8] });
   C(8.8, -0.5, -1.6, 3.2, 11, { beds: 3, taper: 0.75, col: ROCK2, lean: [0.5, -1] });
   tops.push(C(-12.5, -0.5, -2.8, 3.6, 14, { col: ROCK2, beds: 3, lean: [-0.8, -1.5] }));
@@ -118,14 +128,15 @@ export function buildCave(W) {
   C(17.5, -0.5, -0.5, 4.2, 22, { beds: 3, lean: [1, -2], col: ROCK2 });
   C(-21, -0.5, 1, 4.2, 25, { beds: 3, lean: [-1, -2] });
   C(22, -0.5, 2, 4.2, 26, { beds: 3, lean: [1, -2], col: ROCK3 });
-  // mass over the tunnel
-  tops.push(C(0.5, 8.5, -6, 7, 9, { sx: 1.4, sz: 1.0, ry: 0, taper: 0.85, beds: 2, lean: [0, -1], turf: 0.7, sink: 0.5, g: 5 }));
+  // mass over the tunnel, leaning back into the slope
+  tops.push(C(-1.5, 7.5, -7, 5, 8, { sx: 1.3, sz: 1.0, ry: 0.2, taper: 0.8, beds: 2, lean: [0, -2], turf: 0.6, sink: 0.5, g: 6, crown: 0.4 }));
+  C(4, 7, -7.5, 4.5, 11, { col: ROCK2, beds: 2, lean: [0.5, -2.5], g: 6, sink: 0.5, crown: 0.5, turf: 0.45 });
+  C(-5.5, 6, -6, 3.6, 7, { col: ROCK3, beds: 2, lean: [-0.5, -1.5], g: 5, sink: 0.5 });
   C(-9, 0, -6, 3.5, 12, { beds: 1, g: 0 }); C(9, 0, -6, 3.5, 12, { beds: 1, g: 0 });
-  C(-6.5, 11, -8, 5.5, 15, { col: ROCK2, beds: 3, lean: [-1, -2.5], g: 7 });
-  C(7, 10, -8.5, 6, 19, { beds: 3, lean: [1, -2.5], g: 7 });
-  C(0.5, 16, -12, 7.5, 24, { col: ROCK3, beds: 3, lean: [0, -3], g: 11, taper: 0.6 });
-  C(-13, 12, -10, 5.5, 18, { beds: 2, lean: [-1, -2], g: 8 });
-  C(14, 12, -10, 5.5, 20, { col: ROCK2, beds: 2, lean: [1, -2], g: 8 });
+  C(-7, 10, -10, 5, 16, { col: ROCK2, beds: 2, lean: [-1, -4], g: 9, taper: 0.65, crown: 0.5, turf: 0.4 });
+  C(8, 10, -10.5, 5.5, 20, { beds: 3, lean: [1, -4], g: 9, taper: 0.65, crown: 0.5, turf: 0.4 });
+  C(-14, 12, -11, 5.5, 18, { beds: 2, lean: [-1, -3], g: 10, taper: 0.7 });
+  C(15, 12, -11, 5.5, 20, { col: ROCK2, beds: 2, lean: [1, -3], g: 10, taper: 0.7 });
   // fallen boulders at the foot
   const ch = (x, z, r, col = ROCK) => R.chunk(x, r * 0.45, z, r * 1.25, r, r, { col, turf: 0.45, g: 0 });
   ch(5.8, 2.6, 1.1, ROCK2); ch(7.1, 3.2, 0.65); ch(-5.6, 1.8, 0.85, ROCK3); ch(10.3, 2.2, 1.6); ch(12.3, 2.8, 1.0, ROCK2); ch(-10.4, 1.0, 1.4, ROCK2); ch(14.5, 3, 1.8, ROCK3); ch(-14, 2, 1.7);
@@ -177,7 +188,7 @@ export function buildCave(W) {
     W.glow(K, 0, 1.3, -5, 3.2, [0.03, 0.07, 0.22], 12);
     crystals(K, 6.3, 1.0, 2.9, 1.6, 6, [0.2, -0.2]); W.glow(K, 6.4, 2.0, 3.3, 2.0, blue, 6);
     crystals(K, -5.9, 0.8, 2.0, 1.1, 5); W.glow(K, -5.9, 1.6, 2.3, 1.5, blue, 4);
-    crystals(K, 4.0, 9.0, 1.4, 1.8, 6, [0.5, -0.4]); W.glow(K, 4.4, 10, 2.2, 2.4, blue);
+    crystals(K, 4.6, 7.6, 0.8, 1.8, 6, [0.6, -0.4]); W.glow(K, 5.0, 8.6, 2.0, 2.4, blue);
     crystals(K, 11, 1.6, 2.8, 1.5, 5); W.glow(K, 11, 2.5, 3.1, 1.8, blue, 4);
   }, 220);
 }

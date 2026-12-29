@@ -19,7 +19,7 @@ export function build(ctx) {
   buildRoute(W);
   buildWilds(W);
 
-  const fire = W.add(makeFire(W.fires)), glows = W.add(makeGlows(W.glows)), leaves = W.add(makeLeaves(ctx.F, W.has('autumn') ? 70 : 120));
+  const fire = W.add(makeFire(W.fires)), glows = W.add(makeGlows(W.glows)), leaves = W.add(makeLeaves(ctx.F, W.has('autumn') ? 30 : 120));
   const smoke = W.smoke.length ? W.add(makeSmoke(W.smoke)) : null;
   W.add(makeMist(W.mist));
   W.root.userData.skipped = W.skipped;

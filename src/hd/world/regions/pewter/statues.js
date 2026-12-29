@@ -132,42 +132,50 @@ export function guardianStatue(K, s = 1) {
   K.pop();
 }
 
-/** Giant spiral fossil cradled in rock. */
+/** Giant spiral fossil creature resting on a bed of rock. */
 export function fossilStatue(K, s = 1) {
   const y = plinth(K, 1.6 * s, 1.2);
   K.push(0, y, 0, 0, 0, 0, s);
-  crag(K, 0, 0.35, -0.1, 1.4, 0.6, 0.95, 0.84, { n: 9 });
-  crag(K, -1.0, 0.6, 0.1, 0.55, 0.7, 0.55, 0.9); crag(K, 1.05, 0.5, 0.0, 0.6, 0.6, 0.55, 0.9); crag(K, 0.2, 1.0, -0.6, 0.9, 1.1, 0.5, 0.82, { n: 8 });
-  crag(K, -0.5, 0.2, 0.9, 0.35, 0.25, 0.3, 0.95); crag(K, 0.6, 0.18, 0.95, 0.3, 0.2, 0.3, 0.95);
-  K.push(0, 2.3, 0.1, 0, 0, -1.5);
-  const N = seg(70), pts = [];
-  const rad = (t) => 0.06 + 0.62 * Math.pow(t, 2.1);
-  for (let i = 0; i <= N; i++) { const t = i / N, a = t * 6.2832 * 2.7, r = 0.1 + 1.15 * Math.pow(t, 2.1); pts.push([Math.cos(a) * r, Math.sin(a) * r, 0]); }
-  K.mat(0xd8c4a0, 'stone');
-  K.tube(pts, (t) => rad(t) * 0.95, seg(14), { k: (t) => 0.8 + 0.2 * t });
-  // raised ribs
-  const ribs = Math.round(34 * Q);
-  for (let i = 0; i < ribs; i++) {
-    const t = 0.35 + (0.64 * i) / ribs, a = t * 6.2832 * 2.7, r = 0.1 + 1.15 * Math.pow(t, 2.1), q = rad(t);
-    K.mat(0xe6d6b8, 'stone'); K.push(Math.cos(a) * r, Math.sin(a) * r, 0, 0, 0, a);
-    K.torus(0, 0, 0, q * 0.95, q * 0.11, seg(12), 5); K.pop();
+  crag(K, 0, 0.2, -0.1, 1.5, 0.45, 1.4, 0.84, { n: 10 });
+  crag(K, -1.1, 0.25, -0.5, 0.45, 0.4, 0.45, 0.9); crag(K, 1.1, 0.2, -0.6, 0.5, 0.35, 0.45, 0.9); 
+  // The shell coils in the YZ plane; its opening faces down and forward.
+  K.push(0, 0, 0, -1.1);
+  const cy = 2.15, cz = -0.2, turns = 2.6, grow = Math.log(2.1) / 6.2832, end = -1.2;
+  const at = (t) => { const th = (1 - t) * turns * 6.2832, a = end - th, r = 1.15 * Math.exp(-grow * th); return { a, r, q: r * 0.54, y: cy + Math.sin(a) * r, z: cz + Math.cos(a) * r }; };
+  const shell = 0xdcc8a4;
+  K.mat(shell, 'stone');
+  const ribs = 11;
+  K.grid(seg(14), Math.round(150 * Q), (u, v) => {
+    const t = 0.1 + 0.9 * Math.pow(v, 0.8), p = at(t), b = u * 6.2832;
+    const ph = (p.a / 6.2832) * ribs, rib = Math.pow(0.5 + 0.5 * Math.cos(ph * 6.2832), 2.5);
+    const q = p.q * (1 + rib * 0.05), cb = Math.cos(b), sb = Math.sin(b);
+    return [sb * q * 1.25, p.y + Math.sin(p.a) * cb * q, p.z + Math.cos(p.a) * cb * q, (0.86 + 0.16 * rib) * (0.55 + 0.5 * Math.min(1, Math.max(0, cb * 0.8 + 0.6))) * (0.9 + 0.1 * v)];
+  }, { su: 4, sv: 12, n: (p, n) => n, col: (u, v) => { const p = at(0.1 + 0.9 * Math.pow(v, 0.8)); const rib = Math.pow(0.5 + 0.5 * Math.cos(p.a * ribs), 2.5); return mix(0xcbb08a, 0xe4d2b0, rib); } });
+  K.ball(0, cy, cz, 0.16, 0.3, 0.3, 8, 6);
+  const e = at(1);
+  // rolled lip
+  K.mat(0xe8d8ba, 'stone');
+  K.tube(Array.from({ length: 17 }, (_, i) => { const b = (i / 16) * 6.2832; return [Math.sin(b) * e.q * 1.28, e.y + Math.sin(e.a) * Math.cos(b) * e.q * 1.03, e.z + Math.cos(e.a) * Math.cos(b) * e.q * 1.03]; }), 0.08, 6);
+  // body peeking out beneath the lip
+  const bx = 0, by = 0.95, bz = 0.45;
+  K.mat(mix(ST.carve, 0x8fa0b4, 0.35), 'stone');
+  K.ball(bx, by, bz, 0.82, 0.6, 0.82, seg(16), seg(11), { ao: 0.3 });
+  K.ball(0, e.y - 0.1, e.z + 0.1, e.q * 1.15, e.q * 0.75, e.q * 0.9, 12, 8);
+  for (const sd of [-1, 1]) {
+    K.push(sd * 0.33, by + 0.05, bz + 0.72, sd * 0.4);
+    K.mat(0xece6da, 'stone'); K.ball(0, 0, 0, 0.2, 0.27, 0.12, 12, 8);
+    dark(K); K.ball(0, 0, 0.1, 0.07, 0.17, 0.05, 8, 6);
+    K.pop();
   }
-  // spines
-  for (let i = 0; i < 7; i++) {
-    const t = 0.66 + i * 0.05, a = t * 6.2832 * 2.7, r = 0.1 + 1.15 * Math.pow(t, 2.1), q = rad(t);
-    spike(K, [Math.cos(a) * (r + q * 0.8), Math.sin(a) * (r + q * 0.8), 0], [Math.cos(a) * (r + q * 1.6), Math.sin(a) * (r + q * 1.6), 0], q * 0.3);
-  }
-  const e = new THREE.Vector3(...pts[N]), dir = e.clone().sub(new THREE.Vector3(...pts[N - 2])).normalize();
-  K.mat(0x8a7a68, 'stone'); K.ball(e.x, e.y, 0, 0.55, 0.55, 0.55, 12, 8);
-  // tentacles curling out of the opening
-  carve(K, 1.0);
-  for (let i = 0; i < 6; i++) {
-    const o = (i - 2.5) / 2.5, z = (i % 2 ? 0.25 : -0.25), nx = -dir.y * o * 0.4, ny = dir.x * o * 0.4;
-    const p0 = [e.x + nx, e.y + ny, z], p1 = [e.x + dir.x * 0.7 + nx * 1.6, e.y + dir.y * 0.7 + ny * 1.6, z * 1.6], p2 = [e.x + dir.x * 1.2 + nx * 2.6, e.y + dir.y * 1.2 + ny * 2.6, z * 2], p3 = [p2[0] + nx * 0.8 - dir.x * 0.1, p2[1] + ny * 0.8, z * 2.4];
-    limb(K, [p0, p1, p2, p3], 0.16, 0.04, 8);
+  // tentacles spilling over the rock
+  K.mat(mix(ST.carve, 0x8fa0b4, 0.35), 'stone');
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * 6.2832 + 0.3, c = Math.cos(a), d = Math.sin(a), w = i % 2 ? 1 : -1, L = d > 0 ? 1.55 : 1.4;
+    const P = (r, h, o) => [c * r - d * o, h, bz * 0.6 + d * r + c * o];
+    limb(K, [P(0.5, 0.75, 0), P(0.95, 0.68, 0.08 * w), P(1.25, 0.55, -0.08 * w), P(L, 0.35, 0.05 * w), P(L + 0.12, 0.5, 0.15 * w)], 0.17, 0.05, 10);
   }
   K.pop();
-  moss(K, -1.0, 1.25, 0.1, 0.3);
+  moss(K, -1.1, 0.62, -0.5, 0.3);
   K.pop();
 }
 
@@ -175,7 +183,7 @@ export function fossilStatue(K, s = 1) {
 export function wingStatue(K, s = 1) {
   const y = plinth(K, 1.6 * s, 1.2);
   K.push(0, y, 0, 0, 0, 0, s);
-  crag(K, 0, 0.6, -0.1, 1.1, 0.9, 1.0, 0.84, { n: 8 }); crag(K, 0.05, 1.6, 0, 0.75, 0.8, 0.7, 0.9, { n: 8 });
+  crag(K, 0, 0.5, -0.1, 1.2, 0.8, 1.1, 0.84, { n: 9, m: 6 }); crag(K, 0.05, 1.3, 0, 0.85, 1.1, 0.8, 0.9, { n: 9, m: 6 }); crag(K, -0.5, 1.0, 0.3, 0.5, 0.7, 0.5, 0.88);
   crag(K, 0.9, 0.3, 0.5, 0.5, 0.45, 0.5, 0.88); crag(K, -0.95, 0.4, -0.3, 0.5, 0.6, 0.5, 0.88);
   K.push(0, 2.9, 0.1, 0, 0, 0);
   carve(K, 1.03);
@@ -195,16 +203,16 @@ export function wingStatue(K, s = 1) {
   // head
   K.push(0, 1.5, 0.85, 0.7, 0.1, 0, 1.15);
   carve(K, 1.07);
-  loft(K, curve([[0, 0.05, -0.4], [0, 0.1, 0], [0, 0.12, 0.5], [0, 0.1, 1.0], [0, 0.02, 1.35]], 10), keys([[0.15, 0.15], [0.36, 0.34], [0.3, 0.22, 0.05], [0.22, 0.15, 0.05], [0.1, 0.08, 0.02]]));
+  loft(K, curve([[0, 0.05, -0.4], [0, 0.1, 0], [0, 0.12, 0.5], [0, 0.1, 1.0], [0, 0.02, 1.35]], 10), keys([[0.15, 0.15], [0.4, 0.38], [0.34, 0.28, 0.06], [0.27, 0.2, 0.06], [0.12, 0.1, 0.02]]));
   carve(K, 0.97);
-  loft(K, curve([[0, -0.15, -0.1], [0, -0.32, 0.5], [0, -0.45, 1.15]], 6), keys([[0.28, 0.14], [0.22, 0.1], [0.08, 0.05]]));
-  dark(K); K.ball(0, -0.14, 0.45, 0.17, 0.1, 0.4, 8, 5);
+  loft(K, curve([[0, -0.15, -0.1], [0, -0.32, 0.5], [0, -0.45, 1.15]], 6), keys([[0.3, 0.16], [0.26, 0.13], [0.1, 0.07]]));
+  dark(K); K.ball(0, -0.16, 0.45, 0.2, 0.13, 0.45, 8, 5);
   carve(K, 1.1);
-  for (let i = 0; i < 4; i++) for (const sd of [-1, 1]) spike(K, [sd * (0.2 - i * 0.025), 0.02, 0.45 + i * 0.2], [sd * (0.2 - i * 0.025), -0.14, 0.47 + i * 0.2], 0.04);
+  for (let i = 0; i < 4; i++) for (const sd of [-1, 1]) spike(K, [sd * (0.24 - i * 0.025), 0.0, 0.45 + i * 0.2], [sd * (0.24 - i * 0.025), -0.16, 0.47 + i * 0.2], 0.045);
   for (const sd of [-1, 1]) {
     loft(K, curve([[sd * 0.15, 0.25, -0.15], [sd * 0.28, 0.5, -0.6], [sd * 0.35, 0.7, -1.1]], 5), keys([[0.1, 0.16], [0.07, 0.1], [0.01, 0.01]]));
   }
-  dark(K); for (const sd of [-1, 1]) K.ball(sd * 0.31, 0.18, 0.25, 0.06, 0.07, 0.12, 6, 4);
+  for (const sd of [-1, 1]) { carve(K, 1.1); K.rbox(sd * 0.3, 0.32, 0.25, 0.14, 0.08, 0.34, 0.25, sd * 0.2, 0, { b: 0.03 }); dark(K); K.ball(sd * 0.35, 0.2, 0.25, 0.06, 0.07, 0.12, 6, 4); }
   K.pop();
   // wings
   for (const sd of [-1, 1]) {

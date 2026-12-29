@@ -5,9 +5,10 @@ import { fbm, noise, lerp, clamp } from '../../../../core.js';
 import { face, SPOTS } from './common.js';
 import { cairn, wallRun, stoneBench } from './stone.js';
 import { leafBit } from './city.js';
+import { PAINTED_GROUND } from './env.js';
 
 const Q = clamp(QUALITY.k, 0.4, 1.4);
-const WARM = [0xb4a48c, 0xa89e90, 0xb8a68a];
+const WARM = [0xb8a088, 0xb2a090, 0xbca48a];
 
 function along(pts, t, off = 0) {
   const L = []; let tot = 0;
@@ -18,58 +19,68 @@ function along(pts, t, off = 0) {
 }
 
 /** Layered outcrop: one broad tilted mass with lower shelves around it. */
-function outcrop(W, g, x, z, s, tall = 1) {
+function outcrop(W, g, x, z, s, tall = 1, lod) {
   const { R } = W, col = WARM[Math.floor(R() * 3)], y = W.low(x, z, 2 * s), a = R() * 6.28;
-  const top = g.crag(x, y, z, 2.1 * s, 2.6 * s * tall, { col, taper: 0.78, beds: 2, sx: 1.5, sz: 1, ry: a, turf: 0.65, sink: 1.5 * s, tilt: 0.25 });
+  const top = g.crag(x, y, z, 2.1 * s, 2.6 * s * tall, { col, taper: 0.8, beds: 2, sx: 1.5, sz: 1, ry: a, turf: 0.6, sink: 1.5 * s, tilt: 0.3, crown: 0.12, slope: 0.08, lod });
   for (let i = 0; i < 3; i++) {
     const b = a + i * 2.2 + R() * 0.7, d = 2.2 * s, px = x + Math.cos(b) * d, pz = z + Math.sin(b) * d, h = (1.0 + R() * 1.2) * s * (i ? 0.8 : 1.2);
-    g.crag(px, W.low(px, pz, s), pz, 1.35 * s, h, { col, beds: 1, turf: 0.6, sink: s, crown: 0.2 });
+    g.crag(px, W.low(px, pz, s), pz, 1.35 * s, h, { col, beds: 1, turf: 0.55, sink: s, crown: 0.12, slope: 0.08, sx: 1.3, ry: a, lod });
   }
-  for (let i = 0; i < 4; i++) { const b = R() * 6.28, d = (3.2 + R()) * s, px = x + Math.cos(b) * d, pz = z + Math.sin(b) * d, r = (0.25 + R() * 0.35) * s; g.chunk(px, W.F.height(px, pz) + r * 0.3, pz, r * 1.2, r, r, { col, turf: 0.3 }); }
+  for (let i = 0; i < (lod ? 2 : 4); i++) { const b = R() * 6.28, d = (3.2 + R()) * s, px = x + Math.cos(b) * d, pz = z + Math.sin(b) * d, r = (0.25 + R() * 0.35) * s; g.chunk(px, W.F.height(px, pz) + r * 0.3, pz, r * 1.2, r, r, { col, turf: 0.3, lod: 1 }); }
   return top;
 }
 
 export function buildRoute(W) {
   const { G, F, ctx, site, R } = W, pts = G.ZONE.route3.pts;
-  const g = W.rocks(303, { big: 0.15 });
+  const g = W.rocks(303, { big: 0.1 });
   // outcrops inside the corridor
-  for (const [t, off, s] of [[0.3, 10, 0.8], [0.55, -9.5, 0.9], [0.68, -10.5, 0.7], [0.87, 9.5, 0.8], [0.1, 10.5, 0.7]]) {
+  for (const [t, off, s] of [[0.2, -9, 1.0], [0.36, 9.5, 1.0], [0.5, -9, 1.1], [0.68, -9.5, 1.0], [0.8, 9.5, 1.0], [0.86, -9.5, 0.9], [0.12, 9.5, 0.85]]) {
     const [x, z] = along(pts, t, off), p = W.find(x, z, 3.0 * s, 4, 3.5 * s); if (!p) continue;
-    outcrop(W, g, p[0], p[1], s); W.area.circ(p[0], p[1], 2.7 * s); ctx.take(p[0], p[1], 3.8 * s);
+    outcrop(W, g, p[0], p[1], s, 1.25); W.area.circ(p[0], p[1], 2.7 * s, 3); ctx.take(p[0], p[1], 3.8 * s);
   }
+  W.add(g.mesh({ name: 'pewter-outcrops' }), 220);
   // larger formations on the slopes
-  const big = [[50, -224, 1.7], [74, -230, 2.1], [100, -222, 1.8], [118, -228, 2.2], [62, -175, 1.5], [110, -168, 1.9], [88, -248, 2.8], [58, -252, 2.5], [-30, -250, 2.4], [-6, -266, 3.0], [12, -246, 1.8], [-52, -240, 2.2]];
+  const far = W.rocks(304, { big: 0.3 });
+  const big = [[50, -224, 1.7], [74, -230, 2.1], [100, -222, 1.8], [118, -228, 2.2], [62, -175, 1.5], [110, -168, 1.9], [88, -248, 2.8], [58, -252, 2.5], [-46, -252, 2.4], [-6, -266, 3.0], [12, -246, 1.8], [-52, -240, 2.2]];
   for (const [x, z, s] of big) {
     if (!ctx.owns(x, z) || G.edgeDist(x, z) < 3 * s || !ctx.free(x, z, 3 * s) || G.waterDist(x, z) < 4 * s) continue;
-    const top = outcrop(W, g, x, z, s, 1.0); ctx.take(x, z, 3.6 * s);
+    const top = outcrop(W, far, x, z, s, 1.0, G.edgeDist(x, z) > 18 ? 1 : undefined); ctx.take(x, z, 3.6 * s);
     if (R() < 0.5) ctx.add(R() < 0.5 ? 'maple' : 'pine', top[0], top[2], 0.8 + R() * 0.3, { y: top[1] - 0.6 });
   }
   // a balanced rock landmark
-  { const x = 86, z = -224, y = W.low(x, z, 2); if (ctx.free(x, z, 2)) { const t = g.crag(x, y, z, 2.4, 6.5, { col: WARM[0], taper: 0.55, beds: 2, turf: 0, lean: [0, 0] }); g.chunk(t[0], t[1] + 1.2, t[2], 3.4, 1.9, 2.6, { col: WARM[2], turf: 0.6, g: t[1] - 2 }); ctx.take(x, z, 4.5); } }
-  W.add(g.mesh({ name: 'pewter-outcrops' }), 320);
+  { const x = 86, z = -224, y = W.low(x, z, 2); if (ctx.free(x, z, 2)) { const t = far.crag(x, y, z, 2.4, 6.5, { col: WARM[0], taper: 0.55, beds: 2, turf: 0, lean: [0, 0] }); far.chunk(t[0], t[1] + 1.2, t[2], 3.4, 1.9, 2.6, { col: WARM[2], turf: 0.6, g: t[1] - 2 }); ctx.take(x, z, 4.5); } }
+  W.add(far.mesh({ name: 'pewter-outcrops-far', cast: !QUALITY.low }), 320);
 
   site.chunk(0, 0, 0, 0, (C) => {
     for (const [t, sd] of [[0.1, -1], [0.27, 1], [0.47, -1], [0.62, -1], [0.83, 1]]) {
       const [x, z] = along(pts, t, sd * 3.9), [cx, cz] = along(pts, t);
       W.put(C, x, z, (px, pz) => face(px, pz, cx, cz) - Math.PI / 2, 0.3, (K) => P.routeLantern(K), { r: 0.25, space: 0.8 });
     }
-    for (const [t, sd] of [[0.22, -1], [0.52, -1], [0.78, -1]]) { const [x, z] = along(pts, t, sd * 5); W.put(C, x, z, 0, 0.5, (K) => cairn(K, 1.1), { space: 0.8 }); }
-    wallRun(W, C, [along(pts, 0.58, -5.2), along(pts, 0.62, -5.4), along(pts, 0.66, -5.2)], { h: 0.65 });
-    wallRun(W, C, [along(pts, 0.38, 5.5), along(pts, 0.41, 5.8)], { h: 0.65 });
+    for (const [t, sd] of [[0.2, -1], [0.56, -1], [0.76, -1]]) { const [x, z] = along(pts, t, sd * 5); W.put(C, x, z, 0, 0.5, (K) => cairn(K, 1.1), { space: 0.8 }); }
+    wallRun(W, C, [along(pts, 0.59, -5.4), along(pts, 0.62, -5.6), along(pts, 0.65, -5.4)], { h: 0.6 });
     const [bx, bz] = along(pts, 0.72, -6.5), [cx, cz] = along(pts, 0.72);
     W.put(C, bx, bz, (x, z) => face(x, z, cx, cz), 1.0, (K, c) => { stoneBench(K); c.rect(0, 0, 1.1, 0.35); }, { r: 0 });
-    // the lass's leaf pile, heaped just behind her
-    const [lx, lz] = SPOTS.r32, { K } = C, hx = lx + 0.6, hz = lz + 1.6, y = F.height(hx, hz);
-    K.mat(0xb8642a, 'leaf', FX.leaf); K.ball(hx, y - 0.1, hz, 1.5, 0.6, 1.2, 12, 6, { wob: 0.2 });
-    for (let i = 0; i < 260 * Q; i++) {
-      const a = K.R() * 6.28, d = Math.sqrt(K.R()) * 3.2, px = hx + Math.cos(a) * d, pz = hz + Math.sin(a) * d * 0.85;
-      leafBit(K, px, Math.max(F.height(px, pz) + 0.14, y - 0.08 + 0.62 * Math.sqrt(Math.max(0, 1 - (d / 1.5) ** 2))), pz, 0.17);
+    // the lass's leaf pile: a carpet around her and a heap just behind
+    const [lx, lz] = SPOTS.r32, { K } = C, hx = lx + 0.5, hz = lz + 2.0, y = F.height(hx, hz);
+    W.tread(lx, lz + 0.8, 2.8, 3.0);
+    const heap = (d) => 0.85 * Math.pow(Math.max(0, 1 - (d / 1.7) ** 2), 0.8);
+    K.mat(0xa8502a, 'leaf', FX.leaf); K.grid(16, 6, (u, v) => { const a = u * 6.2832, d = (1 - v) * 1.75, wob = 1 + 0.1 * Math.sin(a * 5); return [hx + Math.cos(a) * d * wob, y - 0.08 + heap(d), hz + Math.sin(a) * d * wob * 0.9, 0.6 + v * 0.3]; }, { n: (p, n) => (n[1] < 0 ? [-n[0], -n[1], -n[2]] : n) });
+    for (let i = 0; i < 420 * Q; i++) {
+      const a = K.R() * 6.28, d = Math.sqrt(K.R()) * 1.9, px = hx + Math.cos(a) * d, pz = hz + Math.sin(a) * d * 0.9;
+      leafBit(K, px, Math.max(F.height(px, pz) + 0.05, y - 0.04 + heap(d) + K.R() * 0.06), pz, 0.16 + K.R() * 0.08);
     }
+    for (let i = 0; i < 380 * Q; i++) {
+      const a = K.R() * 6.28, d = Math.pow(K.R(), 0.7) * 3.6, px = lx + Math.cos(a) * d, pz = lz + 0.6 + Math.sin(a) * d;
+      leafBit(K, px, F.height(px, pz) + 0.04 + K.R() * 0.03, pz, 0.13 + K.R() * 0.06);
+    }
+    // a rake leaning in the heap
+    K.mat(0xb88a58, 'wood'); K.rod([hx - 0.6, y + 0.5, hz + 0.2], [hx - 1.3, y + 1.9, hz + 0.5], 0.03, 0.03, 5, { bottom: true });
+    K.mat(0x6a6e78, 'plain', FX.gloss); K.rod([hx - 0.75, y + 0.62, hz - 0.1], [hx - 0.5, y + 0.62, hz + 0.5], 0.03, 0.03, 4, { bottom: true });
     ctx.take(hx, hz, 2.5);
   }, 170);
-  site.chunk(0, 0, 0, 0, (C) => {
+  if (!PAINTED_GROUND) site.chunk(0, 0, 0, 0, (C) => {
     const { K } = C;
-    for (let i = 0; i < 2200 * Q; i++) {
+    for (let i = 0; i < 1600 * Q; i++) {
       const t = K.R(), [x, z] = along(pts, t, (K.R() < 0.5 ? -1 : 1) * (1.2 + K.R() * K.R() * 5));
       if (noise(x * 0.2, z * 0.2) < 0.45 || G.tallAt(x, z) > 0.1) continue;
       leafBit(K, x, F.height(x, z) + (G.pathDist(x, z) < -0.3 ? 0.03 : 0.12), z, 0.11);
@@ -81,9 +92,9 @@ function pickTree(R, x, z, h) {
   const n = fbm(x * 0.035 + 20, z * 0.035, 2), r = R(), route = x > 38;
   const pine = (route ? 0.08 : 0.16) + clamp((h - 10) / 45, 0, 0.45) + (x > 125 ? 0.15 : 0);
   if (r < pine) return 'pine';
-  if (r > (route ? 0.96 : 0.9)) return 'tree';
-  if (route && r > 0.88) return 'birch';
-  const k = n + (R() - 0.5) * 0.16 + (route ? 0.05 : 0);
+  if (r > (route ? 0.98 : 0.9)) return 'tree';
+  if (route && r > 0.92) return 'birch';
+  const k = n + (R() - 0.5) * 0.16 + (route ? 0.08 : 0);
   return k < 0.45 ? 'maple' : k < 0.56 ? 'autumn' : 'ginkgo';
 }
 const treeScale = (k, s) => (k === 'maple' ? s * 1.2 : s);
@@ -97,29 +108,29 @@ export function buildWilds(W) {
   const corridor = (x, z) => x > 40 && x < 140 && G.zoneDist(G.ZONE.route3, x, z) < 9;
 
   // solid trees and boulders inside the Route 3 corridor (fixed count)
-  for (let i = 0; i < 220; i++) {
+  for (let i = 0; i < 320; i++) {
     const t = R(), sd = R() < 0.5 ? -1 : 1, off = 6.5 + R() * 6.5, [x, z] = along(pts, t, sd * off), k = R(), s = R();
     if (G.zoneAt(x, z).id !== 'route3') continue;
-    if (k < 0.4) { if (off > 8.5 && W.ok(x, z, 1.5) && ctx.free(x, z, 3.5)) { const kind = pickTree(R, x, z, 0); ctx.add(kind, x, z, treeScale(kind, 0.85 + s * 0.3), { solid: 0.5, space: 3.5 }); } }
-    else if (k < 0.62) { const q = 0.6 + s * 0.4; if (W.ok(x, z, 1.6) && ctx.free(x, z, 2.5)) ctx.add('boulder', x, z, q, { solid: q * 1.3, space: 2.2 }); }
-    else { const q = 0.8 + s * 0.6; if (W.ok(x, z, 0.8) && ctx.free(x, z, 1.5)) ctx.add('rock', x, z, q, { solid: q * 0.6, space: 1.2 }); }
+    if (k < 0.5) { if (off > 8 && W.ok(x, z, 1.5) && ctx.free(x, z, 3.2)) { const kind = pickTree(R, x, z, 0); ctx.add(kind, x, z, treeScale(kind, 0.85 + s * 0.3), { solid: 0.5, space: 3.2 }); } }
+    else if (k < 0.65) { const q = 0.6 + s * 0.4; if (off > 8.5 && W.ok(x, z, 1.6) && ctx.free(x, z, 2.5)) ctx.add('boulder', x, z, q, { solid: q * 1.3, space: 2.2 }); }
+    else if (k >= 0.7) { const q = 0.8 + s * 0.6; if (W.ok(x, z, 0.8) && ctx.free(x, z, 1.5)) ctx.add('rock', x, z, q, { solid: q * 0.6, space: 1.2 }); }
   }
 
   // cliffs lining the route, turned to face it
-  for (let i = 0; i < 26; i++) {
-    const t = (i + D() * 0.8) / 26, sd = i % 2 ? 1 : -1, off = 20 + D() * 14, [x, z] = along(pts, t, sd * off), [cx, cz] = along(pts, t);
-    if (!ctx.owns(x, z) || G.edgeDist(x, z) < 6 || G.waterDist(x, z) < 6 || !ctx.free(x, z, 5) || noise(x * 0.08, z * 0.08) < 0.35) continue;
+  for (let i = 0; i < 40; i++) {
+    const t = (i + D() * 0.8) / 40, sd = i % 2 ? 1 : -1, off = 20 + D() * 14, [x, z] = along(pts, t, sd * off), [cx, cz] = along(pts, t);
+    if (!ctx.owns(x, z) || G.edgeDist(x, z) < 6 || G.waterDist(x, z) < 6 || !ctx.free(x, z, 5) || noise(x * 0.08, z * 0.08) < 0.25) continue;
     const s = 0.9 + D() * 0.7;
-    if (D() < 0.3) ctx.add('spire', x, z, W.size('spire', s, s * 1.6), { space: 4 });
-    else ctx.add('cliff', x, z, W.size('cliff', s, s * 1.8), { space: 5 * s, r: face(x, z, cx, cz) + (D() - 0.5) * 0.6 });
+    if (D() < 0.3) ctx.add('spire', x, z, W.size('spire', s, s * 1.6), { space: 3 });
+    else ctx.add('cliff', x, z, W.size('cliff', s, s * 1.8), { space: 4 * s, r: face(x, z, cx, cz) + (D() - 0.5) * 0.6 });
   }
   for (let i = 0; i < 300; i++) {
     const x = -110 + D() * 260, z = -310 + D() * 90; if (!ctx.owns(x, z)) continue;
     const e = G.edgeDist(x, z); if (e < 12 || e > 70 || nearCave(x, z, 30) || G.waterDist(x, z) < 8 || F.mask('extra', x, z) > 0) continue;
-    if (noise(x * 0.06, z * 0.06 + 7) < 0.6 || !ctx.free(x, z, 7)) continue;
+    if (noise(x * 0.06, z * 0.06 + 7) < 0.5 || !ctx.free(x, z, 7)) continue;
     const s = 1.2 + D() * 1.0;
-    if (D() < 0.35) ctx.add('spire', x, z, W.size('spire', s, s * 1.6), { space: 5 });
-    else ctx.add('cliff', x, z, W.size('cliff', s, s * 1.8), { space: 6 * s, r: face(x, z, x * 0.5, -190) });
+    if (D() < 0.35) ctx.add('spire', x, z, W.size('spire', s, s * 1.6), { space: 4 });
+    else ctx.add('cliff', x, z, W.size('cliff', s, s * 1.8), { space: 4.5 * s, r: face(x, z, x * 0.5, -190) });
   }
 
   // groves
@@ -129,9 +140,9 @@ export function buildWilds(W) {
     const e = G.edgeDist(x, z); if (e < 3.5 || e > 95) continue;
     if (e > 50 && D() < 0.5) continue;
     const h = F.height(x, z); if (h < 0 || h > 62 || nearCave(x, z, 24) || vista(x, z)) continue;
-    if (F.mask('rock', x, z) > 0.4 || F.mask('extra', x, z) > 0.1 || W.slope(x, z) > 0.85 || G.waterDist(x, z) < 3.5) continue;
-    if (fbm(x * 0.04 + 5, z * 0.04, 3) < (x > 40 ? 0.42 : 0.38)) continue;
-    const sp = 2.6 + e * 0.03; if (!ctx.free(x, z, sp)) continue;
+    if (F.mask('rock', x, z) > 0.6 || F.mask('extra', x, z) > 0.1 || W.slope(x, z) > 1.0 || G.waterDist(x, z) < 3.5) continue;
+    if (fbm(x * 0.04 + 5, z * 0.04, 3) < (x > 40 ? 0.4 : 0.38)) continue;
+    const sp = 1.9 + e * 0.015; if (!ctx.free(x, z, sp)) continue;
     const kind = pickTree(D, x, z, h);
     ctx.add(kind, x, z, treeScale(kind, 0.9 + D() * 0.55 + e * 0.004), { space: sp });
   }
@@ -150,11 +161,11 @@ export function buildWilds(W) {
     if (wd < 0) continue;
     const pd = G.pathDist(x, z); if (pd < 1.0 || G.buildingDist(x, z) < 1.5 || G.tallAt(x, z) > 0.02) continue;
     if (e > -1.5) {
-      if (!ctx.free(x, z, 1.2) || W.slope(x, z) > 0.9) continue;
+      if (!ctx.free(x, z, 0.6) || W.slope(x, z) > 0.9) continue;
       const rocky = F.mask('rocky', x, z) > 0.5;
       if (r < (rocky ? 0.25 : 0.1)) ctx.add('rock', x, z, 0.8 + D() * 1.0, { space: 1 });
       else if (r < (rocky ? 0.33 : 0.12)) ctx.add('boulder', x, z, 0.7 + D() * 0.6, { space: 1.8 });
-      else if (r < 0.75) ctx.add(D() < 0.75 ? 'autumnbush' : 'bush', x, z, 0.8 + D() * 0.7, { space: 1.1 });
+      else if (r < 0.75) ctx.add(D() < 0.75 ? 'autumnbush' : 'bush', x, z, 0.8 + D() * 0.7, { space: 0.8 });
       else if (r < 0.88) ctx.add('fern', x, z, 0.9 + D() * 0.6, { space: 0.8 });
       else if (r < 0.91) ctx.add('stump', x, z, W.size('stump', 1, 0.8), { space: 1.2 });
       else if (r < 0.93) ctx.add('log', x, z, W.size('log', 1, 0.9), { space: 2.2 });
