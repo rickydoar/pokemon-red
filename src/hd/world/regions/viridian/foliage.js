@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { rng, clamp, lerp, smooth } from '../../../../core.js';
 import { LeafGeo, V, lin } from '../../../nature/geo.js';
-import { TILE } from '../../../nature/atlas.js';
+import { TILE, tileUV } from '../../../nature/atlas.js';
 import { getMaterials } from '../../../nature/materials.js';
 import { TAU, QK, resample } from './util.js';
 
@@ -28,24 +28,27 @@ export class Foliage {
     const n = V(nx, ny, nz).normalize();
     L.card(V(x - c.ox, y, z - c.oz), n, size, R() * TAU, o.tile ?? (R() < 0.6 ? TILE.leaf : TILE.leaf2), { ph: R(), sw: o.sw ?? 0.025, ao: o.ao ?? 1, bias: o.bias ?? 0, bend: 0.45, flip: R() < 0.5 });
   }
-  /** Solid core strip between two rings of [x,y,z,nx,ny,nz,ao,bias]. */
+  /** Core surface between rings of [x,y,z,nx,ny,nz,ao,bias], textured with the dense leaf tile. */
   core(rings, pal = 2, sw = 0.01) {
     const r0 = rings[0][0], c = this.at(r0[0], r0[2]), L = c.L; L.pal = pal; L.tr = 0.4;
+    const m = rings[0].length - 1;
+    // ping-pong uvs inside the opaque middle of the tile
+    const pp = (i) => 0.3 + 0.4 * (Math.abs(((i % 4) + 4) % 4 - 2) / 2);
     let prev = null;
-    for (const ring of rings) {
-      const ids = ring.map((p) => L.sv(V(p[0] - c.ox, p[1], p[2] - c.oz), V(p[3], p[4], p[5]).normalize(), sw, 0.3, p[6], p[7]));
-      if (prev) for (let i = 0; i < ids.length - 1; i++) L.quad(prev[i], prev[i + 1], ids[i + 1], ids[i]);
+    rings.forEach((ring, j) => {
+      const ids = ring.map((p, i) => { const [u, v] = tileUV(TILE.leafDense, pp(i), pp(j)); return L.v(V(p[0] - c.ox, p[1], p[2] - c.oz), V(p[3], p[4], p[5]).normalize(), u, v, 0, 0, 0.3, sw, p[6], p[7], 0); });
+      if (prev) for (let i = 0; i < m; i++) L.quad(prev[i], prev[i + 1], ids[i + 1], ids[i]);
       prev = ids;
-    }
+    });
   }
 
   /** Clipped hedge along a polyline. */
-  hedge(pts, { h = 1.0, w = 0.45, pal = 2, bloom = null, y0 = 0 } = {}) {
+  hedge(pts, { h = 1.0, w = 0.45, pal = 2, bloom = null } = {}) {
     const P = resample(pts, 0.5), n = P.length, R = this.R;
     const fr = P.map((p, i) => {
       const a = P[Math.max(0, i - 1)], b = P[Math.min(n - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
       const tx = (b[0] - a[0]) / l, tz = (b[1] - a[1]) / l;
-      return { x: p[0], z: p[1], y: this.ground(p[0], p[1]) + y0, tx, tz, sx: -tz, sz: tx };
+      return { x: p[0], z: p[1], y: this.ground(p[0], p[1]), tx, tz, sx: -tz, sz: tx };
     });
     // rounded cross-section: [side, up, nSide, nUp]
     const r = Math.min(0.28, w * 0.6);
@@ -53,14 +56,14 @@ export class Foliage {
     const inset = 0.1;
     const ring = (f, ext = 0, k = 1) => prof.map(([s, u, ns, nu]) => {
       const S = s * (1 - inset / w) * k, U = u > 0 ? (u - inset) * (0.6 + 0.4 * k) : u;
-      return [f.x + f.sx * S + f.tx * ext, f.y + U, f.z + f.sz * S + f.tz * ext, f.sx * ns + f.tx * ext * 3, nu, f.sz * ns + f.tz * ext * 3, 0.45 + 0.4 * clamp(u / h, 0, 1), -0.18];
+      return [f.x + f.sx * S + f.tx * ext, f.y + U, f.z + f.sz * S + f.tz * ext, f.sx * ns + f.tx * ext * 3, nu, f.sz * ns + f.tz * ext * 3, 0.5 + 0.4 * clamp(u / h, 0, 1), -0.12];
     });
     const rings = [ring(fr[0], -0.12, 0.55), ...fr.filter((_, i) => i % 2 === 0 || i === n - 1).map((f) => ring(f)), ring(fr[n - 1], 0.12, 0.55)];
     this.core(rings, pal);
-    const per = 2 * h + 2 * w, size = 0.5 * CS;
+    const per = 2 * h + 2 * w, size = 0.42 * CS;
     const cols = [bloom].flat().filter(Boolean).map(lin);
     for (let i = 0; i < n; i++) {
-      const f = fr[i], cnt = Math.round((per * 0.5 * 16) * DENS);
+      const f = fr[i], cnt = Math.round((per * 0.5 * 24) * DENS);
       for (let j = 0; j < cnt; j++) {
         // sample along the cross-section
         let d = R() * per, s, u, ns, nu;
@@ -74,7 +77,7 @@ export class Foliage {
       }
     }
     for (const [f, sg] of [[fr[0], -1], [fr[n - 1], 1]]) {
-      const cnt = Math.round(2 * w * h * 18 * DENS);
+      const cnt = Math.round(2 * w * h * 26 * DENS);
       for (let j = 0; j < cnt; j++) {
         const s = (R() * 2 - 1) * w * 0.85, u = 0.12 + R() * (h - 0.2), k = u / h;
         this.card(f.x + f.sx * s + f.tx * sg * 0.02, f.y + u, f.z + f.sz * s + f.tz * sg * 0.02, f.tx * sg + f.sx * s, 0.3, f.tz * sg + f.sz * s, size, { pal, ao: 0.55 + 0.45 * k, bias: (k - 0.5) * 0.22 });
@@ -83,28 +86,42 @@ export class Foliage {
   }
 
   /** Revolved clipped shape. rad(t) for t in 0..1 over height h. */
-  shape(x, y, z, h, rad, { pal = 2, size = 0.45, sw = 0.03, bloom = null, nb = 0.08, bias = 0, maxR = 0.6 } = {}) {
-    const R = this.R, seg = 10, rows = 8, rings = [];
-    const slope = (t) => (rad(Math.min(1, t + 0.03)) - rad(Math.max(0, t - 0.03))) / (0.06 * h);
+  shape(x, y, z, h, rad, { pal = 2, size = 0.4, sw = 0.03, bloom = null, nb = 0.08, bias = 0, maxR = 0.6, tile } = {}) {
+    const R = this.R, seg = 14, rows = 12, rings = [];
+    const slope = (t) => clamp((rad(Math.min(1, t + 0.03)) - rad(Math.max(0, t - 0.03))) / (0.06 * h), -3, 3);
     for (let i = 0; i <= rows; i++) {
-      const t = i / rows, r = Math.max(0, rad(t) - size * 0.22), sl = slope(t), ring = [];
-      for (let j = 0; j <= seg; j++) { const a = (j / seg) * TAU; ring.push([x + Math.cos(a) * r, y + t * h, z + Math.sin(a) * r, Math.cos(a), -sl, Math.sin(a), 0.5 + 0.35 * t, -0.18 + bias]); }
+      const t = i / rows, r = Math.max(0, rad(t) - size * 0.25), sl = slope(t), ring = [];
+      for (let j = 0; j <= seg; j++) { const a = (j / seg) * TAU; ring.push([x + Math.cos(a) * r, y + t * h, z + Math.sin(a) * r, Math.cos(a), -sl, Math.sin(a), 0.55 + 0.35 * t, -0.12 + bias]); }
       rings.push(ring);
     }
     this.core(rings, pal, sw * 0.5);
     const cols = [bloom].flat().filter(Boolean).map(lin);
-    const area = TAU * maxR * 0.75 * h, cnt = Math.round(((area * 4.2) / (size * size)) * DENS);
+    // distribute cards by surface area
+    const acc = [0]; for (let i = 1; i <= 20; i++) acc.push(acc[i - 1] + TAU * (rad((i - 0.5) / 20) + 0.05) * (h / 20));
+    const cnt = Math.round(((acc[20] * 6.5) / (size * size)) * DENS);
+    let k = 1;
     for (let i = 0; i < cnt; i++) {
-      let t = R(); if (R() * maxR > rad(t) + 0.08) t = R();
-      const a = i * 2.39996, r = Math.max(0, rad(t) - size * 0.2), sl = clamp(slope(t), -3, 3), ca = Math.cos(a), sa = Math.sin(a);
-      this.card(x + ca * r, y + t * h, z + sa * r, ca, -sl + 0.2, sa, size * CS * (0.8 + R() * 0.4), { pal, ao: 0.6 + 0.4 * smooth(0, 0.6, t), bias: bias + (t - 0.5) * 0.2, sw: sw * (0.3 + t) });
-      if (cols.length && R() < nb) this.card(x + ca * (r + 0.14), y + t * h, z + sa * (r + 0.14), ca, 0.4, sa, 0.3, { col: cols[(R() * cols.length) | 0], tile: TILE.bloom2, bias: 0.2, sw: sw * t });
+      const target = ((i + R()) / cnt) * acc[20]; while (k < 20 && acc[k] < target) k++;
+      const t = (k - 1 + R()) / 20, a = i * 2.39996, rr = rad(t), r = Math.max(0, rr - size * 0.22), sl = slope(t), ca = Math.cos(a), sa = Math.sin(a);
+      const sz = size * CS * (0.8 + R() * 0.4) * clamp(0.45 + rr / maxR, 0.5, 1);
+      this.card(x + ca * r, y + t * h, z + sa * r, ca, -sl + 0.2, sa, sz, { pal, tile, ao: 0.6 + 0.4 * smooth(0, 0.6, t), bias: bias + (t - 0.5) * 0.18, sw: sw * (0.3 + t) });
+      if (cols.length && R() < nb) this.card(x + ca * (r + 0.14), y + t * h, z + sa * (r + 0.14), ca, 0.4, sa, 0.28, { col: cols[(R() * cols.length) | 0], tile: TILE.bloom2, bias: 0.2, sw: sw * t });
     }
   }
-  ball(x, y, z, r, o = {}) { this.shape(x, y - r, z, 2 * r, (t) => r * Math.sqrt(Math.max(0, 1 - (2 * t - 1) ** 2)), { maxR: r, size: Math.min(0.5, r * 0.85), ...o }); }
-  cone(x, y, z, r, h, o = {}) { this.shape(x, y, z, h, (t) => r * Math.pow(1 - t, 0.9) * (0.85 + 0.15 * smooth(0, 0.1, t)), { maxR: r, size: 0.5, sw: 0.05, ...o }); }
+  ball(x, y, z, r, o = {}) { this.shape(x, y - r, z, 2 * r, (t) => r * Math.sqrt(Math.max(0, 1 - (2 * t - 1) ** 2)), { maxR: r, size: Math.min(0.4, r * 0.65), ...o }); }
+  cone(x, y, z, r, h, o = {}) { this.shape(x, y, z, h, (t) => r * Math.pow(1 - t, 0.85) * (0.8 + 0.2 * smooth(0, 0.12, t)), { maxR: r, size: 0.36, sw: 0.04, bias: -0.04, ...o }); }
   cypress(x, y, z, h = 6, r = 0.8) {
-    this.shape(x, y + 0.2, z, h, (t) => r * Math.pow(Math.sin(Math.PI * Math.pow(t, 0.62) * 0.98 + 0.05), 0.75) * (1 - t * 0.35), { pal: 5, maxR: r, size: 0.95, sw: 0.12, bias: 0.06 });
+    const ph = this.R() * 6;
+    this.shape(x, y + 0.1, z, h, (t) => r * Math.pow(Math.sin(Math.PI * Math.pow(t, 0.6) * 0.97 + 0.08), 0.8) * (1 - t * 0.4) * (1 + 0.07 * Math.sin(t * 17 + ph)), { pal: 5, maxR: r, size: 0.7, sw: 0.12, bias: 0.08 });
+  }
+  /** Upright tuft of grass blades. */
+  tuft(x, y, z, w, h, { pal = 1, bias = 0.05 } = {}) {
+    const c = this.at(x, z), L = c.L; L.pal = pal; L.tr = 0.8;
+    const a = this.R() * TAU, ph = this.R();
+    for (let i = 0; i < 2; i++) {
+      const s = V(Math.cos(a + i * 1.57) * w / 2, 0, Math.sin(a + i * 1.57) * w / 2), n = V(Math.cos(a) * 0.3, 1, Math.sin(a) * 0.3).normalize();
+      L.strip([{ c: V(x - c.ox, y - 0.05, z - c.oz), s, n, t: 0, sw: 0, ao: 0.6, bias: bias - 0.1 }, { c: V(x - c.ox, y + h, z - c.oz), s, n, t: 1, sw: 0.08, ao: 1, bias: bias + 0.1 }], TILE.grass, ph);
+    }
   }
   /** Foliage wrapped around a 3D path (arches, garlands). */
   wrap(pts, r, { pal = 2, bloom = null, nb = 0.15, size = 0.45 } = {}) {
@@ -134,6 +151,13 @@ export class Foliage {
     const s = V(-nz, 0, nx).multiplyScalar(w / 2), n = V(nx, 0.5, nz).normalize(), rows = [];
     for (let i = 0; i <= 3; i++) { const t = i / 3; rows.push({ c: V(x - c.ox + nx * out * t, y - len * t, z - c.oz + nz * out * t), s, n, t: 1 - t, sw: 0.02 + t * 0.12, ao: 0.75 + t * 0.25, bias: 0.05 }); }
     L.strip(rows, TILE.vine, this.R());
+  }
+
+  /** Vines following a list of points down a slope. */
+  drape(pts, nx, nz, w, pal = 7) {
+    const c = this.at(pts[0][0], pts[0][2]), L = c.L; L.pal = pal; L.tr = 0.9;
+    const s = V(-nz, 0, nx).multiplyScalar(w / 2), n = V(nx, 0.6, nz).normalize();
+    L.strip(pts.map((p, i) => { const t = i / (pts.length - 1); return { c: V(p[0] - c.ox, p[1], p[2] - c.oz), s, n, t: 1 - t, sw: 0.02 + t * 0.1, ao: 0.75 + t * 0.25, bias: 0.05 }; }), TILE.vine, this.R());
   }
 
   build() {

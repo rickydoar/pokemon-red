@@ -1,9 +1,9 @@
 import { FX, mul, chamferRect, archPts, circlePts, curve, sag } from '../../../town/kit.js';
-import { PAL, lantern, coneRoof, gableRoof, gableFill, archWindow, roundWindow, stoneWall } from '../../../town/parts.js';
+import { PAL, lantern, coneRoof, gableRoof, gableFill, archWindow, roundWindow, stoneWall, stone } from '../../../town/parts.js';
 import { flag, barrel, crate } from '../../../town/props.js';
 import { TAU, HP, COL } from './util.js';
 
-const L = { stone: 0xd9d0c0, warm: 0xc8bba6, dark: 0x9c9488, shade: 0x6e6870, roof: 0x3c4a9a, roof2: 0x5468b8, roofD: 0x2c346e, red: 0xb8323a, gold: 0xeab648, door: 0x5a3a4a, iron: 0x34364a };
+const L = { stone: 0xd6cbb8, warm: 0xc2b49e, dark: 0x8e8690, roof: 0x3c4a9a, roof2: 0x5468b8, roofD: 0x2c346e, red: 0xb8323a, gold: 0xeab648, door: 0x5a3a4a, iron: 0x34364a };
 
 /** Hanging heraldic banner with a gold border and emblem. */
 function banner(W, w, h, col, trim = L.gold, amp = 0.25) {
@@ -64,6 +64,21 @@ function merlons(K, x0, x1, y, z, w = 1.1, h = 1.1, d = 0.8) {
   for (let i = 0; i < n; i++) { const x = x0 + ((i + 0.5) * (x1 - x0)) / n; K.mat(K.vary(L.stone, 0.04), 'stone'); K.box(x, y + h / 2, z, w, h, d, { b: 0.08, skip: 'y' }); }
 }
 
+/** Alternating corner blocks up a vertical edge. */
+function quoins(K, x, z, y0, y1, sx, sz) {
+  for (let i = 0, y = y0; y < y1 - 0.3; i++, y += 0.9) {
+    const a = i % 2 ? 1.5 : 0.9, b = i % 2 ? 0.9 : 1.5;
+    K.mat(K.vary(0xe4dac6, 0.05), 'stone'); K.box(x - sx * (a / 2 - 0.1), y + 0.42, z - sz * (b / 2 - 0.1), a, 0.8, b, { b: 0.07 });
+  }
+}
+/** Scattered raised blocks that break up a flat masonry face in the XY plane. */
+function relief(K, x0, x1, y0, y1, z, n) {
+  for (let i = 0; i < n; i++) {
+    const w = K.rnd(1.0, 1.8), h = 0.6, x = K.rnd(x0 + w / 2, x1 - w / 2), y = y0 + Math.floor(K.rnd(0, (y1 - y0) / h)) * h + h / 2;
+    stone(K, x, y, w, h - 0.05, 0.08, K.pick([0xd8ccb6, 0xc8bba4, 0xe2d8c4]), z);
+  }
+}
+
 function flagPole(C, x, y, z, h, col, ry) {
   const { K, W } = C;
   K.mat(L.iron, 'plain', FX.gloss); K.rod([x, y, z], [x, y + h, z], 0.1, 0.07, 6);
@@ -76,8 +91,11 @@ export function buildLeagueGate(V) {
   const wx = (a, b) => g.x + a * c + b * s, wz = (a, b) => g.z - a * s + b * c;
   const windRy = -0.64 - g.ry;
 
-  // forecourt
-  V.spur([wx(0, 0) - 2, g.z - 8, wx(0, 16) + 2, g.z + 8], (x, z) => { const dx = x - g.x, dz = z - g.z, a = dx * c - dz * s, b = dx * s + dz * c; return Math.max(Math.abs(a) - (7.5 - Math.max(0, b - 8) * 0.7), -b - 1, b - 15); }, 1);
+  // forecourt: a round paved court that opens toward the road
+  const fx = wx(0, 8.5), fz = wz(0, 8.5);
+  V.spurDisc(fx, fz, 7.6);
+  V.spurLine([wx(0, 1), wz(0, 1)], [fx, fz], 6.5);
+  V.pave.patch(fx, fz, 7.2, { ry: g.ry, inlay: 1 });
 
   site.chunk(g.x, y0, g.z, g.ry, (C) => {
     const { K, W } = C;
@@ -93,7 +111,7 @@ export function buildLeagueGate(V) {
       K.mat(L.warm, 'masonry'); K.box(sd * 6.1, 0.5, 3.3, 1.3, 2.0, 2.8, { b: 0.08, ao: 0.3 });
       K.mat(L.stone, 'stone'); K.box(sd * 6.1, 1.55, 3.3, 1.5, 0.2, 3.0, { b: 0.05 });
       K.push(sd * 6.1, 1.65, 3.9); const fy = brazier(K, 0.9); K.pop();
-      const p = K.world(sd * 6.1, 1.65 + fy, 3.9); V.fire(p.x, p.y, p.z, 0.9);
+      const p = K.world(sd * 6.1, 1.65 + fy, 3.9); V.fire(p.x, p.y, p.z, 1.3);
     }
     C.rect(0, -3.6, 17, 6.2); C.rect(0, 3.3, 6.8, 1.3);
 
@@ -109,12 +127,18 @@ export function buildLeagueGate(V) {
       for (let i = 0; i <= 10; i++) { const a = (i / 10) * HP; pts.push([sd * Math.cos(a) * (dw / 2), sy + Math.sin(a) * (dw / 2)]); }
       K.extrude(pts, -2.2, fz, { b: 0, ks: 0.7 });
     }
+    for (const sd of [-1, 1]) { relief(K, sd < 0 ? -bw : 5.6, sd < 0 ? -5.6 : bw, base, base + 12, fz, 10); relief(K, sd < 0 ? -bw : 1.5, sd < 0 ? -1.5 : bw, base + 10.5, base + 12.5, fz, 5); }
     // archivolts
     for (let k = 0; k < 3; k++) {
       const rr = dw / 2 + 0.25 + k * 0.55, z = -1.4 + k * 0.8;
       const path = [[rr, base, z]]; for (let i = 0; i <= 16; i++) { const a = (i / 16) * Math.PI; path.push([Math.cos(a) * rr, sy + Math.sin(a) * rr, z]); } path.push([-rr, base, z]);
       K.mat(k === 1 ? L.gold : k === 2 ? 0xe8e0d0 : L.warm, k === 1 ? 'plain' : 'stone', k === 1 ? FX.gloss : 0);
       K.sweep(path, chamferRect(k === 1 ? 0.3 : 0.6, 0.7, 0.1), { up: [0, 0, 1] });
+    }
+    for (let i = 0; i < 15; i++) {
+      if (i === 7) continue;
+      const a = ((i + 0.5) / 15) * Math.PI, rr = dw / 2 + 1.45;
+      K.mat(K.vary(0xe6dcc8, 0.06), 'stone'); K.rbox(Math.cos(a) * rr, sy + Math.sin(a) * rr, 0.3, 1.0, 1.05, 0.9, 0, 0, a, { b: 0.08 });
     }
     K.mat(L.gold, 'plain', FX.gloss); K.extrude([[-0.5, base + dh - 0.2], [0.5, base + dh - 0.2], [0.8, base + dh + 1.9], [-0.8, base + dh + 1.9]], 0, 0.8, { b: 0.08 });
 
@@ -148,6 +172,7 @@ export function buildLeagueGate(V) {
     K.mat(L.warm, 'stone'); K.box(0, base + 13.3, -4.2, bw * 2 + 0.8, 1.4, 12.2, { b: 0.1 });
     K.mat(L.gold, 'plain', FX.gloss); K.box(0, base + 14.1, -4.2, bw * 2 + 1.0, 0.25, 12.4, { b: 0.05 });
     K.mat(0xe8e0d0, 'stone'); K.box(0, base + 14.5, -4.2, bw * 2 + 1.6, 0.6, 13, { b: 0.12 });
+    K.mat(L.warm, 'stone'); for (let i = -14; i <= 14; i++) K.box(i * 0.66, base + 14.05 - 0.2, 2.05, 0.32, 0.3, 0.3, { b: 0 });
     // name plaque
     K.mat(L.gold, 'plain', FX.gloss); K.box(0, base + 13.3, 1.95, 12.6, 2.3, 0.3, { b: 0.1 });
     C.label('POKÉMON LEAGUE', 0, base + 13.3, 2.12, 12.1, 1.9, { bg: '#2c346e', fg: '#ffd878', edge: '#eab648', shadow: 'rgba(10,10,40,0.8)' }, 200);
@@ -165,6 +190,8 @@ export function buildLeagueGate(V) {
     // ---- upper hall ----
     const uy = base + bh + 0.3;
     K.mat(L.stone, 'masonry'); K.us *= 0.6; K.box(0, uy + 3, -5, 13, 6, 8, { b: 0.1, ao: 0.15 });
+    for (const sd of [-1, 1]) quoins(K, sd * 6.5, -1, uy, uy + 6, sd, 1);
+    merlons(K, -bw, -6.8, uy, -0.2, 0.9, 0.9, 0.7); merlons(K, 6.8, bw, uy, -0.2, 0.9, 0.9, 0.7);
     K.push(0, 0, -1);
     for (const x of [-4.2, 4.2]) archWindow(K, x, uy + 1.2, 1.6, 3.4, { trim: L.warm, lit: true, key: L.gold });
     K.pop();
@@ -188,10 +215,15 @@ export function buildLeagueGate(V) {
     // ---- twin towers ----
     for (const sd of [-1, 1]) {
       const tx = sd * 12.5, tz = -3.5, tr = 4.2, th = 24;
-      K.mat(L.dark, 'masonry'); K.us *= 0.6; K.cyl(tx, -3, tz, tr + 0.8, tr + 0.3, 7, 16, { k0: 0.7 });
-      K.mat(L.stone, 'masonry'); K.us *= 0.6; K.lathe(tx, 4, tz, [[tr + 0.1, 0, 0.85], [tr, th - 6, 1.0], [tr + 0.6, th - 5, 0.9], [tr + 0.7, th - 4]], 16);
-      K.mat(L.warm, 'stone'); for (const y of [4, 12, 18.5]) K.cyl(tx, y, tz, tr + 0.3, tr + 0.3, 0.6, 16, { b: 0.1 });
-      K.mat(L.gold, 'plain', FX.gloss); K.cyl(tx, th - 0.1, tz, tr + 0.85, tr + 0.85, 0.35, 16);
+      const TS = 28;
+      K.mat(L.dark, 'masonry'); K.us *= 0.6; K.lathe(tx, -3, tz, [[tr + 0.9, 0, 0.6], [tr + 0.75, 4, 0.8], [tr + 0.3, 7, 1]], TS);
+      K.mat(L.stone, 'masonry'); K.us *= 0.6; K.lathe(tx, 4, tz, [[tr + 0.1, 0, 0.82], [tr + 0.05, 8, 0.95], [tr, th - 6, 1.0], [tr + 0.6, th - 5, 0.85], [tr + 0.7, th - 4]], TS);
+      K.mat(L.warm, 'stone'); for (const y of [4, 12, 18.5]) K.lathe(tx, y - 0.15, tz, [[tr - 0.1, 0, 0.7], [tr + 0.3, 0.2], [tr + 0.3, 0.65, 1.05], [tr - 0.1, 0.8]], TS);
+      K.mat(L.gold, 'plain', FX.gloss); K.lathe(tx, th - 0.1, tz, [[tr + 0.6, 0], [tr + 0.85, 0.08], [tr + 0.85, 0.35], [tr + 0.5, 0.4]], TS);
+      for (let i = 0; i < 26; i++) {
+        const a = K.rnd(-1.6, 1.6), y = K.rnd(5, 21); if (Math.abs(a) < 0.5 && y < 17.5) continue;
+        K.push(tx + Math.sin(a) * (tr + 0.02), 0, tz + Math.cos(a) * (tr + 0.02), a); stone(K, 0, y, K.rnd(0.9, 1.4), 0.55, 0.1, K.pick([0xd8ccb6, 0xc8bba4, 0xe2d8c4])); K.pop();
+      }
       for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; K.mat(L.warm, 'stone'); K.rbox(tx + Math.cos(a) * (tr + 0.15), th - 2.2, tz + Math.sin(a) * (tr + 0.15), 0.6, 1.0, 0.6, 0, -a, 0, { b: 0.06 }); }
       for (const [a, y] of [[0, 13.6], [sd * 1.2, 13.6], [sd * 0.6, 19.6], [-sd * 0.5, 19.6]]) {
         K.push(tx + Math.sin(a) * (tr - 0.02), 0, tz + Math.cos(a) * (tr - 0.02), a);
@@ -200,8 +232,15 @@ export function buildLeagueGate(V) {
       K.mat(L.iron, 'plain', FX.gloss); K.rod([tx - 1.6, 11.6, tz + tr + 0.5], [tx + 1.6, 11.6, tz + tr + 0.5], 0.08, 0.08, 6, { bottom: true });
       for (const q of [-1.3, 1.3]) K.rod([tx + q, 11.6, tz + tr - 0.4], [tx + q, 11.6, tz + tr + 0.5], 0.06, 0.06, 4);
       W.push(tx, 11.6, tz + tr + 0.55); banner(W, 2.8, 7, L.roof, L.gold, 0.2); W.pop();
-      coneRoof(K, tx, th + 0.3, tz, tr + 1.3, 11, { seg: 16, col: L.roof, alt: L.roof2, flare: 0.6, tw: 1.0, step: 0.8, th: 0.12, lite: true, under: L.roofD });
-      flagPole(C, tx, th + 11.5, tz, 4.5, L.red, windRy);
+      coneRoof(K, tx, th + 0.3, tz, tr + 1.3, 12, { seg: 20, col: L.roof, alt: L.roof2, flare: 0.6, tw: 1.0, step: 0.8, th: 0.12, lite: true, under: L.roofD });
+      flagPole(C, tx, th + 12.5, tz, 4.5, L.red, windRy);
+      // lucarne on the tower roof
+      K.push(tx, th + 1.4, tz + tr + 0.1);
+      K.mat(L.stone, 'stone'); K.box(0, 1.2, -0.8, 2.0, 2.6, 2.4, { b: 0.06 });
+      archWindow(K, 0, 0.5, 0.9, 1.5, { trim: L.warm, lit: true, key: L.gold, bars: 1 });
+      K.mat(L.roof, 'clay'); K.extrude([[-1.3, 2.4], [1.3, 2.4], [0, 4.4]], -2.4, 0.7, { b: 0.05 });
+      K.mat(L.gold, 'plain', FX.gloss); K.lathe(0, 4.3, 0.5, [[0.12, 0], [0.18, 0.2], [0, 0.9]], 6);
+      K.pop();
 
       // ---- curtain wall running into the hills ----
       let prev = [sd * 15, -4];
@@ -213,40 +252,54 @@ export function buildLeagueGate(V) {
         K.mat(L.warm, 'masonry'); K.us *= 0.6; K.box(0, (top + gy - 4) / 2, 0, len + 0.4, top - gy + 4, 3, { b: 0.08, ao: 0.35 });
         K.mat(0xe0d8c8, 'stone'); K.box(0, top, 0, len + 0.5, 0.5, 3.6, { b: 0.08 });
         for (const q of [-1, 1]) merlons(K, -len / 2, len / 2, top + 0.2, q * 1.4, 1.1, 1.0, 0.6);
+        K.push(0, 0, 0, sd > 0 ? 0 : Math.PI);
+        relief(K, -len / 2, len / 2, gy + 0.5, top - 1, 1.5, 7);
+        K.mat(L.dark, 'masonry'); K.box(0, gy - 0.5, 1.6, len + 0.4, 3.4, 0.5, { b: 0.1, ao: 0.4 });
+        if (i % 2) { K.mat(L.iron); K.rod([0.9, top - 0.6, 2.5], [2.7, top - 0.6, 2.5], 0.06, 0.06, 4, { bottom: true }); W.push(mx, 0, mz, a + (sd > 0 ? 0 : Math.PI)); W.push(1.8, top - 0.6, 2.5); banner(W, 1.5, 4.2, i === 1 ? L.red : L.roof, L.gold, 0.15); W.pop(); W.pop(); }
+        K.pop();
         K.mat(L.dark, 'masonry'); K.box(0, (top * 0.7 + gy - 3) / 2, 1.8, 1.3, top * 0.7 - gy + 3, 1.0, { b: 0.08, ao: 0.3 }); K.box(0, (top * 0.7 + gy - 3) / 2, -1.8, 1.3, top * 0.7 - gy + 3, 1.0, { b: 0.08, ao: 0.3 });
         K.pop();
         V.take(wx(mx, mz), wz(mx, mz), 4.5);
         prev = [nx, nz];
         if (i === 5) {
           const by = C.gy(nx, nz);
-          K.mat(L.stone, 'masonry'); K.us *= 0.6; K.cyl(nx, by - 4, nz, 3.2, 2.9, top - by + 8, 12, { k0: 0.7 });
-          K.mat(L.warm, 'stone'); K.cyl(nx, top + 3.6, nz, 3.4, 3.4, 0.6, 12);
-          coneRoof(K, nx, top + 4.3, nz, 3.9, 6.5, { seg: 12, col: L.roof, alt: L.roof2, flare: 0.5, tw: 1.0, step: 0.8, lite: true, under: L.roofD });
+          K.mat(L.stone, 'masonry'); K.us *= 0.6; K.cyl(nx, by - 4, nz, 3.2, 2.9, top - by + 8, 20, { k0: 0.7 });
+          K.mat(L.warm, 'stone'); K.cyl(nx, top + 3.6, nz, 3.4, 3.4, 0.6, 20);
+          coneRoof(K, nx, top + 4.3, nz, 3.9, 6.5, { seg: 16, col: L.roof, alt: L.roof2, flare: 0.5, tw: 1.0, step: 0.8, lite: true, under: L.roofD });
         }
       }
     }
   }, 600);
-  for (const [a, b, r] of [[0, -5, 12], [12, -4, 8], [-12, -4, 8], [0, -14, 12], [0, 6, 9]]) V.take(wx(a, b), wz(a, b), r);
+  for (const [a, b, r] of [[0, -5, 12], [12, -4, 8], [-12, -4, 8], [0, -14, 12]]) V.take(wx(a, b), wz(a, b), r);
   V.shadeGround(wx(0, -3), wz(0, -3), 14, 0.6);
 
   // ---- ceremonial approach ----
   site.chunk(g.x, y0, g.z, g.ry, (C) => {
-    for (const [b, off] of [[9, 8.2], [16, 6.4]]) for (const sd of [-1, 1]) {
+    for (const [b, off] of [[9, 9.3], [18.5, 6.2]]) for (const sd of [-1, 1]) {
       const a = sd * off, X = wx(a, b), Z = wz(a, b);
-      if (!V.ok(X, Z, 0.8)) { V.skipped.push(['obelisk', X, Z]); continue; }
+      if (!V.ok(X, Z, 0.8, true)) { V.skipped.push(['obelisk', X, Z]); continue; }
       C.put(a, b, 0, (q) => {
         const K = q.K;
-        K.mat(L.dark, 'stone'); K.box(0, 0.2, 0, 1.6, 1.0, 1.6, { b: 0.08, ao: 0.3 });
-        K.mat(L.stone, 'stone'); K.lathe(0, 0.7, 0, [[0.75, 0, 0.85], [0.5, 5.5], [0.62, 5.6], [0.62, 5.9], [0, 5.9]], 4, { a0: Math.PI / 4, crease: 0.3 });
-        K.mat(L.gold, 'plain', FX.gloss); K.lathe(0, 6.6, 0, [[0.5, 0], [0, 1.0]], 4, { a0: Math.PI / 4 });
-        K.lathe(0, 5.4, 0, [[0.56, 0], [0.56, 0.2]], 4, { a0: Math.PI / 4 });
-        K.mat(L.iron, 'plain', FX.gloss); K.rod([0, 5.9, 0], [-sd * 1.9, 5.9, 0], 0.06, 0.06, 5);
-        q.W.push(-sd * 1.15, 5.88, 0); banner(q.W, 1.3, 3.4, b < 10 ? L.red : L.roof, L.gold, 0.3); q.W.pop();
-        q.rect(0, 0, 0.8, 0.8); q.mow(0, 0, 0.8, 0.8);
+        K.mat(L.dark, 'stone'); K.box(0, 0.15, 0, 1.4, 0.9, 1.4, { b: 0.08, ao: 0.3 });
+        K.mat(L.warm, 'stone'); K.box(0, 0.7, 0, 1.15, 0.25, 1.15, { b: 0.05 });
+        K.mat(L.stone, 'stone'); K.lathe(0, 0.8, 0, [[0.6, 0, 0.85], [0.42, 4.6], [0.56, 4.75], [0.56, 5.0], [0, 5.0]], 4, { a0: Math.PI / 4, crease: 0.3 });
+        K.mat(L.gold, 'plain', FX.gloss); K.lathe(0, 5.8, 0, [[0.42, 0], [0.2, 0.3], [0.28, 0.5], [0, 1.1]], 8);
+        K.lathe(0, 1.3, 0, [[0.62, 0], [0.6, 0.18]], 4, { a0: Math.PI / 4 });
+        K.mat(L.iron, 'plain', FX.gloss); K.rod([0, 5.2, 0], [-sd * 1.6, 5.2, 0], 0.05, 0.05, 5);
+        q.W.push(-sd * 1.0, 5.18, 0); banner(q.W, 1.05, 2.9, b < 10 ? L.red : L.roof, L.gold, 0.3); q.W.pop();
+        q.rect(0, 0, 0.7, 0.7); q.mow(0, 0, 0.7, 0.7);
       });
       V.take(X, Z, 1.4);
+      // clipped cypresses flanking the approach
+      for (const [da, db, h] of [[2.4, -1.5, 6.5], [3.6, 1.8, 5]]) {
+        const cx = wx(a + sd * da, b + db), cz = wz(a + sd * da, b + db);
+        if (!V.ok(cx, cz, 0.7)) continue;
+        V.fol.cypress(cx, V.h(cx, cz), cz, h, h * 0.14); V.take(cx, cz, 1.2);
+        if (G.edgeDist(cx, cz) < 1) V.area.circ(cx, cz, 0.7);
+      }
     }
   }, 250);
+  V.take(wx(0, 6), wz(0, 6), 9);
 }
 
 // ---------------- Route 2 gate ----------------

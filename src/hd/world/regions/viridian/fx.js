@@ -33,7 +33,7 @@ export function fountainWater({ pools, jets, falls }) {
     for (const side of [0, 1]) {
       let prev;
       for (let i = 0; i <= seg; i++) {
-        const t = i / seg, r = j.r0 + (j.r1 - j.r0) * t, y = j.y0 + (j.y1 - j.y0) * t + j.lift * 4 * t * (1 - t), w = j.w * (0.7 + t * 0.9);
+        const t = i / seg, r = j.r0 + (j.r1 - j.r0) * t, y = j.y0 + (j.y1 - j.y0) * t + j.lift * 4 * t * (1 - t), w = j.w * (0.8 + t * 0.6);
         const o = side ? [ca * w * 0.8, w * 0.6, sa * w * 0.8] : [-sa * w, 0, ca * w];
         const A = v(ca * r - o[0], y - o[1], sa * r - o[2], -1, t, d), B = v(ca * r + o[0], y + o[1], sa * r + o[2], 1, t, d);
         if (prev) quad(prev[0], prev[1], B, A); prev = [A, B];
@@ -45,7 +45,7 @@ export function fountainWater({ pools, jets, falls }) {
     const seg = 36, rows = 6; let prev;
     for (let i = 0; i <= rows; i++) {
       const t = i / rows, r = f.r0 + (f.r1 - f.r0) * Math.sqrt(t), y = f.y0 + (f.y1 - f.y0) * t, row = [];
-      for (let k = 0; k <= seg; k++) { const a = (k / seg) * TAU; row.push(v(Math.cos(a) * r, y, Math.sin(a) * r, (k / seg) * Math.round(f.r0 * 6), t, [2, 0, 0, 0])); }
+      for (let k = 0; k <= seg; k++) { const a = (k / seg) * TAU; row.push(v(Math.cos(a) * r, y, Math.sin(a) * r, (k / seg) * Math.round(f.r0 * 6), t, [2, f.r0, 0, 0])); }
       if (prev) for (let k = 0; k < seg; k++) quad(prev[k], prev[k + 1], row[k + 1], row[k]);
       prev = row;
     }
@@ -60,30 +60,36 @@ export function fountainWater({ pools, jets, falls }) {
         vec3 light = uAmbSky*1.1 + uSunCol*.75;
         if (vD.x < .5) {
           float r = length(vU);
-          vec2 q = vU*.35;
-          float n1 = texture2D(uNoise, q + uTime*vec2(.05,.03)).b, n2 = texture2D(uNoise, q*1.3 - uTime*vec2(.04,-.05)).b;
-          float caus = smoothstep(.55,.9,(n1+n2)*.5 + .12);
+          vec2 q = vU*.3;
+          float n1 = texture2D(uNoise, q + uTime*vec2(.04,.025)).b, n2 = texture2D(uNoise, q*1.37 - uTime*vec2(.03,-.04)).b;
+          float caus = smoothstep(.62,.95,(n1+n2)*.5 + .1);
           float rip = 0., foam = 0.;
+          float wob = texture2D(uNoise, vU*.9+uTime*.15).a-.5;
           for (int i=0;i<2;i++){ float h = i==0 ? vD.z : vD.w; if (h<=0.) continue; float d = abs(r-h);
-            rip += smoothstep(.6,1.,sin(d*16.-uTime*7.))*exp(-d*1.8);
-            foam = max(foam, (1.-smoothstep(.02,.28,d + (texture2D(uNoise, vU*1.2+uTime*.2).a-.5)*.3))); }
-          vec3 base = mix(vec3(.05,.36,.62), vec3(.16,.72,.74), smoothstep(0., vD.y, r));
-          c = base*light*.95 + caus*vec3(.25,.4,.4)*light;
+            rip += smoothstep(.75,1.,sin(d*13.-uTime*6. + wob*2.))*exp(-d*2.6);
+            foam = max(foam, 1.-smoothstep(.0,.13,d + wob*.16)); }
+          vec3 base = mix(vec3(.03,.24,.52), vec3(.08,.52,.64), smoothstep(vD.y*.2, vD.y, r));
+          c = base*light + caus*vec3(.16,.3,.3)*light;
           float fr = pow(1.-max(V.y,0.), 3.);
-          c = mix(c, hdSky(reflect(-V, vec3(0,1,0))), fr*.55);
-          float edge = smoothstep(vD.y-.18, vD.y-.02, r);
-          c = mix(c, vec3(1.05,1.12,1.15), clamp(rip*.55 + foam*.85 + edge*.4, 0., 1.));
+          c = mix(c, hdSky(reflect(-V, vec3(0,1,0))), fr*.5);
+          float edge = smoothstep(vD.y-.1, vD.y, r);
+          c = mix(c, vec3(1.,1.08,1.12), clamp(rip*.22 + foam*.75 + edge*.25, 0., 1.));
           a = 1.;
         } else if (vD.x < 1.5) {
           float e = 1.-abs(vU.x);
-          float n = texture2D(uNoise, vec2(vU.x*.2+vD.y, vU.y*1.5-uTime*1.6)).r;
-          c = mix(vec3(.45,.8,.95), vec3(1.15,1.2,1.25), smoothstep(.2,.8,e*.6+n*.6));
-          a = smoothstep(0.,.5,e)*(.55+.45*n)*(1.-smoothstep(.85,1.,vU.y)*.5);
+          float n = texture2D(uNoise, vec2(vU.x*.15+vD.y, vU.y*1.2-uTime*1.8)).r;
+          float brk = smoothstep(.35,1.,vU.y);
+          c = mix(vec3(.35,.72,.92), vec3(1.1,1.18,1.25), smoothstep(.3,.9,e*.5+n*.7));
+          a = smoothstep(0.,.6,e)*mix(.92, smoothstep(.3,.6,n), brk*.7);
         } else {
-          float n = texture2D(uNoise, vec2(vU.x*.8, vU.y*.5-uTime*1.3)).r;
-          float s = texture2D(uNoise, vec2(vU.x*1.7, vU.y*.25-uTime*.9)).a;
-          c = mix(vec3(.5,.82,.95), vec3(1.1,1.18,1.22), smoothstep(.4,.7,s));
-          a = (.25 + .6*smoothstep(.4,.65,n*.6+s*.5)) * smoothstep(0.,.1,vU.y);
+          // separate streams spilling over the lip
+          float col = floor(vU.x*3.), fx = fract(vU.x*3.)-.5;
+          float h = hdHash(vec2(col, vD.y));
+          float wdt = (.2+.22*h)*(1.-vU.y*.35);
+          float s = 1.-smoothstep(wdt*.4, wdt, abs(fx + (h-.5)*.3));
+          float n = texture2D(uNoise, vec2(col*.37, vU.y*.7-uTime*1.5)).r;
+          c = mix(vec3(.4,.75,.92), vec3(1.1,1.18,1.24), smoothstep(.4,.7,n));
+          a = max(s*step(.15,h)*(.5+.45*smoothstep(.3,.7,n)), .16)*smoothstep(0.,.08,vU.y);
         }
         gl_FragColor = vec4(hdDim(hdFog(c, vW)), a);
       }`,
@@ -121,30 +127,35 @@ export function flames(list) {
   const R = rng(31), P = [], U = [], D = [], I = [];
   const add = (p, d) => { const b = P.length / 3; for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { P.push(p[0], p[1], p[2]); U.push(x, y); D.push(...d); } I.push(b, b + 1, b + 2, b, b + 2, b + 3); };
   for (const f of list) {
+    add(f, [2, f[3], R() * 10, 0]);
     add(f, [0, f[3], R() * 10, 0]);
-    for (let i = 0; i < qn(8); i++) add(f, [1, f[3], R() * 10, R()]);
+    for (let i = 0; i < qn(10); i++) add(f, [1, f[3], R() * 10, R()]);
   }
   const m = new THREE.Mesh(geo(P, U, D, I), shader({
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    vertexShader: /* glsl */`attribute vec4 aD; varying vec2 vU; varying vec4 vD; varying float vK;
+    transparent: true, depthWrite: false,
+    vertexShader: /* glsl */`attribute vec4 aD; varying vec2 vU; varying vec4 vD; varying float vK; varying vec3 vW;
       void main(){ vU = uv; vD = aD; vK = 0.; vec3 p = position; vec2 o;
-        if (aD.x < .5) { o = vec2(uv.x*.75, (uv.y*.5+.5)*2.1 - .1)*aD.y; }
-        else { vK = fract(uTime*(.35+aD.w*.3) + aD.z); p += vec3(sin(aD.z*7.+vK*5.)*.5, .4+vK*3.2, cos(aD.z*5.+vK*4.)*.5)*aD.y; p.xz += uWind.xy*vK*vK*1.5; o = uv*.045*max(aD.y,.8); }
         vec3 right = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
-        vec3 up = aD.x < .5 ? vec3(0,1,0) : vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
+        vec3 up = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
+        if (aD.x < .5) { o = vec2(uv.x*.8, (uv.y*.5+.5)*2.2 - .15)*aD.y; up = vec3(0,1,0); }
+        else if (aD.x < 1.5) { vK = fract(uTime*(.35+aD.w*.3) + aD.z); p += vec3(sin(aD.z*7.+vK*5.)*.5, .5+vK*3.4, cos(aD.z*5.+vK*4.)*.5)*aD.y; p.xz += uWind.xy*vK*vK*1.5; o = uv*.05*max(aD.y,.8); }
+        else { p.y += .7*aD.y; o = uv*2.2*aD.y; }
+        vW = p;
         gl_Position = projectionMatrix*viewMatrix*vec4(p + right*o.x + up*o.y, 1.); }`,
-    fragmentShader: /* glsl */`varying vec2 vU; varying vec4 vD; varying float vK;
-      void main(){ vec3 c;
+    fragmentShader: /* glsl */`varying vec2 vU; varying vec4 vD; varying float vK; varying vec3 vW;
+      void main(){ vec3 c; float a;
         if (vD.x < .5) { float y = vU.y*.5+.5;
-          float n = texture2D(uNoise, vec2(vU.x*.35+vD.z, y*.6-uTime*.9)).r;
-          float n2 = texture2D(uNoise, vec2(vU.x*.7+vD.z*2., y*1.1-uTime*1.5)).g;
-          float x = vU.x + (n-.5)*.7*y;
-          float body = (1.-abs(x)/(max(.02,(1.-y)*.95))) * smoothstep(0.,.12,y) - y*.35 + (n2-.5)*.9;
-          float f1 = smoothstep(.12,.2,body), f2 = smoothstep(.45,.55,body), f3 = smoothstep(.8,.9,body);
-          c = f1*vec3(1.6,.35,.05) + f2*vec3(1.2,.7,.1) + f3*vec3(1.,1.1,.6);
-          c += vec3(.5,.18,.03)*max(0.,1.-length(vec2(vU.x,vU.y+.4)))*.5;
-        } else c = vec3(3.,1.2,.2)*(1.-smoothstep(.2,1.,length(vU)))*(1.-vK);
-        gl_FragColor = vec4(hdDim(c), 1.); }`,
+          float n = texture2D(uNoise, vec2(vU.x*.3+vD.z, y*.5-uTime*.8)).r;
+          float n2 = texture2D(uNoise, vec2(vU.x*.6+vD.z*2., y*.9-uTime*1.4)).g;
+          float x = vU.x + (n-.5)*.8*y;
+          float wid = .8*pow(max(1.-y, 0.), .7)*smoothstep(-.05,.22,y);
+          float body = wid - abs(x) + (n2-.5)*.55*y + (n-.5)*.25;
+          a = smoothstep(.0,.06,body)*smoothstep(0.,.08,y);
+          c = mix(vec3(1.5,.16,.01), vec3(1.9,.62,.03), smoothstep(.1,.16,body));
+          c = mix(c, vec3(2.4,1.7,.45), smoothstep(.3,.36,body - y*.25));
+        } else if (vD.x < 1.5) { c = vec3(3.,1.1,.15); a = (1.-smoothstep(.3,1.,length(vU)))*(1.-vK); }
+        else { float g = max(0., 1.-length(vU)); c = vec3(1.6,.7,.2); a = g*g*.22*(.9+.1*sin(uTime*9.+vD.z)); }
+        gl_FragColor = vec4(hdDim(hdFog(c, vW)), a); }`,
   }));
   m.renderOrder = 5; m.userData.noReflect = true;
   return m;

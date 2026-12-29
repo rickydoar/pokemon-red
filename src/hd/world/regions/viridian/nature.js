@@ -40,8 +40,8 @@ export function buildNature(V) {
 
   const vista = (x, z) =>
     inView(x, z, -62, 14, f.x, f.z + 4, 16, 11) || inView(x, z, -80, 10, f.x, f.z + 6, 10, 9) ||
-    inView(x, z, -50, 12, west[0], west[1], 13, 12) || inView(x, z, 6, -33, east[0], east[1], 9, 11) ||
-    inView(x, z, -80, 11, gate.x - 4, gate.z, 12, 22) || (z > 40 && inView(x, z, 0, 30, 40, 62, 6, 10));
+    inView(x, z, -50, 12, west[0], west[1], 13, 12) || inView(x, z, 6, -34, east[0], east[1], 10, 13) ||
+    inView(x, z, -78, 11, gate.x - 4, gate.z, 13, 26) || (z > 40 && inView(x, z, 0, 30, 40, 62, 6, 10));
 
   const feeder = (x, z, m = 0) => { const ox = x - f.x, oz = z - f.z, a = ox * f.dx + oz * f.dz, c = Math.abs(-ox * f.dz + oz * f.dx); return a < 4 && a > -44 && c < f.width * 0.8 + m; };
   const fp = (a, c) => [f.x + f.dx * a - f.dz * c, f.z + f.dz * a + f.dx * c];
@@ -54,12 +54,12 @@ export function buildNature(V) {
     }
     return false;
   };
-  hero('great', 50, 14, 0.95, 10); // the old tree that watches over the city
+  hero('great', 56, 22, 0.95, 10); // the old tree that watches over the city
   const big = hasKind('ancient') ? 'ancient' : 'tree';
   hero(big, -30, -30, hasKind('ancient') ? 0.9 : 1.9, 7);
   hero(big, -66, 44, hasKind('ancient') ? 0.85 : 1.8, 7);
-  hero('tree', -92, -8, 1.6, 4, { variant: 1 });
-  hero('tree', 26, -50, 1.6, 4, { variant: 1 });
+  hero('tree', -86, -14, 1.5, 4, { variant: 1 });
+  hero('tree', 24, -52, 1.5, 4, { variant: 1 });
 
   // ---------------- waterfall ----------------
   {
@@ -80,25 +80,25 @@ export function buildNature(V) {
         const drop = q.lip.h - q.foot.h, [bx, bz] = fp(q.foot.a, sd * c);
         const near = c < 16;
         // boulders and crags at the foot
-        if (near || R() < 0.6) {
-          const [x, z] = fp(q.foot.a + R() * 1.5, sd * c);
-          add('boulder', x, z, 0.9 + R() * 1.1 + (near ? 0.4 : 0), { y: Math.max(F.height(x, z), G.WATER_Y - 1) - 0.3, space: 1.5 });
+        if (R() < (near ? 0.8 : 0.45)) {
+          const [x, z] = fp(q.foot.a + R() * 1.2, sd * c);
+          add('boulder', x, z, 0.7 + R() * 0.8 + (near ? 0.3 : 0), { y: Math.max(F.height(x, z), G.WATER_Y - 1) - 0.4, space: 1.5 });
         }
-        if (hasKind('cliff') && c > 8 && Math.floor(c / 2.3) % 3 === 0) {
+        if (hasKind('cliff') && c > 9 && Math.floor(c / 2.3) % 4 === 0) {
           const [x, z] = fp(lerp(q.lip.a, q.foot.a, 0.7), sd * c);
-          add('cliff', x, z, clamp(drop / 8, 0.8, 1.5), { y: q.foot.h - 0.5, r: Math.atan2(f.dx, f.dz) + (R() - 0.5) * 0.4 });
+          add('cliff', x, z, clamp(drop / 9, 0.8, 1.3), { y: q.foot.h - 1.0, r: Math.atan2(f.dx, f.dz) + (R() - 0.5) * 0.4 });
         }
-        // greenery spilling over the lip
-        if (D() < 0.85 * dens) {
-          const len = Math.min(drop * 0.8, 3 + D() * 5), [vx, vz] = fp(q.lip.a + 1.6, sd * c);
-          fol.vine(vx, q.lip.h + 0.2, vz, f.dx, f.dz, 2.4 + D() * 1.6, len, { out: Math.min(2.2, (q.foot.a - q.lip.a) * (len / drop)), pal: D() < 0.5 ? 7 : 2 });
+        // greenery spilling over the lip, draped along the face
+        const patchy = noise(c * 0.25 + sd * 7, 3.3);
+        if (patchy > 0.3 && D() < 0.9 * dens) {
+          const len = Math.min(drop * 0.75, 2.5 + patchy * 6 + D() * 2);
+          fol.drape(Array.from({ length: 6 }, (_, i) => { const t = i / 5, [x, z] = fp(q.lip.a + 0.3 + (q.foot.a - q.lip.a) * (len / drop) * t + 0.5, sd * c); return [x, Math.max(F.height(x, z) + 0.3, q.lip.h + 0.1 - len * t), z]; }), f.dx, f.dz, 2.2 + D() * 1.8, D() < 0.5 ? 7 : 2);
         }
-        if (D() < 0.7 * dens) { const [x, z] = fp(q.lip.a + 0.6, sd * c); fol.clump(x, q.lip.h - 0.2, z, 1.1 + D() * 0.8, { pal: D() < 0.5 ? 7 : 2, size: 1.1 }); }
-        if (D() < 0.5 * dens && drop > 6) { const t = 0.35 + D() * 0.3, [x, z] = fp(lerp(q.lip.a, q.foot.a, t) + 0.6, sd * c); fol.clump(x, lerp(q.lip.h, q.foot.h, t), z, 0.9 + D() * 0.6, { pal: 8, size: 1 }); }
+        if (D() < 0.75 * dens) { const [x, z] = fp(q.lip.a + 0.3, sd * c); fol.clump(x, q.lip.h - 0.3, z, 1.2 + D() * 0.9, { pal: D() < 0.5 ? 7 : 2, size: 1.1, sy: 0.6 }); }
         // ferns and bushes along the rim and the foot
         const [rx, rz] = fp(q.lip.a - 1 - R() * 2, sd * c);
         if (!feeder(rx, rz, 0.5)) add(R() < 0.5 ? 'bush' : 'fern', rx, rz, 1 + R() * 0.8);
-        if (G.waterDist(bx, bz) > 0.5) for (let i = 0; i < 2; i++) { const [x, z] = fp(q.foot.a + 1 + R() * 3, sd * (c + R() * 2)); add(i ? 'fern' : 'bush', x, z, 1 + R() * 0.7); }
+        if (G.waterDist(bx, bz) > 0.5) for (let i = 0; i < 3; i++) { const [x, z] = fp(q.foot.a + 1 + R() * 3, sd * (c + R() * 2)); add(i ? 'fern' : 'bush', x, z, 1 + R() * 0.7); }
       }
       // framing trees on the rim
       for (const [a, c, k, s] of [[-7, 10, 'willow', 1.15], [-5, 17, 'tree', 1.3], [-12, 13, 'pine', 1.3], [-9, 23, 'birch', 1.2], [-16, 20, 'pine', 1.4]]) {
@@ -115,6 +115,13 @@ export function buildNature(V) {
     const per = TAU * (rx + rz) / 2, n = Math.round(per / 1.1);
     // which side faces the player
     const toward = cx > 0 ? Math.PI : Math.PI / 2;
+    // willows ringing the flanks and far shore
+    for (const o of [-1.3, 1.35, -2.0, 2.1, 2.8]) {
+      for (let k = 0; k < 6; k++) {
+        const a = toward + o + (k % 2 ? 0.12 : -0.12) * (k >> 1), off = 3.5 + (k >> 1), x = cx + Math.cos(a) * (rx + off), z = cz + Math.sin(a) * (rz + off);
+        if (S.e(x, z) > 3 && V.free(x, z, 1.5) && G.waterDist(x, z) > 2 && S.slope(x, z) < 0.8 && !vista(x, z) && !feeder(x, z, 2)) { add('willow', x, z, 1.05 + R() * 0.3, { space: 2.5 }); break; }
+      }
+    }
     for (let i = 0; i < n; i++) {
       const a = (i / n) * TAU + R() * 0.05, ca = Math.cos(a), sa = Math.sin(a);
       // march to the shoreline
@@ -126,9 +133,9 @@ export function buildNature(V) {
       const nearFall = Math.hypot(sx - f.x, sz - f.z) < f.width + 3;
       if (nearFall) continue;
       const r = R(), r2 = R();
-      if (clump > 0.45 && r < 0.75 * Math.min(1, dens + 0.2)) { const [x, z] = P(-1.2 + r2 * 2); if (V.free(x, z, 0.3)) add('reeds', x, z, 0.8 + r2 * 0.7, { y: Math.max(F.height(x, z), G.WATER_Y - 0.3) }); }
-      else if (r < 0.3) { const [x, z] = P(-0.4 + r2 * 1.6); if (V.free(x, z, 0.5)) add('rock', x, z, 0.6 + r2 * 1.1); }
-      if (clump > 0.5 && r2 < 0.4 * dens) { const [x, z] = P(-2 - R() * 3); if (G.waterDist(x, z) < -1.2 && V.free(x, z, 0.5)) add('lily', x, z, 0.8 + R() * 0.7, { y: G.WATER_Y }); }
+      if (clump > (front > 0.6 ? 0.58 : 0.4) && r < 0.8 * Math.min(1, dens + 0.2)) { const [x, z] = P(-1.2 + r2 * 2); if (V.free(x, z, 0.3)) add('reeds', x, z, (front > 0.6 ? 0.7 : 1.0) + r2 * 0.7, { y: Math.max(F.height(x, z), G.WATER_Y - 0.3) }); }
+      else if (r < 0.22) { const [x, z] = P(-0.4 + r2 * 1.6); if (V.free(x, z, 0.5)) add('rock', x, z, 0.5 + r2 * 0.9); }
+      if (clump > 0.42 && r2 < 0.5 * dens) { const [x, z] = P(-2 - R() * 3); if (G.waterDist(x, z) < -1.2 && V.free(x, z, 0.5)) add('lily', x, z, 0.8 + R() * 0.7, { y: G.WATER_Y }); }
       if (hasKind('pebbles') && clump < 0.45 && r2 < 0.5) { const [x, z] = P(0.8 + R()); add('pebbles', x, z, 1 + R() * 0.6); }
       // bank planting
       const [bx, bz] = P(2.2 + R() * 3.5);
@@ -139,23 +146,27 @@ export function buildNature(V) {
         else if (q < 0.85 && front < 0.5) add('bush', bx, bz, 0.9 + R() * 0.8, { space: 0.8 });
       }
       // trees framing the far shore
-      if (front < 0.35 && i % 4 === 0) {
+      if (front < 0.35 && i % 2 === 0) {
         const [tx, tz] = P(4 + R() * 4);
-        if (V.free(tx, tz, 2) && S.e(tx, tz) > 3 && S.slope(tx, tz) < 0.6 && G.waterDist(tx, tz) > 2.5 && !vista(tx, tz)) {
+        if (V.free(tx, tz, 1.8) && S.e(tx, tz) > 3 && S.slope(tx, tz) < 0.8 && G.waterDist(tx, tz) > 2.5 && !vista(tx, tz)) {
           const q = R(); add(q < 0.5 ? 'willow' : q < 0.7 ? 'birch' : q < 0.8 ? 'blossom' : 'tree', tx, tz, 1 + R() * 0.4, { space: 2.6 });
         }
       }
     }
-    // a few framing willows at the flanks
-    for (const o of [-1.15, 1.2]) {
-      const a = toward + o, x = cx + Math.cos(a) * (rx + 5), z = cz + Math.sin(a) * (rz + 5);
-      if (S.e(x, z) > 3 && V.free(x, z, 2) && G.waterDist(x, z) > 2) add('willow', x, z, 1.2, { space: 3 });
-    }
+  }
+
+  // rocky islets give the lakes a focal point from the road
+  for (const [x, z, s] of [[east[0] + 5, east[1] - 3, 1.5], [west[0] + 3, west[1] - 2.5, 1.1]]) {
+    add('boulder', x, z, s, { y: G.WATER_Y - 0.9 * s, variant: 1 });
+    add('boulder', x + 1.8 * s, z + 0.8, s * 0.7, { y: G.WATER_Y - 0.7 * s, variant: 0 });
+    add('rock', x - 1.9 * s, z + 1.0, 2.0, { y: G.WATER_Y - 0.5 });
+    fol.clump(x - 0.2, G.WATER_Y + 1.25 * s, z, 0.9 * s, { pal: 7, size: 0.8, sy: 0.7 });
+    for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; add(i % 2 ? 'lily' : 'reeds', x + Math.cos(a) * 2.6 * s, z + Math.sin(a) * 2.2 * s, 1.1, { y: G.WATER_Y - (i % 2 ? 0 : 0.2) }); }
   }
 
   // ---------------- woods ----------------
   const [x0, z0, x1, z1] = V.box;
-  const step = 4.2;
+  const step = 3.6;
   for (let gz = z0; gz < z1; gz += step) for (let gx = x0; gx < x1; gx += step) {
     const x = gx + R() * step, z = gz + R() * step, r = R(), r2 = R(), r3 = R();
     if (!S.own(x, z)) continue;
@@ -165,14 +176,14 @@ export function buildNature(V) {
     const town = smooth(60, 36, Math.hypot(x, z - 15));
     const north = smooth(-15, -50, z);
     const nz = fbm(x * 0.05, z * 0.05);
-    const thresh = lerp(0.4 - north * 0.12 - town * 0.06, 0.36, seam);
+    const thresh = lerp(0.34 - north * 0.14 - town * 0.06, 0.36, seam);
     if (nz < thresh) continue;
-    if (e > 45 && r3 > lerp(0.75, 0.4, smooth(45, 90, e)) * Math.min(1, dens + 0.2)) continue;
+    if (e > 45 && r3 > lerp(0.8, 0.45, smooth(45, 90, e)) * Math.min(1, dens + 0.2)) continue;
     if (e <= 45 && dens < 1 && r3 > 0.55 + dens * 0.45) continue;
     if (vista(x, z)) continue;
     if (Math.hypot(x - gate.x, z - gate.z) < 22) continue;
     if (F.mask('rock', x, z) > 0.25 || S.slope(x, z) > 0.75) continue;
-    const far = e > 40, sp = far ? 3.6 : 2.5;
+    const far = e > 40, sp = far ? 3.2 : 2.3;
     if (!V.free(x, z, sp)) continue;
     const h = F.height(x, z);
     // mix: evergreens ring the city and thicken toward the forest; the seam matches Route 1
@@ -189,7 +200,7 @@ export function buildNature(V) {
   }
 
   // ---------------- undergrowth ----------------
-  const nU = Math.round(5200 * dens);
+  const nU = Math.round(7000 * dens);
   for (let i = 0; i < nU; i++) {
     const x = -115 + D() * 165, z = -60 + D() * 112, r = D(), r2 = D();
     if (!S.own(x, z)) continue;
@@ -198,6 +209,7 @@ export function buildNature(V) {
     if (Math.hypot(x - gate.x, z - gate.z) < 16 || feeder(x, z, 1)) continue;
     const inTown = Math.hypot(x, z - 15) < 33;
     if (e > 0.3) {
+      if (V.spurDist(x, z) < 1.5) continue;
       if (F.mask('rock', x, z) > 0.3 || !V.free(x, z, 1)) continue;
       const open = vista(x, z), cl = fbm(x * 0.1 + 7, z * 0.1, 2);
       if (e > 7 && r2 < 0.6) continue;
@@ -210,15 +222,15 @@ export function buildNature(V) {
     } else if (e < -1) {
       // inside the corridors: only soft, walk-through planting
       if (F.mask('grass', x, z) < 0.8 || V.nearGrass(x, z, 1.5) || V.nearSpot(x, z, 2.2) || !V.free(x, z, 0.5)) continue;
-      if (G.pathDist(x, z) < 1.2 || G.buildingDist(x, z) < 1.5) continue;
+      if (G.pathDist(x, z) < 1.2 || G.buildingDist(x, z) < 1.5 || V.spurDist(x, z) < 0.8) continue;
       const cl = fbm(x * 0.12 + 40, z * 0.12);
-      if (cl > (inTown ? 0.6 : 0.55)) add('flowers', x, z, 0.8 + r2 * 0.6, { tint: Math.floor(fbm(x * 0.05, z * 0.05 + 9) * 10), space: 0.5 });
+      if (cl > (inTown ? 0.56 : 0.53)) add('flowers', x, z, 0.8 + r2 * 0.6, { tint: Math.floor(fbm(x * 0.05, z * 0.05 + 9) * 10), space: 0.5 });
       else if (e > -3 && !inTown && r < 0.3) add('fern', x, z, 0.8 + r2 * 0.5, { space: 0.6 });
     }
   }
 
   // a few solid boulders and lone trees inside the outer band of the routes
-  for (const [k, x, z, s] of [['boulder', -38, 23, 0.8], ['tree', -44, 25.5, 0.95], ['birch', -71, 25.5, 1], ['boulder', -93, 20, 0.75], ['tree', -9.5, -50, 0.9], ['birch', 10, -54, 0.95], ['boulder', -58, 8, 0.6], ['tree', 9.5, 49.5, 0.85]]) {
+  for (const [k, x, z, s] of [['boulder', -38, 23, 0.8], ['tree', -44, 25.5, 0.95], ['birch', -71, 25.5, 1], ['boulder', -94, 19.5, 0.75], ['tree', -11, 50.5, 0.85]]) {
     const m = k === 'boulder' ? 1.4 * s : 0.8;
     if (!V.ok(x, z, m) || G.pathDist(x, z) < 5) continue;
     add(k, x, z, s, { solid: k === 'boulder' ? 1.3 * s : 0.5, space: 2 });

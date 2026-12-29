@@ -19,7 +19,6 @@ export const COL = {
 
 export function makeCtx(ctx) {
   const { G, F, area } = ctx;
-  const R = rng(2207); // layout stream: independent of quality so colliders stay fixed
   const D = rng(9173); // decoration stream
   const spurs = []; // extra walkways painted into the ground: { d(x,z), box }
   const grass = [...G.ZONE.route22.grass, ...G.ZONE.route2.grass];
@@ -31,71 +30,69 @@ export function makeCtx(ctx) {
   const nearGrass = (x, z, m) => grass.some(([a, b, r]) => Math.hypot(a - x, b - z) < r + m);
 
   const V = {
-    ...ctx, R, D, spurs, spurDist, nearSpot, nearGrass, skipped,
-    rnd: (a, b) => a + (b - a) * R(),
+    ...ctx, D, spurDist, nearSpot, nearGrass, skipped,
     h: (x, z) => F.height(x, z),
     /** True when a solid of radius m fits. */
-    ok(x, z, m = 0.5) {
-      if (nearSpot(x, z, m + 2.5) || nearGrass(x, z, m + 1.2) || spurDist(x, z) < m + 0.4) return false;
+    ok(x, z, m = 0.5, onSpur = false) {
+      if (nearSpot(x, z, m + 2.5) || nearGrass(x, z, m + 1.2) || (!onSpur && spurDist(x, z) < m + 0.4)) return false;
       return G.clear(x, z, m) && ctx.free(x, z, m * 0.8);
     },
     /** Nearest acceptable point around (x,z), or null. */
-    find(x, z, m, reach = 2.5) {
-      if (V.ok(x, z, m)) return [x, z];
+    find(x, z, m, reach = 2.5, onSpur = false) {
+      if (V.ok(x, z, m, onSpur)) return [x, z];
       for (let d = 0.4; d <= reach; d += 0.4) for (let i = 0; i < 12; i++) {
         const a = (i / 12) * TAU, X = x + Math.cos(a) * d, Z = z + Math.sin(a) * d;
-        if (V.ok(X, Z, m)) return [X, Z];
+        if (V.ok(X, Z, m, onSpur)) return [X, Z];
       }
       skipped.push([x, z, m]); return null;
     },
-    /** Place a prop built by fn(K, c). o: { r: circle collider, box: [hw, hd], tall, mow, reach } */
+    /** Place a prop built by fn(K, c). o: { r: circle collider, box: [hw, hd], mow, reach, space, onSpur } */
     put(C, x, z, ry, m, fn, o = {}) {
-      const p = V.find(x, z, m, o.reach ?? 2);
+      const p = V.find(x, z, m, o.reach ?? 2, o.onSpur);
       if (!p) return null;
       const [X, Z] = p, a = typeof ry === 'function' ? ry(X, Z) : ry;
       C.put(X, Z, a, (c) => {
         fn(c.K, c);
-        if (o.box) { c.rect(o.ox || 0, o.oz || 0, o.box[0], o.box[1], 0, o.tall || 0); c.mow(o.ox || 0, o.oz || 0, o.box[0], o.box[1], 0, o.mow ?? 0.25); }
-        else if (o.r !== 0) { const r = o.r ?? m; c.circ(0, 0, r, o.tall || 0); if (r > 0.3) c.mow(0, 0, r * 0.8, r * 0.8, 0, o.mow ?? 0.25); }
+        if (o.box) { c.rect(o.ox || 0, 0, o.box[0], o.box[1]); c.mow(o.ox || 0, 0, o.box[0], o.box[1], 0, o.mow ?? 0.25); }
+        else if (o.r !== 0) { const r = o.r ?? m; c.circ(0, 0, r); if (r > 0.3) c.mow(0, 0, r * 0.8, r * 0.8, 0, o.mow ?? 0.25); }
       });
       ctx.take(X, Z, o.space ?? m);
       return [X, Z, a];
     },
     /** Split a polyline into runs whose samples all pass the clearance test. */
-    runs(pts, m, step = 1, test = V.ok) {
+    runs(pts, m, step = 1) {
       const out = []; let cur = [];
       const flush = () => { if (cur.length > 1) out.push(cur); cur = []; };
       for (let i = 0; i < pts.length - 1; i++) {
         const [x0, z0] = pts[i], [x1, z1] = pts[i + 1], n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / step));
         for (let k = i ? 1 : 0; k <= n; k++) {
           const x = x0 + ((x1 - x0) * k) / n, z = z0 + ((z1 - z0) * k) / n;
-          if (test(x, z, m)) cur.push([x, z]); else flush();
+          if (V.ok(x, z, m)) cur.push([x, z]); else flush();
         }
       }
       flush();
       return out.filter((r) => Math.hypot(r[0][0] - r.at(-1)[0], r[0][1] - r.at(-1)[1]) > 1.5);
     },
     /** Collide and reserve along a polyline. */
-    solidLine(pts, hw, tall = 0) {
+    solidLine(pts, hw) {
       for (let i = 0; i < pts.length - 1; i++) {
         const [x0, z0] = pts[i], [x1, z1] = pts[i + 1], len = Math.hypot(x1 - x0, z1 - z0);
         if (len < 1e-3) continue;
-        if (G.edgeDist((x0 + x1) / 2, (z0 + z1) / 2) < hw + len / 2 + 1) area.rect((x0 + x1) / 2, (z0 + z1) / 2, len / 2, hw, Math.atan2(-(z1 - z0), x1 - x0), tall);
+        if (G.edgeDist((x0 + x1) / 2, (z0 + z1) / 2) < hw + len / 2 + 1) area.rect((x0 + x1) / 2, (z0 + z1) / 2, len / 2, hw, Math.atan2(-(z1 - z0), x1 - x0));
         for (let d = 0; d <= len; d += 1) ctx.take(x0 + ((x1 - x0) * d) / len, z0 + ((z1 - z0) * d) / len, hw + 0.3);
       }
     },
     /** Paint a walkway into the terrain masks (before terrain and grass are generated). */
-    spur(b, d, pave = 0) {
+    spur(b, d) {
       spurs.push({ b: [b[0] - 4, b[1] - 4, b[2] + 4, b[3] + 4], d });
       V.paint(b, (x, z, k) => {
         const w = smooth(0.7, -0.6, d(x, z)); if (w <= 0) return;
         F.A[k] = Math.max(F.A[k], Math.round(w * 255));
         F.B[k] = Math.round(F.B[k] * (1 - smooth(0.1, 0.5, w)));
-        if (pave && F.C) F.C[k + 3] = Math.max(F.C[k + 3], Math.round(w * pave * 255));
       });
     },
-    spurLine(a, b, w, pave = 0) { V.spur([Math.min(a[0], b[0]) - w, Math.min(a[1], b[1]) - w, Math.max(a[0], b[0]) + w, Math.max(a[1], b[1]) + w], (x, z) => G.segDist(x, z, a, b) - w, pave); },
-    spurDisc(cx, cz, r, pave = 0) { V.spur([cx - r, cz - r, cx + r, cz + r], (x, z) => Math.hypot(x - cx, z - cz) - r, pave); },
+    spurLine(a, b, w) { V.spur([Math.min(a[0], b[0]) - w, Math.min(a[1], b[1]) - w, Math.max(a[0], b[0]) + w, Math.max(a[1], b[1]) + w], (x, z) => G.segDist(x, z, a, b) - w); },
+    spurDisc(cx, cz, r) { V.spur([cx - r, cz - r, cx + r, cz + r], (x, z) => Math.hypot(x - cx, z - cz) - r); },
     paint(b, fn) {
       const i0 = clamp(Math.floor(b[0] - 1 - F.x0), 0, F.nx - 1), i1 = clamp(Math.ceil(b[2] + 1 - F.x0), 0, F.nx - 1);
       const j0 = clamp(Math.floor(b[1] - 1 - F.z0), 0, F.nz - 1), j1 = clamp(Math.ceil(b[3] + 1 - F.z0), 0, F.nz - 1);

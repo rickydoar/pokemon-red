@@ -1,4 +1,4 @@
-import { FX, mul, mix, curve, archPts, circlePts } from '../../../town/kit.js';
+import { FX, mul, mix, curve, sag, archPts, circlePts } from '../../../town/kit.js';
 import { PAL, bush, tuft, flower, lantern, coneRoof } from '../../../town/parts.js';
 import { barrel, crate, clothPanel, bench } from '../../../town/props.js';
 import { TAU, HP, COL, qn } from './util.js';
@@ -9,8 +9,6 @@ export const BEDS = [
   [0xff5a6e, 0xff9aa8, 0xfff4e0], [0xffc93a, 0xfff6dc, 0xff8a3a], [0xb48cff, 0xff8ac0, 0xfff4f0],
   [0x6aa8ff, 0xfff8e8, 0xffd84a], [0xff7a3a, 0xffd040, 0xe8402e], [0xffffff, 0xfff0c0, 0xffe070],
 ];
-// matching nature flower palettes for each bed
-export const BED_NAT = [2, 1, 4, 3, 5, 0];
 
 /** Twin-armed garden lamp in Viridian green. */
 export function cityLamp(K, flowers) {
@@ -348,8 +346,10 @@ export function picnicTable(K) {
 
 /** Milestone. */
 export function milestone(K) {
-  K.mat(0xc8c0b0, 'stone'); K.extrude(archPts(0.6, 1.0, 0.3, 8).map(([a, b]) => [a, b - 0.2]), -0.16, 0.16, { b: 0.05 });
-  K.mat(COL.green, 'stone'); K.extrude(archPts(0.62, 0.32, 0.31, 8).map(([a, b]) => [a, b + 0.5]), -0.17, 0.17, { b: 0.03 });
+  K.mat(0xa89c8a, 'stone'); K.box(0, 0, 0, 0.8, 0.4, 0.55, { b: 0.06, ao: 0.3 });
+  K.mat(0xcfc4ae, 'stone'); K.extrude(archPts(0.56, 0.95, 0.28, 8).map(([a, b]) => [a, b + 0.1]), -0.15, 0.15, { b: 0.04 });
+  K.mat(COL.green, 'stone'); K.extrude(archPts(0.6, 0.32, 0.3, 8).map(([a, b]) => [a, b + 0.76]), -0.17, 0.17, { b: 0.03 });
+  K.mat(0x6a5e54); for (let i = 0; i < 3; i++) for (const q of [-1, 1]) K.box(0, 0.62 - i * 0.12, q * 0.152, 0.3 - i * 0.06, 0.04, 0.01, { b: 0 });
 }
 
 /** Small rowboat along Z. */
@@ -364,3 +364,44 @@ export function rowboat(K, col = 0x3f8a6a) {
   K.rod([-0.3, 0.36, -0.9], [0.35, 0.36, 1.0], 0.025, 0.025, 4);
 }
 
+
+/** Hand cart heaped with flowers. */
+export function flowerCart(K) {
+  K.mat(COL.green, 'planks'); K.box(0, 0.8, 0, 1.8, 0.5, 1.0, { b: 0.03, ao: 0.2 });
+  K.mat(COL.cream, 'wood'); K.box(0, 1.07, 0, 1.95, 0.08, 1.12, { b: 0.02 });
+  K.mat(PAL.timber, 'wood');
+  for (const s of [-1, 1]) {
+    K.torus(-0.3, 0.45, s * 0.6, 0.42, 0.045, 16, 5);
+    for (let i = 0; i < 4; i++) K.rbox(-0.3, 0.45, s * 0.6, 0.84, 0.04, 0.04, 0, 0, (i * Math.PI) / 4, { b: 0 });
+    K.beam([0.8, 0.85, s * 0.4], [1.6, 0.95, s * 0.4], 0.06, 0.06); K.box(0.7, 0.3, s * 0.4, 0.07, 0.6, 0.07, { b: 0 });
+    K.rod([s * 0.85, 1.1, -0.45], [s * 0.85, 2.3, -0.45], 0.03, 0.03, 5); K.rod([s * 0.85, 1.1, 0.45], [s * 0.85, 2.3, 0.45], 0.03, 0.03, 5);
+  }
+  for (let i = 0; i < 6; i++) {
+    K.mat(i % 2 ? 0xfff4e0 : 0xe86a7a, 'cloth');
+    K.grid(1, 6, (u, v) => [-1.1 + (i + u) * (2.2 / 6), 2.3 + Math.sin(v * Math.PI) * 0.3, -0.7 + v * 1.4], { two: true, flip: true });
+  }
+  for (let i = 0; i < 6; i++) bloomMound(K, -0.6 + (i % 3) * 0.6, 1.22, i < 3 ? -0.24 : 0.24, 0.34, 0.24, 0.3, BEDS[i], 8);
+}
+
+/** Stack of produce crates and sacks. */
+export function produceStack(K) {
+  crate(K, 0.7); K.push(0.75, 0, 0.1, 0.3); crate(K, 0.6); K.pop();
+  K.push(0, 0.62, 0); produce(K, 0, 0, 0, 0xe8402e); K.pop();
+  K.push(0.75, 0.52, 0.1, 0.3); produce(K, 0, 0, 0, 0xf59a2a); K.pop();
+  K.mat(0xe0cca0, 'cloth'); K.ball(-0.7, 0.3, 0.1, 0.32, 0.36, 0.28, 8, 6, { wob: 0.1 }); K.ball(-0.7, 0.68, 0.1, 0.12, 0.1, 0.12, 6, 4);
+  K.mat(0xf08a28, 'clay'); K.ball(0.2, 0.18, 0.7, 0.26, 0.2, 0.26, 10, 6, { wob: 0.06 }); K.ball(0.7, 0.14, 0.75, 0.2, 0.16, 0.2, 10, 6);
+}
+
+/** String of warm bulbs between two points. */
+export function festoon(K, A, B, drop = 0.6) {
+  const len = Math.hypot(B[0] - A[0], B[2] - A[2]), n = Math.round(len / 0.9);
+  K.mat(0x3a3a40); K.tube(sag(A, B, drop, 12), 0.015, 3);
+  K.mat(0xffc070, 'plain', FX.glow);
+  for (let i = 1; i < n; i++) { const t = i / n; K.ball(A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t - drop * 4 * t * (1 - t) - 0.1, A[2] + (B[2] - A[2]) * t, 0.07, 0.09, 0.07, 6, 4, { ao: 0 }); }
+}
+
+/** Bird bath. */
+export function birdBath(K) {
+  K.mat(COL.stone, 'stone'); K.lathe(0, -0.2, 0, [[0.4, 0, 0.7], [0.38, 0.35], [0.16, 0.5], [0.12, 1.0], [0.3, 1.1], [0.6, 1.25], [0.62, 1.32], [0.55, 1.32], [0.5, 1.26]], 14);
+  K.mat(0x4aa8d0, 'plain', FX.gloss); K.lathe(0, 1.08, 0, [[0.54, 0], [0, 0]], 14);
+}
