@@ -11,7 +11,7 @@ const RAPIDS = [[20, 0.5, 2.2], [28, -0.45, 1.8], [70, -0.45, 1.5], [76, 0.5, 1.
 const rapids = RAPIDS.map(([s, o, k]) => { const w = riverPoint(s).w, p = riverPoint(s, o * w); return { ...p, k }; });
 
 export function currentWakes() {
-  const out = PIERS.filter((a) => Math.abs(a) < 20).map((a) => { const [u, v] = bridgeUV(a, BRIDGE.hw); return { x: wx(u, v), z: wz(u, v), r: 2.0, len: 18 }; });
+  const out = PIERS.map((a) => { const [u, v] = bridgeUV(a, BRIDGE.hw); return { x: wx(u, v), z: wz(u, v), r: Math.abs(a) < 20 ? 2.0 : 1.5, len: 18 }; });
   for (const r of rapids.slice(2)) out.push({ x: r.x, z: r.z, r: 1.15 * r.k, len: 12 });
   return out;
 }
@@ -35,8 +35,8 @@ export function plantScenery(F) {
   for (const [u, v] of LANTERNS) taken.push([u, v, 1.5]);
 
   // Hero cherries framing the view.
-  const heroes = [[47, 40, 1.8], [40, 54, 1.6], [50, 26, 1.6], [-51, 20, 1.7], [-52, 4, 1.6], [-53, -12, 1.7], [-62, -26, 1.7],
-    [-14, -32, 1.6], [-5, -36, 1.8], [-12, -46, 1.7], [0, -50, 1.6], [-22, -52, 1.7], [-30, -64, 1.8], [-76, -72, 1.8], [-90, -68, 1.7],
+  const heroes = [[47, 40, 1.8], [40, 54, 1.6], [50, 26, 1.6], [-51, 20, 1.7], [-52, 4, 1.6], [-53, -12, 1.7], [-60, -14, 1.7], [-58, -52, 1.6],
+    [-14, -32, 1.6], [-5, -36, 1.8], [-12, -46, 1.7], [0, -50, 1.6], [-16, -58, 1.7], [-22, -72, 1.8], [-40, -84, 1.8], [-8, -80, 1.6],
     [32, -14, 1.5], [34, -2, 1.4], [28, -28, 1.5], [26, -52, 1.5], [24, -66, 1.5], [2, -68, 1.5]];
   for (const [u, v, s] of heroes) if (waterUV(u, v) > 2 && !onWorks(u, v, 2) && free(u, v, 0.5)) { taken.push([u, v, 4]); add('blossom', u, v, s, { variant: 0 }); }
 

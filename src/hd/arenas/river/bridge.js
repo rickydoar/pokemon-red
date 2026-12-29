@@ -187,6 +187,35 @@ function crest(K) {
   }
 }
 
+// Twin gilded ribs springing between the towers and framing the falls.
+function crown(K) {
+  const x0 = T1 - 1.6, y0 = deckY(T1) + 3.0, rise = 7.2;
+  const rib = (t, z, o = 0) => { const a = lerp(-x0, x0, t), k = Math.max(0, 1 - (a / x0) ** 2); return [a, y0 + rise * Math.pow(k, 0.75) - o * (0.25 + 0.75 * (1 - k)), z]; };
+  for (const sz of [1, -1]) {
+    const z = sz * (hw - 0.6), path = (o) => Array.from({ length: 37 }, (_, i) => rib(i / 36, z, o));
+    gold(K); K.sweep(path(0), chamferRect(0.55, 0.7, 0.14));
+    lacquer(K); K.sweep(path(2.2), chamferRect(0.4, 0.45, 0.1));
+    gold(K);
+    for (let i = 1; i < 18; i++) {
+      const t = i / 18, m = Math.abs(t - 0.5);
+      if (m > 0.2) K.rod(rib(t, z, 2.2), rib(t, z), 0.12, 0.12, 6, { top: false });
+    }
+  }
+  // ties between the ribs and a crowning nugget
+  lacquer(K, C.redDark);
+  for (const t of [0.3, 0.4, 0.6, 0.7]) K.beam(rib(t, -hw + 0.6), rib(t, hw - 0.6), 0.3, 0.3, { b: 0.05 });
+  const top = rib(0.5, 0);
+  gold(K); K.beam([0, top[1], -hw + 0.6], [0, top[1], hw - 0.6], 0.8, 0.6, { b: 0.1 });
+  for (const sz of [1, -1]) {
+    K.push(0, top[1] - 0.2, sz * (hw - 0.3), sz > 0 ? 0 : Math.PI);
+    lacquer(K, C.red); K.push(0, 0, 0, 0, Math.PI / 2); K.cyl(0, -0.2, 0, 1.15, 1.15, 0.4, 24, { bottom: true }); K.pop();
+    gold(K); K.torus(0, 0, 0.22, 1.15, 0.2, 28, 6); gem(K, 0, 0, 0.2, 0.85);
+    K.pop();
+  }
+  gold(K); K.lathe(0, top[1] + 0.2, 0, [[0.6, 0], [0.4, 0.4], [1.0, 0.8], [0, 0.8]], 12);
+  nugget(K, 0, top[1] + 1.7, 0, 1.0);
+}
+
 // Pylons and lamp masts toward both ends.
 function ends(K, H) {
   for (const s of [-1, 1]) {
@@ -225,7 +254,7 @@ export function buildBridge(cloth) {
   const K = new Kit(24);
   K.push(BRIDGE.x, 0, BRIDGE.z, BRIDGE.ry);
   const H = hanger(K, cloth);
-  body(K); rails(K); tower(K, H, -T1); tower(K, H, T1); crest(K); ends(K, H);
+  body(K); rails(K); tower(K, H, -T1); tower(K, H, T1); crest(K); crown(K); ends(K, H);
   K.pop();
   const m = solid(K); m.name = 'river-bridge';
   return m;

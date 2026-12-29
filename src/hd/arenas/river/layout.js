@@ -7,7 +7,7 @@ import { makeField } from '../../field.js';
 
 export const WATER_Y = -0.3;
 export const PLAZA_R = 16;
-export const BOUNDS = { x0: -150, z0: -160, w: 260, d: 270 };
+export const BOUNDS = { x0: -150, z0: -160, w: 260, d: 280 };
 
 export const YAW = 0.3; // rotation of the view frame about Y; local -Z is +v
 const CS = Math.cos(YAW), SN = Math.sin(YAW);
@@ -32,26 +32,26 @@ const FU = 2.5, FV = 124;
 export const FALLS = (() => {
   // face back toward the idle camera
   const du = 1 - FU, dv = -9 - FV, l = Math.hypot(du, dv);
-  return { x: wx(FU, FV), z: wz(FU, FV), top: 30, bottom: WATER_Y, width: 20, dx: wx(du / l, dv / l), dz: wz(du / l, dv / l), u: FU, v: FV, du: du / l, dv: dv / l };
+  return { x: wx(FU, FV), z: wz(FU, FV), top: 33, bottom: WATER_Y, width: 20, dx: wx(du / l, dv / l), dz: wz(du / l, dv / l), u: FU, v: FV, du: du / l, dv: dv / l };
 })();
 
 // ---------- river ----------
 // [u, v, half width] from the plunge pool downstream, bending away around the -X side.
 const COURSE = [
   [FU + FALLS.du * 6, FV + FALLS.dv * 6, 19],
-  [2.5, 106, 20],
-  [...bridgeUV(0, -20), 26],
-  [...bridgeUV(0, 0), 27],
-  [...bridgeUV(0, 16), 24],
+  [2.5, 108, 22],
+  [...bridgeUV(0, -22), 30],
+  [...bridgeUV(0, 0), 31],
+  [...bridgeUV(0, 16), 25],
   [-4, 36, 20],
   [-18, 24, 13],
   [-31, 8, 13.5],
   [-33, -16, 12.5],
-  [-48, -34, 12],
-  [-74, -42, 11],
-  [-104, -46, 11],
-  [-140, -30, 11],
-  [-190, -20, 11],
+  [-36, -42, 12],
+  [-52, -68, 11],
+  [-84, -84, 11],
+  [-125, -86, 11],
+  [-180, -80, 11],
 ];
 const curve = new THREE.CatmullRomCurve3(COURSE.map(([u, v, w]) => new THREE.Vector3(u, w, v)), false, 'centripetal');
 export const RIVER = curve.getSpacedPoints(70).map((p) => ({ u: p.x, v: p.z, w: p.y }));
@@ -88,7 +88,7 @@ export const waterDist = (x, z) => waterUV(toU(x, z), toV(x, z));
 export const ROAD = [[4, -14], [9, -28], [12, -44], [12, -64], [18, -110]];
 // Landmarks placed on shaped ground.
 export const ELDER = { u: -40, v: 38 }; // ancient cherry on the far bank
-export const PAGODA = { u: -58, v: -74, y: 7 };
+export const PAGODA = { u: -84, v: -44, y: 7 };
 export const PAVILION = { u: 36, v: 14 };
 export function roadDist(u, v) {
   let d = 1e9;
@@ -127,7 +127,7 @@ export function heightUV(u, v, wd = waterUV(u, v)) {
   // keep the valley behind the bridge low so the falls read
   h *= lerp(1, 0.35, smooth(50, 20, Math.abs(u - 2)) * smooth(40, 70, v));
   // a wooded spur hides the river's exit downstream
-  h += smooth(34, 8, Math.hypot(u + 22, v + 84)) * 10;
+  h += smooth(36, 8, Math.hypot(u + 8, v + 92)) * 12;
   h += smooth(95, 150, r) * 10;
   h = Math.max(0, h) * smooth(0, 16, wd);
   const pg = Math.hypot(u - PAGODA.u, v - PAGODA.v);

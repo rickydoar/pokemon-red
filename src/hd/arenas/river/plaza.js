@@ -14,11 +14,11 @@ const faceIn = (deg) => (-deg * Math.PI) / 180;
 
 export const POLES = [
   // deg, r, h
-  [-70, 17.2, 7.5], [-98, 17.2, 7], [-126, 17.2, 7.5], [-160, 21, 7],
+  [-70, 17.2, 7.5], [-96, 17.2, 7], [-138, 17.2, 7.5], [-162, 21, 7],
   [100, 25, 7.5], [148, 25, 7.5], [186, 25, 7],
 ];
 export const GATE = { u: 11.6, v: -42 };
-export const BOATS = [[-27, 12, 1.0], [25, 38, -0.4], [-36, -24, 1.2]];
+export const BOATS = [[-27, 12, 1.0], [25, 38, -0.4], [-35, -30, 1.3]];
 export const LANTERNS = [[3, -24], [12, -21], [6.5, -34], [15.5, -32], [7.5, -52], [16.5, -52], [7.5, -62], [16.5, -62], [24, -8], [26, 6]];
 
 function quay(K) {
@@ -86,7 +86,7 @@ function gate(K, H) {
 
 // Five-storey pagoda on the hill downstream.
 function pagoda(K) {
-  K.push(PAGODA.u, PAGODA.y, -PAGODA.v, Math.atan2(-PAGODA.u, PAGODA.v), 0, 0, 1.15);
+  K.push(PAGODA.u, PAGODA.y, -PAGODA.v, Math.atan2(-PAGODA.u, PAGODA.v));
   stone(K, C.stone, 'masonry'); K.us *= 0.6; K.box(0, -2, 0, 13, 6, 13, { b: 0.15 });
   stone(K, C.ivory); K.box(0, 1.1, 0, 13.6, 0.4, 13.6, { b: 0.1 });
   let y = 1.3;

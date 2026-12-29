@@ -81,7 +81,7 @@ export function buildCurrent(F, wakes) {
       vec4 Fm = texture2D(uFoam, vec2(q.x / 7., (q.y - uTime * sp) / 13.));
       float gate = smoothstep(.5, .75, B.a) * smoothstep(.35, .6, texture2D(uNoise, vec2(q.x / 30., (q.y - uTime * sp) / 50.)).g);
       float near = 1. - smoothstep(70., 150., dist);
-      float lines = smoothstep(.35, .7, A.b) * gate;
+      float lines = smoothstep(.3, .9, A.b) * gate;
       float broad = smoothstep(.3, .8, B.r) * .5 + smoothstep(.4, .8, A.g) * .3;
       float aa = clamp(px * 1.5, .04, .3);
       float fleck = lace(Fm.g * .5 + Fm.r * .5, .07 * gate + .1 * (1. - smoothstep(1., 3., vF.w)), aa) * .55;
@@ -97,16 +97,16 @@ export function buildCurrent(F, wakes) {
         float t = clamp(ds / w.w, 0., 1.);
         float spread = w.z * .8 + ds * .22;
         float arms = 1. - smoothstep(0., .5 + t * 1.2, abs(dc - spread));
-        float core = (1. - smoothstep(spread * .3, spread, dc)) * .45;
+        float core = (1. - smoothstep(spread * .3, spread, dc)) * .3;
         wake = max(wake, max(arms, core) * step(0., ds) * (1. - t) * (1. - t));
       }
-      float foam = max(fleck * k, lace(Fm.r * .6 + Fm.g * .4, wake * .5 + collar * .55, aa) * .85);
+      float foam = max(fleck * k, lace(Fm.r * .6 + Fm.g * .4, wake * .38 + collar * .4, aa) * .8);
       foam *= smoothstep(0., .3, depth) * mix(.5, 1., near);
 
       vec3 light = uAmbSky * 1.05 + uSunCol * (.8 * hdShadow);
       vec3 foamC = light * vec3(.95, 1., 1.);
       vec3 lineC = mix(vec3(.25, .75, .8), uSkyHorizon, .5) * light;
-      float la = (lines * .55 + broad * .16) * k * mix(.45, 1., near) * smoothstep(.1, .8, depth);
+      float la = (lines * .4 + broad * .14) * k * mix(.45, 1., near) * smoothstep(.1, .8, depth);
       float al = foam + la * (1. - foam);
       if (al < .004) discard;
       outgoingLight = foamC * foam + lineC * la * (1. - foam);
