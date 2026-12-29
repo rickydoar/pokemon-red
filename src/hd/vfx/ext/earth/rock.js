@@ -72,7 +72,7 @@ async function rockthrow(C) {
   }
   const r0 = 0.6 * Math.sqrt(za * zd), lift = 0.3, fly = 0.32, gap = 0.12, hold = 0.14;
   // an arc of stones fanned behind and above the thrower
-  const sp = Math.min(ra, 1.8), spots = [[-0.2, -0.3, A.h + r0 * 1.5], [sp + 0.9, -sp * 0.6, A.h * 0.8 + r0 * 0.7], [-sp - 0.8, -sp * 0.4, A.h * 0.75 + r0 * 0.9]];
+  const sp = Math.min(ra, 1.8), spots = [[0.2, -0.3, A.h + r0 * 1.5], [sp + 1.0, -sp * 0.6, A.h * 0.8 + r0 * 0.6], [-0.3, -sp - 0.8, A.h * 0.7 + r0 * 0.6]];
   const hovers = spots.map(([f, x, y]) => C.at(f, x, y));
   shotA(C, { pts: hovers.flatMap((h) => hull(h, r0, h.y - r0, h.y + r0 * 1.2)), yaw: Math.PI - 1.15 });
   C.play('attack', 0.5, A, { windup: true });
@@ -94,8 +94,8 @@ async function rockthrow(C) {
   await C.tw(lift + hold, (k) => C.lunge(lerp(1, -0.8, k)), ease.out);
   C.play('attack', 0.6);
   // follow the stones in and close on the target as they land
-  const close = [...hull(C.dh, radOf(D) + 1.8 * zd, 0, Math.max(D.h, 1.5) + 1.2 * zd), C.at(C.dist * 0.4, 0, Math.max(A.h, D.h) + 1)];
-  dolly(C, [...body(A, 0.6), ...body(D, 0.8), ...hovers.flatMap((h) => hull(h, r0, h.y, h.y + r0 + 0.3))], { yaw: 0.95, pitch: 0.1, fov: 44, fill: 0.92 }, { pts: close, yaw: 1.15, pitch: 0.1, fov: 44, fill: 0.92 }, fly + gap * 2 + 0.35);
+  const close = [...hull(C.dh, radOf(D) + 1.8 * zd, 0, Math.max(D.h, 1.5) + 1.2 * zd), C.at(C.dist * 0.25, 0, Math.max(A.h, D.h) + 1)];
+  dolly(C, [...body(A, 0.6), ...body(D, 0.8), ...hovers.flatMap((h) => hull(h, r0, h.y, h.y + r0 + 0.3))], { yaw: 1.1, pitch: 0.1, fov: 44, fill: 0.92 }, { pts: close, yaw: 1.2, pitch: 0.1, fov: 44, fill: 0.94 }, fly + gap * 2 + 0.5);
   C.recoil(-0.4, 0.4);
   await C.wait(fly + gap * 2 + 0.03);
   await C.wait(0.4); C.o.position.copy(C.home); C.lunge(0);

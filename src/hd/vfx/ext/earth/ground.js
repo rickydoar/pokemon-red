@@ -198,7 +198,7 @@ async function earthquake(C) {
   snd('rock'); snd('bighit'); S.shake(1.1);
   const R = radOf(D) + 1.2 * K;
   // raised view so the fractures read
-  dolly(C, [...body(A, 1.2), C.at(-radOf(A) - 1.5, 1.5, 0), ...hull(C.dh, R + 1.8 * K * (G ? 1.3 : 1), 0, D.h + 2 * K * (G ? 1.5 : 1))], { yaw: 0.7, pitch: 0.48, fov: 46, fill: 0.95 }, { yaw: 1.0, pitch: 0.34, fov: 46, fill: 0.98 }, 2);
+  dolly(C, [...body(A, 1.0), C.at(-radOf(A) - 0.8, 1, 0), ...hull(C.dh, R + 1.8 * K * (G ? 1.3 : 1), 0, D.h + 2 * K * (G ? 1.5 : 1))], { yaw: 0.7, pitch: 0.48, fov: 46, fill: 0.95 }, { yaw: 1.0, pitch: 0.34, fov: 46, fill: 0.98 }, 2);
   S.post({ shock: 0.8, ab: 0.4, blur: 0.4, at: C.home });
   slam(S, C.home, 1.4 * K, { pal, crater: false }); crater(S, C.home, 3 * K, { pal, glow: G ? 1.5 : 0 });
   for (let i = 0; i < 3; i++) S.after(i * 0.16, () => { groundRing(S, C.home, (8 + i * 5) * K, { pal, life: 0.8, w: 0.08, glow: 0.3, op: 0.45 }); });

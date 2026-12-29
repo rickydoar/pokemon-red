@@ -32,7 +32,7 @@ function solve(C, pts, yaw, pitch, fov, fill) {
   // Leave headroom for the letterbox and the zoom punch the battle adds on heavy hits.
   // On narrow screens the stage widens the lens for us, so solve against that effective aspect.
   const a = C.S.cam.aspect || 1.78, asp = C.directed && a < 1.6 ? a * (1.6 / a) ** 0.75 : Math.max(0.8, a);
-  const t0 = Math.tan((fov * Math.PI) / 360) * Math.min(fill, 1.02) * 0.9, tv = t0 * 0.92, th = t0 * asp;
+  const t0 = Math.tan((fov * Math.PI) / 360) * Math.min(fill, 1.02) * 0.95, tv = t0 * 0.92, th = t0 * asp;
   const back = C.dir.clone().multiplyScalar(-Math.cos(yaw)); back.x += Math.sin(yaw); back.normalize();
   const off = back.multiplyScalar(Math.cos(pitch)).setY(Math.sin(pitch));
   const fw = off.clone().negate(), rt = fw.clone().cross(UP).normalize(), up = rt.clone().cross(fw);
@@ -73,7 +73,7 @@ export function dolly(C, pts, from, to, dur) {
 export const shotA = (C, o = {}) => shoot(C, [...body(C.A, o.pad ?? 0.5, o.lift || 0), C.at(radOf(C.A) + 1.2, 0, C.A.cy), ...(o.pts || [])], { yaw: Math.PI - 0.85, pitch: 0.02, fov: 40, orbit: -0.1, push: 0.1, k: 3, ...o });
 // Both fighters.
 // Both fighters, with room for the defender's knockback.
-export const shot2 = (C, o = {}) => shoot(C, [...body(C.A, 0.6), ...body(C.D, 0.8), C.at(C.dist + radOf(C.D) + 1.4, 0, C.D.cy), ...(o.pts || [])], { yaw: 1.15, pitch: 0.1, fov: 42, fill: 0.9, orbit: 0.12, ...o });
+export const shot2 = (C, o = {}) => shoot(C, [...body(C.A, 0.5), ...body(C.D, 0.7), C.at(C.dist + radOf(C.D) + 1.1, 0, C.D.cy), ...(o.pts || [])], { yaw: 1.15, pitch: 0.1, fov: 42, fill: 0.9, orbit: 0.12, ...o });
 // The defender.
 export const shotD = (C, o = {}) => { const s = Math.max(C.D.h, radOf(C.D) * 1.4, 1.5); return shoot(C, [...hull(C.dh, radOf(C.D) + (o.pad ?? s * 0.6), 0, Math.max(C.D.h, 1.4) + (o.lift ?? s * 0.45)), ...(o.pts || [])], { yaw: 0.95, pitch: 0.12, fov: 42, orbit: 0.12, push: 0.08, k: 3, ...o }); };
 
