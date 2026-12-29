@@ -222,8 +222,8 @@ export async function capture(B, E, { item = 'pokeball', ok, n }) {
       groundRing(S, g, 2.6, { pal: gold, life: 0.8 });
       sigil(S, g, 0.9, gold, 3, 1.2, { glow: 0.5, op: 0.6 });
       rays(S, g.clone().addScaledVector(V(Math.sin(ca), 0, Math.cos(ca)), -0.6).setY(0.4), 2.2, gold[1], 2.6, 0.5);
-      [[-1, 0.3], [0, 0.55], [1, 0.3]].forEach(([x, y], i) => glyph(S, GL.star, g, { c: 0xffd040, life: 1.4, delay: i * 0.06, I: 0.8, fn: (it, k) => {
-        const u = ease.out(seg(k, 0, 0.4)); it.p.copy(g).addScaledVector(Rt, x * 0.7 * u).addScaledVector(U, 0.2 + y * u + Math.sin(u * Math.PI) * 0.1);
+      [[-1, 0.42], [0, 0.62], [1, 0.42]].forEach(([x, y], i) => glyph(S, GL.star, g, { c: 0xffd040, life: 1.4, delay: i * 0.06, I: 0.8, fn: (it, k) => {
+        const u = ease.out(seg(k, 0, 0.4)); it.p.copy(g).addScaledVector(Rt, x * 0.7 * u).addScaledVector(U, 0.25 + y * u + Math.sin(u * Math.PI) * 0.1);
         it.size = 0.14 * ease.back(seg(k, 0, 0.3)) * (1 - seg(k, 0.8, 1)); it.rot = (1 - u) * 5 - x * 0.3;
       } }));
       sparks(S, g, 24, 5, { pal: gold, g: 3, l: 1.5, s: 0.02 });
