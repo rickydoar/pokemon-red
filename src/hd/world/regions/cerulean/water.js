@@ -64,11 +64,12 @@ vec3 R = reflect(-V, N); R.y = abs(R.y);
 float fr = .04 + .96*pow(1. - max(dot(N, V), 0.), 5.);
 vec3 sky = hdSky(normalize(R));
 sky = mix(sky, vec3(.95, .62, .78)*(uAmbSky + uSunCol*.6), smoothstep(.35, .05, R.y)*.35*vD.w); // blossoms on the bank
-c = mix(c, sky, clamp(fr*.75, 0., .62));
+c = mix(c, sky, clamp(fr*.7, 0., .55));
 
 // painted glints
-float glint = cAA(.78, .03 + px*.5, A.a*.55 + B.b*.55 + (1.-fr)*.05);
-c = mix(c, foamL*vec3(.85, .97, 1.), glint*.28*nearK);
+float glint = cAA(.8, .025 + px*.5, A.a*.55 + B.b*.55 + (1.-fr)*.05);
+c = mix(c, foamL*vec3(.85, .97, 1.), glint*.4*nearK);
+c *= .94 + .12*smoothstep(.3, .7, A.b);
 float spc = pow(max(dot(R, uSunDir), 0.), 220.);
 c += uSunCol*smoothstep(.3, .6, spc)*1.6*sh;
 
@@ -95,7 +96,7 @@ if (vD.w > .01 && nearK > 0.) {
   vec2 o = fract(pq) - .5 - (vec2(hdHash(id+3.), hdHash(id+9.))-.5)*.5;
   float an = h*40. + t*.3; o = mat2(cos(an), sin(an), -sin(an), cos(an))*o;
   float drift = smoothstep(.45, .7, texture2D(uNoise, vec2(q.x/9., (q.y - t*sp)/14.)).g) + (1.-smoothstep(.1, .7, edge))*.6;
-  float on = step(h, vD.w*drift*.55);
+  float on = step(h, vD.w*drift*.4);
   float pet = (1. - smoothstep(.07, .1, length(o*vec2(1., 1.6))))*on;
   c = mix(c, mix(vec3(1., .55, .7), vec3(1., .8, .86), fract(h*13.))*(uAmbSky*.8 + uSunCol*(.7*mix(.3, 1., sh))), pet*nearK);
 }
@@ -114,7 +115,7 @@ vF = aF; vD = aD;
 if (aD.w > 0.) {
   float k = sin(uTime*1.1 - aD.z)*.5 + .5;
   float k2 = sin(uTime*.37 + aD.z*.5)*.5 + .5;
-  float lift = (k*.7 + k2*.3 - .5)*aD.w;
+  float lift = (smoothstep(0., 1., k)*.7 + k2*.3 - .5)*aD.w;
   transformed += aO.xyz*lift;
   transformed += aO.xyz*.03*sin(uTime*9. + aF.y*8. + aD.y*20.);
 }
@@ -142,18 +143,18 @@ if (kind < .5) {
   vec3 V = normalize(cameraPosition - vHdW);
   vec3 Nw = transformDirectionByInverseViewMatrix(normal, viewMatrix);
   float core = abs(dot(Nw, V));
-  float n = s1.r*.5 + s2.g*.5 + s3.a*.4;
-  float body = core*.9 + n*.55 - f*.25;
-  a = smoothstep(.25, .6, body)*.92;
-  c = mix(uLight*lit*1.1, foamL*1.08, smoothstep(.55, 1.05, body + f*.35));
-  c += uSunCol*.25*smoothstep(.8, 1., core)*smoothstep(.5, .8, s2.b);
+  float n = s1.r*.5 + s2.g*.6 + s3.a*.4;
+  float body = core*.8 + n*.6 - f*.35;
+  a = smoothstep(.2, .7, body)*mix(.8, .6, f);
+  c = mix(mix(uMid, uLight, .6)*lit*1.1, foamL*1.05, smoothstep(.6, 1.1, body + f*.4));
+  c += uSunCol*.3*smoothstep(.75, 1., core)*smoothstep(.5, .8, s2.b);
 } else {
   // thin overflow curtain
   float n = s1.r*.55 + s2.g*.6 + s3.a*.5;
-  float strands = smoothstep(.45, .7, n + .15);
-  a = mix(.28, .85, strands)*(1. - smoothstep(.8, 1., e));
+  float strands = smoothstep(.5, .75, n + .1);
+  a = mix(.16, .7, strands)*(1. - smoothstep(.7, 1., e));
   a *= smoothstep(0., .06, f);
-  c = mix(uLight*lit, foamL*1.05, clamp(strands*.7 + f*.4, 0., 1.));
+  c = mix(mix(uMid, uLight, .55)*lit, foamL*1.05, clamp(strands*.6 + f*.35, 0., 1.));
 }
 if (a < .02) discard;
 outgoingLight = c; diffuseColor.a = a;
@@ -164,7 +165,7 @@ function materials() {
   const tex = { uCWave: { value: waveTex() }, uStroke: { value: strokeTex() }, uFoam: { value: foamTex() } };
   const surf = waterMaterial({
     key: 'cerulean-water', side: THREE.DoubleSide,
-    uniforms: { ...tex, uShallow: { value: col(0x62d8d4) }, uMid: { value: col(0x22a6cc) }, uDeep: { value: col(0x1670b8) } },
+    uniforms: { ...tex, uShallow: { value: col(0x5fdcd4) }, uMid: { value: col(0x1ea8cc) }, uDeep: { value: col(0x1478bc) } },
     vhead: 'attribute vec4 aF; attribute vec4 aD; attribute vec4 aE; varying vec4 vF; varying vec4 vD; varying vec4 vE;',
     vert: 'vF = aF; vD = aD; vE = aE;', fhead: SURF_HEAD, outc: SURF,
   });
@@ -218,7 +219,38 @@ function materials() {
         gl_FragColor = vec4(hdFog(hdDim(c), vP), a);
       }`,
   });
-  return (mats = { surf, fall, spray });
+  const koi = shader({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    vertexShader: `attribute vec4 iA; attribute vec4 iB; varying vec2 vQ; varying vec3 vP; varying float vS;
+      void main(){
+        float t = uTime*(.25 + iB.w*.15) + iB.w*40.;
+        vec2 o = vec2(cos(t)*iB.y, sin(t)*iB.z), d = normalize(vec2(-sin(t)*iB.y, cos(t)*iB.z) + 1e-5);
+        float cs = cos(iA.w), sn = sin(iA.w);
+        mat2 M = mat2(sn, cs, cs, -sn);
+        vec2 f = M*d, sd = vec2(-f.y, f.x);
+        float L = .32 + iB.w*.12;
+        vec2 q = position.xy;
+        float wig = sin(uTime*6. - q.x*4. + iB.w*20.)*.06*(.6 - q.x*.5);
+        vec2 w = M*o + f*q.x*L + sd*(q.y*L*.4 + wig);
+        vP = vec3(iA.x + w.x, iA.y + .012, iA.z + w.y); vQ = q; vS = iB.w;
+        gl_Position = projectionMatrix*viewMatrix*vec4(vP, 1.);
+      }`,
+    fragmentShader: `varying vec2 vQ; varying vec3 vP; varying float vS;
+      void main(){
+        float x = vQ.x;
+        float body = .55*sin(clamp((x + .6)/1.6, 0., 1.)*3.14159);
+        float tail = x < -.5 ? (-.5 - x)*1.5 : 0.;
+        float fin = .35*smoothstep(.25, 0., abs(x - .3));
+        float w = max(max(body, tail), body + fin);
+        float a = smoothstep(w, w - .15, abs(vQ.y))*step(.01, w);
+        if (a < .05) discard;
+        float n = texture2D(uNoise, vQ*.3 + vS*9.).r;
+        vec3 c = mix(vec3(1., .95, .9), vS > .7 ? vec3(1., .7, .15) : vec3(1., .3, .1), smoothstep(.45, .55, n + (vS > .7 ? .5 : 0.)));
+        c = mix(c, vec3(.1, .5, .7), .3)*(uAmbSky + uSunCol*.6*hdCloud(vP.xz));
+        gl_FragColor = vec4(hdFog(hdDim(c), vP), a*.85);
+      }`,
+  });
+  return (mats = { surf, fall, spray, koi });
 }
 
 class Buf {
@@ -244,7 +276,7 @@ export class Water {
   constructor() {
     this.S = new Buf({ position: 3, aF: 4, aD: 4, aE: 4 });
     this.F = new Buf({ position: 3, aF: 4, aD: 4, aO: 3 });
-    this.P = []; this.R = rng(77); this.splashes = [];
+    this.P = []; this.K = []; this.R = rng(77); this.splashes = [];
   }
   /** Foam and rings around a point on any surface built afterwards. */
   splash(x, z, r, k = 1) { this.splashes.push([x, z, r, k]); }
@@ -279,9 +311,9 @@ export class Water {
     });
   }
   /** Falling sheet. at(u, v) -> [x,y,z]; width in meters. */
-  sheet(at, width, len, { kind = 0, nu = 6, nv = 8, closed = false } = {}) {
+  sheet(at, width, len, { kind = 0, nu = 6, nv = 8, closed = false, scale = 1 } = {}) {
     const seed = this.R();
-    this.F.grid(nu, nv, (u, v) => [at(u, v), [u * width, Math.sqrt(v * len + 0.3) * 1.2, closed ? 0 : u * 2 - 1, v], [kind, seed, 0, 0], [0, 0, 0]]);
+    this.F.grid(nu, nv, (u, v) => [at(u, v), [(u * width) / scale, (Math.sqrt(v * len / scale + 0.3) * 1.2), closed ? 0 : u * 2 - 1, v], [kind, seed, 0, 0], [0, 0, 0]]);
   }
   /** Simple spill from a lip centered at (x,y,z) flowing along (dx,dz). */
   spill(x, y, z, dx, dz, width, drop, reach = 0.4, o = {}) {
@@ -325,6 +357,8 @@ export class Water {
       this.P.push([x + Math.cos(a) * d, y + R() * r * 0.3, z + Math.sin(a) * d, r * (0.7 + R() * 0.6), drift[0] * (0.5 + R()), rise * (0.6 + R() * 0.8), drift[1] * (0.5 + R()), 0, puff ? 2 : 1, R(), puff ? 1.2 + R() : 3.5 + R() * 2.5, alpha]);
     }
   }
+  /** Koi circling an ellipse whose long axis follows yaw. */
+  koi(x, y, z, yaw, along, across) { this.K.push([x, y, z, yaw, 0, along, across, this.R()]); }
   build() {
     const M = materials(), g = new THREE.Group(); g.name = 'cerulean-water'; g.userData.noReflect = true;
     if (this.S.n) { const m = new THREE.Mesh(this.S.geo('up'), M.surf); m.receiveShadow = true; m.matrixAutoUpdate = false; g.add(m); }
@@ -336,6 +370,22 @@ export class Water {
       for (const p of this.P) box.expandByPoint(v.set(p[0], p[1], p[2]));
       geo.instanceCount = n; geo.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); geo.boundingSphere.radius += 6;
       const m = new THREE.Mesh(geo, M.spray); m.renderOrder = 6; m.name = 'cerulean-spray'; g.add(m);
+    }
+    if (this.K.length) {
+      const q = new THREE.PlaneGeometry(2, 2, 6, 1), geo = new THREE.InstancedBufferGeometry(); geo.index = q.index; geo.setAttribute('position', q.attributes.position);
+      const n = this.K.length, box = new THREE.Box3(), v = new THREE.Vector3();
+      ['iA', 'iB'].forEach((k, j) => { const a = new Float32Array(n * 4); this.K.forEach((p, i) => a.set(p.slice(j * 4, j * 4 + 4), i * 4)); geo.setAttribute(k, new THREE.InstancedBufferAttribute(a, 4)); });
+      for (const p of this.K) box.expandByPoint(v.set(p[0], p[1], p[2]));
+      geo.instanceCount = n; geo.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); geo.boundingSphere.radius += 4;
+      const m = new THREE.Mesh(geo, M.koi); m.renderOrder = 1; m.name = 'cerulean-koi'; g.add(m);
+    }
+    if (this.K.length) {
+      const q = new THREE.PlaneGeometry(2, 2, 6, 1), geo = new THREE.InstancedBufferGeometry(); geo.index = q.index; geo.setAttribute('position', q.attributes.position);
+      const n = this.K.length, box = new THREE.Box3(), v = new THREE.Vector3();
+      ['iA', 'iB'].forEach((k, j) => { const a = new Float32Array(n * 4); this.K.forEach((p, i) => a.set(p.slice(j * 4, j * 4 + 4), i * 4)); geo.setAttribute(k, new THREE.InstancedBufferAttribute(a, 4)); });
+      for (const p of this.K) box.expandByPoint(v.set(p[0], p[1], p[2]));
+      geo.instanceCount = n; geo.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); geo.boundingSphere.radius += 4;
+      const m = new THREE.Mesh(geo, M.koi); m.renderOrder = 1; m.name = 'cerulean-koi'; g.add(m);
     }
     return g;
   }

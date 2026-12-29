@@ -19,7 +19,7 @@ function rockMat() {
       vec3 rc = diffuseColor.rgb*(.9 + .2*t1.r);
       rc *= mix(vec3(.92, .94, 1.04), vec3(1.05, 1.02, .97), smoothstep(-.3, .8, N.y));
       rc *= 1. + vR.x*.16;
-      rc *= .96 + .07*smoothstep(.4, .6, texture2D(uNoise, vec2(q.x*.05 + q.z*.05, q.y*.6 + t1.r*.1)).g);
+      rc *= .93 + .12*smoothstep(.4, .6, texture2D(uNoise, vec2(q.x*.04 + q.z*.04, q.y*.35 + t1.r*.15)).g);
       float moss = smoothstep(0., .08, (vR.z - .5)*2. + (t1.g - .5)*1.1 + (t2.a - .5)*.35)*step(.02, vR.z);
       vec3 mc = mix(vec3(.12, .27, .045), vec3(.30, .46, .07), smoothstep(.3, .8, t1.r*.7 + t2.r*.4));
       diffuseColor.rgb = mix(rc, mc, moss)*vR.y;`,
@@ -47,40 +47,62 @@ function clip(faces, n, d) {
 }
 
 const shapes = [];
-function shape(i) {
-  if (shapes[i]) return shapes[i];
-  const R = rng(900 + i * 31), c = (x, y, z) => V(x * 2, y * 2, z * 2);
+function shape(i, column) {
+  const key = i + (column ? 100 : 0);
+  if (shapes[key]) return shapes[key];
+  const R = rng(900 + key * 31), c = (x, y, z) => V(x * 2, y * 2, z * 2);
   let f = [[c(1, -1, 1), c(1, -1, -1), c(1, 1, -1), c(1, 1, 1)], [c(-1, -1, -1), c(-1, -1, 1), c(-1, 1, 1), c(-1, 1, -1)], [c(-1, 1, 1), c(1, 1, 1), c(1, 1, -1), c(-1, 1, -1)], [c(-1, -1, -1), c(1, -1, -1), c(1, -1, 1), c(-1, -1, 1)], [c(-1, -1, 1), c(1, -1, 1), c(1, 1, 1), c(-1, 1, 1)], [c(1, -1, -1), c(-1, -1, -1), c(-1, 1, -1), c(1, 1, -1)]];
   const cut = (x, y, z, d) => { f = clip(f, V(x, y, z).normalize(), d); };
-  cut((R() - 0.5) * 0.3, 1, (R() - 0.5) * 0.3, 0.85); cut(0, -1, 0, 1);
-  const a0 = R() * 6, n = 6;
-  for (let k = 0; k < n; k++) { const a = a0 + (k / n) * 6.283 + (R() - 0.5) * 0.5; cut(Math.cos(a), 0.1 + (R() - 0.5) * 0.3, Math.sin(a), 0.9 + R() * 0.15); }
-  for (let k = 0; k < 6; k++) { const a = a0 + k * 1.05 + R() * 0.6; cut(Math.cos(a), 0.7 + R() * 0.9, Math.sin(a), 0.92 + R() * 0.12); }
-  for (let k = 0; k < 4; k++) { const a = R() * 6.283; cut(Math.cos(a), -0.6, Math.sin(a), 1.05); }
-  return (shapes[i] = f);
+  const a0 = R() * 6;
+  if (column) {
+    cut((R() - 0.5) * 0.5, 1, (R() - 0.5) * 0.5, 0.92); cut(0, -1, 0, 1);
+    for (let k = 0; k < 7; k++) { const a = a0 + (k / 7) * 6.283 + (R() - 0.5) * 0.5; cut(Math.cos(a), 0.15 + (R() - 0.5) * 0.25, Math.sin(a), 0.88 + R() * 0.18); }
+    for (let k = 0; k < 6; k++) { const a = a0 + k * 1.05 + R() * 0.6; cut(Math.cos(a), 0.9 + R() * 1.4, Math.sin(a), 0.98 + R() * 0.1); }
+    for (let k = 0; k < 3; k++) { const a = R() * 6.283; cut(Math.cos(a), -0.8, Math.sin(a), 1.15); }
+  } else {
+    cut((R() - 0.5) * 0.3, 1, (R() - 0.5) * 0.3, 0.85); cut(0, -1, 0, 1);
+    for (let k = 0; k < 6; k++) { const a = a0 + (k / 6) * 6.283 + (R() - 0.5) * 0.5; cut(Math.cos(a), 0.1 + (R() - 0.5) * 0.3, Math.sin(a), 0.9 + R() * 0.15); }
+    for (let k = 0; k < 6; k++) { const a = a0 + k * 1.05 + R() * 0.6; cut(Math.cos(a), 0.7 + R() * 0.9, Math.sin(a), 0.92 + R() * 0.12); }
+    for (let k = 0; k < 4; k++) { const a = R() * 6.283; cut(Math.cos(a), -0.6, Math.sin(a), 1.05); }
+  }
+  return (shapes[key] = f.map((q) => ({ q, n: fnorm(q), c: cen(q) })));
 }
 
+const _w = V(), _n = V();
 export class Rocks {
   constructor(seed = 5) { this.p = []; this.n = []; this.c = []; this.a = []; this.i = []; this.R = rng(seed); this.frame = new THREE.Matrix4(); }
   setFrame(x, y, z, ry) { this.frame.makeRotationY(ry).setPosition(x, y, z); }
   /** Boulder centered at (x,y,z) with half extents. */
-  add(x, y, z, sx, sy, sz, { ry, rx = 0, rz = 0, moss = 0.6, col = 0xa8a092, dark = 1, tilt = 0.1 } = {}) {
-    const R = this.R, F = shape(Math.floor(R() * 7));
+  add(x, y, z, sx, sy, sz, { ry, rx = 0, rz = 0, moss = 0.6, col = 0xa8a092, dark = 1, tilt = 0.1, column = false, floor = null } = {}) {
+    const R = this.R, F = shape(Math.floor(R() * 7), column);
     const M = new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx + (R() - 0.5) * tilt, ry ?? R() * 6.28, rz + (R() - 0.5) * tilt, 'YXZ')), V(sx, sy, sz)).premultiply(this.frame);
-    const NM = new THREE.Matrix3().getNormalMatrix(M), base = new THREE.Color(col).multiplyScalar(0.94 + R() * 0.12);
+    const NM = new THREE.Matrix3().getNormalMatrix(M), base = new THREE.Color(col).multiplyScalar(0.93 + R() * 0.14);
+    const bev = Math.min(sx, sy, sz) * 0.14 + 0.03;
     const put = (p, n, e, k) => {
-      const w = p.clone().applyMatrix4(M), wn = n.clone().applyMatrix3(NM).normalize();
-      const ao = lerp(0.72, 1, smooth(-1, 0.3, p.y)) * dark, m = moss * smooth(0.1, 0.8, p.y) * smooth(0.2, 0.8, wn.y);
-      this.p.push(w.x, w.y, w.z); this.n.push(wn.x, wn.y, wn.z); this.c.push(base.r * k, base.g * k, base.b * k); this.a.push(e, ao, m);
+      _w.copy(p).applyMatrix4(M); _n.copy(n).applyMatrix3(NM).normalize();
+      const ao = (floor === null ? lerp(0.75, 1, smooth(-1, 0.3, p.y)) : lerp(0.7, 1, smooth(floor, floor + 2.5, _w.y))) * dark;
+      const m = moss * smooth(0.2, 0.8, p.y) * smooth(0.25, 0.8, _n.y);
+      this.p.push(_w.x, _w.y, _w.z); this.n.push(_n.x, _n.y, _n.z); this.c.push(base.r * k, base.g * k, base.b * k); this.a.push(e, ao, m);
       return this.p.length / 3 - 1;
     };
-    F.forEach((f, fi) => {
-      const n = fnorm(f), c = cen(f), k = 0.93 + ((fi * 0.618) % 1) * 0.14;
-      const ci = put(c.clone().addScaledVector(n, 0.03), n, 0, k);
-      const inner = f.map((p) => put(p.clone().lerp(c, 0.1), n, 0, k));
-      const outer = f.map((p) => put(p.clone().multiplyScalar(0.95), n.clone().lerp(p.clone().normalize(), 0.6).normalize(), 1, k));
-      for (let i = 0; i < f.length; i++) { const j = (i + 1) % f.length; this.i.push(ci, inner[i], inner[j], inner[i], outer[i], outer[j], inner[i], outer[j], inner[j]); }
+    const t = V(), tn = V();
+    F.forEach(({ q, n, c }, fi) => {
+      const k = 0.93 + ((fi * 0.618) % 1) * 0.14;
+      const ci = put(t.copy(c).addScaledVector(n, 0.02), n, 0, k);
+      const inner = q.map((p) => { const d = Math.hypot((p.x - c.x) * sx, (p.y - c.y) * sy, (p.z - c.z) * sz) || 1; return put(t.copy(p).lerp(c, Math.min(0.3, bev / d)), n, 0, k); });
+      const outer = q.map((p) => put(t.set(p.x * (1 - bev / sx * 0.5), p.y * (1 - bev / sy * 0.5), p.z * (1 - bev / sz * 0.5)), tn.copy(p).normalize().lerp(n, 0.4), 1, k));
+      for (let i = 0; i < q.length; i++) { const j = (i + 1) % q.length; this.i.push(ci, inner[i], inner[j], inner[i], outer[i], outer[j], inner[i], outer[j], inner[j]); }
     });
+  }
+  /** Stacked cliff column standing from y0 to y1. */
+  column(x, z, y0, y1, r, o = {}) {
+    const R = this.R, n = Math.max(1, Math.round((y1 - y0) / (o.bed || 4.5)));
+    let y = y0;
+    for (let i = 0; i < n; i++) {
+      const h = i === n - 1 ? y1 - y : ((y1 - y0) / n) * (0.8 + R() * 0.4), rr = r * (1 - (i / n) * 0.18);
+      this.add(x + (R() - 0.5) * r * 0.25, y + h / 2, z + (R() - 0.5) * r * 0.25, rr, h / 2 + 0.35, rr * (o.deep || 1), { column: true, tilt: 0.06, floor: y0, ...o, moss: i === n - 1 ? o.moss ?? 0.7 : 0.15 });
+      y += h;
+    }
   }
   build() {
     const g = new THREE.BufferGeometry();
