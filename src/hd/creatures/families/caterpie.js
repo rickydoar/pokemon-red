@@ -122,3 +122,149 @@ export function reweigh(g, fn) {
   }
   g.attributes.skinIndex.needsUpdate = g.attributes.skinWeight.needsUpdate = true;
 }
+
+// ---------- parametric meshes ----------
+// The kit's sheets are double sided and skinned along one axis only, so shaped surfaces
+// (shell plates, wings) are generated here once and merged into the shared geometry.
+
+export class Geo {
+  constructor(bi) { this.bi = bi; this.pos = []; this.nor = []; this.aux = []; this.p0 = []; this.p1 = []; this.si = []; this.sw = []; this.uv = []; this.idx = []; }
+  get n() { return this.pos.length / 3; }
+  /** o: { w: bone name | [[name, w]...], ao, face, layer: index 0..7, uv: [a,b,c,d] } */
+  v(p, n, o = {}) {
+    this.pos.push(p[0], p[1], p[2]); this.nor.push(n[0], n[1], n[2]);
+    this.aux.push(Math.round(Math.max(0, Math.min(1, o.ao ?? 1)) * 255), o.face ? 255 : 0, 0, 0);
+    for (let l = 0; l < 8; l++) (l < 4 ? this.p0 : this.p1).push(o.layer === l ? 0 : 255);
+    const L = (typeof o.w === 'string' ? [[o.w, 1]] : o.w).filter((a) => a[1] > 0.004).sort((a, b) => b[1] - a[1]).slice(0, 4), tot = L.reduce((s, a) => s + a[1], 0);
+    let acc = 0;
+    for (let k = 0; k < 4; k++) { const b = L[k] ? this.bi[L[k][0]] : 0; if (b === undefined) throw new Error('unknown bone ' + L[k][0]); this.si.push(b); const w = L[k] ? Math.round((L[k][1] / tot) * 255) : 0; this.sw.push(w); acc += w; }
+    this.sw[this.sw.length - 4] += 255 - acc;
+    const uv = o.uv || [0, 0, 0, 0]; this.uv.push(uv[0], uv[1], uv[2], uv[3]);
+    return this.n - 1;
+  }
+  tri(a, b, c) { this.idx.push(a, b, c); }
+  /**
+   * Grid surface. fn(u, v) -> [x,y,z]; attr(u, v, p, n) -> vertex options.
+   * o.wrap closes u; o.flip reverses facing; o.mirror also emits the -X copy.
+   */
+  grid(nu, nv, fn, attr, o = {}) {
+    const cols = nu + 1, P = [];
+    for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) P.push(fn(i / nu, j / nv));
+    const N = P.map(() => [0, 0, 0]);
+    const acc = (a, b, c) => {
+      const A = P[a], B = P[b], C = P[c], ux = B[0] - A[0], uy = B[1] - A[1], uz = B[2] - A[2], vx = C[0] - A[0], vy = C[1] - A[1], vz = C[2] - A[2];
+      const s = o.flip ? -1 : 1, n = [(uy * vz - uz * vy) * s, (uz * vx - ux * vz) * s, (ux * vy - uy * vx) * s];
+      for (const k of [a, b, c]) { N[k][0] += n[0]; N[k][1] += n[1]; N[k][2] += n[2]; }
+    };
+    for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * cols + i, b = a + 1, c = a + cols + 1, d = a + cols; acc(a, b, c); acc(a, c, d); }
+    if (o.wrap) for (let j = 0; j <= nv; j++) { const a = N[j * cols], b = N[j * cols + nu]; for (let k = 0; k < 3; k++) a[k] = b[k] = a[k] + b[k]; }
+    for (const [j, on] of [[0, o.cap0], [nv, o.cap1]]) if (on) {
+      const s = [0, 0, 0]; for (let i = 0; i < nu; i++) for (let k = 0; k < 3; k++) s[k] += N[j * cols + i][k];
+      for (let i = 0; i <= nu; i++) N[j * cols + i] = s.slice();
+    }
+    for (const m of o.mirror ? [1, -1] : [1]) {
+      const base = this.n;
+      for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
+        const k = j * cols + i, u = i / nu, v = j / nv, p = P[k];
+        let n = norm(o.normal ? o.normal(u, v, p, norm(N[k])) : N[k]);
+        const a = { ...attr(u, v, p, n) };
+        if (m < 0) { const r = (s) => s.replace(/L$/, 'R'); a.w = typeof a.w === 'string' ? r(a.w) : a.w.map(([s, w]) => [r(s), w]); }
+        this.v([p[0] * m, p[1], p[2]], [n[0] * m, n[1], n[2]], a);
+      }
+      const rev = !!o.flip !== m < 0;
+      for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
+        const a = base + j * cols + i, b = a + 1, c = a + cols + 1, d = a + cols;
+        if (rev) { this.tri(a, c, b); this.tri(a, d, c); } else { this.tri(a, b, c); this.tri(a, c, d); }
+      }
+    }
+    return this;
+  }
+  /** Tube along a curve. R(t) radius or [rx, ry]. Ends close when R reaches 0. */
+  tube(pts, R, attr, o = {}) {
+    const c = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)), false, 'centripetal');
+    const nv = o.seg || 12, nu = o.nu || 10, fr = [];
+    let up = new THREE.Vector3(...(o.up || [0, 1, 0]));
+    for (let j = 0; j <= nv; j++) {
+      const t = j / nv, T = c.getTangent(Math.min(t, 0.9999));
+      let S = new THREE.Vector3().crossVectors(up, T); if (S.lengthSq() < 1e-6) S.set(1, 0, 0).cross(T);
+      S.normalize(); up = new THREE.Vector3().crossVectors(T, S); fr.push([c.getPoint(t), S, up.clone()]);
+    }
+    return this.grid(nu, nv, (u, v) => {
+      const [C, S, U] = fr[Math.round(v * nv)], a = u * Math.PI * 2; let r = R(v); if (typeof r === 'number') r = [r, r];
+      return C.clone().addScaledVector(S, Math.cos(a) * r[0]).addScaledVector(U, Math.sin(a) * r[1]).toArray();
+    }, attr, { wrap: true, cap0: true, cap1: true, ...o });
+  }
+  /** Ellipsoid. o.fn(dir) may reshape the unit direction. */
+  ball(c, r, attr, o = {}) {
+    const q = new THREE.Quaternion(); if (o.dir) q.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(...o.dir).normalize());
+    return this.grid(o.nu || 16, o.seg || 12, (u, v) => {
+      const a = u * Math.PI * 2, b = v * Math.PI; let d = [Math.sin(b) * Math.cos(a), Math.cos(b), Math.sin(b) * Math.sin(a)];
+      if (o.fn) d = o.fn(d);
+      return new THREE.Vector3(d[0] * r[0], d[1] * r[1], d[2] * r[2]).applyQuaternion(q).add(new THREE.Vector3(...c)).toArray();
+    }, attr, { wrap: true, cap0: true, cap1: true, ...o });
+  }
+  /** Merge into the kit geometry, optionally dropping the baked placeholder. */
+  install(g, replace = false) {
+    const n0 = replace ? 0 : g.attributes.position.count;
+    const cat = (name, T, arr, size, nrm) => {
+      const out = new T(n0 * size + arr.length); if (n0) out.set(g.attributes[name].array.subarray(0, n0 * size)); out.set(arr, n0 * size);
+      g.setAttribute(name, new THREE.BufferAttribute(out, size, nrm));
+    };
+    cat('position', Float32Array, this.pos, 3); cat('normal', Float32Array, this.nor, 3); cat('aAux', Uint8Array, this.aux, 4, true);
+    cat('aP0', Uint8Array, this.p0, 4, true); cat('aP1', Uint8Array, this.p1, 4, true); cat('skinIndex', Uint8Array, this.si, 4); cat('skinWeight', Uint8Array, this.sw, 4, true);
+    const uv = new Float32Array((n0 + this.n) * 4); uv.set(this.uv, n0 * 4); g.setAttribute('aK', new THREE.BufferAttribute(uv, 4));
+    const i0 = replace ? [] : g.index.array, I = new Uint16Array(i0.length + this.idx.length); I.set(i0); for (let i = 0; i < this.idx.length; i++) I[i0.length + i] = this.idx[i] + n0;
+    g.setIndex(new THREE.BufferAttribute(I, 1)); g.computeBoundingBox(); g.computeBoundingSphere();
+  }
+}
+
+/** Extend a kit skin material: passes attribute aK as vK and adds normal and lighting hooks. */
+export function extendSkin(ctx, key, { fnorm = '', outc = '' } = {}) {
+  const m = ctx.mesh.material, prev = m.onBeforeCompile, g = ctx.mesh.geometry;
+  m.customProgramCacheKey = () => 'hd|caterpie-fam-' + key;
+  m.onBeforeCompile = (s, r) => {
+    prev(s, r);
+    s.vertexShader = s.vertexShader.replace('vAux=aAux;', 'vAux=aAux; vK=aK;').replace('attribute vec4 aAux;', 'attribute vec4 aAux; attribute vec4 aK; varying vec4 vK;');
+    s.fragmentShader = s.fragmentShader.replace('varying vec4 vAux;', 'varying vec4 vAux; varying vec4 vK;')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + fnorm)
+      .replace('#include <opaque_fragment>', outc + '\n#include <opaque_fragment>');
+  };
+  for (const c of ctx.pivot.children) if (c.isSkinnedMesh) { c.boundingBox = g.boundingBox.clone(); c.boundingSphere = g.boundingSphere.clone(); c.boundingSphere.radius *= 1.6; }
+}
+
+/** Smooth piecewise curve through [[t, value], ...]. */
+export function curve(keys) {
+  return (t) => {
+    const n = keys.length; if (t <= keys[0][0]) return keys[0][1]; if (t >= keys[n - 1][0]) return keys[n - 1][1];
+    let i = 0; while (t > keys[i + 1][0]) i++;
+    const [t0, a] = keys[i], [t1, b] = keys[i + 1], h = t1 - t0, u = (t - t0) / h;
+    const sl = (k) => (k <= 0 || k >= n - 1 ? 0 : (keys[k + 1][1] - keys[k - 1][1]) / (keys[k + 1][0] - keys[k - 1][0]));
+    const m0 = sl(i) * h, m1 = sl(i + 1) * h, u2 = u * u, u3 = u2 * u;
+    return (2 * u3 - 3 * u2 + 1) * a + (u3 - 2 * u2 + u) * m0 + (-2 * u3 + 3 * u2) * b + (u3 - u2) * m1;
+  };
+}
+
+/** Signed distance to a 2D polygon (negative inside). */
+export function polyD(x, y, P) {
+  let d = 1e9, s = 1;
+  for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
+    const [ax, ay] = P[i], [bx, by] = P[j], ex = bx - ax, ey = by - ay, wx = x - ax, wy = y - ay;
+    const t = Math.max(0, Math.min(1, (wx * ex + wy * ey) / (ex * ex + ey * ey || 1)));
+    d = Math.min(d, (wx - ex * t) ** 2 + (wy - ey * t) ** 2);
+    const c0 = y >= ay, c1 = y < by, c2 = ex * wy > ey * wx;
+    if ((c0 && c1 && c2) || (!c0 && !c1 && !c2)) s = -s;
+  }
+  return s * Math.sqrt(d);
+}
+/** GLSL twin of polyD. */
+export function polyG(name, P) {
+  return `float ${name}(vec2 p){ vec2 v[${P.length}] = vec2[${P.length}](${P.map((p) => v2(p[0], p[1])).join(',')});
+  float d = dot(p-v[0],p-v[0]); float s = 1.;
+  for (int i=0, j=${P.length - 1}; i<${P.length}; j=i, i++) { vec2 e = v[j]-v[i], w = p-v[i]; vec2 b = w-e*clamp(dot(w,e)/max(dot(e,e),1e-9),0.,1.); d = min(d, dot(b,b));
+    bvec3 c = bvec3(p.y>=v[i].y, p.y<v[j].y, e.x*w.y>e.y*w.x); if (all(c)||all(not(c))) s = -s; }
+  return s*sqrt(d); }\n`;
+}
+/** fnorm hook: perturb the normal by the screen-space gradient of height `gH`. */
+export const BUMP = `{ vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition); vec3 r1 = cross(sy, normal), r2 = cross(normal, sx);
+  float det = dot(sx, r1); vec3 gr = sign(det)*(dFdx(gH)*r1 + dFdy(gH)*r2); vec3 nn = abs(det)*normal - gr;
+  if (dot(nn,nn) > 1e-20) normal = normalize(nn); }`;
