@@ -154,6 +154,8 @@ export function build(A) {
     }
   };
   surf(K, C.slateDark); K.extrude(oct(RR + 0.5, BY), -7, -6.8, { b: 0, back: false });
+  // warm glow filling the recess so grey rock foes read against it
+  for (let i = 0; i < 6; i++) { surf(K, 0x8a2410, KIND.glow); K.k = 0.1 + i * 0.06; K.extrude(oct(RR - 0.6 - i * 0.45, BY), -6.8, -6.78 + i * 0.02, { b: 0, back: false }); }
   ringOf(RR - 1.2, RR + 0.2, -7, -4.5, 2, C.slate);
   ringOf(RR, RR + 1.6, -5, -2.6, 3, C.stone, C.stoneWarm);
   ringOf(RR + 1.6, RR + 3.6, -6, -1.2, 3, C.stoneLight, C.stone);
@@ -182,7 +184,7 @@ export function build(A) {
   }
   // the great badge
   for (let i = 0; i < 16; i++) {
-    surf(K, i % 2 ? C.bronze : C.gold, KIND.metal); K.push(0, BY, -6.6, 0, 0, (i / 16) * TAU);
+    surf(K, i % 2 ? 0xc88a3a : 0xf0c060, KIND.metal); K.push(0, BY, -6.5, 0, 0, (i / 16) * TAU);
     K.extrude([[3, -0.6], [i % 2 ? 5.0 : 5.9, 0], [3, 0.6]], 0, 0.3, { b: 0.08, back: false }); K.pop();
   }
   surf(K, C.slateDark); K.extrude(oct(3.9, BY), -6.4, -5.2, { b: 0.25 });

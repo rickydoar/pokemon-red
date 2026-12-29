@@ -25,7 +25,6 @@ const OUT = /* glsl */`
   vec3 Vw = normalize(cameraPosition-vHdW);
   float fr = pow(1.-max(Vw.y,0.), 4.);
   outgoingLight += sheen*fr*(uAmbSky*.25 + rkFire(vHdW,fld)*.4);
-  if (uBack.w > 0.) { vec3 R = reflect(-Vw, up); float s = max(dot(R, normalize(uBack.xyz-vHdW)),0.); outgoingLight += uBackC*sheen*(pow(s,12.)*.5+pow(s,60.)*.8); }
   outgoingLight += glowC;
   outgoingLight = rkHaze(outgoingLight, vHdW);
 `;
@@ -40,7 +39,7 @@ export function arenaFloor(F, R = 30, wall = 27) {
       vec2 p = vHdW.xz; float r = length(p); float aa = max(fwidth(r), .004);
       vec4 n1 = texture2D(uNoise, p*.04), p1 = texture2D(uPaint, p*.09), p2 = texture2D(uPaint, p*.27+.3);
       float ang = atan(p.y,p.x), turn = ang/6.2832+.5;
-      vec3 pale = vec3(.56,.47,.38), warm = vec3(.46,.33,.23), ochre = vec3(.55,.30,.13), dark = vec3(.13,.12,.15), mid = vec3(.27,.25,.27), gold = vec3(.90,.58,.18);
+      vec3 pale = vec3(.52,.42,.32), warm = vec3(.42,.29,.20), ochre = vec3(.55,.30,.13), dark = vec3(.13,.12,.15), mid = vec3(.27,.25,.27), gold = vec3(.90,.58,.18);
       vec3 c; float h = .5, glow = 0.;
       if (r < 15.) {
         // great radial court

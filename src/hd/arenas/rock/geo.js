@@ -6,14 +6,14 @@ import { Kit, rgb, mix, mul, archPts } from '../../town/kit.js';
 // Geometry kit shared by the Pewter Gym hall and the rock stadium.
 // Vertex channel aS: x = surface kind, y = edge wear, z = chisel detail, w = per-piece seed.
 
-export { Kit, rgb, mix, mul, archPts };
+export { Kit, rgb, archPts };
 export const Q = QUALITY.k;
 export const seg = (n, min = 5) => Math.max(min, Math.round(n * clamp(0.5 + 0.5 * Q, 0.65, 1.15)));
 export const KIND = { cut: 0, rock: 1, brick: 2, metal: 3, glow: 4, lava: 5, plain: 6, crystal: 7 };
 
 export const C = {
   stone: 0xaaa49c, stoneWarm: 0xc4a684, stoneLight: 0xd8cfc0, stoneCool: 0x86868f, slate: 0x565868, slateDark: 0x34364a,
-  rock: 0xa89888, rockWarm: 0xb89a80, rockCool: 0x8c8a96, rockDark: 0x6e6a78,
+  rock: 0xa89888, rockWarm: 0xb89a80,
   gold: 0xe8b04a, bronze: 0x9a6a40, iron: 0x3e4050, red: 0xb02c34, teal: 0x23788a, ember: 0xff7a28,
 };
 
@@ -115,8 +115,6 @@ const SHAPES = {
     { sx: 1.2, sy: 1.8, sz: 1, sides: 5, cuts: 4, taper: 0.12, boxy: 0.5, bevel: 0.1, top: 0.95, bottom: false, under: 0 },
     { sx: 0.9, sy: 2.6, sz: 0.9, sides: 6, cuts: 3, taper: 0.1, boxy: 0.45, bevel: 0.1, top: 0.95, bottom: false, under: 0 },
     { sx: 1.4, sy: 1.4, sz: 1, sides: 6, cuts: 5, taper: 0.1, boxy: 0.5, bevel: 0.1, top: 0.9, bottom: false, under: 0 }],
-  spike: [{ sx: 0.8, sy: 3, sz: 0.8, sides: 5, cuts: 4, taper: 0.3, boxy: 0.2, bevel: 0.08, top: 1.2, bottom: false, under: 0 },
-    { sx: 0.9, sy: 2.6, sz: 0.8, sides: 6, cuts: 4, taper: 0.35, boxy: 0.2, bevel: 0.08, top: 1.2, bottom: false, under: 0 }],
   pebble: [{ cuts: 3, sides: 5, bevel: 0, under: 1 }, { sx: 1.3, sy: 0.7, cuts: 3, sides: 5, bevel: 0, under: 1 }],
 };
 function lib(kind) { return (LIB[kind] ||= SHAPES[kind].map((o, i) => template(kind.length * 977 + i * 31, o))); }
@@ -142,7 +140,7 @@ export function boulder(K, x, y, z, r, h = r * 1.4, col = C.rock, o = {}) {
 
 /** Tall chiseled column standing on y. */
 export function column(K, x, y, z, r, h, col = C.rock, o = {}) {
-  const R = K.R, L = lib(o.spike ? 'spike' : 'slab'), T = L[Math.floor(R() * L.length)];
+  const R = K.R, L = lib('slab'), T = L[Math.floor(R() * L.length)];
   surf(K, K.vary(col, 0.08, 0.05), o.kind ?? KIND.rock, o.detail ?? 1);
   const sy = h / (1.9 * T.sy);
   K.push(x, y + h * 0.5, z, o.ry ?? R() * 6.28, o.rx || 0, o.rz || 0, [r, sy, r * (o.flat ?? 1)]);

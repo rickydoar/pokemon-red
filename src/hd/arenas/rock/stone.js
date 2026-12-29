@@ -12,9 +12,8 @@ export const MAX_BEAMS = 8;
  * fires: [{x,y,z,r,i}] baked into a top-down field. pools: [{x,z,r,i}] spots of sunlight on the ground.
  * shade: [base, y0, y1, top] share of sunlight reaching scenery by height.
  * beams: [{a:[x,y,z], b:[x,y,z], w}] shafts that light whatever they cross.
- * back: { pos, col, r } a broad glow source (the breach) that rims nearby stone.
  */
-export function makeField({ fires = [], pools = [], beams = [], half = 48, shade = [1, 0, 1, 1], fireCol = [1.0, 0.42, 0.12], haze = [0, 0, 0, 0], hazeCol = [0.5, 0.45, 0.6], yRange = 30, fireH = 7, wobble = 0, back = null, beamCol = [1, 0.8, 0.55] } = {}) {
+export function makeField({ fires = [], pools = [], beams = [], half = 48, shade = [1, 0, 1, 1], fireCol = [1.0, 0.42, 0.12], haze = [0, 0, 0, 0], hazeCol = [0.5, 0.45, 0.6], yRange = 30, fireH = 7, wobble = 0, beamCol = [1, 0.8, 0.55] } = {}) {
   const N = 128, data = new Uint8Array(N * N * 4);
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const x = ((i + 0.5) / N * 2 - 1) * half, z = ((j + 0.5) / N * 2 - 1) * half;
@@ -23,7 +22,7 @@ export function makeField({ fires = [], pools = [], beams = [], half = 48, shade
       const dx = x - L.x, dz = z - L.z, d2 = (dx * dx + dz * dz) / (L.r * L.r); if (d2 >= 1) continue;
       const v = (1 - d2) ** 2 * (L.i ?? 1); f += v; wy += L.y * v * v; w += v * v;
     }
-    for (const L of pools) { const d = Math.hypot((x - L.x) / (L.sx ?? 1), z - L.z) / L.r; if (d < 1) p = Math.max(p, smooth(1, L.core ?? 0.55, d) * (L.i ?? 1)); }
+    for (const L of pools) { const d = Math.hypot(x - L.x, z - L.z) / L.r; if (d < 1) p = Math.max(p, smooth(1, L.core ?? 0.55, d) * (L.i ?? 1)); }
     const o = (j * N + i) * 4;
     data[o] = clamp(f / 2, 0, 1) * 255; data[o + 1] = clamp(w ? wy / w / yRange : 0, 0, 1) * 255; data[o + 2] = clamp(p, 0, 1) * 255; data[o + 3] = 255;
   }
@@ -41,14 +40,13 @@ export function makeField({ fires = [], pools = [], beams = [], half = 48, shade
     uShade: { value: new THREE.Vector4(...shade) }, uFireCol: col(fireCol),
     uHaze: { value: new THREE.Vector4(...haze) }, uHazeC: col(hazeCol),
     uBeamA: { value: bA }, uBeamD: { value: bD }, uBeamC: col(beamCol),
-    uBack: { value: back ? new THREE.Vector4(...back.pos, back.r) : new THREE.Vector4(0, 0, 0, 0) }, uBackC: col(back ? back.col : [0, 0, 0]),
     uExcite: { value: 0 },
   };
 }
 
 export const FIELD_GLSL = /* glsl */`
 uniform sampler2D uField; uniform vec4 uFieldK; uniform vec4 uShade; uniform vec3 uFireCol; uniform vec4 uHaze; uniform vec3 uHazeC; uniform float uExcite;
-uniform vec4 uBeamA[${MAX_BEAMS}]; uniform vec4 uBeamD[${MAX_BEAMS}]; uniform vec3 uBeamC; uniform vec4 uBack; uniform vec3 uBackC;
+uniform vec4 uBeamA[${MAX_BEAMS}]; uniform vec4 uBeamD[${MAX_BEAMS}]; uniform vec3 uBeamC;
 vec4 rkField(vec3 w){ return textureLod(uField, w.xz*uFieldK.x + .5, 0.); }
 float rkSun(vec3 w, vec4 f){
   float n = textureLod(uNoise, w.xz*.012 + w.y*.01, 0.).r - .5;
@@ -68,19 +66,12 @@ vec3 rkExtra(vec3 w, vec3 n){
     float m = (1.-smoothstep(.45,1.15,d)) * step(0.,t) * (1.-smoothstep(D.w, D.w+A.w*2., t));
     c += uBeamC*m*(.25+.75*smoothstep(-.2,.4,dot(n,-D.xyz)));
   }
-  if (uBack.w > 0.) {
-    vec3 L = uBack.xyz - w; float d = length(L); L /= max(d,1e-3);
-    float a = max(1.-d/uBack.w, 0.);
-    c += uBackC*a*a*(.12+.88*smoothstep(-.1,.6,dot(n,L)));
-  }
   return c;
 }
 vec3 rkHaze(vec3 c, vec3 w){
   vec3 v = w - cameraPosition; float d = length(v);
   float h = (1.-exp(-max(d-uHaze.x,0.)*uHaze.y)) * (1.-smoothstep(0., max(uHaze.z,1.), w.y)*.5);
-  vec3 hc = uHazeC;
-  if (uBack.w > 0.) hc += uBackC*.35*pow(max(dot(v/max(d,1e-3), normalize(uBack.xyz-cameraPosition)),0.), 8.);
-  return mix(c, hc, min(h, uHaze.w));
+  return mix(c, uHazeC, min(h, uHaze.w));
 }
 `;
 

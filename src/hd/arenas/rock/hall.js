@@ -51,8 +51,7 @@ export function buildHall(A) {
     surf(W, C.gold, KIND.metal); W.ball(s * 2.4, 1.05, 13.6, 0.2, 0.2, 0.2, 8, 6);
   }
   surf(W, 0x1c1a26); for (const s of [-1, 1]) W.box(s * 22, -0.3, 0, 20, 0.5, 60, { b: 0 });
-  surf(W, C.red, KIND.plain); W.box(0, 0.02, 12.3, 3, 0.04, 1.3, { b: 0.01 });
-  surf(W, C.gold, KIND.metal); W.box(0, 0.03, 11.7, 3, 0.04, 0.08, { b: 0 });
+  surf(W, C.gold, KIND.metal); W.box(0, 0.015, 12.9, 3.2, 0.03, 0.12, { b: 0 });
 
   // ---- colonnade and side bays
   const bays = [-12, -6, 0, 6, 12, 18];
@@ -164,7 +163,7 @@ export function buildHall(A) {
     crystals(K, s * 8.2, 0, 0.4, 0.9, 0xffa040, 5); A.circ(s * 8.2, 0.4, 0.6);
     crystals(K, s * 8.3, 0, 6.6, 0.7, 0x58c0d8, 5); A.circ(s * 8.3, 6.6, 0.5);
   }
-  for (const z of [10.8, 6.0, -1.0]) for (const s of [-1, 1]) fire(s * 3.8, 0, z, 0.7, 1.3);
+  for (const [x, z] of [[3.9, 10.8], [4.4, 6.2], [4.2, -0.8]]) for (const s of [-1, 1]) fire(s * x, 0, z, 0.65, 1.3);
   A.inside = (x, z) => Math.abs(x) < 8.5 && z < 12.5 && z > -12.4;
 
   // ---- light
@@ -181,6 +180,6 @@ export function buildHall(A) {
   const motes = Array.from({ length: 30 }, () => ({ x: rnd(-8, 8), y: rnd(0, 5), z: rnd(-13, 12), s: 1 }));
   S.add(makeSparks(motes, { per: 3, rise: 4, col: [1.4, 1.0, 0.6], size: 0.035, speed: 0.07, spread: 3, drift: 1 }));
 
-  A.cam = { pitch: 0.34, dist: 11.5, minPitch: 0.22, maxYaw: 0.3, maxDist: 14 };
+  A.cam = { pitch: 0.32, dist: 12, minPitch: 0.22, maxYaw: 0.3, maxDist: 14 };
   return true;
 }

@@ -72,7 +72,9 @@ export function makeFlames(list, F) {
         vec3 c = vec3(1.15,.13,.01);
         c = mix(c, vec3(1.7,.5,.02), smoothstep(.2,.3,heat));
         c = mix(c, vec3(2.3,1.35,.25), smoothstep(.6,.72,heat));
-        float fog = 1.-exp(-length(vW-cameraPosition)*uFogDensity*.5);
+        float dist = length(vW-cameraPosition);
+        float fog = 1.-exp(-dist*uFogDensity*.5);
+        a *= smoothstep(2.5,5.,dist);
         c = hdDim(c)*(1.-fog*.6);
         gl_FragColor = vec4(c*a, a);
       }`,

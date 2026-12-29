@@ -1,16 +1,16 @@
 import * as THREE from 'three';
-import { rng, lerp } from '../../../core.js';
+import { rng } from '../../../core.js';
 import { toon } from '../../shared.js';
 import { FIELD_GLSL } from './stone.js';
 import { C, KIND, surf, rgb } from './geo.js';
 
-// Hanging banners and pennants, merged into one animated mesh.
+// Hanging banners merged into one animated mesh.
 
 export class Banners {
   constructor() { this.P = []; this.N = []; this.T = []; this.A = []; this.Cl = []; this.I = []; this.R = rng(12); }
-  /** Banner hanging from top center (x,y,z), facing direction ry. style 0 emblem, 1 chevrons, 2 pennant. */
+  /** Banner hanging from top center (x,y,z), facing direction ry. style 0 emblem, 1 chevrons. */
   add(x, y, z, ry, w, h, col = C.red, style = 0, amp = 1) {
-    const nu = style === 2 ? 2 : 6, nv = style === 2 ? 3 : 12, base = this.P.length / 3, c = Math.cos(ry), s = Math.sin(ry), ph = this.R() * 6.28, k = rgb(col);
+    const nu = 6, nv = 12, base = this.P.length / 3, c = Math.cos(ry), s = Math.sin(ry), ph = this.R() * 6.28, k = rgb(col);
     for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
       const u = i / nu, v = j / nv, lx = (u - 0.5) * w;
       this.P.push(x + lx * c, y - v * h, z - lx * s); this.N.push(s, 0, c); this.T.push(u, v);
@@ -26,14 +26,6 @@ export class Banners {
     K.rod([-w * 0.6, 0, 0], [w * 0.6, 0, 0], r, r, 6);
     for (const s of [-1, 1]) K.ball(s * w * 0.62, 0, 0, r * 2, r * 2, r * 2, 6, 4);
     K.pop(); K.pop();
-  }
-  /** String of pennants between two points. */
-  bunting(K, a, b, drop, n, size, cols) {
-    const at = (t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t) - drop * 4 * t * (1 - t), lerp(a[2], b[2], t)];
-    surf(K, 0x5a4a48, KIND.plain);
-    K.tube(Array.from({ length: 13 }, (_, i) => at(i / 12)), size * 0.03, 4);
-    const ry = Math.atan2(-(b[2] - a[2]), b[0] - a[0]);
-    for (let i = 0; i < n; i++) { const p = at((i + 0.5) / n); this.add(p[0], p[1], p[2], ry, size, size * 1.3, cols[i % cols.length], 2, 2.2); }
   }
   build(F) {
     const g = new THREE.BufferGeometry();
@@ -54,14 +46,13 @@ export class Banners {
         float octd(vec2 p){ p=abs(p); return max(max(p.x,p.y),(p.x+p.y)*.7071); }`,
       frag: /* glsl */`
         vec2 u = vUv; float asp = vA.z; float x = abs(u.x-.5)*2.;
-        float cut = vA.y > 1.5 ? 1.-u.y : vA.y > .5 ? .86+.14*x : 1.-.13*x;
+        float cut = vA.y > .5 ? .86+.14*x : 1.-.13*x;
         float edge = (cut-u.y)*asp*2.; // in half widths
-        if (vA.y > 1.5) edge = ((1.-u.y)-x);
         if (edge < 0.) discard;
         vec3 gold = vec3(.85,.52,.14), cream = vec3(.92,.82,.62);
         vec3 c = diffuseColor.rgb*(.9+.14*sin(u.x*16.+vA.x+u.y*2.))*(1.08-u.y*.3);
         float aa = max(fwidth(u.x)*2., .004);
-        if (vA.y < 1.5) {
+        {
           float d = min(1.-x, edge);
           float trim = smoothstep(.1-aa,.1+aa,d)*(1.-smoothstep(.19-aa,.19+aa,d));
           trim = max(trim, 1.-smoothstep(.12-aa,.12+aa,u.y*asp*2.));
