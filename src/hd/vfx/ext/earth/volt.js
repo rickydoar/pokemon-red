@@ -109,6 +109,7 @@ async function thunderwave(C) {
   shotD(C, { pts: hull(C.dh, R * 1.5 * (G ? 1.6 : 1), 0, D.h + (G ? 2.5 : 0.6)), pitch: 0.22, orbit: 0.25, k: 2 });
   C.o.position.copy(C.home); C.lunge(0);
   C.hit(); snd('electric');
+  if (!C.connected) { voltRing(S, b, R * 1.6, { pal, life: 0.3 }); S.setDim(0, 4); await C.wait(0.4); return; }
   const hold = G ? 1.0 : 0.75, bands = G ? 5 : 3;
   voltRing(S, b, R * 1.6, { pal, life: 0.3 }); voltWeb(S, C.dh, R * 1.7, { pal, life: hold + 0.2, glow: 0.5 });
   for (let i = 0; i < bands; i++) {

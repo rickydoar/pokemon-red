@@ -334,7 +334,8 @@ export function build(A) {
   const nature = createNature(plants, { arena: true }); Sc.add(nature.object);
   Sc.add(fx.build({ shaft: 0.55, mist: 0.28, gain: 1.0 }));
 
-  A.water = pool;
+  A.water = pool; A.waterCarry = false; // the pool remaps court impacts itself
+  A.cheer = (v = 1) => { excite = Math.max(excite, Math.min(1, v)); };
   A.waterDist = (x, z) => FLOOR + 0.5 - Math.hypot(x, z);
   A.floorAt = () => WY;
   A.camLimit = 21.5;

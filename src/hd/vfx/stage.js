@@ -138,7 +138,7 @@ export class Stage {
     try {
       w.ripple(p.x, p.z, s);
       // carry the disturbance out to the lake shore behind the arena
-      const wd = this.B.arena.waterDist; if (wd) { let z = p.z; for (let i = 0; i < 30 && wd(p.x - 4, z) > -3; i++) z -= 1.5; w.ripple(p.x - 4, z, s); }
+      const wd = this.B.arena.waterDist; if (wd && this.B.arena.waterCarry !== false) { let z = p.z; for (let i = 0; i < 30 && wd(p.x - 4, z) > -3; i++) z -= 1.5; w.ripple(p.x - 4, z, s); }
     } catch (e) { /* optional hook */ }
   }
   screen(p) { const v = p.clone().project(this.cam); return [clamp(v.x * 0.5 + 0.5, 0.1, 0.9), clamp(v.y * 0.5 + 0.5, 0.1, 0.9)]; }

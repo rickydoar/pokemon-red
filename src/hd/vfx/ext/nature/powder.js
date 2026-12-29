@@ -4,8 +4,7 @@ import { V, TAU, cnt, seg, rdir, ease, clamp, lerp, rand, SH, SP, NC, snd, NP, Q
 
 const _p = V(), _q = Q();
 
-// A miss shows up as the defender sidestepping right after C.hit().
-async function statusHit(C) { C.hit(); await C.wait(0.07); return C.D.c.obj.position.distanceTo(C.dh) < 0.05; }
+async function statusHit(C) { C.hit(); return C.connected; }
 
 // ---------- Sleep Powder ----------
 async function sleeppowder(C) {

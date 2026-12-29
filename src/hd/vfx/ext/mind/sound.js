@@ -16,7 +16,7 @@ export async function sing(C) {
   const S = C.S, A = C.A, D = C.D, Sg = C.surge, pal = MP.song, ka = scaleOf(A), kd = scaleOf(D), K = Sg ? 1.4 : 1;
   surgeOn(C, pal, 0.35);
   two(C, { top: Sg ? 3.8 : 1.3, ang: 0.4 });
-  emote(C, A, 'happy', 'happy', 1.0); snd('heal');
+  const sung = C.play('sing', 1.3) > 0; if (!sung) emote(C, A, 'happy', 'happy', 1.0); snd('heal');
   const a = mouthOf(C), b = C.target().add(V(0, bodyH(D) * 0.15, 0)), total = 1.05, grow = 0.6;
   const ns = Sg ? 3 : 1, W = 0.62 * (Sg ? 1.05 : 1) * clamp(ka, 0.9, 1.3);
   for (let j = 0; j < ns; j++) {
@@ -43,7 +43,7 @@ export async function sing(C) {
   }
   ripples(S, a, 1.2 * ka * K, 0.9, { pal, n: 3, speed: 2, op: 0.7 });
   S.emit(1.0, 24 * K, () => { const q = a.clone().lerp(b, rand()).add(rdir(0.9)); q.y += 1; S.P.add(SH.glint, q, V(0, 0.5, 0), { c: NOTES[Math.floor(rand(0, 5))], s: 0.28, life: 0.6, I: 1.4 }); });
-  await C.tw(1.0, (k, t) => { const e = Math.sin(Math.PI * t); C.o.rotation.z = C.rot0.z + Math.sin(t * TAU * 2) * 0.12 * e; C.o.position.y = Math.abs(Math.sin(t * TAU * 2)) * 0.15 * e; tint(C, 0xd8d0ff, t * 0.5); }, ease.lin);
+  await C.tw(1.0, (k, t) => { const e = Math.sin(Math.PI * t) * (sung ? 0.3 : 1); C.o.rotation.z = C.rot0.z + Math.sin(t * TAU * 2) * 0.12 * e; C.o.position.y = Math.abs(Math.sin(t * TAU * 2)) * 0.15 * e; tint(C, 0xd8d0ff, t * 0.5); }, ease.lin);
   C.o.rotation.copy(C.rot0); expr(C, A, null);
 
   const zk = clamp(kd, 0.9, 1.6) * (Sg ? 1.2 : 1);

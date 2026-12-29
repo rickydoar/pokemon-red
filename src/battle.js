@@ -11,6 +11,7 @@ import { POST } from './hd/shared.js';
 import { Director } from './hd/director.js';
 import { playEvolution } from './hd/battle/evolve.js';
 import { paceFor } from './hd/battle/pace.js';
+import { fitScale, extents } from './hd/battle/framing.js';
 import { leaderOf, leaderIntro, lastStand, aceEntrance, badgeMoment, levelCard, surgeCard, catchCard } from './hd/battle/ceremony.js';
 import './hd/battle/battle.css';
 import { el, esc, types, statusTag, hpClass, hpBar, monName, nav, pushUI, popUI, choose, floatText, flashScreen, fade, icon, itemIcon, uiAnim, uiAfter } from './ui.js';
@@ -39,10 +40,7 @@ export async function grantExp(m, amt, tell, onUp) {
 // Fit any creature to a readable battle size.
 function fitCreature(m, boost = 1.8, maxH = 3.4) {
   const c = makeCreature(m.id, m.shiny);
-  // The smallest bodies get a little extra so they stay readable across the field.
-  const tiny = clamp((1.3 - Math.max(c.height, c.radius * 1.35) * boost) / 0.4, 0, 1);
-  const k = Math.min(boost * (1 + tiny * 0.18), (maxH / c.height) * (['onix', 'gyarados'].includes(m.id) ? 1.15 : 1), (maxH * (['onix', 'gyarados'].includes(m.id) ? 1.1 : 0.8)) / c.radius);
-  return { c, s: c.scale * k, h: c.height * k, r: Math.max(0.7, c.radius * k), cy: c.center * k };
+  return { c, id: m.id, ...fitScale(c, m.id, boost, maxH) };
 }
 
 export async function evolve(m, to) {
@@ -74,6 +72,8 @@ class Battle {
     this.leader = leaderOf(this); this.onEnd = [];
   }
   shake(v) { this.sh = Math.max(this.sh, v); }
+  // Stir the crowd in arenas that have one.
+  cheer(v = 1) { if (!clock.skip) this.arena.cheer?.(v); }
   light(p, c, i) { const L = this.arena.fxLight; L.position.copy(p); L.position.x += 2; L.position.y += 2; L.color.set(c); L.intensity = Math.min(i, 160) * 0.3; }
   // ---------- camera ----------
   shot(kind, A, D, cut = true) { return this.director.shot(kind, A, D, cut); }
@@ -144,7 +144,7 @@ class Battle {
     const s = { ...fitCreature(m), b: battler(m), mine, home: V3(0, 0, mine ? this.gap : -this.gap) };
     s.c.battle = true;
     s.c.obj.position.copy(s.home); s.c.obj.rotation.y = mine ? Math.PI : 0; s.c.obj.scale.setScalar(s.s); this.scene.add(s.c.obj);
-    s.sh = this.arena.hd ? patch(0, 0, 0, s.r * 1.15 + 0.3, 0.3) : patch(0, 0, 0, s.r * 1.3 + 0.4, 0.45); this.scene.add(s.sh); s.c.update(0);
+    s.sh = this.arena.hd ? patch(0, 0, 0, s.r * 1.15 + 0.3, 0.3) : patch(0, 0, 0, s.r * 1.3 + 0.4, 0.45); this.scene.add(s.sh); s.c.update(0); if (!clock.skip) extents(s);
     this.sides.push(s); this[mine ? 'P' : 'E'] = s; return s;
   }
   drop(s) { if (!s) return; s.c.dispose(); s.sh.removeFromParent(); this.sides = this.sides.filter((x) => x !== s); }
@@ -175,7 +175,7 @@ class Battle {
       sfx('pop');
       // Notice if the set piece starts the intro itself, so it is not restarted.
       const play = s.c.play; if (play && !clock.skip) s.c.play = (n, ...a) => { const d = play.call(s.c, n, ...a); if (n === 'intro') played = d || 0; return d; };
-      if (ace) aceEntrance(this, s);
+      if (ace) { aceEntrance(this, s); this.cheer(1.2); } else this.cheer(0.6);
       await this.piece('sendOut', s);
       if (play) s.c.play = play;
       o.visible = true; o.scale.setScalar(s.s); s.c.flash(); o.position.copy(s.home);
@@ -200,7 +200,12 @@ class Battle {
     const need = [...G.S.party, ...this.foes].map((m) => m.id); loadCreatures(need);
     document.body.classList.add('wipe'); flashScreen('#fff', 0.8 * F); await fade(1, '#000', 450 * F); await loadCreatures(need);
     setBody('battle'); this.buildHud(); this.clickH = (e) => { if (!e.target.closest('button')) this.clicked = true; }; addEventListener('pointerdown', this.clickH);
-    G.view = this; POST.reset(); prewarmVFX(this);
+    G.view = this; POST.reset();
+    if (!clock.skip) {
+      const known = [...G.S.party, ...this.foes].flatMap((m) => m.moves.map((x) => x.id));
+      if (this.scripted) for (const sc of G.battleScript) for (const x of [sc?.p, sc?.e]) if (x) known.push(x.id || x);
+      prewarmVFX(this, known);
+    }
     this.gap = [...G.S.party, ...this.foes].some((m) => ['onix', 'gyarados'].includes(m.id)) ? 5.6 : 4.3;
     const me = makeHuman('red'); me.obj.position.set(-6, 0, this.gap + 6); me.obj.rotation.y = Math.PI; this.humans = [me];
     if (this.trainer) { const f = makeHuman(this.trainer.look); f.obj.position.set(1.5, 0, -this.gap - 5); this.humans.push(f); }
@@ -303,6 +308,7 @@ class Battle {
   gainSurge(v) { G.S.surge = clamp(G.S.surge + v, 0, 100); }
   async win() {
     music('win'); const h = this.humans[0]; h.cheer = 1;
+    this.cheer(1.5);
     if (this.P.b.m.hp > 0) await this.piece('victory', this.P);
     G.S.stats.wins++;
     if (this.trainer) {
@@ -391,6 +397,7 @@ class Battle {
     document.body.classList.add('cine');
     if (surge) {
       this.shot('attack', A, D); sfx('surge'); this.note(`${nm} unleashes a SURGE!`);
+      this.cheer(1);
       if (!clock.skip) { surgeCard(this, A, mv); document.body.classList.add('surging', 'surge-typed'); await this.piece('surgeCharge', A, mv); A.c.flash(); }
     }
     this.note(`${nm} used ${surge ? 'Surge ' : ''}${mv.name}!`);
@@ -416,12 +423,19 @@ class Battle {
       if (!clock.skip) clock.stop = surge ? 0.22 : heavy ? 0.13 : 0.06;
       this.shake(surge ? 1.4 : heavy ? 0.9 : res.eff < 1 ? 0.2 : 0.45); if (heavy) { flashScreen('#fff', surge ? 0.35 : 0.12); this.fov -= 6; }
       D.c.wobble = 1; D.c.flash(0xffffff, 0.9); D.c.play?.('hit', { power: heavy ? 1 : 0.5 });
+      if (heavy) this.cheer(d.m.hp <= 0 ? 1.3 : 0.9);
       if (!clock.skip) setPieces.impact(this, A, D, { heavy: !!heavy, surge: !!surge, eff: res.eff, crit: res.crit, ko: d.m.hp <= 0 });
       const dir = D.home.clone().sub(A.home).normalize(), kb = (heavy ? 1.2 : 0.5);
       anim(0.5, (k) => { D.c.flash(0xff6040, (1 - k) * 0.7); const y = D.c.obj.position.y; D.c.obj.position.copy(D.home).addScaledVector(dir, Math.sin(Math.min(1, k) * Math.PI) * kb * (1 - k * 0.5)); D.c.obj.position.y = y; if (k >= 1) D.c.flash(); }, ease.out);
       if (!A.mine) this.gainSurge(Math.min(30, (dealt / d.m.stats.hp) * 60)); else if (!surge) this.gainSurge(res.eff > 1 || res.crit ? 15 : 5);
     };
-    await playMove(this, A, D, mv, surge, impact); if (!fired) impact();
+    const imm = (mv.st === 'brn' && DEX[d.m.id].types.includes('fire')) || (mv.st === 'psn' && DEX[d.m.id].types.includes('poison')) || (mv.st === 'par' && DEX[d.m.id].types.includes('electric'));
+    // Tell the effect how the move will turn out, and learn which follow-up beats it already showed.
+    const failed = !mv.pow && (mv.heal ? m.hp >= m.stats.hp : mv.st ? !!d.m.status || imm : mv.conf ? !!d.conf : mv.stat ? ((T, [k, v]) => clamp(T.b.st[k] + v, -4, 4) === T.b.st[k])(mv.self ? A : D, mv.stat) : false);
+    const outcome = { missed: !!missed, immune: !missed && immune, failed };
+    await playMove(this, A, D, mv, surge, impact, outcome); if (!fired) impact();
+    const shown = outcome.shown || {};
+    const beat = (kind, ...args) => (shown[kind] === 'full' ? null : this.piece(kind === 'drain' ? 'heal' : kind, ...args));
     document.body.classList.remove('cine', 'surging', 'surge-typed'); if (dodge) await dodge; D.c.obj.position.copy(D.home);
     const dn = (D.mine ? '' : this.trainer ? 'Foe ' : 'Wild ') + nameOf(d.m);
     if (missed) return this.msg(`${nm}'s attack missed!`);
@@ -429,18 +443,17 @@ class Battle {
     if (res) {
       if (res.crit) await this.msg('A critical hit!', 0.7);
       if (res.eff > 1) await this.msg("It's super effective!", 0.8); else if (res.eff < 1) await this.msg("It's not very effective…", 0.8); else if (!res.crit) await wait(0.25 * this.pace.fx);
-      if (mv.drain) { if (m.hp < m.stats.hp) await this.piece('heal', A, 'drain', D); this.heal(A, Math.max(1, Math.floor(dealt * mv.drain))); }
+      if (mv.drain) { if (m.hp < m.stats.hp) await beat('drain', A, 'drain', D); this.heal(A, Math.max(1, Math.floor(dealt * mv.drain))); }
       if (mv.recoil) { A.c.wobble = 1; A.c.play?.('hit', { power: 0.3 }); } if (mv.recoil) this.hurt(A, Math.max(1, Math.floor(dealt * mv.recoil)));
     }
     const second = !mv.pow || (script ? (mv.ch || 0) >= 1 : rand() < (mv.ch || 0));
-    if (mv.heal) { if (m.hp >= m.stats.hp) return this.msg(`${nm}'s HP is full!`); const fx = this.piece('heal', A, 'move'); this.heal(A, Math.floor(m.stats.hp * mv.heal)); await fx; return this.msg(`${nm} regained health!`); }
+    if (mv.heal) { if (m.hp >= m.stats.hp) return this.msg(`${nm}'s HP is full!`); const fx = beat('heal', A, 'move'); this.heal(A, Math.floor(m.stats.hp * mv.heal)); await fx; return this.msg(`${nm} regained health!`); }
     if (!second || d.m.hp <= 0) return;
     if (mv.flinch && (script ? mv.flinch >= 1 : rand() < mv.flinch)) d.flinch = true;
     if (mv.st) {
-      const imm = (mv.st === 'brn' && DEX[d.m.id].types.includes('fire')) || (mv.st === 'psn' && DEX[d.m.id].types.includes('poison')) || (mv.st === 'par' && DEX[d.m.id].types.includes('electric'));
-      if (!d.m.status && !imm) { d.m.status = mv.st; if (mv.st === 'slp') d.m.slp = script ? 1 : randi(1, 2); this.card(D); const fx = this.piece('status', D, mv.st); this.tag(D, STATUS[mv.st][0]); await fx; await this.msg(`${dn} ${STATUS[mv.st][2]}!`); } else if (!mv.pow) await this.msg('But it failed!');
-    } else if (mv.conf) { if (!d.conf) { d.conf = script ? 3 : randi(2, 4); const fx = this.piece('status', D, 'conf'); this.tag(D, 'Confused'); await fx; await this.msg(`${dn} became confused!`); } else if (!mv.pow) await this.msg('But it failed!'); }
-    if (mv.stat) { const [k, v] = mv.stat, T = mv.self ? A : D, o = T.b.st[k]; T.b.st[k] = clamp(o + v, -4, 4); if (o === T.b.st[k]) { if (!mv.pow) await this.msg(`${STATNAMES[k]} won't go any ${v > 0 ? 'higher' : 'lower'}!`); } else { this.card(T); const fx = this.piece('stat', T, k, v); this.tag(T, `${STATNAMES[k]}`, v > 0 ? 'up' : 'dn'); await fx; await this.msg(`${mv.self ? nm : dn}'s ${STATNAMES[k]} ${Math.abs(v) > 1 ? 'sharply ' : ''}${v > 0 ? 'rose' : 'fell'}!`, 0.8); } }
+      if (!d.m.status && !imm) { d.m.status = mv.st; if (mv.st === 'slp') d.m.slp = script ? 1 : randi(1, 2); this.card(D); const fx = beat('status', D, mv.st); this.tag(D, STATUS[mv.st][0]); await fx; await this.msg(`${dn} ${STATUS[mv.st][2]}!`); } else if (!mv.pow) await this.msg('But it failed!');
+    } else if (mv.conf) { if (!d.conf) { d.conf = script ? 3 : randi(2, 4); const fx = beat('status', D, 'conf'); this.tag(D, 'Confused'); await fx; await this.msg(`${dn} became confused!`); } else if (!mv.pow) await this.msg('But it failed!'); }
+    if (mv.stat) { const [k, v] = mv.stat, T = mv.self ? A : D, o = T.b.st[k]; T.b.st[k] = clamp(o + v, -4, 4); if (o === T.b.st[k]) { if (!mv.pow) await this.msg(`${STATNAMES[k]} won't go any ${v > 0 ? 'higher' : 'lower'}!`); } else { this.card(T); const fx = beat('stat', T, k, v, shown.stat === 'light'); this.tag(T, `${STATNAMES[k]}`, v > 0 ? 'up' : 'dn'); await fx; await this.msg(`${mv.self ? nm : dn}'s ${STATNAMES[k]} ${Math.abs(v) > 1 ? 'sharply ' : ''}${v > 0 ? 'rose' : 'fell'}!`, 0.8); } }
   }
   async faint(s) {
     this.cards[s.mine ? 'P' : 'E'].classList.remove('on'); this.shot('face', s, this.other(s)); sfx('faint');

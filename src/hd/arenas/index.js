@@ -18,6 +18,8 @@ import * as river from './river.js';
 //   floorAt(x, z): ground height outside r=15, keeps cameras above terrain
 //   camLimit: maximum horizontal camera radius (for enclosed arenas)
 //   water: { ripple(x,z,s), setReflections(on) }, waterDist(x,z)
+//   cheer(v): stirs the crowd, v about 0..1.5
+//   waterCarry: false when water.ripple already carries court impacts to the water
 //   dust: hex color. Push per-frame work onto A.updaters as (dt, t, camera).
 const MODS = { meadow: { build: (A) => (buildHDArena(A), true) }, forest, autumn, cave, rock, water, river };
 export function buildArena(A, id) {

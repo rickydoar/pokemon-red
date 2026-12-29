@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { sfx } from '../../audio.js';
 import { GEO } from './geo.js';
+import { faceAt } from '../battle/framing.js';
 import { V, UP, TAU, cnt, seg, rdir, anim, wait, ease, clamp, lerp, rand, SH, PAL, CARD } from './stage.js';
 
 export const snd = (n) => { try { sfx(n); } catch (e) { /* audio is optional */ } };
@@ -220,8 +221,12 @@ export function hitBurst(S, p, K = 1, pal = PAL.hit, dir) {
 
 // ---------- choreography context ----------
 export class Ctx {
-  constructor(S, B, A, D, mv, surge, impact) {
+  constructor(S, B, A, D, mv, surge, impact, outcome) {
     Object.assign(this, { S, B, A, D, mv, surge: !!surge, _impact: impact, fired: false, landed: false });
+    // Known up front: missed, immune, and failed (a status move the target will shrug off).
+    this.outcome = outcome || null;
+    this.missed = !!outcome?.missed; this.immune = !!outcome?.immune; this.failed = !!outcome?.failed;
+    this.shown = {}; // beats this effect covered: { stat|status|heal|drain: 'full'|'light' }
     this.o = A.c.obj; this.home = A.home.clone(); this.dh = (D || A).home.clone();
     this.dir = D ? this.dh.clone().sub(this.home).setY(0) : V(0, 0, A.mine ? -1 : 1);
     if (this.dir.lengthSq() < 1e-4) this.dir.set(0, 0, A.mine ? -1 : 1);
@@ -243,9 +248,14 @@ export class Ctx {
     const yaw = c.obj.rotation.y, fw = Math.min(this.A.r, 1.8) * 0.75;
     return out.set(c.obj.position.x + Math.sin(yaw) * fw, c.obj.position.y + this.A.cy + this.A.h * 0.12, c.obj.position.z + Math.cos(yaw) * fw);
   }
+  // Where voices and breath leave the attacker. Differs from mouth() on models that fire from a stinger or cannon.
+  face(out = V()) { return faceAt(this.A, out) || this.mouth(out); }
   play(name, dur, s = this.A, extra) { let d = 0; const o = { dur, ...extra }; if ((name === 'shoot' || name === 'attack') && o.windup === undefined) o.windup = false;
     try { d = s.c.play?.(name, o) || 0; } catch (e) { d = 0; } if (s === this.A) this.acted = d > 0; return d; }
   lunge(v) { this.A.c.lunge = this.acted ? v * 0.35 : v; }
+  // True once hit() has fired and the move took effect, for status moves as well as attacks.
+  // `landed` keeps its older meaning and is set only by damaging hits.
+  get connected() { return this.fired && !this.missed && !this.immune && !this.failed; }
   hit() {
     if (this.fired) return this.landed; this.fired = true;
     this.S.cur = this; try { this._impact?.(); } finally { this.S.cur = null; }

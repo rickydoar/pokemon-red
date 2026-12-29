@@ -75,7 +75,7 @@ export async function leaderIntro(B, L, G) {
     // Challenger
     const Hm = heightOf(me), am = me.obj.position.clone().setY(Hm * 0.5);
     const v = card(B, 'clash', `<div class="clash-a"><small>Challenger</small><b>${esc(G.S.name)}</b>${balls(G.S.party.length)}</div><div class="clash-vs">VS</div><div class="clash-b"><small>Gym Leader</small><b>${esc(L.name)}</b>${balls(B.foes.length)}</div>`, col);
-    snd('bighit'); S.post({ flash: 0.25, ab: 0.4 }); B.shake(0.4);
+    snd('bighit'); S.post({ flash: 0.25, ab: 0.4 }); B.shake(0.4); B.cheer?.(1.2);
     act(me, 'point', { dur: 1.3 });
     await drive(B, 1.5, (k, p, l) => { p.copy(orbitH(me, lerp(-0.2, -0.55, k), lerp(4.2, 3.6, k), Hm * 0.6)); aimOff(p, am, l, 0.2); return 36; }, { featured: me, e: ease.out, roll: 0.04 });
     dismiss(v);
@@ -194,7 +194,7 @@ export async function badgeMoment(B, L, G) {
     S.task(60, (k, dt) => spin(dt));
     const land = () => {
       if (landed) return; landed = true;
-      snd('badge'); S.post({ flash: 0.35, col: 0xfff0c8, ab: 0.4, shock: 0.7, at });
+      snd('badge'); B.cheer?.(1.5); S.post({ flash: 0.35, col: 0xfff0c8, ab: 0.4, shock: 0.7, at });
       flare(S, at, 1.1, { pal: gold, life: 0.4, sx: 1.6, glow: 0.9 });
       ring(S, at, 1.4, { pal: gold, face: 'cam', life: 0.6, w: 0.15 }); 
       groundRing(S, spot, 7, { pal: gold, life: 0.9 });

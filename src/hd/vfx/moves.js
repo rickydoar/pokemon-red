@@ -35,13 +35,13 @@ async function ember(C) {
   const S = C.S, G = C.surge;
   surgeOn(C, F); C.camA({ d: G ? 1.4 : 1 });
   const ch = G ? 0.55 : 0.3; C.play('charge', ch);
-  gather(S, () => C.mouth(), 16, 1.3, { pal: F, over: ch * 0.5 });
-  S.emit(ch, 30, () => embers(S, C.mouth(), 1.4, 2, { l: 0.5 }));
-  await C.windup(ch, 0.35, (k) => { C.A.c.flash(0xff6020, k * 0.12); S.light(C.mouth(), 0xff7020, 60 * k); });
+  gather(S, () => C.face(), 16, 1.3, { pal: F, over: ch * 0.5 });
+  S.emit(ch, 30, () => embers(S, C.face(), 1.4, 2, { l: 0.5 }));
+  await C.windup(ch, 0.35, (k) => { C.A.c.flash(0xff6020, k * 0.12); S.light(C.face(), 0xff7020, 60 * k); });
   C.A.c.flash(); C.play('shoot', 0.8); C.lunge(1); snd('fire');
   const { p, look } = C.camTwo({ d: G ? 1.2 : 0.95, bias: 0.45, ly: G ? 1.5 : 0 }); C.cam(p.clone().addScaledVector(C.dir, 1.5), look, 46, false, 2);
   const n = G ? 9 : 4, fly = G ? 0.55 : 0.38, gap = G ? 0.07 : 0.11, r = G ? 0.6 : 0.38;
-  const a = C.mouth();
+  const a = C.face();
   flare(S, a, 1, { pal: F, life: 0.2 });
   for (let i = 0; i < n; i++) {
     const b = C.front(0.3).add(i ? rdir(0.6 * (G ? 2 : 1)) : V());
@@ -67,7 +67,7 @@ async function flamethrower(C) {
   const S = C.S, G = C.surge, K = G ? 1.7 : 1;
   S.setDim(G ? 0.7 : 0.45); surgeOn(C, F);
   C.camA({ d: 1.15, h: -0.3, fov: 44 }); C.play('charge', 0.55);
-  gather(S, () => C.mouth(), 36, 2.6, { pal: F, over: 0.3 });
+  gather(S, () => C.face(), 36, 2.6, { pal: F, over: 0.3 });
   S.emit(0.55, 40, () => flames(S, C.home.clone().add(V(rand(-1, 1) * C.A.r, 0.2, rand(-1, 1) * C.A.r)), 1.4, 2, { s: 0.35 }));
   glowAt(S, C.home, 4, { pal: F, ground: true, life: 0.8 });
   await C.windup(0.55, 0.5, (k) => { C.A.c.flash(0xff6020, k * 0.15); S.shake(0.08); S.light(C.mid(), 0xff7020, 120 * k); });
@@ -79,15 +79,15 @@ async function flamethrower(C) {
   const env = (t) => [ease.in(seg(t, dur - 0.05, total)), ease.out(seg(t, 0, travel * 1.4))];
   let core;
   [[1.35, -0.3, 0.3, 9], [1, 0.0, 0.08, 10], [0.55, 0.4, 0, 11]].forEach(([s, heat, e0, order], i) => {
-    const f = S.tube('fire', { a: C.mouth(), b, life: total, r0: 0.15 * K, r1: R * s, curve: 0.8, cap: 0.12, wob: [0.25 * K, 2.5, 16, 1.0], lobe: [5, 0.3, 0.8, i], flow: [i ? 1 : 2, 0.2, 0.3 * (i - 1), -3 - i * 0.5], mask: [0, 0.05, 0.4, 0], ext: [heat, 0.45, 0, 0], glow: 1, order,
-      fn: (f) => { const [t0, t1] = env(f.t); const m0 = C.mouth(), e = i === 2 ? m0.clone().lerp(b, 0.75) : b.clone().add(V(0, 0.6 * K, 0)); f.path(m0, e, m0.clone().lerp(e, 0.6).add(V(0, -0.3, 0))); f.win(t0, t1); f.ero = e0 + seg(f.t, dur, total) * 0.8; f.u.uLobe.value.w = f.t * 6; } });
+    const f = S.tube('fire', { a: C.face(), b, life: total, r0: 0.15 * K, r1: R * s, curve: 0.8, cap: 0.12, wob: [0.25 * K, 2.5, 16, 1.0], lobe: [5, 0.3, 0.8, i], flow: [i ? 1 : 2, 0.2, 0.3 * (i - 1), -3 - i * 0.5], mask: [0, 0.05, 0.4, 0], ext: [heat, 0.45, 0, 0], glow: 1, order,
+      fn: (f) => { const [t0, t1] = env(f.t); const m0 = C.face(), e = i === 2 ? m0.clone().lerp(b, 0.75) : b.clone().add(V(0, 0.6 * K, 0)); f.path(m0, e, m0.clone().lerp(e, 0.6).add(V(0, -0.3, 0))); f.win(t0, t1); f.ero = e0 + seg(f.t, dur, total) * 0.8; f.u.uLobe.value.w = f.t * 6; } });
     core ||= f;
   });
   // tongues peeling upward off the stream
   for (let i = 0; i < 14 * K; i++) S.after(0.1 + (i / (14 * K)) * (dur - 0.2), () => { const q = core.at(rand(0.35, 0.95)); const e = q.clone().addScaledVector(C.dir, rand(1.5, 3)).add(V(rand(-1, 1) * R, rand(1, 2.2) * K, 0)); streak(S, q, e, { kind: 'fire', c1: q.clone().lerp(e, 0.5).add(V(0, -0.4, 0)), r: 0.4 * K, life: 0.4, len: 0.9, flow: [1, 0.4, 0, -2] }); });
   for (let i = 0; i < 4; i++) S.after(travel + 0.2 + i * 0.22, () => fireBloom(S, b.clone().add(rdir(0.5)), 1.3 * K, 0.55));
   S.emit(dur, 30 * K, () => { const q = core.at(rand(0.3, 1) * core.u.uWin.value.y); flames(S, q, 1.4, 5, { dir: C.dir, s: 0.45 * K, r: R * 0.5 }); embers(S, q, 1.4, 4, { r: R * 0.6 }); });
-  S.post({ blur: 0.4, flash: 0.12, col: 0xffb060, at: C.mouth() });
+  S.post({ blur: 0.4, flash: 0.12, col: 0xffb060, at: C.face() });
   glowAt(S, C.at(C.dist * 0.5), 7 * K, { pal: F, ground: true, life: total, glow: 0.4 });
   await C.wait(travel);
   C.hit(); fireBurst(S, C.front(), 1.5 * K); hitPost(C, b, 1.6); S.shake(0.7); surgeHit(C, F, b, false);
@@ -265,7 +265,7 @@ async function withdraw(C) {
   await C.tw(0.25, (k) => { C.o.scale.set(A.s * (1 + 0.08 * (1 - k)), A.s * (1 - (acted ? 0 : 0.15) * (1 - k)), A.s * (1 + 0.08 * (1 - k))); if (acted) C.o.scale.setScalar(A.s); C.lunge(-0.5 * (1 - k)); });
 }
 async function debuff(C, pal = PAL.down) {
-  const S = C.S, D = C.D; C.hit(); snd('debuff'); C.dFlash = true;
+  const S = C.S, D = C.D; C.hit(); if (!C.connected) return C.wait(0.35); snd('debuff'); C.dFlash = true;
   chevrons(S, D, false, pal); groundRing(S, C.dh, 2.5, { pal, life: 0.6 });
   D.c.wobble = 0.7; C.play('hit', 0.5, D, { power: 0.2 });
   await C.tw(0.55, (k, t) => D.c.flash(pal[1], Math.sin(t * Math.PI) * 0.18));
@@ -314,7 +314,7 @@ async function growl(C) {
   await C.tw(0.3, (k) => { C.lunge(-k); if (!A.c.hd) C.o.scale.setScalar(A.s * (1 + 0.08 * k)); }, ease.out);
   C.play('shoot', 0.7); snd('whoosh');
   C.camTwo({ d: 0.95, bias: 0.45, back: 0.5 });
-  const a = C.mouth(), b = C.target();
+  const a = C.face(), b = C.target();
   ring(S, a, 1.5, { pal, face: 'cam', life: 0.3 });
   for (let i = 0; i < 5; i++) {
     const d = i * 0.09;

@@ -108,3 +108,17 @@ export function ghostSource(c) {
     },
   };
 }
+
+// Skinned and rigid samples for shader prewarming.
+let warmGeo, warmSkel;
+export function warmGhost(S) {
+  if (!warmGeo) {
+    warmGeo = new THREE.PlaneGeometry(1, 1);
+    warmGeo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(new Array(16).fill(0), 4));
+    warmGeo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(new Array(16).fill(0.25), 4));
+    warmSkel = new THREE.Skeleton([new THREE.Bone()]);
+  }
+  const a = getMat(), b = getMat(), g = new THREE.Group(), sk = new THREE.SkinnedMesh(warmGeo, b);
+  sk.bind(warmSkel); g.add(new THREE.Mesh(warmGeo, a), sk);
+  driver(S, g, 1, null, () => pool.push(a, b));
+}

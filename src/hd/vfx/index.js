@@ -4,7 +4,7 @@ import { clock } from '../../core.js';
 import { stageOf, peekStage, dropStage } from './stage.js';
 import { MAT_KINDS, getMat, freeMat } from './mats.js';
 import { GEO } from './geo.js';
-import { runMove, hasMove } from './run.js';
+import { runMove, hasMove, warmMoves } from './run.js';
 import * as P from './pieces.js';
 import * as ST from '../battle/status.js';
 import * as CAP from '../battle/capture.js';
@@ -13,15 +13,16 @@ import { takeBall } from '../battle/ball.js';
 
 export const hasHDMove = hasMove;
 
-// Returns true when it handled the move (and called impact()).
-export async function playHDMove(B, A, D, mv, surge, impact) {
+// Returns true when it handled the move (and called impact()). `outcome` is described in run.js.
+export async function playHDMove(B, A, D, mv, surge, impact, outcome) {
   if (clock.skip || !B?.scene) return false;
-  return runMove(B, A, D, mv, surge, impact);
+  return runMove(B, A, D, mv, surge, impact, outcome);
 }
 
 // Called once per battle after the arena is ready, to compile shaders ahead of time.
+// `moves` limits extension effects to the listed move ids.
 let warmRT;
-export function prewarmVFX(B) {
+export function prewarmVFX(B, moves) {
   try {
     if (!B?.scene) return;
     const S = stageOf(B), r = ctx.renderer;
@@ -30,6 +31,7 @@ export function prewarmVFX(B) {
     const g = new THREE.Group(), mats = MAT_KINDS.map((k) => { const m = getMat(k), mesh = new THREE.Mesh(GEO.quad(), m); mesh.frustumCulled = false; g.add(mesh); return m; });
     glyphsOf(S); boltPath(S, [], 0, 0, 0);
     const ball = takeBall('pokeball'); g.add(ball.obj);
+    const ext = warmMoves(B, moves); if (ext) g.add(ext.root);
     const prev = r.getRenderTarget();
     warmRT ||= new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType });
     try {
@@ -37,7 +39,7 @@ export function prewarmVFX(B) {
       r.setRenderTarget(warmRT);
       r.compile(g, B.camera, B.scene);
       r.compile(S.root, B.camera, B.scene);
-    } finally { r.setRenderTarget(prev); mats.forEach(freeMat); ball.release(); }
+    } finally { r.setRenderTarget(prev); mats.forEach(freeMat); ball.release(); ext?.done(); }
   } catch (e) { console.warn('vfx prewarm failed', e); }
 }
 
