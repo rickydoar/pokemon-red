@@ -404,7 +404,7 @@ export function buildMuseum(A) {
   }, 48));
   addFloor(A, R, tex, { style: 2, tile: 1.5, sheen: 0.16, grout: 0.14, vary: 0.05 });
   mount(A, cached('museum', layout), R);
-  A.cam = { pitch: 0.52, dist: 13, minPitch: 0.4, maxYaw: 0.4, maxDist: 16 };
+  A.cam = { pitch: 0.49, dist: 13, minPitch: 0.4, maxYaw: 0.4, maxDist: 16 };
 
   const S = A.scene, put = (o, x, y, z) => { o.position.set(x, y, z); S.add(o); return o; };
   // chamber contents
