@@ -30,7 +30,7 @@ void main(){
   vec3 c1 = vC.rgb, c2 = vD.rgb; float ax = abs(x); float L = vL.x;
   vec4 n = texture2D(uTex, vec2(x*.2+c1.g*3.1, L*.1-uTime*1.1));
   vec3 c = c1; float a = 0.; vec3 g = vec3(0.);
-  float ends = smoothstep(0.,.1,l)*smoothstep(1.,.93,l);
+  float ends = smoothstep(0.,.1,l)*(1.-smoothstep(.93,1.,l));
   if (st==0) { // silk: translucent body, one bright hem, fine threads
     float f = (1.-ax) + (n.b-.5)*.25 - .12 - ero;
     float cov = aa(0.,f);
@@ -38,11 +38,11 @@ void main(){
     float back = step(vL.y, 0.);
     float hem = aa(.72, s)*cov;
     float thr = aa(.62, texture2D(uTex, vec2(x*.6+c1.r, L*.05-uTime*.8)).b);
-    c = mix(c1, c2, smoothstep(.1,.9,s)*.8);
+    c = mix(c1, c2, smoothstep(.2,1.,s)*.7);
     c = mix(c, c1*.8+c2*.1, back*.5);
-    c = mix(c, vec3(1.), hem*.55+thr*.2);
-    a = cov*mix(.55,.95,max(hem, s*.6));
-    g = c*cov*I*(.25+.45*hem+.2*thr);
+    c = mix(c, vec3(1.), hem*.45+thr*.15);
+    a = cov*mix(.65,.95,max(hem, s*.6));
+    g = c*cov*I*(.2+.4*hem+.15*thr);
   } else if (st==1) { // clean energy line
     float f = 1.-ax - ero*.8 - (n.b-.5)*ero;
     a = aa(.4,f);

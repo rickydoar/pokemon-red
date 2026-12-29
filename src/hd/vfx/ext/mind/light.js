@@ -5,13 +5,14 @@ import { G, spr } from './sprites.js';
 import { E, wave, arcs, seal, glintLine, rays, glow } from './cards.js';
 import { R, ribbon, bez, bez3 } from './ribbons.js';
 import { M, solid, starGeo, lightColumn, lotus } from './solids.js';
-import { sizeOf, scaleOf, radOf, bodyH, baseOf, flash, expr, frame, two, surgeOn, impact, scatter, spiral, twinkles } from './common.js';
+import { behind, follows, emote, sizeOf, scaleOf, radOf, bodyH, baseOf, flash, expr, frame, two, surgeOn, impact, scatter, spiral, twinkles } from './common.js';
 
 // ---------- Recover: motes of vitality gather and a lotus of light blooms ----------
 export async function recover(C) {
   const S = C.S, A = C.A, Sg = C.surge, pal = MP.heal, pal2 = MP.heal2, ka = scaleOf(A), rd = radOf(A), K = Sg ? 1.45 : 1, H = bodyH(A), y0 = baseOf(A);
   surgeOn(C, pal, 0.4);
-  const F = frame(C, A, { ang: 0.7, pitch: 0.25, pad: 0.5, wide: 1.2 * ka * K + (Sg ? 1.6 : 0), top: 0.8 * ka * K, push: 0.08 });
+  const LR = (rd + 1.4 * ka) * (Sg ? 1.2 : 1);
+  const F = frame(C, A, { ang: 0.7, pitch: 0.22, pad: 0.5, wide: 1.2 * ka * K + (Sg ? 1.6 : 0), top: 0.8 * ka * K, push: 0.06, pts: [0, 1, 2, 3].map((i) => C.home.clone().add(V(Math.cos(i * 1.571) * LR, y0, Math.sin(i * 1.571) * LR))) });
   expr(C, A, 'closed'); snd('heal');
   const c = C.mid(), gatherT = 0.65, lift = 0.25 * K;
   seal(S, C.home.clone().setY(Math.max(0, y0 - 0.3)), (rd + 1.5) * K, 2.0, { kind: E.lotus, pal, glow: 1, ...(y0 > 0.4 ? { face: V(0, 1, 0) } : {}) });
@@ -25,20 +26,20 @@ export async function recover(C) {
   }
   await C.tw(gatherT, (k) => { flash(A, pal[1], 0.25 * k); C.o.position.y = lift * k; }, ease.io);
 
-  C.hit(); expr(C, A, 'happy');
+  C.hit(); emote(C, A, 'happy', 'happy', 1.0);
   const bed = C.home.clone().setY(y0 > 0.4 ? y0 - 0.25 : 0);
-  lotus(S, bed, (rd + 1.4 * ka) * (Sg ? 1.2 : 1), (H * 0.6 + 0.2) * (Sg ? 1.25 : 1), 1.3, { pal, glow: 0.9 });
-  lightColumn(S, C.home, (rd + 0.3) * K, (A.h + 5) * K, 1.3, { pal, glow: 0.6, op: 0.8 });
+  lotus(S, bed, LR, (H * 0.6 + 0.2) * (Sg ? 1.25 : 1), 1.3, { pal, glow: 0.9 });
+  lightColumn(S, bed, (rd + 0.3) * K, (H + 5) * K, 1.3, { pal, glow: 0.6, op: 0.8 });
   spiral(S, C.home.clone().setY(y0), rd + 0.4, H + 1.5 * K, 1.1, { n: 2, pals: [pal2, pal], w: 0.14 * ka * K, spin: 6, turns: 1.2, twist: 1 });
   wave(S, bed, (rd + 3) * K, { pal, w: 0.035, life: 0.6, face: bed.y > 0 ? V(0, 1, 0) : 'ground', order: 4 });
   flare(S, c, 1.2 * ka * K, { pal: pal2, life: 0.3 });
-  rays(S, scr(S, c, 0, 0, -rd), sizeOf(A) * 2.2 * K, 1.2, { pal: pal2, glow: Sg ? 0.55 : 0.8 });
+  rays(S, scr(S, c, 0, 0, -rd), sizeOf(A) * 2.2 * K, 1.2, { pal: pal2, glow: Sg ? 0.6 : 0.9, pull: behind(F, A) });
   glowAt(S, C.home, 5 * ka, { pal, ground: true, life: 1.3, glow: 0.6 });
-  for (let i = 0, N = cnt(9 * K); i < N; i++) {
-    const an = Math.atan2(F.r.z, F.r.x) + (i % 2 ? 0 : Math.PI) + rand(-0.9, 0.9), r = rd + rand(0.4, 1.2);
+  for (let i = 0, N = cnt((follows(C) ? 6 : 9) * K); i < N; i++) {
+    const an = Math.atan2(F.r.z, F.r.x) + (i % 2 ? 0 : Math.PI) + rand(-0.6, 0.6), r = rd + rand(0.6, 1.4);
     spr(S, G.plus, V(C.home.x + Math.cos(an) * r, y0 + rand(0.4, H + 0.2), C.home.z + Math.sin(an) * r), { v: V(0, rand(1.2, 2.2), 0), c: i % 3 ? 0x50e898 : 0xffd050, s: rand(0.24, 0.36) * clamp(ka, 0.9, 1.5), life: rand(0.8, 1.1), delay: rand(0.05, 0.5), I: 0.7 });
   }
-  for (let i = 0, N = cnt(30 * K); i < N; i++) { const an = rand(0, TAU), r = rand(0.3, rd + 1.2); S.P.add(SH.spark, V(C.home.x + Math.cos(an) * r, rand(0, 1 + y0), C.home.z + Math.sin(an) * r), V(0, rand(2, 5), 0), { c: i % 2 ? pal[2] : pal2[2], s: 0.04, life: rand(0.6, 1), delay: rand(0, 0.6), str: 0.05, I: 2 }); }
+  for (let i = 0, N = cnt(30 * K); i < N; i++) { const an = rand(0, TAU), r = rand(0.3, rd + 1.2); S.P.add(SH.spark, V(C.home.x + Math.cos(an) * r, y0 + rand(0, 1), C.home.z + Math.sin(an) * r), V(0, rand(2, 5), 0), { c: i % 2 ? pal[2] : pal2[2], s: 0.04, life: rand(0.6, 1), delay: rand(0, 0.6), str: 0.05, I: 2 }); }
   twinkles(S, c, 16 * K, sizeOf(A) * K, [pal[2], pal2[2]], { over: 0.9, rise: 1, s: 0.28 });
   if (Sg) { S.post({ flash: 0.15, col: 0xc0ffd8, shock: 0.6, at: c }); lotus(S, bed.clone().setY(Math.max(0, bed.y - 0.2)), rd + 2.6 * ka, 1.6, 1.4, { pal: pal2 }); }
   await C.tw(1.0, (k, t) => { flash(A, pal[1], 0.3 * (1 - ease.out(t))); C.o.position.y = lift * (1 - ease.io(t)); }, ease.lin);
@@ -57,7 +58,8 @@ export async function swift(C) {
   const n = Sg ? 16 : 8, ch = Sg ? 0.6 : 0.38, fly = Sg ? 0.5 : 0.42, span = Sg ? 0.6 : 0.48;
   const s0 = 0.44 * clamp(ka, 0.9, 1.4) * (Sg ? 1.25 : 1), fan = (radOf(A) + 0.9 * ka) * (Sg ? 1.7 : 1);
   const c = C.mid(), top = C.at(1.5, 0, A.h + 3.4);
-  const F = two(C, { top: Sg ? 4 : 1.8, ang: 0.5, pts: [c.clone().addScaledVector(C.dir, -fan).setY(c.y + fan), c.clone().addScaledVector(C.dir, -fan), ...(Sg ? [top.clone().add(V(0, 2.2, 0))] : [])] });
+  const fr0 = fan * (Sg ? 1.4 : 1), arc = C.at(C.dist * 0.3, 0, c.y + fr0 + 1.3 * C.K);
+  const F = two(C, { top: Sg ? 4 : 1.8, ang: 0.5, drift: 0.5, pts: [c.clone().addScaledVector(C.dir, -fr0).setY(c.y + fr0), c.clone().addScaledVector(C.dir, -fr0), arc, ...(Sg ? [top.clone().add(V(0, 2.2, 0)), C.dh.clone().addScaledVector(C.dir, 3.2).setY(D.cy), C.dh.clone().setY(D.cy + 3.5)] : [])] });
   C.play('charge', ch); snd('item');
   const rt = F.r.clone().setY(0).normalize(), ez = (t) => t * t * 0.6 + t * 0.4;
   let hits = 0;

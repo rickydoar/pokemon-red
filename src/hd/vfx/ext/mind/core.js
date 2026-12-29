@@ -16,9 +16,9 @@ export const MP = {
   hex: [0x4a1a90, 0xa850ff, 0xe0b0ff, 0xffffff],
   leer: [0x30060f, 0xe0203a, 0xff7a50, 0xfff0c8],
   fang: [0x1e0c38, 0x6a30c0, 0xc8a0ff, 0xffffff],
-  fairy: [0xd0409a, 0xff78c0, 0xffc4e6, 0xffffff],
-  lilac: [0x7a58d8, 0xb090ff, 0xe0d4ff, 0xffffff],
-  mint: [0x30a0b8, 0x78d8f0, 0xd0f4ff, 0xffffff],
+  fairy: [0xc02a88, 0xff58b0, 0xffa8dc, 0xffffff],
+  lilac: [0x6a40d0, 0xa070ff, 0xd4c0ff, 0xffffff],
+  mint: [0x2088b0, 0x50c8f0, 0xb0ecff, 0xffffff],
   moon: [0x7a50d0, 0xf080d0, 0xffd0ee, 0xfffbe8],
   night: [0x0c0c34, 0x2c2470, 0x8a5ac8, 0xffe8f8],
   song: [0x5a48c8, 0x9c84ff, 0xdcd2ff, 0xffffff],
@@ -70,7 +70,17 @@ varying vec2 vUv; varying vec3 vN; varying vec3 vW; varying vec3 vO;
 uniform vec4 uEro; // erosion, opacity, time, glow
 uniform vec4 uA; uniform vec4 uB; uniform vec4 uC;
 uniform vec3 uC0; uniform vec3 uC1; uniform vec3 uC2; uniform vec3 uC3;
+uniform float uPull; // view depth backdrop geometry is compressed toward
 `;
+// Backdrops keep their place on screen but test depth just behind the fighters, so scenery never cuts into them.
+export const PULL = /* glsl */`
+vec4 project(vec3 w){
+  vec4 mv = viewMatrix*vec4(w,1.);
+  if (uPull>0. && -mv.z>uPull) mv.xyz *= (uPull+(-mv.z-uPull)*.02)/(-mv.z);
+  return projectionMatrix*mv;
+}`;
+export const CARD_VS = /* glsl */`
+void main(){ vUv=uv; vO=position; vN=vec3(0.,0.,1.); vW=(modelMatrix*vec4(position,1.)).xyz; gl_Position=project(vW); }`;
 
 const v4 = () => ({ value: new THREE.Vector4() });
 const col = () => ({ value: new THREE.Color() });
@@ -79,20 +89,24 @@ export function defMat(kind, vs, fs, o = {}) { DEFS[kind] = { vs, fs, o }; }
 function getMat(kind) {
   const m = pools[kind]?.pop(); if (m) return m;
   const { vs, fs, o } = DEFS[kind];
-  const mat = shader({ ...PREMUL, side: THREE.DoubleSide, ...o, vertexShader: HEAD + vs, fragmentShader: HEAD + LIB + fs,
-    uniforms: { uTex: { value: vfxTex() }, uEro: v4(), uA: v4(), uB: v4(), uC: v4(), uC0: col(), uC1: col(), uC2: col(), uC3: col() } });
+  const mat = shader({ ...PREMUL, side: THREE.DoubleSide, ...o, vertexShader: HEAD + PULL + vs, fragmentShader: HEAD + LIB + fs,
+    uniforms: { uTex: { value: vfxTex() }, uPull: { value: 0 }, uEro: v4(), uA: v4(), uB: v4(), uC: v4(), uC0: col(), uC1: col(), uC2: col(), uC3: col() } });
   mat.userData.kind = kind; mat.userData.side = mat.side;
   return mat;
 }
+
+// Backdrop layers draw after arena scenery effects (up to 9) and before the shared effects (from 10).
+export const layer = (o) => (o < 10 ? 9 + (o + 1) / 12 : o);
 
 // Effect object that lives in the shared stage list.
 export class MFx {
   constructor(S, kind, geo, o = {}) {
     this.S = S; this.mat = getMat(kind); this.u = this.mat.uniforms;
-    this.mesh = new THREE.Mesh(geo || GEO.quad(), this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = o.order ?? 12;
+    this.mesh = new THREE.Mesh(geo || GEO.quad(), this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = layer(o.order ?? 12); this.mesh.userData.noReflect = true;
     this.u.uEro.value.set(o.ero || 0, o.op ?? 1, rand(0, 5), o.glow ?? 0.8);
     this.u.uA.value.set(...(o.a || [0, 0, 0, 0])); this.u.uB.value.set(...(o.b || [0, 0, 0, 0])); this.u.uC.value.set(...(o.c || [0, 0, 0, 0]));
     this.pal(o.pal || MP.psy);
+    this.u.uPull.value = o.pull || 0;
     this.mat.depthTest = o.depthTest ?? true; this.mat.side = o.side ?? this.mat.userData.side;
     this.t = 0; this.life = o.life ?? 1; this.fn = o.fn; this.dead = false; this.speed = 1; this.delay = o.delay || 0;
     S.root.add(this.mesh); S.list.push(this);
@@ -102,6 +116,7 @@ export class MFx {
   set ero(v) { this.u.uEro.value.x = v; } get ero() { return this.u.uEro.value.x; }
   set op(v) { this.u.uEro.value.y = v; } get op() { return this.u.uEro.value.y; }
   set glow(v) { this.u.uEro.value.w = v; }
+  set pull(v) { this.u.uPull.value = v; }
   kill() { if (this.dead) return; this.dead = true; this.mesh.removeFromParent(); (pools[this.mat.userData.kind] ||= []).push(this.mat); this.onKill?.(); }
 }
 export function spawn(S, kind, geo, o = {}) {

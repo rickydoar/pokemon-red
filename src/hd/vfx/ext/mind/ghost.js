@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { shader } from '../../../shared.js';
 import { PREMUL, COMMON } from '../../mats.js';
-import { driver } from './core.js';
+import { driver, layer } from './core.js';
 
 const VS = /* glsl */`
 #include <common>
@@ -88,7 +88,7 @@ export function ghostSource(c) {
       const mat = getMat(); mat.uniforms.uC1.value.set(pal[1]); mat.uniforms.uC2.value.set(pal[2]);
       const root = new THREE.Group();
       root.position.copy(src.position); root.quaternion.copy(src.quaternion); root.scale.copy(src.scale);
-      const add = (g) => { g.frustumCulled = false; g.renderOrder = 8; root.add(g); };
+      const add = (g) => { g.frustumCulled = false; g.renderOrder = layer(8); root.add(g); };
       if (merged) add(new THREE.Mesh(merged, mat));
       for (const { m, local } of parts) {
         const g = new THREE.SkinnedMesh(m.geometry, mat); g.bind(m.skeleton, m.bindMatrix);

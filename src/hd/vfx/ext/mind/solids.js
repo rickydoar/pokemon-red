@@ -27,7 +27,7 @@ void main(){
     p.y *= 1.-near*.6; vO = vec3(near, 0., 0.);
   }
   vW = (modelMatrix*vec4(p,1.)).xyz; vN = mat3(modelMatrix)*normal;
-  gl_Position = projectionMatrix*viewMatrix*vec4(vW,1.);
+  gl_Position = project(vW);
 }`;
 const FS = /* glsl */`
 void main(){
@@ -118,7 +118,7 @@ void main(){
   vec3 p = d*r + vec3(0.,0.,t*uA.w);
   vUv = vec2(uv.x, t*uA.w); vO = vec3(uv.y, t, 0.);
   vW = (modelMatrix*vec4(p,1.)).xyz; vN = mat3(modelMatrix)*d;
-  gl_Position = projectionMatrix*viewMatrix*vec4(vW,1.);
+  gl_Position = project(vW);
 }`;
 const BEAM_FS = /* glsl */`
 void main(){
@@ -140,9 +140,9 @@ void main(){
 defMat('beam', BEAM_VS, BEAM_FS, { side: THREE.FrontSide });
 
 // ---------- sky backdrop dome ----------
-// uA: unused, star amount, coverage below the horizon, height over which it fades in from the ground. uB.xyz: direction of a glow source, w strength.
+// uA: least coverage at the horizon, star amount, coverage below the horizon, view elevation over which it fades in. uB.xyz: direction of a glow source, w strength.
 const SKY_VS = /* glsl */`
-void main(){ vO = position; vUv = uv; vN = normal; vW = (modelMatrix*vec4(position,1.)).xyz; gl_Position = projectionMatrix*viewMatrix*vec4(vW,1.); }`;
+void main(){ vO = position; vUv = uv; vN = normal; vW = (modelMatrix*vec4(position,1.)).xyz; gl_Position = project(vW); }`;
 const SKY_FS = /* glsl */`
 void main(){
   vec3 d = normalize(vO); float T = uEro.z; float h = d.y;
@@ -151,9 +151,10 @@ void main(){
   vec3 c = mix(uC2, uC1, smoothstep(0.,.25,h+(n-.5)*.1));
   c = mix(c, uC0, smoothstep(.15,.7,h));
   float a = uEro.w*mix(uA.z, 1., smoothstep(-.1,.12,h+(n-.5)*.08));
-  if (uA.w>0.) a *= smoothstep(0., uA.w, vW.y+(n-.5)*uA.w*.6);
+  vec3 vd = normalize(vW-cameraPosition);
+  if (uA.w>0.) a *= max(uA.x, smoothstep(-.04, uA.w, vd.y+(n-.5)*uA.w*.5));
   vec3 g = vec3(0.);
-  float src = max(dot(normalize(vW-cameraPosition), normalize(uB.xyz+vec3(0.,1e-4,0.))),0.);
+  float src = max(dot(vd, normalize(uB.xyz+vec3(0.,1e-4,0.))),0.);
   g += uC2*pow(src,8.)*.5*uB.w + uC3*pow(src,40.)*.4*uB.w;
   if (uA.y>0.) {
     vec2 sp = vec2(q.x*160., h*50.); vec2 id = floor(sp); vec2 f = fract(sp)-.5;
@@ -235,7 +236,7 @@ export function beam(S, o = {}) {
   f.fn = o.fn; f.fn?.(f, 0, 0); return f;
 }
 export function lightColumn(S, p, r, h, life, o = {}) {
-  return column(S, { glow: 1, ...o, life, fn: (f, k) => { f.mesh.position.set(p.x, 0, p.z); const e = ease.out(seg(k, 0, 0.2)), rr = r * (0.5 + 0.5 * e) * (1 - k * 0.4); f.mesh.scale.set(rr, h * (0.4 + 0.6 * e), rr); f.op = (o.op ?? 1) * (1 - seg(k, 0.45, 1)); } });
+  return column(S, { glow: 1, ...o, life, fn: (f, k) => { f.mesh.position.set(p.x, p.y, p.z); const e = ease.out(seg(k, 0, 0.2)), rr = r * (0.5 + 0.5 * e) * (1 - k * 0.4); f.mesh.scale.set(rr, h * (0.4 + 0.6 * e), rr); f.op = (o.op ?? 1) * (1 - seg(k, 0.45, 1)); } });
 }
 export function lotus(S, p, r, h, life, o = {}) {
   return solid(S, M.petal, lotusGeo(), { order: 12, side: THREE.DoubleSide, y: 1, ...o, life, fn: (f, k) => {
@@ -244,10 +245,10 @@ export function lotus(S, p, r, h, life, o = {}) {
     f.A.y = e; f.op = Math.min(1, k * 8) * (1 - seg(k, 0.65, 1));
   } });
 }
-// Tinted sky dome enclosing the arena.
+// Tinted sky dome around the camera.
 export function skyDome(S, life, o = {}) {
-  const src = o.src || V(0, 1, 0);
-  return spawn(S, 'sky', domeGeo(), { order: 1, ...o, life, glow: o.alpha ?? 0.85, a: [0, o.stars ?? 0, o.floor ?? 0, o.fade || 0], b: [src.x, src.y, src.z, o.srcI ?? 0], fn: (f, k) => {
-    if (o.at) f.mesh.position.copy(o.at); f.mesh.scale.setScalar(o.r || 60); f.op = Math.min(1, f.t / (o.inn || 0.4)) * (1 - seg(f.t, life - (o.out || 0.5), life));
+  const src = o.src || V(0, 1, 0), shut = !!S.indoor; // enclosed arenas get a heavier veil
+  return spawn(S, 'sky', domeGeo(), { order: 1, ...o, life, glow: o.alpha ?? 0.85, a: [shut ? 0.5 : 0, o.stars ?? 0, o.floor ?? 0, (o.fade || 0) * (shut ? 0.7 : 1)], b: [src.x, src.y, src.z, o.srcI ?? 0], fn: (f, k) => {
+    f.mesh.position.copy(S.cam.position); f.mesh.scale.setScalar(o.r || 60); f.op = Math.min(1, f.t / (o.inn || 0.4)) * (1 - seg(f.t, life - (o.out || 0.5), life));
   } });
 }

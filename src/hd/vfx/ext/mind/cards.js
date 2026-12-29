@@ -1,20 +1,17 @@
 import { faceCam } from '../../kit.js';
 import { V, ease, seg, rand, TAU, lerp } from '../../stage.js';
-import { defMat, spawn } from './core.js';
+import { defMat, spawn, CARD_VS as VS } from './core.js';
 
 // uA: kind, progress, param, param. uB, uC: extra params.
 export const K = { wave: 0, arcs: 1, ripple: 2, jag: 3, rays: 4, veil: 5, streak: 6, speed: 7, crack: 8, arc: 9, halo: 10, glow: 11 };
 export const E = { eye: 0, plot: 1, seal: 2, swirl: 3, lotus: 4, gate: 5, moon: 6 };
-
-const VS = /* glsl */`
-void main(){ vUv=uv; vO=position; vN=vec3(0.,0.,1.); vW=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`;
 
 const PRE = /* glsl */`
 float ringL(float r, float R, float w){ return fill(abs(r-R)-w); }
 // Tapered crescent along a circle: u in 0..1 around, n segments, len 0..1 of each.
 float crescent(float r, float u, float R, float w, float n, float len){
   float f = fract(u*n)/len; if (f>1.) return 1.;
-  float t = pow(sin(PI*f), .8)*mix(.45,1.,f);
+  float t = pow(max(sin(PI*f),0.), .8)*mix(.45,1.,f);
   return abs(r-R) - w*t;
 }
 void main(){
@@ -78,12 +75,19 @@ const FX = PRE + /* glsl */`
     c = mix(uC3, uC2, aa(.35,q)); c = mix(c, uC1, aa(.7,q));
     g = c*a*I*.5;
   } else if (kind==4) { // light rays
-    float r1 = texture2D(uTex, vec2(u*2.+T*.02, .5)).b, r2 = texture2D(uTex, vec2(u*3.-T*.015,.15)).b;
-    float m = smoothstep(.5,.8,r1*.6+r2*.4)*(1.-smoothstep(.15,1.,r))*smoothstep(.05,.3,r);
-    g = mix(uC2,uC1,r)*m*I;
+    float m = 0.;
+    for (int j=0;j<2;j++){ // two counter-turning layers of soft tapered spokes
+      float fj = float(j); float n = 11.+fj*6.;
+      float s = fract(u + T*(fj*2.-1.)*.025 + fj*.31)*n; float i = mod(floor(s),n)+fj*17.;
+      float f = abs(fract(s)-.5)*2.; float h = hsh(i+3.1);
+      float L = .55+.45*h; float w = .25+.5*hsh(i+8.3);
+      m += (1.-smoothstep(w*.3,w,f))*(1.-smoothstep(L*.3,L,r))*(.55+.45*sin(T*3.+h*20.))*(.8-fj*.3);
+    }
+    m = min(m,1.2)*smoothstep(.05,.3,r);
+    g = mix(uC2,uC1,r)*m*I*.8;
   } else if (kind==5) { // soft veil
     float n = texture2D(uTex, p*.4+vec2(T*.04,0.)).r;
-    float m = 1.-smoothstep(.15,.95,r+(n-.5)*.3);
+    float m = (1.-smoothstep(.15,.95,r+(n-.5)*.3))*(1.-smoothstep(.85,1.,r));
     c = uC0; a = m*uA.z; g = uC1*m*m*I*.3;
   } else if (kind==6) { // anamorphic streak
     vec2 q = abs(p);
@@ -214,11 +218,12 @@ const EMBLEM = PRE + /* glsl */`
   } else if (kind==3) { // hypnotic spiral. z arms, w spin
     float s = r*2.4 - (an/TAU)*uA.z + T*uA.w;
     float f = fract(s);
-    float w = .2*(1.-smoothstep(.4,.95,r));
+    float w = .24*(1.-smoothstep(.45,.85,r));
     float band = fill(abs(f-.5)-w), core = fill(abs(f-.5)-w*.4);
     float mask = smoothstep(.0,.12,r)*step(.01,w);
-    float rim = fill(abs(f-.5)-w-.06)*mask;
-    c = mix(uC0, mix(uC1, uC3, core*.8), band); a = max(band, rim*.8)*mask*.92; g = c*band*mask*I*.5;
+    float disc = fill(r-.78), rim = fill(abs(r-.78)-.035);
+    c = mix(uC0, mix(uC1, uC3, core*.8), band*mask); c = mix(c, uC2, rim);
+    a = max(max(disc*.7, rim*.95), band*mask*.97); g = (c*band*mask*.5 + uC1*(rim*.6+exp(-max(r-.78,0.)*12.)*.5*edge))*I;
   } else if (kind==4) { // lotus seal
     float R1 = T*.4;
     float m = ringL(r,.92,.012)+ringL(r,.28,.01);

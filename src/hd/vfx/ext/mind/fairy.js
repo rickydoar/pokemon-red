@@ -6,10 +6,10 @@ import { G, spr } from './sprites.js';
 import { K as CARD, E, card, emblem, place, wave, arcs, seal, glintLine, rays, glow } from './cards.js';
 import { R, PROF, ribbon, bez, helix } from './ribbons.js';
 import { M, solid, hoop, orb, lightColumn, lotus, skyDome } from './solids.js';
-import { mouthOf, sizeOf, scaleOf, radOf, bodyH, baseOf, flash, onEnd, frame, two, inShot, surgeOn, impact, scatter, motes, orbiters, spiral, twinkles } from './common.js';
+import { behind, strike, mouthOf, sizeOf, scaleOf, radOf, bodyH, baseOf, flash, onEnd, frame, two, inShot, surgeOn, impact, scatter, motes, orbiters, spiral, twinkles } from './common.js';
 
-const PETALS = [0xff7ac0, 0xffa8d8, 0xc8a0ff, 0xffd6ee];
-const FLIES = [0xff80c8, 0xb890ff, 0x80d8ff];
+const PETALS = [0xff5aae, 0xff90cc, 0xb080ff, 0xffc0e4];
+const FLIES = [0xff60b8, 0xa070ff, 0x50c8ff];
 const petals = (S, p, n, sp, o = {}) => scatter(S, G.petal, p, n, sp, { cols: PETALS, s: 0.17, life: 1.5, g: 1.2, drag: 2.2, wob: 4, spin: 8, flip: 7, I: 0.4, ...o });
 const flies = (S, p, n, sp, o = {}) => scatter(S, G.fly, p, n, sp, { cols: FLIES, s: 0.3, life: 1.4, g: -1.5, drag: 2, wob: 6, I: 0.6, ...o });
 
@@ -34,20 +34,23 @@ function loopPath(a, b, o) {
 // ---------- Fairy Wind: curling ribbons of breeze carrying petals and butterflies ----------
 export async function fairywind(C) {
   const S = C.S, A = C.A, D = C.D, Sg = C.surge, pal = MP.fairy, pal2 = MP.lilac, ka = scaleOf(A), kd = scaleOf(D), K = Sg ? 1.6 : 1;
-  surgeOn(C, pal, 0.25);
+  surgeOn(C, pal, 0.35);
   frame(C, A, { ang: 0.8, pad: Sg ? 0.8 : 0.6, top: 0.6 * K });
   const ch = Sg ? 0.55 : 0.38, lift = 0.35 * K; C.play('charge', ch); snd('whoosh');
   const fa = C.home.clone().setY(baseOf(A));
-  spiral(S, fa, radOf(A) + 0.5, bodyH(A) + 0.8 * K, ch + 0.4, { n: 3, pals: [pal, pal2], w: 0.16 * ka * K, spin: 9, twist: 1 });
+  spiral(S, fa, radOf(A) + 0.5, bodyH(A) + 0.8 * K, ch + 0.4, { n: Sg ? 5 : 4, pals: [pal, pal2, pal, MP.mint], w: 0.2 * ka * (Sg ? 1.3 : 1), spin: 9, twist: 1 });
+  orbiters(S, G.fly, fa, Sg ? 6 : 3, radOf(A) + 0.9, { exact: true, cols: FLIES, y: bodyH(A) * 0.3, rise: bodyH(A) * 0.6, w: 7, life: ch + 0.25, s: 0.3 * ka, bob: 0.25 });
+  seal(S, C.home, radOf(A) + 1.2 * K, ch + 0.6, { kind: E.lotus, pal, glow: 0.9 });
   orbiters(S, G.petal, fa, 18 * K, radOf(A) + 0.6, { cols: PETALS, rise: bodyH(A) + 0.5, w: 8, life: ch + 0.3, over: 0.15, s: 0.17 * ka });
   await C.tw(ch, (k) => { C.o.position.y = lift * k; C.lunge(-0.6 * k); flash(A, pal[1], 0.2 * k); }, ease.out);
   flash(A); C.play('shoot', 0.8); C.lunge(1); snd('psychic');
-  two(C, { top: Sg ? 3.5 : 1.8, ang: 0.4, extra: Sg ? 1 : 0 });
+  const rd = radOf(D) + 0.4, fd = C.dh.clone().setY(baseOf(D) * 0.5), H = bodyH(D) + 1.6 * K * (Sg ? 2.2 : 1);
+  two(C, { top: Sg ? 3.5 : 1.8, ang: 0.4, extra: Sg ? 1 : 0.2, drift: 0.4, topD: Sg ? 3 : 0.8, pts: [C.dh.clone().addScaledVector(C.dir, Sg ? radOf(D) + 3.2 : rd * 1.5).setY(fd.y + H * 0.6)] });
   const a = mouthOf(C), b = C.target(), fly = 0.55, n = Sg ? 9 : 6, pals = [pal, pal2, pal, MP.mint];
   for (let i = 0; i < n; i++) {
     const m = i / (n - 1) - 0.5, loop = i % 3 === 1;
     const lane = ((i * 0.618 + 0.3) % 1);
-    const path = loopPath(a.clone(), b.clone().add(rdir(0.4 * kd)), { x: m * 3 * K, y: loop ? 0.6 * K : (-0.6 + lane * 3.2) * K, ph: i * 1.7, at: 0.4 + (i % 2) * 0.15 + (i > 3 ? 0.12 : 0), r: loop ? 0.7 * K : 0 });
+    const path = loopPath(a.clone(), b.clone().add(rdir(0.4 * kd)), { x: m * 3 * K, y: loop ? 0.8 * K : (-0.8 + lane * 3.6) * K, ph: i * 1.7, at: 0.4 + (i % 2) * 0.15 + (i > 3 ? 0.12 : 0), r: loop ? 0.7 * K : 0 });
     const d = i * 0.04, life = fly * 1.8, pp = pals[i % 4];
     ribbon(S, path, { pal: pp, w: (loop ? 0.24 : 0.3) * K, life, delay: d, win: 0.8, ease: ease.lin, n: 80, prof: PROF.leaf, I: 0.7, twist: loop ? 0 : 1.2 });
     ribbon(S, (u, out) => { path(u, out); out.y += 0.28 * K * Math.sin(u * 9 + i); return out; }, { st: i % 2 ? R.line : R.air, pal: pp, c2: 0xffffff, w: (i % 2 ? 0.05 : 0.3) * K, life, delay: d + 0.05, win: 0.7, ease: ease.lin, n: 80, prof: PROF.leaf });
@@ -59,14 +62,21 @@ export async function fairywind(C) {
       } });
     }
   }
+  // a soft body of wind under the ribbons, and a stream of sparkle
+  for (let i = 0; i < 3; i++) ribbon(S, loopPath(a.clone(), b.clone(), { x: (i - 1) * 1.2 * K, y: (0.3 + i * 0.8) * K, ph: i * 2.1 }), { st: R.air, pal: pals[i === 2 ? 3 : i], w: 0.75 * K, life: fly * 1.7, delay: i * 0.05, win: 0.9, ease: ease.lin, n: 48, prof: PROF.leaf, op: 0.55 });
+  for (let i = 0, N = cnt(26 * K); i < N; i++) {
+    const path = loopPath(a.clone(), b.clone(), { x: rand(-1.5, 1.5) * K, y: rand(-0.5, 2.6) * K, ph: rand(0, 6) }), s0 = rand(0.14, 0.26) * K;
+    spr(S, G.glint, a, { c: i % 3 ? 0xffc0e8 : 0xffffff, life: fly, delay: rand(0, 0.35), I: 1.3, fn: (s, k) => { path(k, s.p); s.size = s0 * Math.sin(Math.PI * k); s.rot = k * 3; } });
+  }
   S.grassWave(C.home, 10, 0.9);
   await C.tw(fly, (k) => { C.o.position.y = lift * (1 - k); });
-  C.hit(); impact(C, b, pal);
-  const rd = radOf(D) + 0.4, fd = C.dh.clone().setY(baseOf(D) * 0.5), H = bodyH(D) + 1.6 * K * (Sg ? 2.2 : 1);
+  const hit = strike(C); impact(C, b, pal);
   spiral(S, fd, rd, H, 1.0, { n: Sg ? 7 : 4, pals, w: 0.2 * kd * K, r1: rd * 1.6, spin: 10, turns: 1.1, twist: 1 });
   spiral(S, fd, rd * 1.2, H, 0.9, { n: 2, pal, st: R.air, w: 0.4 * kd, r1: rd * 1.8, spin: 8 });
   orbiters(S, G.petal, fd, 28 * K, rd * 1.1, { cols: PETALS, rise: H, w: 9, r1: 1.7, life: 0.9, over: 0.2, s: 0.19 * kd });
   wave(S, b, 2.3 * kd * K, { pal, w: 0.05 });
+  arcs(S, b, 2 * kd * K, { pal: pal2, life: 0.6, spin: 7 });
+  glow(S, b, 2.6 * kd * K, 0.7, { pal, glow: 0.7 });
   flare(S, b, 1.4 * kd * K, { pal, life: 0.3 });
   scatter(S, G.heart, b, 5 * K, 6 * kd, { cols: [0xff70b8, 0xffa0d8], s: 0.26 * kd, life: 0.8 });
   scatter(S, G.bloom, b, 5 * K, 6 * kd, { cols: PETALS, s: 0.24 * kd, life: 1.0, spin: 5, g: 1 });
@@ -78,7 +88,7 @@ export async function fairywind(C) {
     S.setDim(0, 2.5);
   }
   const r0 = C.drot0;
-  await C.tw(Sg ? 0.75 : 0.5, (k, t) => { D.c.wobble = 0.6; D.c.obj.position.y = Math.sin(Math.PI * t) * (Sg ? 2.2 : 0.4); if (Sg) D.c.obj.rotation.y = r0.y + ease.io(t) * TAU * 2; else D.c.obj.rotation.z = r0.z + Math.sin(t * 12) * 0.1 * (1 - t); C.lunge(1 - t); }, ease.lin);
+  await C.tw(Sg ? 0.75 : 0.5, (k, t) => { C.lunge(1 - t); if (!hit) return; D.c.wobble = 0.6; D.c.obj.position.y = Math.sin(Math.PI * t) * (Sg ? 2.2 : 0.4); if (Sg) D.c.obj.rotation.y = r0.y + ease.io(t) * TAU * 2; else D.c.obj.rotation.z = r0.z + Math.sin(t * 12) * 0.1 * (1 - t); }, ease.lin);
   petals(S, b, 18 * K, 6 * kd * K, { r: 0.8, up: 1.5 });
   flies(S, b, 4 * K, 4 * kd, { r: 0.8, up: 1 });
   await C.wait(0.15);
@@ -96,17 +106,17 @@ export async function moonblast(C) {
   // Hang the moon at a chosen spot of the current shot, well behind the fighters.
   const sky = V(); let MR = 1;
   const hang = (F, x, y, size, back) => { const s = inShot(F, x, y, F.d + back); sky.copy(s.p); MR = s.hh * size; };
-  hang(F, -fwd * 0.32, 0.4, Sg ? 0.46 : 0.4, 9);
-  const domeAt = C.at(C.dist / 2);
-  const dome = skyDome(S, total + 0.5, { pal: MP.night, alpha: 0.9, stars: 1, src: sky.clone().sub(F.pos).normalize(), srcI: 1, inn: 0.45, out: 0.7, r: 22, at: domeAt, fade: 6, floor: 1 });
+  hang(F, -fwd * 0.32, 0.36, Sg ? 0.44 : 0.4, 9);
+  let pull = behind(F, A) + 1;
+  const dome = skyDome(S, total + 0.5, { pal: MP.night, alpha: 0.9, stars: 1, src: sky.clone().sub(F.pos).normalize(), srcI: 1, inn: 0.45, out: 0.7, r: 40, pull, fade: 0.3, floor: 1 });
   const moonAt = sky.clone(), mlife = total + 0.3;
   C.play('charge', ch); snd('psychic');
   solid(S, M.moon, GEO.sphere(), { pal: [0x6a58c0, 0xa888e0, 0xf2c8dc, 0xfff6e0], life: mlife, glow: 0.8, order: 5, fn: (f) => {
     const e = ease.out(seg(f.t, 0, 0.7)); moonAt.copy(sky); moonAt.y -= (1 - e) * MR * 1.2;
-    f.mesh.position.copy(moonAt); f.mesh.scale.setScalar(MR * (0.8 + 0.2 * e));
+    f.mesh.position.copy(moonAt); f.mesh.scale.setScalar(MR * (0.8 + 0.2 * e)); f.pull = pull;
     f.op = Math.min(1, f.t / 0.35) * (1 - seg(f.t, mlife - 0.6, mlife));
   } });
-  card(S, CARD.halo, { pal, life: mlife, order: 4, glow: 1, fn: (f) => { place(S, f.mesh, moonAt); f.mesh.scale.setScalar(MR * 2.4); f.A.y = seg(f.t, 0.15, 0.7); f.op = 1 - seg(f.t, mlife - 0.6, mlife); } });
+  card(S, CARD.halo, { pal, life: mlife, order: 4, glow: 1, fn: (f) => { place(S, f.mesh, moonAt); f.pull = pull; f.mesh.scale.setScalar(MR * 2.4); f.A.y = seg(f.t, 0.15, 0.7); f.op = 1 - seg(f.t, mlife - 0.6, mlife); } });
 
   let g = 0.01;
   const parts = [
@@ -127,8 +137,9 @@ export async function moonblast(C) {
   await C.tw(ch, (k, t) => { g = R0 * ease.out(seg(t, 0.15, 1)); C.o.position.y = lift * k; C.lunge(-0.7 * k); flash(A, pal[1], 0.25 * k); tint(C, 0xb8b4ff, k * 0.8); S.light(src, pal[1], 120 * k); S.shake(0.06 * k); }, ease.out);
 
   flash(A); C.play('shoot', 0.8); C.lunge(1.1); snd('whoosh');
-  const F2 = two(C, { top: Sg ? 4.5 : 3, ang: 0.3, pitch: 0.03, fov: 48, extra: Sg ? 1.5 : 0.6, topA: lift + R0 * 2 });
-  hang(F2, -fwd * 0.3, 0.52, Sg ? 0.36 : 0.32, 10);
+  const F2 = two(C, { top: Sg ? 4.5 : 3, ang: 0.3, pitch: 0.03, fov: 48, extra: Sg ? 1.5 : 0.6, topA: lift + R0 * 2, drift: 0.5 });
+  hang(F2, -fwd * 0.3, 0.48, Sg ? 0.34 : 0.3, 10);
+  pull = dome.pull = behind(F2, A, D) + 2.5;
   const sd = sky.clone().sub(F2.pos).normalize(); dome.B.set(sd.x, sd.y, sd.z, 1);
   const b = C.front(0.2), path = bez(src, src.clone().lerp(b, 0.5).add(V(0, 1.4 * K, 0)), b);
   const follow = (len) => (r, k, t) => { r.b = ease.in(seg(t, 0, fly)); r.a = Math.max(r.b - len, ease.in(seg(t, fly, fly * 2))); };
@@ -140,11 +151,11 @@ export async function moonblast(C) {
   parts.forEach((f) => f.kill());
 
   const p = C.target(), KR = clamp(kd, 0.9, 1.5) * K;
-  C.hit(); impact(C, p, pal, 1.8);
+  const hit = strike(C); impact(C, p, pal, 1.8);
   S.post({ flash: Sg ? 0.35 : 0.22, col: 0xffd0f0, blur: 0.6, ab: 0.7, shock: 1, at: p }); S.shake(1);
   orb(S, { pal, life: 0.45, glow: 1.5, order: 20, fn: (f, k) => { f.mesh.position.copy(p); f.mesh.scale.setScalar(R0 * (1 + 2.2 * ease.out(k))); f.ero = 0.1 + k * 0.95; } });
   // a great crescent blooms behind the blast
-  emblem(S, E.moon, { pal, life: 1.1, order: 6, glow: 1, fn: (f, k) => {
+  emblem(S, E.moon, { pal, life: 1.1, order: 6, glow: 1, pull: behind(F2, D), fn: (f, k) => {
     place(S, f.mesh, scr(S, p, 0, 1.2 * KR, -radOf(D) - 1.5), 'cam', lerp(-0.8, 0.3, ease.out(k)));
     f.mesh.scale.setScalar(3.2 * KR * (0.5 + 0.5 * ease.out(seg(k, 0, 0.4)))); f.A.y = seg(k, 0, 0.15); f.op = 1 - seg(k, 0.5, 1);
   } });
@@ -171,5 +182,5 @@ export async function moonblast(C) {
     }
   }
   S.after(0.5, () => S.setDim(0, 2.5));
-  await C.tw(tail, (k, t) => { tint(C, 0xb8b4ff, 0.8 * (1 - t)); C.o.position.y = lift * (1 - ease.io(t)); C.lunge(1 - t); D.c.obj.position.y = Math.sin(Math.PI * Math.min(1, t * 1.3)) * (Sg ? 1.8 : 0.6); }, ease.lin);
+  await C.tw(tail, (k, t) => { tint(C, 0xb8b4ff, 0.8 * (1 - t)); C.o.position.y = lift * (1 - ease.io(t)); C.lunge(1 - t); if (hit) D.c.obj.position.y = Math.sin(Math.PI * Math.min(1, t * 1.3)) * (Sg ? 1.8 : 0.6); }, ease.lin);
 }

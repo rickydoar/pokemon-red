@@ -123,7 +123,7 @@ void main(){
   } else if (sh==17) { // soft cloud puff
     float n = texture2D(uTex, q*.35+seed*3.7+k*.1).r;
     float f = 1.-r+(n-.5)*.5;
-    a = smoothstep(.1,.7,f)*.8;
+    a = smoothstep(.1,.7,f)*.8*(1.-smoothstep(.8,1.,r));
     c = mix(base*vec3(.75,.72,.95), base, smoothstep(-.5,.4,q.y+(n-.5)));
     g = base*a*I*.3;
   } else if (sh==18) { // crystal shard

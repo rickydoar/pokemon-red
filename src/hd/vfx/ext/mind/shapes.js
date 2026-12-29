@@ -1,74 +1,105 @@
 import { faceCam } from '../../kit.js';
 import { seg, ease, lerp } from '../../stage.js';
-import { defMat, spawn, scr } from './core.js';
-
-const VS = /* glsl */`
-void main(){ vUv=uv; vO=position; vN=vec3(0.,0.,1.); vW=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`;
+import { defMat, spawn, CARD_VS as VS, scr } from './core.js';
 
 // Spectral maw. uA: openness 0..1, unused, flash.
 const MAW = /* glsl */`
-#define MW .8
-// One curved fang hanging down from root (x0, 0). Returns distance; shade in .y.
+#define MW .7
+#define GW .8
+// One curved fang hanging down from root (x0, 0). Returns distance and the side for shading.
 vec2 fang(vec2 q, float x0, float w, float L, float bend){
   float t = clamp(-q.y/L, 0., 1.);
   float cx = x0 + bend*t*t;
   float hw = w*pow(1.-t, .8)*(1.+.25*sin(t*PI));
-  float d = max(abs(q.x-cx)-hw, max(q.y-.06, -q.y-L));
-  return vec2(d, (q.x-cx)/max(hw,.01));
+  float d = max((abs(q.x-cx)-hw)*.85, max(q.y-.2, -q.y-L));
+  return vec2(d, (q.x-cx)/max(hw,.012));
 }
 // Jaw line: both jaws share their corners, so the mouth opens like a lens.
-float archE(float x){ return max(0., 1.-(x*x)/(MW*MW)); }
-float archY(float x, float h){ return h*pow(archE(x),.5); }
-void jaw(vec2 q, float h, float lower, float sc, out float gum, out vec2 tooth, out float inside){
-  float x = q.x; float ax = abs(x);
-  float y = archY(x, h);
-  float env = max(0., 1.-ax*ax/(.88*.88));
-  float n = texture2D(uTex, vec2(x*.55+lower*.37, q.y*.35-uEro.z*1.1)).b;
-  float n2 = texture2D(uTex, vec2(x*.7+.3+lower*.5, q.y*.5-uEro.z*.8)).r;
-  float th = (.08+.14*n*n+.04*n2)*pow(env,.5)*sc;
-  float slope = 1./(1.+abs(h)*ax*ax*5.);
-  gum = max(max((y-.035-q.y), (q.y-(y+th)))*slope, ax-.88);
-  inside = max((q.y-y)*slope, ax-MW);
-  vec2 m = vec2(ax, q.y);
-  tooth = vec2(1.,0.);
+float archY(float x, float h, float W){ return h*pow(max(0., 1.-(x*x)/(W*W)), .62); }
+// Approximate signed distance above an arch.
+float archD(vec2 q, float h, float W){
+  float x = clamp(q.x, -W*.985, W*.985);
+  float e = 1.-(x*x)/(W*W);
+  float y = h*pow(e,.62);
+  float s = h*.62*pow(e,-.38)*(-2.*x)/(W*W);
+  float d = (q.y-y)/sqrt(1.+s*s);
+  float over = abs(q.x)-W*.985;
+  return over>0. ? length(vec2(over, max(q.y-y,0.))) : d;
+}
+// Shadow jaw: a thick crescent trailing swept licks of flame.
+float gumD(vec2 q, float h, float lower, float sc){
+  float ax = abs(q.x);
+  float lift = max(q.y-archY(q.x,h,MW),0.);
+  float u = ax*3.6 - min(lift,.3)*2.2*smoothstep(0.,.25,ax) + lower*.5 + .1*(1.-lower);
+  float tri = 1.-abs(fract(u)-.5)*2.;
+  float lick = pow(tri,1.7)*(.8+.2*sin(uEro.z*15.+floor(u)*2.4+sign(q.x)));
+  float th = (.1+.18*lick*(1.-smoothstep(.4,.78,ax)))*sc;
+  float outer = archD(q, h+th, GW);
+  return max(max(-archD(q, h, MW)-.035, outer), -q.y-.03);
+}
+vec2 teethD(vec2 q, float h, float gap, float lower, float o){
+  vec2 m = vec2(abs(q.x), q.y), tooth = vec2(1.,0.);
   for (int i=0;i<4;i++){
     float fi = float(i);
-    float x0 = (lower>.5 ? .0+fi*.195 : .1+fi*.185);
-    float L = lower>.5 ? (i==2 ? .28 : i==3 ? .12 : .16) : (i==2 ? .4 : i==3 ? .15 : i==1 ? .21 : .16);
-    float w = (i==2) ? .105 : .088;
-    float y0 = archY(x0, h)+.02;
-    vec2 f = fang(vec2(m.x, m.y-y0), x0, w, L, -.12*x0-(i==2?.04:0.));
+    // upper and lower rows are offset by half a pitch so they mesh when shut
+    float x0 = (lower>.5 ? fi : fi+.5)*.165;
+    bool big = lower<.5 && i==2, mid = lower>.5 && i==2;
+    float L = lower>.5 ? (i==2 ? .27 : i==3 ? .15 : .18) : (i==2 ? .42 : i==3 ? .16 : i==1 ? .24 : .2);
+    float w = big ? .1 : mid ? .09 : i==3 ? .072 : .085;
+    float y0 = archY(x0, h, MW);
+    float g = archY(x0, gap, MW);
+    // shut: ordinary teeth reach most of the way across, the great fangs bite past the other jaw
+    float shut = big ? g+.17 : mid ? g*.92 : g*.8;
+    L = max(.03, mix(shut, L, o));
+    vec2 f = fang(vec2(m.x, m.y-y0), x0, w, L, -(.015+.07*x0)*(big?1.5:.5)*(.3+.7*o));
     if (f.x<tooth.x) tooth = f;
   }
+  tooth.x = max(tooth.x, archD(q,h,MW)-.03); // roots stay buried in the gum
+  return tooth;
+}
+vec3 toothC(vec2 t, float root){
+  vec3 tc = mix(uC3, mix(uC2,uC3,.35), aa(.25, t.y));
+  return mix(tc, uC2, root*.4);
 }
 void main(){
-  vec2 p = vUv*2.-1.; float o1 = uA.x; float I = uEro.w;
-  float hu = mix(.2,.58,o1), hl = mix(.15,.46,o1);
+  vec2 p0 = vUv*2.-1., p = p0; float o1 = uA.x; float I = uEro.w; float oc = clamp(o1,0.,1.);
+  float hu = mix(.2,.48,o1), hl = mix(.13,.36,o1);
+  // a snarl: the corners hook upward as the jaws shut
+  float sx = clamp(p.x/MW,-1.2,1.2);
+  p.y -= (1.-oc)*(.09*sx*sx-.04);
   vec2 qu = p, ql = vec2(p.x, -p.y);
-  float g1, g2, i1, i2; vec2 t1, t2;
-  jaw(qu, hu, 0., 1., g1, t1, i1); jaw(ql, hl, 1., .75, g2, t2, i2);
-  float gum = min(g1,g2);
-  float inside = max(i1,i2);
+  float g1 = gumD(qu, hu, 0., 1.), g2 = gumD(ql, hl, 1., .65);
+  vec2 t1 = teethD(qu, hu, hu+hl, 0., oc), t2 = teethD(ql, hl, hu+hl, 1., oc);
+  float du = archD(qu,hu,MW), dl = archD(ql,hl,MW);
+  float inside = max(max(du,dl), abs(p.x)-MW);
   float cav = fill(inside);
-  vec2 tooth = t1.x<t2.x ? t1 : t2;
-  float tm = fill(tooth.x), to = fill(tooth.x-.016);
-  float gm = fill(gum);
-  float rim = gm*(1.-fill(gum+.022));
   float n = texture2D(uTex, p*.7+uEro.z*.2).r;
   // the throat darkens toward the jaws and stays clear over the target
-  float deep = smoothstep(0.,.4,-inside);
-  vec3 c = mix(uC1*.55, uC0, deep);
-  float a = cav*mix(.75,.3,deep);
-  vec3 gc = mix(uC0*1.6+uC1*.2, uC1, smoothstep(.3,.7,n)*.8);
-  gc = mix(gc, uC2, rim*.85);
-  c = mix(c, gc, gm); a = max(a, gm*.96);
-  c = mix(c, uC0, to); a = max(a, to);
-  vec3 tc = mix(uC3, mix(uC2,uC3,.25), aa(.25, tooth.y));
-  tc = mix(tc, uC2, gm*.4);
-  c = mix(c, tc, tm);
-  c = mix(c, vec3(1.), uA.z*.5*max(tm,gm));
-  float edge = 1.-smoothstep(.88,1.,max(abs(p.x),abs(p.y)));
-  vec3 g = (uC1*exp(-max(gum,0.)*14.)*.7*(1.-tm) + uC2*rim*.6 + uC3*tm*.12)*I*edge;
+  float deep = smoothstep(0.,.3,-inside);
+  vec3 c = mix(uC1*.6, uC0, deep);
+  float a = cav*mix(mix(.95,.85,oc),.3,deep);
+  float n2 = texture2D(uTex, vec2(p.x*.6, p.y*.4-uEro.z*.8)).r;
+  vec3 gc = mix(uC0*1.3+uC1*.1, uC1, aa(.55, n2)*.5);
+  gc = mix(gc, uC1*.8, (1.-smoothstep(.02,.07,p.y>0.?du:dl))*.6);
+  float gm2 = fill(g2), gm1 = fill(g1);
+  // no seam where the jaws meet at the corners
+  float rimU = 1.-fill(min(g1,g2)+.02); // one outline around both jaws
+  float rim2 = gm2*rimU, rim1 = gm1*rimU;
+  // lower teeth, lower gum, upper teeth, upper gum
+  float o2 = fill(t2.x-.013), m2 = fill(t2.x);
+  c = mix(c, uC0, o2); a = max(a, o2);
+  c = mix(c, toothC(t2, 1.-smoothstep(0.,.1,-dl))*mix(vec3(1.),uC2,.4), m2);
+  c = mix(c, mix(gc, uC2, rim2*.85), gm2); a = max(a, gm2*.97);
+  float o1m = fill(t1.x-.013), m1 = fill(t1.x);
+  c = mix(c, uC0, o1m); a = max(a, o1m);
+  c = mix(c, toothC(t1, 1.-smoothstep(0.,.12,-du)), m1);
+  c = mix(c, mix(gc, uC2, rim1*.85), gm1); a = max(a, gm1*.97);
+  float tm = max(m1*(1.-gm1), m2*(1.-gm2)*(1.-o1m));
+  float rim = max(rim1, rim2*(1.-o1m));
+  c = mix(c, vec3(1.), uA.z*.35*max(tm,max(gm1,gm2)));
+  float edge = 1.-smoothstep(.8,1.,max(abs(p0.x),abs(p0.y)));
+  float halo = exp(-max(sdEll(p, vec2(GW, (p.y>0. ? hu+.1 : hl+.07))),0.)*11.);
+  vec3 g = (uC1*halo*.8*(1.-tm)*(1.-cav*.7) + uC2*rim*.6 + uC3*tm*.1)*I*edge;
   float keep = 1.;
   if (uEro.x>0.) { float f = n*.8+.15-uEro.x*1.05; keep = aa(0.,f); g += uC2*(1.-smoothstep(0.,.1,f))*a*1.2; }
   float o = uEro.y*keep;
@@ -125,9 +156,9 @@ export function maw(S, p, s, o = {}) {
     if (c >= 1 && !fired) { fired = true; onSnap?.(); }
     const kick = fired ? Math.exp(-since * 14) : 0;
     f.mesh.position.copy(p); faceCam(S, f.mesh, roll + Math.sin(t * 80) * 0.03 * kick);
-    const sc = s * 1.35 * (0.7 + 0.3 * g);
+    const sc = s * 1.25 * (0.7 + 0.3 * g);
     f.mesh.scale.set(sc * (1 + kick * 0.12), sc * (1 - kick * 0.1), 1);
-    f.A.set(lerp(0.3 + 0.7 * Math.min(1.1, g) + Math.sin(t * 50) * 0.02, -0.12, c), g, kick, 0);
+    f.A.set(lerp(0.3 + 0.7 * Math.min(1.1, g) + Math.sin(t * 50) * 0.02, -0.06, c), 0, kick, 0);
     f.op = Math.min(1, t / 0.08); f.ero = seg(t, life - 0.25, life);
   } });
 }

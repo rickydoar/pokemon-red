@@ -1,11 +1,11 @@
 import { V, TAU, cnt, seg, rdir, ease, clamp, lerp, rand, SH } from '../../stage.js';
-import { snd, groundRing, sparks } from '../../kit.js';
+import { snd, groundRing, sparks, gather } from '../../kit.js';
 import { MP, scr, camRight, tint } from './core.js';
 import { G, spr } from './sprites.js';
 import { K as CARD, E, card, emblem, place, wave, arcs, ripples, seal, burst, crackGlass, glow } from './cards.js';
 import { R, PROF, ribbon, basis } from './ribbons.js';
 import { hoop } from './solids.js';
-import { mouthOf, sizeOf, scaleOf, radOf, bodyH, baseOf, flash, expr, frame, two, surgeOn, debuff, scatter, shards, orbiters, spiral, dizzy, twinkles } from './common.js';
+import { headOf, behind, strike, follows, emote, mouthOf, sizeOf, scaleOf, radOf, bodyH, baseOf, flash, expr, frame, two, surgeOn, debuff, scatter, shards, orbiters, spiral, dizzy, twinkles } from './common.js';
 
 const NOTES = [0xff78b8, 0xffc040, 0x58c0ff, 0x70dc90, 0xb088ff];
 const _v = V();
@@ -16,7 +16,7 @@ export async function sing(C) {
   const S = C.S, A = C.A, D = C.D, Sg = C.surge, pal = MP.song, ka = scaleOf(A), kd = scaleOf(D), K = Sg ? 1.4 : 1;
   surgeOn(C, pal, 0.35);
   two(C, { top: Sg ? 3.8 : 1.3, ang: 0.4 });
-  expr(C, A, 'happy'); snd('heal');
+  emote(C, A, 'happy', 'happy', 1.0); snd('heal');
   const a = mouthOf(C), b = C.target().add(V(0, bodyH(D) * 0.15, 0)), total = 1.05, grow = 0.6;
   const ns = Sg ? 3 : 1, W = 0.62 * (Sg ? 1.05 : 1) * clamp(ka, 0.9, 1.3);
   for (let j = 0; j < ns; j++) {
@@ -46,18 +46,20 @@ export async function sing(C) {
   await C.tw(1.0, (k, t) => { const e = Math.sin(Math.PI * t); C.o.rotation.z = C.rot0.z + Math.sin(t * TAU * 2) * 0.12 * e; C.o.position.y = Math.abs(Math.sin(t * TAU * 2)) * 0.15 * e; tint(C, 0xd8d0ff, t * 0.5); }, ease.lin);
   C.o.rotation.copy(C.rot0); expr(C, A, null);
 
-  frame(C, D, { ang: 0.8, pad: 0.5, top: 1.4 * kd * K, wide: Sg ? 1.5 : 0.3 });
-  C.hit(); expr(C, D, 'closed'); C.dFlash = true;
+  const zk = clamp(kd, 0.9, 1.6) * (Sg ? 1.2 : 1);
+  frame(C, D, { ang: 0.8, pad: 0.5, top: 1.6 * zk, wide: Sg ? 1.5 : 0.3 });
+  if (!strike(C)) { S.setDim(0, 4); return C.tw(0.4, (k) => tint(C, 0xd8d0ff, 0.5 * (1 - k))); }
+  expr(C, D, 'closed'); C.dFlash = true;
+  const hand = follows(C) && !Sg;
   const fd = C.dh.clone().setY(baseOf(D));
   orbiters(S, G.note, fd, Sg ? 10 : 6, radOf(D) + 0.6, { cols: NOTES, y: 0.2, rise: bodyH(D) * 0.8, w: 4, life: 1.0, over: 0.3, s: 0.36 * kd, r1: 0.7, rock: 0.3 });
   spiral(S, fd, radOf(D) + 0.4, bodyH(D) + 0.8, 1.1, { n: Sg ? 4 : 2, pals: [pal, MP.fairy], w: 0.16 * kd, spin: 4, r1: radOf(D) * 0.6, twist: 1 });
   groundRing(S, C.dh, 3 * kd * K, { pal, life: 0.8 });
   glow(S, b, sizeOf(D) * 1.4, 1.2, { pal, glow: 0.5, inn: 0.3 });
   const rt = camRight(S);
-  const zk = clamp(kd, 0.9, 1.6) * (Sg ? 1.2 : 1);
   for (let i = 0; i < (Sg ? 6 : 3); i++) {
-    const sd = i > 2 ? -1 : 1, j = i % 3, base = scr(S, C.dh.clone().setY(D.h), sd * (0.3 + j * 0.5) * zk, (0.15 + j * 0.5) * zk, 0.5), s0 = (0.3 + j * 0.13) * zk;
-    spr(S, G.z, base, { c: 0x8090ff, life: 1.5 - j * 0.15, delay: 0.1 + j * 0.18, I: 0.6, fn: (s, k, t) => {
+    const sd = i > 2 ? -1 : 1, j = i % 3, base = scr(S, headOf(D), sd * (0.3 + j * 0.5) * zk, (0.15 + j * 0.5) * zk, 0.5), s0 = (0.3 + j * 0.13) * zk;
+    spr(S, G.z, base, { c: 0x8090ff, life: hand ? 1.0 - j * 0.14 : 1.5 - j * 0.15, delay: (hand ? 0.05 : 0.1) + j * (hand ? 0.14 : 0.18), I: 0.6, fn: (s, k, t) => {
       s.p.copy(base).addScaledVector(rt, sd * (k * 0.3 + Math.sin(t * 4 + j) * 0.06) * zk); s.p.y += k * 0.5 * zk;
       s.size = s0 * Math.max(0, ease.back(seg(k, 0, 0.18))) * (1 - seg(k, 0.8, 1)); s.rot = 0.2 * sd + Math.sin(t * 3 + j) * 0.12;
     } });
@@ -99,16 +101,19 @@ export async function supersonic(C) {
   await C.tw(0.7, (k, t) => { C.o.position.copy(C.home).add(V(Math.sin(t * 80) * 0.04, 0, 0)); S.shake(0.08); if (t > 0.45) D.c.wobble = 0.6; }, ease.lin);
   C.o.position.copy(C.home); C.lunge(0);
 
-  const hs = clamp(sizeOf(D) * 0.36, 0.6, 1.2) * (Sg ? 1.4 : 1);
-  frame(C, D, { ang: 0.85, pad: 0.5, top: hs * 1.8, wide: Sg ? 1.5 : 0.3, roll: 0.05 });
-  C.hit(); C.dFlash = true; expr(C, D, 'dizzy');
+  const hs = clamp(sizeOf(D) * 0.34, 0.55, 1.1) * (Sg ? 1.4 : 1);
+  const F = frame(C, D, { ang: 0.85, pad: 0.5, top: hs * 2.2, wide: Sg ? 1.5 : 0.3, roll: 0.05 });
+  if (!strike(C)) { S.setDim(0, 4); wave(S, b, sizeOf(D), { pal, life: 0.35, op: 0.6 }); return C.wait(0.4); }
+  C.dFlash = true; expr(C, D, 'dizzy');
+  const linger = follows(C) ? 0.95 : 1.3;
   S.post({ ab: 0.6 * K, shock: 0.5 * K, at: b });
-  ripples(S, scr(S, b, 0, 0, -radOf(D)), sizeOf(D) * 1.6 * K, 0.9, { pal, n: 5, speed: 4, order: 6 });
+  ripples(S, scr(S, b, 0, 0, -radOf(D)), sizeOf(D) * 1.6 * K, 0.9, { pal, n: 5, speed: 4, order: 6, pull: behind(F, D) });
   for (let i = 0; i < 4; i++) wave(S, b, sizeOf(D) * (1 + (i % 2) * 0.3) * K, { pal: i % 2 ? pal2 : pal, life: 0.4, delay: i * 0.12, wob: 0.015, lobes: 14, w: 0.035 });
-  emblem(S, E.swirl, { pal: pal2, life: 1.3, z: 2, w: -2.2, order: 26, depthTest: false, glow: 0.8, fn: (f, k) => {
-    place(S, f.mesh, C.dh.clone().setY(D.h + hs * 0.95)); f.mesh.scale.setScalar(hs * Math.max(0, ease.back(seg(k, 0, 0.2))) + 0.01); f.op = 1 - seg(k, 0.75, 1);
+  const over = headOf(D).add(V(0, hs * 1.3, 0));
+  emblem(S, E.swirl, { pal: pal2, life: linger, z: 2, w: -2.2, order: 26, depthTest: false, glow: 0.8, fn: (f, k) => {
+    place(S, f.mesh, over); f.mesh.scale.setScalar(hs * Math.max(0, ease.back(seg(k, 0, 0.2))) + 0.01); f.op = 1 - seg(k, 0.75, 1);
   } });
-  dizzy(S, D, 1.3, [0x60d8ff, 0xc890ff, 0xffe060], Sg ? 5 : 3);
+  dizzy(S, D, linger, [0x60d8ff, 0xc890ff, 0xffe060], Sg ? 5 : 3);
   if (Sg) { spiral(S, C.dh, radOf(D) + 0.8, D.h + 3, 1, { n: 4, pals: [pal, pal2], st: R.neon, w: 0.14, spin: 12, turns: 2 }); groundRing(S, C.dh, 8, { pal, life: 0.7 }); }
   await C.tw(0.8, (k, t) => { const e = Math.sin(Math.PI * t); D.c.obj.rotation.z = C.drot0.z + Math.sin(t * 16) * 0.16 * e; D.c.wobble = 0.5; flash(D, Math.floor(t * 12) % 2 ? pal[1] : pal2[1], 0.25 * e); }, ease.lin);
 }
@@ -129,8 +134,12 @@ function jagPath(a, b, amp, n = 12, ax) {
 export async function screech(C) {
   const S = C.S, A = C.A, D = C.D, Sg = C.surge, pal = MP.screech, pal2 = [0xa04010, 0xffa020, 0xfff0a0, 0xffffff], ka = scaleOf(A), kd = scaleOf(D), K = Sg ? 1.5 : 1;
   surgeOn(C, pal, 0.35);
-  frame(C, A, { ang: 0.7, pad: 0.45, roll: -0.06 });
-  await C.tw(0.3, (k) => { C.lunge(-k); if (!A.c.hd) C.o.scale.setScalar(A.s * (1 + 0.1 * k)); }, ease.out);
+  frame(C, A, { ang: 0.7, pad: 0.5, roll: -0.06 });
+  C.play('charge', 0.3); expr(C, A, 'determined');
+  for (let i = 0; i < 2; i++) wave(S, () => mouthOf(C), 0.4 * ka, { pal: i ? pal2 : pal, r0: 4, ease: ease.in, life: 0.24, delay: i * 0.07, jag: 1, wob: 0.04, lobes: 18, w: 0.035, depthTest: false, order: 26 });
+  gather(S, mouthOf(C), 16, 1.8 * ka, { pal, over: 0.1, life: 0.22 });
+  await C.tw(0.3, (k, t) => { C.lunge(-k); flash(A, pal[1], 0.2 * k); C.o.position.copy(C.home).add(V(Math.sin(t * 50) * 0.03 * k, 0, 0)); if (!A.c.hd) C.o.scale.setScalar(A.s * (1 + 0.1 * k)); }, ease.out);
+  flash(A); C.o.position.copy(C.home);
   C.o.scale.setScalar(A.s);
   C.play('shoot', 1.0); C.lunge(1.2); snd('electric'); snd('alert');
   const F = two(C, { ang: 0.5, top: Sg ? 2 : 0.8, roll: 0.04, extra: Sg ? 1 : 0 });
@@ -151,12 +160,14 @@ export async function screech(C) {
   await C.tw(0.6, (k, t) => { S.shake(0.3 * K); C.o.position.copy(C.home).add(V(Math.sin(t * 70) * 0.06, 0, 0)); }, ease.lin);
   C.o.position.copy(C.home); C.lunge(0);
 
-  frame(C, D, { ang: 0.85, pad: 0.6, wide: Sg ? 1.5 : 0.3, top: Sg ? 1 : 0.3, roll: -0.06, push: -0.05 });
+  const F2 = frame(C, D, { ang: 0.85, pad: 0.6, wide: Sg ? 1.5 : 0.3, top: Sg ? 1 : 0.3, roll: -0.06, push: -0.05 });
+  expr(C, A, null);
+  if (!strike(C)) { S.setDim(0, 4); wave(S, b, sizeOf(D), { pal, life: 0.35, jag: 1, wob: 0.04, lobes: 24, op: 0.6 }); return C.wait(0.4); }
   const q = scr(S, b, 0, 0, radOf(D));
   crackGlass(S, q, sizeOf(D) * 1.05 * K, { pal: [0, 0xff5040, 0xffd8b0, 0xffffff], life: 0.55 });
-  burst(S, b, sizeOf(D) * 1.0 * K, { pal, life: 0.3, n: 16 });
+  burst(S, scr(S, b, 0, 0, -radOf(D) - 0.4), sizeOf(D) * 1.15 * K, { pal, life: 0.35, n: 16, depthTest: true, order: 7, pull: behind(F2, D) });
   for (let i = 0; i < 2; i++) wave(S, b, sizeOf(D) * (1.1 + i * 0.35) * K, { pal: i ? pal2 : pal, life: 0.4, delay: i * 0.12, jag: 1, wob: 0.04, lobes: 24, w: 0.035 });
-  scatter(S, G.bolt, C.dh.clone().setY(D.h), 4 * K, 5 * kd, { cols: [0xffc030, 0xff6040], s: 0.36 * kd, life: 0.7, up: 1, over: 0.3 });
+  scatter(S, G.bolt, headOf(D), 4 * K, 5 * kd, { cols: [0xffc030, 0xff6040], s: 0.36 * kd, life: 0.7, up: 1, over: 0.3 });
   shards(S, q, 22 * K, 6 * K, [0, 0xff9070, 0xffe0c0], { s: 0.18 * kd, r: kd, g: 12, drag: 1.5, life: 0.8, delay: 0.3 });
   sparks(S, q, 12 * K, 12, { pal });
   S.post({ ab: 0.8, shock: 0.6 * K, at: b }); S.shake(0.6 * K);
