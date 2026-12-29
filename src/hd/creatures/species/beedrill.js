@@ -1,7 +1,7 @@
 // Beedrill: a hovering wasp with twin drill arms, a banded abdomen and buzzing wings.
 import * as THREE from 'three';
 import { creature } from '../kit/index.js';
-import { add, sub, mix, norm, controls, Spring, state, turn, turnAxis, place, ground, stinger, alongMark, rod, makeWings, reach, limb, f, v3, polyFn, EYE_LIB, clamp, damp, smooth, lerp } from '../families/weedle.js';
+import { add, mix, norm, controls, Spring, state, turn, turnAxis, place, ground, stinger, alongMark, rod, makeWings, reach, limb, f, v3, polyFn, EYE_LIB, clamp, damp, smooth, lerp } from '../families/weedle.js';
 
 const HEAD = [0, 0.69, 0.12], HR = [0.165, 0.145, 0.145];
 const THX = [0, 0.52, 0.02];
@@ -103,7 +103,7 @@ function pose(ctx) {
     const L = s.arms[sd], T = s.T, D = s.D, idle = Math.sin(t * 3.2 + sg + 0.8) * 0.012 * live;
     const cr = clamp(c.cross, 0, 1.2), aim = clamp(c.aim, 0, 1);
     T.set(WR[0] + spr * 0.07 + Math.max(lift, 0) * 0.05 - Math.max(jab, 0) * 0.07 + Math.min(jab, 0) * -0.03, WR[1] + lift * 0.14 + idle + Math.min(jab, 0) * -0.03, WR[2] + jab * 0.13 - spr * 0.05 - mv * 0.03);
-    D.set(DR_D[0] + spr * 0.9 + Math.max(lift, 0) * 0.3 - o.twist * 0.6 * aim, DR_D[1] + lift * 1.1 + (tilt + 0.1) * aim * 0.9 - dn * 0.3, DR_D[2] - Math.max(lift, 0) * 0.3 - dn * 0.9);
+    D.set(DR_D[0] + spr * 0.9 + Math.max(lift, 0) * 0.3 - o.twist * 0.6 * aim, DR_D[1] + lift * 1.1 + (tilt + 0.1) * aim * 0.9 + mv * 0.3 * (1 - aim) - dn * 0.3, DR_D[2] - Math.max(lift, 0) * 0.3 - dn * 0.9);
     if (cr > 0) {
       T.lerp(s.X.set(0.13, 0.44, sg > 0 ? 0.36 : 0.27), Math.min(cr, 1));
       D.normalize().lerp(s.X.set(-0.8, 0.55, sg > 0 ? 0.12 : 0.05), Math.min(cr, 1));

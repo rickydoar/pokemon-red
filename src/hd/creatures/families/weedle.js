@@ -231,7 +231,7 @@ function wingGeo(key, len, wid, sweep) {
 export function makeWings(ctx, list, tint, vein) {
   const u = { uTint: { value: new THREE.Color(tint) }, uVein: { value: new THREE.Color(vein) }, uW: { value: new THREE.Vector4(0, 0, 0, 0) }, uWF: { value: new THREE.Vector4() } };
   const mat = toon({
-    key: 'weedle-wing', character: true, side: THREE.DoubleSide, transparent: true, depthWrite: false, soft: 0.5, amb: 1.4, uniforms: u,
+    key: 'weedle-wing', character: true, side: THREE.DoubleSide, transparent: true, depthWrite: false, forceSinglePass: true, soft: 0.5, amb: 1.4, uniforms: u,
     vhead: 'varying vec2 vW;', vert: 'vW = uv;',
     fhead: 'varying vec2 vW; uniform vec3 uTint, uVein; uniform vec4 uW, uWF; float gVein = 0.; float ln(float d, float w){ float a = max(fwidth(d), 1e-4); return 1.-smoothstep(w-a, w+a, abs(d)); }',
     frag: `{

@@ -17,7 +17,7 @@ const coil = { z: -0.06, tilt: -0.3, bend: -0.5, curl: -0.4, sq: 0.06, angry: 0.
 const spit = { z: 0.08, tilt: 0.3, bend: 0.4, curl: 0.3, angry: 1, glow: 0.7, shake: 0.6, arms: 0.8 };
 const ouch = { z: -0.1, tilt: -0.4, roll: 0.15, bend: -0.4, sq: 0.08, hurt: 1, arms: 1, wiggle: 1 };
 const brace = { bend: 0.35, curl: 0.5, sq: 0.07, arms: -0.5, angry: 1, blink: 0.35 };
-const ko = { down: 1, blink: 1, curl: 0.3, arms: 0.4 };
+const ko = { down: 1, blink: 1, curl: 0.3, arms: 0.15 };
 const joy = { happy: 1, blush: 1, wiggle: 1, arms: 0.8 };
 
 const clips = {
@@ -63,9 +63,9 @@ function pose(ctx) {
   const rock = Math.sin(s.wig) * 0.08 * c.rock;
   const idleR = Math.sin(t * 1.3) * 0.025 * live + Math.sin(t * 4) * 0.03 * bat * live;
   const sh = o.shake * 0.005;
-  const tilt = o.tilt - 0.06 * live + mv * 0.22 + Math.sin(t * 1.7) * 0.015 * live - dn * 0.5;
+  const tilt = o.tilt - 0.06 * live + mv * 0.22 + Math.sin(t * 1.7) * 0.015 * live - dn * 0.15;
   const roll = o.roll + g * 0.14 * mv + idleR + rock + dn * 1.45;
-  place(pivot, [0, 0.12 + dn * 0.35, 0.03], o.x + Math.sin(t * 71) * sh + dn * 0.3, 0, o.z, tilt, o.spin + o.twist * 0.5 - dn * 0.3, roll);
+  place(pivot, [0, 0.12 + dn * 0.35, 0.03], o.x + Math.sin(t * 71) * sh + dn * 0.3, 0, o.z, tilt, o.spin + o.twist * 0.5 - dn * 0.35, roll);
 
   // the shell flexes only a little
   const bend = clamp(c.bend + o.hp * 0.6 + o.lean * 0.5, -0.8, 0.8) * 0.22;
@@ -115,9 +115,9 @@ export default creature({
     if (p.z < -.02) {
       vec2 w = vec2(atan(q.x, -q.z+1e-5)*.22, p.y);
       float wc = sdCase(w);
-      col = mix(col, uPal[2], (1.-smoothstep(0., .03, wc))*step(0., wc)*.35);
-      col = mix(col, uPal[2]*.75, cFill(abs(wc)-.003)*.65);
-      col = mix(col, col*1.06, cFill(wc)*.8);
+      col = mix(col, uPal[2], (1.-smoothstep(0., .04, wc))*step(0., wc)*.3);
+      col = mix(col, uPal[2], (1.-smoothstep(0., .008, abs(wc)))*.45);
+      col = mix(col, col*1.05, cFill(wc)*.8);
     }
   }
   if (sh > .5) {

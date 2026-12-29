@@ -20,7 +20,7 @@ const cl = K.clip;
 
 // ---------- clips ----------
 const wind = { z: -0.1, rear: 0.55, curl: 0.5, arch: 0.5, hp: 0.25, sq: 0.08, angry: 1, kick: 0.5 };
-const stab = { z: 0.16, y: 0.05, rear: -0.22, reach: 1, hp: 0.65, curl: -0.2, sq: -0.06, angry: 1, kick: 1, mouth: 0.8 };
+const stab = { z: 0.16, y: 0.05, rear: -0.12, reach: 1, hp: 0.6, curl: -0.2, sq: -0.06, angry: 1, kick: 1, mouth: 0.8 };
 const coil = { z: -0.06, rear: 0.6, curl: 0.6, arch: 0.6, hp: -0.3, sq: 0.08, sniff: 1, angry: 0.8, glow: 0.5 };
 const spit = { z: 0.08, rear: -0.2, reach: 0.6, hp: 0.4, sniff: -0.5, angry: 1, glow: 0.7, shake: 0.5, kick: 0.6, mouth: 1 };
 const ouch = { z: -0.12, rear: 0.6, hp: -0.35, hr: 0.25, sway: 0.3, sq: 0.12, hurt: 1, kick: 1, squirm: 1, mouth: 0.8 };
@@ -36,9 +36,9 @@ const clips = {
   charge: cl(1.1, [[0, {}], [0.25, { ...tuck, angry: 1, glow: 0.4, shake: 0.4 }, 'out'], [0.85, { ...tuck, curl: 0.9, angry: 1, glow: 1, shake: 1, squirm: 0.6 }], [1, { ...wind, glow: 0.6 }]]),
   hit: cl(0.6, [[0, { ...ouch, sq: 0.16 }], [0.2, ouch, 'out'], [0.55, { z: -0.03, rear: -0.15, hp: 0.15, angry: 0.6, blink: 0.4 }], [1, {}]], { scaled: true }),
   faint: cl(1.1, [[0, ouch], [0.25, { ...ouch, hurt: 0.6, blink: 0.5, sway: -0.4 }, 'out'], [0.45, { down: 0.25, blink: 0.8, rear: 0.2, sway: 0.4, hr: -0.3 }], [0.75, ko, 'in'], [0.85, { ...ko, y: 0.04, sq: 0.08 }, 'out'], [1, ko]], { hold: true }),
-  guard: cl(0.9, [[0, {}], [0.2, { ...tuck, curl: 1.2, hp: 0.8, angry: 0.8, blink: 0.4, glow: 0.4 }, 'back'], [0.75, { ...tuck, curl: 1.2, hp: 0.8, angry: 0.8, blink: 0.4 }], [1, {}]]),
-  happy: cl(1.4, [[0, {}], [0.12, { ...joy, sq: 0.14, arch: 0.6 }, 'out'], [0.3, { ...joy, y: 0.2, sq: -0.1, rear: 0.4, hp: -0.3, hr: 0.25, sway: 0.4 }, 'out'], [0.46, { ...joy, sq: 0.14, arch: 0.6 }, 'in'],
-    [0.64, { ...joy, y: 0.2, sq: -0.1, rear: 0.4, hp: -0.3, hr: -0.25, sway: -0.4 }, 'out'], [0.8, { ...joy, sq: 0.12 }, 'in'], [1, {}]]),
+  guard: cl(0.9, [[0, {}], [0.2, { ...tuck, rear: 0.1, curl: 1.5, hp: 0.5, angry: 0.8, blink: 0.3, glow: 0.4 }, 'back'], [0.75, { ...tuck, rear: 0.1, curl: 1.5, hp: 0.5, angry: 0.8, blink: 0.3 }], [1, {}]]),
+  happy: cl(1.4, [[0, {}], [0.12, { ...joy, sq: 0.14, arch: 0.6 }, 'out'], [0.3, { ...joy, y: 0.2, sq: -0.1, rear: 0.2, hp: -0.15, hr: 0.25, sway: 0.4 }, 'out'], [0.46, { ...joy, sq: 0.14, arch: 0.6 }, 'in'],
+    [0.64, { ...joy, y: 0.2, sq: -0.1, rear: 0.2, hp: -0.15, hr: -0.25, sway: -0.4 }, 'out'], [0.8, { ...joy, sq: 0.12 }, 'in'], [1, {}]]),
   taunt: cl(1.2, [[0, {}], [0.2, { rear: 0.4, hp: -0.25, hr: 0.3, sway: 0.5, sniff: 1, angry: 0.4, squirm: 1, kick: 0.6, mouth: 0.6 }, 'back'], [0.4, { rear: 0.35, hp: -0.2, hr: -0.3, sway: -0.5, sniff: 1, angry: 0.4, squirm: 1, kick: 0.6, mouth: 0.6 }],
     [0.6, { rear: 0.4, hp: -0.25, hr: 0.3, sway: 0.5, sniff: 1, angry: 0.4, squirm: 1, kick: 0.6, mouth: 0.6 }], [0.8, { rear: 0.2, angry: 0.4 }], [1, {}]]),
 };
@@ -64,7 +64,7 @@ function pose(ctx) {
   const lag = s.lag.step(c.rear - c.reach * 0.5 + o.z, dt) - (c.rear - c.reach * 0.5 + o.z);
 
   const sh = o.shake * 0.005;
-  place(pivot, [0, 0.2, 0], o.x + Math.sin(t * 71) * sh, 0, o.z, 0, o.spin + dn * 0.5, o.roll * 0.5 + dn * 1.35);
+  place(pivot, [0, 0.2, 0], o.x + Math.sin(t * 71) * sh, 0, o.z, 0, o.spin + dn * 0.3, o.roll * 0.5 + dn * 1.2);
 
   const core = B.s3;
   core.rotation.set(0, 0, 0);
