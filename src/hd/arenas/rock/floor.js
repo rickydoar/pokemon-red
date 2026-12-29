@@ -39,58 +39,74 @@ export function arenaFloor(F, R = 30, wall = 27) {
   const m = floorMat(F, 'rk-arena-floor2', /* glsl */`
       vec2 p = vHdW.xz; float r = length(p); float aa = max(fwidth(r), .004);
       vec4 n1 = texture2D(uNoise, p*.04), p1 = texture2D(uPaint, p*.09), p2 = texture2D(uPaint, p*.27+.3);
-      float ang = atan(p.y,p.x);
-      // concentric paving, larger slabs toward the middle
-      float ringW = r < 12. ? 3. : 2.;
-      float ri = floor(r/ringW) + (r < 12. ? 0. : 20.);
-      float rr = (floor(r/ringW)+.5)*ringW, cnt = max(6., floor(6.2832*rr/(ringW*1.5)));
-      float u = (ang/6.2832+.5)*cnt + ri*.37; float cu = fract(u), cr = fract(r/ringW);
-      float ed = min(min(cu,1.-cu)*6.2832*r/cnt, min(cr,1.-cr)*ringW);
-      float h = hdHash(vec2(mod(floor(u),cnt), ri));
-      vec3 inner = mix(vec3(.40,.29,.21), vec3(.50,.37,.26), h);
-      vec3 outer = mix(vec3(.24,.21,.22), vec3(.34,.29,.27), h);
-      vec3 c = mix(inner, outer, step(12., r));
-      c *= (.86+.28*n1.r)*(.93+.14*p1.r)*(.96+.08*p2.a);
-      c = slabbed(c, ed, aa, r < 12. ? .035 : .05);
-      // drifted sand softens the court
-      float drift = smoothstep(.45,.7,n1.g*.7+p1.g*.4) * (1.-smoothstep(10.,20.,r));
-      vec3 sand = vec3(.58,.42,.27)*(.9+.2*p2.r);
-      c = mix(c, sand, drift*.55);
-      vec3 inlay = vec3(.80,.70,.56), dark = vec3(.12,.11,.15), gold = vec3(.85,.55,.18);
-      float wear = .72+.28*smoothstep(.3,.6,p1.g);
-      vec2 q = abs(p);
-      float court = max(q.x-6., q.y-9.5);
-      float lines = max(band(court,.14,aa), band(p.y,.11,aa)*step(q.x,6.)*step(3.6,r));
-      lines = max(lines, band(r-3.6,.16,aa));
-      float o = octd(p);
-      float disc = fill(r-3.6, aa);
-      c = mix(c, dark*1.6*(.85+.3*p1.r), disc*.85);
-      float sect = floor((ang+3.14159+.3927)/.7854);
-      float core = fill(o-1.9, aa);
-      vec3 coreC = mix(vec3(.55,.52,.52), vec3(.36,.34,.38)*(.75+.5*cos(sect*.7854+2.)*.5+.25), step(1.05,o));
-      c = mix(c, coreC, core*.85);
-      float emb = band(o-2.45,.09,aa);
-      c = mix(c, inlay, lines*.75*wear);
-      c = mix(c, gold, emb*.9);
-      // compass points
-      float ca = mod(ang+.3927, .7854)-.3927; float lat = abs(sin(ca))*r;
-      float spike = fill(lat - (1.-(r-3.8)/2.)*.45, aa)*step(3.8,r);
-      c = mix(c, gold*.8, spike*.45*wear);
-      // border ring with a glowing channel
-      float br = band(r-12.4,.6,aa);
-      c = mix(c, dark*(.9+.2*p1.r), br);
-      float gl = band(abs(r-12.4)-.48,.06,aa);
-      float tick = band((fract(ang/6.2832*48.)-.5)*1.62,.3,aa)*band(r-12.4,.12,aa);
-      c = mix(c, gold, max(gl, tick*.8));
-      float sp = abs(fract(ang/6.2832*12.+.5)-.5)*6.2832/12.*r;
-      float spoke = band(sp,.5,aa)*step(13.,r);
-      c = mix(c, dark*1.3, spoke*.85);
-      float chan = band(sp,.07,aa)*step(13.,r);
-      c *= mix(1., .5, smoothstep(${(wall - 5).toFixed(1)},${wall.toFixed(1)},r));
+      float ang = atan(p.y,p.x), turn = ang/6.2832+.5;
+      vec3 pale = vec3(.56,.47,.38), warm = vec3(.46,.33,.23), ochre = vec3(.55,.30,.13), dark = vec3(.13,.12,.15), mid = vec3(.27,.25,.27), gold = vec3(.90,.58,.18);
+      vec3 c; float h = .5, glow = 0.;
+      if (r < 15.) {
+        // great radial court
+        float ringW = r < 9. ? 4.5 : 3.;
+        float ri = floor(r/ringW) + (r < 9. ? 0. : 10.);
+        float rr = (floor(r/ringW)+.5)*ringW, cnt = r < 9. ? 16. : floor(6.2832*rr/3.6);
+        float u = turn*cnt + (r < 9. ? 0. : ri*.5); float cu = fract(u), cr = fract(r/ringW);
+        float ed = min(min(cu,1.-cu)*6.2832*r/cnt, min(cr,1.-cr)*ringW);
+        h = hdHash(vec2(mod(floor(u),cnt), ri));
+        float alt = mod(floor(u)+ri, 2.);
+        c = mix(pale, warm, .25+.5*h);
+        if (r < 9.) c = mix(c, mix(pale*1.08, warm*.95, alt), .7);
+        c = slabbed(c, ed, aa, .03);
+        // eight-point compass inlay
+        float ca = (fract(turn*8.+.5)-.5)*6.2832/8.; float lat = abs(sin(ca))*r;
+        float major = step(mod(floor(turn*8.+.5),2.), .5);
+        float len = mix(6.8, 8.6, major);
+        float wdt = (1.-clamp((r-3.)/(len-3.),0.,1.))*mix(.8,1.1,major);
+        float pt = fill(lat-wdt, aa)*step(r,len);
+        c = mix(c, mix(mid, ochre*.9, step(0.,ca)), pt*.8);
+        c = mix(c, gold, band(lat-wdt,.04,aa)*step(r,len)*.8);
+        // engraved rings
+        c = mix(c, dark, band(r-9.,.35,aa));
+        c = mix(c, gold, band(abs(r-9.)-.27,.04,aa));
+        float tk = (fract(turn*72.)-.5)*.785;
+        float rune = fill(abs(tk)+abs(r-9.)*.8-.16, aa);
+        c = mix(c, gold, rune*.9); glow += rune*.5;
+        // court lines
+        vec2 q = abs(p);
+        float court = max(q.x-5.5, q.y-10.);
+        float lines = max(band(court,.1,aa), band(p.y,.08,aa)*step(q.x,5.5)*step(3.5,r));
+        c = mix(c, vec3(.85,.78,.66), lines*.7);
+        // outer frieze
+        float fz = band(r-14.1,.75,aa);
+        c = mix(c, dark*1.3, fz);
+        float zz = abs(fract(turn*64.)-.5)*2.;
+        c = mix(c, ochre, band(r-14.1-(zz-.5)*.7,.1,aa));
+        c = mix(c, gold, band(abs(r-14.1)-.68,.06,aa));
+        // medallion
+        float o = octd(p);
+        float disc = fill(r-3.5, aa);
+        c = mix(c, dark*1.2, disc);
+        c = mix(c, gold, band(r-3.5,.12,aa)+band(r-3.1,.04,aa));
+        float sect = floor((ang+3.14159+.3927)/.7854);
+        float core = fill(o-2.1, aa);
+        float fsh = .5+.5*cos(sect*.7854-2.4);
+        vec3 coreC = mix(vec3(.62,.60,.60), mix(vec3(.25,.25,.30), vec3(.55,.53,.54), fsh), step(1.2,o));
+        c = mix(c, coreC, core);
+        float emb = band(o-2.3,.1,aa);
+        c = mix(c, gold, emb); glow += emb;
+      } else {
+        float ringW = 2.;
+        float ri = floor(r/ringW), cnt = floor(6.2832*(ri+.5)*ringW/3.);
+        float u = turn*cnt + ri*.37; float cu = fract(u), cr = fract(r/ringW);
+        float ed = min(min(cu,1.-cu)*6.2832*r/cnt, min(cr,1.-cr)*ringW);
+        h = hdHash(vec2(mod(floor(u),cnt), ri));
+        c = slabbed(mix(vec3(.20,.18,.20), vec3(.32,.27,.25), h), ed, aa, .05);
+        float sp = abs(fract(turn*12.+.5)-.5)*6.2832/12.*r;
+        c = mix(c, dark, band(sp,.6,aa));
+        glow += band(sp,.08,aa)*(.6+.4*sin(r*.7-uTime*2.5));
+        c *= mix(1., .55, smoothstep(${(wall - 4).toFixed(1)},${wall.toFixed(1)},r));
+      }
+      c *= (.9+.2*n1.r)*(.94+.12*p1.r)*(.96+.08*p2.a);
       diffuseColor.rgb = c;
-      float sheen = (1.-drift*.8)*(.5+.5*h)*(.6+.6*p1.g);
-      float pulse = .5+.5*sin(r*.6-uTime*2.5);
-      vec3 glowC = vec3(1.6,.6,.15)*(chan*(.35+.4*pulse+uExcite*1.5) + (emb+tick)*(.12+uExcite*1.2));
+      float sheen = (.5+.5*h)*(.6+.6*p1.g);
+      vec3 glowC = vec3(1.5,.55,.12)*glow*(.25+uExcite*1.6);
     `);
   const g = new THREE.Mesh(new THREE.CircleGeometry(R, 64).rotateX(-Math.PI / 2), m); g.receiveShadow = true; return g;
 }

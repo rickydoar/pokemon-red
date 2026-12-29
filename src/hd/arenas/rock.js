@@ -3,8 +3,8 @@ import { rng, clamp, lerp, smooth, damp, angDiff, fbm } from '../../core.js';
 import { createSky, createHorizon } from '../sky.js';
 import { U, POST, QUALITY } from '../shared.js';
 import { createNature } from '../nature.js';
-import { Kit, C, KIND, Q, seg, surf, addMesh, boulder, column, crag, cliff, rockTube, crystals, emblem, pillar, brazier, archRing, archWall, archPts, oct } from './rock/geo.js';
-import { makeField, stoneMat } from './rock/stone.js';
+import { Kit, C, KIND, Q, seg, surf, addMesh, boulder, column, stack, crag, cliff, rockTube, crystals, emblem, pillar, brazier, archRing, archWall, archPts, oct, signTexture } from './rock/geo.js';
+import { makeField, stoneMat, signMesh } from './rock/stone.js';
 import { makeFlames, makeHalos, makeSparks, makeShafts, makeMist, makeLeaves } from './rock/fx.js';
 import { Banners } from './rock/cloth.js';
 import { makeCrowd } from './rock/crowd.js';
@@ -17,7 +17,7 @@ const TAU = Math.PI * 2;
 const HERO = Math.PI + 0.27; // azimuth of the sun gate, behind the foe in the idle shot
 const WALL = 27, ROWS = 6, ROW_D = 1.7, ROW_H = 0.85, Y0 = 2.4;
 const BACK = WALL + 0.8 + ROWS * ROW_D, TOP = Y0 + ROWS * ROW_H;
-const GATE_R = 56;
+const GATE_R = 37;
 const at = (a, r) => [Math.sin(a) * r, Math.cos(a) * r];
 const place = (K, a, r, y = 0) => { const [x, z] = at(a, r); K.push(x, y, z, a + Math.PI); return [x, z]; };
 // Revolve a profile [[r,y,k]], listed from the inner foot up and outward, over an azimuth span.
@@ -50,7 +50,7 @@ export function build(A) {
   const hang = (K, x, y, z, ...rest) => { const w = K.world(x, y, z), e = K.M.elements; B.hang(K, w.x, w.y, w.z, Math.atan2(e[8], e[10]), ...rest); };
 
   // ---- stands
-  const GATE = 0.46, SMALL = 0.11;
+  const GATE = 0.4, SMALL = 0.11;
   const gates = [{ a: HERO, w: GATE, big: 1 }, { a: HERO + Math.PI, w: SMALL }, { a: HERO + 1.75, w: SMALL }, { a: HERO - 1.75, w: SMALL }]
     .map((g) => ({ ...g, a: ((g.a % TAU) + TAU) % TAU })).sort((p, q) => p.a - q.a);
   const spacing = 1.1 / Math.sqrt(clamp(Q, 0.5, 1.2));
@@ -121,73 +121,84 @@ export function build(A) {
     K.pop();
   }
 
-  // ---- the great gate
+  // ---- the great shrine
   place(hero, HERO, WALL);
   const K = hero, W = WALL * Math.tan(GATE), GZ = -(GATE_R - WALL);
-  // terraced wings close off the stands and step back toward the gate
   for (const s of [-1, 1]) {
     for (let i = 0; i < 4; i++) {
-      const h = Y0 + 1.4 + i * 1.7, z = -2 - i * 4, x = s * (W + 1.2 + i * 1.75);
+      const h = Y0 + 1.4 + i * 1.7, z = -2 - i * 4, x = s * (W + 1.2 + i * 1.6);
       surf(K, C.stoneCool, KIND.brick); K.box(x, h / 2, z, 4, h, 4.2, { b: 0.18, ao: 0.35, skip: 'y' });
       surf(K, C.stoneLight); K.box(x, h, z, 4.5, 0.6, 4.6, { b: 0.12 });
       if (i % 2 === 0) fire(K, x, h + 0.3, z, 1.8 + i * 0.2, 0.5);
     }
   }
-  surf(K, 0x7e7480, KIND.brick); K.box(0, -0.27, -30, 90, 0.5, 62, { b: 0 });
-  const STEPS = 5, SH = 0.3;
+  surf(K, 0x6e6870, KIND.brick); K.box(0, -0.27, -25, 90, 0.5, 52, { b: 0 });
+  const STEPS = 6, SH = 0.3;
   for (let i = 0; i < STEPS; i++) {
-    const h = SH * (i + 1), front = -8 - i * 1.2, d = front - (GZ - 8), w = 34 - i * 0.8;
+    const h = SH * (i + 1), front = -1.5 - i * 0.9, d = front - (GZ - 10), w = 22 - i * 0.5;
     surf(K, i % 2 ? C.stone : C.stoneLight); K.box(0, h / 2, front - d / 2, w, h, d, { b: 0.06, skip: 'y' });
-    surf(K, C.red, KIND.plain); K.box(0, h / 2 + 0.02, front - d / 2 + 0.03, 6, h, d, { b: 0 });
+    surf(K, C.red, KIND.plain); K.box(0, h / 2 + 0.02, front - d / 2 + 0.03, 5, h, d, { b: 0 });
+    surf(K, C.gold, KIND.metal); for (const s of [-1, 1]) K.box(s * 2.3, h / 2 + 0.03, front - d / 2 + 0.04, 0.15, h, d, { b: 0 });
   }
   const GY = STEPS * SH;
   K.push(0, GY, GZ);
-  // colossal octagonal ring gate, echoing the badge
-  const RY = 6, RR = 12, RT = 3.6;
-  const op = (r, k) => { const a = Math.PI / 8 + (k * Math.PI) / 4; return [Math.cos(a) * r, RY + Math.sin(a) * r]; };
+  // octagonal portal hewn into the living rock
+  const BY = 7.0, RR = 7.2;
+  const op = (r, k) => { const a = Math.PI / 8 + (k * Math.PI) / 4; return [Math.cos(a) * r, BY + Math.sin(a) * r]; };
   const L = (r, k, t) => { const a = op(r, k), b = op(r, k + 1); return [lerp(a[0], b[0], t), lerp(a[1], b[1], t)]; };
-  for (let k = -1; k < 5; k++) {
-    for (let m = 0; m < 3; m++) {
-      const t0 = m / 3 + 0.005, t1 = (m + 1) / 3 - 0.005, key = k === 1 && m === 1, ro = RR + RT + (key ? 1.4 : 0);
-      surf(K, key ? C.gold : K.vary(m === 1 ? C.stone : C.stoneLight, 0.05), key ? KIND.metal : KIND.cut);
-      K.extrude([L(RR, k, t0), L(ro, k, t0), L(ro, k, t1), L(RR, k, t1)], -2.4, 2.4 + (key ? 0.5 : 0), { b: 0.28, smooth: 1.1 });
+  const ringOf = (r0, r1, z0, z1, n, col, col2 = col) => {
+    for (let k = 0; k < 8; k++) for (let m = 0; m < n; m++) {
+      const t0 = m / n + 0.004, t1 = (m + 1) / n - 0.004;
+      surf(K, K.vary(m % 2 ? col2 : col, 0.05));
+      K.extrude([L(r0, k, t0), L(r1, k, t0), L(r1, k, t1), L(r0, k, t1)], z0, z1, { b: 0.2, smooth: 1.1 });
     }
-    surf(K, C.slate); K.extrude([L(RR + RT, k, 0), L(RR + RT + 1.2, k, 0), L(RR + RT + 1.2, k, 1), L(RR + RT, k, 1)], -3.2, 1.2, { b: 0.2 });
-    const a = op(RR - 0.15, k), b = op(RR - 0.15, k + 1);
-    surf(K, 0xffa040, KIND.glow); K.k = 0.8; K.beam([a[0], a[1], 0.8], [b[0], b[1], 0.8], 0.6, 0.45, { b: 0 });
+  };
+  surf(K, C.slateDark); K.extrude(oct(RR + 0.5, BY), -7, -6.8, { b: 0, back: false });
+  ringOf(RR - 1.2, RR + 0.2, -7, -4.5, 2, C.slate);
+  ringOf(RR, RR + 1.6, -5, -2.6, 3, C.stone, C.stoneWarm);
+  ringOf(RR + 1.6, RR + 3.6, -6, -1.2, 3, C.stoneLight, C.stone);
+  ringOf(RR + 3.6, RR + 4.4, -7, -1.8, 1, C.slate);
+  for (let k = 0; k < 8; k++) {
+    const a = op(RR - 0.1, k), b = op(RR - 0.1, k + 1);
+    surf(K, 0xffa040, KIND.glow); K.k = 0.8; K.beam([a[0], a[1], -2.5], [b[0], b[1], -2.5], 0.4, 0.35, { b: 0 });
+    const [x, y] = L(RR + 2.6, k, 0.5);
+    if (y > 2) emblem(K, x, y, -1.15, 0.75);
   }
-  for (let k = 0; k <= 4; k++) { const [x, y] = op(RR + RT / 2, k); emblem(K, x, y, 2.45, 1.1); }
+  // rock mass swallowing the portal
+  surf(K, ROCKS[2], KIND.rock, 1); K.extrude([[-16, -GY], [16, -GY], [14, 20], [6, 30], [-6, 30], [-14, 20]], -26, -7.2, { b: 1 });
+  for (const s of [-1, 1]) for (let i = 0; i < 4; i++) stack(K, s * (11 + i * 2.2), -GY, -6.5 - i * 0.8, 3.2, 22 - i * 1.5 + rnd(-2, 3), ROCKS[(i + 1) % 5], { rz: -s * 0.06 * i });
   for (const s of [-1, 1]) {
-    surf(K, C.slate); K.box(s * 12.5, 1.5, 0, 9, 3, 7.5, { b: 0.3 });
-    surf(K, C.gold, KIND.metal); K.box(s * 12.5, 3.1, 0, 8.4, 0.4, 7, { b: 0.1 });
-    const px = s * 21;
-    surf(K, C.slate); K.box(px, 0, -1, 8, 5, 8, { b: 0.3 });
-    surf(K, C.stoneWarm, KIND.brick); K.extrude([[px - 3.4, 2], [px + 3.4, 2], [px + 2.5, 22], [px - 2.5, 22]], -4, 2, { b: 0.25 });
-    surf(K, C.stoneLight); K.box(px, 22.5, -1, 7.2, 1.4, 7.6, { b: 0.2 });
-    surf(K, C.gold, KIND.metal); K.box(px, 21.3, -1, 5.5, 0.5, 6.4, { b: 0.1 });
-    fire(K, px, 23.2, -1, 3.6, 0.5, 1);
-    hang(K, px, 20.6, 2.5, 4.2, 15, C.red, 0, 0.5);
-    surf(K, C.stoneLight); K.box(px, 4, -1, 7.6, 0.8, 7, { b: 0.15 });
-    for (const e of [-1, 1]) { surf(K, C.slate); K.box(px + e * 3.3, 8, -1, 1.2, 10, 3, { b: 0.15 }); }
-    // outer stair of terraces climbing into the cliff
-    for (let i = 0; i < 3; i++) {
-      const tx = s * (28 + i * 5), th = 6 + i * 6;
-      surf(K, C.stoneCool, KIND.brick); K.box(tx, th / 2 - GY, -4 - i * 3, 6, th, 8, { b: 0.25, ao: 0.4 });
-      surf(K, C.stoneLight); K.box(tx, th - GY, -4 - i * 3, 6.6, 0.8, 8.6, { b: 0.15 });
-      if (i < 2) fire(K, tx, th - GY + 0.4, -3 - i * 3, 2.6, 0.5);
-    }
-    fire(K, s * 8, 0, 6, 2.3, 0.9, 1.2);
-    // colonnade receding behind the gate
-    for (let i = 0; i < 3; i++) pillar(K, s * 9, -GY, -12 - i * 9, 1.3, 12 - i);
+    crag(K, s * 17, -GY, -9, 6, 30, ROCKS[1], { n: 4 });
+    crag(K, s * 24, -GY, -10, 6, 22, ROCKS[0], { n: 3 });
+    // obelisk standards
+    const px = s * 13.5;
+    surf(K, C.slate); K.box(px, 0, 0.5, 5, 4, 5, { b: 0.25 });
+    surf(K, C.stoneLight); K.box(px, 2.2, 0.5, 5.3, 0.5, 5.3, { b: 0.1 });
+    surf(K, C.stone); K.lathe(px, 2.4, 0.5, [[2.3, 0, 0.8], [1.6, 17]], 4, { a0: 0.785 });
+    surf(K, C.gold, KIND.metal); K.lathe(px, 19.4, 0.5, [[1.8, 0], [1.8, 0.4], [0, 4]], 4, { a0: 0.785 });
+    hang(K, px, 18.5, 2.6, 3.2, 12.5, C.red, 0, 0.5);
+    fire(K, s * 9.4, 0, 2.4, 2.1, 0.9, 1.2);
+    crystals(K, s * 17.5, 0, -3, 3, 0xffa040, 6);
   }
-  const BY = 7.6;
-  surf(K, C.slateDark); K.extrude(oct(4.5, BY), -1.0, 0.2, { b: 0.3 });
-  surf(K, 0xffb050, KIND.glow); K.k = 0.9; K.extrude(oct(4.05, BY), 0.2, 0.3, { b: 0, back: false });
-  emblem(K, 0, BY, 0.4, 3.35, { face: 0xb4b4c4 });
-  surf(K, C.gold, KIND.metal);
-  for (let i = 0; i < 8; i++) { K.push(0, BY, -0.4, 0, 0, (i / 8) * TAU); K.extrude([[4.1, -0.6], [i % 2 ? 5.8 : 6.9, 0], [4.1, 0.6]], -0.25, 0.25, { b: 0.1 }); K.pop(); }
-  const hub = K.world(0, BY, -0.4);
+  // the great badge
+  for (let i = 0; i < 16; i++) {
+    surf(K, i % 2 ? C.bronze : C.gold, KIND.metal); K.push(0, BY, -6.6, 0, 0, (i / 16) * TAU);
+    K.extrude([[3, -0.6], [i % 2 ? 5.0 : 5.9, 0], [3, 0.6]], 0, 0.3, { b: 0.08, back: false }); K.pop();
+  }
+  surf(K, C.slateDark); K.extrude(oct(3.9, BY), -6.4, -5.2, { b: 0.25 });
+  surf(K, 0xffa040, KIND.glow); K.k = 0.85; K.extrude(oct(3.55, BY), -5.2, -5.1, { b: 0, back: false });
+  emblem(K, 0, BY, -5.0, 2.95, { face: 0xc4c0c8 });
+  // inscribed lintel crowning the portal
+  surf(K, C.slate); K.box(0, BY + RR + 5.6, -4.5, 16, 3.4, 6, { b: 0.3 });
+  for (const s of [-1, 1]) { surf(K, C.stone); K.box(s * 6.5, BY + RR + 2.5, -4.5, 2.4, 4, 4, { b: 0.2 }); }
+  surf(K, C.gold, KIND.metal); K.box(0, BY + RR + 7.45, -3, 16.6, 0.4, 3.4, { b: 0.1 });
+  for (let i = -2; i <= 2; i++) stack(K, i * 5, BY + 2, -11 - Math.abs(i), 4.5, 36 - Math.abs(i) * 5, ROCKS[(i + 3) % 5]);
+  for (const s of [-1, 1]) column(K, s * 10.5, BY + 4, -6, 2.6, 14, ROCKS[0], { rz: -s * 0.15 });
+  const signAt = K.world(0, BY + RR + 5.6, -1.45);
+  const hub = K.world(0, BY, -4);
   K.pop(); K.pop();
+  const sign = signMesh(signTexture('PEWTER GYM'), 14.5); sign.position.copy(signAt); sign.rotation.y = HERO + Math.PI; S.add(sign);
+  halos.push({ x: hub.x, y: hub.y, z: hub.z, r: 9, c: [0.25, 0.13, 0.04], push: 3 });
 
   // ---- rubble along the foot of the wall
   for (let i = 0; i < 36 * clamp(Q, 0.6, 1.2); i++) {
@@ -223,37 +234,32 @@ export function build(A) {
     const a = HERO + 0.7 + (i / 17) * (TAU - 1.4), [x, z] = at(a, rnd(120, 170));
     crag(far, x, -5, z, rnd(16, 26), rnd(60, 110), ROCKS[i % 5], { n: 3 });
   }
-  // the gorge beyond the gate
+  // the massif the shrine is carved from
   place(far, HERO, GATE_R);
+  cliff(far, (u) => ({ x: lerp(-60, 60, u), z: -24 + Math.abs(u - 0.5) * 16, nx: 0, nz: 1, h: 40 + 40 * Math.exp(-(((u - 0.5) / 0.22) ** 2)) + 10 * Math.sin(u * 20) }), { len: 120, y0: -2, col: ROCKS[0], col2: ROCKS[1], depth: 6, seed: 21, cap: 40, jag: 0.25 });
   for (const s of [-1, 1]) {
-    crag(far, s * 40, -2, -12, 13, 70, ROCKS[1], { n: 5 });
-    crag(far, s * 33, -2, 6, 7, 24, ROCKS[0], { n: 3 });
-    cliff(far, (u) => ({ x: s * (40 + u * 50 + Math.sin(u * 7) * 6), z: -15 - u * 200, nx: -s, nz: 0, h: 50 + 30 * fbm(u * 4 + s * 3, 1) }), { len: 200, y0: -5, col: ROCKS[0], col2: ROCKS[2], depth: 8, seed: s > 0 ? 3 : 4, cap: 40, jag: 0.35 });
-    for (let i = 0; i < 10; i++) { const w = far.world(s * rnd(14, 30 + i * 3), -0.6, -16 - i * 9); trees.push({ kind: kinds[(i >> 1) % 4], variant: i % 2, x: w.x, y: w.y, z: w.z, s: rnd(1.4, 2.2), r: R() * 6 }); }
+    crag(far, s * 34, -2, -12, 11, 58, ROCKS[1], { n: 5 });
+    crag(far, s * 22, 10, -14, 7, 36, ROCKS[0], { n: 3 });
   }
-  rockTube(far, [[-48, -5, -80], [-42, 22, -80], [-18, 36, -82], [18, 37, -80], [42, 22, -78], [48, -5, -80]], (t) => 4.5 + 7 * Math.abs(t - 0.5) ** 1.5 * 2.8, ROCKS[1], { n: 12 });
-  // a titanic bridge of rock over the approach
-  rockTube(far, [[-52, 20, -10], [-30, 44, -14], [0, 52, -16], [30, 45, -14], [52, 20, -10]], (t) => 5 + 9 * Math.abs(t - 0.5) ** 1.5 * 2.8, ROCKS[0], { n: 12, seed: 9 });
-  // distant colossal spire
-  crag(far, -10, -5, -190, 22, 110, ROCKS[1], { n: 5 });
-  crag(far, 40, -5, -140, 12, 60, ROCKS[0], { n: 3 });
-  crag(far, -45, -5, -120, 10, 48, ROCKS[2], { n: 3 });
+  crag(far, 0, 20, -30, 18, 70, ROCKS[1], { n: 5 });
+  // a titanic bridge of rock spanning the bowl
+  rockTube(far, [[-62, 25, 30], [-40, 50, 34], [0, 62, 36], [40, 52, 34], [62, 25, 30]], (t) => 5 + 10 * Math.abs(t - 0.5) ** 1.5 * 2.8, ROCKS[0], { n: 12, seed: 9 });
   far.pop();
 
   // ---- light
   const pools = [{ x: 0, z: 0, r: 19, core: 0.65 }];
   const shafts = [], beams = [];
   const beam = (x, z, w, i, lit = true) => {
-    const L = 90, a = [x + sunDir.x * L, sunDir.y * L, z + sunDir.z * L], b = [x, -1, z];
+    const L = 70, a = [x + sunDir.x * L, sunDir.y * L, z + sunDir.z * L], b = [x, -1, z];
     shafts.push({ a, b, w0: w * 0.7, w1: w, i }); if (lit) beams.push({ a, b, w: w * 1.1 });
   };
   for (const [da, r, w] of [[-0.7, 32, 4.5], [-0.95, 28, 2.5], [-1.35, 32, 5], [0.75, 32, 4], [1.3, 30, 4.5], [-2.2, 30, 4.5], [2.3, 30, 4.5], [3.1, 32, 4]]) {
     const [x, z] = at(HERO + da, r); beam(x, z, w, 1);
   }
-  const F = makeField({ fires, pools, beams, half: 64, shade: [0.3, 12, 32, 1.05], yRange: 40, fireH: 5, wobble: 14,
-    haze: [50, 0.006, 60, 0.35], hazeCol: [0.55, 0.5, 0.68], beamCol: [0.9, 0.65, 0.38], fireCol: [0.9, 0.4, 0.12] });
+  const F = makeField({ fires, pools, beams, half: 64, shade: [0.45, 10, 30, 1.05], yRange: 40, fireH: 5, wobble: 14,
+    haze: [60, 0.005, 60, 0.3], hazeCol: [0.55, 0.5, 0.68], beamCol: [0.9, 0.65, 0.38], fireCol: [0.9, 0.4, 0.12] });
   const mat = stoneMat(F, { brick: [2.2, 1.1], scale: 0.6, ring: true, rockScale: 30, moss: 0.4 });
-  const heroMat = stoneMat(F, { brick: [2.6, 1.3], scale: 0.6, rockScale: 30, lift: 0.75 });
+  const heroMat = stoneMat(F, { brick: [2.6, 1.3], scale: 0.6, rockScale: 30, lift: 0.9 });
   const farMat = stoneMat(F, { scale: 0.35, rockScale: 55, moss: 0.45 });
   S.add(arenaFloor(F, 30, WALL));
   addMesh(S, near, mat, true);
@@ -261,43 +267,30 @@ export function build(A) {
   addMesh(S, hero, heroMat, false, false);
   addMesh(S, far, farMat, false, false);
   S.add(B.build(F), makeCrowd(seats, F, 1));
-  // stones held aloft around the badge
-  const orbit = new THREE.Group(); orbit.position.copy(hub); orbit.rotation.y = HERO + Math.PI; S.add(orbit);
-  const spin = new THREE.Group(); orbit.add(spin);
-  const floaters = [];
-  for (let i = 0; i < 6; i++) {
-    const k = new Kit(300 + i), a = (i / 6) * TAU + 0.5, r = 8.4;
-    boulder(k, 0, 0, 0, 1.1 + (i % 3) * 0.3, 1.8 + (i % 2) * 0.6, ROCKS[i % 5], { center: true, k0: 0.8 });
-    crystals(k, 0, 0.5, 0, 0.9, 0xffa040, 3);
-    const m = addMesh(spin, k, heroMat, false, false); m.position.set(Math.cos(a) * r, Math.sin(a) * r, 0.5); floaters.push(m);
-  }
-  S.add(makeFlames(flames, F), makeHalos(halos, F), makeSparks(flames, { per: 10, rise: 5, size: 0.06, drift: 2 }), makeShafts(shafts, [1, 0.7, 0.38], 0.42));
+  S.add(makeFlames(flames, F), makeHalos(halos, F), makeSparks(flames, { per: 10, rise: 5, size: 0.06, drift: 2 }), makeShafts(shafts, [1, 0.7, 0.38], 0.55));
   const motes = Array.from({ length: 60 }, () => { const [x, z] = at(R() * TAU, rnd(4, 26)); return { x, y: rnd(0, 6), z, s: 1 }; });
   S.add(makeSparks(motes, { per: 3, rise: 6, col: [1.6, 1.1, 0.6], size: 0.05, speed: 0.08, spread: 4, drift: 4 }));
-  const mist = Array.from({ length: 10 }, (_, i) => { const [x, z] = at(HERO + rnd(-0.3, 0.3), 90 + i * 12); return { x, y: 6, z, w: 40, h: 12, a: 0.4 }; });
-  S.add(makeMist(mist, [0.9, 0.75, 0.75]), makeLeaves(160));
+  const mist = Array.from({ length: 14 }, (_, i) => { const [x, z] = at((i / 14) * TAU, 50); return { x, y: 16, z, w: 24, h: 8, a: 0.3 }; });
+  S.add(makeMist(mist, [0.9, 0.75, 0.75]), makeLeaves(140, { box: 70 }));
 
   const nature = createNature(trees, { arena: true });
   nature.object.traverse((o) => { o.castShadow = false; });
   S.add(nature.object);
 
   const [gx, gz] = at(HERO, GATE_R);
-  A.focus = new THREE.Vector3(gx, 10, gz);
+  A.focus = new THREE.Vector3(gx, 9, gz);
   A.camLimit = 21;
   A.floorAt = () => 0;
   A.dust = 0xc0a890;
   A.intro = {
-    pos: [[0, 10, -14], [10, 9, -6], [14, 5.5, 6], [8.5, 2.8, 11]],
-    look: [[gx, 13, gz], [gx * 0.8, 8, gz * 0.8], [-4, 2.5, -8], [-0.5, 1.3, -1.5]],
+    pos: [[-6, 12, 4], [6, 10, 2], [14, 6, 7], [8.5, 2.8, 11]],
+    look: [[gx, 12, gz], [gx * 0.85, 8, gz * 0.85], [-4, 2.5, -8], [-0.5, 1.3, -1.5]],
   };
   let ex = 0;
   A.cheer = (v = 1) => { ex = Math.max(ex, v); };
   A.updaters.push((dt, t, cam) => {
     dt = dt > 0 ? dt : 0;
     sky.update(dt, t, cam); nature.update(dt, t, cam);
-    t = Number.isFinite(t) ? t : 0;
-    spin.rotation.z = t * 0.08;
-    floaters.forEach((m, i) => { m.rotation.set(t * 0.3 + i, t * 0.4 + i * 2, -spin.rotation.z); m.position.z = 0.5 + Math.sin(t * 0.8 + i * 1.7) * 0.8; });
     if (U.uWave.value.w > 0 || POST.impact > 0.2 || U.uDim.value > 0.3) ex = Math.max(ex, 0.8);
     ex = damp(ex, 0, 0.6, dt);
     F.uExcite.value = damp(F.uExcite.value, ex, 4, dt);

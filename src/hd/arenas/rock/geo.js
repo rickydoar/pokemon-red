@@ -12,7 +12,7 @@ export const seg = (n, min = 5) => Math.max(min, Math.round(n * clamp(0.5 + 0.5 
 export const KIND = { cut: 0, rock: 1, brick: 2, metal: 3, glow: 4, lava: 5, plain: 6, crystal: 7 };
 
 export const C = {
-  stone: 0xb4a898, stoneWarm: 0xc8ac8c, stoneLight: 0xdccdb4, stoneCool: 0x8e8e9c, slate: 0x5e6074, slateDark: 0x3c3e52,
+  stone: 0xaaa49c, stoneWarm: 0xc4a684, stoneLight: 0xd8cfc0, stoneCool: 0x86868f, slate: 0x565868, slateDark: 0x34364a,
   rock: 0xa89888, rockWarm: 0xb89a80, rockCool: 0x8c8a96, rockDark: 0x6e6a78,
   gold: 0xe8b04a, bronze: 0x9a6a40, iron: 0x3e4050, red: 0xb02c34, teal: 0x23788a, ember: 0xff7a28,
 };
@@ -161,14 +161,26 @@ export function cluster(K, x, y, z, r, h, col = C.rock, n = 3) {
   }
 }
 
+/** Stratified stack of chiseled blocks. */
+export function stack(K, x, y, z, r, h, col = C.rock, o = {}) {
+  const R = K.R, n = clamp(Math.round(h / (r * 3.2)), 1, 4);
+  if (n === 1) return column(K, x, y, z, r, h, col, o);
+  let yy = y, ox = 0, oz = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / n, hh = (h / n) * (i === n - 1 ? 1 : 1.15), rr = r * (1 - t * 0.35) * (0.92 + R() * 0.16);
+    column(K, x + ox, yy, z + oz, rr, hh, col, { ...o, k0: lerp(o.k0 ?? 0.55, 0.85, t), k1: lerp(0.95, o.k1 ?? 1.08, t) });
+    yy += h / n; ox += (R() - 0.5) * r * 0.3; oz += (R() - 0.5) * r * 0.3;
+  }
+}
+
 /** Formation of stepped columns. */
 export function crag(K, x, y, z, r, h, col = C.rock, o = {}) {
   const R = K.R, n = o.n ?? 4;
-  column(K, x, y, z, r * 0.62, h, col, o);
+  stack(K, x, y, z, r * 0.62, h, col, o);
   const a0 = R() * 6.28;
   for (let i = 0; i < n; i++) {
     const a = a0 + (i / n) * 6.28 + R() * 0.6, d = r * (0.45 + R() * 0.2);
-    column(K, x + Math.cos(a) * d, y, z + Math.sin(a) * d, r * (0.35 + R() * 0.2), h * (0.35 + R() * 0.45), col, o);
+    stack(K, x + Math.cos(a) * d, y, z + Math.sin(a) * d, r * (0.35 + R() * 0.2), h * (0.35 + R() * 0.45), col, o);
   }
 }
 
@@ -335,4 +347,19 @@ export function archWall(K, w, h, ow, oh, z0, z1, b = 0.05) {
   for (let i = 0; i <= 14; i++) { const a = Math.PI - (i / 14) * Math.PI; pts.push([Math.cos(a) * r, oh - r + Math.sin(a) * r]); }
   pts.push([r, 0], [w / 2, 0], [w / 2, h], [-w / 2, h]);
   K.extrude(pts, z0, z1, { b });
+}
+
+/** Gilded inscription on a dark plaque. */
+export function signTexture(text) {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 160;
+  const g = c.getContext('2d');
+  g.fillStyle = '#2c2a34'; g.fillRect(0, 0, 1024, 160);
+  g.strokeStyle = '#d8a448'; g.lineWidth = 8; g.strokeRect(10, 10, 1004, 140);
+  g.font = '900 96px "Rockwell", "Roboto Slab", "Georgia", "Noto Serif", "DejaVu Serif", serif';
+  if ('letterSpacing' in g) g.letterSpacing = '12px';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillStyle = '#120e14'; g.fillText(text, 518, 90, 900);
+  const gr = g.createLinearGradient(0, 40, 0, 125); gr.addColorStop(0, '#fff0b8'); gr.addColorStop(1, '#e0a040');
+  g.fillStyle = gr; g.fillText(text, 514, 85, 900);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }

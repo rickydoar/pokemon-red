@@ -1,9 +1,8 @@
 import * as THREE from 'three';
 import { rng, clamp, lerp } from '../../../core.js';
 import { createIndoorLight } from '../../light.js';
-import { toon } from '../../shared.js';
-import { Kit, C, KIND, Q, surf, addMesh, boulder, column, cluster, crag, cliff, crystals, emblem, pillar, brazier, archRing, archWall, archPts, oct } from './geo.js';
-import { makeField, stoneMat } from './stone.js';
+import { Kit, C, KIND, Q, surf, addMesh, boulder, column, cluster, crag, cliff, crystals, emblem, pillar, brazier, archRing, archWall, archPts, oct, signTexture } from './geo.js';
+import { makeField, stoneMat, signMesh } from './stone.js';
 import { makeFlames, makeHalos, makeSparks, makeShafts } from './fx.js';
 import { Banners } from './cloth.js';
 import { hallFloor } from './floor.js';
@@ -14,20 +13,6 @@ import { hallFloor } from './floor.js';
 const WX = 11.5, NZ = -16, SZ = 24, H = 14;
 const DAIS = { x: 0, z: -10.2, r: 3.4, h: 0.45, run: 1.3 };
 const ROCKS = [0x9a9494, 0xa89c90, 0x8a8a98, 0xa09890];
-
-function signTexture(text) {
-  const c = document.createElement('canvas'); c.width = 1024; c.height = 160;
-  const g = c.getContext('2d');
-  g.fillStyle = '#2e2c3a'; g.fillRect(0, 0, 1024, 160);
-  g.strokeStyle = '#d8a448'; g.lineWidth = 8; g.strokeRect(10, 10, 1004, 140);
-  g.font = '900 92px "Rockwell", "Roboto Slab", "Georgia", "Noto Serif", "DejaVu Serif", serif';
-  if ('letterSpacing' in g) g.letterSpacing = '14px';
-  g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillStyle = '#120e14'; g.fillText(text, 518, 90, 900);
-  const gr = g.createLinearGradient(0, 40, 0, 125); gr.addColorStop(0, '#fff0b8'); gr.addColorStop(1, '#e0a040');
-  g.fillStyle = gr; g.fillText(text, 514, 85, 900);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
-}
 
 export function buildHall(A) {
   const S = A.scene, R = rng(74), rnd = (a, b) => a + R() * (b - a);
@@ -144,7 +129,7 @@ export function buildHall(A) {
   for (const s of [-1, 1]) crystals(W, s * 2.2, 2.8, 1.0, 0.6, 0xffa040, 4);
   W.pop();
   A.rect(0, -13.6, 7, 1.2);
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(4.7, 0.73), toon({ map: signTexture('PEWTER GYM'), key: 'rk-sign', outc: 'outgoingLight = max(outgoingLight, diffuseColor.rgb*.85);' }));
+  const sign = signMesh(signTexture('PEWTER GYM'), 4.7);
   sign.position.set(0, 2.05, NZ + 1.95); S.add(sign);
   surf(W, C.slateDark); W.box(0, 2.05, NZ + 1.8, 4.9, 0.95, 0.25, { b: 0.05 });
   halos.push({ x: 0, y: EY, z: NZ + 1, r: 4.5, c: [0.3, 0.16, 0.05], push: 1.5 });

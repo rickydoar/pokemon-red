@@ -191,3 +191,7 @@ export function stoneMat(F, { brick = [1.6, 0.8], strata = 1, scale = 1, ring = 
     `,
   });
 }
+
+export function signMesh(tex, w) {
+  return new THREE.Mesh(new THREE.PlaneGeometry(w, w * 160 / 1024), toon({ map: tex, key: 'rk-sign', outc: 'outgoingLight = max(outgoingLight, diffuseColor.rgb*.9);' }));
+}

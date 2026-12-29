@@ -189,7 +189,7 @@ export function makeMist(list, col = [0.5, 0.45, 0.6]) {
 /** Drifting leaves tumbling through a box around the origin. */
 export function makeLeaves(n, { box = 60, top = 24, cols = [[0.8, 0.25, 0.05], [0.9, 0.5, 0.06], [0.7, 0.12, 0.05]] } = {}) {
   const R = rng(404), list = Array.from({ length: Math.round(n * QUALITY.k) }, () => 0);
-  const g = quads(list, 1, () => ({ p: [(R() - 0.5) * box, R() * top, (R() - 0.5) * box], aD: [R(), 0.6 + R() * 0.8, 0.1 + R() * 0.08, R() * 6.28], aC: cols[Math.floor(R() * cols.length)] }), { aD: 4, aC: 3 });
+  const g = quads(list, 1, () => ({ p: [(R() - 0.5) * box, R() * top, (R() - 0.5) * box], aD: [R(), 0.6 + R() * 0.8, 0.08 + R() * 0.06, R() * 6.28], aC: cols[Math.floor(R() * cols.length)] }), { aD: 4, aC: 3 });
   const m = shader({
     side: THREE.DoubleSide, uniforms: { uBox: { value: new THREE.Vector2(box, top) } },
     vertexShader: /* glsl */`
@@ -203,7 +203,7 @@ export function makeLeaves(n, { box = 60, top = 24, cols = [[0.8, 0.25, 0.05], [
         float a = t*3.+aD.w, b = t*2.1+aD.x*9.;
         vec3 o = vec3(aQ.x*aD.z, aQ.y*aD.z*1.5, 0.);
         o.yz = mat2(cos(a),sin(a),-sin(a),cos(a))*o.yz; o.xz = mat2(cos(b),sin(b),-sin(b),cos(b))*o.xz;
-        float edge = smoothstep(0.,2.,c.y)*smoothstep(uBox.x*.5,uBox.x*.4,max(abs(c.x),abs(c.z)))*smoothstep(1.5,3.,length(c-cameraPosition));
+        float edge = smoothstep(0.,2.,c.y)*smoothstep(uBox.x*.5,uBox.x*.4,max(abs(c.x),abs(c.z)))*smoothstep(4.,8.,length(c-cameraPosition))*smoothstep(8.,14.,length(c.xz));
         vW = c + o*edge; vQ = aQ;
         vC = aC*(uAmbSky*1.3 + uSunCol*(.5+.5*sin(a)));
         gl_Position = projectionMatrix*viewMatrix*vec4(vW,1.);
