@@ -101,7 +101,9 @@ export function starShape(o) {
     const W = width(a), lim = w0 * (1 - a / aEnd);
     // follow the bowed outline outside the notch
     const ww = a > an ? (w / Math.max(W, 1e-5)) * Math.max(lim, 0) : w;
-    const f = Math.max(0, 1 - a / aEnd - ww / w0);
+    // round the ridge off over the tip so the faces meet the rim
+    const cap0 = ta - tip * 1.5, capK = a > cap0 ? Math.sqrt(Math.max(0, 1 - ((a - cap0) / (R - cap0)) ** 2)) : 1;
+    const f = Math.max(0, 1 - a / aEnd - ww / w0) * capK;
     const v = clamp(w / Math.max(W, 1e-5), 0, 1);
     const inner = smooth(0, an * 1.3, a);
     return f + bulge * f * Math.sin(Math.PI * v) * inner * 1.2 + crown * Math.exp(-(a * a + w * w) / 0.02);
@@ -112,7 +114,7 @@ export function starShape(o) {
   const surf = (a, v, side) => surfW(a, v * width(a), side);
   const dir = (k) => { const t = rot - k * SEG; return [Math.cos(t), Math.sin(t)]; };
   const at = (k, a, w, zz) => { const [x, y] = dir(k); return V3(x * a - y * w, y * a + x * w, zz); };
-  return { ...o, R, r, an, wn, ta, z, rot, width, surf, surfW, mid, edge, dir, at };
+  return { ...o, R, r, an, wn, ta, ca, z, rot, width, surf, surfW, mid, edge, dir, at };
 }
 
 function armWeights(S, rig, k, a) {
@@ -127,7 +129,7 @@ function buildStar(M, S, rig, part, { na = 18, nw = 7, shade = () => 1 } = {}) {
   const inner = 7;
   for (let i = 0; i <= inner; i++) st.push(0.004 + (S.an - 0.004) * (i / inner));
   for (let i = 1; i <= na; i++) { const t = i / na; st.push(lerp(S.an, S.ta, 1 - (1 - t) ** 1.25)); }
-  for (let i = 1; i <= 4; i++) st.push(lerp(S.ta, S.R, Math.sin((i / 4) * Math.PI / 2)));
+  for (let i = 1; i <= 5; i++) st.push(lerp(S.ta, S.R, Math.sin((i / 5) * Math.PI / 2)));
   const cols = [0]; for (let i = 1; i <= nw; i++) cols.push(i / nw);
   for (let k = 0; k < 5; k++) {
     for (const side of [1, -1]) for (const sg of [1, -1]) {
@@ -145,7 +147,7 @@ function buildStar(M, S, rig, part, { na = 18, nw = 7, shade = () => 1 } = {}) {
       // outward direction in plan
       const da = 0.004, sl = (S.width(Math.min(S.R, a + da)) - S.width(Math.max(S.an, a - da))) / (Math.min(S.R, a + da) - Math.max(S.an, a - da));
       let oa = -sl, ow = sg; const l = Math.hypot(oa, ow); oa /= l; ow /= l;
-      if (a >= S.R - 1e-6) { oa = 1; ow = 0; }
+      if (a >= S.ta - 1e-6) { const l2 = Math.hypot(a - S.ca, w) || 1; oa = (a - S.ca) / l2; ow = w / l2; }
       const fade = smooth(S.an, S.an + 0.03, a), bulgeOut = Math.sin(th) * e * 0.9 * fade;
       const p = S.at(k, a + oa * bulgeOut, w + ow * bulgeOut, S.mid(a) + Math.cos(th) * e);
       return { p, d: [part, shade(p, 0, a / S.R, 1), a / S.R, 1], w: armWeights(S, rig, k, a) };
@@ -188,48 +190,44 @@ export function strap(M, pts, { w = 0.03, t = 0.014, n = 24, up = () => V3(0, 0,
 }
 
 /**
- * Band that leaves the setting, passes over the inner edge of arm k, crosses its back
- * and returns over the outer edge. a0/a1 place the crossings; roots sit inside the setting.
+ * Band around arm k. Two straight flanges leave the setting toward the notches beside the arm,
+ * curl over its edges and join across the back. `flanges` gives each flange's angle off the arm axis.
  */
-export function armBand(M, S, k, { a0, a1, w = 0.026, t = 0.012, roots, weight }) {
+export function armBand(M, S, k, { a0, a1, w = 0.026, t = 0.012, flanges, weight }) {
   const [dx, dy] = S.dir(k);
   const D = (a, ww, z) => V3(dx * a - dy * ww, dy * a + dx * ww, z);
-  const A = (q) => lerp(a0, a1, q), lift = t * 0.55;
-  const surfPt = (q, side, off = 0, da = 0) => {
-    const a = A(q) + da, W = S.width(a), ww = (q * 2 - 1) * W, e = 0.015;
-    const dz = (S.surfW(a, clamp(ww + e, -W, W), side) - S.surfW(a, clamp(ww - e, -W, W), side)) / (2 * e);
-    const n = D(0.1, -dz * side * 0.6, side).normalize();
-    return [S.at(k, a, ww, S.surfW(a, ww, side)).addScaledVector(n, lift + off), n];
+  const A = (q) => lerp(a0, a1, q), lift = t * 0.6;
+  const back = (q) => {
+    const a = A(q), W = S.width(a), ww = (q * 2 - 1) * W, e = 0.015;
+    const dz = (S.surfW(a, ww + e, -1) - S.surfW(a, ww - e, -1)) / (2 * e);
+    const n = D(0.15, dz * 0.6, -1).normalize();
+    return [S.at(k, a, ww, S.surfW(a, ww, -1)).addScaledVector(n, lift + (Math.abs(q - 0.5) < 0.01 ? 0.004 : 0)), n, 1];
   };
-  const path = [];
-  const turn = (q, from) => {
+  // from inside the setting out along the flange and around the edge to the back
+  const side = (q) => {
     const a = A(q), sg = q ? 1 : -1, W = S.width(a), e = S.edge(a), sl = (S.width(a + 0.01) - S.width(a - 0.01)) / 0.02;
-    for (let i = 1; i < 6; i++) { const th = (i / 6) * Math.PI, c = Math.cos(th) * from, s = Math.sin(th), n = D(-sl * s, sg * s, c).normalize(); path.push([S.at(k, a, sg * W, S.mid(a) + c * e).addScaledVector(n, lift + e * s), n, 1]); }
-  };
-  // a tab curves from the setting across the front and meets the edge travelling sideways
-  const tab = (q, root) => {
-    const sg = q ? 1 : -1, [end, n] = surfPt(q, 1), out = D(0, sg, 0);
-    const c1 = root.clone().lerp(end, 0.45).addScaledVector(out, -0.03), c2 = end.clone().addScaledVector(out, -0.06);
-    c1.z = Math.max(root.z, end.z) + 0.01; c2.z = end.z + 0.02;
-    const cv = new THREE.CubicBezierCurve3(root, c1, c2, end), r = [];
-    for (let i = 0; i <= 12; i++) {
-      const u = i / 12, p = cv.getPoint(u), a = p.x * dx + p.y * dy, ww = -p.x * dy + p.y * dx, W = S.width(a);
-      if (Math.abs(ww) < W) p.z = Math.max(p.z, S.surfW(a, ww, 1) + lift + 0.012 * Math.sin(u * Math.PI));
-      r.push([p, V3(0, 0, 1).lerp(n, smooth(0.3, 1, u)).normalize(), lerp(1.8, 1, smooth(0.2, 0.85, u))]); }
+    const ang = S.rot - k * SEG + flanges[q], rad = V3(Math.cos(ang), Math.sin(ang), 0), out = D(-sl, sg, 0).normalize();
+    const edge = S.at(k, a, sg * W, S.mid(a)), r = [];
+    const rE = Math.hypot(edge.x, edge.y);
+    const p0 = rad.clone().multiplyScalar(0.14).setZ(0.07), p1 = rad.clone().multiplyScalar(0.2).setZ(0.068);
+    const p2 = rad.clone().multiplyScalar(rE - 0.03).setZ(0.05), p3 = edge.clone().addScaledVector(out, e + lift);
+    const cv = new THREE.CatmullRomCurve3([p0, p1, p2, p3], false, 'centripetal');
+    for (let i = 0; i < 14; i++) {
+      const u = i / 14, n = V3(0, 0, 1).lerp(out, smooth(0.55, 1, u)).normalize();
+      r.push([cv.getPointAt(u), n, lerp(1.9, 1, smooth(0.25, 0.75, u))]);
+    }
+    for (let i = 0; i < 4; i++) { const th = (i / 4) * Math.PI / 2, n = out.clone().multiplyScalar(Math.cos(th)).setZ(-Math.sin(th)); r.push([edge.clone().addScaledVector(out, (e + lift) * Math.cos(th)).setZ(edge.z - (e + lift) * Math.sin(th)), n, 1]); }
     return r;
   };
-  path.push(...tab(0, roots[0]));
-  turn(0, 1);
-  for (let i = 0; i <= 16; i++) path.push([...surfPt(i / 16, -1, i === 8 ? 0.003 : 0), 1]);
-  turn(1, -1);
-  path.push(...tab(1, roots[1]).reverse());
-
-  const sec = [[-1, -0.7], [-1, 0.3], [-0.88, 0.85], [-0.7, 1], [0.7, 1], [0.88, 0.85], [1, 0.3], [1, -0.7]];
+  const path = side(0);
+  for (let i = 1; i < 16; i++) path.push(back(i / 16));
+  path.push(...side(1).reverse());
+  const sec = [[-1, -0.8], [-1, 0.3], [-0.9, 0.85], [-0.75, 1], [0.75, 1], [0.9, 0.85], [1, 0.3], [1, -0.8]];
   const L = path.length - 1;
   const fr = path.map(([p, n, s], j) => {
     const tg = path[Math.min(L, j + 1)][0].clone().sub(path[Math.max(0, j - 1)][0]).normalize();
-    const X = V3().crossVectors(n, tg).normalize(), Y = V3().crossVectors(tg, X);
-    return { p, X, Y, s };
+    const X = V3().crossVectors(n, tg).normalize();
+    return { p, s, X, Y: V3().crossVectors(tg, X) };
   });
   M.grid(sec.length, L, (i, j) => {
     const { p, X, Y, s } = fr[j], [sx, sy] = sec[i % sec.length];
@@ -411,9 +409,9 @@ vec3 gemTint(){ return mix(uJ1, sHue(uCore.w*.35)*.85+.05, uCore.z*.75); }
       jc += uJ2*smoothstep(.2, .9, -keyf)*step(.8, fid)*.35*live;
       jc *= fid > .95 ? .55 : 1.;
     }
-    vec3 hue = sHue(rnd*.9+(fid<.1?cell/8.:0.)+tm*.4);
-    hue = hue*hue*.95+.05;
-    jc = mix(jc, hue*(.3+1.5*clamp(dot(jc, vec3(.4)), 0., .8)), uCore.z*.85);
+    vec3 hue = sHue(atan(q.y, q.x+1e-5)/6.28318*.8+rnd*.12+(fid<.1?cell/8.*.6:0.)+tm*.5);
+    hue = hue*hue*.9+.08;
+    jc = mix(jc, hue*(.35+1.5*clamp(dot(jc, vec3(.4)), 0., .8)), uCore.z*.75);
     jc += mix(mix(uJ1, uJ2, .5), hue, uCore.z*.8)*heart*1.1*fl + vec3(1.)*pow(heart, 6.)*.5*fl;
     ` : /* glsl */`
     vec2 ip = q + par*.3;
@@ -427,13 +425,14 @@ vec3 gemTint(){ return mix(uJ1, sHue(uCore.w*.35)*.85+.05, uCore.z*.75); }
     jc = mix(jc, uJ2, cres*.7);
     float heart = exp(-dot(ip-vec2(.05,-.08), ip-vec2(.05,-.08))*3.5);
     jc += mix(uJ1, uJ2, .5)*heart*(.25+.35*sw2)*live;
-    jc += mix(uJ1, uJ2, .6)*heart*1.6*fl + vec3(1.,.8,.8)*heart*heart*heart*.8*fl;
+    jc = mix(jc, uJ1*1.5, clamp(fl,0.,1.)*.45*(.5+.5*heart));
+    jc += mix(uJ1, uJ2, .4)*heart*heart*.6*fl + vec3(1.,.9,.9)*pow(heart, 9.)*1.4*fl;
     jc = mix(jc, sHue(sw+tm*.4)*.8+.1, uCore.z*.6);
     jc = mix(jc, uJ0*.55, smoothstep(.84, 1., rr)*.75);
     `}
     jc *= mix(.28, 1., clamp(live, 0., 1.)) * (1.+max(live-1., 0.)*.8);
     jc = mix(jc*vec3(.8,.7,.8), jc, clamp(live*1.5, 0., 1.));
-    jc *= 1.+.3*min(fl,1.5); jc += tint*fl*.1;
+    jc *= 1.+.12*min(fl,1.5);
     jc += mix(uJ2, vec3(1.), .3)*pow(fr, 3.)*.35;
     // fixed studio highlights, in view space so they hold from any angle
     vec3 hv = normalize(vec3(-.5, .5, .75));
@@ -532,8 +531,8 @@ void main(){
   if (kind < 1.5) {
     vec3 c = (modelMatrix*vec4(0.,0.,GZ,1.)).xyz;
     float sz;
-    if (kind < .5) { sz = GR*(${g.cut ? '2.2+1.2' : '3.+1.8'}*min(uA.z,1.5)); vK = (.4*uA.y+.45*uA.z)*smoothstep(-.2, .45, facing); c += toCam*GR*.6*S; }
-    else { sz = ${g.cut ? 'GR*(.7+.8*uB.x)' : 'GR*(1.+1.1*uB.x)'}; vK = uB.x*smoothstep(-.1, .4, facing); c += toCam*GR*1.2*S; }
+    if (kind < .5) { sz = GR*(${g.cut ? '2.2+1.2' : '3.+1.8'}*min(uA.z,1.5)); vK = (.4*uA.y+.6*uA.z)*smoothstep(-.2, .45, facing); c += toCam*GR*.6*S; }
+    else { sz = ${g.cut ? 'GR*(.7+.8*uB.x)' : 'GR*(.9+.8*uB.x)'}; vK = uB.x*smoothstep(-.1, .4, facing); c += toCam*GR*1.2*S; }
     mv = viewMatrix*vec4(c,1.);
     if (kind > .5) mv.xy += vec2(-.35,.4)*GR*S;
     mv.xy += aC*sz*S; vW = c;
@@ -542,10 +541,10 @@ void main(){
     float ang = rear ? uS.z : uS.x, tr = rear ? uS.w : uS.y;
     float a0 = (rear ? ${f5(Rr.rot)} : ${f5(S.rot)}) - aI.y*${f5(SEG)} + ang;
     float len = clamp(abs(tr)/14., 0., 1.3);
-    float a = a0 - sign(tr)*aC.x*len*1.25;
+    float a = a0 - sign(tr)*aC.x*len*.95;
     float R = rear ? ${f5(Rr.R)} : ${f5(S.R)};
-    float w = mix(.09, .01, aC.x)*R;
-    float r = R*.9 + aC.y*w - aC.x*.03*R;
+    float w = mix(.2, .015, pow(aC.x, .8))*R;
+    float r = R*.97 - w + aC.y*w;
     vec3 lp = vec3(cos(a)*r, sin(a)*r, rear ? ${f5(Rr.z)} : ${f5(S.z)});
     vW = (modelMatrix*vec4(lp,1.)).xyz; mv = viewMatrix*vec4(vW,1.);
     vK = smoothstep(5., 13., abs(tr));
@@ -576,8 +575,8 @@ void main(){
   if (vK < .003) discard;
   float kind = vI.x, r = length(vC); vec3 c = mix(uC1, hue(uA.x*.35)*.9+.1, uA.w*.75); float a = 0., occ = 0.;
   if (kind < .5) {
-    float f = max(1.-r, 0.); a = f*f*f*.8 + f*f*.1; a *= vK*mix(.3, 1., smoothstep(.15, .4, r)); occ = .2;
-    c = mix(c, vec3(1.), f*f*.25*min(uA.z,1.));
+    float f = max(1.-r, 0.); a = f*f*f*.8 + f*f*.15; a *= vK*mix(.15, 1., smoothstep(.25, .5, r)); occ = .2;
+    c = mix(c, vec3(1.), f*f*.12*min(uA.z,1.))*1.3;
   } else if (kind < 1.5 || (kind > 2.5 && kind < 3.5)) {
     vec2 q = abs(vC);
     float s = max(0., 1.-(sqrt(q.x)+sqrt(q.y)));
@@ -586,12 +585,14 @@ void main(){
     if (kind > 2.5) c = mix(mix(uC2, uC1, step(.5, vI.y)), hue(vI.z+uA.x*.3), uA.w*.8);
     c = mix(c, vec3(1.), .55)*1.8; occ = .3;
   } else if (kind < 2.5 || kind > 4.5) {
-    float e = 1.-abs(vC.y); float along = 1.-vC.x;
-    float streak = .65+.35*sin(vC.y*9.+vI.y*3.);
-    a = smoothstep(0., .7, e)*along*along*streak*vK*.6*smoothstep(0., .15, vC.x);
-    c = mix(uC2, hue(vC.x*.8+vI.y*.2+uA.x*.5), uA.w*.7)*1.3; occ = .35;
+    // bright leading rim fading inward, like a swept blade
+    float y = vC.y*.5+.5, along = 1.-vC.x;
+    float body = (y*y*.8 + (1.-smoothstep(0., .12, abs(y-.8)))*.6)*(1.-smoothstep(.85, 1., y));
+    float streak = .8+.2*sin(vC.y*7.+vI.y*3.);
+    a = body*along*along*streak*vK*.85*smoothstep(0., .12, vC.x);
+    c = mix(uC2, hue(vC.x*.8+vI.y*.2+uA.x*.5), uA.w*.7)*1.5; occ = .35;
   } else {
-    float d = abs(r-.86); a = (1.-smoothstep(0., .07, d)) + (1.-smoothstep(0., .14, d))*.3;
+    float d = abs(r-.86); a = (1.-smoothstep(0., .045, d))*.9 + (1.-smoothstep(0., .14, d))*.3;
     a *= vK*step(r, 1.); c = mix(c, hue(atan(vC.y, vC.x+1e-5)/6.28318+uA.x*.4), uA.w*.8)*1.6; occ = .3;
   }
   float fogK = 1.-exp(-length(vW-cameraPosition)*uFogDensity*1.1);
@@ -729,16 +730,15 @@ export function starCreature(cfg) {
       bind: (i) => { M.bone = rigs[i].hub; },
     };
     api.bind(0); cfg.build(M, api);
-    return (built = geometry0(M));
+    return (built = M.build());
   };
-  const geometry0 = (M) => M.build();
   const mo = { flex: 1, move: 14, idleWave: 0.06, ...cfg.motion };
   const A = cfg.anim || starClips({ two: !!cfg.rear });
   const top = cfg.cy + cfg.front.R;
 
   // Probe points used to keep the body above the floor.
   const probes = [];
-  for (const r of rigs) for (let k = 0; k < 5; k++) probes.push([r.arms[k][1], r.S.at(k, r.S.R, 0, r.S.mid(r.S.R)).add(V3(0, 0, 0))]);
+  for (const r of rigs) for (let k = 0; k < 5; k++) probes.push([r.arms[k][1], r.S.at(k, r.S.R, 0, r.S.mid(r.S.R))]);
   probes.push([1, V3(0, 0, cfg.gem.z + cfg.gem.h)]);
   const last = rigs[rigs.length - 1].S; probes.push([1, V3(0, 0, last.surf(0, 0, -1))]);
 
@@ -751,15 +751,15 @@ export function starCreature(cfg) {
     let lm = null;
     if (line) { lm = hullMaterial(cfg, ctx.shiny); line.material = lm; line.geometry = hull; line.boundingBox = mesh.boundingBox; line.boundingSphere = mesh.boundingSphere; }
     const fx = makeFx(cfg, ctx.shiny); ctx.B.core.add(fx.mesh);
-    const st = (ctx.star = {
+    ctx.star = {
       mat, fx, f: new Spinner(cfg.rear ? SEG : TAU), b: new Spinner(SEG), wave: Math.random() * 6, ph: 0, ring: 0, glintT: 1 + Math.random() * 3, glint: 0, sheen: -3,
       lag: new Spring(90, 9), sway: new Spring(70, 8), prev: V3(), init: false, power: 1, flare: 0, prism: 0, sparks: 0, beat: Math.random() * 3, lift: 0,
       arms: rigs.map((r) => r.arms.map(([i, j], k) => { const [x, y] = r.S.dir(k); return { a: ctx.bones[i], b: ctx.bones[j], axis: V3(-y, x, 0), x, y, k }; })),
       probes: probes.map(([i, p]) => [ctx.bones[i], p.clone().add(V3(0, cfg.cy, 0)).sub(ctx.bones[i].userData.bind)]),
-    });
+    };
     return {
       flash(col, v) { fx.mesh.visible = v < 1.5; },
-      dispose() { mat.dispose(); lm?.dispose(); fx.mesh.material.dispose(); st.dead = true; },
+      dispose() { mat.dispose(); lm?.dispose(); fx.mesh.material.dispose(); },
     };
   }
 
@@ -775,7 +775,6 @@ export function starCreature(cfg) {
     if (cfg.rear) wb += -mo.move * mvS; else wf += mo.move * mvS;
     if (ctx.clip === 'intro' && ctx.k === 0) { st.f.v = wf; st.b.v = wb; st.f.goal = st.b.goal = null; }
     st.f.step(wf * alive, dt); st.b.step(wb * alive, dt);
-    const spinAmt = clamp(Math.abs(st.f.v) / 15, 0, 1);
 
     // body placement, rotating about the core
     const sh = o.shake * 0.006;
@@ -860,7 +859,6 @@ export function starCreature(cfg) {
     F.uA.value.set(t, st.power * (0.6 + beat * 0.5), st.flare, st.prism);
     F.uB.value.set(gl, st.sparks, st.ring, clamp(g('rings'), 0, 1.5));
     F.uS.value.set(st.f.a, st.f.v, st.b.a, st.b.v);
-    void spinAmt;
   }
 
   const mod = creature({

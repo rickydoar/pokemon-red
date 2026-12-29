@@ -11,7 +11,7 @@ const GR = 0.088, GZ = dome(GR) - 0.004;
 export default starCreature({
   id: 'staryu', size: 1.08, hover: 0.24, cy: 0.44, radius: 0.42, rest: 0.1,
   front, coreR: 0.25, spillZ: 0.0, gem: { r: GR, h: 0.062, z: GZ },
-  flex: [0.29, 0.39, 0.05],
+  flex: [0.32, 0.41, 0.04],
   motion: { stiff: { 2: 0.3 }, move: 13, flex: 1 },
   pal: { body: 0xd6a04a, body2: 0xc08434, body3: 0xa86c28, gold: 0xffdc3c, gold2: 0xf0a818, gold3: 0xa85a0c, gem: 0x5c0216, gem2: 0xe0102e, gem3: 0xff7a70, fx: 0xff2a48, trail: 0xffd890, line: 0x4a2408, ao: [0.7, 0.5, 0.42] },
   shinyPal: { body: 0xeef0dc, body2: 0xd6dcc8, body3: 0xb4bcae, gold: 0xffe680, gold2: 0xe8c050, gold3: 0xb08a30, gem: 0x1a2a90, gem2: 0x4a7cff, gem3: 0xb8d4ff, fx: 0x4a80ff, trail: 0xc8dcff, line: 0x5a5c58, shade: 0xe8ecff },
@@ -39,6 +39,6 @@ export default starCreature({
     }
     // band that leaves the setting, wraps the lower arm and returns
     const S = front, k = 2;
-    armBand(M, S, k, { a0: 0.275, a1: 0.295, w: 0.026, t: 0.012, weight: (p) => api.weight(0, k, p), roots: [V3(0.0, -0.15, 0.07), S.at(k, 0.15, 0.1, 0.075)] });
+    armBand(M, S, k, { a0: 0.265, a1: 0.265, w: 0.028, t: 0.012, weight: (p) => api.weight(0, k, p), flanges: [-0.58, 0.58] });
   },
 });
