@@ -59,13 +59,13 @@ export function createPlay({ camera, C, P, hud, chase, follower }) {
     const s = surface(G.area, P.x, P.z) || { dust: 0xf2ece2, k: 0.2 };
     const y = G.area.ground(P.x, P.z);
     if (G.area.id === 'world' && inGrass(P.x, P.z)) { fx.leaves(P.x, y, P.z, P.vx, P.vz, s.leaves || LEAVES.green, leaves, 1.2); rustle = 1; sfx('rustle'); return; }
-    fx.dustRing(P.x, y, P.z, s.dust, Math.round(n * (0.6 + 0.4 * s.k)), sp, 0.9 + 0.5 * s.k);
+    fx.dustRing(P.x, y, P.z, s.dust, Math.round(n * (0.5 + 0.5 * s.k)), sp);
     if (s.turf) fx.leaves(P.x, y - 0.5, P.z, P.vx * 0.5, P.vz * 0.5, s.leaves, 2, 0.6);
   };
   const jump = new Jump(P, {
-    onTakeoff(run) { if (!quiet()) sfx('jump'); puff(run > 0.5 ? 6 : 8, 2, 6); },
+    onTakeoff(run) { if (!quiet()) sfx('jump'); puff(run > 0.5 ? 4 : 5, 1.8, 6); },
     onLand(run) {
-      if (!quiet()) sfx('land'); puff(run > 0.5 ? 8 : 11, 2.8, 12); stepD = 0;
+      if (!quiet()) sfx('land'); puff(run > 0.5 ? 6 : 8, 2.6, 12); stepD = 0;
       const f = follower(); if (f && !G.busy && !quiet() && rand() < 0.35) f.echo = 0.15;
     },
   });

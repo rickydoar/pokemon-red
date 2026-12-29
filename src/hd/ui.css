@@ -388,7 +388,7 @@ body.cine .bcard.on { opacity: 0.85; transform: translateY(1.2em) scale(0.94); }
 .bcase { display: flex; gap: 2em; justify-content: center; padding: 0.6em 0; } .bcase div { display: grid; justify-items: center; gap: 0.6em; font-size: 0.9em; } .bcase .art96 { width: 5.5em; height: 5.5em; }
 .bcase .has .art96 { filter: drop-shadow(0 0 0.8em var(--c)); } .bcase div:not(.has) { opacity: 0.35; } .bcase div:not(.has) .art96 { filter: brightness(0) invert(0.5); }
 .tc-team { display: flex; flex-wrap: wrap; gap: 0.8em; } .tc-team > div { display: grid; justify-items: center; gap: 0.3em; } .tc-team .por { width: 3.4em; height: 3.4em; }
-.helpm .ctl { gap: 0; } .helpm dt, .helpm dd { padding: 0.4em 0.4em; border-bottom: 1px solid rgba(255, 255, 255, 0.07); }
+.modal.screen.helpm { width: min(60em, 96vw); } .ctls { display: grid; grid-template-columns: 1fr 1fr; gap: 0 2.4em; align-items: start; flex: none; } .helpm .ctl { gap: 0; margin: 0; grid-template-columns: 1fr auto; align-items: center; } .helpm dt, .helpm dd { padding: 0.4em 0.4em; border-bottom: 1px solid rgba(255, 255, 255, 0.07); }
 .note { display: flex; gap: 0.8em; align-items: center; padding: 0.8em 1.1em !important; border-radius: 0.8em; background: rgba(255, 150, 50, 0.12); border: 1px solid rgba(255, 170, 80, 0.3); font-size: 0.92em; } .note .ico { color: #ffb347; width: 1.6em; height: 1.6em; }
 .pccols { display: grid; grid-template-columns: 1fr 1fr; gap: 1.6em; flex: 1; min-height: 0; } .pccols > div { display: flex; flex-direction: column; min-height: 0; } .pccols h4 { margin-top: 0; } .pccols .pcard.focus { transform: none; }
 .endm .body { align-items: center; } .endm h1 { font-size: 3.2em; }
@@ -400,13 +400,14 @@ body.cine .bcard.on { opacity: 0.85; transform: translateY(1.2em) scale(0.94); }
   .ishow { width: 6em; height: 6em; padding: 0.8em; } .idetail { padding: 0.8em; }
   .ddetail { grid-template-columns: 1fr; overflow: auto; } .dleft { padding: 1em; } .dleft .stage { flex: none; height: 14em; } .screen .dright { padding: 0 1em 1em; }
   .ptop { grid-template-columns: 1fr; min-height: 0; } .ptop .stage { height: 13em; min-height: 0; } .pmoves { grid-template-columns: 1fr; }
-  .tcard2 { grid-template-columns: 1fr; } .screen h2 { font-size: 1.9em; } .ptab { padding: 0.35em 0.8em; font-size: 0.85em; }
+  .tcard2, .ctls { grid-template-columns: 1fr; } .modal.screen.helpm { width: min(38em, 96vw); } .screen h2 { font-size: 1.9em; } .ptab { padding: 0.35em 0.8em; font-size: 0.85em; }
 }
 @media (max-height: 560px) and (min-width: 560px) {
   .pcols, .icols, .dcols, .mcols { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); grid-template-rows: minmax(0, 1fr); }
   .mcols { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); } .screen footer { display: none; } .screen h2 { font-size: 1.7em; } .mico { width: 2.2em; height: 2.2em; }
   .mainmenu .mcmd { min-height: 2.1em; font-size: 0.9em; } .mcmds { gap: 0.25em; } .mainmenu .body { overflow: auto; }
   .reward.big { scale: 0.7; transform-origin: top; }
+  .modal.screen.helpm { width: min(60em, 96vw); } .ctls { grid-template-columns: 1fr 1fr; } .helpm dt, .helpm dd { padding: 0.25em 0.4em; }
 }
 @media (min-aspect-ratio: 6/5) {
   .reward.big { left: 70%; top: 36%; width: 56vw; transform: translate(-50%, -50%); }
