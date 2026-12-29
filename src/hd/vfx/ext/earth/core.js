@@ -7,16 +7,16 @@ import { V, rand, clamp } from '../../stage.js';
 import { SHAPES } from './geo.js';
 
 export const EP = {
-  rock: [0xb85a1c, 0xf0a040, 0xffd890, 0xfff6e0],
-  geo: [0xd0600c, 0xffa020, 0xffdc60, 0xfffbe0],
-  earth: [0xa8541e, 0xe89a48, 0xffd08a, 0xfff2dc],
-  magma: [0xc02a08, 0xff6a14, 0xffb83a, 0xfff4c0],
-  mud: [0x6a3420, 0xb0683a, 0xe0a870, 0xfff0dc],
-  volt: [0xf08a00, 0xffcc10, 0xfff070, 0xffffff],
-  voltS: [0xff7a00, 0xffc400, 0xfff58a, 0xffffff],
-  wave: [0xd8a000, 0xffe030, 0xfff8a0, 0xffffff],
-  steel: [0x4a6a9a, 0x8fb4e0, 0xd4e8ff, 0xffffff],
-  steelS: [0x3a58c8, 0x7ab0ff, 0xd0ecff, 0xffffff],
+  rock: [0xa8561e, 0xe8a04a, 0xffd898, 0xfff6e4],
+  geo: [0xc85a08, 0xffa21c, 0xffdc60, 0xfffbe0],
+  earth: [0x9a4c22, 0xdc9448, 0xf8cc8c, 0xfff2dc],
+  magma: [0xb82408, 0xff6414, 0xffb43a, 0xfff4c0],
+  mud: [0x5e3020, 0xa8643c, 0xd8a070, 0xfff0dc],
+  volt: [0xf5a000, 0xffd400, 0xfff470, 0xffffff],
+  voltS: [0xff9000, 0xffcc00, 0xfff480, 0xffffff],
+  wave: [0xeaaa00, 0xffe030, 0xfff8a0, 0xffffff],
+  steel: [0x2c4478, 0x7ea4d8, 0xcfe4ff, 0xffffff],
+  steelS: [0x2a3cb0, 0x6aa8ff, 0xc8ecff, 0xffffff],
 };
 
 // ---------- lifecycle ----------
@@ -55,52 +55,75 @@ vec4 tri(vec3 p, vec3 n, float s){
 }
 vec3 lightIt(vec3 alb, vec3 N, vec3 V, float rimK){
   float nl = dot(N, uSunDir);
-  float ramp = smoothstep(.0, .25, nl);
-  float lit = ramp*mix(.72, 1., clamp(nl*.6+.4,0.,1.));
+  float ramp = smoothstep(-.02, .24, nl);
+  float lit = ramp*mix(.7, 1., clamp(nl*.6+.4,0.,1.));
   float band = 1.-abs(ramp*2.-1.);
-  vec3 amb = hdAmbient(N)*vec3(.85,.8,1.05);
-  vec3 c = alb*uSunCol*lit + alb*alb*uSunCol*band*.25 + mix(alb, alb*alb*1.6, .3*(1.-lit))*amb*.95 + alb*uCharFill*.8;
+  vec3 amb = hdAmbient(N)*vec3(.92,.86,1.12);
+  vec3 c = alb*uSunCol*lit*1.05 + alb*alb*uSunCol*band*.35 + mix(alb, alb*alb*1.7, .35*(1.-lit))*amb + alb*uCharFill*.8;
   float fr = 1.-max(dot(N,V),0.);
   c += (alb*.6+.4)*uSunCol*smoothstep(.55,.8,fr)*smoothstep(-.3,.5,nl)*rimK;
-  return mix(c, hdDim(c), .45);
+  // cool bounce on the shadow side keeps forms readable
+  c += alb*uAmbSky*smoothstep(.6,.9,fr)*(1.-ramp)*.35;
+  return mix(c, hdDim(c), .4);
 }
 `;
 
 // iC: rgb tint, a dissolve.  iG: x glow, y flash, z ground AO, w seed.
 const STONE_FS = SOLID_HEAD + /* glsl */`
+float seg2(vec2 p, vec2 a, vec2 b){ vec2 pa=p-a, ba=b-a; float h=clamp(dot(pa,ba)/dot(ba,ba),0.,1.); return length(pa-ba*h); }
+// Carved glyph: a diamond over stacked chevrons.
+float glyph(vec2 p){
+  vec2 q = vec2(abs(p.x), p.y);
+  float d = seg2(q, vec2(0.,2.55), vec2(.26,2.2));
+  d = min(d, seg2(q, vec2(.26,2.2), vec2(0.,1.85)));
+  d = min(d, seg2(q, vec2(0.,1.85), vec2(0.,.75)));
+  d = min(d, seg2(q, vec2(0.,1.35), vec2(.3,1.62)));
+  d = min(d, seg2(q, vec2(0.,.95), vec2(.3,1.22)));
+  return d;
+}
 void main(){
   vec3 N = snorm(vN), V = snorm(cameraPosition-vW), LN = snorm(vLN);
   vec3 q = vL + vG.w*7.3;
-  vec4 n = tri(q, LN, .32);
-  vec4 n2 = tri(q*vec3(1.,1.6,1.), LN, .7);
+  vec4 n = tri(q, LN, .28);
+  vec4 n2 = tri(q, LN, .6);
   float dis = vC.a*1.25 - n.r*.8 - n2.r*.3;
   if (vC.a > 0. && dis > 0.) discard;
   vec3 alb = vC.rgb*vE.y;
-  // broad strata and soft mottling
-  float strata = sin(vL.y*5. + n.r*3. + vL.x*.8);
-  alb *= mix(vec3(.82,.78,.84), vec3(1.1,1.06,1.), smoothstep(.38,.62,n.r));
-  alb *= 1. + .1*smoothstep(.5,.8,strata);
-  if (uStyle > 1.5) { // ground slab: lighter crust on top
-    float crust = aa(.0, vL.y + .16 + (n.r-.5)*.12);
-    alb = mix(alb, uTop*(.92+.16*n.r), crust);
+  // broad painted strata and soft mottling
+  float sy = vL.y*2.6 + vL.x*.5 + n.r*1.4;
+  float strata = smoothstep(.42,.5,fract(sy))*(1.-smoothstep(.8,.9,fract(sy)));
+  alb *= mix(vec3(.86,.82,.88), vec3(1.08,1.05,1.), smoothstep(.4,.6,n.r));
+  alb = mix(alb, alb*vec3(1.12,1.02,.9), strata*.7);
+  if (uStyle > .5 && uStyle < 1.5) alb *= mix(vec3(.72,.68,.8), vec3(1.12,1.08,1.), smoothstep(0.,3.2,vL.y));
+  if (uStyle > 1.5) { // ground slab: lighter crust on top, darker strata below
+    float crust = aa(.0, vL.y + .2 + (n.r-.5)*.14);
+    vec3 soil = alb*mix(1.,.7,smoothstep(-.2,-1.2,vL.y));
+    alb = mix(soil, uTop*mix(.9,1.08,smoothstep(.4,.6,n.r)), crust);
   }
-  alb = mix(alb, alb*1.35+.04, smoothstep(.3,.9,vE.x)*.7);
-  vec3 c = lightIt(alb, N, V, .35);
-  c *= mix(1., mix(.55,1.,smoothstep(-.1,.9,vW.y)), vG.z);
-  // energy seams
+  float bev = smoothstep(.3,.9,vE.x);
+  alb = mix(alb, alb*1.3+.05, bev*.75);
+  float rune = 0., halo = 0.;
+  if (uStyle > .5 && uStyle < 1.5 && vE.z > .5 && abs(LN.z) > .8) {
+    float d = glyph(vL.xy);
+    rune = aa(0., .045-d); halo = exp(-d*9.);
+    alb *= 1.-aa(0., .07-d)*.55;
+  }
+  vec3 c = lightIt(alb, N, V, .4);
+  c *= mix(1., mix(.5,1.,smoothstep(-.1,1.,vW.y)), vG.z);
   vec3 g = vec3(0.);
   if (vG.x > 0.001) {
-    float seam = aa(.62, n.g*.9 + n2.r*.25);
-    if (uStyle > .5 && uStyle < 1.5) { // carved chevron runes on the monolith
-      float y = vL.y*1.6 + abs(vL.x)*1.1;
-      float ch = aa(0., .12-abs(fract(y)-.5)) * step(.7,vL.y) * step(vL.y,2.6) * aa(0., .5-abs(vL.x)) * step(.5,vE.z);
-      float spine = aa(0., .035-abs(vL.x)) * step(.6,vL.y)*step(vL.y,2.7)*step(.5,vE.z);
-      seam = max(ch, spine*.8);
+    float pulse = .85+.15*sin(uTime*9.+vL.y*3.);
+    float fr = pow(1.-max(dot(N,V),0.),3.);
+    if (uStyle > .5 && uStyle < 1.5) {
+      float seam = aa(.7, n.g*.9 + n2.r*.2)*(1.-smoothstep(.2,1.6,vL.y));
+      g = uGlow*(rune*3.4 + halo*.6 + seam*1.6 + bev*.15 + fr*.35)*vG.x*pulse + vec3(1.,.9,.7)*rune*vG.x*.8;
+    } else {
+      float seam = aa(.66, n.g*.9 + n2.r*.22);
+      float soft = smoothstep(.35,.7,n.g)*.25;
+      if (uStyle > 1.5) { float low = 1.-smoothstep(-.5,-.1,vL.y); seam *= mix(.35,1.,low); soft += low*.35; }
+      g = uGlow*(seam*2.6 + soft + bev*.4 + fr*.7)*vG.x*pulse;
+      c *= 1.-seam*min(vG.x,1.)*.6;
     }
-    if (uStyle > 1.5) seam *= 1.-smoothstep(-.3,0.,vL.y)*.7;
-    float pulse = .8+.2*sin(uTime*10.+vL.y*3.);
-    g = uGlow*(seam*2.6 + smoothstep(.5,1.,vE.x)*.5 + pow(1.-max(dot(N,V),0.),3.)*.8)*vG.x*pulse;
-    c *= 1.-seam*min(vG.x,1.)*.6;
   }
   if (vC.a > 0.) g += mix(vec3(1.,.8,.5), uGlow, .5)*smoothstep(-.08,0.,dis)*1.2;
   c = mix(c, vec3(1.3,1.2,1.05), vG.y);
@@ -111,18 +134,16 @@ const MUD_FS = SOLID_HEAD + /* glsl */`
 void main(){
   vec3 N = snorm(vN), V = snorm(cameraPosition-vW);
   vec4 n = texture2D(uTex, vUv*vec2(2.,1.)+vG.w);
-  if (vC.a > 0. && vC.a*1.1 > n.r) discard;
-  vec3 Np = snorm(N + (n.rga-vec3(.5,.2,.4))*.35);
-  vec3 alb = vC.rgb*mix(.85,1.12,smoothstep(.3,.7,n.r));
-  vec3 c = lightIt(alb, Np, V, .5);
+  vec3 Np = snorm(N + (n.rga-vec3(.5,.2,.4))*.3);
+  vec3 alb = vC.rgb*mix(.88,1.1,smoothstep(.35,.65,n.r));
+  vec3 c = lightIt(alb, Np, V, .45);
   vec3 vn = (viewMatrix*vec4(Np,0.)).xyz;
-  float sp = aa(.93, dot(vn, normalize(vec3(-.4,.6,.7))));
-  sp = max(sp, aa(.95, dot(Np, snorm(uSunDir+V))));
+  float sp = aa(.95, dot(vn, normalize(vec3(-.4,.62,.68))));
+  float sheen = smoothstep(.7,.95,dot(vn, normalize(vec3(-.4,.62,.68))));
   float fr = 1.-max(dot(N,V),0.);
-  c += uSkyHorizon*smoothstep(.6,.95,fr)*.18;
-  c = mix(c, vec3(1.25,1.1,.95), sp*.85);
-  c = mix(c, vec3(1.3,1.1,.9), vG.y);
-  c += uGlow*vG.x*(smoothstep(.5,.9,fr)*1.5 + aa(.7,n.g)*1.2);
+  c += uSkyHorizon*smoothstep(.65,.95,fr)*.14 + alb*sheen*.25;
+  c = mix(c, vec3(1.15,1.,.85), sp*.8);
+  c += uGlow*vG.x*(smoothstep(.55,.95,fr)*1.4 + aa(.72,n.g)*1.4);
   gl_FragColor = vec4(min(hdFog(c,vW),vec3(12.)),1.);
 }`;
 
@@ -131,38 +152,44 @@ const FANG_FS = SOLID_HEAD + /* glsl */`
 void main(){
   vec3 N = snorm(vN), V = snorm(cameraPosition-vW);
   float t = vUv.y; float fc = abs(dot(N,V));
-  vec4 n = texture2D(uTex, vec2(vUv.x, t*.8-uTime*1.8)+vG.w);
-  float f = fc*.8 + (n.r-.5)*.7 + .15 - vC.a*1.5 - (1.-smoothstep(0.,.2,t))*.5;
+  vec4 n = texture2D(uTex, vec2(vUv.x, t*.7+uTime*1.6)+vG.w);
+  float f = fc*.75 + (n.r-.5)*.6 + .3 - vC.a*1.6 - (1.-smoothstep(0.,.18,t))*.45;
   if (f < 0.) discard;
-  float heat = f*.9 + t*.55 + vG.x*.3;
-  vec3 c = vec3(.75,.05,.01);
-  c = mix(c, vec3(1.,.28,.02), aa(.45,heat));
-  c = mix(c, vec3(1.,.62,.1), aa(.72,heat));
-  float core = aa(.98,heat);
-  c = mix(c, vec3(1.6,1.4,1.), core);
-  gl_FragColor = vec4(c*(1.05+core*.5),1.);
+  float heat = f*.6 + smoothstep(.0,.9,t)*.62 + vG.x*.15 + (n.b-.5)*.3;
+  vec3 c = vec3(.7,.04,.01);
+  c = mix(c, vec3(1.,.25,.02), aa(.5,heat));
+  c = mix(c, vec3(1.,.6,.1), aa(.78,heat));
+  float core = aa(1.02,heat);
+  c = mix(c, vec3(1.5,1.35,1.), core);
+  gl_FragColor = vec4(c*(1.05+core*.4),1.);
 }`;
 const STEEL_FS = SOLID_HEAD + /* glsl */`
 void main(){
   vec3 N = snorm(vN), V = snorm(cameraPosition-vW);
-  float t = vUv.y;
-  float n = texture2D(uTex, vUv+vG.w).r;
-  if (vC.a > 0. && vC.a*1.3 > n*.6+(1.-t)*.6) discard;
+  if (dot(N,V)<0.) N=-N;
+  float t = vUv.y, x = vUv.x;
+  float n = texture2D(uTex, vUv*vec2(.5,1.)+vG.w).r;
+  if (vC.a > 0. && vC.a*1.4 > n*.5+t*.8) discard;
   vec3 R = reflect(-V,N);
-  float h = R.y + (t-.5)*.6;
-  vec3 sky = mix(vec3(.95,1.,1.1), vec3(.35,.55,.95), smoothstep(.1,.8,h));
-  vec3 gnd = mix(vec3(.08,.1,.2), vec3(.4,.48,.65), smoothstep(-.05,-.7,h));
-  vec3 c = mix(gnd, sky, aa(0.,h))*vC.rgb;
-  float fr = 1.-abs(dot(N,V));
-  c += uGlow*smoothstep(.5,.9,fr)*.8;
-  c = mix(c, vec3(1.8), smoothstep(.4,.9,vE.x)*.8);
-  float sweep = exp(-pow(abs(t-vG.x)*7.,2.));
-  c += vec3(1.,1.05,1.2)*sweep*2.5 + vG.y;
+  float h = R.y*.8 + (t-.45)*1.3 + (x-.5)*.5;
+  // polished chrome: two-tone blade with a horizon reflection
+  vec3 c;
+  if (x > .5) c = mix(vec3(.45,.58,.85), vec3(1.05,1.1,1.2), smoothstep(-.3,.5,h));
+  else c = mix(vec3(.05,.07,.16), vec3(.3,.4,.65), smoothstep(-.6,.6,h));
+  float band = aa(0., .06-abs(fract(h*.8+.3)-.5));
+  c += vec3(.5,.6,.8)*band*.5;
+  c *= vC.rgb;
+  float edge = smoothstep(.82,.95,x);
+  float ridge = 1.-smoothstep(0.,.06,abs(x-.5));
+  c = mix(c, vec3(1.6,1.7,1.9), max(edge, ridge*.6));
+  c += uGlow*(1.-smoothstep(0.,.15,x))*.9;
+  float sweep = exp(-pow(abs(t-vG.x)*6.,2.));
+  c += vec3(.9,1.,1.2)*sweep*2.2 + vG.y;
   gl_FragColor = vec4(min(c,vec3(8.)),1.);
 }`;
 
 const KINDS = {
-  rock0: [STONE_FS, 0], rock1: [STONE_FS, 0], rock2: [STONE_FS, 0], chip: [STONE_FS, 0], spire: [STONE_FS, 0], tomb: [STONE_FS, 1], slab: [STONE_FS, 2],
+  rock0: [STONE_FS, 0], rock1: [STONE_FS, 0], rock2: [STONE_FS, 0], chip: [STONE_FS, 0], spire: [STONE_FS, 0], tomb: [STONE_FS, 1], tomb2: [STONE_FS, 1], slab: [STONE_FS, 2],
   mud: [MUD_FS, 0], mudLo: [MUD_FS, 0], fang: [FANG_FS, 0], talon: [STEEL_FS, 0],
 };
 const mats = {};
@@ -231,7 +258,7 @@ const _zero = V();
 function physics(it, dt) {
   const v = it.vel; v.y -= it.g * dt; it.pos.addScaledVector(v, dt);
   if (it.spin) { _q.setFromAxisAngle(it.axis, it.spin * dt); it.quat.premultiply(_q); }
-  const fl = it.r * 0.55;
+  const fl = it.r * (it.fl ?? 0.55);
   if (it.pos.y < fl && v.y < 0) {
     it.pos.y = fl; it.land?.(it, -v.y);
     v.y *= -(it.bounce ?? 0.35); v.x *= 0.6; v.z *= 0.6; it.spin *= 0.5;
@@ -241,8 +268,8 @@ function physics(it, dt) {
   it.scale.setScalar(Math.max(1e-3, it.r * (1 - out * out)));
 }
 
-export const STONE = [0xb8946e, 0xa48c7c, 0xc09c70, 0x9c8c88];
-export const SOIL = [0x9a6444, 0x8a5a44, 0xaa744c];
+export const STONE = [0xc09a72, 0xb09078, 0xc8a478, 0xa8948a];
+export const SOIL = [0xa07a5c, 0x92705a, 0xaa8464];
 
 /**
  * Spawn one solid. o: pos, s (number|V), quat, col, glow, life, delay, fn(it,k,dt), end, ao,
@@ -250,12 +277,12 @@ export const SOIL = [0x9a6444, 0x8a5a44, 0xaa744c];
  */
 export function solid(S, kind, o = {}) {
   if (kind === 'rock') kind = 'rock' + Math.floor(rand(0, 3));
-  const B = own(S, 'b_' + kind, () => new Batch(S, kind, kind === 'chip' || kind === 'mudLo' ? 160 : 64));
+  const B = own(S, 'b_' + kind, () => new Batch(S, kind, kind === 'chip' || kind === 'mudLo' ? 220 : 96));
   const it = { pos: o.pos ? o.pos.clone() : V(), quat: o.quat ? o.quat.clone() : new THREE.Quaternion(), scale: o.s?.isVector3 ? o.s.clone() : V().setScalar(o.s ?? 1),
     col: new THREE.Color(o.col ?? STONE[Math.floor(rand(0, 4))]), glow: o.glow || 0, flash: 0, dis: 0, ao: o.ao || 0, seed: rand(0, 1),
     t: -(o.delay || 0), life: o.life || 1, fn: o.fn, end: o.end, vis: true, dead: false, kill() { this.dead = true; } };
-  if (o.vel) { it.vel = o.vel.clone(); it.g = o.g ?? 22; it.r = o.s ?? 0.2; it.spin = o.spin ?? rand(4, 10); it.axis = V(rand(-1, 1), rand(-1, 1), rand(-1, 1)).normalize(); it.bounce = o.bounce; it.land = o.land; it.quat.setFromAxisAngle(it.axis, rand(0, 6)); }
-  if (it.t >= 0) it.fn?.(it, 0, 0);
+  if (o.vel) { it.vel = o.vel.clone(); it.g = o.g ?? 22; it.r = o.s ?? 0.2; it.spin = o.spin ?? rand(4, 10); it.axis = V(rand(-1, 1), rand(-1, 1), rand(-1, 1)).normalize(); it.bounce = o.bounce; it.land = o.land; it.fl = o.fl; it.quat.setFromAxisAngle(it.axis, rand(0, 6)); }
+  if (it.t >= 0 && !it.vel) it.fn?.(it, 0, 0);
   return B.add(it);
 }
 export function setGlow(kind, hex, top) { const m = solidMat(kind); m.uniforms.uGlow.value.set(hex); if (top !== undefined) m.uniforms.uTop.value.set(top); }

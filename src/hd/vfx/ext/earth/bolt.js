@@ -5,29 +5,31 @@ import { V, rand, clamp, rdir, TAU } from '../../stage.js';
 import { fx, own, EP } from './core.js';
 
 // Every live lightning stroke on a stage is drawn as one camera-facing ribbon batch.
-const MAXV = 9000;
+const MAXV = 12000;
 const VS = /* glsl */`
 attribute vec3 aT; attribute vec4 aD; attribute vec4 aC; attribute vec3 aC2;
 varying vec4 vD; varying vec4 vC; varying vec3 vC2;
 void main(){
   vec3 V = cameraPosition-position; float dist = length(V); V /= max(dist,1e-4);
   vec3 W = cross(aT, V); float l = length(W); W = l>1e-4 ? W/l : vec3(1.,0.,0.);
-  float w = max(aD.y, dist*.0045);
+  float w = max(aD.y, dist*.004);
   vD = aD; vC = aC; vC2 = aC2;
-  gl_Position = projectionMatrix*viewMatrix*vec4(position + W*aD.x*w*3.2, 1.);
+  gl_Position = projectionMatrix*viewMatrix*vec4(position + W*aD.x*w*3.*aD.w, 1.);
 }`;
 const FS = COMMON + /* glsl */`
 varying vec4 vD; varying vec4 vC; varying vec3 vC2;
 void main(){
-  float x = abs(vD.x)*3.2;
+  float x = abs(vD.x)*3.;
   float body = aa(0., 1.-x);
-  float mid = aa(0., .72-x);
-  float core = aa(0., .42-x);
-  vec3 c = mix(vC.rgb, vC2, mid); c = mix(c, vec3(1.), core);
-  float halo = max(0., 1.-x/3.2); halo *= halo;
+  float mid = aa(0., .82-x);
+  float hot = aa(0., .55-x);
+  float core = aa(0., .36-x);
+  // amber rim, saturated body, white-hot core: stays legible against bright skies
+  vec3 c = vC.rgb; c = mix(c, vC2, mid); c = mix(c, mix(vC2, vec3(1.), .55), hot); c = mix(c, vec3(1.), core);
+  float halo = max(0., 1.-x/3.); halo = halo*halo*halo;
   float o = vC.a;
-  vec3 g = (vC.rgb*halo*.55 + vC2*body*.35 + vec3(1.)*core*.9)*vD.z;
-  gl_FragColor = outc(c, body*o*.95, g*o);
+  vec3 g = (mix(vC.rgb,vC2,.5)*halo*.7*(1.-body*.6) + vC2*body*.3 + vec3(1.,.97,.85)*core*1.1)*vD.z;
+  gl_FragColor = outc(c, body*o, g*o);
 }`;
 let MAT;
 
@@ -67,15 +69,23 @@ class Bolts {
     for (let i = 0; i < n; i++) {
       const u = i / (n - 1), along = s.u0 + (s.u1 - s.u0) * u;
       const on = along >= b.tail - 1e-4 && along <= b.head + 1e-4;
-      const p = pts[i], a = pts[Math.max(0, i - 1)], c = pts[Math.min(n - 1, i + 1)];
+      const p = pts[i];
+      let a = pts[Math.max(0, i - 1)], c = pts[Math.min(n - 1, i + 1)];
+      if (b.o.loop) { if (i === 0) a = pts[n - 2]; if (i === n - 1) c = pts[1]; }
+      _t0.subVectors(p, a); _t1.subVectors(c, p);
+      const l0 = _t0.length(), l1 = _t1.length();
+      if (l0 > 1e-6) _t0.divideScalar(l0); if (l1 > 1e-6) _t1.divideScalar(l1);
+      _tm.addVectors(_t0, _t1);
+      let miter = 1;
+      if (l0 > 1e-6 && l1 > 1e-6) { const tl = _tm.length(); if (tl > 1e-4) miter = Math.min(1.8, 2 / Math.max(tl, 0.5)); else _tm.copy(_t1); }
       let w = b.w * s.w * b.wk;
-      if (s.taper) w *= 1 - u * 0.9;
-      else { w *= b.prof ? b.prof(u) : 1; if (b.ends) w *= Math.min(1, 0.25 + Math.min(u, 1 - u) * 6); }
+      if (s.taper) w *= 1 - u * 0.92;
+      else { w *= b.prof ? b.prof(u) : 1; if (b.ends) w *= Math.min(1, 0.2 + Math.min(u, 1 - u) * 6); }
       for (let j = 0; j < 2; j++) {
         const v = this.nv++, i3 = v * 3, i4 = v * 4;
         P[i3] = p.x; P[i3 + 1] = p.y; P[i3 + 2] = p.z;
-        T[i3] = c.x - a.x; T[i3 + 1] = c.y - a.y; T[i3 + 2] = c.z - a.z;
-        D[i4] = j ? 1 : -1; D[i4 + 1] = Math.max(w, 0.002); D[i4 + 2] = b.glow; D[i4 + 3] = u;
+        T[i3] = _tm.x; T[i3 + 1] = _tm.y; T[i3 + 2] = _tm.z;
+        D[i4] = j ? 1 : -1; D[i4 + 1] = Math.max(w, 0.002); D[i4 + 2] = b.glow; D[i4 + 3] = miter;
         C[i4] = b.c1.r; C[i4 + 1] = b.c1.g; C[i4 + 2] = b.c1.b; C[i4 + 3] = b.op;
         C2[i3] = b.c2.r; C2[i3 + 1] = b.c2.g; C2[i3 + 2] = b.c2.b;
       }
@@ -84,6 +94,7 @@ class Bolts {
     }
   }
 }
+const _t0 = V(), _t1 = V(), _tm = V();
 
 const get = (x) => (typeof x === 'function' ? x() : x);
 
@@ -98,15 +109,15 @@ function offsets(levels, rough) {
   return o;
 }
 // Bold anime zigzag: alternating kinks.
-function zig(n) { const o = [[0, 0]]; let s = rand() < 0.5 ? 1 : -1; for (let i = 1; i < n; i++) { o.push([s * rand(0.5, 1.1), rand(-0.5, 0.5)]); s = -s; } o.push([0, 0]); return o; }
+function zig(n) { const o = [[0, 0, 0]]; let s = rand() < 0.5 ? 1 : -1; for (let i = 1; i < n; i++) { o.push([s * rand(0.6, 1.2), rand(-0.2, 0.2), (0.3 + rand(0, 0.25)) / n]); s = -s; } o.push([0, 0, 0]); return o; }
 
 class Bolt {
   constructor(a, b, o) {
     this.A = a; this.B = b; this.o = o;
     this.t = -(o.delay || 0); this.life = o.life || 0.3; this.w = o.w || 0.05;
-    const pal = o.pal || EP.volt; this.c1 = new THREE.Color(pal[0]).lerp(new THREE.Color(pal[1]), 0.35); this.c2 = new THREE.Color(pal[1]).lerp(new THREE.Color(pal[2]), 0.4);
+    const pal = o.pal || EP.volt; this.c1 = new THREE.Color(pal[0]); this.c2 = new THREE.Color(pal[1]);
     this.glow = o.glow ?? 1; this.every = o.every ?? 0.06; this.next = 0; this.ends = o.ends ?? true; this.prof = o.prof;
-    this.head = 1; this.tail = 0; this.op = 1; this.wk = 1; this.strokes = []; this.dead = false;
+    this.head = 1; this.tail = 0; this.op = 1; this.wk = 1; this.strokes = []; this.dead = false; this.cam = null;
   }
   kill() { this.dead = true; }
   regen() {
@@ -134,12 +145,15 @@ class Bolt {
       this.strokes = [{ pts, w: 1, u0: 0, u1: 1 }]; return;
     }
     const a = get(this.A), b = get(this.B), d = _d.subVectors(b, a), L = d.length();
-    _x.crossVectors(d, Math.abs(d.y) > L * 0.9 ? _X : _Y).normalize(); _y.crossVectors(_x, d).normalize();
+    if (o.zig || o.planar) { // keep the kinks in the picture plane
+      _x.crossVectors(d, _b.subVectors(this.cam.position, a)); if (_x.lengthSq() < 1e-6) _x.crossVectors(d, _X); _x.normalize();
+    } else _x.crossVectors(d, Math.abs(d.y) > L * 0.9 ? _X : _Y).normalize();
+    _y.crossVectors(_x, d).normalize();
     const ctl = o.ctl ? get(o.ctl) : null;
     for (let i = 0; i < N; i++) {
-      const u = i / (N - 1), p = V();
+      const u = clamp(i / (N - 1) + (this.off[i][2] || 0), 0, 1), p = V();
       if (ctl) { const s = 1 - u; p.addScaledVector(a, s * s).addScaledVector(ctl, 2 * s * u).addScaledVector(b, u * u); } else p.lerpVectors(a, b, u);
-      const e = this.jag * (o.zig ? Math.sin(Math.PI * u) ** 0.5 : 1);
+      const e = this.jag * (o.zig ? Math.sqrt(Math.max(0, Math.sin(Math.PI * u))) : 1);
       p.addScaledVector(_x, this.off[i][0] * e).addScaledVector(_y, this.off[i][1] * e * (o.flat ?? 1));
       if (o.ground) p.y = Math.max(0.06, o.ground === true ? 0.08 : p.y);
       pts.push(p);
@@ -155,14 +169,14 @@ class Bolt {
 const _d = V(), _x = V(), _y = V(), _b = V(), _X = V(1, 0, 0), _Y = V(0, 1, 0);
 
 /** Lightning from a to b (Vector3 or getter). o: w, life, delay, jag, branches, every, grow, recede, ctl, zig, path(u,out), loop, pal, glow. */
-export function bolt(S, a, b, o = {}) { return own(S, 'bolts', () => new Bolts(S)).add(new Bolt(a, b, o)); }
+export function bolt(S, a, b, o = {}) { const B = new Bolt(a, b, o); B.cam = S.cam; return own(S, 'bolts', () => new Bolts(S)).add(B); }
 export const arcPath = (S, path, o = {}) => bolt(S, null, null, { ...o, path });
 
 /** A crackling loop around center c. */
 export function loop(S, c, r, o = {}) {
   const q = o.quat || new THREE.Quaternion().setFromAxisAngle(_X, -Math.PI / 2), span = o.span || TAU, a0 = o.a0 || 0, full = span >= TAU - 0.01;
   const st = { r, a: a0 };
-  const b = arcPath(S, (u, out) => { const a = st.a + u * span, rr = st.r * (o.wave ? 1 + Math.sin(u * o.wave * TAU + b.t * 20) * 0.08 : 1); return out.set(Math.cos(a) * rr, Math.sin(a) * rr, 0).applyQuaternion(q).add(get(c)); }, { n: o.n || Math.round(10 + r * 10 * (span / TAU)), loop: full, ends: !full, jag: o.jag ?? Math.min(0.2, 0.06 + r * 0.08), ...o });
+  const b = arcPath(S, (u, out) => { const a = st.a + u * span, rr = st.r * (o.wave ? 1 + Math.sin(u * o.wave * TAU + b.t * 18) * (o.amp ?? 0.07) : 1); return out.set(Math.cos(a) * rr, Math.sin(a) * rr, 0).applyQuaternion(q).add(get(c)); }, { n: o.n || Math.round(10 + r * 10 * (span / TAU)), loop: full, ends: !full, jag: o.jag ?? Math.min(0.2, 0.06 + r * 0.08), ...o });
   b.st = st; return b;
 }
 
@@ -173,6 +187,6 @@ export function crackle(S, c, r, dur, o = {}) {
     const p = get(c), d = rdir(1), e = d.clone().add(rdir(1.1)).normalize();
     const a = p.clone().addScaledVector(d, r * 0.75), b = p.clone().addScaledVector(e, r * (o.out ? rand(1.3, 1.9) : 1.05));
     a.y = Math.max(0.08, a.y); b.y = Math.max(0.08, b.y);
-    bolt(S, a, b, { w: o.w || 0.035, life: rand(0.08, 0.16), levels: 2, jag: r * 0.3, pal: o.pal, ctl: p.clone().addScaledVector(d.add(e).normalize(), r * 1.4), glow: o.glow });
+    bolt(S, a, b, { w: o.w || 0.035, life: rand(0.1, 0.18), levels: 3, jag: r * 0.22, pal: o.pal, ctl: p.clone().addScaledVector(d.add(e).normalize(), r * 1.4), glow: o.glow });
   });
 }
