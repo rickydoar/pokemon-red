@@ -19,6 +19,8 @@ export function build(ctx) {
   const zone = G.ZONE.forest, trail = makeTrail(zone.pts);
   // Separate streams: placement of solid things never depends on quality.
   const R = rng(2024), D = rng(777), Q = clamp(QUALITY.k, 0.4, 1.4), QD = clamp(0.4 + 0.6 * Q, 0.6, 1.25);
+  // geometry draws a quality-dependent number of values, so each piece gets its own stream
+  const fork = () => rng(Math.floor(R() * 1e9));
   const pick = (a, r = D) => a[Math.floor(r() * a.length)];
   const spots = Object.values(SPOTS);
   const spotD = (x, z) => { let d = 1e9; for (const [a, b] of spots) d = Math.min(d, Math.hypot(a - x, b - z)); return d; };
@@ -81,12 +83,12 @@ export function build(ctx) {
   const rootOk = (x, z) => G.pathDist(x, z) > 1.2 && G.tallAt(x, z) < 0.05 && spotD(x, z) > 3 && dist(x, z, camp) > 6 && G.waterDist(x, z) > 0.5;
 
   // ---------- the Elder ----------
-  const E = elder(chunks.get(big.x, big.z), R, big.x, big.z, F, big.face, glows, rootOk);
+  const E = elder(chunks.get(big.x, big.z), fork(), big.x, big.z, F, big.face, glows, rootOk);
   ctx.take(big.x, big.z, 13); ctx.take(heart.x, heart.z, 3.5);
   area.circ(big.x, big.z, E.r * 1.6, 6);
   ao(big.x, big.z, 6);
   flies.push({ x: heart.x, y: F.height(heart.x, heart.z), z: heart.z, r: 5, n: 26, hue: 1 });
-  for (const [s, o] of [[122, -2], [134, 0]]) { const t = trail.at(s, o); bough(chunks.get(big.x, big.z), R, V(big.x, F.height(big.x, big.z) + 8, big.z), V(t.x, F.height(t.x, t.z) + 10.5, t.z), 1.1, PAL.deep, { col: 0x9a8068, floor: 6.5, bloom: 0xa8d8ff }); }
+  for (const [s, o] of [[122, -2], [134, 0]]) { const t = trail.at(s, o); bough(chunks.get(big.x, big.z), fork(), V(big.x, F.height(big.x, big.z) + 8, big.z), V(t.x, F.height(t.x, t.z) + 10.5, t.z), 1.1, PAL.deep, { col: 0x9a8068, floor: 6.5, bloom: 0xa8d8ff }); }
 
   // ---------- root arches ----------
   const arches = [];
@@ -95,7 +97,7 @@ export function build(ctx) {
     search: for (let i = 0; i < 24; i++) for (const half of [6.0, 5.4, 6.8]) {
       const s = s0 + (i % 2 ? 1 : -1) * Math.ceil(i / 2), f = trail.at(s), a = trail.at(s, -half), b = trail.at(s, half);
       if (![a, b].every((p) => clear(p.x, p.z, 1.4) && ctx.free(p.x, p.z, 2))) continue;
-      const feet = arch(chunks.get(f.x, f.z), R, f, F, half, 7.6, glows, { bloom, pod: podc, ok: rootOk });
+      const feet = arch(chunks.get(f.x, f.z), fork(), f, F, half, 7.6, glows, { bloom, pod: podc, ok: rootOk });
       for (const p of feet) { area.circ(p.x, p.z, 1.4, 6); ctx.take(p.x, p.z, 3); ao(p.x, p.z, 2.5); }
       arches.push({ ...f, s }); break search;
     }
@@ -115,7 +117,7 @@ export function build(ctx) {
       const p = trail.at(s0 + (i % 2 ? 1 : -1) * (i >> 1), o), len = 9, r = 1.35, a = Math.atan2(p.dz, p.dx) + (R() - 0.5) * 0.7;
       const pts = [-4, -2, 0, 2, 4].map((d) => [p.x + Math.cos(a) * d, p.z + Math.sin(a) * d]);
       if (!pts.every(([x, z]) => clear(x, z, 1.6) && ctx.free(x, z, 1.6) && !vista(x, z, -2))) continue;
-      hollowLog(chunks.get(p.x, p.z), R, p.x, p.z, a, len, r, F, glows);
+      hollowLog(chunks.get(p.x, p.z), fork(), p.x, p.z, a, len, r, F, glows);
       if (G.edgeDist(p.x, p.z) < 5) area.rect(p.x, p.z, len / 2, r, -a);
       for (const [x, z] of pts) { ctx.take(x, z, 2.2); ao(x, z, 2); }
       break;
@@ -137,14 +139,14 @@ export function build(ctx) {
   const giant = (x, z, s, reach) => {
     const g = GIANTS[giants.length % GIANTS.length], y = F.height(x, z) - 0.3, C = chunks.get(x, z), r = g.r * s;
     I.add(g.name, x, y, z, R() * TAU, s);
-    groundRoots(C.S, R, x, z, r * 1.5, F, { n: 6, len: 3.6 * s, th: 0.42 * s, col: g.col, ok: rootOk });
+    groundRoots(C.S, fork(), x, z, r * 1.5, F, { n: 6, len: 3.6 * s, th: 0.42 * s, col: g.col, ok: rootOk });
     ctx.take(x, z, r + 3); ao(x, z, r * 2.2);
     if (G.edgeDist(x, z) < 4) area.circ(x, z, r * 1.45, 6);
     giants.push({ x, z, r, y });
     if (reach) {
       const n = trail.near(x, z), to = trail.at(n.s + (R() - 0.5) * 8, -Math.sign(n.off) * (R() * 3));
       const i = giants.length, bloom = i % 5 === 2 ? 0xc8a8ff : i % 7 === 4 ? 0xffc0dc : null;
-      const hs = bough(C, R, V(x, y + 6.2 + R(), z), V(to.x, F.height(to.x, to.z) + 9.3 + R(), to.z), 0.62 * s, [PAL.deep, PAL.mid, PAL.warm][i % 3], { col: g.col, floor: 5.6, bloom });
+      const hs = bough(C, fork(), V(x, y + 6.2 + R(), z), V(to.x, F.height(to.x, to.z) + 9.3 + R(), to.z), 0.62 * s, [PAL.deep, PAL.mid, PAL.warm][i % 3], { col: g.col, floor: 5.6, bloom });
       hs.forEach((h, k) => { if (k < 2 || k === 3) hooks.push(h); });
     }
   };
@@ -155,7 +157,7 @@ export function build(ctx) {
     const p = gl(sd * (10.5 + (i % 4) * 1.2), -3 - (i >> 2) * 2.5);
     if (!clear(p.x, p.z, 3) || !ctx.free(p.x, p.z, 3)) continue;
     giant(p.x, p.z, 1.2, false);
-    bough(chunks.get(p.x, p.z), R, V(p.x, F.height(p.x, p.z) + 7, p.z), gl(-sd * 1.5, -2.5 + sd, 12.5), 0.7, sd < 0 ? PAL.mid : PAL.warm, { floor: 10.5, bloom: 0xd0b0ff });
+    bough(chunks.get(p.x, p.z), fork(), V(p.x, F.height(p.x, p.z) + 7, p.z), gl(-sd * 1.5, -2.5 + sd, 12.5), 0.7, sd < 0 ? PAL.mid : PAL.warm, { floor: 10.5, bloom: 0xd0b0ff });
     break;
   }
   let side = 1;
@@ -175,7 +177,7 @@ export function build(ctx) {
     const a = giants[i], b = giants[j], d = dist(a.x, a.z, b);
     if (d > 22 || d < 8 || R() < 0.6) continue;
     const h = 8.5 + R() * 1.5, drop = Math.min(2.6, d * 0.14);
-    liana(chunks.get(a.x, a.z), R, V(a.x, a.y + h, a.z), V(b.x, b.y + h + (R() - 0.5) * 2, b.z), drop);
+    liana(chunks.get(a.x, a.z), fork(), V(a.x, a.y + h, a.z), V(b.x, b.y + h + (R() - 0.5) * 2, b.z), drop);
   }
   // things hanging from the boughs
   let cocoons = 0;
@@ -206,35 +208,6 @@ export function build(ctx) {
     const p = trail.at(s + D() * 3, sd * (10 + D() * 7));
     if (vista(p.x, p.z, 1) || dist(p.x, p.z, camp) < 7 || dist(p.x, p.z, big) < 8 || trail.near(p.x, p.z).d < 9) continue;
     I.add('mass' + ((D() * 3) | 0), p.x, F.height(p.x, p.z) + 7.2 + D() * 2.5, p.z, D() * TAU, 0.6 + D() * 0.3);
-  }
-
-  // ---------- surrounding forest from the shared kinds ----------
-  const tree = (kind, x, z, s) => {
-    const r = clamp(NATURE_KINDS[kind].radius * s * 0.55, 2.2, 7);
-    if (!ctx.free(x, z, r)) return false;
-    ctx.add(kind, x, z, s, { space: r }); return true;
-  };
-  const wooded = (x, z) => ctx.owns(x, z) && F.height(x, z) > -0.1 && F.mask('rock', x, z) < 0.3 && G.waterDist(x, z) > 4 && F.mask('extra', x, z) <= 0 && !vista(x, z, 1);
-  // inner wall
-  for (let i = 0; i < 2600 * QD; i++) {
-    const x = -80 + D() * 160, z = -170 + D() * 125, e = G.edgeDist(x, z);
-    if (e < 2.5 || e > 30 || !wooded(x, z)) continue;
-    const r = D(), aut = F.mask('autumn', x, z);
-    if (aut > 0.45) tree(r < 0.6 ? 'autumn' : 'maple', x, z, 1.1 + D() * 0.5);
-    else if (r < 0.22 && e > 6) tree('ancient', x, z, 0.9 + D() * 0.35);
-    else if (r < 0.85) tree('canopy', x, z, 0.9 + D() * 0.45);
-    else if (r < 0.93) tree('birch', x, z, 1 + D() * 0.3);
-    else tree('pine', x, z, 1.3 + D() * 0.5);
-  }
-  const [bx0, bz0, bx1, bz1] = ctx.box;
-  for (let i = 0; i < 4500 * QD; i++) {
-    const x = bx0 + D() * (bx1 - bx0), z = bz0 + D() * (bz1 - bz0), e = G.edgeDist(x, z);
-    if (e < 25 || e > 80 || !wooded(x, z)) continue;
-    const r = D(), aut = F.mask('autumn', x, z) > 0.5, deep = F.mask('forest', x, z);
-    if (deep < 0.4 && patchy(x, z, 0.05) < 0.4) continue;
-    if (aut) tree(r < 0.55 ? 'autumn' : r < 0.75 ? 'ginkgo' : 'pine', x, z, 1.1 + D() * 0.6);
-    else if (deep > 0.5 && r < 0.7) tree('canopy', x, z, 1 + D() * 0.5);
-    else tree(r < 0.88 ? 'pine' : 'tree', x, z, 1.2 + D() * 0.8);
   }
 
   // ---------- forest floor ----------
@@ -281,6 +254,36 @@ export function build(ctx) {
     place('treefern', p.x, p.z, sc, { ry: R() * TAU });
     if (G.edgeDist(p.x, p.z) < 1) area.circ(p.x, p.z, 0.3);
     ctx.take(p.x, p.z, 1.8); n++;
+  }
+
+  // ---------- surrounding forest from the shared kinds ----------
+  ctx.decorate();
+  const tree = (kind, x, z, s) => {
+    const r = clamp(NATURE_KINDS[kind].radius * s * 0.55, 2.2, 7);
+    if (!ctx.free(x, z, r)) return false;
+    ctx.add(kind, x, z, s, { space: r }); return true;
+  };
+  const wooded = (x, z) => ctx.owns(x, z) && F.height(x, z) > -0.1 && F.mask('rock', x, z) < 0.3 && G.waterDist(x, z) > 4 && F.mask('extra', x, z) <= 0 && !vista(x, z, 1);
+  // inner wall
+  for (let i = 0; i < 2600 * QD; i++) {
+    const x = -80 + D() * 160, z = -170 + D() * 125, e = G.edgeDist(x, z);
+    if (e < 2.5 || e > 30 || !wooded(x, z)) continue;
+    const r = D(), aut = F.mask('autumn', x, z);
+    if (aut > 0.45) tree(r < 0.6 ? 'autumn' : 'maple', x, z, 1.1 + D() * 0.5);
+    else if (r < 0.22 && e > 6) tree('ancient', x, z, 0.9 + D() * 0.35);
+    else if (r < 0.85) tree('canopy', x, z, 0.9 + D() * 0.45);
+    else if (r < 0.93) tree('birch', x, z, 1 + D() * 0.3);
+    else tree('pine', x, z, 1.3 + D() * 0.5);
+  }
+  const [bx0, bz0, bx1, bz1] = ctx.box;
+  for (let i = 0; i < 4500 * QD; i++) {
+    const x = bx0 + D() * (bx1 - bx0), z = bz0 + D() * (bz1 - bz0), e = G.edgeDist(x, z);
+    if (e < 25 || e > 80 || !wooded(x, z)) continue;
+    const r = D(), aut = F.mask('autumn', x, z) > 0.5, deep = F.mask('forest', x, z);
+    if (deep < 0.4 && patchy(x, z, 0.05) < 0.4) continue;
+    if (aut) tree(r < 0.55 ? 'autumn' : r < 0.75 ? 'ginkgo' : 'pine', x, z, 1.1 + D() * 0.6);
+    else if (deep > 0.5 && r < 0.7) tree('canopy', x, z, 1 + D() * 0.5);
+    else tree(r < 0.88 ? 'pine' : 'tree', x, z, 1.2 + D() * 0.8);
   }
 
   const smallOk = (x, z, m = 0.6) => G.pathDist(x, z) > m && F.mask('path', x, z) < 0.1 && G.tallAt(x, z) < 0.02 && G.waterDist(x, z) > 0.5 && spotD(x, z) > 2.2 && dist(x, z, camp) > 6.5 && dist(x, z, seat) > 6;
@@ -340,7 +343,8 @@ export function build(ctx) {
   }
   for (let i = 0; i < 16; i++) {
     const sd = i % 2 ? 1 : -1, c = sd * (fall.width * 0.8 + 2 + D() * 10), a = 1 + D() * 6, x = fall.x + fall.dx * a - fall.dz * c, z = fall.z + fall.dz * a + fall.dx * c;
-    ctx.add('boulder', x, z, 1 + D() * 1.2, { y: Math.min(F.height(x, z), 1.5) - 0.4 });
+    const sc = 1 + D() * 1.2, h = F.height(x, z);
+    if (h < 2.5) ctx.add('boulder', x, z, sc, { y: Math.min(h, 1.5) - 0.4 });
   }
   // moss hanging over the falls' shoulders
   for (let i = 0; i < 10; i++) {

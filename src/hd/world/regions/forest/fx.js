@@ -46,7 +46,7 @@ export function makeFx({ F, U2, pools, glows, flies, fires, smoke }) {
   // ---------- god rays: each is a soft cylinder integrated along the view ray ----------
   const A = [], B = [];
   for (const p of pools) {
-    const k = (p.k ?? 1) * 0.8, top = p.top || 14;
+    const k = (p.k ?? 1) * 0.95, top = p.top || 14;
     A.push(p.x, p.y, p.z, p.r * 1.15); B.push(R(), 0.5 * k, top, 0);
     const n = Math.max(2, Math.round((2 + p.r * 1.6) * Math.min(1.2, Q)));
     for (let i = 0; i < n; i++) {
@@ -138,7 +138,7 @@ export function makeFx({ F, U2, pools, glows, flies, fires, smoke }) {
 
   // ---------- motes inside the rays ----------
   const MA = [], MB = [];
-  for (const p of pools) for (let i = 0, n = Math.round(16 * p.r * Q * (p.k ?? 1)); i < n; i++) { MA.push(p.x, p.y, p.z, p.r); MB.push(R(), R(), R(), R()); }
+  for (const p of pools) for (let i = 0, n = Math.round(20 * p.r * Q * (p.k ?? 1)); i < n; i++) { MA.push(p.x, p.y, p.z, p.r); MB.push(R(), R(), R(), R()); }
   add({ aA: MA, aB: MB }, 'motes', `
     varying vec2 vQ; varying vec3 vC;
     void main(){
@@ -157,7 +157,7 @@ export function makeFx({ F, U2, pools, glows, flies, fires, smoke }) {
 
   // ---------- fireflies ----------
   const FA = [], FB = [];
-  for (const f of flies) for (let i = 0, n = Math.max(2, Math.round(f.n * Q)); i < n; i++) { FA.push(f.x, f.y, f.z, f.r); FB.push(R(), R(), R(), f.hue ?? 0); }
+  for (const f of flies) for (let i = 0, n = Math.max(2, Math.round(f.n * 1.3 * Q)); i < n; i++) { FA.push(f.x, f.y, f.z, f.r); FB.push(R(), R(), R(), f.hue ?? 0); }
   add({ aA: FA, aB: FB }, 'fireflies', `
     varying vec2 vQ; varying vec3 vC;
     void main(){

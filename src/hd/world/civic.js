@@ -58,7 +58,8 @@ export function buildCivic({ area, F, buildings, G }) {
   const lods = [], near = 45 * (0.5 + 0.5 * QUALITY.k);
   site.object.children.filter((m) => m.isMesh && m.geometry.attributes.aS && !m.matrixAutoUpdate).forEach((m, i) => {
     m.material = mat;
-    lods.push({ m, hi: m.geometry, lo: coarse(m.geometry, recs[i]), low: false });
+    const l = { m, hi: m.geometry, lo: coarse(m.geometry, recs[i]), low: false };
+    m.userData.lod = l; lods.push(l);
   });
   if (T.n) { const m = mesh(T, atlas.material(), { cast: false }); m.matrixAutoUpdate = false; site.object.add(m); }
   const moving = [], far = 180 * (0.6 + 0.4 * QUALITY.k);
@@ -68,6 +69,7 @@ export function buildCivic({ area, F, buildings, G }) {
     if (!cam) return;
     for (const m of moving) { const s = m.geometry.boundingSphere; m.visible = s.center.distanceTo(cam.position) - s.radius < far; }
     for (const l of lods) {
+      if (l.m.geometry !== l.hi && l.m.geometry !== l.lo) continue; // driven by the world culler
       const s = l.hi.boundingSphere, d = s.center.distanceTo(cam.position) - s.radius * 0.5, low = d > near + (l.low ? -3 : 3);
       if (low !== l.low) { l.low = low; l.m.geometry = low ? l.lo : l.hi; }
     }

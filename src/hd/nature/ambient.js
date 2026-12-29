@@ -220,6 +220,9 @@ export function createAmbient(F, opts = {}) {
   root.add(petals, motes, bfly, birds);
   const gain = opts.shafts === undefined ? 1 : Math.max(0, +opts.shafts || 0);
   const extra = biome && k > 0 ? createBiomeAmbient({ base, NS, k, arena, mood, shafts: gain }) : {};
+  const amount = (v) => (v === undefined ? 1 : Math.max(0, +v || 0));
+  const flies = amount(opts.fireflies), spores = amount(opts.spores);
+  if (extra.flies) { extra.flies.geometry.instanceCount = Math.round(extra.flies.geometry.instanceCount * Math.min(1, flies)); extra.spores.geometry.instanceCount = Math.round(extra.spores.geometry.instanceCount * Math.min(1, spores)); extra.flies.visible = flies > 0; extra.spores.visible = spores > 0; }
   for (const m of Object.values(extra)) root.add(m);
   if (mood === 'coast') { petals.visible = false; bfly.visible = false; }
   if (mood === 'forest') birds.visible = false;
@@ -245,14 +248,14 @@ export function createAmbient(F, opts = {}) {
     shared = { shafts: false, flies: false };
     s.traverse((o) => { if (o.parent === root || !o.name) return; if (/shafts|-rays$/.test(o.name)) shared.shafts = true; else if (/-fireflies$/.test(o.name)) shared.flies = true; });
     if (shared.shafts && opts.shafts === undefined) extra.shafts.material.uniforms.uGain.value = 0.4;
-    if (shared.flies) for (const m of [extra.flies, extra.spores]) m.geometry.instanceCount = Math.round(m.geometry.instanceCount * 0.5);
+    if (shared.flies && opts.fireflies === undefined && opts.spores === undefined) for (const m of [extra.flies, extra.spores]) m.geometry.instanceCount = Math.round(m.geometry.instanceCount * 0.5);
   }
   function pickSources(c) {
     const near = sourcesNear(F, c.x, c.z, 38).filter((s) => (s.kind === 'tree' || s.kind === 'blossom' || s.kind === 'great' || (LEAF_SRC[s.kind] && (biome || LEAF_SRC[s.kind][0] < 3))) && Math.hypot(s.x - c.x, s.z - c.z) < 38).sort((p, q) => score(p, c) - score(q, c));
     if (!mood && extra.leaves) {
       const fo = around('forest', c) > 0.02, au = around('autumn', c) > 0.02 || near.some((s) => LEAF_SRC[s.kind]?.[0] > 2);
       if (fo && !shared) share();
-      extra.leaves.visible = au; extra.flies.visible = extra.spores.visible = fo; extra.shafts.visible = fo && gain > 0;
+      extra.leaves.visible = au; extra.flies.visible = fo && flies > 0; extra.spores.visible = fo && spores > 0; extra.shafts.visible = fo && gain > 0;
     }
     // blossom trees may take several slots
     const want = [];

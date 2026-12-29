@@ -336,7 +336,7 @@ export function buildWilds(B) {
     const x = 184 + D() * 284, z = -408 + D() * 160;
     if (!ctx.owns(x, z)) continue;
     const e = G.edgeDist(x, z); if (e < 3) continue;
-    const h = F.height(x, z); if (h < 0.3 || feeder(x, z)) continue;
+    const h = F.height(x, z); if (h < 0.3 || h > 48 || feeder(x, z)) continue;
     const wd = G.waterDist(x, z); if (wd < 5) continue;
     const open = smooth(300, 335, x) * smooth(-372, -362, z);
     if (D() < open * 0.93) continue;

@@ -70,7 +70,10 @@ export function buildMountain(W) {
   }
   // Secondary summits on the shoulders extend the range and break up its skyline.
   if (MASSIF) for (const [x, z, y, h, rx, rz, o] of [[168, -292, 45, 62, 22, 26, { aretes: 5, lean: [-2, 3], pw: 1.15 }], [170, -152, 40, 58, 20, 24, { aretes: 5, lean: [-2, -3], pw: 1.15 }], [150, -262, 30, 46, 14, 18, { aretes: 5, lean: [2, 0], pw: 1.1, turf: 0.5 }]])
+  {
     big.peak(x, y, z, h, rx, rz, { rxE: Math.min(rx, 196 - x), blunt: 0.3, seg: QUALITY.low ? 32 : 52, rows: QUALITY.low ? 10 : 16, ...o });
+    for (let d = -rz * 0.6; d <= rz * 0.6; d += 6) ctx.take(x, z + d, rx * 0.9);
+  }
   // Buttresses rising out of the west face.
   const face = MASSIF ? [[-246, 44, 8, 16], [-172, 42, 8, 15]] : [[-244, 52, 7, 24], [-174, 50, 7, 24], [-226, 46, 5.5, 14], [-186, 46, 5.5, 14]];
   for (const [z, h, r, up] of face) {
@@ -83,7 +86,7 @@ export function buildMountain(W) {
   for (let i = 0; i < nT; i++) {
     const z = rnd(-290, -145); let x = 122; while (x < 175 && (G.edgeDist(x, z) < 4 || F.height(x, z) < 2)) x += 1;
     x += rnd(0, 10); const r = rnd(1.3, 3.8);
-    if (!safe(x, z, r) || !ctx.free(x, z, r * 0.5) || (Math.abs(z - cv.z) < 22 && x > 150)) continue;
+    if (!safe(x, z, r) || G.buildingDist(x, z) < r * 1.3 + 1.5 || !ctx.free(x, z, r * 0.5) || (Math.abs(z - cv.z) < 22 && x > 150)) continue;
     const y = F.height(x, z);
     near.chunk(x, y + r * 0.1, z, r * 1.25, r, r, { col: col(), turf: 0.5, g: y - 0.5 });
     ctx.take(x, z, r);

@@ -139,8 +139,9 @@ function normals(F, steep) {
   return { NX, NY, NZ };
 }
 
-/** The costly per-field channels. tools/bake/env.mjs stores these for the overworld. */
-export function deriveGround(F) {
+/** The costly per-field channels. tools/bake/env.mjs stores these for the overworld.
+ * `window` derives a cut-out of a larger field, where every mask exists somewhere. */
+export function deriveGround(F, window = false) {
   const { nx, nz, H, A, B, step } = F, n = nx * nz;
   const cells = (m) => Math.max(1, Math.round(m / step));
   const steep = new Uint8Array(n);
@@ -209,7 +210,7 @@ export function deriveGround(F) {
     const th = (c === 0 ? 0.42 : 0.45) * 255, ramp = c === 2 ? 1.6 : 1.3;
     let cnt = 0;
     for (let k = 0; k < n; k++) { ins[k] = A[k * 4 + c] > th ? 1 : 0; cnt += ins[k]; }
-    if (cnt === 0) {
+    if (cnt === 0 && !window) {
       const tight = ((0.5 - 6 / step) * step / ramp) * 0.5;
       for (let k = 0; k < n; k++) M[k * 4 + c] = b8(0.5 + tight * 0.75 + (A[k * 4 + c] / 255 - th / 255) * 0.35);
       continue;

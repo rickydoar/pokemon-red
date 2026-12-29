@@ -10,13 +10,12 @@ import { stalagmite, stalactite, boulder, crystal, buttress, crag } from './form
 import * as P from './props.js';
 import { CFX } from './mats.js';
 import * as fx from './fx.js';
+import { CAVE_PATH } from './path.js';
 
 // Mt. Moon interior. See ../rooms/index.js for the contract.
 
-// Mirrors CAVE_PATH in src/interiors.js, which imports this module.
-const PATH = [[0, 40, 6], [0, 26, 6], [-14, 14, 9], [-6, 0, 6], [12, -8, 10], [10, -24, 6], [-4, -34, 9], [-4, -48, 5]];
 // NPC, pickup and exit spots that stay clear: [x, z, radius]
-const SPOTS = [[-8, 20, 3], [6, -4, 3], [10, -20, 3], [0, -31, 3], [-4, -38, 5], [-17, 5.6, 2.6], [18, -15, 2.6], [-11, -36, 2.6], [0, 40, 4], [-4, -47, 4], [0, 44, 4], [-4, -51, 4]];
+const SPOTS = [[-8, 20, 3], [6, -4, 3], [10, -20, 3], [0, -31, 3], [-4, -38, 5], [-17.5, 4.5, 3], [18, -15, 2.6], [-11, -36, 2.6], [0, 40, 4], [-4, -47, 4], [0, 44, 4], [-4, -51, 4]];
 const WATER_Y = -0.3;
 const MOON_DIR = [0.2, 1, -0.3];
 
@@ -253,7 +252,7 @@ export function build(A) {
   }
   // crystals high on the walls
   for (let i = 0, n = 0; i < 500 && n < 24; i++) {
-    const [px, pz] = PATH[1 + ((R() * 6) | 0)], a = r(0, 6.28), y = r(5, 10), dx = Math.cos(a), dz = Math.sin(a);
+    const [px, pz] = CAVE_PATH[1 + ((R() * 6) | 0)], a = r(0, 6.28), y = r(5, 10), dx = Math.cos(a), dz = Math.sin(a);
     const [x, z] = cav.cast(px, y, pz, dx, dz, 30);
     if (z > 24 || Math.hypot(x - px, z - pz) > 28 || cav.sdf(x - dx, y, z - dz) > 0 || veins.some(([a2, b2]) => Math.hypot(a2 - x, b2 - z) < 5)) continue;
     C.gemsAt(x + dx * 0.2, y, z + dz * 0.2, r(1.5, 3), zoneColor(z), [-dx, -0.1, -dz], { n: 6, base: false, power: 1.5 });

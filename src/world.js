@@ -7,6 +7,7 @@ import { createSky } from './hd/sky.js';
 import { buildSlice } from './hd/overworld.js';
 import { buildWorld } from './hd/world/index.js';
 import { buildSign } from './hd/town.js';
+import { guardArea } from './nav.js';
 
 export * from './map.js';
 export const WATER_Y = -0.9;
@@ -42,7 +43,9 @@ export function buildOverworld() {
   // one handle for adaptive quality
   const waters = [area.slice.water, area.world.water];
   area.slice.water = { ...area.slice.water, setReflections: (on) => waters.forEach((w) => w.setReflections(on)) };
-  return area;
+  // used when a saved position is no longer on walkable ground
+  const home = BUILDINGS[0]; area.spawn = { x: home.door.x + home.fx * 1.2, z: home.door.z + home.fz * 1.2 };
+  return guardArea(area);
 }
 
 export function particles(n, color, size, add = true) {

@@ -17,7 +17,9 @@ import * as cave from '../cave/index.js';
 // A.updaters.push((dt, t, camera) => ...). A.onEvent = (name) => ... receives 'heal', 'separate', 'revive'.
 const MODS = { home, lab, center, mart, museum, p_gym, c_gym, cottage, cave };
 export function buildRoom(A, kind) {
+  const hw = A.hw, hd = A.hd;
   if (!MODS[kind]?.build(A)) return false;
   // A.hd stays the room's half depth, which src/nav.js needs.
+  if (!A.cave) { if (!Number.isFinite(A.hw)) A.hw = hw; if (!Number.isFinite(A.hd)) A.hd = hd; }
   A.upgraded = true; return true;
 }

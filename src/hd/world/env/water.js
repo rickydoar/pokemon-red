@@ -27,3 +27,15 @@ export function splitWater(area) {
   const S = area.slice.F;
   slice.traverse((o) => { const b = o.material?.userData?.u?.uBounds; if (b) b.value.set(S.x0, S.z0, S.x0 + S.w, S.z0 + S.d); });
 }
+
+/** One mirror pass serves both surfaces, and only while water is actually in sight. */
+export function shareMirror(area, F, water, sight) {
+  const S = area.slice?.water;
+  water.object.userData.sees = sight([...(S ? [area.slice.F] : []), F], F.waterY);
+  water.shareMirror(S);
+  if (S) {
+    const set = water.setReflections;
+    water.setReflections = (on) => { set(on); if (!on && water.refl?.share) water.refl.share.uReflOn.value = 0; };
+    S.setReflections = () => {};
+  }
+}

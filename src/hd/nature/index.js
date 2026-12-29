@@ -9,6 +9,7 @@ import { makeRock, N_ROCK, N_BOULDER } from './rocks.js';
 import { makeFern, makeReeds, makeFlowers, makeLily, FLOWER_PALS } from './plants.js';
 import { registerSources, dropSources } from './sources.js';
 import { EXTRA_KINDS, FALLBACK } from './extra.js';
+import { canMultiDraw, createMulti, itemTexture } from './multi.js';
 
 export { createAmbient } from './ambient.js';
 
@@ -48,6 +49,14 @@ function batch(geo, mat, depth, cap, cast) {
   m.castShadow = !!cast; m.receiveShadow = true;
   if (depth) m.customDepthMaterial = depth;
   return m;
+}
+
+// The solid and foliage parts of one level: [geometry, material, depth material].
+function partsOf(M, K, geo, cast) {
+  const out = [];
+  if (geo.wood) out.push(K.solid ? [geo.wood, M[K.solid], cast ? M.barkD : null] : K.mat === 'rock' ? [geo.wood, M.rockF, null] : [geo.wood, M.bark, M.barkD]);
+  if (geo.leaf) out.push([geo.leaf, M[K.mat], M[K.mat + 'D']]);
+  return out;
 }
 
 // Builds the instanced meshes of one level of one model.
@@ -145,6 +154,7 @@ export function createNature(items = [], opts = {}) {
   }
 
   let culler = null, farPack = null, farMat = null;
+  const multi = large && opts?.batch && canMultiDraw() ? createMulti(root, { value: null }) : null;
   if (large) {
     const farModels = [], farSlot = makeSlot((cap) => {
       const m = batch(farPack.geo, farMat, null, cap, false); m.name = 'nature-far'; return [m];
@@ -155,7 +165,12 @@ export function createNature(items = [], opts = {}) {
         const geo = G.make(l), cast = castsAt(K, l);
         // the last level of a two-level prop is cheap, so it draws on the far budget
         const tier = n === 2 && l === 1 && !endless ? 2 : Math.min(l, 2);
-        return { geo, cost: cost(geo), d: d > 1e8 ? maxDist : Math.min(d * qk, maxDist), tier, slot: makeSlot((cap) => meshes(M, K, G.kind, geo, cap, cast, true), G.items.length) };
+        const L = { geo, cost: cost(geo), d: d > 1e8 ? maxDist : Math.min(d * qk, maxDist), tier, slot: null };
+        if (multi) {
+          L.parts = partsOf(M, K, geo, cast).filter(([g]) => g.index?.count).map(([g, m, dm]) => multi.part(g, m, cast ? dm : null, cast, K.h >= 2, G.kind, G.items.length));
+          if (geo.glow) L.slot = makeSlot((cap) => meshes(M, K, G.kind, { glow: geo.glow }, cap, false, true), G.items.length);
+        } else L.slot = makeSlot((cap) => meshes(M, K, G.kind, geo, cap, cast, true), G.items.length);
+        return L;
       });
       if (!endless) continue;
       const last = G.levels[n - 1];
@@ -167,7 +182,8 @@ export function createNature(items = [], opts = {}) {
       } else last.tier = 3;
     }
     if (farModels.length) { farPack = packFar(farModels); farMat = farMaterial(farPack.tex); }
-    culler = createCuller({ groups, list, root, qk, maxDist });
+    if (multi) multi.build();
+    culler = createCuller({ groups, list, root, qk, maxDist, multi: multi && ((D, stride, n) => { multi.bind(itemTexture(D, stride, n)); return multi; }) });
   } else for (const G of groups.values()) {
     const K = G.K;
     G.dist = K.lods.map((d) => (d > 1e8 ? d : d * qk));
@@ -249,6 +265,6 @@ export function createNature(items = [], opts = {}) {
     object: root,
     stats: culler ? culler.stats : null,
     update(dt, t, camera) { hook(); if (camera) refresh(camera); },
-    dispose() { dropSources(F, src); farPack?.tex.dispose(); farMat?.dispose(); root.removeFromParent(); root.traverse((o) => { if (o.isInstancedMesh) o.dispose(); }); },
+    dispose() { dropSources(F, src); culler?.dispose(); farPack?.tex.dispose(); farMat?.dispose(); root.removeFromParent(); root.traverse((o) => { if (o.isInstancedMesh) o.dispose(); }); },
   };
 }

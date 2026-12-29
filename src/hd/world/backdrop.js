@@ -13,7 +13,7 @@ export function buildBackdrop(area, F) {
   const u = (Math.atan2(F.x0 + F.w + 300 - x, z - (L.bayN + L.bayS) / 2 + 60) / (Math.PI * 2) + 1) % 1;
   createHorizon(area.scene, { x, z, radius, height: 260, openSouth: true, gap: [u, 0.07, 0.13] });
   area.scene.add(buildLand(L, F));
-  const trees = createNature(landTrees(L, F), {});
+  const trees = createNature(landTrees(L, F), { batch: true });
   trees.object.name = 'backdrop-trees'; trees.object.userData.noReflect = true;
   area.scene.add(trees.object);
   area.updaters.push((dt, t, cam) => trees.update(dt, t, cam));

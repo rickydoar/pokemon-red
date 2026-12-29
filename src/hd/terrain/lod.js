@@ -92,15 +92,42 @@ export function buildLodChunks(F, G, material, { size = 64, cut = null, alt = nu
     const mesh = new THREE.Mesh(build(2), inAlt ? alt.material : material);
     mesh.receiveShadow = true; mesh.matrixAutoUpdate = false;
     group.add(mesh);
-    chunks.push({ mesh, box, err, build, l: 2, k: inAlt ? 0.6 : 1 });
+    chunks.push({ mesh, box, err, build, l: 2, k: inAlt ? 0.6 : 1, ci, cj, merged: false });
   }
+
+  // Distant chunks of the same material are drawn together in blocks of 3 x 3.
+  const blocks = new Map();
+  for (const c of chunks) {
+    const key = `${Math.floor(c.ci / 3)},${Math.floor(c.cj / 3)},${c.k}`;
+    if (!blocks.has(key)) blocks.set(key, { list: [], box: new THREE.Box3(), mesh: null, on: false });
+    const b = blocks.get(key); b.list.push(c); b.box.union(c.box);
+  }
+  const merge = (b) => {
+    const gs = b.list.map((c) => c.build(3)); let nv = 0, ni = 0;
+    for (const g of gs) { nv += g.attributes.position.count; ni += g.index.count; }
+    const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), idx = new Uint32Array(ni); let v = 0, q = 0;
+    for (const g of gs) { pos.set(g.attributes.position.array, v * 3); nor.set(g.attributes.normal.array, v * 3); for (const i of g.index.array) idx[q++] = i + v; v += g.attributes.position.count; }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1));
+    g.boundingBox = b.box; g.boundingSphere = b.box.getBoundingSphere(new THREE.Sphere());
+    const m = new THREE.Mesh(g, b.list[0].mesh.material); m.receiveShadow = true; m.matrixAutoUpdate = false; group.add(m);
+    return m;
+  };
 
   const tol = 0.006 / Math.sqrt(QUALITY.k), near = 30 * Math.sqrt(QUALITY.k);
   const cam = new THREE.Vector3(), last = new THREE.Vector3(1e9, 0, 0);
   function update(p) {
     if (p.distanceToSquared(last) < 4) return;
     last.copy(p);
+    for (const b of blocks.values()) {
+      if (b.list.length < 3) continue;
+      const on = b.box.distanceToPoint(p) > (b.on ? 170 : 190) * (b.list[0].k < 1 ? 1.6 : 1);
+      if (on === b.on) continue;
+      b.on = on; (b.mesh ||= merge(b)).visible = on;
+      for (const c of b.list) { c.merged = on; c.mesh.visible = !on; }
+    }
     for (const c of chunks) {
+      if (c.merged) continue;
       const d = c.box.distanceToPoint(p);
       let l = 0;
       // allow a fixed screen-space error; never coarsen the ground right around the viewer
@@ -127,5 +154,14 @@ export function buildLodChunks(F, G, material, { size = 64, cut = null, alt = nu
     hook(); update(cam.setFromMatrixPosition(camera.matrixWorld));
   };
   group.userData.update = (camera) => { if (camera) update(camera.position); };
+  // The mirror pass uses coarser chunks and none far away.
+  group.userData.mirror = (on, p) => {
+    for (const c of chunks) {
+      if (c.merged) continue;
+      if (on) { c.mesh.visible = c.box.distanceToPoint(p) < (c.k < 1 ? 300 : 160); c.mesh.geometry = c.build(Math.min(3, c.l + 1)); }
+      else { c.mesh.visible = true; c.mesh.geometry = c.build(c.l); }
+    }
+    for (const b of blocks.values()) if (b.on) b.mesh.visible = !on || b.list[0].k < 1;
+  };
   return group;
 }

@@ -189,7 +189,12 @@ export function buildCave(W) {
   area.rect(wx(13.2, 1.2), wz(13.2, 1.2), 10, 2.4, cv.ry, 12);
   for (let a = -22; a <= 22; a += 3) { ctx.take(wx(a, 0.5), wz(a, 0.5), 2.8); ctx.take(wx(a, -6), wz(a, -6), 5); }
   ctx.take(wx(0, 4), wz(0, 4), 4);
-  tops.forEach(([a, y, b], i) => ctx.add(i === 1 ? 'maple' : i === 2 ? 'autumn' : 'pine', wx(a, b), wz(a, b), 0.75 + i * 0.1, { y: y0 + y - 0.5 }));
+  // the crowns lean back into the cliff, so trees stand on their exposed front shoulder
+  tops.forEach(([a, y, b], i) => {
+    let f = b; while (f < b + 4 && gy(a, f + 1.5) > y - 2) f += 0.25;
+    if (f - b > 2.5) return;
+    ctx.add(i === 1 ? 'maple' : i === 2 ? 'autumn' : 'pine', wx(a, f), wz(a, f), 0.75 + i * 0.1, { y: y0 + y - 0.5 - (f - b) * 0.4 });
+  });
 
   W.site.chunk(cv.x, y0, cv.z, cv.ry, (C) => {
     const { K } = C, fz = LIP - 0.6;

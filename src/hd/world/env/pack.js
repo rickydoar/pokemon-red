@@ -2,12 +2,27 @@
 // Layout (gzipped): [u32 header length][json header][planes...]. Each plane is stored as
 // differences from the texel to its left.
 
-export function fieldHash(F) {
-  let h = 0x811c9dc5;
-  const mix = (v) => { h = Math.imul(h ^ v, 0x01000193); };
-  const { H, A, B } = F;
-  for (let k = 0; k < H.length; k++) { mix(Math.round(H[k] * 100)); mix(A[k * 4] | (A[k * 4 + 1] << 8) | (A[k * 4 + 2] << 16)); mix(B[k * 4]); }
+const mix = (h, v) => Math.imul(h ^ v, 0x01000193);
+
+/** Fingerprint of the heights, which is all that water and the massif depend on. */
+export function heightHash(F) {
+  let h = 0x811c9dc5; const { H } = F;
+  for (let k = 0; k < H.length; k++) h = mix(h, Math.round(H[k] * 100));
   return h >>> 0;
+}
+
+export const TILE = 16;
+/** One fingerprint per TILE x TILE block of the inputs that derived ground depends on. */
+export function tileHashes(F) {
+  const { H, A, B, nx, nz } = F, tx = Math.ceil(nx / TILE), tz = Math.ceil(nz / TILE), out = new Uint32Array(tx * tz).fill(0x811c9dc5);
+  for (let j = 0; j < nz; j++) {
+    const row = ((j / TILE) | 0) * tx;
+    for (let i = 0, k = j * nx; i < nx; i++, k++) {
+      const t = row + ((i / TILE) | 0), q = k * 4;
+      out[t] = mix(mix(out[t], Math.round(H[k] * 100)), A[q] | (A[q + 1] << 8) | (A[q + 2] << 16) | (B[q] << 24));
+    }
+  }
+  return out;
 }
 
 export function pack(meta, planes) {

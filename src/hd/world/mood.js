@@ -1,9 +1,10 @@
 import { smooth } from '../../core.js';
 import { makeEnv, mixEnv } from '../light.js';
-import { MOON, edgeDist } from './geo.js';
+import { MOON } from './geo.js';
 import { createShafts, forestSpots } from './env/shafts.js';
 
 // createShafts([[x, y, z, radius], ...], { color, length }) -> { object, set(0..1) }
+// The overworld's own forest beams come from regions/forest/fx.js, which lines them up with its canopy.
 export { createShafts, forestSpots };
 
 // Blends the overworld lighting as the camera travels between regions.
@@ -20,7 +21,7 @@ export const MOODS = {
     sunDir: [0.5, 0.82, 0.3], sunColor: 0xfff0c0, sunPower: 2.5,
     ambSky: [0.2, 0.32, 0.32], ambGround: [0.15, 0.2, 0.14], charFill: [0.16, 0.2, 0.18],
     zenith: 0x2a6a78, horizon: 0x8fb89a, fog: 0x3f6e5c, fogDensity: 0.014,
-    cloudShadow: 0.3, wind: 0.6, exposure: 0.95, ao: 1.2, bloom: 1.3, shafts: 2.2, vignette: 0.18, tint: [0.95, 1.03, 0.98],
+    cloudShadow: 0.3, wind: 0.6, exposure: 0.95, ao: 1.2, bloom: 1.25, shafts: 1.6, vignette: 0.18, tint: [0.95, 1.03, 0.98],
   },
   pewter: {
     sunColor: 0xffe2bc, sunPower: 2.6, ambSky: [0.44, 0.45, 0.58], ambGround: [0.38, 0.33, 0.3],
@@ -79,18 +80,14 @@ export function moodAt(out, F, x, z) {
 export function createMood(area, F) {
   const env = area.light.env, target = makeEnv();
   env.autumn = target.autumn = 0;
-  const shafts = createShafts(forestSpots(F, [-90, -165, 80, -55], (x, z) => edgeDist(x, z) < 22));
-  area.scene.add(shafts.object);
-  let first = true, lx = 0, lz = 0, beam = 0;
+  let first = true, lx = 0, lz = 0;
   return (dt, t, cam) => {
     const { x, z } = cam.position;
-    const forest = moodAt(target, F, x, z);
+    moodAt(target, F, x, z);
     // snap after teleports and on the first frame
     const jump = first || Math.hypot(x - lx, z - lz) > 40;
     const k = jump ? 1 : 1 - Math.exp(-Math.max(dt || 0, 0) * 1.5);
     first = false; lx = x; lz = z;
     blend(env, env, target, k);
-    beam += (forest - beam) * k;
-    shafts.set(beam);
   };
 }

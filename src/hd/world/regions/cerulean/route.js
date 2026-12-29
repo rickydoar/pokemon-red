@@ -180,7 +180,7 @@ export function buildRoute(X) {
         Rk.add(...at(F(sd * (w / 2 + r * 0.8), lip - 0.8), (lo + hi) / 2 + 0.3), r, (hi - lo) / 2 + 1.4, 2.2, { col, column: true, moss: 0.8, tilt: 0.15 });
         Rk.add(...at(F(sd * (w / 2 + 3.6), lip - 1.5), (lo + hi) / 2 - 0.5), 2.4, (hi - lo) / 2 + 1, 2.6, { col, moss: 0.9, tilt: 0.2 });
         Rk.add(...at(F(sd * (w / 2 + 0.6), foot), lo + 0.1), 0.9, 0.8, 0.9, { col });
-        const [bx, bz] = F(sd * (w / 2 + 3.6), lip - 1.5); X.add(i === 1 && sd > 0 ? 'pine' : 'bush', bx, bz, i === 1 && sd > 0 ? 0.75 : 1.5, { y: hi - 0.3 });
+        const [bx, bz] = F(sd * (w / 2 + 3.6), lip - 1.5); X.add(i === 1 && sd > 0 ? 'pine' : 'bush', bx, bz, i === 1 && sd > 0 ? 0.75 : 1.5, { y: Math.max(hi - 0.3, X.h(bx, bz) - 0.2) });
         const [cx2, cz2] = F(sd * (w / 2 + 1.4), lip + 1.3); X.leaves.hang(cx2, hi + 0.8, cz2, fry, 1.8, 2.6, { col: 0x5a9a44 }); X.leaves.clump(cx2, hi + 0.9, cz2, 1.2, 0.6, 1.2, { n: 8, size: 1.3 });
       }
       Wt.spill(lx, hi, lz, dx, dz, w, hi - lo + 0.1, reach, { nu: 10, nv: 12, scale: 1.3 });

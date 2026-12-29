@@ -29,7 +29,7 @@ export function buildNature(X) {
     const e = G.edgeDist(x, z); if (e < 3.5 || e > 100) continue;
     if (e > 50 && r > 0.45 * QK) continue;
     const h = F.height(x, z), wd = G.waterDist(x, z);
-    if (h < -0.2 || wd < 3 || nearCave(x, z, 20) || nearBridge(x, z) || open(x, z) || slope(x, z) > 0.75) continue;
+    if (h < -0.2 || h > 48 || wd < 3 || nearCave(x, z, 20) || nearBridge(x, z) || open(x, z) || slope(x, z) > 0.75) continue;
     const n = fbm(x * 0.045, z * 0.045);
     if (n < 0.37 || !X.free(x, z, e > 50 ? 4 : 2.8)) continue;
     const city = smooth(75, 40, Math.hypot(x - 292, z - 210)), grove = fbm(x * 0.03 + 20, z * 0.03);
@@ -45,7 +45,7 @@ export function buildNature(X) {
   // a few rocks on the mountain slopes
   for (let i = 0; i < 500; i++) {
     const x = 195 + R() * 70, z = -244 + R() * 80, e = G.edgeDist(x, z), s = 1 + R() * 1.6;
-    if (e < 5 || e > 30 || nearCave(x, z, 18) || open(x, z) || !X.free(x, z, 4)) continue;
+    if (e < 5 || e > 30 || F.height(x, z) > 48 || nearCave(x, z, 18) || open(x, z) || !X.free(x, z, 4)) continue;
     if (R() < 0.2) X.add(i % 3 ? 'boulder' : 'cliff', x, z, i % 3 ? s : 0.8, { space: 4 });
   }
   for (let i = 0; i < 400; i++) {

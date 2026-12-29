@@ -12,7 +12,7 @@ const CELL = 24, STRIDE = 23;
 
 export const makeSlot = (build, max) => ({ build, max, meshes: null, n: 0, cap: 0, sig: 0, psig: 0, prev: 0 });
 
-export function createCuller({ groups, list, root, qk, maxDist }) {
+export function createCuller({ groups, list, root, qk, maxDist, multi = null }) {
   const N = list.length, G = [...groups.values()];
   G.forEach((g, gi) => { g.gi = gi; g.reach = g.levels[g.levels.length - 1].d; });
 
@@ -46,6 +46,8 @@ export function createCuller({ groups, list, root, qk, maxDist }) {
     C.r = Math.hypot(C.hi[0] - C.x, C.hi[1] - C.y, C.hi[2] - C.z);
   }
 
+  const md = multi ? multi(D, STRIDE, N) : null;
+
   // ---- budgets (triangles per tier: near, middle, far) ----
   const k = clamp(QUALITY.k, 0.4, 1.4);
   const BUDGET = [500000 * k, 400000 * k, 300000 * k];
@@ -76,6 +78,7 @@ export function createCuller({ groups, list, root, qk, maxDist }) {
 
   function select(cx, cy, cz, sd, sy, zoom) {
     for (const s of active) { s.n = 0; s.sig = 0; }
+    if (md) md.begin();
     active.length = 0;
     used[0] = used[1] = used[2] = want[0] = want[1] = want[2] = 0;
     let visited = 0, drawn = 0, tris = 0;
@@ -103,6 +106,11 @@ export function createCuller({ groups, list, root, qk, maxDist }) {
         while (l < nl - 1 && lv[l].tier < 3 && used[lv[l].tier] + lv[l].cost > BUDGET[lv[l].tier] * 1.5) l++;
         const L = lv[l];
         if (L.tier < 3) { if (used[L.tier] + L.cost > BUDGET[L.tier] * 2.5) continue; used[L.tier] += L.cost; }
+        if (L.parts) {
+          LOD[i] = l;
+          for (let q = 0; q < L.parts.length; q++) md.add(L.parts[q], i);
+          if (!L.slot) { drawn++; tris += L.cost; continue; }
+        }
         const s = L.slot;
         if (s.n >= s.cap) { if (s.cap >= s.max) continue; grow(s); }
         LOD[i] = l;
@@ -160,7 +168,7 @@ export function createCuller({ groups, list, root, qk, maxDist }) {
     stats.lodScale = scale;
 
     for (const s of was) { if (!s.n) for (const mm of s.meshes) { mm.count = 0; mm.visible = false; } }
-    let calls = 0;
+    let calls = md ? md.end() : 0;
     for (const s of active) {
       const same = s.n === s.prev && s.sig === s.psig;
       for (const mm of s.meshes) {
@@ -172,7 +180,7 @@ export function createCuller({ groups, list, root, qk, maxDist }) {
     for (const s of was) if (!s.n) { s.prev = 0; s.psig = 0; }
     stats.calls = calls;
   }
-  return { refresh, stats };
+  return { refresh, stats, dispose: () => md?.dispose() };
 }
 
 function upload(a, n) { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; }
