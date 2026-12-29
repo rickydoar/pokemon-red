@@ -37,7 +37,7 @@ export function buildStyle(b, L, H, st, capped) {
     burns(len = -0.55, w = 0.03) { both((s) => H.flow(s * 1.14, 0.35, s * 1.1, len, 1.03, w, 0.02, { lift: 0.08, sharp: 1.2 })); },
     // Fringe. list of [root az, tip az, tip el, width]
     bangs(list, o = {}) {
-      for (const [a, a2, e2, w] of list) H.flow(a, capped ? 0.6 : (o.el ?? 1.15), a2, e2, o.r ?? 1.12, w, o.th ?? 0.023, { lift: capped ? 0.08 : (o.lift ?? 0.15), sharp: o.sharp ?? 1.05, bone: B.hairF, sway: 0.5, shade: 1 + j(0.05), ...o });
+      for (const [a, a2, e2, w] of list) H.flow(a, capped ? 0.6 : (o.el ?? 1.15), a2, e2, capped ? Math.min(o.r ?? 1.12, 1.07) : (o.r ?? 1.12), w, o.th ?? 0.023, { lift: capped ? 0.08 : (o.lift ?? 0.15), sharp: o.sharp ?? 1.05, bone: B.hairF, sway: 0.5, shade: 1 + j(0.05), ...o });
     },
     fringe({ n = 7, span = 0.9, e = 0.02, drift = 0.1, w = 0.042, vary = 0.06, ...o } = {}) {
       const list = [];
@@ -53,8 +53,8 @@ export function buildStyle(b, L, H, st, capped) {
     frame(endY = 1.28, o = {}) {
       both((s) => {
         const bone = s > 0 ? B.hairL : B.hairR, z = o.z ?? 0.07, x = o.x ?? 0.118;
-        H.clump(scalp(s * 0.8, capped ? 0.4 : 0.9, 0.95), scalp(s * 1.15, 0.35, 1.28), [s * 0.155, lerp(1.4, endY, 0.4), z], [s * x, endY, z + (o.dz ?? 0)], o.w ?? 0.034, 0.022, { sharp: o.sharp ?? 1, full: 0.35, nv: 10, bone });
-        if (o.two) H.clump(scalp(s * 1.0, capped ? 0.4 : 0.9, 0.95), scalp(s * 1.35, 0.35, 1.3), [s * 0.165, lerp(1.4, endY, 0.5), z - 0.04], [s * (x + 0.03), endY + 0.03, z - 0.04], 0.03, 0.02, { sharp: 1, full: 0.35, nv: 10, bone, shade: 0.92 });
+        H.clump(scalp(s * 0.8, capped ? 0.4 : 0.9, 0.95), scalp(s * 1.15, capped ? 0.0 : 0.35, capped ? 1.12 : 1.28), [s * 0.155, lerp(1.4, endY, 0.4), z], [s * x, endY, z + (o.dz ?? 0)], o.w ?? 0.034, 0.022, { sharp: o.sharp ?? 1, full: 0.35, nv: 10, bone });
+        if (o.two) H.clump(scalp(s * 1.0, capped ? 0.4 : 0.9, 0.95), scalp(s * 1.35, capped ? 0.0 : 0.35, capped ? 1.12 : 1.3), [s * 0.165, lerp(1.4, endY, 0.5), z - 0.04], [s * (x + 0.03), endY + 0.03, z - 0.04], 0.03, 0.02, { sharp: 1, full: 0.35, nv: 10, bone, shade: 0.92 });
       });
     },
     // Hanging curtain of hair.
@@ -65,7 +65,7 @@ export function buildStyle(b, L, H, st, capped) {
         const t = i / (n - 1), az = lerp(o.a0 ?? 1.15, TAU - (o.a0 ?? 1.15), t), sx = Math.sin(az), cz = Math.cos(az);
         const ey = endY + (o.rise ?? 0.03) * Math.abs(t - 0.5) * 2 + j(0.015);
         const p3 = [sx * rad * 1.08, ey, Math.min(cz, 0.2) * rad - (long ? 0.06 : 0.02)];
-        H.clump(scalp(az, capped ? 0.3 : 1.2, 0.95), scalp(az, capped ? 0.1 : 0.55, 1.32), [sx * flare, lerp(1.4, ey, 0.55), cz * flare - 0.03], p3, 0.055 * (13 / n), 0.035,
+        H.clump(scalp(az, capped ? 0.3 : 1.2, 0.95), scalp(az, capped ? -0.05 : 0.55, capped ? 1.12 : 1.32), [sx * flare, lerp(1.4, ey, 0.55), cz * flare - 0.03], p3, 0.055 * (13 / n), 0.035,
           { sharp: o.sharp ?? 0.85, full: 0.4, nv: lo ? 10 : 14, up: (tt, p) => norm([p[0], Math.max(0, p[1] - 1.42) * 1.5, p[2] + 0.01]), wfn, shade: 0.94 + 0.1 * R() });
       }
       b.sweep((t) => [0, lerp(1.45, endY + 0.04, t), lerp(-0.06, -0.1, t)], (t) => [0.13 * (1 - 0.5 * t * t * t) * (t > 0.99 ? 0 : 1), 0.07 * (1 - 0.6 * t) * (t > 0.99 ? 0 : 1)],
@@ -117,100 +117,104 @@ export function buildStyle(b, L, H, st, capped) {
 const STYLES = {
   // ---- heroes ----
   brock({ H, lock, burns, j }) {
-    H.cap((a) => lowHigh(a), 1.07);
-    // tall upward crown
-    const crown = [[0, 1.2, [0.0, 0.33, 0.02], 0.07], [0.7, 1.05, [0.1, 0.31, 0.0], 0.068], [-0.7, 1.05, [-0.1, 0.315, -0.01], 0.068], [1.3, 0.95, [0.18, 0.26, -0.03], 0.066], [-1.3, 0.95, [-0.18, 0.265, -0.03], 0.066],
-      [2.3, 1.1, [0.08, 0.3, -0.13], 0.068], [-2.3, 1.1, [-0.08, 0.3, -0.13], 0.068], [PI, 0.85, [0, 0.24, -0.23], 0.07], [2.2, 0.8, [0.17, 0.21, -0.17], 0.066], [-2.2, 0.8, [-0.17, 0.215, -0.17], 0.066]];
-    crown.forEach(([az, el, tip, w], i) => lock(az, el, tip, w, w * 0.7, { bend: [tip[0] * 0.15, 0.01, 0], shade: 0.96 + (i % 3) * 0.06, up: norm([tip[0] * 2, 0.2, tip[2] > -0.1 ? 0.4 : -0.4]), sharp: 1.35 }));
-    // front row rising from the hairline
-    for (const [az, tip, w] of [[0.05, [0.03, 0.29, 0.12], 0.064], [0.5, [0.13, 0.25, 0.1], 0.06], [-0.45, [-0.11, 0.26, 0.11], 0.06], [0.95, [0.2, 0.18, 0.05], 0.056], [-0.95, [-0.2, 0.185, 0.05], 0.056]])
-      lock(az, 0.55, tip, w, 0.04, { bend: [0, -0.01, 0.04], bone: B.hairF, sway: 0.6, up: [tip[0] * 2, 0.3, 1], shade: 1.08, push: 0.04 });
+    H.cap((a) => lowHigh(a), 1.08);
+    // tall, slightly swept-back crown of broad spikes
+    const crown = [[0, 1.2, [0.01, 0.34, -0.03], 0.075], [0.75, 1.05, [0.11, 0.315, -0.04], 0.072], [-0.75, 1.05, [-0.1, 0.32, -0.05], 0.072], [1.35, 0.9, [0.19, 0.25, -0.07], 0.068], [-1.35, 0.9, [-0.19, 0.255, -0.07], 0.068],
+      [2.3, 1.1, [0.09, 0.29, -0.17], 0.072], [-2.3, 1.1, [-0.09, 0.29, -0.17], 0.072], [PI, 0.8, [0, 0.22, -0.26], 0.074], [2.2, 0.75, [0.17, 0.19, -0.2], 0.068], [-2.2, 0.75, [-0.17, 0.195, -0.2], 0.068]];
+    crown.forEach(([az, el, tip, w], i) => lock(az, el, tip, w, w * 0.68, { bend: [tip[0] * 0.12, 0.03, 0.02], shade: 0.96 + (i % 3) * 0.06, up: norm([tip[0] * 2, 0.3, tip[2] > -0.1 ? 0.4 : -0.4]), sharp: 1.4 }));
+    // front row rising from the hairline and leaning back
+    for (const [az, tip, w] of [[0.05, [0.03, 0.3, 0.08], 0.068], [0.5, [0.13, 0.26, 0.06], 0.064], [-0.45, [-0.11, 0.27, 0.07], 0.064], [0.95, [0.2, 0.18, 0.01], 0.058], [-0.95, [-0.2, 0.185, 0.01], 0.058]])
+      lock(az, 0.52, tip, w, 0.042, { bend: [0, 0.0, 0.06], bone: B.hairF, sway: 0.6, up: [tip[0] * 2, 0.3, 1], shade: 1.08, push: 0.035 });
     // widow's peak
-    H.flow(0.05, 0.85, 0.0, 0.24, 1.08, 0.04, 0.022, { lift: 0.1, sharp: 1.3, bone: B.hairF, sway: 0.3 });
+    H.flow(0.05, 0.8, 0.0, 0.26, 1.07, 0.036, 0.02, { lift: 0.08, sharp: 1.3, bone: B.hairF, sway: 0.3 });
     both((s) => {
-      lock(s * 1.45, 0.55, [s * 0.235, 0.13, -0.04], 0.058, 0.04, { bone: s > 0 ? B.hairL : B.hairR, bend: [0, 0.02, 0] });
-      lock(s * 1.6, 0.25, [s * 0.215, 0.03, -0.07], 0.052, 0.036, { bone: s > 0 ? B.hairL : B.hairR, bend: [0, 0.02, 0], shade: 0.95 });
-      lock(s * 2.1, 0.45, [s * 0.2, 0.1, -0.2], 0.06, 0.04, { bone: B.hairB, up: [s * 0.3, 1, 0] });
-      lock(s * 2.7, 0.5, [s * 0.08, 0.12, -0.27], 0.062, 0.04, { bone: B.hairB, up: [0, 1, 0] });
+      lock(s * 1.45, 0.55, [s * 0.225, 0.12, -0.08], 0.06, 0.04, { bone: s > 0 ? B.hairL : B.hairR, bend: [0, 0.02, 0.02] });
+      lock(s * 1.65, 0.25, [s * 0.2, 0.02, -0.11], 0.054, 0.036, { bone: s > 0 ? B.hairL : B.hairR, bend: [0, 0.02, 0], shade: 0.95 });
+      lock(s * 2.1, 0.45, [s * 0.19, 0.09, -0.22], 0.062, 0.04, { bone: B.hairB, up: [s * 0.3, 1, 0] });
+      lock(s * 2.7, 0.45, [s * 0.08, 0.1, -0.28], 0.064, 0.04, { bone: B.hairB, up: [0, 1, 0] });
     });
-    for (let i = 0; i < 7; i++) { const a = lerp(-1.2, 1.2, i / 6); H.spike(PI + a, 0.1, [0.7, -0.5, a * 0.3], 0.12 + j(0.01), 0.058, 0.036, { bend: [0.25, 0.1, 0], shade: 0.92, upY: 0.5 }); }
+    for (let i = 0; i < 7; i++) { const a = lerp(-1.2, 1.2, i / 6); H.spike(PI + a, 0.1, [0.6, -0.6, a * 0.3], 0.12 + j(0.01), 0.06, 0.036, { bend: [0.25, 0.1, 0], shade: 0.92, upY: 0.5 }); }
     for (let i = 0; i < 5; i++) { const a = lerp(-0.9, 0.9, i / 4); H.spike(PI + a, -0.35, [0.3, -1, a * 0.3], 0.1, 0.055, 0.03, { bend: [0.25, 0, 0], shade: 0.85, upY: 0.2 }); }
     burns(-0.6, 0.032);
   },
   misty({ H, b, tie, back, bangs }) {
     H.cap((a) => lowF(a), 1.07);
-    back({ n: 12, end: -0.85, r: 1.14, sharp: 1.15, sweep: 0.1, lift: 0.13 });
-    both((s) => H.spike(s * 1.9, -0.25, [0.6, -0.8, 0], 0.1, 0.045, 0.028, { bend: [0.2, 0.1, 0], upY: 0.3 }));
+    back({ n: 12, end: -0.85, r: 1.12, sharp: 1.1, sweep: 0.12, lift: 0.13 });
     // swept asymmetric fringe
-    bangs([[0.5, -0.75, -0.12, 0.05], [0.55, -0.42, -0.08, 0.05], [0.6, -0.1, -0.1, 0.046], [0.7, 0.22, 0.02, 0.042], [0.75, 0.55, 0.04, 0.04], [0.8, 0.85, -0.1, 0.04], [0.3, -0.98, -0.28, 0.04]], { lift: 0.17, r: 1.14, sharp: 1.15, el: 1.2 });
+    bangs([[0.5, -0.78, -0.14, 0.052], [0.55, -0.45, -0.1, 0.052], [0.6, -0.12, -0.12, 0.048], [0.7, 0.2, 0.0, 0.044], [0.75, 0.55, 0.03, 0.042], [0.8, 0.86, -0.12, 0.042], [0.3, -1.0, -0.3, 0.042]], { lift: 0.17, r: 1.14, sharp: 1.15, el: 1.2 });
     both((s) => {
       const bone = s > 0 ? B.hairL : B.hairR;
-      H.clump(scalp(s * 0.95, 0.8, 0.95), scalp(s * 1.2, 0.35, 1.28), [s * 0.15, 1.37, 0.07], [s * 0.125, 1.29, 0.075], 0.034, 0.022, { sharp: 1.2, full: 0.35, nv: 10, bone });
-      H.clump(scalp(s * 1.1, 0.8, 0.95), scalp(s * 1.4, 0.35, 1.3), [s * 0.17, 1.38, 0.02], [s * 0.165, 1.31, 0.02], 0.032, 0.02, { sharp: 1.2, full: 0.35, nv: 10, bone, shade: 0.93 });
+      H.clump(scalp(s * 0.95, 0.8, 0.95), scalp(s * 1.2, 0.35, 1.28), [s * 0.15, 1.37, 0.07], [s * 0.122, 1.285, 0.075], 0.036, 0.022, { sharp: 1.2, full: 0.35, nv: 10, bone });
+      H.clump(scalp(s * 1.1, 0.8, 0.95), scalp(s * 1.4, 0.35, 1.3), [s * 0.165, 1.38, 0.02], [s * 0.155, 1.31, 0.02], 0.034, 0.02, { sharp: 1.2, full: 0.35, nv: 10, bone, shade: 0.93 });
     });
-    // side ponytail
-    const r0 = scalp(1.45, 0.72, 1.12);
-    b.blob(r0, [0.03, 0.036, 0.036], { c: tie, k: K.gloss, w: B.head, nu: 12, nv: 8 });
-    const fan = [[0.17, 0.13, 0.0], [0.2, 0.06, 0.03], [0.19, -0.01, -0.02], [0.14, 0.17, -0.05], [0.15, 0.03, 0.08], [0.16, 0.09, -0.09], [0.16, -0.06, 0.03], [0.12, 0.1, 0.06]];
-    fan.forEach((d, i) => H.clump(r0, add(r0, [0.05, 0.06 + d[1] * 0.4, d[2] * 0.3]), add(r0, [d[0] * 0.75, d[1] + 0.07, d[2] * 0.8]), add(r0, d), 0.045, 0.032, { sharp: 1.3, full: 0.4, root: 0.5, bone: B.hairL, up: norm([0.2, 0.6, d[2] * 8 + 0.3]), nb: 0.25, nv: 10, shade: 0.95 + (i % 3) * 0.07 }));
+    // side ponytail: a full plume that arcs up and out
+    const r0 = scalp(1.5, 0.7, 1.12);
+    b.blob(r0, [0.028, 0.036, 0.036], { c: tie, k: K.gloss, w: B.head, nu: 12, nv: 8 });
+    const plume = [[0.19, 0.06, 0.0, 0.062], [0.16, 0.13, -0.015, 0.052], [0.17, -0.01, 0.015, 0.052], [0.15, 0.06, 0.06, 0.05], [0.15, 0.07, -0.065, 0.05], [0.12, 0.15, 0.02, 0.04]];
+    plume.forEach(([x, y, z, w], i) => H.clump(r0, add(r0, [0.05, 0.07 + y * 0.3, z * 0.4]), add(r0, [x * 0.75, y + 0.06, z * 0.9]), add(r0, [x, y, z]), w, w * 0.8, { sharp: 1.05, full: 0.45, root: 0.45, bone: B.hairL, up: norm([0.1, 0.5, z < 0 ? -1 : 1]), nb: 0.3, nv: 12, shade: 0.95 + (i % 3) * 0.06 }));
   },
   oak({ H, back, burns, j }) {
-    H.cap((a) => lowHigh(a), 1.06);
-    back({ n: 12, end: -0.85, r: 1.1, sharp: 0.9, lift: 0.12, layer: false });
-    // swept up and back from the forehead
-    for (let i = 0; i < 9; i++) {
-      const a = lerp(-1.0, 1.0, i / 8);
-      const p0 = scalp(a, 0.5 - 0.2 * Math.abs(a), 0.96), p3 = scalp(PI - a * 0.9, 0.55 + j(0.1), 1.16);
-      H.clump(p0, add(p0, [a * 0.02 + 0.01, 0.1, 0.05]), [a * 0.13 + 0.02, HC[1] + 0.25 - Math.abs(a) * 0.07, -0.04], p3, 0.05, 0.034, { sharp: 1.0, full: 0.3, bone: B.hairT, sway: 0.5, nv: 10, shade: 0.97 + 0.1 * (i % 2) });
+    H.cap((a) => lowHigh(a), 1.07);
+    back({ n: 12, end: -0.85, r: 1.1, sharp: 0.95, lift: 0.12, layer: false });
+    // broad locks swept up off the forehead, over to one side and back
+    for (let i = 0; i < 8; i++) {
+      const a = lerp(-0.95, 0.95, i / 7), k = Math.abs(a);
+      const p0 = scalp(a, 0.5 - 0.18 * k, 0.95);
+      const p3 = scalp(PI - (a + 0.25) * 0.8, 0.45 + j(0.12), 1.2);
+      H.clump(p0, add(p0, [0.015 + a * 0.02, 0.085 - k * 0.03, 0.06]), [a * 0.12 + 0.03, HC[1] + 0.225 - k * 0.07, -0.02], p3, 0.056, 0.038, { sharp: 1.1, full: 0.3, bone: B.hairT, sway: 0.5, nv: 12, shade: 0.95 + 0.07 * (i % 3), root: 0.8 });
     }
-    // one loose forelock
-    H.flow(0.3, 0.9, 0.05, 0.22, 1.2, 0.03, 0.02, { lift: 0.2, sharp: 1.2, bone: B.hairF });
+    // shorter overlapping layer for a broken silhouette
+    for (const [a, dx, dy] of [[-0.5, 0.0, 0.0], [-0.15, 0.03, 0.01], [0.2, 0.05, 0.0], [0.55, 0.05, -0.02]]) {
+      const p0 = scalp(a, 0.62, 1.0);
+      H.clump(p0, add(p0, [0.01, 0.1, 0.07]), C(a * 0.1 + dx, 0.225 + dy, 0.08), C(a * 0.12 + dx + 0.03, 0.18 + dy, -0.08), 0.046, 0.03, { sharp: 1.2, full: 0.3, bone: B.hairT, sway: 0.6, nv: 10, shade: 1.1 });
+    }
     both((s) => {
-      for (let i = 0; i < 3; i++) H.flow(s * (1.0 + i * 0.15), 0.45 - i * 0.2, s * (2.2 + i * 0.1), 0.35 - i * 0.3, 1.2, 0.045, 0.03, { lift: 0.14, sharp: 1.0 });
-      H.spike(s * 2.0, 0.0, [0.5, -0.6, -s * 0.4], 0.1, 0.045, 0.03, { bend: [0.2, 0.1, 0] });
+      for (let i = 0; i < 4; i++) H.flow(s * (1.0 + i * 0.12), 0.5 - i * 0.2, s * (2.3 + i * 0.12), 0.4 - i * 0.28 + j(0.05), 1.2, 0.048, 0.032, { lift: 0.14, sharp: 1.1 });
     });
-    burns(-0.5, 0.03);
+    for (let i = 0; i < 7; i++) { const a = lerp(-1.1, 1.1, i / 6); H.flow(PI + a * 0.6, 1.0, PI + a, -0.2 + j(0.08), 1.22, 0.055, 0.032, { lift: 0.18, sharp: 1.1 }); }
+    burns(-0.5, 0.032);
   },
   mom({ H, back, bangs, frame, tail, b, tie }) {
     H.cap((a) => lowF(a), 1.07);
-    back({ n: 12, end: -0.8, r: 1.08, sharp: 0.7, lift: 0.14, sweep: 0.05 });
-    // side-parted soft sweep
-    bangs([[-0.4, 0.85, -0.15, 0.055], [-0.35, 0.55, -0.02, 0.055], [-0.3, 0.25, 0.06, 0.05], [-0.35, -0.05, 0.1, 0.045], [-0.5, -0.7, 0.02, 0.05], [-0.55, -0.95, -0.2, 0.05], [-0.45, 1.05, -0.35, 0.045]], { lift: 0.2, r: 1.15, sharp: 0.85, th: 0.028 });
-    frame(1.27, { two: true, sharp: 0.8, x: 0.11 });
-    const r0 = C(0, -0.07, -0.16);
-    b.blob(add(r0, [0, 0, -0.005]), [0.04, 0.03, 0.03], { c: tie, k: K.cloth, w: B.head, nu: 10, nv: 8 });
-    tail(r0, [0, 0.0, -0.08], [0, -0.12, -0.1], [0, -0.25, -0.06], { n: 8, w: 0.05, spread: 0.045, sharp: 0.9, tieR: 0 });
+    back({ n: 12, end: -0.8, r: 1.1, sharp: 0.75, lift: 0.16, sweep: 0.1 });
+    // side-parted soft sweep with volume
+    bangs([[-0.45, 0.95, -0.3, 0.058], [-0.4, 0.7, -0.1, 0.058], [-0.35, 0.42, 0.0, 0.056], [-0.35, 0.12, 0.08, 0.052], [-0.4, -0.15, 0.16, 0.046], [-0.55, -0.72, 0.0, 0.052], [-0.6, -0.98, -0.28, 0.054]], { lift: 0.24, lift2: 0.07, r: 1.15, sharp: 0.9, th: 0.032 });
+    H.flow(-0.3, 1.3, 0.6, 0.12, 1.24, 0.05, 0.03, { lift: 0.28, sharp: 1, bone: B.hairF, sway: 0.5, shade: 1.08 });
+    frame(1.265, { two: true, sharp: 0.85, x: 0.108 });
+    const r0 = C(0.03, -0.07, -0.155);
+    b.blob(add(r0, [0, 0, -0.005]), [0.042, 0.032, 0.032], { c: tie, k: K.cloth, w: B.head, nu: 10, nv: 8 });
+    tail(r0, [0.06, 0.0, -0.1], [0.14, -0.12, -0.06], [0.12, -0.27, 0.02], { n: 9, w: 0.052, spread: 0.045, sharp: 0.9, tieR: 0, up: [0.6, 0.5, -0.8] });
   },
-  joy({ H, b, back, bangs }) {
+  joy({ H, b, L, back, bangs }) {
     H.cap((a) => lowF(a), 1.07);
     back({ n: 12, end: -0.8, r: 1.08, sharp: 0.7, lift: 0.13 });
-    bangs([[0.1, -0.9, -0.2, 0.045], [0.1, -0.62, -0.06, 0.048], [0.12, -0.32, 0.0, 0.048], [0.15, -0.02, -0.08, 0.044], [0.2, 0.3, 0.0, 0.048], [0.25, 0.6, -0.05, 0.048], [0.3, 0.9, -0.2, 0.045]], { lift: 0.17, r: 1.14, sharp: 0.9, th: 0.026 });
+    bangs([[0.1, -0.9, -0.2, 0.046], [0.1, -0.62, -0.06, 0.05], [0.12, -0.32, 0.0, 0.05], [0.15, -0.02, -0.1, 0.046], [0.2, 0.3, 0.0, 0.05], [0.25, 0.6, -0.05, 0.05], [0.3, 0.9, -0.2, 0.046]], { lift: 0.17, r: 1.14, sharp: 0.95, th: 0.026 });
     both((s) => {
       const bone = s > 0 ? B.hairL : B.hairR;
-      H.clump(scalp(s * 0.85, 0.9, 0.95), scalp(s * 1.15, 0.4, 1.3), [s * 0.155, 1.37, 0.07], [s * 0.115, 1.3, 0.08], 0.034, 0.022, { sharp: 0.9, full: 0.35, nv: 10, bone });
-      // looped side buns: a full ring of locks
-      const c = [s * 0.185, 1.315, -0.06];
-      b.blob([s * 0.125, 1.35, -0.06], [0.03, 0.035, 0.035], { c: 0xfaf4f4, w: B.head, nu: 10, nv: 8 });
-      for (let i = 0; i < 6; i++) {
-        const dz = (i - 2.5) * 0.014, k = 1 - Math.abs(i - 2.5) * 0.06;
-        const P = (a, r) => [c[0] + s * Math.cos(a) * 0.07 * r * k, c[1] + Math.sin(a) * 0.062 * r * k, c[2] + dz];
-        H.clump([s * 0.12, 1.355, c[2] + dz * 0.5], P(1.3, 1.5), P(0.1, 1.4), P(-1.0, 0.95), 0.036, 0.026, { bone, up: (t, p) => norm([p[0] - c[0], p[1] - c[1], dz * 12]), sharp: 0.6, full: 0.3, nv: 10, nb: 0.25, shade: 1.05 - Math.abs(i - 2.5) * 0.04 });
-        H.clump(P(0.2, 0.95), P(-0.8, 1.35), P(-2.0, 1.4), [s * 0.125, 1.33, c[2] + dz * 0.5], 0.034, 0.024, { bone, up: (t, p) => norm([p[0] - c[0], p[1] - c[1], dz * 12]), sharp: 0.6, full: 0.3, nv: 10, nb: 0.25, wfn: (v) => [[B.head, 0.3 + v * 0.5], [bone, 0.7 - v * 0.5]], shade: 0.92 });
-      }
+      H.clump(scalp(s * 0.85, 0.9, 0.95), scalp(s * 1.15, 0.4, 1.3), [s * 0.155, 1.37, 0.07], [s * 0.115, 1.3, 0.08], 0.036, 0.022, { sharp: 0.9, full: 0.35, nv: 10, bone });
+      // looped side buns
+      const c = [s * 0.185, 1.315, -0.05], RX = 0.052, RY = 0.046;
+      const ring = (a, r = 1, dz = 0) => [c[0] + s * Math.cos(a) * RX * r, c[1] + Math.sin(a) * RY * r - 0.012 * Math.cos(a), c[2] + dz + 0.012 * Math.cos(a)];
+      const wfn = (a) => { const f = 0.5 + 0.5 * Math.cos(a); return [[B.head, 1 - f * 0.8], [bone, f * 0.8]]; };
+      b.grid(12, 28, (u, v, q) => {
+        const a = v * TAU, r = u * TAU, th = 0.034 + 0.01 * Math.cos(a) + 0.002 * Math.sin(r * 5 + a * 2);
+        const m = ring(a);
+        q.p = [m[0] + s * Math.cos(a) * Math.cos(r) * th, m[1] + Math.sin(a) * Math.cos(r) * th, m[2] + Math.sin(r) * th * 1.1];
+        q.w = wfn(a); q.u = 0.25 + 0.2 * Math.cos(r); q.v = 0.5 + 0.25 * Math.cos(a); q.ao = lerp(0.7, 1, ss(-0.8, 0.2, Math.cos(r)));
+      }, { c: L.hair, c2: L.hair2, k: K.hair, wrap: true, wrapV: true, in: (p, v) => ring(v * TAU), e: 0.4 });
+      for (const dz of [0.036, -0.036]) for (const a0 of [2.2, 0.2]) H.clump(ring(a0, 1.0, dz * 0.8), ring(a0 - 0.6, 1.2, dz * 1.25), ring(a0 - 1.3, 1.15, dz * 1.25), ring(a0 - 2.0, 0.95, dz * 0.95), 0.02, 0.01, { up: [0, 0, Math.sign(dz)], sharp: 0.9, full: 0.3, nv: 10, nb: 0.2, wfn: (v) => wfn(a0 - v * 2), shade: 1.06, line: 0.3 });
+      b.blob([s * 0.128, 1.33, -0.05], [0.022, 0.042, 0.042], { c: 0xfbf4f6, w: B.head, nu: 10, nv: 8 });
     });
   },
-  bill({ H, back, bangs, burns, lock }) {
+  bill({ H, back, bangs, burns }) {
     H.cap((a) => lowM(a), 1.07);
-    back({ n: 12, end: -0.95, r: 1.16, sharp: 1.15, lift: 0.16 });
-    bangs([[-0.3, -0.95, -0.25, 0.045], [-0.25, -0.65, -0.1, 0.05], [-0.2, -0.35, 0.0, 0.048], [-0.15, -0.05, -0.14, 0.046], [-0.1, 0.28, -0.02, 0.05], [0.0, 0.6, -0.08, 0.05], [0.1, 0.92, -0.22, 0.046]], { lift: 0.22, r: 1.16, sharp: 1.2, th: 0.028 });
+    back({ n: 12, end: -0.95, r: 1.14, sharp: 1.15, lift: 0.16 });
+    bangs([[-0.3, -0.95, -0.25, 0.046], [-0.25, -0.65, -0.1, 0.052], [-0.2, -0.35, 0.0, 0.05], [-0.15, -0.05, -0.15, 0.048], [-0.1, 0.28, -0.02, 0.052], [0.0, 0.6, -0.08, 0.052], [0.1, 0.92, -0.22, 0.048]], { lift: 0.22, r: 1.16, sharp: 1.2, th: 0.03 });
     both((s) => {
-      H.spike(s * 1.6, 0.3, [0.8, -0.5, 0.2 * s], 0.11, 0.05, 0.03, { bend: [0.2, 0.25, 0] });
-      H.spike(s * 2.2, 0.6, [0.9, -0.2, 0], 0.12, 0.055, 0.032, { bend: [0.1, 0.3, 0] });
-      H.spike(s * 2.0, -0.2, [0.6, -0.8, 0], 0.1, 0.05, 0.03, { bend: [0.25, 0, 0], upY: 0.3, shade: 0.9 });
+      H.spike(s * 1.6, 0.25, [0.6, -0.7, 0.2 * s], 0.1, 0.05, 0.03, { bend: [0.2, 0.2, 0] });
+      H.spike(s * 2.2, 0.5, [0.6, -0.6, 0], 0.1, 0.055, 0.032, { bend: [0.15, 0.25, 0] });
+      H.spike(s * 2.0, -0.2, [0.5, -0.85, 0], 0.1, 0.05, 0.03, { bend: [0.25, 0, 0], upY: 0.3, shade: 0.9 });
     });
-    // cowlick
-    lock(0.4, 1.3, [0.1, 0.27, 0.06], 0.03, 0.02, { bend: [-0.05, 0.05, 0.02], push: 0.04 });
-    lock(-0.2, 1.35, [-0.06, 0.25, -0.02], 0.026, 0.018, { bend: [0.02, 0.05, 0] });
     burns(-0.6);
   },
 
@@ -254,12 +258,13 @@ const STYLES = {
     H.cap((a) => lowHigh(a), 1.06);
     back({ n: 11, end: -0.85, r: 1.08, sharp: 1.1, lift: 0.1 });
     for (const [az, tip, w] of [[0, [0.04, 0.27, 0.1], 0.065], [0.45, [0.14, 0.23, 0.08], 0.06], [-0.45, [-0.1, 0.24, 0.09], 0.06], [0.9, [0.19, 0.16, 0.02], 0.052], [-0.9, [-0.18, 0.17, 0.02], 0.052]])
-      lock(az, 0.55, tip, w, 0.04, { bend: [0.01, 0.0, 0.06], bone: B.hairF, sway: 0.6, up: [tip[0] * 2, 0.4, 1], push: 0.04, sharp: 1.3 });
+      lock(az, 0.55, [tip[0], tip[1] - 0.03, tip[2] - 0.06], w, 0.04, { bend: [0.01, 0.02, 0.06], bone: B.hairF, sway: 0.6, up: [tip[0] * 2, 0.4, 1], push: 0.04, sharp: 1.3 });
     lock(0.3, 1.1, [0.08, 0.27, -0.1], 0.06, 0.04); lock(-0.6, 1.1, [-0.08, 0.26, -0.12], 0.06, 0.04);
     burns(-0.5);
   },
-  curly({ H, R, capped, lo }) {
+  curly({ H, R, capped, lo, fringe }) {
     H.cap((a) => lowM(a), 1.08, capped ? { top: 0.8 } : {});
+    fringe({ n: 9, span: 1.1, e: 0.16, drift: 0.2, w: 0.045, vary: 0.06, sharp: 0.7, r: 1.16, lift: 0.2, th: 0.035 });
     const n = lo ? 26 : 34;
     for (let i = 0; i < n; i++) {
       const az = i * 2.39996, el = lerp(-0.6, 1.45, (i + 0.5) / n);
@@ -320,7 +325,7 @@ const STYLES = {
     frame(1.31);
     const clip = H.clip; H.clip = null;
     const len = L.tailLen ?? 0.2, hi = L.tailHi ?? 0.1;
-    both((s) => tail(scalp(s * 2.0, capped ? Math.min(hi, -0.1) : hi, 1.08), [s * 0.1, 0.06, -0.02], [s * 0.13, -len * 0.5, -0.02], [s * 0.09, -len, 0.0], { n: 6, w: 0.042, spread: 0.035, bone: s > 0 ? B.hairL : B.hairR, up: [s * 0.5, 0.3, 0.6] }));
+    both((s) => tail(scalp(s * 2.0, capped ? Math.min(hi, -0.3) : hi, 1.05), [s * 0.09, capped ? 0.0 : 0.06, -0.02], [s * 0.12, -len * 0.5, -0.02], [s * 0.09, -len, 0.0], { n: 6, w: 0.042, spread: 0.035, bone: s > 0 ? B.hairL : B.hairR, up: [s * 0.5, 0.3, 0.6] }));
     H.clip = clip;
   },
   braids({ H, back, fringe, frame, braid, capped }) {
@@ -347,9 +352,9 @@ export function buildBeard(b, L, H) {
   const o = { c, c2, nb: 0.2, sway: 0, bone: B.head };
   const my = L.face.my ?? -0.106;
   const stache = (k = 1, droop = 0) => both((s) => {
-    const y = my + 0.02;
-    H.clump(C(s * 0.002, y, 0.13), C(s * 0.02 * k, y + 0.004, 0.146), C(s * 0.04 * k, y - 0.004, 0.138), C(s * 0.058 * k, y - 0.018 - droop, 0.112), 0.014 * k, 0.012, { ...o, up: [0, 0.4, 1], sharp: 0.9, nv: 6 });
-    if (k > 1) H.clump(C(s * 0.004, y - 0.004, 0.13), C(s * 0.02, y - 0.004, 0.148), C(s * 0.035, y - 0.012, 0.14), C(s * 0.045 * k, y - 0.03 - droop, 0.12), 0.012, 0.01, { ...o, up: [0, 0.4, 1], sharp: 0.9, nv: 6, shade: 0.92 });
+    const y = my + 0.022;
+    H.clump(C(s * 0.002, y, 0.13), C(s * 0.02 * k, y + 0.004, 0.146), C(s * 0.04 * k, y - 0.004, 0.138), C(s * 0.058 * k, y - 0.014 - droop, 0.112), 0.012 * k, 0.011, { ...o, up: [0, 0.4, 1], sharp: 0.9, nv: 6 });
+    if (k > 1) H.clump(C(s * 0.004, y - 0.004, 0.13), C(s * 0.02, y - 0.004, 0.148), C(s * 0.035, y - 0.012, 0.14), C(s * 0.05 * k, y - 0.022 - droop, 0.118), 0.01, 0.01, { ...o, up: [0, 0.4, 1], sharp: 0.9, nv: 6, shade: 0.92 });
   });
   if (kind === 'stache') return stache(1.15);
   if (kind === 'walrus') return stache(1.4, 0.012);
@@ -358,21 +363,21 @@ export function buildBeard(b, L, H) {
     for (let i = -1; i <= 1; i++) H.clump(C(i * 0.014, -0.128, 0.108), C(i * 0.016, -0.145, 0.125), C(i * 0.01, -0.165, 0.115), C(i * 0.004, -0.19, 0.1), 0.018, 0.016, { ...o, up: [0, 0, 1], nv: 6 });
     return;
   }
-  const len = kind === 'long' ? 0.13 : kind === 'trim' ? 0.02 : 0.06;
+  const len = kind === 'long' ? 0.05 : kind === 'trim' ? 0.0 : 0.025;
   stache(kind === 'trim' ? 1 : 1.2);
   // shell over the jaw
-  const top = (a) => lerp(my - 0.02, -0.03, ss(0.25, 1.35, Math.abs(a)));
+  const top = (a) => lerp(my - 0.022, -0.04, Math.pow(ss(0.35, 1.4, Math.abs(a)), 1.3));
   const jawP = (a, t, off) => {
     const y = lerp(top(a), -0.149, t), p = S.at(y, a), m = 1 - Math.abs(a) / 1.5;
     const d = norm([Math.sin(a), -0.3 * t, Math.cos(a)]);
-    return add(mad(p, d, off * ss(0, 0.3, t)), [0, -len * 0.6 * m * t * t, 0.01 * t]);
+    return add(mad(p, d, off * ss(0, 0.3, t)), [0, -len * 0.5 * m * t * t, 0.008 * t]);
   };
   b.grid(b.seg(24, 16), 8, (u, v, q) => { const a = lerp(-1.45, 1.45, u); q.p = jawP(a, v, 0.012); q.u = a; q.v = 0.3 + v * 0.5; q.ao = 0.85; }, { c: tint(c, 0.9), c2, k: K.hair, w: B.head, in: C(0, -0.06, 0), f: 1 });
   const n = b.q < 0.8 ? 11 : 13;
   for (let i = 0; i < n; i++) {
     const a = lerp(-1.35, 1.35, i / (n - 1)), m = 1 - Math.abs(a) / 1.4;
-    const p0 = jawP(a, 0.1, 0.0), d = norm([Math.sin(a), 0, Math.cos(a)]);
-    const p3 = add(jawP(a * 0.8, 0.85, 0.01), [0, -0.025 - len * (0.3 + m), 0.012 * m]);
-    H.clump(p0, mad(add(p0, [0, -0.03, 0]), d, 0.03), mad(add(p3, [0, 0.04, 0]), d, 0.03), p3, 0.036, 0.026, { ...o, up: d, sharp: 1, sway: len > 0.05 ? 0.25 : 0, bone: B.hairF, shade: 0.93 + 0.1 * ((i * 7) % 3) / 2 });
+    const p0 = jawP(a, 0.15, 0.0), d = norm([Math.sin(a), 0, Math.cos(a)]);
+    const p3 = add(jawP(a * 0.9, 0.8, 0.012), [0, -0.02 - len * (0.4 + 0.8 * m), 0.012 * m]);
+    H.clump(p0, mad(add(p0, [0, -0.025, 0]), d, 0.022), mad(add(p3, [0, 0.03, 0]), d, 0.022), p3, 0.036, 0.022, { ...o, up: d, sharp: 0.75, sway: len > 0.05 ? 0.25 : 0, bone: B.hairF, shade: 0.93 + 0.1 * ((i * 7) % 3) / 2 });
   }
 }

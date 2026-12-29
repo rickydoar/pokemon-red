@@ -7,7 +7,7 @@ const C = (x, y, z) => [x, HC[1] + y, HC[2] + z];
 
 // Seating of each full-coverage hat: centre height, tilt, crown radius, crown height.
 const SEAT = {
-  straw: [0.065, -0.14, 0.15, 0.13], sun: [0.065, -0.14, 0.15, 0.13], bucket: [0.06, -0.12, 0.152, 0.13],
+  straw: [0.065, -0.14, 0.15, 0.13], sun: [0.07, -0.2, 0.15, 0.13], bucket: [0.06, -0.12, 0.152, 0.13],
   peaked: [0.06, -0.16, 0.15, 0.12], ranger: [0.07, -0.12, 0.15, 0.13], fedora: [0.07, -0.1, 0.15, 0.12],
   helmet: [0.05, -0.15, 0.16, 0.15], hardhat: [0.06, -0.12, 0.158, 0.14], beanie: [0.045, -0.18, 0.155, 0.15], swimcap: [0.02, -0.35, 0.15, 0.16],
 };
@@ -79,7 +79,7 @@ const HATS = {
   sun(b, L, s) {
     const c = L.hat ?? 0xf0dca0;
     lathe(b, s, [[0, 0.14], [0.1, 0.13], [0.15, 0.085], [0.163, 0.02], [0.18, 0], [0.26, -0.01], [0.32, -0.045], [0.322, -0.052], [0.26, -0.02], [0.15, -0.01], [0.13, 0.03]],
-      { c, c2: tint(c, 0.85), k: K.straw, fn: under, warp: (l, a, v, p) => [l[0], l[1] + 0.014 * Math.sin(a * 4) * ss(0.17, 0.32, p[0]), l[2]] });
+      { c, c2: tint(c, 0.85), k: K.straw, fn: under, warp: (l, a, v, p) => [l[0], l[1] + 0.01 * Math.sin(a * 4) * ss(0.17, 0.32, p[0]) + 0.03 * Math.max(0, Math.cos(a)) * ss(0.17, 0.32, p[0]), l[2]] });
     band(b, s, 0.17, 0.16, 0.004, 0.045, L.hat2);
     bow(b, add(s.c, s.R([-0.13, 0.03, -0.11])), 0.07, L.hat2, { rot: rotY(-2.3), tails: 2 });
     flower(b, add(s.c, s.R([0.14, 0.04, 0.1])), 0.04, L.hatFlower ?? 0xf06a80, [0.8, 0.3, 0.6]);
@@ -124,8 +124,9 @@ const HATS = {
     lathe(b, s, [[0, 0.165], [0.1, 0.15], [0.16, 0.09], [0.178, 0.02], [0.172, -0.01], [0.15, -0.012], [0.13, 0.04]], {
       c, k: K.gloss, zs: 1.18, nv: 16,
       warp: (l, a, v, p) => { const back = Math.max(0, -Math.cos(a)); return [l[0] * (1 - 0.25 * back * ss(0.1, 0.18, p[0])), l[1] - 0.03 * back * ss(0.1, 0.18, p[0]) + 0.01 * back, l[2] * (1 + 0.25 * back)]; },
-      fn: (q, a, v, p, l) => { const x = Math.abs(l[0]); if (v < 0.7 && (x < 0.022)) q.c = L.hat2; if (v > 0.6) q.c = 0x3a3a44; },
+      fn: (q, a, v) => { if (v > 0.62) q.c = 0x3a3a44; },
     });
+    b.sweep((t) => { const a = lerp(0.12, PI - 0.1, t), back = Math.max(0, -Math.cos(a)); return add(s.c, s.R([0, Math.sin(a) * 0.166 - 0.02 * back, Math.cos(a) * 0.178 * 1.18 * (1 + 0.25 * back)])); }, () => [0.024, 0.006], { nu: 8, nv: 16, shape: rrect(0.6), up: (t, p) => norm([0, p[1] - s.c[1], p[2] - s.c[2]]), c: L.hat2, k: K.gloss, w: B.head, line: 0.4 });
     for (const sx of [1, -1]) for (const k of [0, 1]) b.sweep((t) => { const a = sx * (0.5 + k * 0.6), e2 = lerp(0.35, 1.0, t); return add(s.c, s.R([Math.sin(a) * Math.cos(e2) * 0.18, Math.sin(e2) * 0.165, Math.cos(a) * Math.cos(e2) * 0.21])); }, (t) => [0.012 * Math.sin(t * PI) + 0.002, 0.004], { nu: 6, nv: 6, up: (t, p) => norm([p[0], p[1] - s.c[1], p[2]]), c: 0x2a2c36, w: B.head, line: 0 });
     for (const sx of [1, -1]) b.sweep(spline([add(s.c, [sx * 0.16, 0, 0.04]), C(sx * 0.135, -0.07, 0.04), C(sx * 0.07, -0.14, 0.06), C(0, -0.158, 0.07)]), () => [0.006, 0.003], { nu: 4, nv: 8, up: [sx, -0.5, 0], c: 0x2a2c36, w: B.head, line: 0.3 });
   },
@@ -144,21 +145,23 @@ const HATS = {
     const c = L.hat;
     lathe(b, s, [[0, 0.17], [0.1, 0.155], [0.155, 0.09], [0.168, 0.0], [0.14, 0.0], [0.13, 0.03]], { c, k: K.knit, fn: (q, a, v, p) => { q.v = 0.8; } });
     band(b, s, 0.176, 0.176, -0.005, 0.045, L.hat2 ?? c, { k: K.knit });
-    b.blob(add(s.c, s.R([0, 0.18, -0.01])), [0.04, 0.04, 0.04], { c: L.hat2 ?? 0xffffff, w: B.hairT, nu: 10, nv: 8 });
+    b.blob(add(s.c, s.R([0, 0.185, -0.01])), [0.042, 0.04, 0.042], { c: L.hat2 ?? 0xffffff, w: B.head, nu: 10, nv: 8 });
   },
   swimcap(b, L, s) {
     lathe(b, s, [[0, 0.17], [0.1, 0.15], [0.15, 0.08], [0.158, 0.0], [0.14, 0.0]], { c: L.hat, k: K.gloss, zs: 1.1, fn: (q, a, v, p, l) => { if (Math.abs(l[0]) < 0.03) q.c = L.hat2; } });
   },
   nurse(b, L) {
-    const c0 = C(0, 0.165, 0.05), R = rotX(0.3);
-    // folded cap with a raised front
-    b.grid(28, 10, (u, v, o) => {
-      const x = u * 2 - 1, a = v * TAU, h = 0.05 * (1 - 0.4 * x * x);
-      const yy = spow(Math.sin(a), 0.5) * h, zz = spow(Math.cos(a), 0.5) * 0.03 * (1 - 0.7 * x ** 4) - 0.07 * x * x;
-      o.p = add(c0, R([x * 0.115, yy + 0.015 - 0.02 * x * x, zz]));
-      o.u = x * 0.1; o.v = Math.cos(a) > 0 ? yy * 0.9 : 1;
-    }, { c: 0xfbf8f6, c2: 0xe8405a, k: K.decal, e: 2, w: B.head, in: c0 });
-    b.sweep((t) => { const x = t * 2 - 1; return add(c0, R([x * 0.11, -0.022 - 0.01 * x * x, 0.03 - 0.075 * x * x])); }, () => [0.007, 0.005], { nu: 6, nv: 14, up: [0, 0, 1], c: L.hat2 ?? 0xf08aa8, w: B.head, line: 0.4 });
+    const c0 = C(0, 0.15, 0.03), R = rotX(0.22);
+    // rounded crown behind the folded front
+    b.blob(add(c0, R([0, 0.02, -0.03])), [0.1, 0.045, 0.06], { c: 0xf4f0f0, w: B.head, nu: 18, nv: 10, e1: 0.7, rot: R });
+    // folded front panel, taller in the middle
+    b.grid(32, 12, (u, v, o) => {
+      const x = u * 2 - 1, a = v * TAU, h = 0.052 * (1 - 0.35 * x * x);
+      const yy = spow(Math.sin(a), 0.45) * h, zz = spow(Math.cos(a), 0.45) * 0.016 * (1 - 0.8 * x ** 6) - 0.075 * x * x;
+      o.p = add(c0, R([x * 0.12, yy + 0.03 - 0.025 * x * x, zz + 0.02]));
+      o.u = x * 0.085; o.v = Math.cos(a) > 0 ? yy * 0.72 : 1;
+    }, { c: 0xfbf8f6, c2: 0xe8405a, k: K.decal, e: 2, w: B.head, in: add(c0, R([0, 0.03, 0.0])) });
+    b.sweep((t) => { const x = t * 2 - 1; return add(c0, R([x * 0.115, -0.012 - 0.012 * x * x, 0.036 - 0.075 * x * x])); }, () => [0.007, 0.005], { nu: 6, nv: 16, up: [0, 0, 1], c: L.hat2 ?? 0xf08aa8, w: B.head, line: 0.4 });
   },
 };
 
@@ -171,15 +174,15 @@ export function buildHat(b, L) {
     b.sweep((t) => { const a = t * TAU; return add(c0, R([Math.sin(a) * 0.162, 0, Math.cos(a) * (Math.cos(a) > 0 ? 0.185 : 0.172)])); }, () => [L.bandW ?? 0.02, 0.008], { nu: 8, nv: 36, shape: rrect(0.6), up: (t, p) => norm([p[0], 0, p[2]]), c: L.headband, w: B.head });
     if (L.bandTails) for (const s of [1, -1]) b.sweep((t) => add(c0, R([s * (0.01 + 0.06 * t), -0.12 * t, -0.17 - 0.08 * t])), (t) => [0.016 * (1 - 0.5 * t), 0.004], { nu: 6, nv: 6, up: [0, 0.3, -1], c: L.headband, fn: (u, v, q) => (q.w = [[B.head, 1 - v], [B.hairX, v]]) });
   }
-  if (L.alice) b.sweep((t) => { const a = lerp(-1.75, 1.75, t); return C(Math.sin(a) * 0.168, 0.01 + Math.cos(a) * 0.185, 0.05); }, () => [0.014, 0.008], { nu: 8, nv: 20, shape: rrect(0.6), up: (t, p) => norm([p[0], p[1] - HC[1], 0]), c: L.alice, w: B.head });
+  if (L.alice) b.sweep((t) => { const a = lerp(-1.75, 1.75, t); return C(Math.sin(a) * 0.165, 0.01 + Math.cos(a) * 0.178, 0.04); }, () => [0.014, 0.008], { nu: 8, nv: 20, shape: rrect(0.6), up: (t, p) => norm([p[0], p[1] - HC[1], 0]), c: L.alice, w: B.head });
   if (L.hairBow) bow(b, C(...(L.bowAt ?? [0, 0.185, 0.0])), L.bowSize ?? 0.1, L.hairBow, { rot: rotZ(L.bowAt ? -0.6 * Math.sign(L.bowAt[0]) : 0), tails: 0.9 });
   if (L.hairFlower) flower(b, C(0.15, 0.09, 0.07), 0.04, L.hairFlower, [0.8, 0.3, 0.5]);
   if (L.clipC) for (const i of [0, 1]) b.blob(C(-0.1, 0.06 - i * 0.025, 0.135 - i * 0.0), [0.022, 0.006, 0.008], { c: L.clipC, k: K.gloss, w: B.head, nu: 8, nv: 6, rot: (p) => rotY(-0.6)(rotZ(0.4)(p)) });
   if (L.goggles) {
-    const R = rotX(-0.25), c0 = C(0, 0.085, -0.01);
-    b.sweep((t) => { const a = t * TAU; return add(c0, R([Math.sin(a) * 0.165, 0, Math.cos(a) * (Math.cos(a) > 0 ? 0.185 : 0.175)])); }, () => [0.01, 0.005], { nu: 6, nv: 32, up: (t, p) => norm([p[0], 0, p[2]]), c: L.goggleStrap ?? 0x303848, w: B.head });
+    const R = rotX(-0.25), c0 = C(0, 0.08, -0.01), g = L.goggleFit ?? 1;
+    b.sweep((t) => { const a = t * TAU; return add(c0, R([Math.sin(a) * 0.158 * g, 0, Math.cos(a) * (Math.cos(a) > 0 ? 0.178 : 0.168) * g])); }, () => [0.01, 0.005], { nu: 6, nv: 32, up: (t, p) => norm([p[0], 0, p[2]]), c: L.goggleStrap ?? 0x303848, w: B.head });
     for (const s of [1, -1]) {
-      const p = add(c0, R([s * 0.055, 0.005, 0.185]));
+      const p = add(c0, R([s * 0.052, 0.005, 0.176 * g]));
       b.blob(p, [0.04, 0.03, 0.02], { c: L.goggles, k: K.gloss, w: B.head, nu: 12, nv: 8, rot: (q) => R(rotY(s * 0.3)(q)) });
       emblem(b, add(p, R([s * 0.005, 0, 0.014])), 0.028, 8, L.lens ?? 0x2a6aa8, 0x8ae0f0, { yaw: s * 0.3, pitch: -0.25, tall: 0.75, line: 0 });
     }

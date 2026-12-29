@@ -134,7 +134,7 @@ export function buildBody(b, L) {
     fn: (q, y) => { q.ao = 1 - 0.2 * ss(1.17, 1.2, y); },
   });
 
-  if (shirtY0 > 0.9) shell(b, body, 0.86, shirtY0 + 0.03, 0, { c: skin, k: K.skin, lipB: false, nv: 6, fn: (q, y) => { q.ao = 1 - 0.25 * ss(shirtY0 - 0.03, shirtY0, y); } });
+  if (shirtY0 > 0.9) shell(b, body, 0.87, shirtY0 + 0.03, -0.002, { c: skin, k: K.skin, lipB: false, nv: 6, fn: (q, y) => { q.ao = 1 - 0.25 * ss(shirtY0 - 0.03, shirtY0, y); } });
 
   // ---- pelvis ----
   const pelC = O.pants;

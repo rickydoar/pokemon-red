@@ -90,7 +90,7 @@ export function buildVest(b, body, L) {
     c, c2: trim, k: O.vestK ?? K.torso, e: O.vestPat ?? 1, open: (y) => open(y), lip: 0.012, f: y0,
     fn: (q, y, th) => { q.g = Math.min(th, TAU - th) - open(y); },
   });
-  if (O.collar !== false) buildCollar(b, body, O.collarC2 ?? trim, { h: 0.045, open: 0.7, flare: 0.016, y: 1.178, off: 0.0 });
+  if (O.collar !== false) buildCollar(b, body, O.collarC2 ?? trim, { h: O.collarH ?? 0.045, open: 0.7, flare: 0.016, y: 1.178, off: 0.0 });
 }
 
 export function buildCollar(b, body, c, o = {}) {

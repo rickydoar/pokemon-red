@@ -16,7 +16,7 @@ const IN = [-1, 0, 0], UP = [-0.3, 1, 0.2], FWD = [0, 0, 1], BACK = [0, 0, -1], 
 export const CLIPS = {
   talk: { dur: 2.4, loop: 1, fn(P, k, t, w) {
     const g1 = sin(t * 3.1), g2 = sin(t * 4.3 + 1), beat = Math.max(0, sin(t * 6.2));
-    P.ik(P.R, 0.06 + 0.05 * g1, -0.2 + 0.05 * g2, 0.24 + 0.03 * beat, [0.6, -1, -0.3], UP, 0.2, w);
+    P.ik(P.R, 0.1 + 0.06 * g1, -0.16 + 0.06 * g2, 0.26 + 0.03 * beat, [0.6, -1, -0.3], UP, 0.2, w);
     P.ik(P.L, 0.02 + 0.04 * g2, -0.27 + 0.04 * g1, 0.2, [0.6, -1, -0.3], UP, 0.25, w * (0.55 + 0.35 * sin(t * 1.7)));
     P.hdPitch += 0.05 * sin(t * 5) * w; P.hdRoll += 0.06 * sin(t * 1.9) * w; P.hdYaw += 0.06 * g1 * w;
     P.chYaw += 0.08 * sin(t * 1.3) * w; P.chPitch += 0.03 * w;
@@ -35,7 +35,7 @@ export const CLIPS = {
     const pre = pulse(0, 0.06, 0.08, 0.14, k), hop = Math.max(0, sin(clamp((k - 0.1) / 0.25) * Math.PI)), land = pulse(0.33, 0.4, 0.42, 0.6, k);
     const e = ss(0.08, 0.18, k) * ss(1, 0.8, k);
     for (const S of P.sides) {
-      P.ik(S, 0.12, -0.08, 0.2, [0.8, -1, -0.2], FWD, 0.05, e, 0.2);
+      P.ik(S, 0.14, 0.0, 0.2, [0.8, -1, -0.2], FWD, 0.05, e, 0.2);
       S.foot3.y += hop * 0.1; S.pitch += hop * 0.5;
     }
     P.hy += -0.05 * pre + 0.11 * hop - 0.04 * land; P.hz -= 0.04 * e;
@@ -45,9 +45,9 @@ export const CLIPS = {
   defeat: { dur: 2.4, hold: 1, fn(P, k, t, w) {
     const shock = pulse(0, 0.06, 0.14, 0.26, k), drop = ss(0.18, 0.42, k) * w, over = pulse(0.36, 0.44, 0.46, 0.6, k) * w;
     const sigh = sin(t * 2.2) * 0.015;
-    P.chPitch += -0.12 * shock + (0.5 + sigh) * drop + 0.1 * over;
+    P.chPitch += -0.12 * shock + (0.38 + sigh) * drop + 0.1 * over;
     P.hipPitch += 0.12 * drop;
-    P.hdPitch += -0.15 * shock + 0.5 * drop; P.hdYaw += 0.12 * sin(t * 1.6) * drop;
+    P.hdPitch += -0.15 * shock + 0.35 * drop; P.hdYaw += 0.12 * sin(t * 1.6) * drop;
     P.hy -= (0.3 + 0.03 * over) * drop; P.hz -= 0.04 * drop;
     // one knee down
     P.L.foot3.z += 0.2 * drop; P.R.foot3.z -= 0.3 * drop; P.R.pitch += 1.0 * drop;
@@ -63,12 +63,12 @@ export const CLIPS = {
   } },
   bow: { dur: 1.6, fn(P, k, t, w) {
     const d = pulse(0.1, 0.35, 0.65, 0.9, k);
-    P.hipPitch += 0.35 * d; P.chPitch += 0.4 * d; P.hdPitch += 0.15 * d; P.hz -= 0.06 * d;
+    P.hipPitch += 0.25 * d; P.chPitch += 0.3 * d; P.hdPitch += 0.15 * d; P.hz -= 0.06 * d;
     for (const S of P.sides) P.ik(S, -0.08, -0.38, 0.16, [0.6, 0, -1], IN, 0.3, w);
     P.happy = d; P.focus = w;
   } },
   think: { dur: 2.4, loop: 1, fn(P, k, t, w) {
-    P.ik(P.R, -0.12, -0.02, 0.17, [0.2, -1, 0.3], BACK, 0.8, w);
+    P.ik(P.R, -0.12, 0.02, 0.18, [0.2, -1, 0.3], BACK, 0.8, w);
     P.ik(P.L, -0.2, -0.22, 0.17, [0.6, -1, 0], UP, 0.5, w);
     P.hdRoll += 0.14 * w; P.hdPitch -= 0.1 * w; P.hdYaw += 0.15 * w; P.lookY = 0.8 * w; P.lookX = 0.6 * w;
     P.brow += 0.1 * w; P.smile -= 0.004 * w; P.focus = w;
@@ -86,12 +86,12 @@ export const CLIPS = {
   } },
   clap: { dur: 1.6, loop: 1, fn(P, k, t, w) {
     const c = Math.abs(sin(t * 9));
-    for (const S of P.sides) P.ik(S, -0.12 + 0.08 * c, -0.14, 0.26, [0.8, -1, -0.2], IN, 0.05, w);
+    for (const S of P.sides) P.ik(S, -0.125 + 0.07 * c, -0.14, 0.26, [0.8, -1, -0.2], IN, 0.05, w);
     P.happy = w; P.mouth = Math.max(P.mouth, 0.5 * w); P.hdPitch += 0.04 * c * w; P.focus = w;
   } },
   angry: { dur: 1.6, fn(P, k, t, w) {
     const s = sin(t * 14), st = Math.max(0, s);
-    for (const S of P.sides) P.ik(S, 0.08, -0.36 + 0.03 * s * S.s, 0.06, [0.5, 0, -1], IN, 1, w, 0.15);
+    for (const S of P.sides) P.ik(S, 0.1, -0.28 + 0.05 * s * S.s, 0.14, [0.6, -0.3, -1], IN, 1, w, 0.15);
     P.R.foot3.y += 0.06 * st * w; P.chPitch += 0.14 * w; P.hdPitch -= 0.08 * w; P.chRoll += 0.04 * s * w;
     P.brow += 0.35 * w; P.mouth = Math.max(P.mouth, 0.7 * w); P.smile -= 0.008 * w; P.focus = w;
   } },
@@ -115,13 +115,13 @@ export const CLIPS = {
   } },
   fistpump: { dur: 1.3, fn(P, k, t, w) {
     const p = Math.abs(sin(clamp((k - 0.15) / 0.6) * Math.PI * 2));
-    P.ik(P.R, 0.05, -0.12 + 0.16 * (1 - p), 0.2, [0.5, -1, -0.5], IN, 1, w, 0.1);
+    P.ik(P.R, 0.08, -0.08 + 0.2 * (1 - p), 0.2, [0.5, -1, -0.5], IN, 1, w, 0.1);
     P.hy -= 0.04 * p * w; P.chPitch += 0.1 * p * w; P.chYaw += 0.15 * w; P.hdPitch += 0.08 * p * w;
     P.mouth = Math.max(P.mouth, 0.8 * w); P.brow += 0.15 * w; P.smile += 0.004 * w;
   } },
   taunt: { dur: 1.8, fn(P, k, t, w) {
     const beck = sin(t * 10);
-    P.ik(P.R, 0.05, -0.12, 0.32, [0.6, -1, -0.2], UP, 0.5 + 0.5 * beck, w);
+    P.ik(P.R, 0.08, -0.06 + 0.02 * beck, 0.36, [0.6, -1, -0.2], UP, 0.5 + 0.5 * beck, w);
     P.ik(P.L, 0.03, -0.25, -0.01, [1, 0.2, -0.5], [-1, -0.3, 0.2], 0.7, w);
     P.chPitch -= 0.1 * w; P.hdPitch -= 0.15 * w; P.chYaw += 0.2 * w; P.hdYaw -= 0.2 * w; P.hdRoll += 0.08 * w;
     P.shut = 0.25 * w; P.smile += 0.004 * w; P.mouth = Math.max(P.mouth, 0.4 * chatter(t) * w); P.focus = w;
@@ -150,7 +150,7 @@ export const CLIPS = {
   } },
   look: { dur: 3.0, fn(P, k, t, w) {
     const y = sin(k * Math.PI * 2);
-    P.ik(P.R, -0.02, 0.24, 0.17, [1, 0.2, 0.2], DOWN, 0.1, w, 0.1);
+    P.ik(P.R, -0.02, 0.3, 0.18, [1, 0.2, 0.2], DOWN, 0.1, w, 0.1);
     P.hdYaw += 0.6 * y * w; P.chYaw += 0.3 * y * w; P.shut = 0.2 * w; P.focus = w;
   } },
 };
@@ -159,7 +159,7 @@ export const ALIASES = { speak: 'talk', yes: 'nod', no: 'shake', shocked: 'surpr
 // Idle stances. w fades out as the character starts moving.
 export const STANCES = {
   hip(P, w, t) {
-    P.ik(P.L, 0.03, -0.25, -0.01, [1, 0.2, -0.5], [-1, -0.3, 0.2], 0.7, w);
+    P.ik(P.L, 0.045, -0.25, 0.0, [1, 0.2, -0.5], [-1, -0.3, 0.2], 0.7, w);
     P.hx -= 0.015 * w; P.hipRoll -= 0.04 * w; P.chRoll += 0.08 * w; P.hdRoll -= 0.06 * w; P.hipYaw += 0.1 * w;
     P.L.foot3.x += 0.03 * w;
   },
@@ -185,7 +185,7 @@ export const STANCES = {
 // How the left arm carries each prop: wrist target, palm, and the prop's up direction [out, up, fwd].
 const HOLD = { at: [0.1, -0.26, 0.2], palm: IN, up: [0.12, 1, 0.12] };
 const CARRY = { at: [0.14, -0.36, 0.06], palm: IN, up: [0, 1, 0] };
-const READ = { at: [0.0, -0.24, 0.24], palm: [-0.6, 0.5, -0.5], up: [0, 0.8, -0.6], face: 1 };
+const READ = { at: [0.02, -0.25, 0.24], palm: [-0.6, 0.6, -0.4], up: [-0.15, 0.75, -0.6], face: 1 };
 const SHOW = { at: [0.06, -0.2, 0.26], palm: [-0.5, 0.8, 0], up: [0, 1, 0] };
-export const GRIPS = { net: { ...HOLD, up: [0.18, 1, 0.15] }, rod: { ...HOLD, up: [0.12, 1, 0.3] }, cane: { at: [0.1, -0.36, 0.14], palm: IN, up: [0, 1, -0.05] }, staff: HOLD, pole: { at: [0.12, -0.34, 0.16], palm: IN, up: [0, 1, 0.05] },
+export const GRIPS = { net: { ...HOLD, up: [0.18, 1, 0.15] }, rod: { ...HOLD, up: [0.3, 1, 0.45] }, cane: { at: [0.1, -0.36, 0.14], palm: IN, up: [0, 1, -0.05] }, staff: { ...HOLD, up: [0.04, 1, 0.03] }, pole: { at: [0.12, -0.34, 0.16], palm: IN, up: [0, 1, 0.05] },
   clip: READ, tablet: READ, book: READ, fossil: SHOW, nugget: SHOW, can: CARRY, basket: CARRY, bucket: CARRY, hammer: HOLD, baton: HOLD };
