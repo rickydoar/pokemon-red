@@ -19,8 +19,8 @@ export class LightBake {
     const L = { x, y, z, r, cr: c.r * power, cg: c.g * power, cb: c.b * power, col, ...o };
     this.lights.push(L); return L;
   }
-  /** A column of light landing at (x,y,z) coming from direction `dir` (unit vector pointing up the shaft). */
-  shaft(x, y, z, r, dir, col, power) { this.shafts.push({ x, y, z, r, dir, col: new THREE.Color(col).multiplyScalar(power) }); }
+  /** A column of light landing at (x,y,z) coming from direction `dir` (unit vector pointing up the shaft). soft widens its edge. */
+  shaft(x, y, z, r, dir, col, power, soft = false) { this.shafts.push({ x, y, z, r, dir, soft, col: new THREE.Color(col).multiplyScalar(power) }); }
 
   bake() {
     const { x0, y0, z0, w, h, d, s } = this.box;
@@ -66,7 +66,7 @@ export class LightBake {
     const sh = [], sc = [];
     for (let i = 0; i < MAX_SHAFTS; i++) {
       const S = this.shafts[i];
-      sh.push(S ? new THREE.Vector4(S.x, S.y, S.z, S.r) : new THREE.Vector4(0, -999, 0, 0));
+      sh.push(S ? new THREE.Vector4(S.x, S.y, S.z, S.soft ? -S.r : S.r) : new THREE.Vector4(0, -999, 0, 0));
       sc.push(S ? S.col : new THREE.Color(0, 0, 0));
     }
     this.uniforms = {
@@ -104,14 +104,15 @@ vec3 cvBaked(vec3 p, vec3 n){
   float ff = clamp(1.-fd/max(uCvFollow.w,1e-3),0.,1.);
   o += uCvFollowC*ff*ff*(.35+.65*smoothstep(-.3,.6,dot(n,fv/max(fd,1e-3))));
   for (int i = 0; i < ${MAX_SHAFTS}; i++) {
-    vec4 S = uCvSh[i]; if (S.w <= 0.) continue;
-    vec3 r = p-S.xyz; float t = dot(r,uCvShDir); vec3 e = r-uCvShDir*t; float dd = length(e)/S.w;
+    vec4 S = uCvSh[i]; if (S.w == 0.) continue;
+    vec3 r = p-S.xyz; float t = dot(r,uCvShDir); vec3 e = r-uCvShDir*t; float dd = length(e)/abs(S.w);
     if (dd > 1.6) continue;
     float wob = textureLod(uNoise, e.xz*.12+float(i)*.37, 0.).r;
+    float face = smoothstep(-.1,.4,dot(n,uCvShDir))*smoothstep(-4.,-1.5,r.y);
+    if (S.w < 0.) { float s = 1.-smoothstep(.2,1.5,dd); o += uCvShC[i]*s*face; continue; }
     float m = 1.-smoothstep(.72,1.,dd+(wob-.5)*.35);
     float halo = (1.-smoothstep(.6,1.6,dd))*.18;
-    float face = smoothstep(-.1,.4,dot(n,uCvShDir));
-    o += uCvShC[i]*(m*(.8+.4*wob)+halo)*face*step(-2.,t);
+    o += uCvShC[i]*(m*(.8+.4*wob)+halo)*face;
   }
   // soft shoulder keeps overlapping lights from washing out
   float m = max(o.r,max(o.g,o.b));

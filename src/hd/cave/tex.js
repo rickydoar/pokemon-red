@@ -3,20 +3,21 @@ import { rng } from '../../core.js';
 
 // Tileable textures painted once for the cave: chiseled rock and worn flagstones.
 
-const N = 512;
+const N = 384;
 const q8 = (v) => (v <= 0 ? 0 : v >= 1 ? 255 : (v * 255 + 0.5) | 0);
 const ss = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 function field(n, px, py, oct, R) {
-  const out = new Float32Array(n * n); let amp = 1, tot = 0;
+  const out = new Float32Array(n * n), I0 = new Int32Array(n), I1 = new Int32Array(n), SU = new Float32Array(n); let amp = 1, tot = 0;
   for (let o = 0; o < oct; o++, px *= 2, py *= 2, amp *= 0.5) {
-    const L = Float32Array.from({ length: px * py }, () => R());
+    const L = Float32Array.from({ length: px * py }, () => R() * amp);
+    for (let x = 0; x < n; x++) { const u = (x / n) * px, i = u | 0, fu = u - i; I0[x] = i; I1[x] = (i + 1) % px; SU[x] = fu * fu * (3 - 2 * fu); }
     for (let y = 0; y < n; y++) {
       const v = (y / n) * py, j = v | 0, fv = v - j, sv = fv * fv * (3 - 2 * fv), r0 = j * px, r1 = ((j + 1) % py) * px;
       for (let x = 0; x < n; x++) {
-        const u = (x / n) * px, i = u | 0, fu = u - i, su = fu * fu * (3 - 2 * fu), i1 = (i + 1) % px;
+        const i = I0[x], i1 = I1[x], su = SU[x];
         const a = L[r0 + i] + (L[r0 + i1] - L[r0 + i]) * su, b = L[r1 + i] + (L[r1 + i1] - L[r1 + i]) * su;
-        out[y * n + x] += (a + (b - a) * sv) * amp;
+        out[y * n + x] += a + (b - a) * sv;
       }
     }
     tot += amp;
@@ -59,9 +60,10 @@ function bakeRock() {
   const w1 = field(N, 4, 4, 3, R), w2 = field(N, 4, 4, 3, R), grain = field(N, 16, 4, 3, R), brk = field(N, 4, 4, 2, R);
   for (let i = 0; i < w1.length; i++) { w1[i] *= 0.8; w2[i] *= 0.3; }
   const cx = 8, cy = 3, P = Array.from({ length: cx * cy }, () => ({ tx: (R() - 0.5) * 0.8, ty: (R() - 0.35) * 0.5, v: (R() - 0.5) * 0.22, ra: (R() - 0.5) * 0.8, ro: (R() - 0.5) * 0.4, open: 0.2 + R() * 0.3 }));
+  for (const p of P) { p.ca = Math.cos(p.ra); p.sa = Math.sin(p.ra); }
   cells(cx, cy, R, [w1, w2], 0.85, (i, e, id, ox, oy, ex, ey) => {
     const p = P[id];
-    const s = ox * Math.cos(p.ra) + oy * Math.sin(p.ra) * 0.6 - p.ro, side = ss(-0.03, 0.03, s) * 2 - 1;
+    const s = ox * p.ca + oy * p.sa * 0.6 - p.ro, side = ss(-0.03, 0.03, s) * 2 - 1;
     const bev = 1 - ss(0, 0.16, e);
     let tx = p.tx + side * p.open, ty = p.ty + side * 0.12;
     tx += ex * bev * 0.7; ty += ey * bev * 0.7;

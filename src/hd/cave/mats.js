@@ -123,11 +123,11 @@ const ROCK_FRAG = /* glsl */`
     vec3 fc = mix(soil, stone, cover);
     // gravel fringe and the trodden trail
     float fringe = smoothstep(.05,.35,pe)*(1.-path);
-    vec3 pc = ${glc(0xb4aaa6)}*(.93+.12*p2.g)*(1.+(p1.a-.5)*.1+(p1.r-.5)*.06);
+    vec3 pc = ${glc(0xaea8ac)}*(.93+.12*p2.g)*(1.+(p1.a-.5)*.1+(p1.r-.5)*.06);
     pc *= mix(vec3(1.), base/max(dot(base,vec3(.333)),.01), .2);
     pc *= mix(vec3(.9), vec3(1.06), smoothstep(.5,1.,pe));
     fc *= 1.-fringe*.12;
-    fc = mix(fc, pc, path*.9);
+    fc = mix(fc, pc, path*.8);
     vec2 ft = (F.rg*2.-1.)*cover*(1.-path)*.7;
     // carved rings around a landmark
     if (uCvRing.z > 0.) {
@@ -142,7 +142,7 @@ const ROCK_FRAG = /* glsl */`
         vec3 sc = ${glc(0x9c98b4)}*(.92+.14*hh.x)*mix(.9,1.03,smoothstep(0.,.25,e))*(1.+(p1.r-.5)*.1);
         sc = mix(sc*.7, sc, smoothstep(.01,.035+px,e));
         fc = mix(fc, sc, inside); ft *= 1.-inside;
-        float ringL = 1.-smoothstep(.03,.06+px,abs(rr-uCvRing.w));
+        float ringL = 1.-smoothstep(.02,.045+px,abs(rr-uCvRing.w));
         float ring2 = 1.-smoothstep(.015,.04+px,abs(rr-uCvRing.w-.45));
         vec2 tq = vec2((fract(ang*16.)-.5)*6.2832*rr/16., rr-uCvRing.w-.23); float tick = 1.-smoothstep(.08,.12,abs(tq.x)*.6+abs(tq.y));
         // crescent moon inlay
@@ -155,6 +155,14 @@ const ROCK_FRAG = /* glsl */`
       // faint inlaid boundary of the fighting ground
       float rr = length(xz), ang = atan(xz.y,xz.x)/6.2832+.5;
       float w = .05+px;
+      // broad worn paving laid in rings, half buried in dust
+      float rb = floor(rr/2.5), rf = fract(rr/2.5), ns = 5.+rb*7., sa = ang*ns+rb*.41, sf = fract(sa);
+      float se = min(min(rf,1.-rf)*2.5, min(sf,1.-sf)*6.2832*max(rr,.5)/ns);
+      vec3 sh3 = cHash(vec2(floor(sa),rb+9.));
+      float bury = smoothstep(.3,.7,big*.6+p2.g*.4+(sh3.x-.5)*.3)*(1.-smoothstep(12.,12.4,rr));
+      vec3 pv = base*(1.02+.16*sh3.y)*(1.+(p1.r-.5)*.1)*mix(.9,1.03,smoothstep(0.,.5,se));
+      pv = mix(pv*.68, pv, smoothstep(.02,.06+px,se));
+      fc = mix(fc, pv, bury*.6); ft *= 1.-bury*.6;
       float l1 = 1.-smoothstep(w*.6,w*1.4,abs(rr-12.5));
       float l2 = 1.-smoothstep(w*.4,w,abs(rr-13.3));
       vec2 tq = vec2((fract(ang*32.)-.5)*6.2832*rr/32., rr-12.9);
@@ -209,7 +217,7 @@ const ROCK_OUT = /* glsl */`
   o += (B*.4+vec3(.03,.1,.15))*cCaus*.7;
   o += B*cWet*fr*fr*.6;
   o += (B+vec3(.25,.3,.5))*cGlint*2.5;
-  o += vec3(.4,.6,1.3)*cGlow*(.8+.3*sin(uTime*1.5-length(vHdW.xz-uCvRing.xy)*1.5));
+  o += vec3(.4,.6,1.3)*cGlow*(.55+.3*sin(uTime*1.5-length(vHdW.xz-uCvRing.xy)*1.5));
   outgoingLight = o;
 }
 `;
@@ -285,7 +293,7 @@ export function crystalMat(U) {
         }
         vW = (modelMatrix*vec4(p,1.)).xyz; vN = normal; vC = color; vD = aD; gl_Position = projectionMatrix*viewMatrix*vec4(vW,1.); }`,
     fragmentShader: CUT_GLSL + /* glsl */`
-      varying vec3 vW; varying vec3 vN; varying vec3 vC; varying vec4 vD;
+      uniform float uCvGem; varying vec3 vW; varying vec3 vN; varying vec3 vC; varying vec4 vD;
       void main(){
         CV_DISSOLVE(vW, 0.)
         vec3 N = normalize(vN), V = normalize(cameraPosition-vW);
@@ -321,7 +329,7 @@ export function crystalMat(U) {
         float e = smoothstep(.9,1.,abs(u))*(1.-bev);
         c = mix(c, mix(mid,hot,.25+.5*h)*(1.+.3*h), max(bev*.6, e*.45));
         c += sat*fres*.5 + hot*wave*.12;
-        c *= pulse;
+        c *= pulse*uCvGem;
         gl_FragColor = vec4(hdDim(mix(c, hdFog(c, vW), .7)), 1.);
       }`,
   });

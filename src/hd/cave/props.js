@@ -388,7 +388,7 @@ export function campfire(C, x, z) {
   K.rod([0, 1.5, 0], [0, 1.15, 0], 0.012, 0.012, 3); K.lathe(0, 0.85, 0, [[0, 0], [0.16, 0.02], [0.2, 0.15], [0.17, 0.28], [0.15, 0.28]], 10);
   wood(K, WOOD_D); K.rod([1.3, 0.22, -0.8], [1.5, 0.22, 0.8], 0.24, 0.22, 8, { bottom: true });
   K.pop();
-  C.lightAt(x, 0.9, z, 0xff8a40, 3, 9); C.halo(x, 0.5, z, 2.2, 0xff8a40, 0.45, { flicker: 1 });
+  C.lightAt(x, 0.9, z, 0xff8a40, 2.4, 8); C.halo(x, 0.5, z, 2.2, 0xff8a40, 0.45, { flicker: 1 });
   for (let i = 0; i < 16; i++) C.mote(x + C.r(-0.2, 0.2), C.r(0.8, 2.4), z + C.r(-0.2, 0.2), 0xff9040, { rise: 1.2, drift: 0.3, k: 4, s: 0.03 });
   C.A.circ(x, z, 0.8);
 }
@@ -408,40 +408,4 @@ export function digTable(C, x, z, ry) {
   // sieve and bucket
   metal(K, 0x7a8494); K.lathe(-1.7, 0, 0.3, [[0.2, 0], [0.27, 0.45], [0.24, 0.45], [0.2, 0.1], [0, 0.1]], 10);
   K.pop(); C.A.rect(x, z, 1.3, 0.7, ry);
-}
-
-/** Low rope fence on stakes. */
-export function ropeFence(C, pts) {
-  const K = C.K;
-  pts.forEach(([x, z], i) => {
-    wood(K, WOOD_D); K.cyl(x, -0.1, z, 0.07, 0.06, 1.1, 6);
-    if (i) { const [a, b] = pts[i - 1]; K.mat(0xd8b888, 'rope'); K.tube(sag([a, 0.9, b], [x, 0.9, z], 0.25, 8), 0.025, 4); }
-  });
-}
-
-/** Spiral ammonite relief set into rock, facing along ry. */
-export function ammonite(C, x, y, z, ry, s = 2) {
-  const K = C.K; K.push(x, y, z, ry, 0, 0, s);
-  K.mat(0x9a90a8, 'stone'); K.ball(0, 0, -0.25, 1.25, 1.2, 0.4, 14, 8, { wob: 0.08 });
-  const pts = []; for (let i = 0; i <= 60; i++) { const t = i / 60, a = t * Math.PI * 5.5, r = 0.06 + 0.85 * t * t; pts.push([Math.cos(a) * r, Math.sin(a) * r, 0.12]); }
-  K.mat(0xe0cca8, 'stone'); K.tube(pts, (t) => 0.03 + 0.24 * t * t, 8, { cap: true });
-  K.mat(0xc0a888, 'stone');
-  for (let i = 20; i < 60; i += 3) { const t = i / 60, p = pts[i], r = 0.03 + 0.24 * t * t; K.ball(p[0], p[1], p[2] + 0.01, r * 1.08, r * 1.08, r * 1.05, 6, 4); }
-  K.pop();
-}
-
-/** Carved standing stone with a glowing crescent. */
-export function menhir(C, x, z, ry, h = 3.4, col = 0x90c0ff) {
-  const K = C.K; K.push(x, 0, z, ry);
-  K.mat(0xa09ab8, 'stone');
-  K.extrude([[-0.6, -0.2], [0.6, -0.2], [0.5, h - 0.6], [0.15, h], [-0.25, h - 0.1], [-0.5, h - 0.7]], -0.3, 0.3, { b: 0.1 });
-  K.mat(0x8a84a4, 'stone'); K.box(0, 0.15, 0, 1.5, 0.5, 0.9, { b: 0.08 });
-  const moon = []; for (let i = 0; i <= 12; i++) { const a = 0.9 + (i / 12) * 4.48; moon.push([Math.cos(a) * 0.32, h - 1.1 + Math.sin(a) * 0.32]); }
-  for (let i = 12; i >= 0; i--) { const a = 1.25 + (i / 12) * 3.78; moon.push([0.13 + Math.cos(a) * 0.25, h - 1.1 + Math.sin(a) * 0.25]); }
-  K.phase = K.R(); glow(K, col, CFX.soft); K.extrude(moon, 0.3, 0.33, { b: 0, back: false });
-  for (let i = 0; i < 3; i++) K.box(0, h - 1.75 - i * 0.3, 0.31, 0.4 - i * 0.1, 0.06, 0.03, { b: 0 });
-  K.phase = 0;
-  const w = K.world(0, h - 1.1, 0.8); K.pop();
-  C.lightAt(w.x, w.y, w.z, col, 0.9, 5); C.halo(w.x, w.y, w.z, 1.2, col, 0.2);
-  C.A.circ(x, z, 0.7);
 }

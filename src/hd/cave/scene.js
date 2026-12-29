@@ -27,9 +27,11 @@ export class CaveScene {
       zenith: 0x1a2050, horizon: 0x3a4488, background: 0x0c1030, fog: 0x141a44, fogDensity: 0.016,
       charFill: [0.5, 0.5, 0.62], bloom: 1.15, vignette: 0.12, grade: 0.8, far: 50, ...env,
     });
+    // toon() ignores this fill; it only keeps standard-material props (pickups, fossils) from going black
+    this.S.add(new THREE.HemisphereLight(0xc8d0ff, 0x605880, 1.6));
     this.U = {
       uCvCut: { value: new THREE.Vector4(0, 0, 0, -1) }, uCvCutR: { value: 1 }, uCvFollow: { value: new THREE.Vector4(0, 0, 0, 1) },
-      uCvFollowC: { value: new THREE.Color(0, 0, 0) }, uCvKey: { value: key }, uCvWater: { value: waterY }, uCvRing: { value: new THREE.Vector4() }, uCvScale: { value: 1 }, uCvArena: { value: 0 },
+      uCvFollowC: { value: new THREE.Color(0, 0, 0) }, uCvKey: { value: key }, uCvWater: { value: waterY }, uCvRing: { value: new THREE.Vector4() }, uCvScale: { value: 1 }, uCvArena: { value: 0 }, uCvGem: { value: 1 },
     };
   }
   r(a = 0, b = 1) { return a + (b - a) * this.R(); }

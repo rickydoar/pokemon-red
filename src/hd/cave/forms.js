@@ -215,35 +215,6 @@ export function buttress(M, R, x, y, z, h, r, col, o = {}) {
   }
 }
 
-/** Natural arch spanning from a to b. */
-export function arch(M, a, b, rise, r, col, o = {}) {
-  const A = V(...a), B = V(...b), mid = A.clone().lerp(B, 0.5); mid.y += rise * 2;
-  const cv = new THREE.QuadraticBezierCurve3(A, mid, B), len = cv.getLength();
-  const n = seg(24, 12), sides = seg(12, 8), v0 = M.n, i0 = M.ni, c = rgb(col);
-  const S = V().subVectors(B, A).setY(0).normalize(); const side = V(-S.z, 0, S.x);
-  for (let j = 0; j <= n; j++) {
-    const t = j / n, p = cv.getPoint(t), T = cv.getTangent(t), Nn = V().crossVectors(side, T).normalize();
-    const w = Math.abs(t - 0.5) * 2, rr = r * (0.7 + 0.7 * w * w * w);
-    for (let i = 0; i < sides; i++) {
-      const an = (i / sides) * Math.PI * 2, ca = Math.cos(an), sa = Math.sin(an);
-      const nz = f3(ca + t * len * 0.25, sa + a[0], t * 3) - 0.5, q = rr * (1 + nz * 0.5);
-      M.v(p.x + (side.x * ca * 0.9 + Nn.x * sa) * q, p.y + (side.y * ca * 0.9 + Nn.y * sa) * q, p.z + (side.z * ca * 0.9 + Nn.z * sa) * q, 0, 1, 0, c, 0.75 + 0.3 * (Nn.y * sa * 0.5 + 0.5), 0.5, 0, o.vein || 0, 0);
-    }
-  }
-  for (let j = 0; j < n; j++) for (let i = 0; i < sides; i++) {
-    const p = v0 + j * sides + i, q = v0 + j * sides + ((i + 1) % sides);
-    M.tri(p, q, p + sides); M.tri(q, q + sides, p + sides);
-  }
-  M.smooth(v0, i0);
-  // make sure normals face outward
-  const p0 = cv.getPoint(0.5), k = (v0 + (n >> 1) * sides) * 3;
-  if ((M.P[k] - p0.x) * M.N[k] + (M.P[k + 1] - p0.y) * M.N[k + 1] + (M.P[k + 2] - p0.z) * M.N[k + 2] < 0) {
-    for (let t = i0; t < M.ni; t += 3) { const s = M.I[t]; M.I[t] = M.I[t + 1]; M.I[t + 1] = s; }
-    M.smooth(v0, i0);
-  }
-  return cv;
-}
-
 /** Small glowing mushroom, emitted into the prop kit. */
 export function glowcap(K, x, y, z, s, col, fx) {
   const h = s * (1.1 + K.R() * 1.1), lean = (K.R() - 0.5) * 0.6;

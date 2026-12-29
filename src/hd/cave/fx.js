@@ -221,9 +221,9 @@ export function water(U, rects, y, depth, refl, tintAt) {
         vec3 refl;
         if (uReflOn > .5) {
           vec4 rc = uReflMat*vec4(vW,1.);
-          vec2 uv = rc.xy/max(rc.w,1e-4) + g*vec2(.012,.02);
-          refl = textureLod(uRefl, clamp(uv,.002,.998), 1.).rgb;
-          refl = min(refl, vec3(4.));
+          vec2 uv = rc.xy/max(rc.w,1e-4) + g*vec2(.014,.03);
+          refl = textureLod(uRefl, clamp(uv,.002,.998), 1.5).rgb*.5 + textureLod(uRefl, clamp(uv+vec2(0.,.012),.002,.998), 2.).rgb*.25 + textureLod(uRefl, clamp(uv-vec2(0.,.012),.002,.998), 2.).rgb*.25;
+          refl = refl/(1.+max(refl.r,max(refl.g,refl.b))*.25);
         } else {
           vec3 Rf = reflect(-V, N); refl = ${glc(0x141a44)} + irr*.3;
           for (int i = 0; i < ${NR}; i++) {
@@ -320,7 +320,7 @@ export function opening(U, geo, kind, col) {
           c = sky;
           c = mix(c, ${glc(0x9ab8d8, 1.9)}, 1.-smoothstep(h1-.01,h1+.01,q.y));
           c = mix(c, ${glc(0x8ab070, 1.7)}, 1.-smoothstep(h2-.01,h2+.01,q.y));
-          c = mix(c, uCol*2.4, .25+.5*smoothstep(.2,1.1,r));
+          c = mix(c, uCol*2.2, .4+.45*smoothstep(.1,.8,r));
         }
         gl_FragColor = vec4(hdDim(mix(c, hdFog(c,vW), .4)),1.);
       }`,
@@ -353,31 +353,33 @@ export function threads(U, list, R) {
 export const count = (n) => Math.max(1, Math.round(n * QUALITY.k));
 
 /** Night sky seen through a breach in the cavern wall: moon, stars and drifting cloud. */
-export function nightSky(U, radius) {
+export function nightSky(U, radius, moon = [0.05, 0.12, 0.25]) {
   const m = new THREE.Mesh(new THREE.CircleGeometry(radius, 48), shader({
-    uniforms: U, side: THREE.DoubleSide,
+    uniforms: { ...U, uMoon: { value: new THREE.Vector3(...moon) } }, side: THREE.DoubleSide,
     vertexShader: /* glsl */`varying vec2 vQ; varying vec3 vW; void main(){ vQ=uv*2.-1.; vW=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`,
     fragmentShader: /* glsl */`
-      varying vec2 vQ; varying vec3 vW;
+      uniform vec3 uMoon; varying vec2 vQ; varying vec3 vW;
       void main(){
         vec2 q = vQ;
-        vec3 c = mix(${glc(0x5a78d8, 1.1)}, ${glc(0x101848, 1.2)}, smoothstep(-.6,.8,q.y));
-        vec2 mq = q-vec2(.05,.12); float md = length(mq);
-        c += vec3(.35,.5,1.)*exp(-md*3.2)*1.1 + vec3(.5,.6,1.)*exp(-md*9.)*.8;
-        vec2 g = q*40.; vec2 id = floor(g); float h = hdHash(id);
+        vec3 c = mix(${glc(0x7a78d8, 1.0)}, ${glc(0x0c1440, 1.2)}, smoothstep(uMoon.y-.35,uMoon.y+.4,q.y));
+        vec2 mq = (q-uMoon.xy)*(.25/uMoon.z); float md = length(mq);
+        c += vec3(.3,.42,1.)*exp(-md*2.6)*.8 + vec3(.5,.6,1.)*exp(-md*8.)*.6;
+        vec2 g = q*70.; vec2 id = floor(g); float h = hdHash(id);
         vec2 o = fract(g)-.5-(vec2(hdHash(id+1.3),hdHash(id+7.1))-.5)*.6;
         c += vec3(.8,.9,1.)*step(.8,h)*(1.-smoothstep(0.,.12,length(o)))*(1.5+sin(uTime*2.+h*50.))*smoothstep(.3,.5,md);
         float disc = 1.-smoothstep(.25,.258,md);
         float mar = texture2D(uNoise, mq*1.6+.3).r, mar2 = texture2D(uNoise, mq*4.).b;
-        vec3 moon = vec3(2.6,2.7,3.)*mix(.72,1.05,smoothstep(.35,.65,mar))*(.94+.1*mar2);
+        vec3 moon = vec3(2.1,2.2,2.6)*mix(.72,1.05,smoothstep(.35,.65,mar))*(.94+.1*mar2);
         moon *= .8+.25*smoothstep(.3,-.1,length(mq-vec2(-.06,.06)));
         c = mix(c, moon, disc);
-        float cl = texture2D(uNoise, q*vec2(.5,1.4)+vec2(uTime*.004,0.)).g;
-        float cm = smoothstep(.55,.8,cl)*smoothstep(.5,-.3,q.y)*.8;
+        float cl = texture2D(uNoise, q*vec2(.9,2.6)+vec2(uTime*.004,0.)).g*.7+texture2D(uNoise, q*vec2(2.,5.)+vec2(uTime*.006,.3)).r*.3;
+        float cm = smoothstep(.5,.72,cl)*smoothstep(uMoon.y+.25,uMoon.y-.2,q.y)*.75;
         c = mix(c, mix(${glc(0x3a4a98)}, vec3(1.,1.1,1.6), exp(-md*2.5)), cm);
         // distant ridge
-        float ridge = -.45+.12*sin(q.x*5.+1.)+.15*texture2D(uNoise, vec2(q.x*.8,.2)).r;
-        c = mix(c, ${glc(0x2a3470)}, 1.-smoothstep(ridge-.005,ridge+.005,q.y));
+        float ridge = uMoon.y-.27+.05*sin(q.x*9.+1.)+.1*texture2D(uNoise, vec2(q.x*1.2,.2)).r;
+        c = mix(c, ${glc(0x46509a)}, 1.-smoothstep(ridge-.004,ridge+.004,q.y));
+        float ridge2 = uMoon.y-.34+.04*sin(q.x*13.+3.)+.08*texture2D(uNoise, vec2(q.x*1.7,.7)).g;
+        c = mix(c, ${glc(0x262c68)}, 1.-smoothstep(ridge2-.004,ridge2+.004,q.y));
         gl_FragColor = vec4(hdDim(mix(c, hdFog(c,vW), .25)),1.);
       }`,
   }));

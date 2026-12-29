@@ -27,7 +27,8 @@ export class Cavern {
     const rib = 1 - Math.abs(n3(X * 0.3 + 9, Y * 0.06, Z * 0.3) * 2 - 1);
     const ly = Y / 3.4 + big * 1.6 + X * 0.03, f = ly - Math.floor(ly);
     const step = (smooth(0.0, 0.25, f) * (1 - f)) * smooth(0.3, 0.55, n3(X * 0.12 + 3, ly * 0.4, Z * 0.12));
-    const disp = (big * 4.5 + (rib - 0.55) * 1.8 + step * 0.9) * k;
+    let disp = (big * 4.5 + (rib - 0.55) * 1.8 + step * 0.9) * k;
+    if (disp > 0) disp *= 0.75;
     // walls curve in toward the roof
     const lean = smooth(h * 0.3, h, y) * 3 * k;
     let d = smax(w + disp + lean, (y - h) + big * 3.5 * k + (rib - 0.5) * 1.2 * k, this.shoulder * k);

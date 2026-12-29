@@ -4,7 +4,7 @@ import { QUALITY } from '../shared.js';
 import { CaveScene, MOON } from '../cave/scene.js';
 import { Cavern, tint } from '../cave/cavern.js';
 import { smin } from '../cave/geo.js';
-import { stalagmite, stalactite, column, boulder, buttress, crag, arch, crystal } from '../cave/forms.js';
+import { stalagmite, stalactite, column, boulder, buttress, crag, crystal } from '../cave/forms.js';
 import * as P from '../cave/props.js';
 import * as fx from '../cave/fx.js';
 
@@ -22,17 +22,18 @@ export function build(A) {
   const box = { x0: -84, z0: -112, w: 148, d: 172, y0: -4, h: 48 };
   const C = new CaveScene(A, {
     seed: 77, box, waterY: WATER_Y, rock: 0x8684a8, lightStep: 2.5, key: 0.4,
-    env: { sunDir: [0.5, 0.8, 0.35], sunColor: 0xd8e0ff, sunPower: 1.8, ambSky: [0.3, 0.33, 0.58], ambGround: [0.2, 0.18, 0.32], fog: 0x1a2260, background: 0x0c1030, fogDensity: 0.012, charFill: [0.38, 0.38, 0.5], far: 60, bloom: 1.2, vignette: 0.15 },
+    env: { sunDir: [0.5, 0.8, 0.35], sunColor: 0xd8e0ff, sunPower: 1.8, ambSky: [0.3, 0.33, 0.58], ambGround: [0.2, 0.18, 0.32], fog: 0x1a2260, background: 0x0c1030, fogDensity: 0.012, charFill: [0.45, 0.44, 0.52], far: 60, bloom: 1.2, vignette: 0.15 },
   });
   C.U.uCvScale.value = 2;
-  C.U.uCvArena.value = 0.45;
+  C.U.uCvArena.value = 0.3; C.U.uCvGem.value = 0.85;
   const R = C.R, r = (a, b) => C.r(a, b);
   const loc = (x, z) => [x * AX + z * AZ, -x * AZ + z * AX]; // [along, side]
 
-  const HEART = along(50, 0), BREACH = along(92, 0);
+  const HEART = along(54, -3), BREACH = along(90, 4);
   const lakeD = (x, z) => {
     const [d, s] = loc(x, z);
     let e = (Math.hypot((d - 52) / 36, (s + 6) / 34) - 1) * 30 + (fbm(x * 0.07, z * 0.07, 2) - 0.5) * 8;
+    e = smin(e, Math.max(Math.abs(s - 4) - 22, 60 - d), 6); // the lake runs on out through the breach
     return Math.max(e, 17 - Math.hypot(x, z));
   };
   const wall = (x, z) => {
@@ -42,9 +43,9 @@ export function build(A) {
   };
   const roof = (x, z) => 40 - smooth(15, 70, Math.hypot(x, z)) * 8;
   // a breach high in the far wall opens onto the night sky
-  const breachD = (x, y, z) => { const [d, s] = loc(x, z); return Math.max(Math.hypot(s * 0.85, (y - 22) * 1.1) - 17 + (noise(s * 0.15, y * 0.15) - 0.5) * 6, 60 - d); };
+  const breachD = (x, y, z) => { const [d, s] = loc(x, z); return Math.max(Math.hypot((s - 4) * 0.7, (y - 13) * 1.15) - 15 + (noise(s * 0.15, y * 0.15) - 0.5) * 6, 60 - d); };
   const carve = (x, y, z, d) => (d < -12 ? d : smin(d, breachD(x, y, z), 4));
-  const MINE = [33, 2];
+  const MINE = [30, 2];
   const floor = (x, z) => {
     const d = Math.hypot(x, z);
     if (d < 15.5) return 0;
@@ -73,41 +74,47 @@ export function build(A) {
   };
 
   // ---------- the moon beyond the breach ----------
-  const disc = fx.nightSky(C.U, 48);
-  const [bx, bz] = along(100, 0);
-  disc.position.set(bx, 20, bz); disc.lookAt(0, 20, 0); C.extra.push(disc);
-  // cap the breach so no void shows around the disc
-  C.halo(BREACH[0], 24, BREACH[1], 40, 0x7090ff, 0.18);
-  C.lightAt(...along(78, 0).flatMap((v, i) => (i ? [v] : [v, 14])), 0x7098ff, 2.5, 40, { through: true });
-  {
-    const [ex, ez] = along(58, 4);
-    C.beamL.push({ a: [bx, 30, bz], b: [ex, 0, ez], r0: 9, r1: 13, col: 0x8aa8ff, k: 0.07, fade: 0.6 });
+  const disc = fx.nightSky(C.U, 50, [0.1, 0.04, 0.15]);
+  const [bx, bz] = along(98, 4);
+  disc.position.set(bx, 14, bz); disc.lookAt(bx - AX, 14, bz - AZ); C.extra.push(disc);
+  C.halo(BREACH[0], 15, BREACH[1], 34, 0x7090ff, 0.14);
+  { const [x, z] = along(76, 4); C.lightAt(x, 12, z, 0x7098ff, 2.5, 40, { through: true }); }
+  for (const [s, e, w] of [[8, 14, 5], [2, 4, 4], [14, 22, 3]]) {
+    const [sx, sz] = along(96, s), [ex, ez] = along(62, e);
+    C.beamL.push({ a: [sx, 18, sz], b: [ex, 0, ez], r0: w, r1: w * 1.6, col: 0x8aa8ff, k: 0.06, fade: 0.7 });
   }
 
   // ---------- the heart of the mountain ----------
   const [hx, hz] = HEART;
-  isle(hx, hz, 11, 3.6);
-  for (let i = 0; i < 5; i++) { const a = i * 1.26; crag(C.decor, R, hx + Math.cos(a) * 5, -2, hz + Math.sin(a) * 5, 3.5, r(4.5, 6.5), 3.2, C.rock, { form: 0.5, vein: 1 }); }
+  boulder(C.decor, R, hx, -1.6, hz, 11, 3.6, 9, C.rock, { vein: 1, caus: 0.4, form: 0.4 });
+  for (const [dd, s, h, w] of [[4, -7, 7, 2.6], [5, 6, 5, 2.4], [1, -10, 4.5, 2.2], [0, 10, 4.2, 2], [-6, -5, 3.4, 2.4], [-7, 4, 3.2, 2.2], [7, -2, 6, 3]]) {
+    const [x, z] = along(54 + dd, -3 + s); crag(C.decor, R, x, -2.5, z, w, h, w * 0.9, C.rock, { form: 0.5, vein: 1, caus: 0.3 });
+  }
+  // rocks framing the breach
+  for (let i = 0; i < 14; i++) {
+    const a = 0.15 + (i / 13) * (Math.PI - 0.3), [x, z] = along(84 + r(-3, 3), 4 + Math.cos(a) * 25);
+    boulder(C.decor, R, x, 12 + Math.sin(a) * 16, z, r(5, 8), r(4, 6), r(5, 7), C.rock, { form: 0.2 });
+  }
   veins.push([hx, hz, 30]); taken.push([hx, hz, 14]);
-  C.gemsAt(hx, 2.5, hz, 17, MOON.cyan, [0.05, 1, 0.05], { n: 15, alt: MOON.azure, power: 4, reach: 50, glow: 0.12, base: false });
-  for (const [s, t, len, col] of [[1, 0.5, 12, MOON.silver], [-1, 0.55, 10.5, MOON.azure], [0.6, 0.9, 7, MOON.cyan], [-0.7, 0.95, 6.5, MOON.silver]]) {
+  C.gemsAt(hx, 2, hz, 14, MOON.cyan, [-0.12, 1, 0.05], { n: 15, alt: MOON.azure, power: 4, reach: 50, glow: 0.12, base: false });
+  for (const [s, t, len, col] of [[1, 0.55, 9.5, MOON.silver], [-1, 0.6, 10, MOON.azure], [0.6, 1, 6, MOON.cyan], [-0.7, 1, 6, MOON.silver]]) {
     const [ox, oz] = along(0, s);
     crystal(C.gems, R, new THREE.Vector3(hx + ox * 3, 2, hz + oz * 3 + 1), new THREE.Vector3(ox * t, 1, oz * t + 0.1), len, len * 0.15, col);
   }
-  C.shards(hx, 14, hz, 13, 12, 2.2, MOON.cyan);
+  C.shards(hx, 10, hz, 12, 12, 1.8, MOON.cyan);
   C.refl.push({ x: hx, y: 8, z: hz, col: MOON.cyan, size: 12, k: 1.2 });
 
-  giant(...along(44, -24), 10, MOON.violet, MOON.azure);
-  giant(...along(58, 22), 11, MOON.azure, MOON.violet);
-  giant(...along(30, -20), 5, MOON.cyan, MOON.azure);
-  giant(...along(34, 17), 4.5, MOON.azure, MOON.cyan);
+  giant(...along(46, -26), 10, MOON.violet, MOON.azure);
+  giant(...along(62, 25), 10, MOON.azure, MOON.violet);
+  giant(...along(32, -22), 5, MOON.cyan, MOON.azure);
+  giant(...along(36, 16), 4.5, MOON.violet, MOON.pink);
+  giant(...along(40, -12), 3, MOON.cyan, MOON.silver);
 
   // framing columns and a natural bridge across the lake
-  for (const [d, s, rad] of [[40, -33, 3.5], [44, 30, 3.5], [70, -26, 4], [74, 27, 4]]) { const [x, z] = along(d, s); column(C.decor, x, z, 40, rad, C.rock, { y: -4, form: 0.3 }); taken.push([x, z, rad * 2.5]); }
-  {
-    const a = along(68, -30), b = along(68, 30);
-    const cv = arch(C.decor, [a[0], -3, a[1]], [b[0], -3, b[1]], 34, 3.2, C.rock, { vein: 0.3 });
-    for (const t of [0.25, 0.36, 0.64, 0.75]) { const p = cv.getPoint(t); C.gemsAt(p.x, p.y - 2.2, p.z, r(3.5, 5.5), MOON.cyan, [0, -1, 0], { base: false, n: 6, power: 2, reach: 18 }); }
+  for (const [d, s, rad] of [[38, -36, 3], [34, 30, 3]]) { const [x, z] = along(d, s); column(C.decor, x, z, 40, rad, C.rock, { y: -4, form: 0.3 }); taken.push([x, z, rad * 2.5]); }
+  for (const [a, s] of [[2.3, 1], [0.5, 0.8]]) {
+    const [x, z] = along(83, 4 + Math.cos(a) * 21);
+    C.gemsAt(x, 12 + Math.sin(a) * 12.5, z, 5 * s, MOON.cyan, [0.3, -1, 0.6], { base: false, n: 7, power: 2, reach: 20 });
   }
 
   // cascades down stepped cliffs on both flanks of the lake
@@ -121,32 +128,32 @@ export function build(A) {
     C.falls(x + dx * 0.8, top - 0.3, z + dz * 0.8, w, dx, dz, col, 3);
     taken.push([x, z, w + 6]);
   };
-  cascade(62, -30, -1, 16, 7, 0x58b8ff);
-  cascade(66, 30, 1, 13, 5.5, 0x7088ff);
-  moon(...along(38, 10).flatMap((v, i) => (i ? [v] : [v, WATER_Y])), 5, 0xa8c8ff, { k: 0.18 });
+  cascade(60, -24, -1, 13, 6, 0x58b8ff);
+  cascade(48, 30, 1, 12, 5, 0x7088ff);
+  { const [x, z] = along(42, 13); moon(x, WATER_Y, z, 4.5, 0xa8c8ff, { k: 0.16, sky: false }); }
   { const [x, z] = along(36, -6); C.threads(x, cav.ceil(x, z), z, 18, 140, 8, 0x50c8ff); }
 
   // ---------- mine works on the east shelf ----------
-  const track = P.rails(C, [[29, 20], [30, 10], [30.5, 0], [30.5, -10], [32, -20]], 0.3);
-  P.cart(C, track, 0.3, MOON.cyan); P.cart(C, track, 0.55, null); P.cart(C, track, 0.63, MOON.azure);
+  const track = P.rails(C, [[25, 22], [26.5, 10], [27, 0], [26.5, -10], [26, -22]], 0.3);
+  P.cart(C, track, 0.36, MOON.cyan); P.cart(C, track, 0.56, null); P.cart(C, track, 0.63, MOON.azure);
   const lift = (fn, x, z, ...a) => { C.K.push(0, 0.3, 0); fn(C, x, z, ...a); C.K.pop(); };
-  lift(P.scaffold, 36, -3, -Math.PI / 2, 8, 5);
-  lift(P.scaffold, 36, 8, -Math.PI / 2, 6, 3.4);
-  lift(P.supplies, 34.5, -12, -1.5); lift(P.supplies, 34, 15, -1.7);
-  for (const z of [-14, -5, 4, 13]) P.lampPost(C, 27.5, z, Math.PI, 0.3);
-  for (const z of [-12, 0, 12]) P.support(C, 30.5, z, 0, 8, 7, { lamp: 0, y: 0.3 });
-  P.stringLights(C, [26.5, 7, -12], [26.5, 7, 0], 10, 0xffb050, 1.2); P.stringLights(C, [26.5, 7, 0], [26.5, 7, 12], 10, 0xffb050, 1.2);
-  C.lightAt(31, 6, 0, 0xffa050, 2, 26);
-  const onMine = (x, z) => x > 24 && z > -24 && z < 24;
+  lift(P.scaffold, 32, -4, -Math.PI / 2, 9, 6);
+  lift(P.scaffold, 32, 8, -Math.PI / 2, 7, 4);
+  lift(P.supplies, 30.5, -13, -1.5); lift(P.supplies, 30.5, 15, -1.7); lift(P.supplies, 30, 2.2, -1.6);
+  for (const z of [-15, -6, 4, 13]) P.lampPost(C, 24.3, z, Math.PI, 0.3);
+  for (const z of [-12, 0, 12]) P.support(C, 27, z, 0, 7, 7.5, { lamp: 0, y: 0.3 });
+  P.stringLights(C, [23.5, 7.4, -12], [23.5, 7.4, 0], 10, 0xffb050, 1.2); P.stringLights(C, [23.5, 7.4, 0], [23.5, 7.4, 12], 10, 0xffb050, 1.2);
+  for (const z of [-8, 6]) C.lightAt(29, 6, z, 0xffa050, 2.2, 24);
+  const onMine = (x, z) => x > 21 && z > -25 && z < 25;
 
   // ---------- the rest of the ring ----------
   giant(24, 34, 10, MOON.violet, MOON.azure);
   giant(-10, 38, 11, MOON.azure, MOON.cyan);
   giant(-34, 20, 9, MOON.violet, MOON.pink);
   giant(36, -28, 8, MOON.cyan, MOON.azure);
-  moon(-20, 1, 30, 4, 0xa8c8ff);
+  moon(-20, 1, 30, 4, 0xa8c8ff, { sky: false });
   // soft moonlight over the fighting ground
-  C.bake.shaft(0, 0, 0, 11, D, 0xc8d4ff, 0.55);
+  C.bake.shaft(0, 0, 0, 13, D, 0xeee4ff, 0.7, true);
 
   const zone = (x, z) => (z > 15 ? (x > 5 ? MOON.violet : MOON.azure) : x < -20 ? MOON.violet : MOON.cyan);
   for (let i = 0; i < 40; i++) {
@@ -201,13 +208,13 @@ export function build(A) {
   const q = clamp(Math.sqrt(QUALITY.k), 0.7, 1.1);
   cav.build(C, {
     s: 2 / q, fs: 1.25, y0: -6, top: 50,
-    near: (x, z) => { const [d, s] = loc(x, z); return d > 55 && Math.abs(s) < 32; },
+    near: (x, z) => { const [d, s] = loc(x, z); return d > 55 && Math.abs(s - 4) < 36; },
     color: (x, y, z) => tint(0x8684a8, 0x565c98, smooth(8, 36, y)),
-    floorCol: (x, y, z) => tint(0x7c7a9a, 0x928aa4, fbm(x * 0.06, z * 0.06, 2) * 1.6 - 0.3),
-    path: (x, z) => (1 - smooth(6, 11.5, Math.hypot(x * 1.2, z * 0.9))) * 0.75,
+    floorCol: (x, y, z) => tint(0x807c98, 0x9a8ea0, fbm(x * 0.06, z * 0.06, 2) * 1.6 - 0.3),
+    path: (x, z) => (1 - smooth(4, 12, Math.hypot(x * 1.2, z * 0.9))) * 0.62,
     wet: lakeD, vein: veinAt,
   });
-  C.pool([{ x0: -80, z0: -100, w: 120, d: 110, s: 1.5 }], (x, z) => (cav.W.at(x, z) > 8 || lakeD(x, z) > 2.5 ? -1 : WATER_Y - floor(x, z)), () => 0x3888f0);
+  C.pool([{ x0: -80, z0: -110, w: 120, d: 120, s: 1.5 }], (x, z) => ((cav.W.at(x, z) > 8 && loc(x, z)[0] < 70) || lakeD(x, z) > 2.5 ? -1 : WATER_Y - floor(x, z)), () => 0x3888f0);
   for (let i = 0; i < 14; i++) { const [x, z] = along(r(28, 80), r(-28, 24)); C.mist(x, r(1, 3), z, r(10, 18), 0x5080ff, 0.07); }
   C.lightAt(hx, 3, hz + 10, 0x4090ff, 1, 36);
   C.lightAt(0, 14, 0, 0x8090ff, 0.45, 34);
@@ -215,12 +222,12 @@ export function build(A) {
   C.finish({ shadows: false });
 
   A.dust = 0x9a94b8;
-  A.focus = new THREE.Vector3(hx, 9, hz);
+  A.focus = new THREE.Vector3(hx, 8, hz);
   A.camLimit = 21;
   A.floorAt = (x, z) => Math.max(WATER_Y, floor(x, z));
   A.waterDist = lakeD;
   A.water = { ripple: (x, z, s) => C.ripple(x, z, s), setReflections: (on) => C.water.setReflections(on) };
-  const [i0x, i0z] = along(17, 9), [i1x, i1z] = along(10, 15);
-  A.intro = { pos: [[i0x, 7, i0z], [i1x, 7.5, i1z], [14, 5, 2], [8.5, 2.8, 11]], look: [[hx, 12, hz], [hx * 0.7, 8, hz * 0.7], [-3, 2, -8], [-0.5, 1.3, -1.5]] };
+  const [i0x, i0z] = along(16, 11), [i1x, i1z] = along(9, 16), [l0x, l0z] = along(60, 4);
+  A.intro = { pos: [[i0x, 4, i0z], [i1x, 6, i1z], [14, 5, 2], [8.5, 2.8, 11]], look: [[l0x, 10, l0z], [hx * 0.7, 7, hz * 0.7], [-3, 2, -8], [-0.5, 1.3, -1.5]] };
   return true;
 }
