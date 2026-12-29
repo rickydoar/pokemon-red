@@ -28,7 +28,7 @@ export function build(ctx) {
   const dist = (x, z, o) => Math.hypot(x - o.x, z - o.z);
 
   // The shared forest mood brings its own sun angle and dappled ground.
-  const mood = MOOD.MOODS && MOOD.MOODS.forest, dappled = !!(mood && F.C);
+  const moods = Object.getOwnPropertyDescriptor(MOOD, 'MOODS')?.value, mood = moods?.forest, dappled = !!(mood && F.C);
   const sun = mood && mood.sunDir ? V(...mood.sunDir).normalize() : LOOK.sunDir.clone();
 
   const glows = [], smoke = [], fires = [], flies = [], pools = [], glades = [];
@@ -267,8 +267,8 @@ export function build(ctx) {
   { const p = find(100, 7, 1.8, 14) || find(64, 7, 1.8, 14) || find(160, 7, 1.8, 14); if (p) { for (let i = 0; i < 10; i++) { const a = (i / 10) * TAU; shroom(i % 3 ? 'red' : 'amber', p.x + Math.cos(a) * 1.7, p.z + Math.sin(a) * 1.7, 0.7 + D() * 0.3); } place('carpet-w', p.x, p.z, 1.1); ctx.take(p.x, p.z, 2.4); flies.push({ x: p.x, y: F.height(p.x, p.z), z: p.z, r: 2.5, n: 12 }); } }
 
   let logs = 0;
-  for (let i = 0; i < 500 && logs < 16; i++) {
-    const p = trail.at(8 + R() * (trail.len - 20), (R() < 0.5 ? -1 : 1) * (6 + R() * 12)), sc = 0.9 + R() * 0.5;
+  for (let i = 0; i < 800 && logs < 16; i++) {
+    const p = trail.at(14 + ((logs + R()) / 16) * (trail.len - 30), (R() < 0.5 ? -1 : 1) * (6.5 + R() * 11)), sc = 0.9 + R() * 0.5;
     const ry = Math.atan2(-p.dz, p.dx) + (R() - 0.5) * 1.4, ax = Math.cos(ry), az = -Math.sin(ry);
     const pts = [-2.2, -1.1, 0, 1.1, 2.2].map((d) => [p.x + ax * d * sc, p.z + az * d * sc]);
     if (!pts.every(([x, z]) => okFloor(x, z, 0.8)) || Math.abs(F.height(...pts[0]) - F.height(...pts[4])) > 1.2) continue;
@@ -278,9 +278,9 @@ export function build(ctx) {
     logs++;
   }
   let stumps = 0;
-  for (let i = 0; i < 300 && stumps < 14; i++) {
-    const p = trail.at(6 + R() * (trail.len - 12), (R() < 0.5 ? -1 : 1) * (5 + R() * 10)), sc = 0.9 + R() * 0.6;
-    if (!okFloor(p.x, p.z, 1)) continue;
+  for (let i = 0; i < 400 && stumps < 12; i++) {
+    const p = trail.at(14 + ((stumps + R()) / 12) * (trail.len - 30), (R() < 0.5 ? -1 : 1) * (6 + R() * 9)), sc = 0.9 + R() * 0.5;
+    if (!okFloor(p.x, p.z, 1) || !ctx.owns(p.x, p.z)) continue;
     if (has('stump')) ctx.add('stump', p.x, p.z, sc * 1.15); else place('stump', p.x, p.z, sc, { ry: R() * TAU });
     if (G.edgeDist(p.x, p.z) < 1) area.circ(p.x, p.z, 0.55 * sc);
     ctx.take(p.x, p.z, 1.3); stumps++;
