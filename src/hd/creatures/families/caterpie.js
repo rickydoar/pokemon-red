@@ -26,7 +26,7 @@ export const LIB = /* glsl */`
 float kFill(float d){ float w = clamp(fwidth(d), 1e-5, .03)*.8; return 1.-smoothstep(-w, w, d); }
 float kSmax(float a, float b, float k){ return -cSmin(-a, -b, k); }
 // Happy arch and hurt chevron shared by the custom eyes. x points outward.
-float kHappy(vec2 e, float r, float w){ vec2 h = e + vec2(0., r*.55); return max(abs(length(h*vec2(1.,1.05))-r)-w, -h.y+r*.2); }
+float kHappy(vec2 e, float r, float w){ vec2 h = vec2(abs(e.x), e.y + r*.55); vec2 n = vec2(.94, .34); return (n.x*h.y > n.y*h.x ? abs(length(h)-r) : length(h-n*r)) - w; }
 float kHurt(vec2 e, float r, float w){ return min(cSeg(e, vec2(r*.75,r*.7), vec2(-r*.7,0.)), cSeg(e, vec2(r*.75,-r*.7), vec2(-r*.7,0.)))-w; }
 `;
 
