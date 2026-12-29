@@ -626,7 +626,7 @@ const MAP = {
 };
 const mapPose = (o = {}) => { const r = {}; for (const k in o) r[MAP[k] || k] = o[k]; return r; };
 const ZERO = { hy: 0, hz: 0, lean: 0, hp: 0, sq: 0, up: 0, fw: 0, bend: 0, angry: 0, mouth: 0, flap: 0, tLift: 0, tCurl: 0, ear: 0, aux: 0, fz: 0, wag: 0 };
-export const starClip = (dur, keys, extra) => clip(dur, keys.map(([t, o, e]) => [t, mapPose(o), e]), extra);
+const starClip = (dur, keys, extra) => clip(dur, keys.map(([t, o, e]) => [t, mapPose(o), e]), extra);
 
 class Spinner {
   constructor(period) { this.a = 0; this.v = 0; this.goal = null; this.period = period; }
@@ -648,7 +648,7 @@ class Spring { constructor(k, c) { this.x = 0; this.v = 0; this.k = k; this.c = 
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _v = V3(), _w = V3(), _m = new THREE.Matrix4(), ZA = V3(0, 0, 1);
 
 /** Default star choreography. `two` marks a body with an independent rear star. */
-export function starClips({ two = false, sp = 1 } = {}) {
+function starClips({ two = false, sp = 1 } = {}) {
   const W = (v) => (two ? { whirl: v * 0.75 * sp, prop: -v * 1.2 } : { whirl: v * sp });
   const PR = two ? 1 : 0;
   const wind = { z: -0.12, y: -0.03, tilt: -0.3, roll: 0.5, curl: 0.35, sq: 0.08, glow: 0.4, ...W(-5) };
