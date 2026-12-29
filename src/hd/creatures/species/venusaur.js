@@ -29,8 +29,19 @@ export default saur({
   },
   shiny: { skin: 0x8cc878, skin2: 0x62a464, spot: 0x72ae68, ear: 0xf0902a, ink: 0x1e3420, iris: 0xe0b020, iris2: 0xffe060, iris3: 0x8a5a10, bloom: 0xffd84a, bloom2: 0xe09a2a, bloom3: 0xfff0a0, crown: 0xf4d8a0, trunk: 0xb08a30, leaf: 0x5cb04a, leaf2: 0x2e7a40, leaf3: 0xa0d860 },
   outline: 0x16384a,
-  rig: { drop: 0.075, stride: 0.075, step: 0.05, cadence: 1.25, bob: 0.014, sway: 0.05, jaw: 0.2, walk: true, duty: 0.68, head: 0.8 },
-  style: { hop: 0.4, rear: 0.7, heavy: 1, slow: 1.15, crouch: 0.04 },
+  rig: { drop: 0.075, stride: 0.09, step: 0.06, cadence: 1.25, bob: 0.014, sway: 0.05, jaw: 0.2, walk: true, duty: 0.68, head: 0.8 },
+  style: {
+    hop: 0.4, rear: 0.7, heavy: 1, slow: 1.15, crouch: 0.04,
+    custom({ clips, fast, fidgets, c, inhale, exhale }) {
+      // the bloom gathers sunlight before the blast
+      const gather = { ...inhale, bloom: 1.4, glow: 0.8, lift: 0.9 };
+      clips.shoot = c(1.0, [[0, {}], [0.28, gather, 'out'], [0.4, { ...exhale, shake: 0.8, glow: 0.8 }, 'snap'], [0.78, { ...exhale, hz: 0.05, shake: 0.4, bloom: -0.3 }], [1, {}]]);
+      fast.shoot = c(0.8, [[0, gather], [0.15, { ...exhale, shake: 0.8, glow: 0.8 }, 'snap'], [0.7, { ...exhale, hz: 0.05, shake: 0.3 }], [1, {}]]);
+      // a slow, rumbling huff
+      fidgets.push(c(3.0, [[0, {}], [0.3, { rear: 0.06, hp: -0.12, bloom: 0.8, shut: 0.8, blink: 0.4, lift: 0.4 }], [0.5, { hy: -0.03, hp: 0.08, sq: 0.05, mouth: 1.1, shake: 0.5, rustle: 1, lift: -0.3, spread: 0.6, bloom: -0.3 }, 'out'],
+        [0.75, { hy: -0.02, hp: 0.05, mouth: 1, shake: 0.2, rustle: 0.4 }], [1, {}]]));
+    },
+  },
   build(K) {
     const S = K.S;
     K.body({
@@ -66,9 +77,9 @@ export default saur({
 
     // plant
     const base = V(0, 0.47, -0.1);
-    K.sway('plant', 'chest', base, { amp: 0.35, grow: 0.02, lift: 0.04, stiff: 60 });
+    K.sway('plant', 'chest', base, { amp: 0.25, grow: 0.02, lift: 0.03, stiff: 60 });
     // [azimuth, length, half width, rise, tip height]
-    const AZ = [[0, 0.62, 0.2, 0.25, 0.16], [1.25, 0.7, 0.23, 0.3, 0.16], [2.05, 0.7, 0.27, 0.2, 0.03], [2.75, 0.7, 0.27, 0.2, 0.03]];
+    const AZ = [[0, 0.62, 0.2, 0.25, 0.16], [1.35, 0.7, 0.23, 0.3, 0.15], [2.1, 0.7, 0.27, 0.2, 0.03], [2.75, 0.7, 0.27, 0.2, 0.03]];
     let li = 0;
     for (const [az0, len, width, rise, tipY] of AZ) for (const sg of az0 ? [1, -1] : [1]) {
       const az = az0 * sg, front = Math.max(0, Math.cos(az));
@@ -78,10 +89,10 @@ export default saur({
     }
     // trunk
     const tb = base.clone().add(V(0, 0.02, 0)), th = 0.36, tw = K.chainW(['plant', 'trunk'], [0, 0.4]);
-    K.sway('trunk', 'plant', tb, { amp: 0.3, grow: 0.0, lift: 0.03, breathe: 0, damp: 9 });
+    K.sway('trunk', 'plant', tb, { amp: 0.2, grow: 0.0, lift: 0.02, breathe: 0, damp: 10, steady: 0.6 });
     K.lathe(tb, (t) => [0.12 - 0.012 * t + 0.018 * Math.sin(t * Math.PI) + Math.max(0, 0.25 - t) * 0.2 + Math.max(0, t - 0.85) * 0.3, t * th], { mat: MAT.trunk, nu: 20, nv: 8, w: (u, v) => tw(v), ao: (u, v) => 0.65 + 0.35 * Math.sin(v * Math.PI) });
     const top = tb.clone().add(V(0, th, 0));
-    K.sway('bloom', 'trunk', top, { amp: 0.35, grow: 0.07, lift: 0.04, damp: 9 });
+    K.sway('bloom', 'trunk', top, { amp: 0.25, grow: 0.07, lift: 0.03, damp: 10 });
     for (let i = 0; i < 5; i++) {
       const az = (i / 5) * Math.PI * 2 + Math.PI / 5;
       K.petal({ name: 'pt' + i, parent: 'bloom', at: top.clone().add(V(Math.sin(az) * 0.07, 0, Math.cos(az) * 0.07)), az, len: 0.5, width: 0.29, seed: ((i * 2) % 5) / 5 + 0.05,

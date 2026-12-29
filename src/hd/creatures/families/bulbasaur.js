@@ -266,6 +266,8 @@ class Kit {
     const floorY = M.top(0) - o.gap, th = o.gap * (o.tongueH ?? 0.7);
     const tc = V(0, floorY - 0.005, (front + rear) / 2), tr = V(tw, th, (front - rear) / 2);
     M.tongue = [tc, tr];
+    // teeth and tongue tuck away as the jaw closes
+    S.bone('tuckU', 'head', A3(hinge)); S.bone('tuckL', 'chin', A3(hinge)); S.bone('tongue', 'chin', A3(tc)); S.on('head');
     this.G.grid(20, 8, (u, v) => {
       const a = u * TAU, e = lerp(-0.5, 1.5708, v), ce = Math.cos(e), se = Math.sin(e);
       const x = Math.sin(a) * ce, z = Math.cos(a) * ce;
@@ -273,13 +275,13 @@ class Kit {
       // follow the curve of the jaw so the tongue fills the opening
       const lift = (M.top(Math.abs(x) * 0.6) - M.gapAt(Math.abs(x) * 0.6) - floorY) * 0.8;
       return V(tc.x + x * tr.x, tc.y + se * tr.y - groove + lift, tc.z + z * tr.z - x * x * 0.03);
-    }, { mat: MAT.tongue, wrap: true, w: this.rigid('chin'), uv: (u, v) => [u, v, 1, 0, 0, 0] });
+    }, { mat: MAT.tongue, wrap: true, w: this.rigid('tongue'), uv: (u, v) => [u, v, 1, 0, 0, 0] });
     for (const [t, w, h, lower] of o.teeth || []) for (const sg of [1, -1]) {
       const c = at(t, lower ? 'lo' : 'up'), g = M.gapAt(t), d = dirAt(t, sg);
       const a = V(c.x * sg, lower ? M.top(t) - g - 0.014 : M.top(t) + 0.014, c.z).addScaledVector(d, -(o.inset ?? 0.022)), s = lower ? 1 : -1;
       const b = a.clone().add(V(0, s * (h + 0.014), 0));
       const R = (k) => w * Math.pow(1 - k, 0.85) + 0.0015;
-      this.G.blade(spineOf([a, a.clone().lerp(b, 0.5), b], A3(d)), R, (k) => R(k) * 0.6, { mat: MAT.claw, nu: 8, nv: 4, wAt: this.rigid(lower ? 'chin' : 'head'), aoAt: (x, k) => 0.9 + 0.1 * k });
+      this.G.blade(spineOf([a, a.clone().lerp(b, 0.5), b], A3(d)), R, (k) => R(k) * 0.6, { mat: MAT.claw, nu: 8, nv: 4, wAt: this.rigid(lower ? 'tuckL' : 'tuckU'), aoAt: (x, k) => 0.9 + 0.1 * k });
     }
     this.M = M;
   }
@@ -471,7 +473,7 @@ class Kit {
     const at = V(o.at), dir = V(Math.sin(o.az), 0, Math.cos(o.az)), L = o.len;
     const pts = o.path.map(([r, y]) => at.clone().addScaledVector(dir, r * L).add(V(0, y * L, 0)));
     const axis = V(dir.z, 0, -dir.x);
-    this.sway(o.name, o.parent, pts[0], { axis, az: o.az, amp: o.amp ?? 0.4, lift: o.lift ?? 0.16, droopK: 0.8, stiff: 90, damp: 9, phase: o.phase, grow: 0.03 });
+    this.sway(o.name, o.parent, pts[0], { axis, az: o.az, amp: o.amp ?? 0.25, lift: o.lift ?? 0.1, droopK: o.droopK ?? 0.5, stiff: 90, damp: 10, phase: o.phase, grow: 0.02 });
     const sp = spineOf(pts, [0, 1, 0]), W = o.width, seed = o.seed ?? this.rand();
     const prof = o.prof || ((t) => 0.18 + 0.82 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.08 + t * 0.92)), 0.6));
     this.G.blade(sp, (t) => W * prof(t), (t) => (o.thick || 0.012) * (0.4 + 0.6 * Math.sin(Math.PI * Math.min(0.97, t + 0.03))), {
@@ -753,7 +755,7 @@ function plantCode(K) {
       col=mix(col,C_bloom3*1.06,smoothstep(.7,.92,ax)*(1.-smoothstep(.93,1.,ax))*.4);
     }
   }
-  if(mat>1.5 && mat<7.5 && uX.x>.01){ float gk=uX.x*glowK*(.7+.3*sin(uFace.w*8.-t*7.)); col=mix(col,C_glow,clamp(gk*.5,0.,.6)); gGlow=gk*.6; }
+  if(mat>1.5 && mat<7.5 && uX.x>.01){ float gk=uX.x*glowK*(.7+.3*sin(uFace.w*8.-t*7.)); col=mix(col,C_glow,clamp(gk*.45,0.,.55)); gGlow=gk*.55; }
 `;
 }
 
@@ -938,7 +940,7 @@ export function saurClips(s = {}) {
   const inhale = { hz: -0.06, hy: -0.03, rear: 0.16 * rear, hp: -0.25, sq: 0.06, angry: 0.8, mouth: 0.25, bloom: 1.2, lift: 0.7, spread: -0.3, glow: 0.4, ear: 0.3, fx: 0.02 };
   const exhale = { hz: 0.07, hy: -0.035, rear: -0.05, hp: -0.12, sq: -0.04, angry: 1, mouth: 1.15, bloom: -0.5, lift: 0.2, spread: 1, rustle: 1, glow: 0.6, ear: -0.7, shake: 0.5, fx: 0.03, fz: 0.04 };
   const hit = { z: -0.07, hz: -0.05, rear: 0.18 * rear, hp: -0.3, hr: 0.18, hyaw: 0.2, sq: 0.08, hurt: 1, mouth: 0.7, lift: 0.7, ear: -0.9, fyL: 0.04, fzL: -0.03, shut: 0 };
-  const ko = { down: 1, blink: 1, mouth: 0.35, hp: s.koHead ?? 0.12, hr: 0.16, hyaw: 0.15, side: 0.12, fx: 0.07, fz: 0.07, bz: -0.06, lift: -1, spread: 0.3, bloom: -0.6, ear: -1 };
+  const ko = { down: 1, blink: 1, mouth: 0.3, hp: s.koHead ?? 0.2, hr: 0.22, hyaw: 0.18, side: 0.14, sq: 0.06, fx: 0.09, fz: 0.1, bz: -0.09, lift: -1, spread: 0.3, bloom: -0.6, ear: -1 };
   const land = { hy: -crouchY, sq: 0.1, happy: 1, mouth: 0.6, blush: 1, wag: 1.5, lift: -0.4, ear: -0.3 };
   const cheer = { y: 0.16 * hop, sq: -0.08, rear: 0.2, hp: -0.22, happy: 1, mouth: 1, blush: 1, feet: 0.05 * hop, fz: 0.04, bz: -0.04, lift: 0.9, spread: 0.8, bloom: 0.8, rustle: 1, wag: 1.5, ear: 0.7 };
   const guard = { hy: -crouchY * 1.2, hz: -0.03, hp: 0.2, sq: 0.07, fx: 0.04, angry: 0.9, blink: 0.25, lift: -0.6, spread: -0.8, bloom: -0.4, ear: -0.8, shut: 1 };
@@ -985,6 +987,7 @@ export function saurClips(s = {}) {
     c(3.0, [[0, {}], [0.2, { rear: -0.08, hp: 0.3, hyaw: 0.15, hz: 0.02 }], [0.3, { rear: -0.08, hp: 0.24, hyaw: 0.18, hz: 0.03 }], [0.38, { rear: -0.08, hp: 0.3, hyaw: 0.1, hz: 0.03 }], [0.46, { rear: -0.08, hp: 0.24, hyaw: -0.05, hz: 0.03 }],
       [0.62, { rear: 0.06, hp: -0.15, hr: 0.18, wide: 1, ear: 0.8, lift: 0.6, mouth: 0.3 }, 'back'], [0.82, { rear: 0.04, hp: -0.1, hr: 0.18, wide: 0.6, ear: 0.6, lift: 0.4, mouth: 0.3 }], [1, {}]]),
   ];
+  s.custom?.({ clips, fast, fidgets, c, crouch, roar, wind, strike, follow, inhale, exhale, land, cheer });
   return {
     clips, fast, fidgets,
     battle: { ...ZERO, ...pose({ hy: -0.025, rear: -0.04, hp: -0.04, fzL: 0.04, fzR: -0.02, fx: 0.02, angry: 0.5, lift: 0.25, spread: 0.3, ear: -0.2, ...(s.battle || {}) }) },
@@ -1064,7 +1067,12 @@ function makeRig(K, ctx, spec) {
     if (chest) chest.rotation.y += hyaw * 0.25;
     head.rotation.set(clamp(o.hp * hk, -0.35, 0.3) * 0.85 + rear * 0.5 + headS.x * 0.5 + Math.sin(gp * 2 + 2) * 0.03 * mv, hyaw * 0.6 - yaw * 0.3, clamp(o.hr * hk, -0.3, 0.3) * 0.8 - roll * 0.5);
     if (chest) head.scale.set(1 / chest.scale.x, 1 / chest.scale.y, 1);
-    if (chin && K.M.maw) { const op = clamp(Math.max(o.mouth, K.M.idle * (1 - shut)), 0, 1.3); chin.rotation.x = -(1 - op) * K.M.shut * 0.95 + o.jaw * 0.2; }
+    if (chin && K.M.maw) {
+      const op = clamp(Math.max(o.mouth, K.M.idle * (1 - shut)), 0.12, 1.25); chin.rotation.x = -(1 - op) * K.M.shut * 0.95;
+      const k = 1 - smooth(0.25, 0.7, op), tuck = k * K.M.gap * 0.3;
+      B.tuckU.position.y += tuck; B.tuckL.position.y -= tuck * 0.8; B.tuckU.position.z -= tuck; B.tuckL.position.z -= tuck;
+      B.tongue.scale.set(1 - 0.3 * k, 1 - 0.6 * k, 1 - 0.4 * k);
+    }
     else if (chin) { const op = clamp(Math.max(o.mouth, (K.M.rest || 0) * (1 - 0.75 * shut)), 0, 1.3) - (K.M.rest || 0); chin.rotation.x = (Math.max(op, -0.3) + o.jaw) * R.jaw; }
 
     for (const e of ears) {
@@ -1092,7 +1100,8 @@ function makeRig(K, ctx, spec) {
         s.b.quaternion.premultiply(_q);
         if (s.grow) s.b.scale.setScalar(1 + Sp * s.grow);
       } else {
-        s.b.rotation.set(s.sx.x * 0.5 + idle * 0.6 + rus * 0.5 - L * (s.lift ?? 0.08), 0, s.sz.x * 0.5 + Math.sin(t * 1.3 + ph) * 0.02 * a + Math.sin(gp + 1) * 0.04 * mv * a);
+        const keep = s.steady || 0;
+        s.b.rotation.set(s.sx.x * 0.5 + idle * 0.6 + rus * 0.5 - L * (s.lift ?? 0.08) - (hips.rotation.x + chest.rotation.x) * keep, 0, s.sz.x * 0.5 + Math.sin(t * 1.3 + ph) * 0.02 * a + Math.sin(gp + 1) * 0.04 * mv * a - (hips.rotation.z + chest.rotation.z) * keep);
         const g = (s.grow ?? 0.08) * Bl + breath * (s.breathe ?? 0.012);
         s.b.scale.set(1 + g, 1 + g * 0.6 - s.sx.x * 0.1, 1 + g);
       }
@@ -1168,7 +1177,7 @@ export function saur(spec) {
       ctx.u.uX = { value: new THREE.Vector4() };
       if (ctx.shiny && spec.shinyGlow) ctx.u.uGlowC.value.set(spec.shinyGlow);
       ctx.rig = makeRig(K, ctx, spec);
-      return {};
+      return { update() { ctx.u.uFace.value.z *= 0.3; } };
     },
     // 'float' keeps the runtime from driving the legs; the rig below owns locomotion.
     anim: { plan: 'float', fall: 'slump', slump: 0, squash: 0.7, energy: 0.8, breath: 3, stride: 0.1, lift: 0.06, ...A, pose: (ctx) => ctx.rig(ctx.dt) },

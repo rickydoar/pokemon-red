@@ -12,8 +12,20 @@ export default saur({
   },
   shiny: { skin: 0xa8d070, skin2: 0x80b45c, spot: 0x5c963a, spot2: 0x5c963a, ink: 0x24361a, leaf: 0x4aa83a, leaf2: 0x2a7034, leaf3: 0x9ccc48, bloom: 0xffb02a, bloom2: 0xd8601a, bloom3: 0xffe070, glow: 0xfff0a0 },
   outline: 0x1a3c50,
-  rig: { drop: 0.105, stride: 0.09, step: 0.06, cadence: 1.8, bob: 0.018, sway: 0.05, jaw: 0.14 },
-  style: { hop: 0.75, rear: 0.9, slow: 1.05 },
+  rig: { drop: 0.105, stride: 0.1, step: 0.065, cadence: 1.8, bob: 0.018, sway: 0.05, jaw: 0.14 },
+  style: {
+    hop: 0.75, rear: 0.9, slow: 1.05,
+    custom({ clips, fidgets, c }) {
+      // paw the ground twice, then flare the fronds with a snort
+      clips.taunt = c(1.4, [[0, {}], [0.12, { fyL: 0.06, fzL: 0.08, hp: 0.12, angry: 0.8, hy: -0.02, lift: -0.2 }, 'out'], [0.24, { fzL: -0.06, hp: 0.15, angry: 1, hy: -0.03 }, 'in'],
+        [0.36, { fyL: 0.06, fzL: 0.08, hp: 0.12, angry: 1, hy: -0.02, lift: -0.3, spread: -0.4 }, 'out'], [0.48, { fzL: -0.06, hp: 0.15, angry: 1, hy: -0.04, sq: 0.06 }, 'in'],
+        [0.62, { rear: 0.14, hp: -0.22, angry: 1, mouth: 1, lift: 1, spread: 1, bloom: 1.1, rustle: 1, shake: 0.4, ear: 0.5, glow: 0.3 }, 'back'],
+        [0.82, { rear: 0.1, hp: -0.15, angry: 1, mouth: 0.8, lift: 0.8, spread: 0.9, bloom: 0.8, rustle: 0.6 }], [1, {}]]);
+      // flex the fronds proudly
+      fidgets.push(c(2.4, [[0, {}], [0.2, { rear: 0.08, hp: -0.15, lift: 1, spread: 1, bloom: 0.6, rustle: 0.5 }, 'back'], [0.4, { rear: 0.06, hp: -0.1, lift: 0.3, spread: 0.4, bloom: 0.3 }],
+        [0.6, { rear: 0.08, hp: -0.15, hr: 0.1, lift: 1, spread: 1, bloom: 0.8, rustle: 0.6, blink: 0.3 }, 'back'], [0.8, { rear: 0.05, hp: -0.1, hr: 0.1, lift: 0.7, spread: 0.7, bloom: 0.5 }], [1, {}]]));
+    },
+  },
   build(K) {
     K.body({
       torso: [[0, 0.31, -0.16], [0.255, 0.195, 0.25]], chest: [[0, 0.31, 0.06], [0.255, 0.195, 0.22]], neck: [[0, 0.37, 0.15], [0.23, 0.16, 0.16]],
@@ -62,7 +74,7 @@ export default saur({
     ];
     let i = 0;
     for (const [az, len, path, up] of L) for (const sg of [1, -1]) {
-      K.leaf({ name: 'lf' + i, parent: 'plant', at: base.clone().add(V(Math.sin(az * sg) * 0.1, 0.03, Math.cos(az * sg) * 0.1)), az: az * sg, len, path, up, width: 0.22, n: 8, blunt: 0.5, phase: i * 1.7, droop: 0.15 });
+      K.leaf({ name: 'lf' + i, parent: 'plant', at: base.clone().add(V(Math.sin(az * sg) * 0.1, 0.03, Math.cos(az * sg) * 0.1)), az: az * sg, len, path, up, width: 0.22, n: 8, blunt: 0.5, phase: i * 1.7, droop: 0.15, lift: az < 2 ? 0.1 : 0.18, droopK: az < 2 ? 0.8 : 0.5 });
       i++;
     }
     K.occluders = [[0, 0.5, -0.17, 0.25, 0.6]];

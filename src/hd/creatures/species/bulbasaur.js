@@ -12,8 +12,18 @@ export default saur({
   },
   shiny: { skin: 0xaed47a, skin2: 0x84b862, spot: 0x5a9a3a, spot2: 0x5a9a3a, ear: 0x5a9a3a, ink: 0x24361a, leaf: 0x3aa848, leaf2: 0x1c7040, leaf3: 0x7ccc50 },
   outline: 0x1c4a4a,
-  rig: { drop: 0.065, stride: 0.085, step: 0.06, cadence: 2.1, bob: 0.02, sway: 0.06, jaw: 0.12 },
-  style: { hop: 1, rear: 1 },
+  rig: { drop: 0.065, stride: 0.1, step: 0.07, cadence: 2.1, bob: 0.02, sway: 0.06, jaw: 0.12 },
+  style: {
+    hop: 1, rear: 1,
+    custom({ clips, fidgets, c, land, cheer }) {
+      // three quick, bouncy hops
+      const up = (k) => ({ ...cheer, y: 0.13 + 0.03 * k, hr: k % 2 ? 0.18 : -0.15, twist: k % 2 ? 0.15 : -0.15 });
+      clips.happy = c(1.5, [[0, {}], [0.1, land, 'out'], [0.24, up(0), 'out'], [0.36, land, 'in'], [0.5, up(1), 'out'], [0.62, land, 'in'], [0.76, up(2), 'out'], [0.88, land, 'in'], [1, {}]]);
+      // playful bounce from paw to paw
+      fidgets.push(c(1.8, [[0, {}], [0.15, { hy: -0.03, happy: 1, mouth: 0.6, side: 0.1 }], [0.3, { y: 0.06, side: -0.12, hr: -0.2, happy: 1, mouth: 0.8, fyR: 0.05, lift: 0.7, bloom: 0.5, ear: 0.6 }, 'out'],
+        [0.45, { hy: -0.03, sq: 0.06, happy: 1, mouth: 0.6, side: -0.1 }, 'in'], [0.6, { y: 0.06, side: 0.12, hr: 0.2, happy: 1, mouth: 0.8, fyL: 0.05, lift: 0.7, bloom: 0.5, ear: 0.6 }, 'out'], [0.75, { hy: -0.03, sq: 0.06, happy: 1, mouth: 0.6 }, 'in'], [1, {}]]));
+    },
+  },
   build(K) {
     K.body({
       torso: [[0, 0.29, -0.15], [0.29, 0.215, 0.26]], chest: [[0, 0.29, 0.06], [0.285, 0.21, 0.22]], neck: [[0, 0.36, 0.13], [0.27, 0.17, 0.17]],
