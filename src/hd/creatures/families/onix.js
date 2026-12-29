@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { ConvexHull } from 'three/addons/math/ConvexHull.js';
 import { clamp, lerp, damp, smooth, rng } from '../../../core.js';
 
 // Shared helpers for Brock's rock Pokémon (Geodude and Onix): chiseled stone, a stone shading
@@ -41,26 +42,10 @@ export function shave(S, p, n, half, k = 0.01, up) {
   S.carve(() => S.box(add(p, A3(N), h), [half[0], half[1], h], { dir: A3(N), up: up || (Math.abs(N.y) > 0.9 ? [0, 0, 1] : [0, 1, 0]), round: 0.004 }), k);
 }
 
-/** A faceted boulder in its own shell. r is [x, y, z] in the frame q; y runs along the spine. */
-export function boulder(S, c, r, o = {}) {
-  const m = Math.min(...r), seed = o.seed || 1, R = rng(seed * 13 + 1), q = o.q || new THREE.Quaternion();
-  const W = (v) => A3(v.clone().applyQuaternion(q)), P = (v) => add(c, W(v));
-  S.shell({ res: o.res || m / 13, tris: o.tris || 1000, group: o.group || 'rock', color: o.color }, () => {
-    const k = m * (o.soft ?? 0.14);
-    S.ball(c, r.map((v) => v * 1.3), { k: 0, bone: o.bone, dir: W(new THREE.Vector3(0, 0, 1)), up: W(new THREE.Vector3(0, 1, 0)) });
-    const face = (d, cut) => {
-      const rad = 1 / Math.hypot(d.x / r[0], d.y / r[1], d.z / r[2]);
-      const nrm = new THREE.Vector3(d.x / r[0] ** 2, d.y / r[1] ** 2, d.z / r[2] ** 2).normalize();
-      S.trim(() => S.plane(P(d.clone().multiplyScalar(rad * (1 - cut))), W(nrm)), k);
-    };
-    for (const d of spread(o.n || 18, seed, 0.22)) face(d, 0.03 + R() * 0.09);
-    for (const d of spread(9, seed + 77, 0.6).slice(3, 3 + (o.chips ?? 2))) face(d, 0.13 + R() * 0.05);
-  });
-}
-
 // ---------- shading ----------
 export const ROCK_HEAD = /* glsl */`
-uniform vec4 uRock; // x: sheen sweep 0..1, y: sheen strength, z: strain glow, w: free
+uniform vec4 uRock; // x: sheen sweep 0..1, y: sheen strength
+float gMouth = 0.;
 vec4 rkNoise(vec3 p){ return (texture2D(uNoise, p.xy + p.z*.37) + texture2D(uNoise, p.zy*1.13 + vec2(.31,.57) + p.x*.29))*.5; }
 float rkHalf(vec2 p, vec2 a, vec2 b){ vec2 e = normalize(b-a); return dot(p-a, vec2(-e.y, e.x)); }
 float rkSmax(float a, float b, float k){ return -cSmin(-a, -b, k); }
@@ -130,8 +115,9 @@ export function stoneSkin(ctx, key, { form = 0.5, shadow = 0.35, sweep = [0, 1],
       .replace('o.indirectDiffuse += mix(alb, alb*alb*1.6, .25*(1.-hdLit)) * amb * uHdShade * uHdB.w;',
         `float rkS = dot(wn, normalize(vec3(-.5,.8,.45)));
     o.indirectDiffuse += mix(alb, alb*alb*1.6, .25*(1.-hdLit)) * amb * uHdShade * uHdB.w * (1. + ${f(shadow)}*rkS*(1.-hdLit*.7));`)
+      .replace('base += uGlowC*uFace.z*smoothstep(.5,.95,fr)*.9;', 'base += uGlowC*uFace.z*smoothstep(.5,.95,fr)*.9*(1.-gMouth);')
       .replace('outgoingLight = base + totalEmissiveRadiance',
-        `if (uRock.y > 0.) { float sw = (vHdL.y + vHdL.x*.6 - ${f(sweep[0])})/${f(sweep[1] - sweep[0])}; float b = 1.-smoothstep(0.,.09,abs(sw-uRock.x)); base += ${v3(sheen)}*(b*b*.45 + smoothstep(.6,.95,fr)*.3)*uRock.y*(1.-gEye); }
+        `if (uRock.y > 0.) { float sw = (vHdL.y + vHdL.x*.6 - ${f(sweep[0])})/${f(sweep[1] - sweep[0])}; float b = 1.-smoothstep(0.,.09,abs(sw-uRock.x)); base += ${v3(sheen)}*(b*b*.45 + smoothstep(.6,.95,fr)*.3)*uRock.y*(1.-gEye)*(1.-gMouth); }
   outgoingLight = base + totalEmissiveRadiance`);
   };
   return u.uRock.value;
@@ -367,28 +353,227 @@ export function ik2(sh, target, l1, l2, pole, elbow, wrist) {
   wrist.copy(sh).addScaledVector(D, d);
 }
 
-// ---------- convex solids ----------
-/**
- * A convex solid carved from a block by planes. planes: [[point, normal], ...]; with o.mirror
- * every plane off the midline is repeated on the other side. o.at offsets all points.
- */
-export function block(S, c, half, planes, o = {}) {
-  const at = o.at || [0, 0, 0], k = o.k ?? 0.005, s = o.scale || 1;
-  const P = (p) => [at[0] + p[0] * s, at[1] + p[1] * s, at[2] + p[2] * s];
-  const make = () => {
-    S.box(P(c), half.map((v) => v * s), { k: 0, round: 0.001, bone: o.bone, color: o.color ?? 'base' });
-    for (const [p, n, kk] of planes) {
-      S.trim(() => S.plane(P(p), n), (kk ?? k) * s);
-      if (o.mirror && Math.abs(n[0]) > 1e-6) S.trim(() => S.plane(P([-p[0], p[1], p[2]]), [-n[0], n[1], n[2]]), (kk ?? k) * s);
-    }
-    o.after?.(S);
-  };
-  if (o.here) S.with({ group: o.group }, make);
-  else S.shell({ res: o.res || 0.004, tris: o.tris || 800, group: o.group || 'rock' }, make);
-}
 /** Plane through three points, facing away from `inside`. */
-export function pl(a, b, c, inside) {
+export function pl(a, b, c, inside, tag = 0) {
   const A = V(a), n = V(b).sub(A).cross(V(c).sub(A)).normalize();
   if (V(inside).sub(A).dot(n) > 0) n.negate();
-  return [a, A3(n)];
+  return [a, A3(n), tag];
+}
+/** Repeats every off-axis plane on the other side. */
+export const mirrorPlanes = (L) => L.flatMap((q) => (Math.abs(q[1][0]) > 1e-6 ? [q, [[-q[0][0], q[0][1], q[0][2]], [-q[1][0], q[1][1], q[1][2]], q[2]]] : [q]));
+
+// ---------- explicit stone meshes (baked by tools/bake/onix.mjs) ----------
+/** Polygon mesh under construction: shared corner positions plus faces. */
+export class Cage {
+  constructor() { this.v = []; this.f = []; }
+  vert(p) { this.v.push(V(p)); return this.v.length - 1; }
+  face(ids, tag = 0) { this.f.push({ v: ids, tag }); return this; }
+  normal(fc) {
+    const n = new THREE.Vector3(), L = fc.v.length;
+    for (let i = 0; i < L; i++) { const a = this.v[fc.v[i]], b = this.v[fc.v[(i + 1) % L]]; n.x += (a.y - b.y) * (a.z + b.z); n.y += (a.z - b.z) * (a.x + b.x); n.z += (a.x - b.x) * (a.y + b.y); }
+    return n.normalize();
+  }
+  center(fc) { const c = new THREE.Vector3(); for (const i of fc.v) c.add(this.v[i]); return c.multiplyScalar(1 / fc.v.length); }
+  /** Makes every face wind outward from point `inside` (convex cages). */
+  orient(inside) {
+    for (const fc of this.f) if (this.normal(fc).dot(this.center(fc).sub(inside)) < 0) fc.v.reverse();
+    return this;
+  }
+  transform(m) { for (const p of this.v) p.applyMatrix4(m); return this; }
+  clone() { const c = new Cage(); c.v = this.v.map((p) => p.clone()); c.f = this.f.map((fc) => ({ v: [...fc.v], tag: fc.tag })); return c; }
+  /** Convex hull of points with coplanar triangles merged. */
+  static hull(pts) {
+    const h = new ConvexHull().setFromPoints(pts.map(V)), c = new Cage(), map = new Map();
+    const id = (p) => { if (!map.has(p)) map.set(p, c.vert(p)); return map.get(p); };
+    const seen = new Set();
+    for (const f0 of h.faces) {
+      if (seen.has(f0)) continue;
+      const grp = [f0]; seen.add(f0);
+      for (let g = 0; g < grp.length; g++) {
+        let e = grp[g].edge;
+        do { const o = e.twin.face; if (!seen.has(o) && o.normal.dot(f0.normal) > 0.9995) { seen.add(o); grp.push(o); } e = e.next; } while (e !== grp[g].edge);
+      }
+      const S = new Set(grp), next = new Map();
+      for (const fc of grp) { let e = fc.edge; do { if (!S.has(e.twin.face)) next.set(e.twin.vertex, e.vertex); e = e.next; } while (e !== fc.edge); }
+      const start = next.keys().next().value, loop = []; let cur = start;
+      do { loop.push(id(cur.point)); cur = next.get(cur); } while (cur && cur !== start && loop.length < 200);
+      c.face(loop);
+    }
+    return c;
+  }
+  /** Convex solid bounded by planes [[point, normal], ...]. */
+  static planes(list, size = 2, mid = [0, 0, 0], weld) {
+    const M = V(mid), s = size, P = (x, y, z) => new THREE.Vector3(x * s, y * s, z * s).add(M);
+    let polys = [
+      [P(1, -1, -1), P(1, 1, -1), P(1, 1, 1), P(1, -1, 1)], [P(-1, -1, -1), P(-1, -1, 1), P(-1, 1, 1), P(-1, 1, -1)],
+      [P(-1, 1, -1), P(-1, 1, 1), P(1, 1, 1), P(1, 1, -1)], [P(-1, -1, -1), P(1, -1, -1), P(1, -1, 1), P(-1, -1, 1)],
+      [P(-1, -1, 1), P(1, -1, 1), P(1, 1, 1), P(-1, 1, 1)], [P(-1, -1, -1), P(-1, 1, -1), P(1, 1, -1), P(1, -1, -1)],
+    ].map((v) => ({ v, tag: 0 }));
+    for (const [p, n, tag = 0] of list) {
+      const N = V(n).normalize(), d = N.dot(V(p)), cap = [], out = [];
+      for (const poly of polys) {
+        const r = [], L = poly.v.length;
+        for (let i = 0; i < L; i++) {
+          const a = poly.v[i], b = poly.v[(i + 1) % L], da = N.dot(a) - d, db = N.dot(b) - d;
+          if (da <= 0) r.push(a);
+          if ((da < 0 && db > 0) || (da > 0 && db < 0)) { const q = a.clone().lerp(b, da / (da - db)); r.push(q); cap.push(q); }
+          else if (da === 0) cap.push(a);
+        }
+        if (r.length >= 3) out.push({ v: r, tag: poly.tag });
+      }
+      if (cap.length >= 3) {
+        const c = cap.reduce((a, q) => a.add(q), new THREE.Vector3()).multiplyScalar(1 / cap.length);
+        const u = cap[0].clone().sub(c).normalize(), w = N.clone().cross(u);
+        const uniq = []; for (const q of cap) if (!uniq.some((o) => o.distanceToSquared(q) < 1e-12)) uniq.push(q);
+        const ang = (q) => { const t = q.clone().sub(c); return Math.atan2(t.dot(w), t.dot(u)); };
+        uniq.sort((a, b) => ang(a) - ang(b));
+        if (uniq.length >= 3) out.push({ v: uniq, tag });
+      }
+      polys = out;
+    }
+    const c = new Cage(), eps = size * (weld ?? 2e-4);
+    const id = (p) => { for (let i = 0; i < c.v.length; i++) if (c.v[i].distanceToSquared(p) < eps * eps) return i; return c.vert(p); };
+    for (const poly of polys) {
+      const ids = []; for (const p of poly.v) { const i = id(p); if (ids[ids.length - 1] !== i) ids.push(i); }
+      if (ids.length > 1 && ids[0] === ids[ids.length - 1]) ids.pop();
+      if (new Set(ids).size >= 3) c.face(ids, poly.tag);
+    }
+    return c;
+  }
+  /** Loft through rings of equal length, capped at both ends. */
+  static loft(rings, { capA = true, capB = true, tag } = {}) {
+    const c = new Cage(), n = rings[0].length, R = rings.map((r) => r.map((p) => c.vert(p)));
+    for (let j = 0; j < R.length - 1; j++) for (let i = 0; i < n; i++) { const k = (i + 1) % n; c.face([R[j][i], R[j][k], R[j + 1][k], R[j + 1][i]], tag ? tag(j, i) : 0); }
+    if (capA) c.face([...R[0]].reverse(), tag ? tag(-1, 0) : 0);
+    if (capB) c.face([...R[R.length - 1]], tag ? tag(R.length, 0) : 0);
+    return c.fixWinding();
+  }
+  fixWinding() {
+    let vol = 0;
+    for (const fc of this.f) for (let i = 1; i < fc.v.length - 1; i++) { const a = this.v[fc.v[0]], b = this.v[fc.v[i]], d = this.v[fc.v[i + 1]]; vol += a.dot(_x.crossVectors(b, d)); }
+    if (vol < 0) for (const fc of this.f) fc.v.reverse();
+    return this;
+  }
+}
+
+/** Collects beveled cages into one skinned mesh. */
+export class StoneMesh {
+  constructor() { this.pos = []; this.nor = []; this.bone = []; this.edge = []; this.tint = []; this.layer = []; this.face = []; this.idx = []; this.occ = []; this.ao = []; }
+  get n() { return this.bone.length; }
+  /**
+   * o: { bone, bevel, tint, layer, face, soft (0..1 blend toward smooth normals), rings, tagLayer(tag) }
+   */
+  add(cage, o = {}) {
+    const F = cage.f, N = F.map((fc) => cage.normal(fc)), C = F.map((fc) => cage.center(fc));
+    const bevel = o.bevel ?? 0.006, soft = o.soft ?? 0, start = this.n;
+    const vn = cage.v.map(() => new THREE.Vector3());
+    F.forEach((fc, i) => { for (const v of fc.v) vn[v].add(N[i]); });
+    vn.forEach((n) => n.normalize());
+    const emit = (p, n, edge, tag) => {
+      this.pos.push(p.x, p.y, p.z); this.nor.push(n.x, n.y, n.z); this.bone.push(o.bone); this.edge.push(edge);
+      this.tint.push(o.tint ?? 0.5); this.layer.push((o.tagLayer && o.tagLayer(tag)) ?? o.layer ?? -1); this.face.push(o.face ? 1 : 0);
+      return this.n - 1;
+    };
+    const inner = [];
+    F.forEach((fc, fi) => {
+      const L = fc.v.length, P = fc.v.map((i) => cage.v[i]), n = N[fi];
+      let minR = 1e9;
+      const en = P.map((a, i) => { const b = P[(i + 1) % L], e = b.clone().sub(a).normalize(), m = n.clone().cross(e).normalize(); minR = Math.min(minR, Math.abs(C[fi].clone().sub(a).dot(m))); return m; });
+      const b = Math.min(bevel, minR * 0.45);
+      const ring = P.map((a, i) => {
+        const m0 = en[(i + L - 1) % L], m1 = en[i], bis = m0.clone().add(m1);
+        if (bis.lengthSq() < 1e-8) bis.copy(m1); bis.normalize();
+        const s = b / Math.max(0.35, bis.dot(m1));
+        return a.clone().addScaledVector(bis, s);
+      });
+      const nrm = (i) => (soft ? n.clone().lerp(vn[fc.v[i]], soft).normalize() : n);
+      const ids = ring.map((p, i) => emit(p, nrm(i), o.wear ?? 1, fc.tag));
+      inner.push(ids);
+      // interior rings carry occlusion gradients
+      const rings = o.rings ?? (minR > bevel * 5 ? 2 : minR > bevel * 2.5 ? 1 : 0);
+      let prev = ids;
+      for (let r = 1; r <= rings; r++) {
+        const t = r === 1 ? Math.min(0.5, (bevel * 2.2) / minR) : 0.6;
+        const cur = ring.map((p, i) => emit(p.clone().lerp(C[fi], t), soft ? nrm(i).lerp(n, t).normalize() : n, 0, fc.tag));
+        for (let i = 0; i < L; i++) { const j = (i + 1) % L; this.idx.push(prev[i], prev[j], cur[j], prev[i], cur[j], cur[i]); }
+        prev = cur;
+      }
+      if (rings || L > 4) { const c = emit(C[fi], n, 0, fc.tag); for (let i = 0; i < L; i++) this.idx.push(prev[i], prev[(i + 1) % L], c); }
+      else if (L === 4 && ring[1].distanceToSquared(ring[3]) < ring[0].distanceToSquared(ring[2])) this.idx.push(prev[1], prev[2], prev[3], prev[1], prev[3], prev[0]);
+      else for (let i = 1; i < L - 1; i++) this.idx.push(prev[0], prev[i], prev[i + 1]);
+    });
+    // chamfers between faces
+    const E = new Map(), key = (a, b) => a * 100000 + b;
+    F.forEach((fc, fi) => fc.v.forEach((a, i) => E.set(key(a, fc.v[(i + 1) % fc.v.length]), [fi, i])));
+    const around = cage.v.map(() => new Map());
+    for (const [fi, i] of E.values()) {
+      const fc = F[fi], L = fc.v.length, a = fc.v[i], j = (i + 1) % L, b = fc.v[j], tw = E.get(key(b, a));
+      if (!tw) continue;
+      around[a].set(fi, tw[0]);
+      if (a < b) { const [gi, g] = tw, h = (g + 1) % F[gi].v.length; this.idx.push(inner[fi][j], inner[fi][i], inner[gi][h], inner[fi][j], inner[gi][h], inner[gi][g]); }
+    }
+    around.forEach((nx, v) => {
+      if (nx.size < 3) return;
+      const s = nx.keys().next().value, loop = []; let cur = s;
+      do { loop.push(inner[cur][F[cur].v.indexOf(v)]); cur = nx.get(cur); } while (cur !== undefined && cur !== s && loop.length <= nx.size);
+      for (let i = 1; i < loop.length - 1; i++) this.idx.push(loop[0], loop[i + 1], loop[i]);
+    });
+    if (o.occlude !== false) {
+      const K = o.proxy || cage, box = new THREE.Box3().setFromPoints(K.v), sph = box.getBoundingSphere(new THREE.Sphere());
+      this.occ.push({ start, end: this.n, sph, planes: K.f.map((fc) => { const n = K.normal(fc); return [n, n.dot(K.center(fc))]; }) });
+    }
+    return this;
+  }
+  /** Ambient occlusion against the other convex pieces. */
+  bakeAO(reach = 0.08, skip, floor = 0.15) {
+    const dirs = spread(40, 3, 0), p = new THREE.Vector3(), n = new THREE.Vector3(), o = new THREE.Vector3();
+    const owner = new Int32Array(this.n).fill(-1); this.occ.forEach((q, i) => owner.fill(i, q.start, q.end));
+    for (let i = 0; i < this.n; i++) {
+      p.fromArray(this.pos, i * 3); n.fromArray(this.nor, i * 3); o.copy(p).addScaledVector(n, reach * 0.03);
+      const near = this.occ.filter((q, k) => k !== owner[i] && q.sph.center.distanceTo(o) < q.sph.radius + reach && !(skip && skip(this.bone[i], this.bone[q.start])));
+      let vis = 0, tot = 0;
+      for (const d of dirs) {
+        const w = d.dot(n); if (w < 0.15) continue;
+        tot += w; let hit = reach;
+        for (const q of near) {
+          let t0 = 0, t1 = hit, ok = true;
+          for (const [pn, pd] of q.planes) {
+            const den = pn.dot(d), dist = pd - pn.dot(o);
+            if (Math.abs(den) < 1e-9) { if (dist < 0) { ok = false; break; } continue; }
+            const t = dist / den;
+            if (den < 0) { if (t > t0) t0 = t; } else if (t < t1) t1 = t;
+            if (t0 > t1) { ok = false; break; }
+          }
+          if (ok) hit = Math.min(hit, t0);
+        }
+        vis += w * Math.min(1, floor + ((1 - floor) * hit) / reach);
+      }
+      this.ao[i] = tot ? vis / tot : 1;
+    }
+    return this;
+  }
+}
+
+/** A faceted boulder cage around the origin; r is [x, y, z]. */
+export function boulderCage(r, seed, { n = 18, vary = 0.08, chips = 2 } = {}) {
+  const R = rng(seed * 13 + 1), L = [];
+  const face = (d, cut) => {
+    const rad = 1 / Math.hypot(d.x / r[0], d.y / r[1], d.z / r[2]);
+    const nrm = new THREE.Vector3(d.x / r[0] ** 2, d.y / r[1] ** 2, d.z / r[2] ** 2).normalize();
+    L.push([A3(d.clone().multiplyScalar(rad * (1 - cut))), A3(nrm)]);
+  };
+  for (const d of spread(n, seed, 0.25)) face(d, (R() - 0.5) * 2 * vary);
+  for (const d of spread(9, seed + 77, 0.6).slice(3, 3 + chips)) face(d, 0.12 + R() * 0.06);
+  return Cage.planes(L, Math.max(...r) * 2, [0, 0, 0], 0.02);
+}
+
+/**
+ * Closed cage from half cross-sections. Each row lists points from the top midline (x=0) around
+ * the +X side to the bottom midline (x=0). tag(row, col) labels faces; caps close both ends.
+ */
+export function halfLoft(rows, tag) {
+  const n = rows[0].length;
+  const rings = rows.map((r) => [...r, ...r.slice(1, -1).reverse().map(([x, y, z]) => [-x, y, z])]);
+  const M = rings[0].length;
+  return Cage.loft(rings, { tag: tag && ((j, i) => tag(j, i < n - 1 ? i : M - 1 - i)) });
 }
