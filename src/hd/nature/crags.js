@@ -1,68 +1,140 @@
 import * as THREE from 'three';
 import { rng, lerp, smooth, clamp } from '../../core.js';
 import { SolidGeo, V, lin } from './geo.js';
-import { TAU, scl } from './geo2.js';
-import { box, clip, emit, stone } from './rocks.js';
+import { TAU, scl, mixc } from './geo2.js';
+import { emit, stone } from './rocks.js';
 
-// A chiseled block with half extents (rx, ry, rz), built in real proportions so bevels stay even.
-function block(G, R, { x, y, z, rx, ry, rz, col, moss = 0.4, lod = 0, taper = 0.15, tilt = 0.15, sides = 6, cuts = 4, rot = 0, bevel = 0.12 }) {
-  const m = Math.max(rx, ry, rz), sx = rx / m, sy = ry / m, sz = rz / m;
-  let f = box(3);
-  const P = (nx, ny, nz, k = 1, boxy = 0.5) => {
-    const n = V(nx, ny, nz).normalize();
-    const e = Math.sqrt((n.x * sx) ** 2 + (n.y * sy) ** 2 + (n.z * sz) ** 2), b = Math.abs(n.x * sx) + Math.abs(n.y * sy) + Math.abs(n.z * sz);
-    f = clip(f, n, lerp(e, b, boxy) * k);
+/**
+ * One coherent stratified rock mass.
+ * The footprint is split into vertical ribs separated by notches; the wall rises through beds
+ * that step in (ledges) or out (overhangs), and ends in a rounded, gently domed top.
+ * o.prof(t) is the radius scale along the height.
+ */
+function mass(G, seed, o) {
+  const { x = 0, z = 0, rx, rz, H, ribs = 8, beds = 4, prof = (t) => 1 - 0.15 * t, lean = [0, 0], col, moss = 0.42, lod = 0, box = 1, notch = 0.12, step = 0.08, crown = 0.25, dome = 0.25, tilt = [0, 0], dip = 0.04, sink = 2.2, ledge = 0.6 } = o;
+  const R = rng(seed);
+  // ribs: [a0, a1, offset]
+  const a0 = R() * TAU, ws = Array.from({ length: ribs }, () => 0.6 + R() * 0.8), wsum = ws.reduce((a, b) => a + b);
+  const RB = []; let acc = a0;
+  for (let i = 0; i < ribs; i++) { const w = (ws[i] / wsum) * TAU; RB.push({ a: acc, w, k: 0.86 + R() * 0.26, tone: 0.95 + R() * 0.1, ph: R() * 6, lift: (R() - 0.5) * 0.5, skew: (R() - 0.5) * 0.16 }); acc += w; }
+  // columns around the wall: [angle, rib, depth factor, notch flag]
+  const C = [];
+  RB.forEach((r, i) => {
+    const e = Math.min(0.08, r.w * 0.12);
+    if (lod === 0) C.push([r.a, i, 1 - notch, 1], [r.a + e, i, 1, 0], [r.a + r.w - e, i, 1, 0]);
+    else if (lod === 1) C.push([r.a, i, 1 - notch * 0.7, 1], [r.a + r.w * 0.5, i, 1.02, 0]);
+    else C.push([r.a + r.w * 0.5, i, 1, 0]);
+  });
+  const n = C.length, per = n / ribs;
+  // beds
+  const nb = lod === 2 ? Math.min(2, beds) : lod === 1 ? Math.min(2, beds) : beds;
+  const bh = Array.from({ length: nb }, () => 0.5 + R() * 1.2), bsum = bh.reduce((a, b) => a + b);
+  const cuts = [0]; for (let i = 0; i < nb; i++) cuts.push(cuts[i] + bh[i] / bsum);
+  const B = Array.from({ length: nb }, (_, i) => ({ k: 1 + (R() - 0.5) * step * 1.4, tone: 0.93 + R() * 0.13, warm: R(), ox: (R() - 0.5) * step * rx, oz: (R() - 0.5) * step * rz, j: RB.map(() => 1 + (R() - 0.5) * step * 2.4), sw: RB.map(() => 1 + (R() - 0.4) * step * 1.8), over: i > 0 && R() < 0.35 }));
+
+  const sq = (v) => Math.sign(v) * Math.pow(Math.abs(v), box);
+  const minR = Math.min(rx, rz);
+  const point = (c, t, b, inset, k = 1, f = 0) => {
+    const [a, ri, d] = C[c], r = RB[ri], bed = B[b];
+    const s = prof(clamp(t, 0, 1)) * bed.k * r.k * bed.j[ri] * d * k * lerp(1, bed.sw[ri], f) * (1 + r.skew * (c % per === per - 1 ? 1 : -1));
+    const ux = sq(Math.cos(a)), uz = sq(Math.sin(a));
+    const ex = Math.max(0.04, rx * s - inset), ez = Math.max(0.04, rz * s - inset);
+    const px = ux * ex, pz = uz * ez, tt = clamp(t, 0, 1);
+    let y = t * H;
+    if (t > 0) y += (0.22 * Math.sin(a * 2 + a0) + r.lift * 0.3 * (1 - smooth(0.7, 0.95, t))) * Math.min(1, H / 5) + px * dip + pz * dip * 0.5 + (px * tilt[0] + pz * tilt[1]) * tt * tt;
+    return V(x + bed.ox + lean[0] * tt + px, y, z + bed.oz + lean[1] * tt + pz);
   };
-  P((R() - 0.5) * tilt * 2, 1, (R() - 0.5) * tilt * 2, 0.95, 0.3);
-  P(0, -1, 0, 1, 0);
-  const n = lod === 2 ? 5 : sides, a0 = R() * TAU;
-  for (let i = 0; i < n; i++) { const a = a0 + (i / n) * TAU + (R() - 0.5) * 0.5; P(Math.cos(a), taper + (R() - 0.5) * 0.3, Math.sin(a), 0.9 + R() * 0.15); }
-  if (lod < 2) {
-    for (let i = 0; i < (lod ? 2 : cuts); i++) { const a = a0 + (i / cuts) * TAU + R(); P(Math.cos(a), 0.8 + R() * 0.8, Math.sin(a), 0.82 + R() * 0.12, 0.4); }
-    if (!lod) for (let i = 0; i < 2; i++) { const a = R() * TAU; P(Math.cos(a), -0.7, Math.sin(a), 0.95, 0.4); }
-  }
-  const M = new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), rot), V(m, m, m));
-  const b = G.count;
-  emit(G, f, { bevel: bevel / m, col, M, moss, ground: 0, lod: lod ? 1 : 0 });
-  for (let i = b; i < G.count; i++) {
-    const py = G.p[i * 3 + 1], ny = G.n[i * 3 + 1];
-    G.uv[i * 2] = 1;
-    G.w[i * 4 + 1] = lerp(0.45, 1, smooth(-0.3, 2.2, py)) * lerp(0.7, 1, smooth(-0.8, 0.1, ny));
-    G.w[i * 4 + 3] = clamp(G.w[i * 4 + 3] * 0.5 + ny * 0.5, 0, 1);
-  }
-}
+  const center = (t, b) => V(x + B[b].ox + lean[0] * t, t * H, z + B[b].oz + lean[1] * t);
 
-// A stack of overlapping beds forming one column.
-function column(G, R, { x, z, rx, rz, H, beds = 3, taper = (t) => 1 - t * 0.2, lean = [0, 0], col, moss = 0.4, lod = 0, slope = 0.15, top = 0.3, spin = TAU }) {
-  const nb = lod === 2 ? Math.min(2, beds) : beds, rot = (R() - 0.5) * spin;
-  let y = -1.0;
-  const hs = Array.from({ length: nb }, (_, i) => (i ? 0.75 + R() * 0.6 : 1.3)), sum = hs.reduce((a, b) => a + b);
-  for (let i = 0; i < nb; i++) {
-    const t = nb > 1 ? i / (nb - 1) : 0, h = (hs[i] / sum) * (H + 1), k = taper(t) * (0.95 + R() * 0.1), last = i === nb - 1;
-    block(G, R, { x: x + lean[0] * t + (R() - 0.5) * rx * 0.15, y: y + h / 2, z: z + lean[1] * t + (R() - 0.5) * rz * 0.15, rx: rx * k, ry: h / 2 + (last ? 0.15 : 0.35), rz: rz * k,
-      col: scl(col, 0.93 + R() * 0.14), moss, lod, taper: last ? top : slope, tilt: last ? 0.3 : 0.15, rot: rot + (R() - 0.5) * Math.min(0.5, spin), cuts: last ? 5 : 3, bevel: 0.1 + 0.03 * rx });
-    y += h;
+  // rows: { p[], edge, ao, cap, b }
+  const rows = [];
+  const row = (t, b, inset, edge, ao, cap, k = 1, f = 0) => rows.push({ p: C.map((_, c) => point(c, t, b, inset, k, f)), edge, ao, cap, b, c: center(clamp(t, 0, 1), b) });
+  const bev = Math.min(0.16, minR * 0.1), bt = bev / H;
+  const cr = crown * minR, ct = Math.min(0.3, (cr * 0.9) / H);
+  row(-sink / H, 0, 0, 0, 1, 0, 1.06);
+  for (let b = 0; b < nb; b++) {
+    const t0 = cuts[b], t1 = b === nb - 1 ? 1 - ct : cuts[b + 1], last = b === nb - 1;
+    const swell = 1.0, foot = B[b].over ? 1 - step * 0.4 : 1 + step * 0.3;
+    if (lod === 0) {
+      if (b) { row(t0 + bt * 0.4, b, bev * 0.4, 0, 0.7, 0.2, foot); row(t0 + bt * 1.6, b, 0, 0.1, 0.9, 0, foot); }
+      row(t1 - bt * 1.4, b, 0, 0.1, 1, 0.1, swell, 1);
+      row(t1, b, bev * 1.2, 0.8, 1, ledge, swell, 1);
+    } else {
+      if (b) row(t0 + bt, b, 0, 0, 0.7, 0.1, foot);
+      row(t1, b, bev * 0.5, 0.5, 1, ledge * 0.8, swell, 1);
+    }
   }
+  const lb = nb - 1, sw = 1;
+  if (lod === 0) row(1 - ct * 0.35, lb, cr * 0.45, 0.4, 1, 0.85, sw, 1);
+  row(1, lb, cr, 0, 1, 1, sw, 1);
+  // domed cap
+  const top = rows[rows.length - 1], tc = top.p.reduce((a, p) => a.add(p), V()).multiplyScalar(1 / n);
+  if (lod < 2) rows.push({ p: top.p.map((p) => p.clone().lerp(tc, 0.5).setY(lerp(p.y, tc.y, 0.5) + dome * 0.75)), edge: 0, ao: 1, cap: 1, b: lb, c: tc, flat: 1 });
+  const apex = tc.clone().setY(tc.y + dome);
+
+  // face normals
+  const NR = rows.length, FN = [];
+  for (let i = 0; i < NR - 1; i++) {
+    const f = [];
+    for (let c = 0; c < n; c++) {
+      const d = (c + 1) % n, A = rows[i].p[c], Bp = rows[i].p[d], Cp = rows[i + 1].p[d], D = rows[i + 1].p[c];
+      const nn = Cp.clone().sub(A).cross(D.clone().sub(Bp));
+      // angle increases from +x to +z, so outward is (up x along)
+      nn.negate();
+      if (nn.lengthSq() < 1e-12) nn.set(A.x - rows[i].c.x, 0.01, A.z - rows[i].c.z);
+      f.push(nn.normalize());
+    }
+    FN.push(f);
+  }
+  const warmC = [1.08, 1.0, 0.9], coolC = [0.95, 0.97, 1.05];
+  const vert = (i, c, fn, b) => {
+    // smooth across gentle creases only
+    const sn = V();
+    for (const [ii, cc] of [[i - 1, c - 1], [i - 1, c], [i, c - 1], [i, c]]) {
+      if (ii < 0 || ii >= NR - 1) continue;
+      const q = FN[ii][(cc + n) % n]; if (q.dot(fn) > (lod ? 0.4 : 0.7)) sn.add(q);
+    }
+    const nrm = sn.normalize().lerp(fn, lod ? 0.3 : 0.5).normalize();
+    const r = rows[i], p = r.p[c], bed = B[b], rib = RB[C[c][1]];
+    const tint = mixc(coolC, warmC, bed.warm), k = bed.tone * rib.tone;
+    const cc = [col[0] * tint[0] * k, col[1] * tint[1] * k, col[2] * tint[2] * k];
+    const ao = lerp(0.4, 1, smooth(-0.3, 2.2, p.y)) * r.ao * (C[c][3] && !r.flat ? 0.72 : 1);
+    const cap = clamp(Math.max(r.cap * smooth(0.3, 0.7, nrm.y), r.cap > 0.95 ? 1 : 0, smooth(0.65, 0.9, nrm.y) * 0.85), 0, 1);
+    return G.v(p, nrm, 1, 0, cc, [r.edge, ao, moss, cap]);
+  };
+  for (let i = 0; i < NR - 1; i++) for (let c = 0; c < n; c++) {
+    const d = (c + 1) % n, fn = FN[i][c], b = rows[i].b;
+    const A = vert(i, c, fn, b), Bv = vert(i, d, fn, b), Cv = vert(i + 1, d, fn, b), D = vert(i + 1, c, fn, b);
+    G.i.push(A, Cv, Bv, A, D, Cv);
+  }
+  const L = rows[NR - 1], up = V(0, 1, 0), ai = G.v(apex, up, 1, 0, col, [0, 1, moss, 1]);
+  const ring = L.p.map((p) => G.v(p, up, 1, 0, col, [0, 1, moss, 1]));
+  for (let c = 0; c < n; c++) G.i.push(ring[c], ai, ring[(c + 1) % n]);
 }
 
 function rubble(G, R, x, z, s, col, lod) {
-  const M = new THREE.Matrix4().compose(V(x, s * 0.3, z), new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), R() * 6), V(s, s, s));
+  const M = new THREE.Matrix4().compose(V(x, s * 0.25, z), new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), R() * 6), V(s, s, s));
   emit(G, stone(R, { sx: 1.15, sy: 0.9, sz: 1, cuts: lod ? 2 : 4 }), { bevel: 0.075, col, M, moss: 0.4, ground: 0, lod });
 }
 
-const STONE = [0xb4a48c, 0xa89e90, 0xb8a68a];
+const STONE = [0xb2a28c, 0xa69e92, 0xb6a48a];
 
 // ---------- spire ----------
 export const N_SPIRE = 3;
 export function makeSpire(idx, lod) {
-  const R = rng(7000 + idx * 17), G = new SolidGeo(), col = lin(STONE[idx]), a = R() * TAU;
-  const tp = [(t) => 1 - 0.5 * t, (t) => 1 - 0.3 * t, (t) => 1 - 0.42 * t][idx];
-  const lean = idx === 2 ? [0.9, 0.3] : [0.3, -0.2];
-  column(G, R, { x: 0, z: 0, rx: 1.9, rz: 1.75, H: 7.9, beds: 4, taper: tp, lean, col, moss: 0.36, lod, slope: 0.2, top: idx === 1 ? 0.3 : 0.5 });
-  const S = rng(7100 + idx);
-  column(G, S, { x: Math.cos(a) * 1.5, z: Math.sin(a) * 1.5, rx: 1.2, rz: 1.1, H: idx === 1 ? 5.4 : 4.0, beds: 2, taper: (t) => 1 - 0.3 * t, col, moss: 0.38, lod, slope: 0.2, top: 0.4 });
-  column(G, S, { x: Math.cos(a + 2.2) * 1.6, z: Math.sin(a + 2.2) * 1.6, rx: 1.0, rz: 0.95, H: 2.2, beds: 1, col, moss: 0.4, lod });
-  if (lod < 2) for (let i = 0; i < 3; i++) { const b = a + 3.6 + i * 0.9; rubble(G, S, Math.cos(b) * 2.2, Math.sin(b) * 2.2, 0.45 + S() * 0.4, col, lod); }
+  const seed = 7000 + idx * 17, G = new SolidGeo(), col = lin(STONE[idx]), R = rng(seed), a = R() * TAU;
+  const prof = [
+    (t) => 1.1 - 0.66 * Math.pow(t, 0.85), // tapering needle
+    (t) => 1.1 - 0.42 * Math.sin(t * 2.0), // waisted hoodoo
+    (t) => 1.1 - 0.5 * t - 0.1 * smooth(0.4, 0.5, t), // stepped
+  ][idx];
+  const lean = [[0.35, -0.2], [-0.2, 0.2], [1.0, 0.4]][idx];
+  mass(G, seed + 1, { rx: 1.85, rz: 1.7, H: 7.8, ribs: 6, beds: 4, prof, lean, col, moss: 0.38, lod, step: 0.1, notch: 0.1, crown: 0.35, dome: 0.35, tilt: [0.25, 0.1], dip: 0.06, ledge: 0.5 });
+  mass(G, seed + 2, { x: Math.cos(a) * 1.35, z: Math.sin(a) * 1.35, rx: 1.05, rz: 1.0, H: [3.6, 5.0, 4.2][idx], ribs: 5, beds: 3, prof: (t) => 1.05 - 0.45 * t, lean: [Math.cos(a) * 0.3, Math.sin(a) * 0.3], col: scl(col, 0.97), moss: 0.4, lod, step: 0.1, crown: 0.3, tilt: [0.2, -0.2] });
+  if (lod < 2) {
+    mass(G, seed + 3, { x: Math.cos(a + 2.3) * 1.5, z: Math.sin(a + 2.3) * 1.5, rx: 0.85, rz: 0.8, H: 1.9, ribs: 5, beds: 2, prof: (t) => 1.05 - 0.3 * t, col, moss: 0.42, lod, crown: 0.35 });
+    for (let i = 0; i < 3; i++) { const b = a + 3.7 + i * 0.8; rubble(G, R, Math.cos(b) * 2.05, Math.sin(b) * 2.05, 0.4 + R() * 0.35, col, lod); }
+  }
   return { wood: G.build() };
 }
 
@@ -70,24 +142,24 @@ export function makeSpire(idx, lod) {
 // Width along X. Both long faces are finished so any rotation works.
 export const N_CLIFF = 3;
 export function makeCliff(idx, lod) {
-  const R = rng(7400 + idx * 19), G = new SolidGeo(), col = lin(STONE[(idx + 1) % 3]);
-  // [x, z, rx, rz, H]
+  const seed = 7400 + idx * 19, G = new SolidGeo(), col = lin(STONE[(idx + 1) % 3]), R = rng(seed);
+  // [x, z, rx, rz, H, tiltX]
   const L = [
-    [[-0.8, -0.3, 2.1, 1.8, 6.0], [1.3, -0.1, 1.9, 1.7, 5.2], [-2.6, 0.3, 1.6, 1.6, 4.0], [2.8, 0.4, 1.4, 1.5, 3.3], [0.3, 1.3, 1.7, 1.1, 2.4], [-0.2, -1.5, 1.9, 1.1, 3.0]],
-    [[-1.6, 0, 2.2, 1.9, 6.0], [0.8, -0.2, 2.1, 1.8, 5.5], [2.7, 0.2, 1.5, 1.6, 4.2], [-3.0, 0.6, 1.2, 1.3, 3.0], [1.2, 1.4, 1.6, 1.1, 2.0], [-1.5, -1.5, 1.7, 1.1, 2.8]],
-    [[1.2, -0.2, 2.1, 1.9, 6.0], [-1.0, 0.1, 2.0, 1.7, 4.8], [-2.8, 0.2, 1.4, 1.5, 3.2], [2.9, 0.3, 1.3, 1.5, 4.3], [-1.2, 1.4, 1.5, 1.1, 1.8], [1.0, -1.6, 1.8, 1.1, 3.4]],
+    [[-0.5, -0.2, 2.9, 1.9, 5.8, 0.05], [2.3, 0.2, 1.7, 1.7, 4.3, -0.1], [-2.9, 0.4, 1.3, 1.5, 3.2, 0.1], [0.6, 1.5, 1.8, 0.9, 2.0, 0], [-1.2, -1.7, 1.7, 0.9, 2.6, 0]],
+    [[-1.2, 0, 2.6, 2.0, 5.8, -0.08], [1.6, -0.1, 2.3, 1.8, 5.0, 0.06], [3.0, 0.6, 1.1, 1.3, 2.8, 0], [-0.8, 1.7, 1.6, 0.9, 1.8, 0], [1.4, -1.6, 1.6, 0.9, 3.0, 0]],
+    [[1.0, -0.2, 2.7, 1.9, 5.8, 0.08], [-1.8, 0.1, 2.1, 1.8, 4.4, 0.1], [3.0, 0.5, 1.1, 1.3, 3.6, 0], [-1.6, 1.6, 1.5, 0.9, 2.2, 0], [0.2, -1.7, 2.0, 0.9, 2.4, 0]],
   ][idx];
-  L.forEach(([x, z, rx, rz, H], i) => {
-    if (lod === 2 && i > 3) return;
-    column(G, rng(7500 + idx * 31 + i * 7), { x, z, rx, rz, H: H - 0.1, beds: H > 4 ? 3 : H > 2.5 ? 2 : 1, col, moss: 0.44, lod, slope: 0.12, top: 0.2, spin: 0.4 });
+  L.forEach(([x, z, rx, rz, H, tx], i) => {
+    if (lod === 2 && i > 2) return;
+    mass(G, seed + 10 + i * 7, { x, z, rx, rz, H, ribs: H > 4 ? 11 : 7, beds: H > 4 ? 4 : H > 2.5 ? 2 : 1, prof: (t) => 1.1 - 0.2 * t, col: scl(col, 0.96 + (i % 3) * 0.04), moss: 0.46, lod, box: 0.85, step: 0.07, notch: 0.1, crown: 0.3, dome: 0.3, tilt: [tx, 0.03], dip: 0.05, ledge: 0.7 });
   });
-  if (lod < 2) for (let i = 0; i < (lod ? 3 : 6); i++) rubble(G, R, -3.4 + i * 1.35 + R() * 0.5, (i % 2 ? 1 : -1) * (2.4 + R() * 0.3), 0.45 + R() * 0.45, col, lod);
+  if (lod < 2) for (let i = 0; i < (lod ? 3 : 5); i++) rubble(G, R, -3 + i * 1.5 + R() * 0.5, (i % 2 ? 1 : -1) * (2.4 + R() * 0.3), 0.4 + R() * 0.4, col, lod);
   return { wood: G.build() };
 }
 
 // ---------- pebbles ----------
 function pebble(G, c, rx, ry, rz, rot, col, lod, R) {
-  const sides = lod ? 5 : 7, cs = Math.cos(rot), sn = Math.sin(rot), b = G.count;
+  const sides = lod ? 5 : 8, cs = Math.cos(rot), sn = Math.sin(rot), b = G.count;
   const rings = lod ? [[1, -0.3], [0.7, 0.75]] : [[1, -0.3], [0.95, 0.35], [0.6, 0.85]];
   const jit = Array.from({ length: sides }, () => 0.85 + R() * 0.3);
   for (const [k, h] of rings) for (let j = 0; j < sides; j++) {
@@ -107,13 +179,13 @@ function pebble(G, c, rx, ry, rz, rot, col, lod, R) {
 export const N_PEBBLES = 2;
 export function makePebbles(idx, lod) {
   const R = rng(7800 + idx * 5), G = new SolidGeo();
-  const pal = (idx ? [0xb0a898, 0x9c968c, 0xc0b098, 0xa89a88] : [0xa8a296, 0xb8ac98, 0x98948e, 0xc4b8a4]).map(lin);
+  const pal = (idx ? [0xb8a88e, 0xa09890, 0xc8b498, 0xa89480] : [0xaaa294, 0xbeae96, 0x9a968e, 0xcabb9e]).map(lin);
   const n = 16;
   for (let i = 0; i < n; i++) {
     const a = i * 2.4 + R() * 0.5, d = 0.72 * Math.sqrt((i + 0.2) / n), s = lerp(0.17, 0.07, i / n) * (0.75 + R() * 0.5);
     const c = V(Math.cos(a) * d, 0, Math.sin(a) * d * 0.85), col = pal[(R() * 4) | 0], rot = R() * 6, e = 0.7 + R() * 0.3;
     if (lod && i > 7) continue;
-    pebble(G, c, s, s * 0.6, s * e, rot, col, lod, R);
+    pebble(G, c, s, s * 0.75, s * e, rot, col, lod, R);
   }
   return { wood: G.build() };
 }

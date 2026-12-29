@@ -120,11 +120,32 @@ vec3 natLeaf(out vec3 off, out vec3 w0){
   float fl = sin(uTime*2.3 + aQ.z*40. + aI.x*9.)*.06*uNat.y;
   vec2 q = mat2(cos(fl), sin(fl), -sin(fl), cos(fl))*aQ.xy;
   off = (R*q.x + Up*q.y)*sc;
-  // bend < 0 marks an upright card that only turns about the vertical axis
-  if (aD.w < 0.) { vec3 Rh = vec3(R.x,0.,R.z); float rl = length(Rh); Rh = rl > 1e-3 ? Rh/rl : vec3(1.,0.,0.); off = (Rh*aQ.x + vec3(0.,aQ.y,0.))*sc; }
   float sw = aQ.w*sc;
   return w0 + off + natWind(w0, M[3].xyz, sw, aQ.z, uNat.y*.05) + natPush(w0, sw);
 }
+`;
+
+// Distant trees: each vertex is fetched from the row of uFar named by aI.w (see ./far.js).
+const FAR_V = /* glsl */`
+attribute vec4 aI; uniform vec3 uNatCam; uniform highp sampler2D uFar;
+${FADE}
+vec4 farQ, farD, farC; vec3 farN; vec2 farUv;
+vec3 natLeaf(out vec3 off, out vec3 w0){
+  int i = int(position.x+.5)*4, row = int(aI.w+.5);
+  vec4 t0 = texelFetch(uFar, ivec2(i,row), 0), t1 = texelFetch(uFar, ivec2(i+1,row), 0), t2 = texelFetch(uFar, ivec2(i+2,row), 0), t3 = texelFetch(uFar, ivec2(i+3,row), 0);
+  mat4 M = modelMatrix*instanceMatrix;
+  float f = natFade(M[3].xyz), sc = length(M[0].xyz)*f;
+  w0 = M[3].xyz + mat3(M)*t0.xyz*f;
+  vec3 R = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
+  vec3 Up = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
+  off = (R*t2.z + Up*t2.w)*sc;
+  farQ = vec4(t2.zw, 0., 0.); farD = vec4(t1.w, t3.w, t0.w, .6); farC = vec4(t3.rgb, t0.w < .5 ? 0. : 1.); farN = t1.xyz;
+  farUv = t2.xy;
+  return w0 + off;
+}
+#define aQ farQ
+#define aD farD
+#define aC farC
 `;
 
 // Lifts bark and stone out of near-black in very dim environments.
@@ -137,13 +158,13 @@ export function getMaterials() {
   const map = getAtlas();
   const a2c = QUALITY.k >= 1; // matches the multisampled quality tiers
 
-  const leafMat = (key, { wind = 1, flut = 1, push = 0, cut = 1, shadowK = 0.55, atlas = map } = {}) => {
+  const leafMat = (key, { wind = 1, flut = 1, push = 0, cut = 1, shadowK = 0.55, atlas = map, far = null } = {}) => {
     const m = toon({
       map: atlas, side: THREE.DoubleSide, alphaTest: 0.5, alphaToCoverage: a2c, keepNormal: true, key: 'natleaf' + key,
-      uniforms: { uNatCam: natCam, uNat: { value: new THREE.Vector4(wind, flut, push, 0) }, uPal: { value: pal }, uAcc: { value: acc }, uLift: { value: lift }, uLeaf: { value: new THREE.Vector4(cut, shadowK, 0, 0) } },
-      vhead: LEAF_V + CUT + `uniform vec4 uLeaf; varying vec4 vD; varying vec4 vC; varying vec3 vN; varying vec3 vT; varying float vF;`,
+      uniforms: { uNatCam: natCam, uNat: { value: new THREE.Vector4(wind, flut, push, 0) }, uPal: { value: pal }, uAcc: { value: acc }, uLift: { value: lift }, uLeaf: { value: new THREE.Vector4(cut, shadowK, 0, 0) }, ...(far ? { uFar: { value: far } } : {}) },
+      vhead: (far ? FAR_V : LEAF_V) + CUT + `uniform vec4 uLeaf; varying vec4 vD; varying vec4 vC; varying vec3 vN; varying vec3 vT; varying float vF;`,
       vert: `
-        vec3 nOff, nW0; vec3 nW = natLeaf(nOff, nW0);
+        vec3 nOff, nW0; vec3 nW = natLeaf(nOff, nW0);${far ? ' vMapUv = farUv;' : ''}
         vF = 1.;
         if (uLeaf.x > .5 && uCut.w > 0. && dot(aQ.xy,aQ.xy) == 0.) vF = -1.;
         else if (uLeaf.x > .5 && uCut.w > 0.) {
@@ -152,9 +173,9 @@ export function getMaterials() {
           if (ck < 1.) { float e = clamp((ck - aQ.z*.45)/.55, 0., 1.); e = e*e*(3.-2.*e); nW -= nOff*(1.-e); vF = e; }
         }
         mat3 nM = mat3(modelMatrix*instanceMatrix);
-        vec3 wn = normalize(nM*normal);
+        vec3 wn = normalize(nM*${far ? 'farN' : 'normal'});
         float ol = length(nOff);
-        vN = normalize(wn + nOff/max(ol,1e-4)*abs(aD.w)*step(1e-5,ol));
+        vN = normalize(wn + nOff/max(ol,1e-4)*aD.w*step(1e-5,ol));
         vD = aD; vC = aC; vT = instanceColor;
         vec4 natWorld = vec4(nW,1.);
       `,
@@ -243,7 +264,7 @@ export function getMaterials() {
       s.vertexShader = s.vertexShader
         .replace('#include <project_vertex>', 'vec4 mvPosition = viewMatrix*natWorld; gl_Position = projectionMatrix*mvPosition;')
         .replace(/\{ vec4 hw = vec4\(transformed,1\.\);[\s\S]*?vHdW = \(modelMatrix\*hw\)\.xyz; \}/, 'vHdW = natWorld.xyz;')
-        .replace('#include <worldpos_vertex>', '#if defined( USE_ENVMAP ) || defined( USE_SHADOWMAP ) || defined ( USE_TRANSMISSION ) || NUM_SPOT_LIGHT_COORDS > 0\nvec4 worldPosition = vec4(nW0 + (wn*.6 + uSunDir*.8)*aI.w, 1.);\n#endif');
+        .replace('#include <worldpos_vertex>', `#if defined( USE_ENVMAP ) || defined( USE_SHADOWMAP ) || defined ( USE_TRANSMISSION ) || NUM_SPOT_LIGHT_COORDS > 0\nvec4 worldPosition = vec4(nW0 + (wn*.6 + uSunDir*.8)*${far ? '2.' : 'aI.w'}, 1.);\n#endif`);
       s.fragmentShader = s.fragmentShader
         .replace('float hdShadow = 1.;', 'float hdShadow = 1.; vec3 natSunDirect = vec3(0.);')
         .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>');
@@ -351,6 +372,9 @@ function patchSolid(m) {
   };
 }
 
+/** Shared material for distant trees. */
+export function farMaterial(tex) { getMaterials(); return leafMaker('F', { wind: 0, flut: 0, cut: 0, shadowK: 0.5, far: tex }); }
+
 const SHRINK = 'if (aI.z != 0.) { float f = natFade(M[3].xyz); w0 = M[3].xyz + (w0-M[3].xyz)*f; sc *= f; }';
 
 /** Materials for the newer kinds, built on first use. */
@@ -361,14 +385,14 @@ export function getMaterials2() {
   M.leaf2 = leafMaker('T', tree); M.leaf2D = depthMaker('T', tree);
 
   const SV = `attribute vec4 aW;\n${COMMON}`;
-  const wood = (key, cut) => {
+  const wood = (key, cut, mossScale) => {
     const m = toon({
       vertexColors: true, key: 'natwood' + key, ramp: 0.0, soft: 0.25, rim: 0.12, shade: 0xdcd8f4, amb: 1.25,
-      uniforms: { uNatCam: natCam, uNat: { value: new THREE.Vector4(1, 0, 0, 0) }, uWoodCut: { value: cut } },
+      uniforms: { uNatCam: natCam, uNat: { value: new THREE.Vector4(1, 0, 0, 0) }, uWoodCut: { value: cut }, uMossScale: { value: mossScale } },
       vhead: SV + 'attribute vec2 aS; varying vec4 vW; varying vec2 vUv2; varying vec3 vN; varying vec2 vS; varying float vSeed;',
       vert: `mat4 M = modelMatrix*instanceMatrix; vec3 w0=(M*vec4(position,1.)).xyz; float sc=length(M[0].xyz); ${SHRINK}
         vec4 natWorld = vec4(w0 + natWind(w0, M[3].xyz, aW.x*sc, 0., 0.),1.); vW=aW; vUv2=uv; vN=normalize(mat3(M)*normal); vS=aS; vSeed=aI.x;`,
-      fhead: CUT + ENV + 'uniform float uWoodCut; varying vec4 vW; varying vec2 vUv2; varying vec3 vN; varying vec2 vS; varying float vSeed;',
+      fhead: CUT + ENV + 'uniform float uWoodCut; uniform float uMossScale; varying vec4 vW; varying vec2 vUv2; varying vec3 vN; varying vec2 vS; varying float vSeed;',
       frag: `
         if (uWoodCut > 0.) { float cutK = natCutR(vHdW, uWoodCut); if (cutK < .999 && hdIGN(gl_FragCoord.xy) >= cutK) discard; }
         vec2 bu = vUv2; vec3 N = normalize(vN); vec3 base = diffuseColor.rgb; vec3 bc = base;
@@ -401,7 +425,11 @@ export function getMaterials2() {
         } else if (st < 3.5) {
           bc = base*(.95+.1*n2);
         } else if (st < 4.5) {
-          float sp = smoothstep(.66,.71,texture2D(uNoise, bu*vec2(1.25,1.)+vSeed).b);
+          vec2 gq = vec2(bu.x*7.5, bu.y*9.); gq.x += mod(floor(gq.y),2.)*.5;
+          vec2 cell = vec2(mod(floor(gq.x),9.), floor(gq.y)), f = fract(gq)-.5;
+          float h = hdHash(cell+floor(vSeed*20.));
+          f -= (vec2(h, fract(h*7.3))-.5)*.3;
+          float sp = 1.-smoothstep(.24,.28,length(f)/(.7+.5*fract(h*3.1)));
           bc = mix(base*(.95+.1*n2), glow > 0. ? vec3(.85,1.,.95) : vec3(.95,.88,.75), sp);
           glow *= 1.+sp*.8;
         } else if (st < 5.5) {
@@ -411,9 +439,13 @@ export function getMaterials2() {
           bc = base*mix(.82,1.12,smoothstep(.3,.7,mn));
         }
         if (vW.z > .01) {
-          float mn = texture2D(uNoise, vHdW.xz*.35+vHdW.y*.2).r;
-          float moss = smoothstep(.55,.65, vW.z*(.35+max(N.y,0.)*1.3) + (mn-.5)*.7);
-          vec3 mc = mix(vec3(.10,.24,.05), vec3(.26,.42,.07), smoothstep(.3,.8,n2*.5+N.y*.5+.2));
+          // triplanar so moss patches keep their shape on trunks and logs alike
+          vec3 bw = abs(N)+1e-3; bw *= bw; bw /= bw.x+bw.y+bw.z;
+          vec3 q = vHdW*uMossScale;
+          vec4 mt = texture2D(uNoise, q.zy)*bw.x + texture2D(uNoise, q.xz)*bw.y + texture2D(uNoise, q.xy)*bw.z;
+          float mn = mt.r*.85 + mt.a*.2 + .05;
+          float moss = smoothstep(.6,.66, vW.z*(.8+max(N.y,0.)*.6) + (mn-.55)*1.6);
+          vec3 mc = mix(vec3(.08,.21,.05), vec3(.25,.41,.07), smoothstep(.25,.85,mt.g*.6+mt.b*.3+N.y*.25));
           bc = mix(bc, mc, moss);
         }
         diffuseColor.rgb = bc*mix(.45,1.,vW.y);
@@ -422,13 +454,13 @@ export function getMaterials2() {
         if (glow > 0.) {
           float pulse = .85+.15*sin(uTime*1.6+vSeed*30.);
           float fr = 1.-max(dot(N, normalize(cameraPosition-vHdW)),0.);
-          outgoingLight += (base*.8+.12)*glow*pulse*(.75+.6*fr*fr);
+          outgoingLight += (base*.7+.05)*glow*pulse*(.6+.5*fr*fr);
         }`,
     });
     patchSolid(m);
     return m;
   };
-  M.wood = wood('T', 0.8); M.woodS = wood('S', 0);
+  M.wood = wood('T', 0.8, 0.16); M.woodS = wood('S', 0, 0.45);
 
   // Stratified stone. aW = (edge light, ao, moss, cap); uv.x = strata strength.
   const crag = (key, cut) => {
@@ -449,20 +481,24 @@ export function getMaterials2() {
         rc *= mix(vec3(.92,.94,1.04), vec3(1.05,1.02,.97), smoothstep(-.3,.8,N.y));
         rc *= 1.+vW.x*.16;
         if (vStrata > 0.) {
-          float y = vHdL.y + vHdL.x*.06 + (t1.g-.5)*.7;
-          float b1 = texture2D(uNoise, vec2(.13, y*.11)).r, b2 = texture2D(uNoise, vec2(q.x*.03+q.z*.03, y*.45)).g;
-          vec3 band = mix(vec3(.84,.84,.95), vec3(1.12,1.03,.9), smoothstep(.44,.5,b1));
-          rc *= mix(vec3(1.), band*(.93+.12*smoothstep(.4,.6,b2)), vStrata);
-          // vertical weathering streaks
-          float sk = texture2D(uNoise, vec2((q.x+q.z)*.35, q.y*.06)).a;
-          rc *= mix(1., .95+.09*sk, vStrata*(1.-abs(N.y)));
+          float side = 1.-smoothstep(.55,.85,N.y);
+          float hz = vHdL.x*.8+vHdL.z*.6;
+          float y = vHdL.y*1.3 + vHdL.x*.06 + vHdL.z*.03 + (t1.g-.5)*.5;
+          float f = fract(y), layer = floor(y), lh = hdHash(vec2(layer, 3.7));
+          float brk = smoothstep(.3,.6,texture2D(uNoise, vec2(hz*.06, layer*.137)).g);
+          vec3 band = mix(vec3(.86,.87,.97), vec3(1.12,1.02,.88), lh);
+          rc *= mix(vec3(1.), band, side*vStrata*.8);
+          rc *= 1. - (1.-smoothstep(0.,.12,f))*.2*side*brk*vStrata;
+          rc *= 1. + smoothstep(.8,.97,f)*.08*side*brk*vStrata;
+          float sk = texture2D(uNoise, vec2(hz*.3, vHdL.y*.07)).g;
+          rc *= mix(1., mix(.88,1.06,smoothstep(.38,.56,sk)), side*vStrata*.8);
         }
-        float mv = (vW.w - .62)*2. + (vW.z-.42)*1.6 + (t1.g-.5)*1.1 + (t2.a-.5)*.35;
+        float mv = (vW.w - .62)*2. + (vW.z-.42)*1.6 + (t1.g-.5)*1.3 + (t1.a-.5)*.4 - (1.-smoothstep(.35,.7,N.y))*1.5;
         float moss = smoothstep(.0,.08,mv)*step(.01,vW.z);
         vec3 mc = mix(vec3(.12,.27,.045), vec3(.30,.46,.07), smoothstep(.3,.8,t1.r*.7+t2.r*.4));
-        diffuseColor.rgb = mix(rc, mc, moss)*mix(.6,1.,vW.y);
+        diffuseColor.rgb = mix(rc, mc, moss)*mix(.55,1.,vW.y);
       `,
-      outc: FILL,
+      outc: FILL + `outgoingLight *= mix(.7,1.,vW.y); outgoingLight += diffuseColor.rgb*uAmbSky*.15*max(N.y*.5+.5,0.)*(1.-hdLit);`,
     });
     const prev = m.onBeforeCompile;
     m.onBeforeCompile = (s, r) => {

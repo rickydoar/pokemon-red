@@ -17,17 +17,18 @@ export const EXTRA_KINDS = {
   ginkgo: tree(N_GINKGO, makeGinkgo, 9, 3.5, { sh: 1.4, vary: 0.5, warm: 1 }),
   autumnbush: { n: N_AUTUMNBUSH, make: makeAutumnBush, lods: [35, 130], h: 1.2, r: 1.3, mat: 'leaf2', cast: 1, sh: 0.5, sink: 0.08, vary: 0.6, warm: 1, tilt: 1, cut: 0.6 },
   ancient: tree(N_ANCIENT, makeAncient, 18, 9.5, { lods: [60, 130, 1e9], sh: 3, sink: 0.3, foot: 2.5, vary: 0.5 }),
-  canopy: tree(N_CANOPY, makeCanopy, 14, 7, { lods: [45, 110, 1e9], sh: 2.4, sink: 0.2, foot: 1.2 }),
+  canopy: tree(N_CANOPY, makeCanopy, 14, 7.5, { lods: [45, 110, 1e9], sh: 2.4, sink: 0.2, foot: 1.2 }),
   willow: tree(N_WILLOW, makeWillow, 8, 4.8, { sh: 1.8, vary: 0.6 }),
   birch: tree(N_BIRCH, makeBirch, 9, 3.2, { sh: 1.2 }),
-  // variants: 0 red toadstools, 1 tan caps, 2 softly glowing. `glow: true` on an item forces the glowing one.
-  mushroom: prop(N_MUSHROOM, makeMushroom, [20, 55], 0.5, 0.5, { cast: 0, sink: 0.02, vary: 0.3, tilt: 1, pick: (it, v) => (it.glow === true || it.glow === 1 ? GLOW_MUSHROOM : it.glow === false || it.glow === 0 ? v % GLOW_MUSHROOM : v) }),
+  // variants: 0 red toadstools, 1 tan caps, 2 softly glowing. `glow: true|false` on an item decides;
+  // otherwise glowing clusters turn up now and then, more often in forest.
+  mushroom: prop(N_MUSHROOM, makeMushroom, [20, 55], 0.5, 0.5, { cast: 0, sink: 0.02, vary: 0.3, tilt: 1, pick: (it, v, h, forest) => (it.glow ? GLOW_MUSHROOM : it.glow === false || it.glow === 0 || h > 0.12 + 0.3 * forest ? v % GLOW_MUSHROOM : GLOW_MUSHROOM) }),
   glowshroom: prop(2, (i, l) => makeMushroom(GLOW_MUSHROOM + i, l), [20, 70], 0.5, 0.5, { cast: 0, sink: 0.02, vary: 0, tilt: 1 }),
-  log: prop(N_LOG, makeLog, [30, 100], 0.9, 2.2, { sink: 0.06, conform: 1, foot: 1.6 }),
+  log: prop(N_LOG, makeLog, [30, 100], 0.8, 2.2, { sink: 0.06, conform: 1, foot: 1.6 }),
   stump: prop(N_STUMP, makeStump, [25, 90], 0.8, 0.9, { sink: 0.06, foot: 0.5 }),
-  spire: crag(N_SPIRE, makeSpire, [50, 120, 1e9], 8, 2.6, { sink: 0.4, foot: 1.6 }),
-  cliff: crag(N_CLIFF, makeCliff, [50, 120, 1e9], 6, 4.6, { sink: 0.4, foot: 3 }),
-  pebbles: crag(N_PEBBLES, makePebbles, [18, 50], 0.15, 0.9, { solid: 'cragS', cast: 0, sink: 0, conform: 1, fade: 1, foot: 0.7 }),
+  spire: crag(N_SPIRE, makeSpire, [50, 120, 1e9], 8, 2.6, { sink: 0.3, foot: 1.6 }),
+  cliff: crag(N_CLIFF, makeCliff, [50, 120, 1e9], 6, 4.6, { sink: 0.3, foot: 2.5 }),
+  pebbles: crag(N_PEBBLES, makePebbles, [18, 50], 0.2, 0.9, { solid: 'cragS', cast: 0, sink: 0, conform: 1, fade: 1, foot: 0.7 }),
 };
 // Stand-ins used until a kind exists: [kind, tint].
 export const FALLBACK = {};

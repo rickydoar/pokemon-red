@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { QUALITY, U } from '../shared.js';
 import { clamp } from '../../core.js';
-import { getMaterials, getMaterials2, natCam } from './materials.js';
-import { createCuller } from './cull.js';
-import { makeFar, cost } from './far.js';
+import { getMaterials, getMaterials2, farMaterial, natCam } from './materials.js';
+import { createCuller, makeSlot } from './cull.js';
+import { makeFar, packFar, cost, FAR_COST } from './far.js';
 import { makeBroadleaf, makePine, makeBush, makeGreat, N_BROAD, N_BLOSSOM } from './trees.js';
 import { makeRock, N_ROCK, N_BOULDER } from './rocks.js';
 import { makeFern, makeReeds, makeFlowers, makeLily, FLOWER_PALS } from './plants.js';
@@ -66,14 +66,14 @@ function meshes(M, K, kind, geo, cap, cast, large = false) {
   }
   return out;
 }
-const castsAt = (K, l) => K.cast && !(QUALITY.low && l > 1 && K.h < 5) && !(K.mat === 'rock' && K.h < 2 && l > 0);
+const castsAt = (K, l) => K.cast && !(QUALITY.low && l > 1 && K.h < 5) && !((K.mat === 'rock' || K.mat === 'prop') && K.h < 2 && l > 0);
 
 export function createNature(items = [], opts = {}) {
   const { F, arena } = opts || {};
   const root = new THREE.Group(); root.name = 'nature';
   let M = getMaterials();
   // Large worlds take the budgeted, spatially culled path. Small scenes keep the original behavior.
-  const large = opts?.large ?? (!arena && ((items?.length || 0) > 3000 || (F && F.w * F.d > 150000)));
+  const large = opts?.large ?? (!arena && ((items?.length || 0) > 3000 || !!(F && F.w * F.d > 150000)));
   const maxDist = opts?.maxDist > 0 ? opts.maxDist : 380 * clamp(0.6 + 0.4 * QUALITY.k, 0.75, 1.15);
   const qk = clamp(0.45 + 0.55 * QUALITY.k, 0.6, 1.3) * (arena ? 1.25 : 1);
   const groups = new Map(), list = [];
@@ -81,15 +81,16 @@ export function createNature(items = [], opts = {}) {
   const hasF = F && typeof F.height === 'function';
 
   for (let it of items || []) {
-    if (it && !KINDS[it.kind] && FALLBACK[it.kind]) it = { ...it, kind: FALLBACK[it.kind][0], tint: FALLBACK[it.kind][1] };
+    if (it && !Object.hasOwn(KINDS, it.kind) && Object.hasOwn(FALLBACK, it.kind)) it = { ...it, kind: FALLBACK[it.kind][0], tint: FALLBACK[it.kind][1] };
     const K = it && Object.hasOwn(KINDS, it.kind) ? KINDS[it.kind] : null; if (!K) continue;
-    if (EXTRA_KINDS[it.kind]) M = getMaterials2();
+    const extra = K === EXTRA_KINDS[it.kind];
+    if (extra) M = getMaterials2();
     const s = it.s > 0 ? it.s : 1, r = it.r || 0, x = it.x || 0, z = it.z || 0;
     let y = Number.isFinite(it.y) ? it.y : hasF ? F.height(x, z) : 0;
     const h1 = hash(x, z), h2 = hash(z + 3.1, x - 1.7);
     let v = Math.floor(h1 * K.n) % K.n;
     if (it.kind === 'flowers') { const t = Number.isFinite(it.tint) ? Math.floor(it.tint) : Math.floor(h1 * K.n); v = ((t % K.n) + K.n) % K.n; }
-    if (K.pick) v = K.pick(it, v);
+    if (K.pick) v = K.pick(it, v, h2, hasF && F.C && F.mask ? F.mask('forest', x, z) : 0);
     if (Number.isInteger(it.variant)) v = ((it.variant % K.n) + K.n) % K.n;
     let key = it.kind + v, make = (l) => cached(key + ':' + l, () => K.make(v, l));
     if (it.kind === 'great' && hasF) {
@@ -103,7 +104,9 @@ export function createNature(items = [], opts = {}) {
 
     q.setFromAxisAngle(up, r);
     let sink = K.sink * s;
-    if (hasF && it.kind !== 'lily' && it.kind !== 'great') {
+    // items lifted well off the terrain (planters, rock tops) keep their given height
+    const perched = extra && hasF && y - F.height(x, z) > 0.3;
+    if (hasF && !perched && it.kind !== 'lily' && it.kind !== 'great') {
       const e = (K.foot || (K.mat === 'rock' ? K.r * 0.8 : K.conform ? 0.7 : 0.4)) * s;
       const hx1 = F.height(x + e, z), hx0 = F.height(x - e, z), hz1 = F.height(x, z + e), hz0 = F.height(x, z - e);
       if (K.conform || K.tilt || it.kind === 'fern' || it.kind === 'bush') {
@@ -126,30 +129,36 @@ export function createNature(items = [], opts = {}) {
     if (K.mat === 'rock' && hasF && F.mask) { const wet = y < (F.waterY ?? -1e9) + 0.3; moss = wet ? 0.55 : F.mask('sand', x, z) > 0.5 ? 0.5 : 1; }
     if (K.solid && K.mat === 'rock' && hasF && F.mask && F.C) moss *= 1 - 0.35 * F.mask('rocky', x, z) + 0.2 * F.mask('forest', x, z);
     let fade = (K.mat !== 'rock' || K.fade) && K.lods.at(-1) < 1e8 ? K.lods.at(-1) * qk : 0;
-    if (large && !fade) fade = -maxDist;
+    if (large && (!fade || fade > maxDist)) fade = -maxDist;
     const rec = { G, m: Float32Array.from(mtx.elements), tint, a: [h1, moss, fade, (K.sh || 0) * s], c: new THREE.Vector3(x, y + K.h * s * 0.5, z), rad: Math.max(K.r, K.h * 0.55) * s + 0.5, lod: -1, kind: it.kind, s };
     G.items.push(rec); list.push(rec);
   }
 
-  let culler = null;
+  let culler = null, farPack = null, farMat = null;
   if (large) {
+    const farModels = [], farSlot = makeSlot((cap) => {
+      const m = batch(farPack.geo, farMat, null, cap, false); m.name = 'nature-far'; return [m];
+    }, list.length);
     for (const G of groups.values()) {
       const K = G.K, n = K.lods.length, endless = K.lods[n - 1] > 1e8;
       G.levels = K.lods.map((d, l) => {
-        const geo = G.make(l);
-        return { geo, l, cost: cost(geo), d: d > 1e8 ? maxDist : Math.min(d * qk, maxDist), tier: l === 0 ? 0 : l === 1 ? 1 : 2, cast: castsAt(K, l) };
+        const geo = G.make(l), cast = castsAt(K, l);
+        // the last level of a two-level prop is cheap, so it draws on the far budget
+        const tier = n === 2 && l === 1 && !endless ? 2 : Math.min(l, 2);
+        return { geo, cost: cost(geo), d: d > 1e8 ? maxDist : Math.min(d * qk, maxDist), tier, slot: makeSlot((cap) => meshes(M, K, G.kind, geo, cap, cast, true), G.items.length) };
       });
-      if (endless) {
-        const farGeo = G.key.includes('@') ? makeFar(G.levels[n - 1].geo, K, G.kind) : cached(G.key + ':far', () => makeFar(G.levels[n - 1].geo, K, G.kind) || {});
-        if (farGeo.leaf) {
-          G.levels[n - 1].d = Math.max(G.levels[n - 2].d + 40, (K.h > 12 ? 190 : 150) * qk);
-          G.levels[n - 1].tier = Math.min(2, n - 1);
-          G.levels.push({ geo: farGeo, l: n, cost: cost(farGeo), d: maxDist, tier: 3, cast: false, far: true });
-        } else G.levels[n - 1].tier = 3;
-      }
+      if (!endless) continue;
+      const last = G.levels[n - 1];
+      const model = G.key.includes('@') ? makeFar(last.geo, K, G.kind) : cached(G.key + ':far', () => makeFar(last.geo, K, G.kind) || {});
+      if (model.v) {
+        last.d = Math.min(maxDist, Math.max(n > 1 ? G.levels[n - 2].d + 40 : 0, (K.h > 12 ? 190 : 150) * qk));
+        farModels.push(model);
+        G.levels.push({ cost: FAR_COST, d: maxDist, tier: 3, slot: farSlot, tag: farModels.length - 1 });
+      } else last.tier = 3;
     }
-    culler = createCuller({ groups, list, root, qk, maxDist, makeBatch: (G, L, cap) => meshes(M, L.far ? { ...G.K, solid: null } : G.K, G.kind, L.geo, cap, L.cast, true) });
-  } else for (const G of groups.values()) {
+    if (farModels.length) { farPack = packFar(farModels); farMat = farMaterial(farPack.tex); }
+    culler = createCuller({ groups, list, root, qk, maxDist });
+    } else for (const G of groups.values()) {
     const K = G.K;
     G.dist = K.lods.map((d) => (d > 1e8 ? d : d * qk));
     G.lods = K.lods.map((_, l) => {
@@ -230,6 +239,6 @@ export function createNature(items = [], opts = {}) {
     object: root,
     stats: culler ? culler.stats : null,
     update(dt, t, camera) { hook(); if (camera) refresh(camera); },
-    dispose() { dropSources(F, src); root.removeFromParent(); root.traverse((o) => { if (o.isInstancedMesh) o.dispose(); }); },
+    dispose() { dropSources(F, src); farPack?.tex.dispose(); farMat?.dispose(); root.removeFromParent(); root.traverse((o) => { if (o.isInstancedMesh) o.dispose(); }); },
   };
 }

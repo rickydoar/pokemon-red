@@ -3,7 +3,7 @@ import { rng } from '../../core.js';
 
 // Second foliage atlas for the wider world's species. Same channel layout as ./atlas.js:
 // R = painterly value, G = per-leaf variation, B = accent mask, A = coverage.
-export const TILE2 = { maple: 0, mapleDense: 1, mapleSprig: 2, ginkgo: 3, ginkgoDense: 4, birch: 5, birchHang: 6, willow: 7, willowTop: 8, moss: 9, broad: 10, broadDense: 11, solid: 12, far: 13, mapleFar: 14, tuft: 15 };
+export const TILE2 = { maple: 0, mapleDense: 1, mapleSprig: 2, ginkgo: 3, ginkgoDense: 4, birch: 5, birchHang: 6, willow: 7, willowTop: 8, moss: 9, broad: 10, broadDense: 11, solid: 12, far: 13, vine: 14, tuft: 15 };
 const COLS = 4, T = 384, N = COLS * T, S = 256;
 
 export function tileUV2(i, u, v, inset = 0.014) {
@@ -99,6 +99,34 @@ function strands(c, R, { n = 9, len = [150, 245], step = 10, ll = 30, lw = 7, an
   }
 }
 
+// A tapered lock of willow: several strands gathered at the top, each ending at its own length.
+function willowStrands(c, R) {
+  const locks = [[70, 190], [186, 170], [128, 246], [100, 150], [158, 215]];
+  for (const [x0, L] of locks) {
+    const ph = R() * 6, g = R(), X = (y) => x0 + (x0 - 128) * 0.15 * (y / 256) + Math.sin(y * 0.02 + ph) * 5;
+    // soft core so the lock reads as one mass from afar
+    c.fillStyle = col(0.36, g); c.beginPath(); c.moveTo(X(0) - 20, 0);
+    for (let y = 0; y <= L * 0.8; y += 16) c.lineTo(X(y) - 20 * (1 - y / L), y);
+    for (let y = L * 0.8; y >= 0; y -= 16) c.lineTo(X(y) + 20 * (1 - y / L), y);
+    c.fill();
+    for (let y = 0, i = 0; y < L - 20; y += 11, i++) {
+      const t = y / L, k = 1 - t * 0.55, sd = i % 2 ? 1 : -1;
+      oval(c, X(y) + sd * 6 * k, y, Math.PI / 2 - sd * (0.38 + R() * 0.25), 50 * (0.6 + 0.4 * k) * (0.85 + R() * 0.3), 10 * (0.7 + 0.3 * k), 0.45 + t * 0.2 + (R() - 0.5) * 0.16, g * 0.7 + R() * 0.3, R() < 0.12 ? 1 : 0);
+    }
+  }
+}
+// Dome of willow foliage whose leaves all flow downward.
+function willowDome(c, R) {
+  c.fillStyle = col(0.36, 0.5); c.beginPath(); c.ellipse(128, 120, 78, 66, 0, 0, 7); c.fill();
+  const items = [];
+  for (let i = 0; i < 70; i++) {
+    const a = i * 2.4, r = Math.sqrt(i / 70) * 92, x = 128 + Math.cos(a) * r, y = 112 + Math.sin(a) * r * 0.85;
+    items.push([x, y, Math.PI / 2 - (x - 128) / 110 * 0.9 + (R() - 0.5) * 0.4, 44 + R() * 18, 0.68 - (y - 40) / 400 + (R() - 0.5) * 0.14, R()]);
+  }
+  items.sort((p, q) => q[1] - p[1]);
+  for (const [x, y, a, l, v, g] of items) oval(c, x, Math.min(y, 190), a, Math.min(l, 250 - y), 11, v, g, R() < 0.1 ? 1 : 0);
+}
+
 let cached;
 export function getAtlas2() {
   if (cached) return cached;
@@ -109,22 +137,14 @@ export function getAtlas2() {
     maple: () => cluster(c, R, M_, { n: 26, len: 70, fill: 0.55, accent: 0.25, reach: 0.95 }),
     mapleDense: () => cluster(c, R, M_, { n: 36, len: 66, fill: 0.92, lobes: 0.08, accent: 0.25, reach: 0.95 }),
     mapleSprig: () => sprig(c, R, M_, 62, 20),
-    mapleFar: () => cluster(c, R, M_, { n: 50, rad: 126, len: 54, fill: 0.85, lobes: 0.15, spread: 1.2, accent: 0.25, reach: 0.95 }),
+    vine: () => strands(c, R, { n: 5, len: [120, 248], step: 13, ll: 30, lw: 12, ang: 0.8, margin: 44, taper: 0.5, wave: 9, stem: 4, v0: 0.42, v1: 0.7, accent: 0.1 }),
     ginkgo: () => cluster(c, R, G_, { n: 28, len: 52, fill: 0.55, accent: 0.2, spread: 1.1 }),
     ginkgoDense: () => cluster(c, R, G_, { n: 40, len: 50, fill: 0.92, lobes: 0.1, accent: 0.2, spread: 1.1 }),
     birch: () => cluster(c, R, oval, { n: 46, len: 46, wid: 17, fill: 0.4, lobes: 0.18, spread: 1.3, accent: 0.15 }),
     birchHang: () => { strands(c, R, { n: 6, len: [130, 240], step: 15, ll: 34, lw: 13, ang: 0.75, margin: 40, taper: 0.4, wave: 7, both: true }); },
-    willow: () => strands(c, R, { n: 5, len: [120, 250], step: 16, ll: 50, lw: 12, ang: 0.55, margin: 36, taper: 0.45, wave: 6, stem: 5, both: true, v0: 0.5, v1: 0.62 }),
-    willowTop: () => {
-      // arched crown of a willow: soft dome above, strands below
-      c.save(); c.translate(0, -50); c.scale(1, 0.9);
-      cluster(c, R, oval, { n: 34, rad: 118, len: 64, wid: 14, fill: 0.8, spread: 0.6, accent: 0.1 });
-      c.restore();
-      c.save(); c.translate(0, 80); c.scale(1, 0.68);
-      strands(c, R, { n: 10, len: [150, 250], step: 12, ll: 44, lw: 8, ang: 0.3, margin: 28, taper: 0.5, both: true, v0: 0.5, v1: 0.55 });
-      c.restore();
-    },
-    moss: () => strands(c, R, { n: 11, len: [90, 250], step: 8, ll: 30, lw: 7, ang: 0.3, margin: 40, taper: 0.7, wave: 8, stem: 6, both: true, v0: 0.4, v1: 0.62, accent: 0 }),
+    willow: () => willowStrands(c, R),
+    willowTop: () => willowDome(c, R),
+    moss: () => strands(c, R, { n: 8, len: [100, 250], step: 10, ll: 36, lw: 10, ang: 0.35, margin: 50, taper: 0.75, wave: 8, stem: 8, both: true, v0: 0.4, v1: 0.62, accent: 0 }),
     broad: () => cluster(c, R, oval, { n: 26, len: 78, wid: 25, fill: 0.6, accent: 0.12 }),
     broadDense: () => cluster(c, R, oval, { n: 40, len: 68, wid: 24, fill: 0.95, lobes: 0.08, accent: 0.12 }),
     far: () => cluster(c, R, oval, { n: 56, rad: 128, len: 50, wid: 19, fill: 0.88, lobes: 0.16, spread: 1.2, accent: 0.15 }),

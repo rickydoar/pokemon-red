@@ -103,3 +103,30 @@ export function lathe(G, prof, sides, M, { wob = null, style = STYLE.smooth, uvs
   });
   G.style = prev; G.glow = 0;
 }
+
+/** Tube with a freely shaped cross-section. sec(t, a) -> [across, up] offsets in meters; `across` stays horizontal. */
+export function sweep(G, pts, sec, { seg = 10, sides = 8, col, attr, seed = 0, uvScale = 1, circ = 2 }) {
+  const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal'), len = curve.getLength();
+  const rows = [], cs = [];
+  let side = null;
+  for (let i = 0; i <= seg; i++) {
+    const t = i / seg, c = curve.getPointAt(t), T = curve.getTangentAt(t);
+    let s = new THREE.Vector3().crossVectors(T, UP);
+    if (s.lengthSq() < 0.02) s = side ? side.clone() : V(1, 0, 0);
+    s.addScaledVector(T, -s.dot(T)).normalize();
+    if (side && s.dot(side) < 0) s.negate();
+    side = s;
+    const u = new THREE.Vector3().crossVectors(s, T).normalize();
+    cs.push(c);
+    const row = [];
+    for (let j = 0; j <= sides; j++) {
+      const a = (j / sides) * TAU, [x, y] = sec(t, a);
+      const d = s.clone().multiplyScalar(Math.cos(a)).addScaledVector(u, Math.sin(a));
+      row.push({ p: c.clone().addScaledVector(s, x).addScaledVector(u, y), c: col, w: null, d, uv: [(j / sides) * circ + seed, ((t * len) / 2.5) * uvScale + seed], t });
+    }
+    rows.push(row);
+  }
+  for (const row of rows) for (const q of row) q.w = attr(q.t, q.p, q.d);
+  grid(G, rows, (i) => cs[i]);
+  return curve;
+}
