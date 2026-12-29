@@ -74,7 +74,7 @@ export async function superfang(C) {
   heroShot(C, { ang: 120, room: 1.9 });
   surgeOn(C, pal); S.setDim(sg ? 0.75 : 0.5); S.setVig(0.45);
   C.play('charge', 0.3);
-  flare(S, C.mouth(), 0.6 * Math.min(scaleOf(A), A.h / 1.6), { pal, life: 0.3, sx: 2, glow: 1 }); snd('psychic');
+  flare(S, C.face(), 0.6 * Math.min(scaleOf(A), A.h / 1.6), { pal, life: 0.3, sx: 2, glow: 1 }); snd('psychic');
   await C.tw(0.28, (k) => { C.o.position.copy(C.home).addScaledVector(C.dir, -0.4 * k); tilt(C, A, -0.15 * k); A.c.flash(pal[1], k * 0.25); }, ease.out);
   A.c.flash();
   const to = spot(C, 1.2, 1.2);

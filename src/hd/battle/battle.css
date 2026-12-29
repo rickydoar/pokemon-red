@@ -14,7 +14,7 @@ body.surging.surge-typed::after { background: radial-gradient(ellipse at center,
 @keyframes bcerSlam { 0% { opacity: 0; transform: scale(3) rotate(-12deg); } 60% { opacity: 1; transform: scale(0.9) rotate(-6deg); } 100% { transform: scale(1) rotate(-6deg); } }
 
 /* leader reveal */
-.bcer.leader, .bcer.last { inset: 0 auto 0 0; width: 62%; display: flex; align-items: center; background: linear-gradient(90deg, rgba(8, 12, 28, 0.82), color-mix(in srgb, var(--c) 28%, rgba(8, 12, 28, 0.5)) 55%, transparent); animation: bcerSlide 0.6s var(--ease) both; }
+.bcer.leader, .bcer.last { inset: 0 auto 0 0; width: 62%; display: flex; align-items: center; background: linear-gradient(90deg, rgba(8, 12, 28, 0.82), color-mix(in srgb, var(--c) 22%, rgba(8, 12, 28, 0.62)) 55%, transparent); animation: bcerSlide 0.6s var(--ease) both; }
 .bcer.leader .bcer-in, .bcer.last .bcer-in { display: flex; flex-direction: column; align-items: flex-start; padding-left: 7vw; }
 .bcer.leader h1 { font-size: 6em; }
 .bcer.leader .bcrest { width: 16em; margin-left: -0.5em; }
@@ -35,7 +35,7 @@ body.surging.surge-typed::after { background: radial-gradient(ellipse at center,
 
 /* badge and catch */
 .bcer.award, .bcer.gotcha { left: 0; right: 0; display: flex; flex-direction: column; align-items: center; text-align: center; padding: 1.6em 0; background: linear-gradient(90deg, transparent 15%, rgba(10, 14, 32, 0.85) 36%, rgba(10, 14, 32, 0.85) 64%, transparent 85%); -webkit-mask-image: linear-gradient(transparent, #000 18%, #000 82%, transparent); mask-image: linear-gradient(transparent, #000 18%, #000 82%, transparent); }
-.bcer.award { bottom: 4vh; padding: 1.4em 0; }
+.bcer.award { bottom: 3vh; padding: 1em 0; font-size: 0.85em; }
 .bcer.award h1 { font-size: 3.6em; background: linear-gradient(180deg, #fffbe6 25%, #ffd76a 60%, #e8a23a); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; filter: drop-shadow(0 2px 3px rgba(40, 20, 0, 0.7)); padding: 0 0.3em; }
 .bcer.gotcha { top: 4vh; padding: 1.2em 0; }
 .bcer.gotcha h1 { font: italic 800 4.6em/1 var(--punch); text-transform: uppercase; color: #ffe08a; -webkit-text-stroke: 0.05em #6a2a06; paint-order: stroke fill; text-shadow: 0 0.06em 0 #6a2a06; animation: bcerSlam 0.45s var(--ease) both; }
@@ -71,7 +71,7 @@ body.surging.surge-typed::after { background: radial-gradient(ellipse at center,
 .evo-card.on { display: flex; }
 .evo-card::before { content: ''; position: absolute; inset: -6em -8em; z-index: -1; background: radial-gradient(closest-side, rgba(6, 8, 24, 0.6), transparent); }
 .evo-card small { animation: banIn 0.8s var(--ease) both; }
-.evo-card h1 { font-size: 4.6em; }
+.evo-card h1 { font-size: calc(4.6em * 7.5 / max(7.5, var(--len, 7))); white-space: nowrap; }
 .evo-card .bcrest { margin-left: -0.6em; }
 .evo-types { margin: 0.6em 0 0.4em; font-size: 1.3em; display: flex; gap: 0.4em; animation: banIn 0.8s 0.4s var(--ease) both; }
 .evo-card p { margin: 0.4em 0 0; max-width: 22em; font: italic 600 1.4em/1.35 var(--serif); color: #f4f0ff; text-shadow: 0 1px 3px #000, 0 0 1em rgba(6, 8, 24, 0.8); animation: banIn 1s 0.6s var(--ease) both; }

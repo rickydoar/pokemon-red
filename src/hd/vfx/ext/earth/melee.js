@@ -72,8 +72,8 @@ async function firefang(C) {
   surgeOn(C, F); if (!G) S.setDim(0.35);
   shotA(C, { pad: G ? 1.2 : 0.5, yaw: Math.PI - 1.1 });
   const w = G ? 0.4 : 0.26;
-  S.emit(w, 30, () => { flames(S, C.mouth(), 1.4, 1.5, { s: 0.2 * C.K, r: 0.12, l: 0.7 }); embers(S, C.mouth(), 1.4, 3, { l: 0.6 }); });
-  gather(S, () => C.mouth(), 14, 1.4, { pal: F, over: 0.15 });
+  S.emit(w, 30, () => { flames(S, C.face(), 1.4, 1.5, { s: 0.2 * C.K, r: 0.12, l: 0.7 }); embers(S, C.face(), 1.4, 3, { l: 0.6 }); });
+  gather(S, () => C.face(), 14, 1.4, { pal: F, over: 0.15 });
   snd('fire');
   await C.windup(w, 0.6, (k) => aFlash(C, 0xff6020, k * 0.15));
   aFlash(C);

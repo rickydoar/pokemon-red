@@ -143,6 +143,12 @@ export async function playEvolution({ G, A, Bm, to, old, commit }) {
   const S = stageOf(host);
   const ea = extents({ ...A, home: V() }), eb = extents({ ...Bm, home: V() });
   const fitOf = (e) => Math.max(e.body + e.lo * 0.5, e.w * 1.25, e.len * 0.55, 1.3);
+  // Camera distance and aim height that seat a body in the band between the letterbox and the caption.
+  const seat = (e, fill = 0.56) => {
+    const tv = Math.tan((19 * Math.PI) / 180), th = tv * Math.max(1.2, cam.aspect || 1.78);
+    const d = Math.max((e.body + e.lo * 0.4) / (fill * 2 * tv), (Math.max(e.w, e.len * 0.4) * 2) / (0.4 * 2 * th), 4.6) + Math.min(e.front, 2) * 0.5;
+    return { d, ly: Math.max(e.mid, e.lo + e.body * 0.5) - d * tv * 0.14 };
+  };
   const sa = fitOf(ea), sb = fitOf(eb), big = Math.max(sa, sb), K = clamp(big / 1.8, 0.8, 1.8);
   const oa = A.c.obj, ob = Bm.c.obj;
   oa.scale.setScalar(A.s); ob.scale.setScalar(Bm.s); ob.visible = false;
@@ -152,7 +158,8 @@ export async function playEvolution({ G, A, Bm, to, old, commit }) {
   const ctr = V(0, Math.max(A.cy, Bm.cy) * 0.95, 0);
 
   // camera rig
-  const R = { a: -0.7, d: sa * 3.2 + 1.5, y: A.cy + 0.2, ly: A.cy, fov: 38, roll: 0, ox: 0, lift: 0, spin: 0 };
+  const fa = seat(ea), fb = seat(eb, 0.54);
+  const R = { a: -0.7, d: fa.d * 1.25, y: A.cy + 0.2, ly: fa.ly, fov: 38, roll: 0, ox: 0, lift: 0, spin: 0 };
   const look = V();
   let t = 0;
   const prev = G.view;
@@ -191,7 +198,7 @@ export async function playEvolution({ G, A, Bm, to, old, commit }) {
     S.emit(30, 10, () => S.P.add(SH.glow, V(rand(-9, 9), rand(0, 6), rand(-9, 9)), V(0, rand(0.2, 0.6), 0), { c: rand() < 0.5 ? pal[2] : 0xaabbff, s: rand(0.06, 0.14), s1: 0.02, life: 3, I: 1.5, att: 0.3 }));
     // I. Something is happening
     fade(0, '#000', 600);
-    move(2.4, { a: -0.35, d: sa * 2.5 + 1.2 }, ease.out);
+    move(2.4, { a: -0.35, d: fa.d }, ease.out);
     await wait(0.5);
     snd('alert'); say(`What? ${old} is evolving!`);
     if (!play(A, 'look', { dur: 1.4 })) A.c.wobble = 0.5;
@@ -246,7 +253,7 @@ export async function playEvolution({ G, A, Bm, to, old, commit }) {
     doCommit();
     snd('bighit');
     E.x = 0.15; E.y = 1; E.w = 1; R.roll = 0; R.lift = 0; ob.rotation.y = eb.len > eb.w * 3 ? -0.6 : 0; ob.scale.setScalar(Bm.s);
-    Object.assign(R, { a: 0.75, d: sb * 3.4 + 2, y: 0.5 + sb * 0.25, ly: Bm.cy * 0.95, fov: 42 });
+    Object.assign(R, { a: 0.75, d: fb.d * 1.3, y: 0.5 + sb * 0.25, ly: fb.ly, fov: 42 });
     view.update(0);
     const cb = V(0, Bm.cy, 0);
     S.post({ ab: 0.6, blur: 0.6, shock: 1, at: cb }); host.sh = 0.8;
@@ -265,7 +272,7 @@ export async function playEvolution({ G, A, Bm, to, old, commit }) {
     cry(DEX[to].no);
     play(Bm, 'intro', { dur: 1.6 });
     glints(S, cb, 50, sb * 1.3, { pal, over: 3, rise: 0.8, s: 0.25 });
-    await move(1.3, { a: 0.4, d: sb * 2.6 + 1.2, y: Bm.cy + 0.25, ly: Bm.cy * 0.85, fov: 38 }, ease.out, (k, r) => {
+    await move(1.3, { a: 0.4, d: fb.d, y: eb.mid + 0.25, ly: fb.ly, fov: 38 }, ease.out, (k, r) => {
       Bm.c.flash(pal[2], (1 - ease.out(seg(r, 0, 0.7))) * 3);
       ob.scale.setScalar(Bm.s * (0.9 + 0.1 * ease.back(seg(r, 0, 0.5))));
     });
@@ -274,7 +281,8 @@ export async function playEvolution({ G, A, Bm, to, old, commit }) {
     card.innerHTML = `<small>Evolution</small><h1>${esc(DEX[to].name)}</h1>${CREST}<div class="evo-types">${types(DEX[to].types)}</div><p>${esc(DEX[to].dex || '')}</p>`;
     card.classList.add('on');
     say(`Congratulations! ${old} evolved into ${DEX[to].name}!`);
-    move(1.4, { ox: -(sb * 0.85 + 0.45), a: 0.15 }, ease.io).then(() => { R.spin = -0.05; });
+    card.style.setProperty('--len', Math.max(7, DEX[to].name.length));
+    move(1.4, { ox: -fb.d * 0.344 * (cam.aspect || 1.78) * 0.44, a: 0.15 }, ease.io).then(() => { R.spin = -0.05; });
     S.after(1.2, () => play(Bm, 'happy', { dur: 1.5 }));
     await hold(3.6);
     await fade(1, '#000', 450);

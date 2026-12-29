@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { shader, toon, QUALITY } from '../shared.js';
-import { PREMUL, COMMON } from '../vfx/mats.js';
+import { toon, QUALITY } from '../shared.js';
+import { PREMUL, COMMON, shader } from '../vfx/mats.js';
 import { vfxTex } from '../vfx/tex.js';
 
 // Instanced storybook glyphs (stars, Z's, crosses, bolts, rays) and solid debris for battle set pieces.

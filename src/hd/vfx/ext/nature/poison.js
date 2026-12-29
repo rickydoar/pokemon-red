@@ -104,12 +104,12 @@ async function acid(C) {
   surgeOn(C, NP.acid);
   C.camA(G ? { d: 1.5, ly: 0.8 } : {});
   const ch = G ? 0.45 : 0.28; C.play('charge', ch);
-  gather(S, () => C.mouth(), 16, 1.3, { pal: ACID, over: 0.1 });
+  gather(S, () => C.face(), 16, 1.3, { pal: ACID, over: 0.1 });
   await C.windup(ch, 0.4, (k) => C.A.c.flash?.(ACID[1], k * 0.15));
   C.A.c.flash?.(); C.play('shoot', 0.8); C.lunge(1.1); snd('water');
   if (G) wide(C, 7, { bias: 0.6, extra: 3 }); else two(C, { d: 1, bias: 0.5 });
   // a fanning spray of thin, fast jets
-  const a = C.mouth(), b = C.front(0.3), travel = 0.2, dur = G ? 0.8 : 0.55, total = dur + 0.25, R = 0.16 * K * clamp(C.sz, 1, 1.3);
+  const a = C.face(), b = C.front(0.3), travel = 0.2, dur = G ? 0.8 : 0.55, total = dur + 0.25, R = 0.16 * K * clamp(C.sz, 1, 1.3);
   const nj = G ? 5 : 3;
   for (let i = 0; i < nj; i++) {
     const o = i - (nj - 1) / 2, main = i === (nj - 1) / 2, e = b.clone().add(V(o * 0.4 * D.k, main ? 0 : (i % 2 ? 0.3 : -0.2) * D.h, 0)), c = a.clone().lerp(e, 0.5).add(V(o * 1.2 * K, (main ? 1.3 : 0.8 + (i % 3) * 0.7) * K, 0));
@@ -149,7 +149,7 @@ async function sludge(C) {
   const S = C.S, G = C.G, pal = NP.sludge, A = C.a, D = C.d, K = G ? 2.2 : 1;
   surgeOn(C, pal);
   const R = 0.7 * clamp(C.sz, 1, 1.3) * (G ? 1.9 : 1), ch = G ? 0.65 : 0.35, fly = G ? 0.6 : 0.5;
-  const src = G ? C.at(0.5, 0, A.h + R + 1.2) : C.mouth().addScaledVector(C.dir, R * 0.8);
+  const src = G ? C.at(0.5, 0, A.h + R + 1.2) : C.face().addScaledVector(C.dir, R * 0.8);
   const dst = C.front(0.2).setY(Math.max(D.cy, R * 0.8));
   const ctl = src.clone().lerp(dst, 0.5).add(V(0, (G ? 5 : 4.5) * clamp(C.sz, 1, 1.3), 0));
   if (G) close(C, C.A, 5, { lift: 1.5, fov: 48 }); else close(C, C.A, Math.max(2, A.r + 1.4), { lead: 0.9, ang: 1.0 });

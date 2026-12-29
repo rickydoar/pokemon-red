@@ -1,6 +1,11 @@
 // Move effects: confusion psybeam agility nastyplot leer bite fairywind moonblast sing supersonic screech recover swift
 // Each entry is async (C) => { ... C.hit(); }. See ../moves.js and ../kit.js.
-import { untint } from './mind/core.js';
+import { V } from '../stage.js';
+import { spawn, untint } from './mind/core.js';
+import { spr } from './mind/sprites.js';
+import { ribbon, line } from './mind/ribbons.js';
+import { hoop } from './mind/solids.js';
+import { warmGhost } from './mind/ghost.js';
 import { unexpr, unhide, measure } from './mind/common.js';
 import * as psychic from './mind/psychic.js';
 import * as dark from './mind/dark.js';
@@ -16,3 +21,17 @@ const wrap = (fn) => async (C) => {
   }
 };
 export const MOVES = Object.fromEntries(Object.entries({ ...psychic, ...dark, ...fairy, ...sound, ...light }).map(([k, f]) => [k, wrap(f)]));
+
+// Spawn samples of the materials these moves use. See ../../run.js.
+export function prewarm(S, ids) {
+  const has = (...l) => l.some((i) => ids.includes(i));
+  spr(S, 0, V()); ribbon(S, line(V(), V(0, 1, 0)), { n: 2 });
+  const kinds = ['fx', 'emblem', 'solid', 'glass'];
+  if (has('confusion', 'psybeam')) kinds.push('beam');
+  if (has('bite')) kinds.push('maw');
+  if (has('leer', 'moonblast')) kinds.push('sky');
+  if (ids.some((i) => psychic[i] || dark[i])) kinds.push('aura');
+  for (const k of kinds) spawn(S, k, null);
+  hoop(S); // double-sided glass
+  if (has('agility')) warmGhost(S);
+}

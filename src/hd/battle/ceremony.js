@@ -15,8 +15,8 @@ export const CREST = '<svg class="bcrest" viewBox="0 0 320 24" aria-hidden="true
 const hex = (c) => '#' + new THREE.Color(c).getHexString();
 
 const LEADERS = {
-  brock: { name: 'Brock', gym: 'Pewter City Gym', title: 'The Rock-Solid Pokémon Trainer', type: 'rock', badge: 'boulder' },
-  misty: { name: 'Misty', gym: 'Cerulean City Gym', title: 'The Tomboyish Mermaid', type: 'water', badge: 'cascade' },
+  brock: { name: 'Brock', gym: 'Pewter City Gym', title: 'The Rock-Solid Pokémon Trainer', type: 'rock', badge: 'boulder', greet: 'command', rally: 'fistpump', concede: 'bow' },
+  misty: { name: 'Misty', gym: 'Cerulean City Gym', title: 'The Tomboyish Mermaid', type: 'water', badge: 'cascade', greet: 'taunt', rally: 'angry', concede: 'give' },
 };
 // trainer.leader or trainer.badge may describe other leaders.
 export function leaderOf(B) {
@@ -31,7 +31,8 @@ export function leaderOf(B) {
 }
 
 const balls = (n) => `<div class="team">${'<i></i>'.repeat(Math.min(6, n))}</div>`;
-const heightOf = (h) => 1.62 * (h.look?.scale || 1);
+const heightOf = (h) => h.height || 1.62 * (h.look?.scale || 1);
+const gesture = (h, name, fallback, o) => (name && act(h, name, o)) || act(h, fallback, o);
 // Camera around a trainer: ang 0 in front, positive toward the trainer's left.
 function orbitH(h, ang, d, y) { const a = h.obj.rotation.y + ang, p = h.obj.position; return V(p.x + Math.sin(a) * d, p.y + y, p.z + Math.cos(a) * d); }
 
@@ -67,7 +68,7 @@ export async function leaderIntro(B, L, G) {
     shaft(S, foe.obj.position, 7, 1.6, pal[1], 2.6, 0.45);
     flourish(S, L.type, foe.obj.position, 0.7);
     S.emit(2.4, 30, () => { const a = rand(0, TAU); S.P.add(SH.spark, foe.obj.position.clone().add(V(Math.cos(a) * 1.6, 0.1, Math.sin(a) * 1.6)), V(0, rand(1.5, 3.5), 0), { c: pal[2], c2: pal[1], s: 0.03, life: 1, str: 0.05, I: 2 }); });
-    S.after(0.7, () => { if (!act(foe, 'point', { dur: 1.5 })) foe.reach = 1; });
+    S.after(0.7, () => { if (!gesture(foe, L.greet, 'point', { dur: 1.5 })) foe.reach = 1; });
     snd('alert');
     await drive(B, 2.1, (k, p, l) => { p.copy(orbitH(foe, lerp(0.75, 0.25, k), lerp(5.2, 3.7, k) * H / 1.6, lerp(0.5, H * 0.58, k))); aimOff(p, at.clone().setY(lerp(H * 0.5, H * 0.6, k)), l, -0.2); return lerp(40, 35, k); }, { featured: foe, e: ease.out });
     dismiss(c); foe.reach = 0;
@@ -75,8 +76,8 @@ export async function leaderIntro(B, L, G) {
     // Challenger
     const Hm = heightOf(me), am = me.obj.position.clone().setY(Hm * 0.5);
     const v = card(B, 'clash', `<div class="clash-a"><small>Challenger</small><b>${esc(G.S.name)}</b>${balls(G.S.party.length)}</div><div class="clash-vs">VS</div><div class="clash-b"><small>Gym Leader</small><b>${esc(L.name)}</b>${balls(B.foes.length)}</div>`, col);
-    snd('bighit'); S.post({ flash: 0.25, ab: 0.4 }); B.shake(0.4);
-    act(me, 'point', { dur: 1.3 });
+    snd('bighit'); S.post({ flash: 0.25, ab: 0.4 }); B.shake(0.4); B.cheer?.(1.2);
+    gesture(me, 'command', 'point', { dur: 1.4 });
     await drive(B, 1.5, (k, p, l) => { p.copy(orbitH(me, lerp(-0.2, -0.55, k), lerp(4.2, 3.6, k), Hm * 0.6)); aimOff(p, am, l, 0.2); return 36; }, { featured: me, e: ease.out, roll: 0.04 });
     dismiss(v);
   } finally { document.body.classList.remove('cine'); }
@@ -89,11 +90,11 @@ export async function lastStand(B, L, m) {
   const c = card(B, 'last', `<div class="bcer-in"><small>${esc(L.name)}'s final Pokémon</small><h1>${esc(nameOf(m))}</h1></div>`, hex(pal[1]));
   try {
     S.setDim(0.45, 4); snd('surge');
-    aura(S, foe.obj.position, 1.0, 3.2, pal, 1.6, { a: 0.5 });
+    aura(S, foe.obj.position, 1.0, 3.2, pal, 1.6, { a: S.look.body ? 0.25 : 0.5 });
     gather(S, foe.obj.position.clone().setY(1.2), 40, 3, { pal, over: 0.8, life: 0.4 });
-    if (!act(foe, 'point', { dur: 1.4 })) foe.reach = 1;
+    if (!gesture(foe, L.rally, 'point', { dur: 1.3 })) foe.reach = 1;
     const at = foe.obj.position.clone().setY(H * 0.7);
-    await drive(B, 1.2, (k, p, l) => { p.copy(orbitH(foe, lerp(-0.5, -0.2, k), lerp(3.8, 3.0, k), H * 0.5)); aimOff(p, at, l, -0.18); return 36; }, { featured: foe, e: ease.out, roll: -0.05 });
+    await drive(B, 1.2, (k, p, l) => { p.copy(orbitH(foe, lerp(-0.5, -0.2, k), lerp(3.8, 3.0, k) * H / 1.6, H * 0.5)); aimOff(p, at, l, -0.18); return 36; }, { featured: foe, e: ease.out, roll: -0.05 });
   } finally { dismiss(c); foe.reach = 0; S.setDim(0, 3); document.body.classList.remove('cine'); B.hud.classList.remove('faceoff'); }
 }
 export function aceEntrance(B, s) {
@@ -161,9 +162,11 @@ export async function badgeMoment(B, L, G) {
     // The leader acknowledges the win.
     if (foe) {
       const H = heightOf(foe), at = foe.obj.position.clone().setY(H * 0.62);
-      D.placeTrainers(); act(foe, 'wave', { dur: 1.4 });
+      // Rises out of the defeat pose the automatic reactions left them in.
+      D.placeTrainers(); gesture(foe, info ? L.concede || 'give' : 'bow', 'wave', { dur: 1.8 });
       B.note?.(`${L.name} concedes the match.`);
-      await drive(B, 1.1, (k, p, l) => { p.copy(orbitH(foe, lerp(0.4, 0.15, k), lerp(3.4, 3.0, k), H * 0.6)); l.copy(at); return 36; }, { featured: foe });
+      await drive(B, 1.4, (k, p, l) => { p.copy(orbitH(foe, lerp(0.4, 0.15, k), lerp(3.8, 3.3, k) * H / 1.6, H * 0.6)); l.copy(at); return 36; }, { featured: foe });
+      act(foe, 'clap', { loop: true });
       B.msgEl?.classList.remove('on');
     }
     if (!info) return;
@@ -172,11 +175,15 @@ export async function badgeMoment(B, L, G) {
     const P = B.P, spot = V(0, 0, 1.5), at = V(0, 1.75, 1.5);
     if (me) { me.obj.position.set(-1.35, 0, 0.0); me.obj.rotation.y = 0.35; me.cheer = 1; me.update(0.1); }
     const hideP = P?.c.obj.visible;
-    if (hideP) { const e = extents(P); P.c.obj.position.set(1.25 + Math.min(e.w, 2) * 0.6, 0, -0.4 - Math.min(e.front, 2) * 0.5); P.c.obj.rotation.y = -0.4; play(P, 'happy', { dur: 2 }); }
+    const e = hideP ? extents(P) : null;
+    if (hideP) { P.c.obj.position.set(0.95 + Math.min(e.w, 2.4) * 0.75, 0, -0.2 - Math.min(e.front, 2) * 0.6); P.c.obj.rotation.y = -0.4; play(P, 'happy', { dur: 2 }); }
     badge = makeBadge(id); badge.position.copy(at); S.root.add(badge);
     S.setDim(0.45, 3); S.setVig(0.4);
     const camAt = (a, d, y) => V(at.x + Math.sin(a) * d, y, at.z + Math.cos(a) * d);
-    const wide = hideP ? clamp(P.h - 1.8, 0, 2) * 0.8 : 0;
+    // Seat the group in the upper part of the frame, clear of the caption.
+    const top = Math.max(2.5, e ? e.hi + 0.2 : 0), half = e ? P.c.obj.position.x + Math.min(e.w, 2.6) : 2;
+    const tv = Math.tan((19 * Math.PI) / 180), th = tv * (B.camera.aspect || 1.78);
+    const span = Math.max(top / 0.6, ((half + 1.9) / 0.9) * (tv / th)), endD = span / (2 * tv) - 1.2, endY = top * 0.5 - span * 0.1, endX = (half - 1.9) / 2;
     S.camSet(camAt(0.3, 4.2, 1.4), at, 38);
     snd('surge');
     sigil(S, spot, 2.2, gold, 6, 1, { glow: 0.5, op: 0.6 });
@@ -194,7 +201,7 @@ export async function badgeMoment(B, L, G) {
     S.task(60, (k, dt) => spin(dt));
     const land = () => {
       if (landed) return; landed = true;
-      snd('badge'); S.post({ flash: 0.35, col: 0xfff0c8, ab: 0.4, shock: 0.7, at });
+      snd('badge'); B.cheer?.(1.5); S.post({ flash: 0.35, col: 0xfff0c8, ab: 0.4, shock: 0.7, at });
       flare(S, at, 1.1, { pal: gold, life: 0.4, sx: 1.6, glow: 0.9 });
       ring(S, at, 1.4, { pal: gold, face: 'cam', life: 0.6, w: 0.15 }); 
       groundRing(S, spot, 7, { pal: gold, life: 0.9 });
@@ -211,8 +218,8 @@ export async function badgeMoment(B, L, G) {
     await drive(B, 4.2, (k, p, l, u) => {
       if (u > 0.28) land();
       const pull = ease.io(seg(u, 0.3, 0.75));
-      p.copy(camAt(lerp(0.35, 0, ease.out(u)), lerp(4.4, 5.6 + wide, pull), lerp(1.5, 1.6, pull)));
-      l.copy(look); l.y = lerp(at.y - 0.3, at.y - 0.75 - wide * 0.2, pull);
+      p.copy(camAt(lerp(0.35, 0, ease.out(u)), lerp(4.4, endD, pull), lerp(1.5, 1.7, pull))); p.x += endX * pull;
+      l.copy(look); l.x = endX * pull; l.y = lerp(at.y - 0.3, endY, pull);
       return 38;
     }, { e: ease.lin, featured: me });
     const early = t < 3; land(); t = Math.max(t, 1.5);

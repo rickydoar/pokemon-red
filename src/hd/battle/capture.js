@@ -14,7 +14,7 @@ const handOf = (h, out = V()) => {
   if (h.hand) { try { h.hand(out); if (Number.isFinite(out.x + out.y + out.z)) return out; } catch (e) { /* fall back */ } }
   return out.copy(h.obj.position).setY(h.obj.position.y + 1.5);
 };
-const heightOf = (h) => 1.62 * (h.look?.scale || 1);
+const heightOf = (h) => h.height || 1.62 * (h.look?.scale || 1);
 function cutTo(B, pos, look, o = {}) {
   const D = B.director;
   if (D?.hd && D.hold) { D.hold(pos, look, o); if (o.cut !== false) { B.camera.position.copy(B.camPos); B.camera.lookAt(B.camLook); B.camera.updateMatrixWorld(); } }
@@ -57,8 +57,8 @@ async function windup(S, h, ball, target, dur) {
 // Three-quarter front view of a thrower, on the throwing-arm side.
 function throwCam(B, h, target, o = {}) {
   const p = h.obj.position, H = heightOf(h), f = target.clone().sub(p).setY(0).normalize(), right = V(-f.z, 0, f.x);
-  const pos = p.clone().addScaledVector(f, (o.f ?? 2.5) * H / 1.6).addScaledVector(right, (o.r ?? 1.8) * H / 1.6).setY(p.y + H * (o.y ?? 0.7));
-  const at = p.clone().setY(p.y + H * 0.6);
+  const pos = p.clone().addScaledVector(f, (o.f ?? 2.7) * H / 1.6).addScaledVector(right, (o.r ?? 1.9) * H / 1.6).setY(p.y + H * (o.y ?? 0.7));
+  const at = p.clone().setY(p.y + H * 0.56);
   cutTo(B, pos, at, { fov: 38, ap: 0.5, focus: at, featured: h, kind: 'trainer', move: f.clone().multiplyScalar(-0.3), life: 1, roll: o.roll || 0, sx: o.sx ?? 0.5, sy: 0.5 });
 }
 
@@ -134,27 +134,26 @@ export async function capture(B, E, { item = 'pokeball', ok, n }) {
     const hitAt = c.clone().add(V(0, e.body * 0.1, Math.min(e.front, 1.5) * 0.8));
     let from;
     if (h) {
-      throwCam(B, h, hitAt, { f: 2.4, r: 1.9, y: 0.62, roll: -0.05 });
+      throwCam(B, h, hitAt, { f: 2.7, r: 2.0, y: 0.62, roll: -0.05 });
       from = await windup(S, h, ball, hitAt, 0.85);
     } else { from = V(0, 2, 10); snd('whoosh'); }
-    const f = hitAt.clone().sub(from).setY(0).normalize(), right = V(-f.z, 0, f.x);
-    // Travel on the +X side, wide of the player's own fighter.
-    if (right.x < 0) right.negate();
-    const camA = from.clone().addScaledVector(f, -1.5).addScaledVector(right, 2.4).setY(2.3), look = V(), pos = V();
-    const dist = from.distanceTo(hitAt), dur = clamp(dist / 22, 0.6, 0.85);
-    S.camSet(camA, from.clone().lerp(hitAt, 0.4), 46);
+
+    const dist = from.distanceTo(hitAt), dur = clamp(dist / 22, 0.6, 0.85), look = V(), pos = V();
+    // Track from outside the player's fighter, keeping the ball in frame the whole way.
+    const lane = Math.max(from.x + 3, (B.P ? B.P.home.x + extents(B.P).w : 1) + 4.5);
+    const track = (k, p) => {
+      pos.set(lane, lerp(2.4, 2.4 + E.h * 0.3, k), lerp(from.z + 1.5, hitAt.z + 6, k));
+      look.copy(p).lerp(hitAt, 0.12 + k * 0.5);
+      S.camLock(pos, look, lerp(50, 44, k));
+    };
+    S.camSet(V(lane, 2.4, from.z + 1.5), from, 50);
     if (D) D.featured = null;
-    await fly(S, ball, from, hitAt, 1.8, dur, pal, (k, p) => {
-      // Track alongside the ball, staying outside the player's fighter.
-      pos.copy(camA).addScaledVector(f, k * dist * 0.7).addScaledVector(right, 2.0 * ease.out(k)); pos.x = Math.max(pos.x, lerp(camA.x, 4.2, seg(k, 0, 0.5))); pos.y = lerp(2.3, 2.0 + E.h * 0.3, k);
-      look.copy(p).lerp(hitAt, 0.4 + k * 0.5);
-      S.camLock(pos, look, lerp(48, 42, k));
-    });
+    await fly(S, ball, from, hitAt, 1.8, dur, pal, track);
 
     // 2. strike and absorb
     snd('pop'); clock.stop = 0.08; S.shake(0.25);
     const top = E.home.clone().add(V(0.2, Math.min(E.h, 3.6) + 0.7, 0.8 + Math.min(e.front, 1.5) * 0.5));
-    const cd = Math.max((top.y + 0.8) / 0.52, (e.w * 2 + 1) / 0.8) + 1;
+    const cd = Math.max((top.y + 0.8) / 0.5, (e.w * 2 + 1) / 0.8, e.front * 2 + 3) + 1;
     const at = V(E.home.x, top.y * 0.52, E.home.z + 0.4);
     cutTo(B, at.clone().add(V(Math.sin(0.75) * cd, 0.3, Math.cos(0.75) * cd)), at, { fov: 38, ap: 0, focus: at, move: V(-0.4, 0.1, -0.3), life: 1.2 });
     star(S, hitAt, 0.9, { pal, life: 0.22, glow: 0.7 }); sparks(S, hitAt, 14, 8, { pal });

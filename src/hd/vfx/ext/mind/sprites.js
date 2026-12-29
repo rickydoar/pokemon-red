@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { shader, QUALITY } from '../../../shared.js';
-import { PREMUL } from '../../mats.js';
+import { QUALITY } from '../../../shared.js';
+import { PREMUL, shader } from '../../mats.js';
 import { vfxTex } from '../../tex.js';
 import { V, ease, rand, clamp } from '../../stage.js';
 import { LIB, driver } from './core.js';

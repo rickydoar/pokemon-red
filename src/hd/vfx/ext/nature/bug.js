@@ -86,8 +86,7 @@ async function stringshot(C) {
   }) });
   flare(S, src, 0.7, { pal, life: 0.2, glow: 0.6 });
   await C.wait(fly);
-  C.hit(); await C.wait(0.07);
-  const ok = C.D.c.obj.position.distanceTo(C.dh) < 0.05;
+  C.hit(); const ok = C.connected;
   close(C, C.D, (Math.max(D.h, D.r * 1.6) * 0.85 + 0.6) * (G ? 1.9 : 1.1), { h: 0.8, ang: 0.7 });
   decal(S, NC.web, C.dh, (D.r + 1.6) * (G ? 1.8 : 1), pal, { life: 3, glow: 0.4, grow: 0.4 });
   C.back(0.3);
@@ -157,7 +156,7 @@ async function leechlife(C) {
   strands(S, 'flesh', nt, { segs: 28, sides: 8, pal: [0x50082a, 0xb01848, 0xff7090, 0xffe0e0], life: dur, glow: 0.5, fn: (B, t, k) => {
     const g = env(k, 0.12, 0.2), ph = (t / beat) % 1;
     sip.forEach((s, i) => {
-      a0.copy(C.mid(C.D)).add(s.off); b0.copy(C.mouth()); c0.lerpVectors(a0, b0, 0.5).add(s.bow);
+      a0.copy(C.mid(C.D)).add(s.off); b0.copy(C.face()); c0.lerpVectors(a0, b0, 0.5).add(s.bow);
       const pulse = (u) => Math.exp(-(((u - ph * 1.2) * 5) ** 2));
       B.set(i, (u, out) => { qbez(a0, c0, b0, u, out); out.y = Math.max(0.08, out.y + Math.sin(u * 8 - t * 15 + i) * 0.08 * Math.sin(Math.PI * u)); return (0.06 + 0.1 * pulse(u)) * (0.6 + 0.4 * Math.sin(Math.PI * u)) * clamp(D.k, 0.9, 1.6) * 1.1 * ks * g; }, (u) => pulse(u) * 0.6);
     });

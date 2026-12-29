@@ -55,17 +55,6 @@ function probe(s) {
       if (ne) { eyes.divideScalar(ne).sub(o.position); hd = eyes.clone(); eyes.y -= Math.min(0.35, h * 0.1); P.eye = eyes; }
       else if (headBone) {
         hd = headBone.getWorldPosition(V()).sub(o.position);
-        // Some models emit attacks from a stinger or a cannon. Voices and psychic force come from the face.
-        const mo = s.c.mouth?.(V())?.clone().sub(o.position), bh = hi - Math.max(0, lo);
-        if (mo && (hd.y - mo.y > bh * 0.45 || Math.abs(mo.x - hd.x) > bh * 0.28)) {
-          const yaw = o.rotation.y, fx = Math.sin(yaw), fz = Math.cos(yaw), near = clamp(bh * 0.18, 0.2, 0.8); let reach = 0;
-          for (let j = 0; j < pts.length; j += 3) {
-            const x = pts[j] - o.position.x - hd.x, z = pts[j + 2] - o.position.z - hd.z;
-            if (Math.abs(pts[j + 1] - o.position.y - hd.y) < near && Math.abs(x * fz - z * fx) < near) reach = Math.max(reach, x * fx + z * fz);
-          }
-          reach = clamp(reach, 0.15, near * 2.5);
-          P.face = headBone; P.faceOff = V(fx * reach, -near * 0.3, fz * reach);
-        }
       }
       // Only long bodies, whose head leads well ahead of the origin, need a separate anchor.
       if (hd && Number.isFinite(hd.x + hd.y + hd.z) && h > 2.5 && Math.abs(hd.z) > 0.8) {
@@ -107,8 +96,7 @@ export function headOf(s, at = s.home) {
 // Where projectiles leave the attacker.
 export function mouthOf(C) {
   const P = probe(C.A), e = !C.A.c.mouth && P.eye;
-  if (P.face) { C.o.updateMatrixWorld(); return P.face.getWorldPosition(V()).add(P.faceOff); }
-  return e ? C.o.position.clone().add(e).addScaledVector(C.dir, 0.15) : C.mouth();
+  return e ? C.o.position.clone().add(e).addScaledVector(C.dir, 0.15) : C.face();
 }
 
 export const flash = (s, c, v) => s.c.flash?.(c, v);
@@ -123,23 +111,8 @@ export function onEnd(C, fn) { (C._end ||= []).push(fn); }
 
 // True when the battle follows a move with its own stat, status and healing beats.
 export const follows = (C) => typeof C.B.piece === 'function';
-// Whether the battle will refuse a status move because the target already suffers it or the stat is spent.
-function refused(C) {
-  const mv = C.mv, d = C.D?.b;
-  if (!mv || typeof mv !== 'object' || mv.pow || mv.self || !d?.m) return false;
-  if (mv.st) return !!d.m.status;
-  if (mv.conf) return !!d.conf;
-  if (mv.stat && d.st) { const [k, v] = mv.stat, o = d.st[k]; return Number.isFinite(o) && clamp(o + v, -4, 4) === o; }
-  return false;
-}
-// Fire the impact and report whether it connected. Status moves never set C.landed, so a miss is read off the battle's tag.
-export function strike(C) {
-  if (C.fired) return C._hit ?? C.landed;
-  const B = C.B, own = Object.prototype.hasOwnProperty.call(B, 'tag'), tag = B.tag; let miss = false;
-  if (typeof tag === 'function') B.tag = function (s, t, ...rest) { if (t === 'Miss' || t === 'Immune') miss = true; return tag.call(this, s, t, ...rest); };
-  try { C.hit(); } finally { if (typeof tag === 'function') { if (own) B.tag = tag; else delete B.tag; } }
-  return (C._hit = !miss && !refused(C));
-}
+// Fire the impact and report whether it took effect.
+export function strike(C) { C.hit(); return C.connected; }
 
 // ---------- cameras (kept on the +X side like the director) ----------
 const tanH = (fov) => Math.tan((fov * Math.PI) / 360);

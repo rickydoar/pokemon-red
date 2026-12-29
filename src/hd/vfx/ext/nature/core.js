@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { shader, U } from '../../../shared.js';
-import { PREMUL, COMMON } from '../../mats.js';
+import { U } from '../../../shared.js';
+import { PREMUL, COMMON, shader } from '../../mats.js';
 import { GEO } from '../../geo.js';
 import { vfxTex } from '../../tex.js';
 import { V, TAU, rand, clamp } from '../../stage.js';
@@ -600,4 +600,11 @@ export function orient(out, dir, face, roll = 0) {
   out.setFromRotationMatrix(_bm.makeBasis(_d, _a, _b));
   if (roll) out.multiply(_q.setFromAxisAngle(YAX, roll));
   return out;
+}
+
+// One sample of each material family, for shader prewarming.
+export function warmSamples(S, { skins = [], pal }) {
+  const a = V(), b = V(0, 1, 0);
+  for (const k of skins) tube(S, k, { a, b, pal });
+  strands(S, 'silk', 1, { segs: 2, pal }); props(S, 'leaf', 'leaf', 1); sprites(S, 1); card(S, 0, { pal });
 }

@@ -135,11 +135,17 @@ export function ambient(B, S, dt) {
 }
 
 const STATC = { atk: [0xc02a10, 0xff5a2a, 0xffb080, 0xfff0e8], def: [0xc07010, 0xffb030, 0xffe090, 0xfffbe8], spa: [0xb02070, 0xff5aa8, 0xffb0d8, 0xfff0f8], spd: [0x1a8a60, 0x40d890, 0xa0ffc8, 0xf0fff8], spe: [0x1080b0, 0x40c8f0, 0xa8ecff, 0xf0fcff], acc: [0x7040c0, 0xa880ff, 0xd8c0ff, 0xffffff] };
-export async function stat(B, s, key, v) {
+export async function stat(B, s, key, v, light = false) {
   const S = stageOf(B), K = size(s), c = mid(s), R = rad(s), up = v > 0, big = Math.abs(v) > 1;
   const pal = up ? STATC[key] || XPAL.up : XPAL.down, e = extents(s), lo = Math.max(0.15, e.lo * 0.7), hi = s.h + 0.4;
-  focus(B, s, { fill: 0.42, sy: 0.53, life: 1.2 });
   snd(up ? 'buff' : 'debuff');
+  if (light) {
+    // The move's own effect staged the change; add only the arrows, in its shot.
+    if (B.director?.cur) B.director.apGoal = 0; else if (B.kind === 'custom') { POST.aperture = 0; POST.focus = 0; }
+    arrows(S, s, up, pal, big ? 6 : 4);
+    await wait(0.2 * pace(B)); return;
+  }
+  focus(B, s, { fill: 0.42, sy: 0.53, life: 1.2 });
   aura(S, s.home, R + 0.35, s.h + 1.2, pal, 1.0, { down: !up, a: 0.4 });
   const n = big ? 3 : 2;
   for (let i = 0; i < n; i++) sweep(S, s.home, R + 0.35, up ? lo : hi, up ? hi : lo, pal, 0.65 + i * 0.2, { delay: i * 0.2, grow: up ? 1.15 : 0.8 });

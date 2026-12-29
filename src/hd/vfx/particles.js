@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { shader, QUALITY } from '../shared.js';
-import { PREMUL, COMMON } from './mats.js';
+import { QUALITY } from '../shared.js';
+import { PREMUL, COMMON, shader } from './mats.js';
 import { vfxTex } from './tex.js';
 
 export const SH = { spark: 0, drop: 1, glint: 2, puff: 3, flame: 4, leaf: 5, bubble: 6, shard: 7, glow: 8, ring: 9, feather: 10 };
