@@ -1,2 +1,41 @@
-// river battle arena. See ./index.js for the contract. Return true once built.
-export function build(A) { return false; }
+import * as THREE from 'three';
+import { createSky, createHorizon } from '../sky.js';
+import { createTerrain } from '../terrain.js';
+import { createGrass } from '../grass.js';
+import { createNature, createAmbient } from '../nature.js';
+import { createWater, createWaterfall } from '../water.js';
+import { WATER_Y, PLAZA_R, BRIDGE, FALLS, FLOW, W3, getField, waterDist, deckY } from './river/layout.js';
+import { plazaFloor } from './river/mats.js';
+import { Cloth } from './river/cloth.js';
+import { buildBridge } from './river/bridge.js';
+import { buildPlaza, buildBoats } from './river/plaza.js';
+import { buildPetals, buildSkirt } from './river/life.js';
+import { plantScenery } from './river/scenery.js';
+
+// River battle arena: the Nugget Bridge gauntlet. See ./index.js for the contract.
+export function build(A) {
+  const S = A.scene, F = getField();
+  const sky = (A.light = createSky(S, {
+    far: 100,
+    env: { sunDir: [0.62, 0.6, 0.5], sunColor: 0xffe6c4, sunPower: 2.7, ambSky: [0.44, 0.47, 0.66], ambGround: [0.38, 0.33, 0.34], horizon: 0xd4e6f2, fog: 0xc4d6ec, fogDensity: 0.0022, cloudShadow: 0.2, wind: 1.15 },
+  }));
+  createHorizon(S, { x: 0, z: 0, radius: 600, height: 300 });
+
+  const cloth = new Cloth();
+  const water = createWater(F, { extent: 200, flow: FLOW, falls: FALLS, fresh: true });
+  const items = plantScenery(F);
+  S.add(createTerrain(F), buildSkirt(F), plazaFloor(), buildBridge(cloth), buildPlaza(cloth), cloth.build());
+  const parts = [createGrass(F, { arena: true }), createNature(items, { F, arena: true }), water, createWaterfall(FALLS), createAmbient(F, { arena: true }), buildBoats(), buildPetals(F)];
+  for (const p of parts) S.add(p.object);
+
+  A.water = water; A.field = F; A.waterDist = waterDist; A.dust = 0xd8c8b0;
+  A.floorAt = (x, z) => (Math.hypot(x, z) < PLAZA_R + 0.5 ? 0 : Math.max(WATER_Y, F.height(x, z)));
+  A.focus = new THREE.Vector3(BRIDGE.x, deckY(0) + 3, BRIDGE.z);
+  // Glide down the river off the bridge and settle over the plaza.
+  A.intro = {
+    pos: [W3(-16, 10, 36), W3(-2, 9, 26), W3(11, 5.5, 6), [8.5, 2.8, 11]],
+    look: [W3(BRIDGE.u, 11, BRIDGE.v), W3(2, 7, 50), W3(0, 2.5, 12), [-0.5, 1.3, -1.5]],
+  };
+  A.updaters.push((dt, t, cam) => { sky.update(dt, t, cam); for (const p of parts) p.update(dt, t, cam); });
+  return true;
+}
