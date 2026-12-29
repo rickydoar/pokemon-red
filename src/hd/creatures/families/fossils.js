@@ -32,7 +32,7 @@ export class Geo {
   constructor(S) { this.S = S; this.pos = []; this.nor = []; this.ao = []; this.dat = []; this.si = []; this.sw = []; this.idx = []; this.part = []; }
   get n() { return this.ao.length; }
   /**
-   * Grid surface. fn(i, j) -> { p:[x,y,z], ao, d:[8 values 0..1], w:[[bone, weight],...] | bone }.
+   * Grid surface. fn(u, v, i, j) -> { p:[x,y,z], ao, d:[8 values 0..1], w:[[bone, weight],...] | bone }.
    * Front faces point along cross(du, dv) unless o.flip.
    */
   grid(nu, nv, fn, o = {}) {
@@ -48,7 +48,6 @@ export class Geo {
       if (o.flip) this.idx.push(a, c, b, a, d, c); else this.idx.push(a, b, c, a, c, d);
     }
     this.normals(base, t0, o.weld ?? 1e-4);
-    if (o.shade) for (let k = base; k < this.n; k++) o.shade(this, k);
     return { base, end: this.n };
   }
   push(r, o) {
@@ -144,8 +143,8 @@ export function chainW(bones, joints, t, soft = 0.08) {
 // ---------------------------------------------------------------- shading
 const HEAD = /* glsl */`
 varying vec3 vBN; varying vec3 vAX; varying vec3 vAY; varying vec3 vAZ;
-uniform vec4 uFx; // per-species: x sheen sweep, y extra, z eye dim, w extra
-float gGloss = 0., gGlossP = 30., gSheen = 0., gRimK = 1., gForm = 1.;
+uniform vec4 uFx; // x sheen, y sheen phase, z dizzy or dimmed eyes, w eye flare
+float gGloss = 0., gGlossP = 30., gSheen = 0., gForm = 1.;
 vec3 gBump = vec3(0.), gEmit = vec3(0.);
 float fPx;
 float fAA(float d){ return 1.-smoothstep(-fPx, fPx, d); }
@@ -173,7 +172,7 @@ const OUTC = /* glsl */`
   vec3 wr=inverseTransformDirection(reflect(-fV,fN),viewMatrix);
   float env=smoothstep(.1,.9,wr.y)*gSheen*.07;
   float fr=pow(1.-max(dot(fN,fV),0.),3.);
-  outgoingLight += (fC*(spec+broad)*smoothstep(0.,.3,nl)*hdShadow + vec3(.8,.9,1.)*(env+fr*gSheen*.12))*keep*ao*gRimK;
+  outgoingLight += (fC*(spec+broad)*smoothstep(0.,.3,nl)*hdShadow + vec3(.8,.9,1.)*(env+fr*gSheen*.12))*keep*ao;
 }
 `;
 const outlines = new Map();
@@ -252,8 +251,6 @@ export class Limb {
     this.b = bones; this.rad = rad; this.bulge = bulge;
     this.seg = bones.map((b, i) => (i < bones.length - 1 ? bones[i + 1].userData.rest.clone() : new THREE.Vector3(...tip).sub(b.userData.bind)));
     this.len = this.seg.map((s) => s.length());
-    this.dir = this.seg.map((s) => s.clone().normalize());
-    this.end = bones.map(() => new THREE.Vector3());
     // never demand more clearance than the bind pose has
     this.rad = rad.map((r, i) => Math.min(r, Math.max(0.005, bones[i].userData.bind.y + this.seg[i].y - 0.006)));
   }
@@ -282,7 +279,7 @@ export class Limb {
         b.quaternion.copy(_pq).invert().multiply(_q);
         _v.copy(this.seg[i]).multiplyScalar(s).applyQuaternion(_q);
       }
-      _p.add(_v); this.end[i].copy(_p); _pq.copy(_q);
+      _p.add(_v); _pq.copy(_q);
     }
   }
 }

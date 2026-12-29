@@ -69,20 +69,26 @@ function buildShell(G) {
 const DOT = (() => { const a = 0.70, th = 0.66; return frame(tilt(dome(a, th)), tiltN(domeN(a, th))); })();
 
 // ---------------------------------------------------------------- body and legs
-const BC = [0, 0.315, 0.03], BR = [0.54, 0.235, 0.58];
+const BC = [0, 0.315, 0.02], BR = [0.54, 0.235, 0.575];
 function bodyPt(d) {
   const l = new THREE.Vector3(d.x * BR[0], d.y * BR[1], d.z * BR[2]);
   if (d.y > 0) l.y *= 1.45;
+  if (d.z > 0) l.z *= 1 - 0.06 * smooth(0.5, 1, d.z);
   l.x *= 1 - 0.12 * smooth(0.1, -0.65, l.z + BC[2]);
   if (d.z < 0) { l.z *= 0.9; l.x *= 1 + 0.1 * d.z; }
   return tilt(l.add(new THREE.Vector3(...BC)).toArray());
 }
 const EYE = (() => { const d = new THREE.Vector3(0.30, -0.08, 1).normalize(); return frame(bodyPt(d), tiltN(new THREE.Vector3(d.x * 0.75, 0.0, 1).normalize())); })();
 
-const LEGS = [
-  { w: 0.098, pts: [[0.24, 0.29, 0.28], [0.315, 0.225, 0.355], [0.355, 0.145, 0.405], [0.33, 0.075, 0.445], [0.255, 0.048, 0.48], [0.18, 0.085, 0.50]] },
-  { w: 0.09, pts: [[0.24, 0.26, 0.06], [0.325, 0.20, 0.12], [0.365, 0.13, 0.165], [0.34, 0.068, 0.205], [0.27, 0.045, 0.24], [0.205, 0.07, 0.26]] },
-];
+// Each leg is a hook: `o` is the root, `out` the direction it reaches. The tip sweeps forward.
+function hook(o, out, k, w) {
+  const O = new THREE.Vector3(...o), D = new THREE.Vector3(out[0], 0, out[1]).normalize(), N = new THREE.Vector3(-D.z, 0, D.x);
+  const P = (d, y, f = 0) => O.clone().addScaledVector(D, d * k).addScaledVector(N, f * k).setY(o[1] + y * k).toArray();
+  const pts = [P(-0.06, 0.07), P(0.05, 0.005)];
+  for (let i = 0; i <= 8; i++) { const a = 0.75 - (i / 8) * 2.6; pts.push(P(0.07 + Math.cos(a) * 0.125, -0.125 + Math.sin(a) * 0.125, 0.11 * (i / 8) ** 1.5)); }
+  return { w, pts, n: N.toArray() };
+}
+const LEGS = [hook([0.22, 0.262, 0.31], [0.8, 0.6], 0.92, 0.09), hook([0.17, 0.238, 0.11], [0.8, 0.6], 0.82, 0.08)];
 for (const L of LEGS) {
   L.c = new THREE.CatmullRomCurve3(L.pts.map((p) => new THREE.Vector3(...p)), false, 'centripetal');
   L.j = [0.1, 0.38, 0.64];
@@ -98,10 +104,10 @@ function buildBody(G) {
   }, { wrap: true, w: 'shell', part: 0.5 });
   G.both(() => LEGS.forEach((L, i) => {
     const bones = L.j.map((_, j) => lname(i, j));
-    const prof = (t) => (t < 0.42 ? lerp(0.8, 1.12, smooth(0, 0.42, t)) : 0.03 + 1.09 * (1 - ((t - 0.42) / 0.58) ** 1.35)) * (t > 0.98 ? (1 - t) / 0.02 : 1);
+    const prof = (t) => (t < 0.35 ? lerp(0.7, 1.05, smooth(0, 0.35, t)) : 0.04 + 1.01 * (1 - ((t - 0.35) / 0.65) ** 1.4)) * (t > 0.97 ? Math.sqrt(Math.max(0, (1 - t) / 0.03)) : 1);
     G.tube(L.pts, {
-      nu: 14, nv: 22, part: 1, up: [0.35, 0, 1],
-      w: (t) => L.w * prof(t), h: (t) => L.w * 0.78 * prof(t),
+      nu: 16, nv: 26, part: 1, up: L.n,
+      w: (t) => L.w * prof(t), h: (t) => L.w * 0.88 * prof(t),
       at: (t, cu) => ({ w: chainW(bones, L.j.slice(1), t, 0.1), d: [t, i, cu * 0.5 + 0.5, 0], ao: 0.4 + 0.6 * smooth(0.05, 0.42, t) }),
     });
   }));
@@ -131,7 +137,7 @@ if (vAux.z < .25) {
   col = mix(col, col*vec3(.80,.72,.74), hol);
   col = mix(col, col*.8, hol*(1.-smoothstep(0.,.09,-ad)));
   // brow crease above the central point
-  float g3 = max(l.x+.0015, max(edge-.10, .3-l.z)) + smoothstep(.02,.10,edge)*.006;
+  float g3 = max(l.x+.002, max(edge-.08, .3-l.z)) + smoothstep(.0,.08,edge)*.006;
   float gd = min(abs(ad), g3);
   col = mix(col, col*vec3(.84,.76,.76), (1.-smoothstep(0.,.03,gd))*.8);
   float line = fAA(gd-.005);
@@ -159,8 +165,8 @@ if (vAux.z < .25) {
 } else if (vAux.z < .75) {
   vec3 l = untilt(p);
   // near-black body with a cool sheen along the lower front
-  float low = smoothstep(.28,.14,l.y)*smoothstep(-.2,.4,l.z);
-  col = mix(uPal[3], uPal[4], low*.6*smoothstep(.08,.18,l.y));
+  float low = smoothstep(.24,.18,l.y-l.x*l.x*.35)*smoothstep(-.2,.4,l.z);
+  col = mix(uPal[3], uPal[4], low*.75*smoothstep(.08,.16,l.y));
   col = mix(col, uPal[4]*.5, .4*smoothstep(.2,.1,l.y));
   // faint belly plates, seen only when flipped
   float belly = smoothstep(.15,.10,l.y)*(1.-smoothstep(.12,.2,abs(l.x)))*(1.-smoothstep(.05,.2,l.z));
@@ -168,7 +174,7 @@ if (vAux.z < .25) {
   col += uPal[4]*.25*belly*smoothstep(.02,.12,seg);
   gIn = .8; gForm = 0.;
   vec3 ed = q-EP;
-  vec2 e = vec2(dot(ed,EX), dot(ed,EY))/.084;
+  vec2 e = vec2(dot(ed,EX)/.086, dot(ed,EY)/.078);
   if (dot(ed,EN) > -.2 && p.z > .1) {
     float blink=uEye.x, angry=uEye.y, happy=uEye.z, hurt=uEye.w, wide=uEye2.z;
     e -= vec2(uEye2.x*side*.28, uEye2.y*.22);
@@ -188,8 +194,8 @@ if (vAux.z < .25) {
     float alt = mix(hdist, xdist, hw);
     float altM = eAA(alt)*shut;
     float m = max(max(open, cl), altM);
-    vec3 ec = mix(mix(uPal[7],uPal[8],.6), uPal[7], smoothstep(0.,.8,r));
-    ec = mix(ec, uPal[8], smoothstep(.78,.93,r)*.85);
+    vec3 ec = mix(mix(uPal[7],uPal[8],.55), uPal[7], smoothstep(0.,.75,r));
+    ec = mix(ec, uPal[8], smoothstep(.80,.95,r)*.7);
     ec = mix(mix(uPal[7], uPal[8], .35), ec, open);
     float dim = 1.-uFx.z*.75;
     float I = (.55 + uFx.w*.6 + .06*sin(uFace.w*3.))*dim;
@@ -203,10 +209,7 @@ if (vAux.z < .25) {
   float tt = vP0.x;
   col = mix(uPal[6], uPal[5], smoothstep(.12,.5,tt));
   col = mix(col, uPal[5]*1.08+vec3(.03,.03,.01), smoothstep(.6,1.,tt)*.6);
-  col *= mix(1., .86, vP0.y);
-  // faint joint crease
-  float cr = abs(tt-.36)*.5;
-  col = mix(col, uPal[6]*.7, (1.-smoothstep(0.,.012,cr))*.35);
+  col *= mix(vec3(1.), vec3(.80,.70,.66), vP0.y);
   gGloss=.45; gGlossP=36.; gSheen=.6;
 }
 `;
@@ -218,15 +221,15 @@ const K = channels({
   kick: 'fx', sheen: 'puff', dim: 'jaw', flare: 'ear', splay: 'by',
 });
 const hid = { tuck: 1, crouch: 0.2, pitch: 0.1, blink: 1 };
-const wind = { fwd: -0.1, crouch: 0.03, pitch: -0.22, yaw: -0.25, raise: 0.8, open: 0.8, angry: 1, flare: 0.5 };
+const wind = { fwd: -0.1, crouch: 0.05, pitch: -0.18, yaw: -0.25, raise: 0.8, open: 0.8, angry: 1, flare: 0.5 };
 const strike = { fwd: 0.2, lift: 0.05, pitch: -0.06, yaw: 0.25, reach: 1, raise: 0.4, open: -0.2, scrL: 0.8, scrR: 0.3, angry: 1, flare: 1 };
 const inhale = { fwd: -0.07, crouch: 0.04, pitch: 0.12, tuck: 0.3, angry: 0.8, glow: 0.5, flare: 0.6 };
-const exhale = { fwd: 0.08, crouch: 0.02, pitch: -0.24, raise: 0.6, open: 0.9, splay: 0.4, angry: 1, glow: 0.6, shake: 0.5, flare: 1.2 };
+const exhale = { fwd: 0.08, crouch: 0.04, pitch: -0.24, raise: 0.6, open: 0.9, splay: 0.4, angry: 1, glow: 0.6, shake: 0.5, flare: 1.2 };
 const hit = { fwd: -0.12, lift: 0.03, pitch: -0.26, roll: 0.15, raise: 0.6, open: 1, kick: 1, hurt: 1 };
 const cheer = { lift: 0.24, pitch: -0.19, raise: 0.9, open: 0.8, kick: 1.5, happy: 1, flare: 0.6 };
 const land = { crouch: 0.06, pitch: 0.05, splay: 0.6, open: 0.3, happy: 1, kick: 0.6 };
 const ko = { down: 1, roll: 2.75, pitch: -0.15, crouch: 0.3, open: 0.6, raise: 0.3, blink: 1, dim: 1 };
-const roar = { crouch: 0.02, pitch: -0.26, raise: 1, open: 1, kick: 1, angry: 1, flare: 1.2 };
+const roar = { crouch: 0.05, pitch: -0.22, raise: 1, open: 1, kick: 1, angry: 1, flare: 1.2 };
 
 const clips = {
   intro: K.clip(1.3, [
@@ -277,7 +280,7 @@ const fidgets = [
   K.clip(1.3, [[0, {}], [0.15, { roll: 0.14, yaw: 0.15, blink: 1 }], [0.3, { roll: -0.14, yaw: -0.15, blink: 1 }], [0.45, { roll: 0.12, yaw: 0.12, blink: 1 }], [0.6, { roll: -0.1, yaw: -0.1, blink: 1 }], [0.78, { roll: 0.04 }], [1, {}]]),
 ];
 
-const FOOT = [0, 0.06, 0.16];
+const FOOT = [0, 0.1, -0.12]; // lean about a point behind the legs so the rear rim stays off the floor
 const AX = new THREE.Vector3(1, 0, 0), AY = new THREE.Vector3(0, 1, 0), AZ = new THREE.Vector3(0, 0, 1);
 
 function rig(ctx) {
@@ -286,7 +289,7 @@ function rig(ctx) {
   const limbs = [];
   for (const [s, sg] of [['L', 1], ['R', -1]]) LEGS.forEach((T, i) => {
     const L = new Limb(T.j.map((_, j) => B[lname(i, j).replace(/L$/, s)]), [T.tip[0] * sg, T.tip[1], T.tip[2]], [0.1, 0.08, 0.03]);
-    L.pr = probes(ctx, L.b.map((b) => b.name), 48);
+    L.pr = probes(ctx, L.b.map((b) => b.name), 80);
     L.i = i; L.sg = sg; L.ph = (i + (sg > 0 ? 0 : 1)) % 2 ? Math.PI : 0;
     limbs.push(L);
   });
@@ -308,7 +311,7 @@ function rig(ctx) {
       const sh = o.shake * 0.007, look = o.hyaw * alive;
       const y = Math.max(0, o.y) - o.hy + br * 0.006 + g2 * 0.03 * mv + bob * 0.015;
       const z = o.z, x = o.x;
-      const pitch = o.tilt + o.lean * 0.6 + clamp(o.hp, -0.4, 0.4) * 0.25 * alive + mv * 0.1 + br * 0.015;
+      const pitch = o.tilt * lerp(0.75, 1, Math.max(down, smooth(0.02, 0.15, o.y))) + o.lean * 0.6 + clamp(o.hp, -0.4, 0.4) * 0.25 * alive + mv * 0.1 + br * 0.015;
       const roll = o.roll + g * 0.08 * mv + Math.sin(t * 1.4) * 0.015 * alive;
       const yaw = o.spin + look * 0.6 + g * 0.05 * mv;
       if (dt > 0) {
@@ -323,12 +326,12 @@ function rig(ctx) {
       H.rotation.set(pitch, yaw, roll);
       pivotAbout(H, FOOT, (1 - down) * (1 - smooth(0.02, 0.15, o.y)));
       B.shell.rotation.set(nS * 0.4, 0, rS * 0.4);
-      ground(c, H, shellP, 0.008);
+      ground(c, H, shellP, 0.012);
       modelMatrix(c, B.shell, M); inv.setFromMatrix4(M).invert();
 
       const air = smooth(0.03, 0.15, o.y);
       for (const L of limbs) {
-        const { sg, i } = L, [a, b, d] = L.b, front = i === 0 ? 1 : 0.45;
+        const { sg, i } = L, [a, b, d] = L.b, front = i === 0 ? 1 : 0.45 * (0.3 + 0.7 * Math.max(air, down));
         const scr = (sg > 0 ? o.fyL : o.fyR) * (i === 0 ? 1 : 0.3);
         const step = Math.sin(gph + L.ph), up = Math.max(0, Math.cos(gph + L.ph)) * mv;
         const kk = Math.sin(kph + i * 2 + sg) * kick;
@@ -350,7 +353,8 @@ function rig(ctx) {
         turn(d, AZ, sg * (open * 0.3 + idle * 1.5 - tuck * 0.4 + kk * 0.3));
         L.solve(M, 0.004);
         const lo = lowest(ctx, L.pr);
-        if (lo < 0.004) { up3.set(0, 0.004 - lo, 0).applyMatrix3(inv); a.position.add(up3); }
+        const dy = lo < 0.008 ? 0.008 - lo : -Math.min(lo - 0.008, 0.07) * plant * (1 - mv) * (1 - tuck) * (1 - clamp(o.fold * 2, 0, 1));
+        if (dy) { up3.set(0, dy, 0).applyMatrix3(inv); a.position.add(up3); }
       }
     },
     face() { u.uFx.value.set(clamp(o.puff, 0, 1), sheenT, clamp(o.jaw, 0, 1), clamp(o.ear, 0, 2)); },
@@ -361,7 +365,7 @@ export default fossil({
   id: 'kabuto', size: 0.72, height: 0.76, radius: 0.6, center: 0.38,
   mouthAt: [0, 0.36, 0.66], mouthBone: 'shell',
   //        shell     shell low  groove    body      sheen     leg       leg dark  eye       eye core
-  pal: [0xd4924a, 0x9a5a2a, 0x55301a, 0x0d0c14, 0x24346e, 0xffd45c, 0xd8962c, 0xff4f70, 0xffb4c2],
+  pal: [0xd3944c, 0x9c5e2e, 0x55301a, 0x0d0c14, 0x22346c, 0xffd45c, 0xd8962c, 0xff4a68, 0xffb0bc],
   shinyPal: [0xa4c25a, 0x5c8434, 0x2e4a18, null, 0x1e4a50, 0xffe066, 0xe0a030, 0xff5a50, 0xffc0a8],
   lines: [0x4a2810, 0x0c0a12, 0x7a4a14], shinyLines: [0x2a4014, 0x0c0a12, 0x7a4a14],
   ao: 0xb09090, glow: 0xffe2a0,
