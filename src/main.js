@@ -400,7 +400,7 @@ function frame(now) {
     // adaptive resolution for slower GPUs
     if (!LOW && !params.has('debug') && !params.has('pr') && !params.has('q')) { slow += Math.min(raw, 0.25); if (++frames === 90) {
       if (slow / 90 > 0.04) {
-        const w = G.battle ? G.battle.arena.water : world.slice.water;
+        const w = G.battle ? G.battle.arena.water : G.area?.indoor ? G.area.water : world.slice.water;
         if (w?.setReflections && !w.cheap) { w.cheap = true; w.setReflections(false); }
         else if (PR > 0.7) { PR = Math.max(0.7, PR - 0.25); resize(); }
       }

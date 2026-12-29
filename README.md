@@ -73,8 +73,8 @@ The code is plain JavaScript modules built with Vite and Three.js:
   - `director.js`, `battle/`, `vfx/`: battle camera, ceremonies and move effects
   - `play/`, `ui.css`: exploration camera, controls, world props and menus
   - `showcase.js`: the showcase and trailer
-- `tools/bake/`: optional scripts that regenerate the prebuilt data in `public/hd/`. Most creatures bake with `node tools/bake/kit.mjs --all`, and a few families have their own baker. After `world.mjs`, rerun `env.mjs` and `env-slice.mjs`. The C++ mesh bakers need a compiler with OpenMP, and the cloud baker needs Playwright.
-- `tools/dev/`: preview scenes and a headless screenshot harness.
+- `tools/bake/`: optional scripts that regenerate the prebuilt data in `public/hd/`. Most creatures bake with `node tools/bake/kit.mjs --all`, and a few families have their own baker. After `world.mjs` or any change to region scenery, rerun `env.mjs` and `env-slice.mjs`. `env-reach.mjs` checks that every door, NPC and pickup can be reached. The C++ mesh bakers need a compiler with OpenMP, and the cloud and environment bakers need Playwright.
+- `tools/dev/`: preview scenes and a headless screenshot harness. See its `README.md`.
 
 To drive a scripted battle, set `DBG.G.battleScript = [{ p: 'watergun', e: 'ember', pDmg: 0.3, eDmg: 0.1 }]` before calling `DBG.fight(...)`.
 

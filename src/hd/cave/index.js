@@ -307,7 +307,7 @@ export function build(A) {
     const x = r(-32, 34), z = r(-60, 56); if (cav.W.at(x, z) > -1) continue;
     C.mote(x, r(0.6, 7), z, z > 27 ? 0xffc080 : R() < 0.5 ? zoneColor(z) : 0xb0c8ff, { rise: 1.5, drift: 1, k: 1.8 }); n++;
   }
-  C.finish({ chunkSize: 48 });
+  C.finish({ chunkSize: 48 }); A.water = C.water;
 
   // ---------- camera ----------
   A.cam = { pitch: 0.27, dist: 8.5, minPitch: 0.12, maxDist: 12 };
