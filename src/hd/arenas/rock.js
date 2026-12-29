@@ -5,7 +5,7 @@ import { U, POST, QUALITY } from '../shared.js';
 import { createNature } from '../nature.js';
 import { Kit, C, KIND, Q, seg, surf, addMesh, boulder, column, crag, cliff, rockTube, crystals, emblem, pillar, brazier, archRing, archWall, archPts, oct } from './rock/geo.js';
 import { makeField, stoneMat } from './rock/stone.js';
-import { makeFlames, makeHalos, makeSparks, makeShafts, makeMist } from './rock/fx.js';
+import { makeFlames, makeHalos, makeSparks, makeShafts, makeMist, makeLeaves } from './rock/fx.js';
 import { Banners } from './rock/cloth.js';
 import { makeCrowd } from './rock/crowd.js';
 import { arenaFloor } from './rock/floor.js';
@@ -30,7 +30,7 @@ export function build(A) {
   const sky = (A.light = createSky(S, { far: 70, env: {
     sunDir, sunColor: 0xffd29a, sunPower: 3.3, ambSky: [0.32, 0.38, 0.62], ambGround: [0.36, 0.29, 0.28],
     zenith: 0x1f55b8, horizon: 0xf2c8a0, fog: 0xb8a8c4, fogDensity: 0.0016, cloudShadow: 0, wind: 0.9,
-    charFill: [0.14, 0.13, 0.15], bloom: 1.2, vignette: 0.1, shafts: 1,
+    charFill: [0.2, 0.19, 0.21], bloom: 1.2, vignette: 0.1, shafts: 1,
   } }));
   const hz = createHorizon(S, { x: 0, z: 0, radius: 420, height: 200 });
   const apron = hz?.getObjectByName?.('horizon-ground'); if (apron) apron.visible = false;
@@ -110,7 +110,9 @@ export function build(A) {
     place(K, g.a, WALL + 0.3);
     surf(K, C.stone, KIND.brick); archWall(K, w, H, 4, 5.4, -(BACK - WALL) - 4, 0, 0.1);
     surf(K, 0x1e1a28, KIND.plain); K.extrude(archPts(4.2, 5.5), -5, -4.8, { b: 0, back: false });
-    surf(K, 0xff8a3a, KIND.glow); K.k = 0.25; K.extrude(archPts(2, 3.2), -4.8, -4.7, { b: 0, back: false });
+    surf(K, 0x8a4a28, KIND.glow); K.k = 0.3; K.extrude(archPts(4.1, 5.4), -4.8, -4.75, { b: 0, back: false });
+    surf(K, C.iron, KIND.metal); for (let i = -3; i <= 3; i++) K.box(i * 0.55, 2.6, -1.5, 0.12, 5.2, 0.12, { b: 0 });
+    for (const y of [1.2, 2.6, 4]) K.box(0, y, -1.5, 4, 0.12, 0.14, { b: 0 });
     archRing(K, 0, 3.4, 0.1, 2, 0.8, 0.8, { n: 9 });
     for (const s of [-1, 1]) { surf(K, C.stoneLight); K.box(s * 2.4, 1.7, 0.1, 0.8, 3.4, 0.8, { b: 0.08, ao: 0.3 }); }
     surf(K, C.stoneLight); K.box(0, H, -1, w + 0.8, 0.7, 3, { b: 0.12 });
@@ -165,6 +167,15 @@ export function build(A) {
     surf(K, C.gold, KIND.metal); K.box(px, 21.3, -1, 5.5, 0.5, 6.4, { b: 0.1 });
     fire(K, px, 23.2, -1, 3.6, 0.5, 1);
     hang(K, px, 20.6, 2.5, 4.2, 15, C.red, 0, 0.5);
+    surf(K, C.stoneLight); K.box(px, 4, -1, 7.6, 0.8, 7, { b: 0.15 });
+    for (const e of [-1, 1]) { surf(K, C.slate); K.box(px + e * 3.3, 8, -1, 1.2, 10, 3, { b: 0.15 }); }
+    // outer stair of terraces climbing into the cliff
+    for (let i = 0; i < 3; i++) {
+      const tx = s * (28 + i * 5), th = 6 + i * 6;
+      surf(K, C.stoneCool, KIND.brick); K.box(tx, th / 2 - GY, -4 - i * 3, 6, th, 8, { b: 0.25, ao: 0.4 });
+      surf(K, C.stoneLight); K.box(tx, th - GY, -4 - i * 3, 6.6, 0.8, 8.6, { b: 0.15 });
+      if (i < 2) fire(K, tx, th - GY + 0.4, -3 - i * 3, 2.6, 0.5);
+    }
     fire(K, s * 8, 0, 6, 2.3, 0.9, 1.2);
     // colonnade receding behind the gate
     for (let i = 0; i < 3; i++) pillar(K, s * 9, -GY, -12 - i * 9, 1.3, 12 - i);
@@ -175,7 +186,7 @@ export function build(A) {
   emblem(K, 0, BY, 0.4, 3.35, { face: 0xb4b4c4 });
   surf(K, C.gold, KIND.metal);
   for (let i = 0; i < 8; i++) { K.push(0, BY, -0.4, 0, 0, (i / 8) * TAU); K.extrude([[4.1, -0.6], [i % 2 ? 5.8 : 6.9, 0], [4.1, 0.6]], -0.25, 0.25, { b: 0.1 }); K.pop(); }
-  for (const s of [-1, 1]) K.rod([s * 1.7, BY + 4, -0.4], [s * 3.8, RY + RR, -0.4], 0.22, 0.22, 6);
+  const hub = K.world(0, BY, -0.4);
   K.pop(); K.pop();
 
   // ---- rubble along the foot of the wall
@@ -236,7 +247,7 @@ export function build(A) {
     const L = 90, a = [x + sunDir.x * L, sunDir.y * L, z + sunDir.z * L], b = [x, -1, z];
     shafts.push({ a, b, w0: w * 0.7, w1: w, i }); if (lit) beams.push({ a, b, w: w * 1.1 });
   };
-  for (const [da, r, w] of [[-0.75, 30, 4.5], [0.1, 40, 5], [-0.3, 30, 3], [-1.25, 32, 5], [-1.5, 26, 2.5], [0.85, 30, 4], [-2.2, 30, 4.5], [2.4, 30, 4.5]]) {
+  for (const [da, r, w] of [[-0.7, 32, 4.5], [-0.95, 28, 2.5], [-1.35, 32, 5], [0.75, 32, 4], [1.3, 30, 4.5], [-2.2, 30, 4.5], [2.3, 30, 4.5], [3.1, 32, 4]]) {
     const [x, z] = at(HERO + da, r); beam(x, z, w, 1);
   }
   const F = makeField({ fires, pools, beams, half: 64, shade: [0.3, 12, 32, 1.05], yRange: 40, fireH: 5, wobble: 14,
@@ -250,11 +261,21 @@ export function build(A) {
   addMesh(S, hero, heroMat, false, false);
   addMesh(S, far, farMat, false, false);
   S.add(B.build(F), makeCrowd(seats, F, 1));
-  S.add(makeFlames(flames, F), makeHalos(halos, F), makeSparks(flames, { per: 10, rise: 5, size: 0.06, drift: 2 }), makeShafts(shafts, [1, 0.7, 0.38], 0.75));
+  // stones held aloft around the badge
+  const orbit = new THREE.Group(); orbit.position.copy(hub); orbit.rotation.y = HERO + Math.PI; S.add(orbit);
+  const spin = new THREE.Group(); orbit.add(spin);
+  const floaters = [];
+  for (let i = 0; i < 6; i++) {
+    const k = new Kit(300 + i), a = (i / 6) * TAU + 0.5, r = 8.4;
+    boulder(k, 0, 0, 0, 1.1 + (i % 3) * 0.3, 1.8 + (i % 2) * 0.6, ROCKS[i % 5], { center: true, k0: 0.8 });
+    crystals(k, 0, 0.5, 0, 0.9, 0xffa040, 3);
+    const m = addMesh(spin, k, heroMat, false, false); m.position.set(Math.cos(a) * r, Math.sin(a) * r, 0.5); floaters.push(m);
+  }
+  S.add(makeFlames(flames, F), makeHalos(halos, F), makeSparks(flames, { per: 10, rise: 5, size: 0.06, drift: 2 }), makeShafts(shafts, [1, 0.7, 0.38], 0.42));
   const motes = Array.from({ length: 60 }, () => { const [x, z] = at(R() * TAU, rnd(4, 26)); return { x, y: rnd(0, 6), z, s: 1 }; });
   S.add(makeSparks(motes, { per: 3, rise: 6, col: [1.6, 1.1, 0.6], size: 0.05, speed: 0.08, spread: 4, drift: 4 }));
   const mist = Array.from({ length: 10 }, (_, i) => { const [x, z] = at(HERO + rnd(-0.3, 0.3), 90 + i * 12); return { x, y: 6, z, w: 40, h: 12, a: 0.4 }; });
-  S.add(makeMist(mist, [0.9, 0.75, 0.75]));
+  S.add(makeMist(mist, [0.9, 0.75, 0.75]), makeLeaves(160));
 
   const nature = createNature(trees, { arena: true });
   nature.object.traverse((o) => { o.castShadow = false; });
@@ -274,6 +295,9 @@ export function build(A) {
   A.updaters.push((dt, t, cam) => {
     dt = dt > 0 ? dt : 0;
     sky.update(dt, t, cam); nature.update(dt, t, cam);
+    t = Number.isFinite(t) ? t : 0;
+    spin.rotation.z = t * 0.08;
+    floaters.forEach((m, i) => { m.rotation.set(t * 0.3 + i, t * 0.4 + i * 2, -spin.rotation.z); m.position.z = 0.5 + Math.sin(t * 0.8 + i * 1.7) * 0.8; });
     if (U.uWave.value.w > 0 || POST.impact > 0.2 || U.uDim.value > 0.3) ex = Math.max(ex, 0.8);
     ex = damp(ex, 0, 0.6, dt);
     F.uExcite.value = damp(F.uExcite.value, ex, 4, dt);
