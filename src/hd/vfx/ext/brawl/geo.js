@@ -113,6 +113,19 @@ export function mirror(g) {
 // Limb trailing off: fades to nothing toward `to` along an axis.
 const fadeAlong = (axis, from, to, acc = 0) => (p) => [acc, clamp01((p[axis] - to) / (from - to)), 0];
 
+// Piecewise smooth curve through [[t, value], ...].
+const curve = (pts) => (t) => {
+  if (t <= pts[0][0]) return pts[0][1];
+  for (let i = 1; i < pts.length; i++) if (t <= pts[i][0]) {
+    const [a, va] = pts[i - 1], [b, vb] = pts[i], p0 = pts[i - 2] || pts[i - 1], p3 = pts[i + 1] || pts[i];
+    const u = (t - a) / (b - a), h = b - a;
+    const m0 = i > 1 ? ((vb - p0[1]) / (b - p0[0])) * h : 0, m1 = i < pts.length - 1 ? ((p3[1] - va) / (p3[0] - a)) * h : 0;
+    const u2 = u * u, u3 = u2 * u;
+    return (2 * u3 - 3 * u2 + 1) * va + (u3 - 2 * u2 + u) * m0 + (-2 * u3 + 3 * u2) * vb + (u3 - u2) * m1;
+  }
+  return pts[pts.length - 1][1];
+};
+
 // Curved fang hanging down from the origin, length 1.
 function fang(b, x, y, z, len, w, bend = 0, o = {}) {
   return b.sweep([[x, y + 0.05, z], [x + bend * 0.2, y - len * 0.45, z + 0.04 * len], [x + bend, y - len, z - 0.05 * len]], (t) => [w * (1 - t) ** 0.75 + 0.004, w * 0.75 * (1 - t) ** 0.8 + 0.004], { acc: 1, cap0: 0.08, cap1: 0, nv: 10, nu: 10, ...o });
@@ -174,14 +187,18 @@ export const G = {
   // Open chopping hand. Fingers point +X, the little-finger edge faces -Y, palm faces +Z.
   hand: () => once('hand', () => {
     const b = new Build();
-    b.blob([0.02, 0, 0], [0.46, 0.38, 0.15], { e: 0.65 });
-    b.blob([0.0, -0.24, 0.03], [0.36, 0.16, 0.14], { seg: [16, 10] }); // heel of the hand, the striking edge
-    const L = [0.5, 0.66, 0.72, 0.64];
-    for (let i = 0; i < 4; i++) { const y = -0.27 + i * 0.18; b.sweep([[0.2, y, 0], [0.3 + L[i] * 0.5, y * 0.97, 0.01], [0.34 + L[i], y * 0.9, 0.02]], (t) => [0.1 - t * 0.018, 0.09 - t * 0.015], { nv: 14, nu: 12 }); }
-    b.blob([-0.08, 0.2, 0.08], [0.26, 0.17, 0.12], { seg: [14, 10] });
-    b.sweep([[-0.12, 0.3, 0.08], [0.14, 0.43, 0.14], [0.44, 0.4, 0.15]], (t) => 0.12 - t * 0.03, { nv: 12 });
-    b.sweep([[-0.3, 0, 0], [-0.8, 0.01, 0], [-1.5, 0.03, 0]], (t) => [0.25 * (1 - t * 0.45), 0.17 * (1 - t * 0.4)], { cap1: 0.1, info: fadeAlong('x', -0.6, -1.4) });
-    b.blob([-0.42, 0, 0], [0.1, 0.3, 0.22], { e: 0.6, acc: 1 });
+    b.blob([0.0, 0, 0], [0.46, 0.4, 0.16], { e: 0.7, warp: ([x, y, z]) => [x, y * (1 + x * 0.35), z] });
+    b.blob([0.02, -0.27, 0.02], [0.4, 0.15, 0.15], { seg: [18, 10], shade: -0.1 }); // heel of the hand, the striking edge
+    const L = [0.5, 0.66, 0.74, 0.66];
+    for (let i = 0; i < 4; i++) {
+      const y = -0.29 + i * 0.195, fan = (i - 1.2) * 0.035;
+      b.sweep([[0.22, y, 0], [0.34 + L[i] * 0.5, y + fan * 0.4, 0.01], [0.36 + L[i], y + fan, 0.03]], (t) => { const j = 1 + 0.06 * Math.sin(t * 9); return [(0.098 - t * 0.02) * j, 0.095 - t * 0.018]; },
+        { nv: 16, nu: 12, info: (p, u) => { const edge = Math.abs(Math.cos(u * TAU)); return [0, 1, -0.5 * edge ** 4 + 0.1]; } });
+    }
+    b.blob([-0.12, 0.2, 0.1], [0.27, 0.18, 0.13], { seg: [14, 10], shade: 0.1 });
+    b.sweep([[-0.14, 0.3, 0.08], [0.08, 0.48, 0.12], [0.38, 0.5, 0.14]], (t) => 0.125 - t * 0.035, { nv: 14, shade: 0.15 });
+    b.sweep([[-0.3, 0, 0], [-0.8, 0.01, 0], [-1.5, 0.03, 0]], (t) => [0.27 * (1 - t * 0.5), 0.18 * (1 - t * 0.4)], { cap1: 0.1, info: fadeAlong('x', -0.6, -1.4) });
+    b.blob([-0.44, 0, 0], [0.11, 0.31, 0.23], { e: 0.6, acc: 1 });
     return b.done();
   }),
   // Fist punching toward +X, knuckles at x≈0.5.
@@ -198,16 +215,28 @@ export const G = {
     b.sweep([[-0.45, 0, 0], [-1.0, 0, 0], [-1.7, 0, 0]], (t) => [0.32 * (1 - t * 0.45), 0.28 * (1 - t * 0.45)], { cap1: 0.1, info: fadeAlong('x', -0.7, -1.6) });
     return b.done();
   }),
-  // Kicking leg. The shin runs along +X to the ankle at the origin; toes point +Y, sole faces +X.
+  // Kicking leg in a chunky boot. The shin runs along +X to the ankle at the origin; toes point +Y, sole faces +X.
   foot: () => once('foot', () => {
     const b = new Build();
-    // calf swells behind the shin
-    b.sweep([[-1.9, -0.02, 0], [-1.2, -0.06, 0], [-0.6, -0.01, 0], [0.1, 0, 0]], (t) => { const c = Math.sin(Math.min(1, t * 1.15) * Math.PI); return [0.17 + 0.12 * c * (1 - t * 0.4) + 0.04 * (1 - t), 0.17 + 0.08 * c]; }, { cap0: 0.1, nv: 20, nu: 14, info: fadeAlong('x', -0.75, -1.8) });
-    b.blob([-0.3, 0, 0], [0.09, 0.23, 0.23], { e: 0.6, acc: 1, seg: [16, 10] });
-    b.blob([0.14, -0.15, 0], [0.22, 0.22, 0.2], { seg: [16, 12] }); // heel
-    // instep slopes down to the ball of the foot
-    b.sweep([[0.15, -0.2, 0], [0.16, 0.15, 0], [0.21, 0.5, 0], [0.25, 0.8, 0]], (t) => [0.22 - t * 0.09, 0.19 + t * 0.07], { nv: 18, nu: 16, e: 0.85 });
-    for (let i = 0; i < 4; i++) b.blob([0.26, 0.84 - i * 0.035 - (i ? 0.02 : 0), 0.15 - i * 0.1], [0.09 - i * 0.008, 0.11 - i * 0.012, 0.075 - i * 0.008], { seg: [10, 8] });
+    // shin, calf swelling behind it, tapering away toward the knee
+    b.sweep([[-1.7, -0.02, 0], [-1.1, -0.07, 0], [-0.55, -0.02, 0], [0.05, 0, 0]], (t) => { const c = Math.sin(Math.min(1, t * 1.1) * Math.PI); return [0.13 + 0.1 * c + 0.03 * t, 0.13 + 0.07 * c + 0.03 * t]; }, { cap0: 0.1, nv: 20, nu: 14, info: fadeAlong('x', -0.75, -1.6) });
+    // boot shaft and rolled cuff
+    b.sweep([[-0.62, 0, 0], [-0.3, 0, 0], [0.12, 0, 0]], (t) => [0.25 - 0.05 * Math.sin(t * Math.PI), 0.23 - 0.04 * Math.sin(t * Math.PI)], { cap0: 0.08, nv: 12, nu: 16 });
+    b.blob([-0.6, 0, 0], [0.1, 0.3, 0.28], { e: 0.6, acc: 1, seg: [20, 10] });
+    // foot lofted from heel to toe: flat sole, high instep, rounded toe box
+    const sole = curve([[0, 0.3], [0.25, 0.32], [0.42, 0.3], [0.65, 0.32], [1, 0.28]]);
+    const top = curve([[0, 0.0], [0.15, -0.12], [0.38, -0.16], [0.55, -0.04], [0.72, 0.04], [0.88, 0.04], [1, 0.1]]);
+    const wid = curve([[0, 0.17], [0.2, 0.22], [0.45, 0.2], [0.72, 0.27], [1, 0.2]]);
+    const Y0 = -0.34, Y1 = 0.84;
+    const loft = (f0, f1, grow, o) => b.surf(20, 26, (u, v) => {
+      const a = u * TAU, e = Math.min(1, v / 0.12, (1 - v) / 0.2), s = Math.sqrt(Math.max(0, 1 - (1 - e) ** 2));
+      const S0 = sole(v), T0 = top(v), hi = S0 + (T0 - S0) * f0, lo = S0 + (T0 - S0) * f1;
+      const cx = (hi + lo) / 2, rx = (hi - lo) / 2 + grow, rz = wid(v) + grow;
+      const c = Math.cos(a), sn = Math.sin(a);
+      return [cx + spow(c, c > 0 ? 0.45 : 0.85) * rx * s, Y0 + (Y1 - Y0) * v + (v < 0.5 ? -grow : grow), spow(sn, 0.7) * rz * s];
+    }, o);
+    loft(0.05, 1, 0, { info: (p, u, v) => [0, 1, v > 0.78 ? 0.25 : 0] });
+    loft(-0.1, 0.16, 0.02, { acc: 1 });
     return b.done();
   }),
   // Toy mallet. The grip is at the origin, the handle runs along +X and the head strikes along Y.

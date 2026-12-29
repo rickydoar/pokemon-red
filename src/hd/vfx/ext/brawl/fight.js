@@ -1,10 +1,9 @@
 import * as THREE from 'three';
 import { GEO } from '../../geo.js';
 import { V, TAU, cnt, seg, rdir, ease, clamp, lerp, rand, SH, PAL } from '../../stage.js';
-import { snd, faceCam, ring, flare, sparks, dust, gather, slash, streak } from '../../kit.js';
-import { ICON } from './mats.js';
+import { snd, ring, flare, sparks, dust, gather, streak } from '../../kit.js';
 import { G } from './geo.js';
-import { P, prop, icon, view, side, orient, bulk, scaleOf, closeUp, tilt, spot, reach, dash, retreat, jolt, burst, thrust, cleave, fissure, debris, shockSkirt, spikes, impact, surgeOn, surgeHit } from './kit.js';
+import { P, prop, view, side, orient, bulk, scaleOf, closeUp, tilt, spot, reach, dash, retreat, jolt, burst, thrust, smear, cleave, fissure, debris, shockSkirt, spikes, impact, surgeOn, surgeHit } from './kit.js';
 
 const PI = Math.PI;
 const _m = new THREE.Matrix4(), _p = V(), _s = V();
@@ -12,21 +11,23 @@ const _m = new THREE.Matrix4(), _p = V(), _s = V();
 // A limb swung about a pivot in the view plane. `tip` is how far along local +X the striking point lies.
 function limb(C, geo, p, s, pal, o = {}) {
   const S = C.S, sd = o.sd ?? side(C), q = p.clone(), v = view(S), size = s;
-  const arm = (o.arm ?? 1.6) * size, end = o.end ?? 0;
+  const arm = (o.arm ?? 1.6) * size, end = o.end ?? 0, tip = (o.tip ?? 0.5) * size;
   const along = (a, out = V()) => out.copy(v.r).multiplyScalar(sd * Math.cos(a)).addScaledVector(v.u, Math.sin(a));
-  const pivot = q.clone().addScaledVector(along(end), -arm - (o.tip ?? 0.5) * size);
+  const pivot = q.clone().addScaledVector(along(end), -arm - tip);
   const st = { a: o.start ?? 1.5, g: 0, x: 0 }, push = (o.push || 0) * size;
   const f = prop(S, geo, { pal, acc: 0xfff4e0, glow: 0.9, order: 26, over: 3 + Math.min(C.D.r, 3) });
   const place = () => { f.mesh.position.copy(pivot).addScaledVector(along(st.a, _p), arm - st.x); orient(S, f.mesh, st.a + (o.cock || 0), size * st.g, { flip: sd < 0, yaw: o.yaw ?? -0.3 }); };
   f.fn = place; place();
-  const start = st.a;
+  const start = st.a, a0 = start + (start - end) * 0.15;
   return {
     f, st, q,
     async swing(wind, hitT) {
-      await C.tw(wind, (k) => { st.g = ease.back(k); st.a = start + (start - end) * 0.15 * k; st.x = push * k; }, ease.lin);
+      await C.tw(wind, (k) => { st.g = ease.back(k); st.a = lerp(start, a0, k); st.x = push * k; }, ease.lin);
       snd('whoosh');
-      const a0 = start + (start - end) * 0.15, mid = pivot.clone().addScaledVector(along((a0 + end) / 2), push ? arm : arm * 1.5);
-      streak(S, pivot.clone().addScaledVector(along(a0), arm - push * 2), pivot.clone().addScaledVector(along(end), arm), { c1: mid, pal, r: 0.4 * size, life: hitT + 0.25, len: 1, ease: ease.in, order: 24 });
+      if (Math.abs(end - a0) > 0.5) {
+        const lead = end + Math.sign(end - a0) * (o.lead ?? 0.12);
+        smear(S, pivot, arm + tip + (o.reach ?? 0.5) * size, sd > 0 ? lead : PI - lead, Math.min(3.2, Math.abs(lead - a0) + (o.extra ?? 0.4)), { pal, ccw: (end - a0) * sd > 0, w: o.w ?? 0.32, grow: hitT, life: 0.3 });
+      } else streak(S, pivot.clone().addScaledVector(along(a0), arm - push * 2), pivot.clone().addScaledVector(along(end), arm), { pal, r: 0.4 * size, life: hitT + 0.25, len: 1, ease: ease.in, order: 24 });
       await C.tw(hitT, (k) => { st.a = lerp(a0, end, k); st.x = push * (1 - k); }, (t) => t * t);
     },
     done(d = 0.35, follow = 0.3) { f.release(d, (f, k) => { st.a = end + Math.sign(end - start) * follow * ease.out(k); f.flash = 0.35 * (1 - seg(f.t, 0, 0.1)); place(); f.fade(k, 0.4); }); },
@@ -37,26 +38,26 @@ function limb(C, geo, p, s, pal, o = {}) {
 export async function karatechop(C) {
   const S = C.S, A = C.A, D = C.D, sg = C.surge, pal = sg ? P.ki : P.chop, K = scaleOf(D) * (sg ? 1.5 : 1.15);
   surgeOn(C, pal);
-  const to = spot(C, 1.2 * scaleOf(D), 1.0).setY(reach(C, 0.6));
+  const to = spot(C, 1.3 * scaleOf(D), 1.0).setY(reach(C, 0.6));
   await dash(C, to, { w: 0.2, d: 0.22, hop: 0.5, pal });
-  closeUp(C, { room: sg ? 4.3 : 3.3, up: sg ? 0.85 : 0.55, ang: 70, lead: sg ? 0.3 : 0.6 });
+  closeUp(C, { room: sg ? 4.3 : 3.2, up: sg ? 0.75 : 0.5, ang: 70, lead: sg ? 0.3 : 0.6 });
   const p = C.target(), sd = side(C);
   if (sg) for (let i = 0; i < 2; i++) {
-    const h = limb(C, G.hand(), p, 1.3 * scaleOf(D), pal, { sd: i ? -sd : sd, start: 0.9, end: -0.5, arm: 1.0 });
-    await h.swing(0.08, 0.07); h.done(0.25); snd('hit'); jolt(C);
+    const h = limb(C, G.hand(), p.clone().add(V(0, 0.4, 0)), 1.3 * scaleOf(D), pal, { sd: i ? -sd : sd, start: 0.9, end: -0.25, arm: 1.0 });
+    await h.swing(0.08, 0.07); h.done(0.18); snd('hit'); jolt(C);
     cleave(S, p, 3.5, 0.2, i ? 1.0 : 2.1, { pal }); burst(S, p, 1.4, { pal, life: 0.2 });
   }
-  const h = limb(C, G.hand(), p.clone().add(V(0, 0.1, 0)), 1.1 * K, pal, { start: 0.85, end: -0.4, arm: 0.9, tip: 0.3, yaw: -0.2 });
+  const h = limb(C, G.hand(), p.clone().add(V(0, 0.15 * K, 0)), 1.15 * K, pal, { start: 0.95, end: -0.3, arm: 0.9, tip: 0.35, yaw: -0.25, w: 0.36 });
   S.after(0.1, () => flare(S, h.f.mesh.localToWorld(V(1.1, 0, 0)), 0.7 * K, { pal, life: 0.22 }));
   const body = C.tw(0.3, (k, t) => { C.o.position.copy(to); C.o.position.y += Math.sin(t * PI) * 0.6; tilt(C, A, lerp(-0.25, 0.4, ease.in(t))); }, ease.lin);
   await h.swing(sg ? 0.3 : 0.21, 0.08); await body;
-  C.hit(); h.done(0.4, 0.2);
+  C.hit(); h.done(0.36, 0.15);
   if (sg) closeUp(C, { room: 4.6, up: 0.5, ang: 70, lead: -0.9 });
   const ang = -PI / 2 + sd * 0.18;
-  const cutAt = h.q.clone().add(V(0, 0.6 * K, 0));
-  slash(S, p, 2.4 * K, { pal, roll: sd > 0 ? 0.2 : PI - 0.2, flip: sd > 0, w: 0.4, span: 2.2, life: 0.35 });
-  cleave(S, cutAt, 2.3 * K, 0.22 * K, ang, { pal, life: 0.45, glow: 1.1, order: 25 });
-  cleave(S, cutAt, 2.8 * K, 0.06 * K, ang + 0.08, { pal: PAL.gold, life: 0.35 });
+  // the cut runs from above the target down to the floor
+  const len = Math.min(2.3 * K, (p.y + 2.4 * K) / 2), cutAt = h.q.clone().setY(len);
+  cleave(S, cutAt, len, 0.24 * K, ang, { pal, life: 0.45, glow: 1.1, order: 25 });
+  cleave(S, cutAt, len * 1.15, 0.06 * K, ang + 0.08, { pal: PAL.gold, life: 0.35 });
   impact(C, p, K, pal, { sx: 0.8, sy: 1.3, roll: 0, post: 1.3 });
   sparks(S, p, 16, 16, { pal, dir: V(0, -1, 0), spread: 0.6 });
   const g0 = C.dh.clone().addScaledVector(C.dir, -1.5 * K), g1 = C.dh.clone().addScaledVector(C.dir, (sg ? 9 : 3) * (sg ? 1 : K));
@@ -81,44 +82,49 @@ export async function karatechop(C) {
   await retreat(C, 0.34, 0.5);
 }
 
-// ---------- Double Kick: a low sweep, then a rising high kick ----------
-function stamp(S, p, s, pal, roll, flip) {
-  icon(S, ICON.print, { pal, life: 0.65, glow: 0.8, order: 25, ext: [flip], fn: (f, k) => {
-    f.mesh.position.copy(p); faceCam(S, f.mesh, roll); f.mesh.scale.setScalar(s * (1.4 - 0.4 * ease.out(seg(k, 0.1, 0.25)))); f.op = seg(k, 0.1, 0.2); f.ero = seg(k, 0.5, 1);
-  } });
-}
-async function kick(C, p, K, pal, high, to) {
+// ---------- Double Kick: a driving low kick, then a rising high kick ----------
+async function kick(C, p, K, pal, high, to, quick = 1) {
   const S = C.S, sd = side(C);
-  const L = limb(C, G.foot(), p, 1.15 * K, pal, high ? { start: -0.05, end: 0.4, arm: 1.3, push: 0.6, cock: -0.25, yaw: -0.3, tip: 0.6 } : { start: -0.1, end: 0.05, arm: 1.6, push: 0.9, cock: -0.15, yaw: -0.45, tip: 0.6 });
-  const body = C.tw(0.22, (k, t) => { C.o.position.copy(to).addScaledVector(C.dir, Math.sin(t * PI) * 0.4); C.o.position.y += Math.sin(t * PI) * (high ? 0.7 : 0.2); tilt(C, C.A, -0.3 * Math.sin(t * PI), 0, (high ? -1 : 1) * t * TAU * (C.A.c.hd || bulk(C.A) > 2.6 ? 0 : 1)); }, ease.lin);
-  await L.swing(0.12, 0.08);
-  L.done(0.24, high ? 0.2 : 0.05);
-  const roll = (sd > 0 ? 0 : PI) + (high ? 0.6 * sd : 0.05 * sd);
-  if (high) slash(S, p, 2.1 * K, { pal, roll, w: 0.4, span: 2.4, flip: sd < 0, life: 0.35 });
-  else { thrust(S, p, 1.7 * K, roll, { pal, n: 5, spread: 0.45, life: 0.3 }); ring(S, p, 1.6 * K, { pal, face: C.dir, life: 0.28, w: 0.3, depthTest: false, order: 25 }); }
-  stamp(S, L.q.clone().addScaledVector(view(S).r, sd * 0.15 * K), 0.7 * K, pal, -sd * (high ? 0.45 : 0.8), high ? 1 : -1);
-  return { body };
+  const L = limb(C, G.foot(), p, 1.15 * K, pal, high
+    ? { start: -0.15, end: 0.55, arm: 1.0, push: 0.3, cock: -0.12, yaw: -0.3, tip: 0.35, reach: 0.4, w: 0.3, extra: 0.1, lead: 0.45 }
+    : { start: -0.12, end: -0.08, arm: 1.5, push: 1.0, cock: 0.05, yaw: -0.4, tip: 0.35 });
+  const wind = 0.13 * quick, hitT = 0.08;
+  const body = C.tw(wind + hitT + 0.04, (k, t) => { C.o.position.copy(to).addScaledVector(C.dir, Math.sin(t * PI) * 0.4); C.o.position.y += Math.sin(t * PI) * (high ? 0.7 : 0.15); tilt(C, C.A, -0.3 * Math.sin(t * PI), 0, (high ? -1 : 1) * t * TAU * (C.A.c.hd || bulk(C.A) > 2.6 ? 0 : 1)); }, ease.lin);
+  await L.swing(wind, hitT);
+  const roll = (sd > 0 ? 0 : PI) + (high ? 0.75 * sd : 0);
+  if (!high) { thrust(S, p, 1.8 * K, roll, { pal, n: 5, spread: 0.45, life: 0.3 }); ring(S, p, 1.6 * K, { pal, face: C.dir, life: 0.28, w: 0.3, depthTest: false, order: 25 }); }
+  return { body, L, roll };
 }
 export async function doublekick(C) {
-  const S = C.S, D = C.D, sg = C.surge, pal = sg ? P.fangG : P.kick, K = scaleOf(D) * (sg ? 1.5 : 1.05);
+  const S = C.S, D = C.D, sg = C.surge, pal = sg ? P.fangG : P.kick, K = scaleOf(D) * (sg ? 1.45 : 1.05);
   surgeOn(C, pal);
   const to = spot(C, 1.8 * scaleOf(D), 1.1).setY(reach(C, 0.6));
   await dash(C, to, { w: 0.2, d: 0.22, hop: 0.6, pal });
-  closeUp(C, { room: sg ? 3.6 : 2.9, ang: 70, up: 0.15, lead: 0.8 });
-  const low = C.target().setY(Math.max(0.9 * K, D.cy * 0.8)), high = C.target().setY(Math.max(1.1 * K, D.cy + D.h * 0.15));
+  closeUp(C, { room: sg ? 4.1 : 3.0, ang: 72, up: sg ? 0.4 : 0.2, lead: 0.75 });
+  const low = C.target().setY(Math.max(0.75 * K, D.cy * 0.75)), high = C.target().setY(Math.max(1.35 * K, D.cy + D.h * 0.2));
   for (let i = 0; i < (sg ? 3 : 1); i++) {
     const hi = i % 2 === 1, at = hi ? high : low;
-    const { body } = await kick(C, at, K, pal, hi, to);
-    snd('hit'); jolt(C, 1); burst(S, at, 1.1 * K, { pal, life: 0.25 }); sparks(S, at, 14, 13, { pal });
+    const { body, L } = await kick(C, at, K, pal, hi, to, sg ? 0.8 : 1);
+    L.done(0.16, hi ? 0.25 : 0);
+    snd('hit'); jolt(C, 1); burst(S, at, 1.15 * K, { pal, life: 0.25 }); sparks(S, at, 14, 13, { pal });
     dust(S, C.dh, 6, { sp: 4, s: 0.45 * K, dir: C.dir }); S.post({ ab: 0.2, at });
-    await body; await C.wait(0.06);
+    await body; await C.wait(sg ? 0.06 : 0.1);
   }
-  const { body } = await kick(C, high, 1.15 * K, sg ? PAL.gold : pal, true, to);
+  const { body, L, roll } = await kick(C, high, 1.15 * K, sg ? PAL.gold : pal, true, to);
+  L.done(0.3, 0.2);
   const landed = C.hit();
-  impact(C, high, 1.15 * K, pal, { post: 1.3 });
-  thrust(S, high, 2.2 * K, side(C) > 0 ? 0.6 : PI - 0.6, { pal, n: 7 });
+  impact(C, high, 1.1 * K, pal, { post: 1.3 });
+  thrust(S, high, 2.1 * K, roll, { pal, n: 7 });
   surgeHit(C, pal, high, { beam: true });
-  if (sg) for (let i = 0; i < 4; i++) S.after(i * 0.06, () => { const v = view(S), a = (0.1 + (i / 3) * 0.8) * PI, o = C.target().addScaledVector(v.r, Math.cos(a) * 3).addScaledVector(v.u, Math.sin(a) * 2.4 + 0.2); stamp(S, o, 0.8, pal, a + PI / 2, i % 2 ? 1 : -1); burst(S, o, 1.2, { pal, life: 0.2 }); });
+  if (sg) {
+    // a whirlwind of afterimage kicks
+    const c = C.target().setY(high.y + 0.2), sd = side(C);
+    for (let i = 0; i < 4; i++) S.after(0.05 + i * 0.08, () => {
+      const a = i * 1.7 + 0.6;
+      smear(S, c, 2.6 + (i % 2) * 0.6, a, 2.6, { pal: i % 2 ? PAL.gold : pal, ccw: sd > 0, w: 0.25, life: 0.4 });
+      const v = view(S); burst(S, c.clone().addScaledVector(v.r, Math.cos(a) * 2.3).addScaledVector(v.u, Math.sin(a) * 1.8), 1.2, { pal, life: 0.2 });
+    });
+  }
   await body;
   await C.tw(sg ? 0.6 : 0.34, (k, t) => { if (landed) D.c.obj.position.y = Math.sin(t * PI) * (sg ? 2.5 : 0.6); }, ease.lin);
   D.c.obj.position.y = 0;

@@ -129,21 +129,29 @@ float tongue(vec2 p, vec2 a, vec2 b, float w, float bend){
   return min(ww-abs(x), min(t*L+w*.5, (1.-t)*L));
 }
 float smax(float a, float b, float k){ return -smin(-a,-b,k); }
+// Detached lick, pointed at both ends. Positive inside.
+float lick(vec2 p, vec2 a, vec2 b, float w, float bend){
+  vec2 ba=b-a; float L=max(length(ba),1e-3); vec2 d=ba/L; vec2 q=p-a;
+  float t=dot(q,d)/L; float tt=clamp(t,0.,1.);
+  float x=dot(q,vec2(-d.y,d.x))-bend*sin(tt*3.14159);
+  float ww=w*pow(max(sin(3.14159*pow(tt,.6)),0.),.9);
+  return min(ww-abs(x), min(t,1.-t)*L);
+}
 // Silhouette of a ki aura standing on y=-.9. s shrinks it for the inner bands.
 float kiShape(vec2 p, float s, float T, float seed){
   vec2 o = vec2(0.,-.9);
   vec2 q = o+(p-o)/s;
-  q.x += sin(q.y*7.-T*16.+seed)*.018*(q.y+1.);
-  float f = -sdEll(q-vec2(0.,-.38), vec2(.54,.54));
-  f = smax(f, tongue(q, vec2(0.,-.4), vec2(sin(T*13.+seed)*.05,.93), .46, .0), .1);
-  for (int i=0;i<4;i++) for (int j=0;j<2;j++){
+  q.x += sin(q.y*6.-T*15.+seed)*.022*max(q.y+.9,0.);
+  float f = -sdEll(q-vec2(0.,-.5), vec2(.56,.5));
+  f = smax(f, tongue(q, vec2(0.,-.45), vec2(sin(T*13.+seed)*.06,.9), .5, .0), .12);
+  for (int i=0;i<3;i++) for (int j=0;j<2;j++){
     float fi=float(i); float sg=j==0?-1.:1.; float id=fi*3.7+sg*11.+seed*5.;
-    float fl = .5+.5*sin(T*(15.+fi*3.)+id)+.25*sin(T*27.+id*2.);
-    float len = .82+.22*fl;
-    vec2 a = vec2(sg*(.32-fi*.07), -.66+fi*.2);
-    vec2 dir = normalize(vec2(sg*(.75-fi*.2), 1.));
-    float L = (.62+fi*.1)*len;
-    f = smax(f, tongue(q, a, a+dir*L, .21-fi*.015, sg*.08), .06);
+    float fl = .5+.5*sin(T*(13.+fi*3.)+id)+.25*sin(T*23.+id*2.);
+    float len = .84+.2*fl;
+    vec2 a = vec2(sg*(.36-fi*.1), -.68+fi*.24);
+    vec2 dir = normalize(vec2(sg*(.62-fi*.2), 1.));
+    float L = (.72+fi*.14)*len;
+    f = smax(f, tongue(q, a, a+dir*L, .24-fi*.02, sg*.1), .07);
   }
   return f*s;
 }
@@ -196,19 +204,23 @@ void main(){
     vec3 fill = mix(uC1, uC2, aa(0., p.y*.8-p.x*.5+.15));
     fill = mix(fill, uC3, aa(0., .13-length(p-vec2(-.14,.2))));
     ink(d, .1, fill, c, a, g);
-  } else if (kind==4) { // footprint stamp
-    vec2 q = p; q.x *= uExt.x;
-    float sole = smin(sdEll(q-vec2(.03,.12), vec2(.36,.4)), sdEll(q-vec2(-.02,-.55), vec2(.25,.27)), .22);
-    sole = max(sole, -(length(q-vec2(-.52,-.2))-.3));
-    float d = sole;
-    d = min(d, sdEll(q-vec2(-.2,.68), vec2(.14,.16)));
-    d = min(d, sdEll(q-vec2(.06,.72), vec2(.1,.12)));
-    d = min(d, sdEll(q-vec2(.25,.64), vec2(.09,.105)));
-    d = min(d, sdEll(q-vec2(.39,.5), vec2(.08,.09)));
-    vec4 n = texture2D(uTex, p*.6+uExt.w);
-    float er = (n.r*.7+.3) - uEro.x*1.2;
-    ink(d, .07, mix(uC1, mix(uC2,uC3,.5), aa(.07,-d)), c, a, g);
-    float keep = aa(0., er); a *= keep; g *= keep;
+  } else if (kind==4) { // swing smear: a crescent about the origin, head at angle 0, trailing clockwise. uExt: span, width, mirror. uExt2.x: share revealed
+    vec2 q = vec2(p.x, p.y*uExt.z);
+    float an = -atan(q.y,q.x+1e-6); if (an < -.3) an += 6.28318;
+    float span = uExt.x;
+    float head = span*.1*smoothstep(0.,.3,k) - (1.-uExt2.x)*span;
+    float t = (an+head)/span; // 0 at the head, 1 at the tail
+    float tail = min(1.-k*.95, uExt2.x+.05);
+    float tt = clamp(t/max(tail,.02),0.,1.);
+    float n = texture2D(uTex, vec2(r*1.6+uExt.w, t*.5+T*.6)).b;
+    float w = uExt.y*pow(1.-tt,.8)*smoothstep(0.,.12,t+.02);
+    float R = .9;
+    float f = min(R-r, r-(R-w*(.75+.5*n)));
+    float inside = step(0.,t)*step(t,tail);
+    a = aa(0.,f)*inside*.95;
+    float e = (R-r)/max(w,.01);
+    c = mix(uC0,uC1,aa(.012,f)); c = mix(c,uC2,aa(0.,.62-e)); float core=aa(0.,.3-e); c = mix(c,uC3,core);
+    g = (c*a*(.4+.4*core) + uC1*exp(-abs(r-R)*14.)*(1.-tt)*inside*.4)*uEro.w;
   } else if (kind==5) { // cleave: a razor line along x that opens and thins
     float x = p.x; float grow = uExt.x;
     float along = clamp(1.-abs(x),0.,1.);
@@ -260,62 +272,74 @@ void main(){
     float s = 1.-smoothstep(uExt.y, 1., r);
     if (uExt.x>0.) { c = uC0; a = s*uExt.x; } else { g = uC1*s*s*uEro.w; }
   } else if (kind==10) { // scuffle cloud: boiling puffs with flailing limbs poking out
-    float tick = floor(T*11.);
-    vec2 cp = p*vec2(1.,1.12);
-    // limbs behind the cloud
-    float ld = 9.; float lshade = 0.; float which = 0.;
-    for (int i=0;i<5;i++){
-      float fi=float(i); float tk = floor(T*9.+fi*.41);
-      float an = fi*1.2566+(h1(fi*7.+tk)-.5)*.9;
+    float tick = floor(T*12.);
+    vec2 cp = p*vec2(1.,1.15);
+    // limbs behind the cloud, fanned over the top and sides
+    float ld = 9.; float lshade = 0.; float which = 0.; float cuff = 0.; float crease = 9.;
+    for (int i=0;i<4;i++){
+      float fi=float(i); float ph = T*6.+fi*.29+uExt.w; float tk = floor(ph); float fr = fract(ph);
+      float an = mix(-.1, 3.24, (fi+.15+.7*h1(fi*7.+tk))/4.);
       vec2 dir=vec2(cos(an),sin(an)); vec2 nr=vec2(-dir.y,dir.x);
-      float reach = .6+.1*h1(fi*3.+tk*1.3);
-      vec2 A = dir*.3, B = dir*reach;
-      vec2 lq = vec2(dot(p-B,dir), dot(p-B,nr));
-      float arm = sdSeg(p,A,B)-.062;
-      float endd;
-      if (mod(fi,2.)<.5) { // mitt
-        endd = smin(sdEll(lq-vec2(.03,0.), vec2(.1,.095)), length(lq-vec2(-.01,.09))-.045, .03);
-      } else { // foot
-        endd = smin(sdEll(lq-vec2(.02,.05), vec2(.065,.13)), length(lq-vec2(0.,-.03))-.065, .04);
+      float pop = sin(3.14159*fr);
+      float reach = .42+.27*pow(max(pop,0.),.5);
+      vec2 B = dir*reach*vec2(1.08,.92);
+      float sg = h1(fi+tk*3.)<.5?-1.:1.;
+      vec2 lq = vec2(dot(p-B,dir), dot(p-B,nr)*sg);
+      float arm = sdSeg(lq,vec2(-.5,0.),vec2(0.))-.058;
+      float endd; float cr=9.;
+      if (mod(fi,2.)<.5) { // fist with knuckles and a thumb
+        endd = sdEll(lq-vec2(.04,0.), vec2(.1,.11));
+        for (int j=0;j<3;j++) endd = smin(endd, length(lq-vec2(.115,-.065+float(j)*.065))-.042, .02);
+        endd = smin(endd, sdSeg(lq, vec2(-.01,.1), vec2(.07,.09))-.04, .02);
+        cr = min(sdSeg(lq,vec2(.1,-.033),vec2(.16,-.033)), sdSeg(lq,vec2(.1,.033),vec2(.16,.033)));
+        cr = min(cr, sdSeg(lq,vec2(.0,.06),vec2(.08,.05)));
+      } else { // boot
+        endd = smin(sdEll(lq-vec2(.05,.07), vec2(.075,.15)), length(lq-vec2(.03,-.02))-.08, .05);
+        endd = max(endd, lq.x-.115);
+        cr = abs(lq.x-.08)+max(-lq.y-.1,0.);
       }
-      float e = smin(arm, endd, .03);
-      if (e<ld) { ld=e; lshade=lq.y; which=mod(fi,2.); }
+      float e = smin(arm, endd, .025);
+      if (e<ld) { ld=e; lshade=(p-B).y; which=mod(fi,2.); cuff=step(abs(lq.x+.075),.028); crease=cr; }
     }
-    // puffs, painted back to front
-    float d = length(cp)-.36;
-    vec3 shadeC = vec3(.62,.56,.72), midC = vec3(.86,.82,.9), litC = vec3(1.,.98,.94);
-    vec3 fill = midC;
-    for (int i=0;i<12;i++){
+    // one cloud mass: an outer ring of lobes, shaded as a whole
+    float d = length(cp)-.38; float lit = length(cp-vec2(-.07,.13))-.35; float mid2 = length(cp-vec2(-.03,.06))-.37; float curl = 9.;
+    for (int i=0;i<8;i++){
       float fi=float(i);
-      bool inner = i>=8;
-      float an = inner ? fi*1.9+.4 : fi*.7854+(h1(fi+tick)-.5)*.35;
-      float rad = inner ? .17+.05*h1(fi+tick*2.) : .34+.05*h1(fi*2.+tick);
+      float an = fi*.785+.3+(h1(fi*3.)-.5)*.4+(h1(fi+tick)-.5)*.2;
+      float rad = .31+.06*h1(fi*2.+tick);
       vec2 o = vec2(cos(an),sin(an))*rad;
-      float rr = inner ? .17+.04*h1(fi*5.+tick) : .17+.06*h1(fi*5.+tick);
+      float rr = .15+.1*h1(fi*5.+tick);
       vec2 lq = cp-o; float e = length(lq)-rr;
       d = min(d,e);
-      float m = aa(0.,-e);
-      float sh = aa(0., length(lq-vec2(-.25,.3)*rr)-rr*.92);
-      float hi = aa(0., rr*.5-length(lq-vec2(-.3,.38)*rr));
-      vec3 pc = mix(litC, mix(shadeC,midC,.35), sh);
-      pc = mix(pc, midC, (1.-sh)*(1.-hi)*.35*step(o.y,0.));
-      float arc = aa(0., .012-abs(e+.012))*step(lq.y+lq.x*.3, 0.);
-      pc = mix(pc, shadeC*.85, arc*(inner?.8:.5));
-      fill = mix(fill, pc, m);
+      lit = min(lit, length(lq-vec2(-.07,.13))-rr*.95);
+      mid2 = min(mid2, length(lq-vec2(-.03,.06))-rr*.97);
     }
-    fill = mix(fill, shadeC, .25*smoothstep(-.1,-.6,cp.y));
+    for (int i=0;i<4;i++){
+      float fi=float(i);
+      vec2 o = vec2(-.2+.14*fi, .1-.16*mod(fi,2.)-.05*fi*.5) + (vec2(h1(fi+tick), h1(fi*4.+tick))-.5)*.08;
+      vec2 cq = cp-o; float rr = .09+.05*h1(fi*9.+tick);
+      vec2 n = normalize(vec2(.5+.6*(h1(fi*2.+tick)-.5), -1.));
+      float w = dot(cq,n)/max(length(cq),1e-3);
+      curl = min(curl, abs(length(cq)-rr) + max(.6-w,0.)*.04);
+    }
+    vec3 shadeC = vec3(.6,.55,.74), midC = vec3(.83,.79,.9), litC = vec3(1.,.98,.94);
+    vec3 fill = mix(shadeC, midC, aa(0., -mid2));
+    fill = mix(fill, litC, aa(0., -lit));
+    fill = mix(fill, shadeC*.85, aa(0., .011-curl)*.85);
     // action ticks
     float tk2 = 9.;
-    for (int i=0;i<5;i++){
-      float fi=float(i); float an = fi*1.2566+.63+(h1(fi*7.+tick)-.5)*.4; vec2 dir=vec2(cos(an),sin(an));
-      float t = clamp((dot(p,dir)-.74)/.2,0.,1.);
-      tk2 = min(tk2, sdSeg(p, dir*.74, dir*.94)-.028*(1.-t*.8));
+    for (int i=0;i<6;i++){
+      float fi=float(i); float an = mix(-.2, 3.34, fi/5.)+(h1(fi*7.+tick)-.5)*.2; vec2 dir=vec2(cos(an),sin(an));
+      float t = clamp((dot(p,dir)-.76)/.18,0.,1.);
+      tk2 = min(tk2, sdSeg(p, dir*.76, dir*.94)-.03*(1.-t*.85));
     }
-    vec3 lc = which<.5 ? uC1 : uAcc; vec3 ls = which<.5 ? uC0 : uAcc*vec3(.62,.55,.75);
-    vec3 lf = mix(lc, ls, aa(0., -lshade-.01));
+    vec3 lc = which<.5 ? uC1 : uAcc; vec3 ls = which<.5 ? uC0 : uAcc*vec3(.55,.55,.8);
+    vec3 lf = mix(lc, ls, aa(0., -lshade-.035)*.75);
+    lf = mix(lf, litC, cuff*.9);
+    lf = mix(lf, uC0*.6, aa(0., .009-crease));
     if (d < .03) ink(d, .03, fill, c, a, g);
-    else if (ld < tk2) ink(ld, .028, lf, c, a, g);
-    else ink(tk2, .018, uC2, c, a, g);
+    else if (ld < .026) ink(ld, .026, lf, c, a, g);
+    else ink(tk2, .016, uC2, c, a, g);
     g *= .25;
   } else if (kind==11) { // directional thrust spikes fanning toward +x
     float N = uExt.x; float spread = uExt.y;
@@ -382,34 +406,34 @@ void main(){
     float n2 = texture2D(uTex, vec2(p.x*.6+uExt.w, p.y*.35-T*1.8)).b;
     float n = texture2D(uTex, vec2(p.x*.5-uExt.w, p.y*.4-T*1.3)).r;
     float up = clamp((p.y+.9)/1.8,0.,1.);
-    vec2 q = p + vec2((n-.5)*.05*up, (n2-.5)*.06*up);
+    vec2 q = p + vec2((n-.5)*.05*up, (n2-.5)*.04*up);
     if (uExt.z > .5) { // thin licks in front, kept to the flanks
       float f = -1.;
       for (int i=0;i<4;i++){
         float fi=float(i); float sg = mod(fi,2.)<.5?-1.:1.; float hi = step(1.5,fi);
-        float ph = fract(T*2.6+fi*.37+uExt.w);
-        vec2 a = vec2(sg*(.5-hi*.06), -.88+hi*.35+ph*.35);
-        float L = (.5+.25*sin(ph*3.14159));
-        f = max(f, tongue(q, a, a+vec2(sg*.06,L), .075*sin(ph*3.14159)+.005, sg*.06));
+        float ph = fract(T*2.2+fi*.37+uExt.w); float env = sin(ph*3.14159);
+        vec2 a = vec2(sg*(.56-hi*.1), -.85+hi*.4+ph*.4);
+        f = max(f, lick(q, a, a+vec2(-sg*.04,.3+.25*env), .06*env+.002, sg*.05));
       }
       f -= uEro.x*.2;
-      a = aa(0.,f)*uExt.x; c = mix(uC1,uC2,aa(.02,f)); c = mix(c,uC3,aa(.045,f));
+      a = aa(0.,f)*uExt.x; c = mix(uC1,uC2,aa(.015,f)); c = mix(c,uC3,aa(.035,f));
       g = c*a*uEro.w*.5;
     } else {
       float f0 = kiShape(q, 1., T, 0.) - uEro.x*.5;
-      float f1 = kiShape(q, .8, T*1.15, 1.3) + (n2-.5)*.05 - uEro.x*.6;
-      float f2 = kiShape(q, .58, T*1.3, 2.1) + (n2-.5)*.08 - uEro.x*.7;
+      float f1 = kiShape(q, .8, T*1.15, 1.3) - uEro.x*.6;
+      float f2 = kiShape(q, .58, T*1.3, 2.1) + (n2-.5)*.03 - uEro.x*.7;
       float m0 = aa(0.,f0), m1 = aa(0.,f1), m2 = aa(0.,f2);
-      c = mix(uC0, uC1, aa(.025,f0));
-      c = mix(c, mix(uC1,uC2,.55), aa(.0,f1+.07)*.6);
+      c = mix(uC0, uC1, aa(.022,f0));
+      c = mix(c, mix(uC1,uC2,.5), aa(.0,f1+.08)*.7);
       c = mix(c, uC2, m1);
-      c = mix(c, mix(uC2,uC3,.75), m2);
-      float streak = aa(.72, n2)*m1*(1.-m2);
-      c = mix(c, uC3, streak*.5);
-      float hollow = mix(1., .55, uExt.y*smoothstep(0.,.2,f2));
-      a = m0*uExt.x*hollow;
+      c = mix(c, mix(uC2,uC3,.7), m2);
+      float streak = aa(.78, n2)*m1*(1.-m2)*smoothstep(.2,.5,up);
+      c = mix(c, uC3, streak*.4);
+      float hollow = mix(1., .6, uExt.y*smoothstep(0.,.2,f2));
+      float foot = smoothstep(-.98,-.72,p.y);
+      a = m0*uExt.x*hollow*foot;
       float halo = exp(-max(-f0,0.)*12.)*(1.-m0)*(1.-uEro.x);
-      g = (c*a*(.25+.25*m2) + uC1*halo*.45)*uEro.w;
+      g = (c*a*(.25+.25*m2) + uC1*halo*.45)*uEro.w*foot;
     }
   } else if (kind==17) { // shield emblem
     vec2 q = vec2(abs(p.x), p.y);
@@ -488,7 +512,7 @@ void main(){
   gl_FragColor = outc(c, a*o, g*o);
 }`;
 
-export const ICON = { burst: 0, lines: 1, anger: 2, star: 3, print: 4, cleave: 5, crater: 6, reticle: 7, bolt: 8, pool: 9, cloud: 10, thrust: 11, halves: 12, pierce: 13, fissure: 14, sweat: 15, aura: 16, shield: 17, bow: 18 };
+export const ICON = { burst: 0, lines: 1, anger: 2, star: 3, smear: 4, cleave: 5, crater: 6, reticle: 7, bolt: 8, pool: 9, cloud: 10, thrust: 11, halves: 12, pierce: 13, fissure: 14, sweat: 15, aura: 16, shield: 17, bow: 18 };
 
 const v4 = () => ({ value: new THREE.Vector4() });
 const col = () => ({ value: new THREE.Color() });

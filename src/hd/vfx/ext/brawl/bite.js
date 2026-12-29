@@ -81,7 +81,7 @@ export async function superfang(C) {
   const p = C.target().setY(Math.max(D.cy, 1.3 * K)), q = p;
   twoShot(C, { ang: 65, push: 0 });
   await dash(C, to, { w: 0, d: 0.18, hop: 0.3, pal, cam: false });
-  frame(C, p.clone().add(V(0, 0.15 * K, 0)).addScaledVector(C.dir, -0.3), Math.max(5.8 * K, bulk(D) * 2.6), { ang: 55 });
+  frame(C, p.clone().add(V(0, 0.1 * K, 0)).addScaledVector(C.dir, -0.3), Math.max(6 * K, bulk(D) * 2.6), { ang: 55 });
   // mark the halfway line
   cleave(S, q, 2.6 * K, 0.05 * K, 0, { pal, life: 0.5 });
   const wind = sg ? 0.4 : 0.3;
@@ -92,7 +92,7 @@ export async function superfang(C) {
   } });
   const J = jaws(C, G.greatFangs(), p, 0.95 * K, pal, { lower: 0.85, acc: 0xf6f0ff, glow: 1, yaw: 0.25 * side(C) });
   gather(S, p, 24, 3 * K, { pal, over: 0.15 });
-  await J.bite(wind, 0.08, 2.2, 1.45);
+  await J.bite(wind, 0.08, 2.05, 1.45);
   const landed = C.hit();
   if (landed) split = disc.t; else disc.kill();
   J.done(0.26, 0.3);

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GEO } from '../../geo.js';
-import { V, UP, TAU, cnt, seg, rdir, ease, clamp, lerp, rand, SH, PAL } from '../../stage.js';
+import { V, UP, TAU, cnt, seg, rdir, ease, clamp, lerp, rand, SH, PAL, CARD } from '../../stage.js';
 import { snd, faceCam, ring, groundRing, sparks, dust, gather, streak, pillar } from '../../kit.js';
 import { takeMat, giveMat, ICON } from './mats.js';
 import { G, mirror } from './geo.js';
@@ -107,7 +107,8 @@ export function lift(S, p, d) {
 const _e = new THREE.Euler(), _q = new THREE.Quaternion();
 export function orient(S, m, ang, s, { flip = false, yaw = 0, pitch = 0 } = {}) {
   m.quaternion.copy(S.cam.quaternion);
-  if (flip) { if (!m.userData.mirrored) { m.userData.mirrored = true; m.geometry = mirror(m.geometry); for (const c of m.children) c.geometry = m.geometry; } m.rotateY(Math.PI); m.rotateZ(-ang); } else m.rotateZ(ang);
+  if (flip) { if (!m.userData.mirrored) { m.userData.mirrored = true; m.geometry = mirror(m.geometry); for (const c of m.children) c.geometry = m.geometry; } m.rotateY(Math.PI); }
+  m.rotateZ(ang);
   if (yaw || pitch) m.quaternion.multiply(_q.setFromEuler(_e.set(pitch, flip ? -yaw : yaw, 0, 'YXZ')));
   if (s !== undefined) m.scale.setScalar(Math.max(0.001, s));
   return m;
@@ -217,8 +218,8 @@ export async function dash(C, to, o = {}) {
   if (cam) {
     const a = bulk(C.A), b = bulk(C.D);
     if (C.surge) heroShot(C, { ang: 60, room: 2.2 });
-    // the stock chase shot crops mismatched or very large fighters
-    else if (Math.max(a, b) > 2.6 || Math.max(a, b) / Math.min(a, b) > 1.5) twoShot(C, { ang: 68, fov: 46, push: 0.04, k: 4, back: 0.6, drift: 0.3 });
+    // the stock chase shot crops high hops and mismatched or very large fighters
+    else if (hop > 0.8 || Math.max(a, b) > 2.6 || Math.max(a, b) / Math.min(a, b) > 1.5) twoShot(C, { ang: 68, fov: 46, push: 0.04, k: 4, back: 0.6, drift: 0.3, top: Math.max(a, b) * 1.3 + hop });
     else C.shot('chase');
   }
   if (w) await C.windup(w, back, (k) => { if (!C.A.c.hd) squash(C.A, 0.12 * k); });
@@ -256,6 +257,26 @@ export function thrust(S, p, r, ang, o = {}) {
     f.mesh.position.copy(p); faceCam(S, f.mesh, ang); f.mesh.scale.setScalar(r); f.mesh.translateX(r * 0.7); f.k = k;
   } });
 }
+// Crescent smear swept about `c` in the view plane over `grow` seconds, ending at screen angle `head`.
+// ccw: the head travels counter-clockwise.
+export function smear(S, c, r, head, span, o = {}) {
+  const { pal = PAL.hit, life = 0.32, w = 0.3, ccw = true, grow = 0.06 } = o;
+  return icon(S, ICON.smear, { pal, life: life + grow, glow: o.glow ?? 0.9, order: o.order ?? 25, ext: [span, w, ccw ? 1 : -1], fn: (f) => {
+    f.mesh.position.copy(c); faceCam(S, f.mesh, head); f.mesh.scale.setScalar(r / 0.9);
+    const g = seg(f.t, 0, grow); f.u.uExt2.value.x = Math.max(0.02, g * g); f.k = seg(f.t, grow, grow + life);
+  } });
+}
+// Rising chevrons kept to either flank of a fighter.
+export function flanks(S, at, r, h, pal, n = 4, s = 0.42) {
+  const rt = view(S).r.setY(0).normalize();
+  for (let i = 0; i < n; i++) {
+    const sd = i % 2 ? 1 : -1, d = i * 0.08, base = at.clone().addScaledVector(rt, sd * (r + (i >> 1) * 0.55 * s / 0.42));
+    S.card(CARD.chevron, { pal, life: 0.75 + d, glow: 0.9, order: 26, fn: (f) => {
+      const k = seg(f.t, d, d + 0.75); f.mesh.visible = k > 0;
+      f.mesh.position.copy(base).setY(lerp(0.4, h + 0.6, ease.out(k)) - (i >> 1) * 0.3); faceCam(S, f.mesh); f.mesh.scale.setScalar(s); f.op = Math.sin(Math.PI * k);
+    } });
+  }
+}
 // Razor cut centred on p, `len` half length, `w` half thickness.
 export function cleave(S, p, len, w, ang, o = {}) {
   const { pal = PAL.hit, life = 0.45 } = o, H = w * 3;
@@ -278,7 +299,7 @@ export function popStars(S, p, n, r, o = {}) {
     const a = (o.a0 ?? 0) + ((i + rand(0.2, 0.8)) / n) * (o.span ?? TAU), d = v.r.clone().multiplyScalar(Math.cos(a)).addScaledVector(v.u, Math.sin(a));
     const s = (o.s || 0.22) * rand(0.7, 1.25), sp = rand(-8, 8), L = r * rand(0.75, 1.1);
     icon(S, ICON.star, { pal, life: (o.life || 0.6) * rand(0.8, 1.1), glow: 0.5, order: 30, fn: (f, k) => {
-      f.mesh.position.copy(p).addScaledVector(d, 0.2 + L * ease.out(k)); f.mesh.position.y -= k * k * 0.5; faceCam(S, f.mesh, f.t * sp);
+      f.mesh.position.copy(p).addScaledVector(d, (o.r0 ?? 0.2) + L * ease.out(k)); f.mesh.position.y -= k * k * 0.5; faceCam(S, f.mesh, f.t * sp);
       f.mesh.scale.setScalar(Math.max(0.001, s * ease.back(seg(k, 0, 0.25)) * (1 - ease.in(seg(k, 0.6, 1)))));
     } });
   }
@@ -379,7 +400,7 @@ export function spikes(S, p, n, len, o = {}) {
 // ---------- shared beats ----------
 export function impact(C, p, K, pal, o = {}) {
   const S = C.S;
-  burst(S, p, 1.35 * K, { pal, life: 0.3, ...o });
+  burst(S, p, 1.25 * K, { pal, life: 0.3, ...o });
   ring(S, p, 2.3 * K, { pal, face: 'cam', life: 0.32, w: 0.22, depthTest: false, order: 23 });
   sparks(S, p, 22 * Math.min(K, 2), 15 * Math.sqrt(K), { pal, s: 0.05 * Math.sqrt(K) });
   S.post({ ab: 0.2 * (o.post ?? 1), blur: 0.25 * (o.post ?? 1), shock: 0.4 * (o.post ?? 1), at: p });
@@ -417,7 +438,7 @@ export function aura(S, follow, s, pal, life, K = 1, o = {}) {
     f.mesh.rotation.set(0, Math.atan2(-d.x, -d.z), 0);
     f.mesh.scale.set(W * m * pulse * (0.5 + 0.5 * g), hh, 1); f.ero = seg(k, 0.7, 1);
   } });
-  const back = layer(1.14, a * 0.4, 7, 0.95);
+  const back = layer(1.12, a * 0.3, 7, 0.95);
   layer(1, a, 8, 0.75);
   if (o.front !== false) layer(1.05, a * 0.9, 12, -0.5, 1);
   return back;

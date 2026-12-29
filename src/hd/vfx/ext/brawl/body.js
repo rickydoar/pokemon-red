@@ -1,15 +1,15 @@
 import * as THREE from 'three';
 import { V, TAU, cnt, seg, rdir, ease, clamp, lerp, rand, SH, PAL } from '../../stage.js';
-import { snd, faceCam, ring, groundRing, flare, sparks, glints, dust, gather, leaves, slash, streak } from '../../kit.js';
+import { snd, faceCam, ring, groundRing, flare, sparks, glints, dust, gather, leaves, streak } from '../../kit.js';
 import { ICON } from './mats.js';
 import { G } from './geo.js';
-import { P, prop, icon, view, side, lift, orient, bulk, scaleOf, frame, fit, bounds, closeUp, heroShot, twoShot, tilt, squash, spring, spot, reach, lean, trails, dash, retreat, jolt, burst, thrust, bolt, popStars, sticker, crater, pool, debris, heave, dustWave, shockSkirt, spikes, impact, surgeOn, surgeHit } from './kit.js';
+import { P, prop, icon, view, side, lift, orient, bulk, scaleOf, frame, fit, bounds, closeUp, heroShot, twoShot, tilt, squash, spring, spot, reach, lean, trails, dash, retreat, jolt, burst, thrust, smear, bolt, popStars, sticker, crater, pool, debris, heave, dustWave, shockSkirt, spikes, impact, surgeOn, surgeHit } from './kit.js';
 
 const PI = Math.PI;
 
 // ---------- Struggle: a frantic, sweaty flail that hurts both sides ----------
 export async function struggle(C) {
-  const S = C.S, A = C.A, D = C.D, sg = C.surge, pal = sg ? P.ki : P.scuffle, ka = scaleOf(A), K = scaleOf(D) * (sg ? 1.6 : 1);
+  const S = C.S, A = C.A, D = C.D, sg = C.surge, pal = sg ? P.ki : P.scuffle, ka = scaleOf(A), K = scaleOf(D) * (sg ? 1.4 : 1);
   twoShot(C, { ang: 75, top: Math.max(bulk(A), bulk(D)) + 1 * ka, push: 0 });
   surgeOn(C, pal);
   const v0 = view(S);
@@ -30,20 +30,20 @@ export async function struggle(C) {
     C.o.position.y = Math.sin(u * PI) * 0.45 * ka;
     tilt(C, A, 0.25, Math.sin(ph * PI) * 0.35);
   }, ease.lin);
-  closeUp(C, { room: sg ? 3.6 : 2.8, up: 0.1 });
+  closeUp(C, { room: sg ? 3.8 : 2.8, up: sg ? 0.35 : 0.1 });
   const p = C.target(), [q] = lift(S, p, 0.6);
   // the scuffle cloud
   const brawl = sg ? 0.6 : 0.4, n = sg ? 8 : 5;
-  const mid = q.clone().addScaledVector(C.dir, -0.4 * K);
-  icon(S, ICON.cloud, { pal, acc: 0x6ab0f0, life: brawl + 0.12, glow: 0.3, order: 25, fn: (f, k) => { f.mesh.position.copy(mid); faceCam(S, f.mesh, Math.sin(f.t * 30) * 0.08); const s = Math.max(0.001, 1.75 * K * ease.back(seg(f.t, 0, 0.1)) * (1 - ease.in(seg(k, 0.78, 1)))), w = Math.sin(f.t * 40) * 0.05; f.mesh.scale.set(s * (1 + w), s * (1 - w), 1); } });
+  const mid = q.clone().addScaledVector(C.dir, -0.4 * K); mid.y = Math.max(mid.y, 1.25 * K);
+  icon(S, ICON.cloud, { pal, acc: 0x6ab0f0, life: brawl + 0.12, glow: 0.3, order: 25, fn: (f, k) => { f.mesh.position.copy(mid); faceCam(S, f.mesh, Math.sin(f.t * 30) * 0.06); const s = Math.max(0.001, 1.85 * K * ease.back(seg(f.t, 0, 0.1)) * (1 - ease.in(seg(k, 0.78, 1)))), w = Math.sin(f.t * 40) * 0.05; f.mesh.scale.set(s * (1 + w), s * (1 - w), 1); } });
   S.after(brawl, () => { for (let i = 0; i < cnt(9); i++) { const o = rdir(0.8 * K); S.P.add(SH.puff, p.clone().add(o), o.clone().multiplyScalar(3), { c: 0xf8f0e4, s: 0.4 * K, s1: 0.65 * K, grow: 1, life: rand(0.4, 0.6), drag: 4, a: 0.8, spin: 2 }); } });
   for (let i = 0; i < n; i++) S.after((i / n) * brawl, () => {
-    const vv = view(S), an = i * 2.4 + 0.6, o = mid.clone().addScaledVector(vv.r, Math.cos(an) * 1.05 * K).addScaledVector(vv.u, Math.sin(an) * 0.9 * K);
-    burst(S, o, 0.6 * K, { pal, life: 0.18, n: 8, order: i % 2 ? 27 : 24 });
+    const vv = view(S), an = 0.1 + ((i * 0.618 + 0.15) % 1) * (PI - 0.2), o = mid.clone().addScaledVector(vv.r, Math.cos(an) * 1.25 * K).addScaledVector(vv.u, Math.sin(an) * 1.05 * K);
+    burst(S, o, 0.62 * K, { pal, life: 0.18, n: 8, order: i % 3 === 2 ? 27 : 24 });
     if (i) { jolt(C, 0.7); snd('weak'); }
-    if (sg) slash(S, o, 2.2, { pal, roll: i * 2.3, w: 0.3, life: 0.25, flip: i % 2 === 1 });
+    if (sg) smear(S, mid, 2.3 * K, an, 2.2, { pal, ccw: i % 2 === 0, w: 0.2, life: 0.25, order: 24 });
   });
-  popStars(S, q, sg ? 10 : 5, 2.1 * K, { s: 0.24 * Math.sqrt(K), a0: 0, span: PI });
+  popStars(S, mid, sg ? 10 : 5, 1.3 * K, { r0: 1.1 * K, s: 0.24 * Math.sqrt(K), a0: 0, span: PI });
   C.hit(); sparks(S, p, 20, 12, { pal }); S.post({ ab: 0.3, shock: 0.3, at: p });
   if (sg) surgeHit(C, pal, p, { beam: true });
   await C.tw(brawl, (k, t) => { C.o.position.copy(to).addScaledVector(C.dir, Math.sin(t * 30) * 0.25); tilt(C, A, 0.3, Math.sin(t * 45) * 0.4); }, ease.lin);
@@ -74,8 +74,7 @@ function mallet(C, p, s, pal, o = {}) {
   f.swing = async (up, down) => {
     await C.tw(up, (k) => { st.g = ease.back(k); st.a = lerp(0.5, upA, k); }, ease.lin);
     snd('whoosh');
-    const head = (a, m = 1) => grip.clone().addScaledVector(v.r, sd * Math.cos(a) * L * m).addScaledVector(v.u, Math.sin(a) * L * m);
-    streak(S, head(upA), head(hitA), { c1: head((upA + hitA) / 2, 1.45), pal, r: 0.35 * size, life: down + 0.22, len: 1, ease: ease.in, order: 24 });
+    const lead = hitA - 0.15; smear(S, grip, L + 0.45 * size, sd > 0 ? lead : PI - lead, upA - lead + 0.3, { pal, ccw: sd < 0, w: 0.4, grow: down, life: 0.22, order: 24 });
     await C.tw(down, (k) => { st.a = lerp(upA, hitA, k); }, (t) => t * t);
     st.sq = 0.25;
   };
@@ -133,7 +132,8 @@ export async function headbutt(C) {
   const nose = () => C.mid().addScaledVector(C.dir, Math.min(A.r, 2.2) * 1.0 + R * (0.35 + 0.4 * (bow[0]?.stretch || 0))).add(V(0, A.h * 0.05, 0));
   // paw the ground twice
   for (let i = 0; i < 2; i++) S.after(i * ch * 0.45, () => dust(S, C.o.position, 5, { r: 0.4, sp: 4, dir: C.dir.clone().negate(), s: 0.45 * ka }));
-  gather(S, () => C.mid(), 18, 1.6 * ka, { pal, over: ch * 0.5 });
+  gather(S, () => C.mid(), 18, 1.8 * ka, { pal, over: ch * 0.5 });
+  flare(S, C.mid().addScaledVector(C.dir, Math.min(A.r, 2) * 0.8).add(V(0, A.h * 0.25, 0)), 0.6 * ka, { pal, life: ch, glow: 1 });
   let grow = 0;
   bow = [1, 0.7].map((m, i) => {
     const place = (f, g) => {
@@ -144,7 +144,7 @@ export async function headbutt(C) {
     const b = icon(S, ICON.bow, { pal, life: 6, glow: 1, order: 14 + i, op: i ? 0.6 : 0.9 });
     b.stretch = 0; b.place = place; b.fn = (f) => place(f, grow); b.fn(b); return b;
   });
-  await C.tw(ch, (k) => { grow = k * 0.4; C.o.position.copy(C.home).addScaledVector(C.dir, -0.7 * k); tilt(C, A, 0.4 * k); C.lunge(0.6 * k); if (!A.c.hd) squash(A, 0.1 * k); }, ease.out);
+  await C.tw(ch, (k) => { C.o.position.copy(C.home).addScaledVector(C.dir, -0.7 * k); tilt(C, A, 0.4 * k); C.lunge(0.6 * k); if (!A.c.hd) squash(A, 0.1 * k); }, ease.out);
   flare(S, nose(), 0.9 * ka, { pal, life: 0.15 });
   // charge
   twoShot(C, { ang: 72, top: Math.max(bulk(A), bulk(D)) * (sg ? 2 : 1.3), push: 0.05, k: 6, back: 0.5, fill: 0.92, drift: 0.5 });
@@ -158,11 +158,11 @@ export async function headbutt(C) {
   await C.tw(fly, (k) => { grow = 0.6 + 0.4 * Math.min(1, k * 3); C.o.position.lerpVectors(from, to, k); tilt(C, A, 0.45); bow.forEach((b) => (b.stretch = k)); }, (t) => t * (0.4 + 0.6 * t));
   C.A.c.move = 0;
   bow.forEach((b) => { const at = b.mesh.position.clone(), s0 = b.mesh.scale.clone(); b.release(0.25, (f, k) => { f.mesh.position.copy(at); f.mesh.scale.set(s0.x * (1 - k * 0.4), s0.y * (1 + k), 1); f.ero = k; }); });
-  closeUp(C, { room: sg ? 3.6 : 2.7, ang: 72, lead: 0.1 });
+  closeUp(C, { room: sg ? 3.6 : 2.7, ang: 72, lead: 0.3 });
   const p = C.front(0.4).setY(Math.min(D.cy, to.y + A.cy + 0.3 * ka)), sd = side(C), ang = sd > 0 ? 0 : PI;
   C.hit();
-  impact(C, p, 1.1 * K, pal, { post: 1.4, n: 12 });
-  thrust(S, p, 2.6 * K, ang, { pal, n: 9, spread: 0.55, life: 0.4 });
+  impact(C, p, 0.95 * K, pal, { post: 1.3, n: 12, life: 0.26 });
+  thrust(S, p, 2.4 * K, ang, { pal, n: 8, spread: 0.5, life: 0.38 });
   for (let i = 0; i < 2; i++) S.after(0.04 + i * 0.06, () => ring(S, p.clone().addScaledVector(C.dir, (0.8 + i * 0.9) * K), (1.5 + i * 0.5) * K, { pal, face: C.dir, life: 0.26, w: 0.3, depthTest: false, order: 25 }));
   sparks(S, p, 20, 20, { pal, dir: C.dir, spread: 0.4 });
   dust(S, C.dh, 10, { dir: C.dir, sp: 6 * K, s: 0.6 * Math.min(K, 1.6) });
@@ -186,8 +186,8 @@ export async function bodyslam(C) {
   const S = C.S, A = C.A, D = C.D, sg = C.surge, pal = sg ? P.fangG : P.slam, ka = scaleOf(A);
   const K = Math.max(scaleOf(D), ka * 0.9) * (sg ? 1.7 : 1.15), ln = lean(A);
   surgeOn(C, pal); if (!sg) S.setDim(0.25);
-  const H = (sg ? 5.5 : 3.2) + Math.min(C.big, 3) * 0.4;
-  twoShot(C, { top: H + A.h + 1.3, ang: 72, push: 0, drift: 0 });
+  const H = (sg ? 5.5 : 2.9) + Math.min(C.big, 3) * 0.35;
+  twoShot(C, { top: H + A.h + 0.6, ang: 72, push: 0, drift: 0, fill: 0.95 });
   C.play('charge', 0.25);
   await C.tw(0.22, (k) => { squash(A, 0.22 * k); C.lunge(-k); }, ease.out);
   snd('whoosh'); C.play('attack', 0.9);
@@ -222,7 +222,7 @@ export async function bodyslam(C) {
   crater(S, C.dh, R * 1.9, { pal, heat: sg ? 1.5 : 0.9, life: 3.5 });
   heave(S, C.dh, R * 1.1, { n: sg ? 14 : 10, s: Math.min(R * 0.34, 0.85) });
   debris(S, C.dh.clone().setY(0.3), sg ? 20 : 14, { r: R * 0.7, sp: 5 * K, up: 8 * Math.sqrt(K), s: 0.2 * Math.sqrt(K) });
-  dustWave(S, C.dh, R * 1.1, { n: 14, s: 0.6 * Math.min(K, 1.7), sp: 7 * K, a: 0.6, l: 0.8 });
+  dustWave(S, C.dh, R * 1.1, { n: 12, s: 0.55 * Math.min(K, 1.7), sp: 7 * K, a: 0.5, l: 0.75 });
   shockSkirt(S, C.dh, R * 2.6, 1.1 * K, pal, 0.5);
   groundRing(S, C.dh, R * 3, { pal, life: 0.55, w: 0.3 });
   spikes(S, C.dh, sg ? 12 : 7, 2.2 * K, { pal, r: R * 0.8, w: 0.3 * K });
