@@ -142,9 +142,11 @@ export function ring(K, R, r, c = C.coral) {
 
 export function lampPost(K, x, y, z, h, s = 1) {
   set(K, C.navy, 0, FX.gloss);
-  K.lathe(x, y, z, [[0.16 * s, 0], [0.14 * s, 0.15 * s], [0.07 * s, 0.3 * s], [0.05 * s, h]], 8);
-  gold(K); K.lathe(x, y + h - 0.05 * s, z, [[0.06 * s, 0], [0.16 * s, 0.1 * s], [0.1 * s, 0.14 * s]], 8);
-  glow(K, C.warm); K.ball(x, y + h + 0.3 * s, z, 0.2 * s, 0.2 * s, 0.2 * s, 10, 8);
+  K.lathe(x, y, z, [[0.2 * s, 0], [0.18 * s, 0.12 * s], [0.1 * s, 0.2 * s], [0.12 * s, 0.35 * s], [0.06 * s, 0.5 * s], [0.045 * s, h]], 10);
+  gold(K); K.lathe(x, y + 0.48 * s, z, [[0.07 * s, 0], [0.1 * s, 0.04 * s], [0.07 * s, 0.08 * s]], 10);
+  K.lathe(x, y + h - 0.12 * s, z, [[0.05 * s, 0], [0.09 * s, 0.06 * s], [0.2 * s, 0.2 * s], [0.12 * s, 0.22 * s]], 10);
+  K.lathe(x, y + h + 0.46 * s, z, [[0.1 * s, 0], [0.04 * s, 0.08 * s], [0, 0.18 * s]], 8);
+  glow(K, 0xffd8a0); K.ball(x, y + h + 0.28 * s, z, 0.19 * s, 0.21 * s, 0.19 * s, 12, 8);
   return [x, y + h + 0.3 * s, z];
 }
 

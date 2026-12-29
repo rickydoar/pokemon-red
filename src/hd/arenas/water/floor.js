@@ -27,7 +27,8 @@ export function arenaFloor(R, court, pads, refl, excite) {
       float dry(vec2 p){
         float r=length(p), a=atan(p.y,p.x);
         float d=r-(RC+.18*cos(a*16.));
-        for(int i=0;i<${pads.length};i++) d=smin(d,length(p-uPads[i].xy)-uPads[i].z,1.4);
+        for(int i=0;i<${pads.length};i++){ vec2 c=uPads[i].xy, n=normalize(c); vec2 s0=n*(RC-1.); vec2 pa=p-s0, ba=c-s0; float h=clamp(dot(pa,ba)/dot(ba,ba),0.,1.);
+          d=smin(d,length(pa-ba*h)-mix(1.5,uPads[i].z,h),1.6); }
         return d;
       }
       // polar tesserae
@@ -36,7 +37,7 @@ export function arenaFloor(R, court, pads, refl, excite) {
         return aqTess(vec2((a/6.2832+.5)*n*s, r), s, w);
       }
       vec3 court(vec2 p, float r, float a, float w){
-        vec3 ivory=${gl(0xdccfb6)}, sand=${gl(0xcdbd9f)}, blue=${gl(0x2f6fb4)}, navy=${gl(0x24508e)}, aqua=${gl(0x4aa9b8)}, gold=${gl(0xd8a04a)}, pale=${gl(0x9cc2cc)}, sea=${gl(0x6f9fc4)};
+        vec3 ivory=${gl(0xdccfb6)}, sand=${gl(0xcdbd9f)}, blue=${gl(0x2f6fb4)}, navy=${gl(0x24508e)}, aqua=${gl(0x4aa9b8)}, gold=${gl(0xd8a04a)}, pale=${gl(0xa4c6cc)}, sea=${gl(0x7aa8c4)};
         // large marble slabs laid in rings
         float ringI=floor(r/1.3); float n=max(6.,floor(ringI*5.));
         vec2 g=vec2((a/6.2832+.5)*n+ringI*.5, r/1.3); vec2 f=fract(g);
@@ -55,12 +56,12 @@ export function arenaFloor(R, court, pads, refl, excite) {
         // swirling wave rosette inlaid in the marble
         float sw=a/6.2832*12.+pr*1.2;
         float pet=abs(fract(sw)-.5)*2.;
-        float tt=clamp((pr-.36)/.4,0.,1.);
+        float tt=clamp((pr-.38)/.36,0.,1.);
         float wid=.5*sin(tt*3.1416);
         float pw=w*12./(3.14*max(r,1.));
         float petal=(1.-aqAA(wid,pet,pw))*step(.001,wid);
         vec3 pc=mix(pale,sea,smoothstep(.0,1.,tt)*.8)*mos;
-        c=mix(c,pc,petal*.45);
+        c=mix(c,pc,petal*.4);
         c=mix(c,sea*.85,(1.-aqAA(.0,abs(pet-wid)-.025,pw))*step(.02,wid)*.4);
 
         // outer frieze: interlocking waves

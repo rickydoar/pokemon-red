@@ -68,16 +68,21 @@ export function createPool(o) {
           vec4 F=uFish[i]; if(F.z<=0.) break;
           float t=uT*F.w+float(i)*2.4, sg=sign(F.w);
           vec2 c=F.xy+F.z*vec2(cos(t),sin(t)*.7);
-          vec2 q=p-c; if(dot(q,q)>1.2) continue;
+          vec2 q=p-c; if(dot(q,q)>1.) continue;
           vec2 fw=normalize(vec2(-sin(t),cos(t)*.7))*sg;
-          vec2 l=vec2(dot(q,fw), dot(q,vec2(-fw.y,fw.x)))/.75;
-          l.y+=sin(l.x*5.-uT*7.+float(i))*.08*(1.-smoothstep(-.8,.6,l.x));
-          float bw=.2*sin(clamp((l.x+.6)/1.3,0.,1.)*3.1416)*(.6+.6*smoothstep(-.6,.4,l.x));
-          float body=1.-smoothstep(bw-.02,bw+.02+px,abs(l.y)); body*=step(abs(l.x-.05),.65);
-          float tail=(1.-smoothstep(0.,.05,abs(l.y)-(-.5-l.x)*.7))*step(l.x,-.5)*step(-.95,l.x);
-          float sp=textureLod(uNoise,l*.6+float(i)*.37,0.).r;
-          vec3 kc=mod(float(i),3.)<1.?vec3(1.,.75,.1):mix(vec3(1.,.95,.9),vec3(1.,.25,.05),smoothstep(.45,.55,sp));
-          float a=max(body,tail*.7);
+          vec2 l=vec2(dot(q,fw), dot(q,vec2(-fw.y,fw.x)))/.8;
+          l.y+=sin(l.x*4.-uT*6.+float(i))*.07*(1.-smoothstep(-.8,.6,l.x));
+          float u=clamp((l.x+.55)/1.25,0.,1.);
+          float bw=.19*sqrt(max(sin(pow(u,1.5)*3.1416),0.));
+          float aa=.015+px;
+          float body=(1.-smoothstep(bw-aa,bw+aa,abs(l.y)))*step(.001,bw);
+          float tx=clamp((-.5-l.x)/.45,0.,1.);
+          float tail=(1.-smoothstep(tx*.24-aa,tx*.24+aa,abs(l.y)))*step(l.x,-.5)*(1.-smoothstep(.7,1.,tx+ (1.-abs(l.y)*5.)*.3));
+          float fin=(1.-smoothstep(.06,.1,length((vec2(l.x,abs(l.y))-vec2(.22,.2))*vec2(.8,1.2))));
+          float sp=sin(l.x*9.+float(i)*3.)+sin(l.y*14.+l.x*5.+float(i));
+          vec3 kc=mod(float(i),3.)<1.?vec3(1.,.62,.08):mix(vec3(1.,.96,.92),vec3(1.,.28,.06),smoothstep(.3,.6,sp));
+          kc*=.8+.3*(1.-clamp(abs(l.y)/max(bw,.01),0.,1.));
+          float a=max(body,max(tail,fin)*.6);
           if(a>o.a) o=vec4(kc,a);
         }
         return o;
@@ -132,15 +137,16 @@ export function createPool(o) {
       float ck = (.35+.65*sh)*(1.-smoothstep(1.5,6.,bd)*.6)*mix(.35,1.,nearK);
       vec3 floorC = bed*light*.9 + uSunCol*vec3(.7,1.,1.)*cs*uP2.y*ck + vec3(.1,.3,.35)*cs*.4;
 
-      ${o.fish ? `vec4 fish=koi(mix(p,bp,.35),px); floorC=mix(floorC,fish.rgb*light,fish.a*.9);` : ''}
+      ${o.fish ? `vec4 fish=koi(mix(p,bp,.25),px);` : ''}
       float od = mix(depth,bd,.6)*uP2.x*(1.+.5*(1.-V.y));
-      ${o.fish ? 'od*=1.-fish.a*.6;' : ''}
+
       vec3 trans = exp(-od*vec3(1.5,.42,.24));
       vec3 scat = mix(vec3(.03,.60,.66), vec3(.012,.30,.70), smoothstep(.3,1.6,od));
       scat = mix(scat, vec3(.008,.12,.50), smoothstep(1.4,3.5,od));
       scat *= .92+.16*mac.b;
       scat = mix(scat, vec3(.2,.75,.85), churn*.5);
       vec3 col = floorC*trans + scat*bodyL*(1.-trans);
+      ${o.fish ? 'col=mix(col,fish.rgb*bodyL*vec3(.85,1.,1.),fish.a*.72);' : ''}
       col += vec3(.25,.85,1.)*lamp*(.25+.9*cs)*(.8+.2*sin(uT*1.5+p.x));
 
       // reflection
