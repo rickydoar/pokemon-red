@@ -298,7 +298,7 @@ const mod = creature({
   id: 'onix', size: SIZE, height: 1.25, center: 0.62, radius: 0.5, mouthBone: 'skull',
   base: { c: 0xa8a5a1, c2: 0x8a888c, lo: 0, hi: 0.95 },
   colors: { maw: 0x3a2a33, tongue: 0x6e424c },
-  shiny: { base: { c: 0xbcc45a, c2: 0x849a3a } },
+  shiny: { base: { c: 0xc6c258, c2: 0x929c3a } },
   line: 0x2a2834, ao: 0x7e7a90, glow: 0xffc070,
   shade: { ramp: 0.12, soft: 0.14, rim: 0.4, spec: 0, shade: 0xf0ecf8, amb: 1.0 },
   glslHead: ROCK_HEAD, glsl: TONE, glslFace: face,
