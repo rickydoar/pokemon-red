@@ -17,7 +17,14 @@ function spring(cur, target, s, time, dt) {
 const S = () => ({ v: 0 });
 
 /** Distance the camera can travel from `o` along `d` before terrain or a building blocks it. */
+// Enclosed caves with a low follow camera are framed like the outdoors.
+const cavern = (A) => A.cave && A.caveD && A.cam && A.cam.pitch < 0.5;
+
 export function clearance(A, o, dx, dy, dz, want, min = 2.2) {
+  if (cavern(A)) {
+    for (let d = 1; d <= want + 0.4; d += 0.35) if (A.caveD(o.x + dx * d, o.z + dz * d) > -0.5 || o.y + dy * d > 4) return Math.max(min, Math.min(want, d - 0.5));
+    return want;
+  }
   if (A.indoor) return want;
   for (let d = 1; d <= want + 0.4; d += 0.35) {
     const x = o.x + dx * d, z = o.z + dz * d, h = o.y + dy * d;
@@ -50,26 +57,28 @@ export class CameraRig {
     const low = n.low || 0, axis = Math.atan2(dx, dz); // from player to npc
     // the look point sits below the pair so they stand clear of the dialogue box
     const mid = new THREE.Vector3(lerp(P.x, n.x, 0.55), lerp(gy, ny, 0.55) + 0.55 - low * 0.25, lerp(P.z, n.z, 0.55));
-    if (A.indoor) {
+    if (A.indoor && !cavern(A)) {
       // stay inside the range the room was built for
       const my = room ? (A.cam?.maxYaw ?? 0.6) : 9;
       const side = Math.sign(angDiff(axis + Math.PI, C.yaw)) || 1;
       let yaw = C.yaw + clamp(angDiff(C.yaw, axis + Math.PI + side * 1.0), -0.6, 0.6);
       if (room) yaw = clamp(yaw, -my, my);
       const pitch = Math.max(A.cam?.minPitch ?? (room ? 0.5 : 0.3), C.pitch - (room ? 0.12 : 0.25));
-      const dist = A.cave ? clamp(sep + 5.5, 7, Math.max(7, C.dist * 0.8)) : Math.max(sep + 4.5, C.dist * 0.8);
+      const dist = A.cave ? clamp(sep + 5.5, 7, Math.max(7, C.dist * 0.8)) : Math.max(sep + 4.5, Math.min(C.dist * 0.8, 8.5));
       mid.y = lerp(gy, ny, 0.55) + 0.6; mid.x += Math.sin(yaw) * dist * 0.16; mid.z += Math.cos(yaw) * dist * 0.16;
       return this.setShot({ n, mid, yaw, pitch, dist, fov: 44, dof: 0.25, drift: 0.04 });
     }
     // three-quarter two-shot, on whichever side is open and nearest the current view
-    const dist = clamp(3.9 + sep * 0.8, 4.8, 8), eye = mid.clone().setY(mid.y + 0.8);
+    const raised = n.prop === 'fossil'; // sits up on a dais
+    if (raised) mid.y = lerp(gy, ny, 0.55) + 0.85;
+    const dist = clamp(3.9 + sep * 0.8, 4.8, 8) + (raised ? 1 : 0), eye = mid.clone().setY(mid.y + 0.8);
     let best = null;
-    const ideal = low ? 1.4 : 1.2;
-    for (const pitch of [0.14, 0.32]) for (const off of [ideal, -ideal, ideal + 0.3, -ideal - 0.3, ideal - 0.2, 0.2 - ideal, 1.8, -1.8, 0.8, -0.8]) {
+    const ideal = raised ? 0.75 : low ? 1.4 : 1.2;
+    for (const pitch of raised ? [0.3, 0.42] : [0.14, 0.32]) for (const off of [ideal, -ideal, ideal + 0.3, -ideal - 0.3, ideal - 0.2, 0.2 - ideal, 1.8, -1.8, 0.8, -0.8]) {
       const a = axis + Math.PI + off, cp = Math.cos(pitch), ux = Math.sin(a) * cp, uz = Math.cos(a) * cp;
       const free = clearance(A, eye, ux, Math.sin(pitch), uz, dist, 0);
       let score = free * 2 - Math.abs(angDiff(this.yaw, a)) * 0.5 - Math.abs(Math.abs(off) - ideal) * 3 - pitch * 4;
-      for (const f of [0.5, 0.8, 1]) if (A.blocked(mid.x + ux * dist * f, mid.z + uz * dist * f, 0.5)) score -= 1.5;
+      if (!A.cave) for (const f of [0.5, 0.8, 1]) if (A.blocked(mid.x + ux * dist * f, mid.z + uz * dist * f, 0.5)) score -= 1.5;
       if (!best || score > best.score) best = { score, yaw: a, pitch, dist: Math.max(3, free) };
     }
     this.setShot({ n, mid, yaw: best.yaw, pitch: best.pitch, dist: best.dist, fov: 42, dof: 0.4, drift: 0.05 });
@@ -78,8 +87,8 @@ export class CameraRig {
   hero(A) {
     const P = this.P, C = this.C, room = A.indoor && !A.cave, y = A.ground(P.x, P.z), wide = this.cam.aspect > 1.2;
     const shift = (mid, yaw, dist, k) => { if (wide) { mid.x += Math.cos(yaw) * dist * k; mid.z -= Math.sin(yaw) * dist * k; } return mid; };
-    if (A.indoor) {
-      const dist = A.cave ? Math.min(C.dist * 0.7, 9) : C.dist * 0.72, back = wide ? -0.1 : 0.12;
+    if (A.indoor && !cavern(A)) {
+      const dist = A.cave ? Math.min(C.dist * 0.7, 9) : Math.min(C.dist * 0.72, 8), back = wide ? -0.1 : 0.12;
       const mid = shift(new THREE.Vector3(P.x - Math.sin(C.yaw) * dist * back, y + 1, P.z - Math.cos(C.yaw) * dist * back), C.yaw, dist, 0.24);
       return this.setShot({ mid, yaw: C.yaw, pitch: Math.max(A.cam?.minPitch ?? (room ? 0.5 : 0.35), C.pitch - 0.1), dist, fov: 46, dof: 0.3, drift: 0.03 });
     }
@@ -121,7 +130,8 @@ export class CameraRig {
     }
     const cp = Math.cos(this.pitch), dx = Math.sin(this.yaw) * cp, dy = Math.sin(this.pitch), dz = Math.cos(this.yaw) * cp;
     const full = C.dist + this.sprint * 0.9;
-    let want = clearance(A, C.look, dx, dy, dz, full);
+    // the cavern keeps its own follow camera inside the rock
+    let want = cavern(A) ? full : clearance(A, C.look, dx, dy, dz, full);
     // anticipate obstacles slightly to either side so the pull-in starts early
     if (!A.indoor && want >= full) for (const o of [-0.12, 0.12]) { const a = this.yaw + o; const c = clearance(A, C.look, Math.sin(a) * cp, dy, Math.cos(a) * cp, full); if (c < full) want = Math.min(want, lerp(c, full, 0.5)); }
     if (snap) C.cur = want;
@@ -159,5 +169,14 @@ export class CameraRig {
     if (this.roll) cam.rotateZ(this.roll * this.push);
     cam.fov = snap ? fov : spring(cam.fov, fov, this.sfov, 0.2, dt);
     cam.updateProjectionMatrix();
+  }
+
+  /** Run an area update. The cavern only applies its cutaway when G.cam describes the live pose. */
+  present(A, fn) {
+    const C = this.C;
+    if (!cavern(A)) return fn();
+    const { cur, pitch } = C, keep = (this.keep ||= new THREE.Vector3()).copy(C.look), d = (this.dir ||= new THREE.Vector3()).subVectors(this.cam.position, this.look);
+    C.cur = d.length(); C.pitch = Math.asin(clamp(d.y / Math.max(C.cur, 1e-4), -1, 1)); C.look.copy(this.look);
+    try { fn(); } finally { C.cur = cur; C.pitch = pitch; C.look.copy(keep); }
   }
 }

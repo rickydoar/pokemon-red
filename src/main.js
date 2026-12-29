@@ -124,7 +124,7 @@ G.fight = async ({ team, foes, trainer, biome, noWhiteout }) => {
 const PICKUP_ITEM = Object.fromEntries(PICKUPS.map((p) => [p[0], p[4]]));
 const pending = new Map();
 function clearEnts() { for (const n of G.npcs) dropEnt(n); G.npcs = []; for (const w of G.wilds) w.c.dispose(); G.wilds = []; fol?.c.dispose(); fol = null; pending.clear(); }
-function dropEnt(n, taken) { n.gone = true; if (n.h) { n.h.lookAt = null; n.h.gest = null; n.h.speed = 0; } if (!play.dropProp(n, taken)) n.obj?.removeFromParent(); n.c?.dispose(); }
+function dropEnt(n, taken) { n.gone = true; if (n.h) { n.h.lookAt = null; n.h.talking = false; n.h.speed = 0; } if (!play.dropProp(n, taken)) n.obj?.removeFromParent(); n.c?.dispose(); }
 const live = (n) => n.area === G.area.id && (!n.when || n.when());
 G.refreshNpcs = () => {
   if (!G.area || G.mode !== 'play') return; const A = G.area;
@@ -274,7 +274,13 @@ function updateWorld(dt) {
   for (const n of G.npcs) {
     const d = dTo(n); if (n.obj) n.obj.visible = d < 90; if (d > 90) continue;
     if (n.h) {
-      if (n.wander && !G.busy && d > 5) { n.wt = (n.wt || 0) - dt; if (n.wt < 0) { n.wt = rand(3, 6); n.go = { x: n.home.x + rand(-n.wander, n.wander), z: n.home.z + rand(-n.wander, n.wander) }; } const g = n.go && dTo(n, n.go); if (g > 0.2) { n.yaw = Math.atan2(n.go.x - n.x, n.go.z - n.z); A.move(n, (Math.sin(n.yaw) * 1.2 * dt), Math.cos(n.yaw) * 1.2 * dt, 0.4); n.h.speed = 1.5; } else n.h.speed = 0; } else if (!G.busy) n.h.speed = 0;
+      if (n.wander && !G.busy && d > 5) { n.wt = (n.wt || 0) - dt; if (n.wt < 0) { n.wt = rand(3, 6); n.go = { x: n.home.x + rand(-n.wander, n.wander), z: n.home.z + rand(-n.wander, n.wander) }; } const g = n.go && dTo(n, n.go); if (g > 0.2) { n.yaw = Math.atan2(n.go.x - n.x, n.go.z - n.z); A.move(n, (Math.sin(n.yaw) * 1.2 * dt), Math.cos(n.yaw) * 1.2 * dt, 0.4); n.h.speed = 1.5; } else n.h.speed = 0; } else if (!G.busy) {
+        n.h.speed = 0;
+        // indoors a beaten trainer steps back to their post so narrow walkways stay open
+        const g = A.indoor && !A.cave && n.trainer && flag('t_' + n.id) ? dTo(n, n.home) : 0;
+        if (g > 0.15) { n.yaw = Math.atan2(n.home.x - n.x, n.home.z - n.z); const s = Math.min(g, 2.2 * dt); A.move(n, Math.sin(n.yaw) * s, Math.cos(n.yaw) * s, 0.4); n.h.speed = 2.2; } else if (n.returning && g <= 0.15) n.yaw = n.d.yaw;
+        n.returning = g > 0.15;
+      }
     }
     play.npc(n, dt, d);
     n.c?.update(dt);
@@ -284,7 +290,8 @@ function updateWorld(dt) {
   if (fol) setPusher(1, fol.x, fol.c.obj.position.y, fol.z, 0.6 + fol.r); else setPusher(1, 0, 0, 0, 0);
   for (let i = 0; i < 2; i++) { const w = G.wilds[i]; if (w) setPusher(2 + i, w.x, w.c.obj.position.y, w.z, 0.9); else setPusher(2 + i, 0, 0, 0, 0); }
   if (A.follow) A.follow.position.set(P.x, 4, P.z + 1);
-  updateObjective(dt); updateCam(dt); A.update(dt, clock.t, camera);
+  updateObjective(dt); updateCam(dt);
+  if (A.cave && !G.freeCam) play.rig.present(A, () => A.update(dt, clock.t, camera)); else A.update(dt, clock.t, camera);
 }
 function updateObjective(dt) {
   if ((navT -= dt) <= 0 || G.wpArea !== G.area) { G.wpArea = G.area;

@@ -16,11 +16,12 @@ function bounds(c) {
   const box = new THREE.Box3(), b = new THREE.Box3();
   c.obj.updateMatrixWorld(true);
   c.obj.traverse((o) => {
-    if (!o.isMesh || !o.visible || o.material?.transparent) return;
+    const mat = Array.isArray(o.material) ? o.material[0] : o.material;
+    if (!o.isMesh || o.isInstancedMesh || !o.visible || !o.geometry || (mat?.transparent && !mat.depthWrite) || mat?.side === THREE.BackSide) return;
     const src = o.boundingBox || (o.geometry.boundingBox || (o.geometry.computeBoundingBox(), o.geometry.boundingBox));
     if (src && !src.isEmpty()) box.union(b.copy(src).applyMatrix4(o.matrixWorld));
   });
-  if (box.isEmpty() || !Number.isFinite(box.max.y)) box.set(new THREE.Vector3(-c.radius, 0, -c.radius), new THREE.Vector3(c.radius, c.height, c.radius));
+  if (box.isEmpty() || !Number.isFinite(box.max.y) || box.max.y - box.min.y < c.height * 0.3) box.set(new THREE.Vector3(-c.radius, 0, -c.radius), new THREE.Vector3(c.radius, c.height, c.radius));
   return box;
 }
 
@@ -78,7 +79,6 @@ function create() {
   const deco = new THREE.Group(), stage = new THREE.Mesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), stageMaterial()), dust = motes();
   stage.scale.setScalar(1.6); stage.renderOrder = -1; deco.add(stage, dust); s.add(deco);
   const piv = new THREE.Group(), holder = new THREE.Group(); piv.add(holder); s.add(piv);
-  const sil = new THREE.MeshBasicMaterial({ color: 0x0a1024 });
   const cv = r.domElement; cv.className = 'viewer3d';
 
   const st = { rot: 0.5, vel: 0, tilt: 0.16, zoom: 1, drag: false, moved: 0, idle: 0, t: 0, born: 0, next: 6, dark: false, id: null, fit: null };
@@ -101,7 +101,7 @@ function create() {
     const d = (need * margin + fit.w * 0.35) * zoom, y = fit.h * 0.45;
     cam.aspect = aspect; cam.position.set(0, y + Math.sin(tilt) * d, Math.cos(tilt) * d); cam.lookAt(0, y, 0); cam.updateProjectionMatrix();
   };
-  const render = () => { const dim = U.uDim.value; U.uDim.value = 0; applyEnv(s); r.render(s, cam); U.uDim.value = dim; if (G.view?.scene) applyEnv(G.view.scene); };
+  const render = () => { const dim = U.uDim.value, cut = U.uCut.value.w; U.uDim.value = 0; U.uCut.value.w = 0; applyEnv(s); r.render(s, cam); U.uCut.value.w = cut; U.uDim.value = dim; if (G.view?.scene) applyEnv(G.view.scene); };
   const clear = () => { if (V.c) { V.c.dispose(); V.c = null; } holder.clear(); };
 
   V = {
@@ -121,7 +121,8 @@ function create() {
         return;
       }
       const fit = mount(id, shiny); V.c = fit.c; st.fit = fit; st.id = id; st.dark = !!dark;
-      if (dark) fit.c.obj.traverse((o) => { if (o.isMesh || o.isPoints || o.isSprite) { if (o.material?.transparent || !o.isMesh) o.visible = false; else o.material = sil; } });
+      // silhouettes keep each creature's own shaders and are darkened in CSS
+      cv.classList.toggle('sil', !!dark); deco.visible = !dark;
       holder.add(fit.c.obj);
       Object.assign(st, { rot: -0.6, vel: 0, born: 0, idle: 2, next: rand(5, 8), zoom: 1, tilt: 0.16 });
       V.tick(0);
@@ -165,11 +166,11 @@ function create() {
     const pr = piv.rotation.y, ps = holder.scale.x, py = holder.position.y;
     holder.add(fit.c.obj); holder.scale.setScalar(1); holder.position.y = 0; piv.rotation.y = 0.45; deco.visible = false;
     const pr0 = r.getPixelRatio(); r.setPixelRatio(1); r.setSize(224, 224, false);
-    frame(fit, 0.12, 1, 1, 0.9); render();
+    frame(fit, 0.12, 1, 1, 1.0); render();
     og.clearRect(0, 0, 224, 224); og.drawImage(cv, 0, 0);
     const url = out.toDataURL(); thumbs.set(q.key, url);
     fit.c.dispose(); fit.c.obj.removeFromParent();
-    if (keep) keep.obj.visible = true; piv.rotation.y = pr; holder.scale.setScalar(ps); holder.position.y = py; deco.visible = true;
+    if (keep) keep.obj.visible = true; piv.rotation.y = pr; holder.scale.setScalar(ps); holder.position.y = py; deco.visible = !st.dark;
     r.setPixelRatio(pr0); V.w = 0; if (keep) r.setSize(400, 400, false);
     for (const im of document.querySelectorAll(`img[data-thumb="${q.key}"]`)) { im.src = url; im.classList.add('ok'); }
   }

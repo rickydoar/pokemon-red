@@ -112,9 +112,9 @@ function paint(kind, k, o, markA = 0) {
 }
 
 /** Cover the screen. (x, y) is the focus in 0..1 screen space. */
-export async function wipeIn(style, x = 0.5, y = 0.5, tick) {
+export async function wipeIn(style, x = 0.5, y = 0.5, tick, pace = 1) {
   ensure();
-  const o = (cur = { ...STYLES[style], x: clamp(x, 0.15, 0.85) * W, y: clamp(y, 0.15, 0.85) * H });
+  const S = STYLES[style], o = (cur = { ...S, in: S.in * pace, out: S.out * pace, x: clamp(x, 0.15, 0.85) * W, y: clamp(y, 0.15, 0.85) * H });
   await anim(o.in, (k) => { if (cur !== o) return; paint(o.kind, o.kind === 'iris' ? ease.io(k) : k, o, smooth(0.7, 1, k)); tick?.(k); }, ease.lin);
   if (cur === o) paint(o.kind, 1, o, 1);
 }

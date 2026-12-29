@@ -128,18 +128,18 @@ export function makeFossil(id, x, y, z) {
   const geo = (fossilGeo[id] ||= helix ? helixGeo() : domeGeo());
   const obj = new THREE.Group(), body = new THREE.Group(); obj.position.set(x, y, z); obj.add(body);
   const m = propMesh(geo); body.add(m);
-  if (!helix) { m.rotation.order = 'YXZ'; m.rotation.x = 0.75; m.scale.setScalar(1.1); } else m.scale.setScalar(1.45);
+  if (!helix) { m.rotation.order = 'YXZ'; m.rotation.x = 0.75; m.scale.setScalar(0.95); } else m.scale.setScalar(1.25);
   const halo = glow('halo', col, 1.3, { power: 1.2, a: 0.5 }); body.add(halo);
   const glint = glow('glint', col, 0.35, { power: 2.5 }); glint.position.set(0.25, 0.3, 0.2); body.add(glint);
   const orbit = new THREE.Group(); body.add(orbit);
-  const shards = (fossilGeo.shards ||= (() => { const B = new Parts(); for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU; B.add(new THREE.OctahedronGeometry(0.035), 0xffd890, { p: [Math.cos(a) * 0.75, Math.sin(i * 2.4) * 0.25, Math.sin(a) * 0.75], s: [1, 1.8, 1], glow: 1.5 }); } return B.build(); })());
+  const shards = (fossilGeo.shards ||= (() => { const B = new Parts(); for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU; B.add(new THREE.OctahedronGeometry(0.03), 0xffd890, { p: [Math.cos(a) * 0.62, Math.sin(i * 2.4) * 0.25, Math.sin(a) * 0.62], s: [1, 1.8, 1], glow: 1.5 }); } return B.build(); })());
   orbit.add(propMesh(shards, { shadow: false, line: false }));
   const ph = helix ? 0 : 2; let near = 0, moteT = 0;
   return {
     obj, col,
     update(dt, t, d, fx) {
       near = damp(near, d < 3.6 ? 1 : 0, 5, dt);
-      body.position.y = 0.85 + Math.sin(t * 1.8 + ph) * 0.08 + near * 0.1;
+      body.position.y = 0.62 + Math.sin(t * 1.8 + ph) * 0.06 + near * 0.08;
       m.rotation.y = Math.sin(t * 0.7 + ph) * 0.7 + (helix ? 0.25 : -0.25);
       body.scale.setScalar(1 + near * 0.1);
       orbit.rotation.y = t * 0.9 + ph; orbit.rotation.z = 0.25;
