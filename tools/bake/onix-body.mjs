@@ -109,25 +109,25 @@ export function bevel({ v, f }, { width, dome = 0.12, rings = 1, steps = 2 }) {
 }
 
 /** One boulder around the origin; local +Y runs along the spine. */
-export function boulder(r, seed, { n = 16, chips = 2, detail = 1 } = {}) {
+export function boulder(r, seed, { n = 14, chips = 2, detail = 1 } = {}) {
   const R = rng(seed * 31 + 7);
-  const rad = [r * (1.0 + R() * 0.08), r * (0.94 + R() * 0.06), r * (0.98 + R() * 0.08)];
+  const rad = [r * (1.0 + R() * 0.1), r * (0.93 + R() * 0.07), r * (0.98 + R() * 0.1)];
   const face = (d, k) => {
     const p = new THREE.Vector3(d.x * rad[0] * k, d.y * rad[1] * k, d.z * rad[2] * k), q = new THREE.Vector3(d.x / rad[0], d.y / rad[1], d.z / rad[2]).normalize();
     return [q, q.dot(p)];
   };
-  const planes = spread(n, seed, 0.22).map((d) => face(d, 0.96 + (R() - 0.5) * 0.12));
+  const planes = spread(n, seed, 0.26).map((d) => face(d, 0.95 + (R() - 0.5) * 0.12));
   // flat-ish poles where neighbours meet
-  planes.push(face(new THREE.Vector3((R() - 0.5) * 0.3, 1, (R() - 0.5) * 0.3).normalize(), 0.92), face(new THREE.Vector3((R() - 0.5) * 0.3, -1, (R() - 0.5) * 0.3).normalize(), 0.92));
+  planes.push(face(new THREE.Vector3((R() - 0.5) * 0.3, 1, (R() - 0.5) * 0.3).normalize(), 0.93), face(new THREE.Vector3((R() - 0.5) * 0.3, -1, (R() - 0.5) * 0.3).normalize(), 0.93));
   const a0 = R() * 6.283;
   for (let i = 0; i < chips; i++) {
-    const a = a0 + i * 2.6 + R(), d = new THREE.Vector3(Math.cos(a), (R() - 0.5) * 0.9, Math.sin(a)).normalize();
-    planes.push(face(d, 0.8 + R() * 0.05));
+    const a = a0 + i * 2.4 + R(), d = new THREE.Vector3(Math.cos(a), (R() - 0.5) * 1.1, Math.sin(a)).normalize();
+    planes.push(face(d, 0.83 + R() * 0.04));
   }
   let poly = polyhedron(planes);
   // collapse slivers so bevels stay even
   const keep = [];
-  for (const p of poly.v) if (!keep.some((q) => q.distanceTo(p) < r * 0.16)) keep.push(p);
+  for (const p of poly.v) if (!keep.some((q) => q.distanceTo(p) < r * 0.18)) keep.push(p);
   poly = hullOf(keep);
-  return bevel(poly, { width: r * 0.11, dome: 0.16, rings: detail > 1 ? 2 : 1, steps: detail ? 2 : 1 });
+  return bevel(poly, { width: r * 0.1, dome: 0.14, rings: detail > 1 ? 2 : 1, steps: detail ? 2 : 1 });
 }

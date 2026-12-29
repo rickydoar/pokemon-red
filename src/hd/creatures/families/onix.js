@@ -103,7 +103,7 @@ export function eachVertex(geo, fn) {
  * Extends the kit skin for stone: a broader form gradient so facets separate on both the lit
  * and the shaded side, plus a sweeping sheen for Harden.
  */
-export function stoneSkin(ctx, key, { form = 0.5, shadow = 0.35, sweep = [0, 1], sheen = [1, 0.95, 0.85], sky = 0.12 } = {}) {
+export function stoneSkin(ctx, key, { form = 0.5, shadow = 0.35, sweep = [0, 1], sheen = [1, 0.95, 0.85], sky = 0.12, model = 0 } = {}) {
   const mat = ctx.mesh.material, prev = mat.onBeforeCompile, u = { uRock: { value: new THREE.Vector4() } };
   Object.assign(mat.userData.u, u);
   mat.customProgramCacheKey = () => 'onixfam-' + key;
@@ -117,7 +117,7 @@ export function stoneSkin(ctx, key, { form = 0.5, shadow = 0.35, sweep = [0, 1],
     o.indirectDiffuse += mix(alb, alb*alb*1.6, .25*(1.-hdLit)) * amb * uHdShade * uHdB.w * (1. + ${f(shadow)}*rkS*(1.-hdLit*.7));`)
       .replace('base += uGlowC*uFace.z*smoothstep(.5,.95,fr)*.9;', 'base += uGlowC*uFace.z*smoothstep(.5,.95,fr)*.9*(1.-gMouth);')
       .replace('outgoingLight = base + totalEmissiveRadiance',
-        `{ vec3 rkN = transformDirectionByInverseViewMatrix(normal, viewMatrix); base *= mix(1., 1. + ${f(sky)}*(rkN.y*1.2 - .1), (1.-gEye)*(1.-gIn)); }
+        `{ vec3 rkN = transformDirectionByInverseViewMatrix(normal, viewMatrix); float rkK = dot(normal, normalize(vec3(-.55,.6,.58))); base *= mix(1., 1. + ${f(sky)}*(rkN.y*1.2 - .1) + ${f(model)}*(rkK - .55), (1.-gEye)*(1.-gIn)); }
   if (uRock.y > 0.) { float sw = (vHdL.y + vHdL.x*.6 - ${f(sweep[0])})/${f(sweep[1] - sweep[0])}; float b = 1.-smoothstep(0.,.09,abs(sw-uRock.x)); base += ${v3(sheen)}*(b*b*.45 + smoothstep(.6,.95,fr)*.3)*uRock.y*(1.-gEye)*(1.-gMouth); }
   outgoingLight = base + totalEmissiveRadiance`);
   };
@@ -133,7 +133,7 @@ export function frame(n) {
  * Angular white eye with a small dark pupil, mirrored. Corners in units of `s`, clockwise from
  * inner-top: it, ot, ob, ib. +x points away from the midline. `cut` [low, high] trims the outer lower corner.
  */
-export function rockEyes({ at, n, s, quad, pupil = [-0.2, -0.05], pr = [0.2, 0.3], depth = 1.6, round = 0.3, line = 0.08, blush = true, glint = 1, glare = 1, cut, mood = 0 }) {
+export function rockEyes({ at, n, s, quad, pupil = [-0.2, -0.05], pr = [0.2, 0.3], depth = 1.6, round = 0.3, line = 0.08, blush = true, glint = 1, glare = 1, cut, mood = 0, emote = 0.8, lift = 1 }) {
   const F = frame(n), [it, ot, ob, ib] = quad;
   const cx = (it[0] + ot[0] + ob[0] + ib[0]) / 4, cy = (it[1] + ot[1] + ob[1] + ib[1]) / 4;
   const hw = (Math.max(ot[0], ob[0]) - Math.min(it[0], ib[0])) / 2;
@@ -145,7 +145,7 @@ export function rockEyes({ at, n, s, quad, pupil = [-0.2, -0.05], pr = [0.2, 0.3
     float blink=uEye.x, angry=uEye.y*${f(glare)}, happy=uEye.z, hurt=uEye.w, wide=uEye2.z;
     ${blush ? `col = mix(col, vec3(1.,.25,.18), (1.-smoothstep(0.,.75,length((e-vec2(${f(cx + 0.35)},${f(cy - 1.0)}))*vec2(.8,1.5))))*.22*uFace.y);` : ''}
     vec2 it=${v2(...it)}, ot=${v2(...ot)}, ob=${v2(...ob)}, ib=${v2(...ib)};
-    it.y += wide*.4 - angry*.16; ot.y += wide*.2 - angry*.04; ob.y += angry*.12 - wide*.1; ib.y += angry*.08 - wide*.08;
+    it.y += wide*${f(0.4 * lift)} - angry*.16; ot.y += wide*${f(0.2 * lift)} - angry*.04; ob.y += angry*.12 - wide*.1; ib.y += angry*.08 - wide*.08;
     vec2 mt = mix(ib, it, .3), mo = mix(ob, ot, .3);
     vec2 ct = mix(it, mt, blink), co = mix(ot, mo, blink), cb = mix(ib, mt, blink), cbo = mix(ob, mo, blink);
     ct.y += .02*blink; co.y += .02*blink;
@@ -168,7 +168,7 @@ export function rockEyes({ at, n, s, quad, pupil = [-0.2, -0.05], pr = [0.2, 0.3
     vec2 cl = cRot(${f(-Math.atan(slope) * 0.5)})*c;
     float ux = clamp(cl.x/W,-1.,1.), bow = 1.-ux*ux;
     float closed = cFill(max(abs(cl.y+.2+.1*bow)-${f(line * 1.6)}*(.4+.6*bow), abs(cl.x)-W*.95)${S})*smoothstep(.75,.92,blink)*(1.-smoothstep(.35,.6,max(happy,hurt)));
-    float R = W*.8; vec2 hp = c-vec2(0.,-R*.65);
+    float R = W*${f(emote)}; vec2 hp = c-vec2(0.,-R*.65);
     float joy = cFill(max(abs(length(hp*vec2(1.,.9))-R)-${f(line * 1.8)}, -hp.y+R*.2)${S})*smoothstep(.35,.6,happy);
     float hd = min(cSeg(c, vec2(R*.8,R*.65), vec2(-R*.7,0.)), cSeg(c, vec2(R*.8,-R*.65), vec2(-R*.7,0.)))-${f(line * 1.8)};
     col = mix(col, uLine, max(max(closed, joy), cFill(hd${S})*smoothstep(.35,.6,hurt)));
@@ -306,7 +306,7 @@ const hulls = new WeakMap();
 export function hull(geo) {
   if (hulls.has(geo)) return hulls.get(geo);
   const P = geo.attributes.position.array, I = geo.attributes.skinIndex.array, n = P.length / 3;
-  const dirs = spread(40, 5, 0);
+  const dirs = spread(64, 5, 0);
   for (const d of [[0, -1, 0], [0, 1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]]) dirs.push(V(d));
   const D = dirs.length, best = [], idx = [];
   for (let i = 0; i < n; i++) {

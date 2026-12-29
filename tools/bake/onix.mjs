@@ -41,7 +41,7 @@ const emit = (m, M, bone, fn) => {
 };
 const HM = new THREE.Matrix4().makeScale(K.HK, K.HK, K.HK).setPosition(...K.HC);
 head.forEach((m, j) => emit(m, HM, j ? 'maw' : 'skull', (i, w) => [
-  [Math.min(1 - (1 - m.ao[i]) * 1.5, j ? 1 : contact(p, n, [occ[0]], 0.07)), j ? 0 : 1, 0.5 + (m.curv[i] - 0.1) * 0.45, 0.55], w,
+  [Math.min(1 - (1 - m.ao[i]) * 1.5, j ? 1 : 0.45 + 0.55 * contact(p, n, [occ[0]], 0.06)), j ? 0 : 1, 0.5 + (m.curv[i] - 0.1) * 0.45, 0.55], w,
   [0.5 + m.paint[0][i] / 0.02, j ? 0.5 + m.paint[1][i] / 0.02 : 1],
 ]));
 {
@@ -51,7 +51,7 @@ head.forEach((m, j) => emit(m, HM, j ? 'maw' : 'skull', (i, w) => [
 }
 SP.rad.forEach((r, i) => {
   const big = r > 0.085, mid = r > 0.055;
-  const m = boulder(r, 11 + i * 5, { n: big ? 18 : mid ? 15 : 12, chips: big ? 2 : mid ? 1 : 0, detail: big ? 2 : mid ? 1 : 0 });
+  const m = boulder(r, 11 + i * 5, { n: big ? 17 : mid ? 14 : 12, chips: big ? 2 : mid ? 1 : 0, detail: big ? 2 : mid ? 1 : 0 });
   const M = new THREE.Matrix4().compose(SP.p[i], SP.q[i], new THREE.Vector3(1, 1, 1));
   const near = [i ? occ[i - 1] : headOcc, occ[i + 1]].filter(Boolean), tint = 0.15 + ((i * 5) % 7) / 8;
   emit(m, M, 'seg' + i, (k, w) => [[contact(p, n, near, r * 0.75), 0, 0.5 + m.edge[k] * 0.14, tint], w]);
