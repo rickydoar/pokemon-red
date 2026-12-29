@@ -5,7 +5,7 @@ import { Kit, mul, mix, archPts, chamferRect, circlePts, curve } from '../../tow
 import { wall, hole, stoneWall, PAL, gableRoof, gableFill, tiles } from '../../town/parts.js';
 import { townMat } from '../../town/mat.js';
 import { panorama } from './pano.js';
-import { roomUniforms, surfaceMat, artMat, viewMat, F, MAX_WIN, MAX_LAMP } from './mat.js';
+import { roomUniforms, surfaceMat, artMat, viewMat, glassMat, F, MAX_WIN, MAX_LAMP } from './mat.js';
 import { shafts, Sprites, Screens, Blobs } from './fx.js';
 import { Atlas, ART } from './art.js';
 
@@ -18,7 +18,7 @@ export function createRoom(A, o) {
   const hw = A.hw, hd = A.hd, H = o.H ?? 4.4, seed = o.seed ?? 7;
 
   const U2 = roomUniforms();
-  const K = new Kit(seed), S = new Kit(seed + 5), C = new Kit(seed + 1), O = new Kit(seed + 2), T = new Kit(3), V = new Kit(4);
+  const K = new Kit(seed), S = new Kit(seed + 5), C = new Kit(seed + 1), O = new Kit(seed + 2), T = new Kit(3), V = new Kit(4), G = new Kit(6);
   const atlas = new Atlas(2048), sprites = new Sprites(seed), screens = new Screens(), blobs = new Blobs();
   const group = new THREE.Group(); group.name = 'cozy-' + A.id; A.scene.add(group);
   const anims = [], wins = [];
@@ -37,10 +37,10 @@ export function createRoom(A, o) {
   for (const [k, u] of [['beam', 'uBeamCol'], ['sky', 'uSky'], ['gnd', 'uGnd'], ['key', 'uKey'], ['spill', 'uSpill'], ['shade', 'uShadeT']]) U2[u].value.setRGB(...L[k]);
 
   const mat = surfaceMat(U2);
-  const kits = [K, S, C, T, V];
+  const kits = [K, S, C, T, V, G];
 
   const R = {
-    A, K, S, C, O, T, hw, hd, H, U2, atlas, sprites, group, light, wins, mat, blobs,
+    A, K, S, C, O, T, G, hw, hd, H, U2, atlas, sprites, group, light, wins, mat, blobs,
     anim: (f) => anims.push(f),
     add: (obj) => (group.add(obj), obj),
     /** Work in a local frame shared by every interior kit. */
@@ -159,6 +159,7 @@ export function createRoom(A, o) {
     mk(K, mat); mk(S, mat, false); // walls never shadow the window beams mk(C, surfaceMat(U2, { cloth: true }), false);
     mk(O, townMat(), o.outCast ?? false);
     if (T.n) mk(T, artMat(U2, atlas.texture()), false);
+    const gm = mk(G, glassMat(U2), false); if (gm) gm.renderOrder = 4;
     mk(V, viewMat(U2, panorama(o.view), { sea: o.view === 'sea', gain: o.viewGain }), false);
     for (const m of [shafts(U2, lit, o.shaft ?? 1), sprites.build(U2), screens.build(U2), blobs.build()]) if (m) group.add(m);
     const up = (dt, t, cam) => { t = t || 0; dt = dt || 0; U2.uPhase.value += dt * (1 + U2.uEvent.value * 4); for (const f of anims) f(dt, t, cam); };
@@ -320,7 +321,7 @@ function roof(R, s, th, beam) {
     for (const d of [-1, 1]) {
       const px = d * (r.px ?? hw * 0.3);
       K.box(px, (H + Y(px)) / 2, 0.07, 0.22, Y(px) - H, 0.14, { skip: 'z' });
-      K.beam([px + d * 0.1, H + 0.1, 0.06], [px + d * 1.3, Y(px + d * 1.3) - 0.1, 0.06], 0.16, 0.12, { up: [0, 0, 1] });
+      if (r.struts !== false) K.beam([px + d * 0.1, H + 0.1, 0.06], [px + d * 1.3, Y(px + d * 1.3) - 0.1, 0.06], 0.16, 0.12, { up: [0, 0, 1] });
       const qx = d * hw * 0.68; if (Y(qx) - H > 0.4) K.box(qx, (H + Y(qx)) / 2, 0.07, 0.2, Y(qx) - H, 0.14, { skip: 'z' });
     }
     if (r.king !== false) K.box(0, (cy + H + rise) / 2, 0.07, 0.2, H + rise - cy, 0.14, { skip: 'z' });

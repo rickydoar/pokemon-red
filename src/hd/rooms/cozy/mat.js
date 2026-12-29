@@ -323,3 +323,24 @@ export function viewMat(U2, pano, o = {}) {
       }`,
   });
 }
+
+/** Clear glass for jars, domes and tanks. Vertex color tints it. */
+export function glassMat(U2) {
+  return shader({
+    uniforms: { uBeamCol: U2.uBeamCol, uEvent: U2.uEvent }, vertexColors: true, transparent: true, depthWrite: false,
+    vertexShader: `varying vec3 vW; varying vec3 vN; varying vec3 vC; void main(){ vW = (modelMatrix*vec4(position,1.)).xyz; vN = normalize(mat3(modelMatrix)*normal); vC = color; gl_Position = projectionMatrix*viewMatrix*vec4(vW,1.); }`,
+    fragmentShader: /* glsl */`
+      uniform vec3 uBeamCol; varying vec3 vW; varying vec3 vN; varying vec3 vC;
+      void main(){
+        vec3 N = normalize(vN), V = normalize(cameraPosition - vW);
+        float fr = 1. - max(dot(N, V), 0.);
+        vec3 R = reflect(-V, N);
+        float g1 = smoothstep(.93, .96, dot(R, normalize(vec3(-.7, .5, .5))));
+        float g2 = smoothstep(.97, .985, dot(R, normalize(vec3(.8, .3, .5))));
+        float streak = smoothstep(.55, .6, fr) * (1. - smoothstep(.66, .7, fr)) * smoothstep(.2, .5, -N.x);
+        float a = .08 + fr * fr * .55 + g1 * .6 + g2 * .4 + streak * .25;
+        vec3 c = mix(vC * .9, vec3(1.4, 1.35, 1.25), clamp(g1 + g2 + streak * .6, 0., 1.));
+        gl_FragColor = vec4(hdDim(c), min(a, .9));
+      }`,
+  });
+}
