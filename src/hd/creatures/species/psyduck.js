@@ -9,12 +9,12 @@ const g3 = (a) => `vec3(${(a.isVector3 ? a.toArray() : a).map(f).join(',')})`;
 const TAU = Math.PI * 2;
 
 // ---- proportions (model units) ----
-const HEAD = [0, 0.665, 0.0], HR = [0.27, 0.205, 0.235];
+const HEAD = [0, 0.665, 0.0], HR = [0.275, 0.205, 0.238];
 // Arms are bound out to the side in their own shells, so they never fuse with the head or stain it with occlusion.
-const SH = [0.195, 0.46, 0.04], EL = [0.305, 0.47, 0.07], WR = [0.395, 0.555, 0.1];
-const GRIP = [0.305, 0.655, 0.105];
-const BY = 0.6; // mouth line
-const BZ0 = 0.1, BZ1 = 0.44; // bill root and tip
+const SH = [0.155, 0.44, 0.03], EL = [0.28, 0.445, 0.06], WR = [0.38, 0.535, 0.09];
+const GRIP = [0.295, 0.665, 0.085];
+const BY = 0.588; // mouth line
+const BZ0 = 0.12, BZ1 = 0.43; // bill root and tip
 let eyeAt = [0.12, 0.72, 0.2], eyeN = [0.45, 0.25, 0.86];
 
 // ---------- parametric bill, spliced into the baked skin ----------
@@ -25,11 +25,16 @@ const curve = (keys) => (t) => {
   const m0 = (b - p0[1]) / (t1 - p0[0]), m1 = (p3[1] - a) / (p3[0] - t0), d = t1 - t0;
   return (2 * u ** 3 - 3 * u ** 2 + 1) * a + (u ** 3 - 2 * u ** 2 + u) * d * m0 + (-2 * u ** 3 + 3 * u ** 2) * b + (u ** 3 - u ** 2) * d * m1;
 };
-const billW = curve([[0, 0.15], [0.3, 0.156], [0.46, 0.153], [0.7, 0.18], [1, 0.175]]);
-const billH = curve([[0, 0.105], [0.3, 0.097], [0.52, 0.072], [0.75, 0.066], [1, 0.052]]);
-const billB = curve([[0, 0.0], [0.4, -0.008], [0.75, -0.018], [1, -0.028]]);
-const nose = (t, s = 0.7) => (t < s ? 1 : Math.sqrt(Math.max(0, 1 - ((t - s) / (1 - s)) ** 2.2)));
-const cap = (t, s) => (t < s ? 1 : Math.sqrt(Math.max(0, 1 - ((t - s) / (1 - s)) ** 2)));
+const billW = curve([[0, 0.168], [0.4, 0.166], [0.7, 0.174], [1, 0.172]]);
+const billH = curve([[0, 0.08], [0.4, 0.078], [0.62, 0.07], [0.8, 0.07], [1, 0.062]]);
+const billB = curve([[0, 0.0], [0.4, -0.004], [0.75, -0.01], [1, -0.018]]);
+const nose = (t, s = 0.68) => (t < s ? 1 : Math.sqrt(Math.max(0, 1 - ((t - s) / (1 - s)) ** 2.3)));
+const cap = (t, s) => (t < s ? 1 : Math.sqrt(Math.max(0, 1 - ((t - s) / (1 - s)) ** 2.2)));
+const billZ = (t) => lerp(BZ0, BZ1, t);
+
+// Outline where the bill meets the face, from the right edge to the crown.
+const ROOT = new THREE.SplineCurve([[0.168, 0], [0.165, 0.02], [0.152, 0.04], [0.128, 0.056], [0.1, 0.068], [0.07, 0.084], [0.044, 0.108], [0.021, 0.124], [0, 0.13]].map(([x, y]) => new THREE.Vector2(x, y)));
+const rootAt = ROOT.getSpacedPoints(64);
 
 function loft(out, nu, nv, fn, bone) {
   const base = out.p.length / 3, P = [];
@@ -43,35 +48,46 @@ function loft(out, nu, nv, fn, bone) {
   }
   const tipN = V3(); for (let i = 0; i < nu; i++) tipN.add(N[I(i, nv)]);
   for (let i = 0; i < nu; i++) N[I(i, nv)].copy(tipN);
-  P.forEach((q, k) => { N[k].normalize(); out.p.push(q.p.x, q.p.y, q.p.z); out.n.push(N[k].x, N[k].y, N[k].z); out.a.push([q.ao, bone, q.inner]); });
+  P.forEach((q, k) => { N[k].normalize(); out.p.push(q.p.x, q.p.y, q.p.z); out.n.push(N[k].x, N[k].y, N[k].z); out.a.push({ bone, ...q }); });
+}
+
+/** Point on the top of the upper bill. s runs 0 at the right edge to 1 at the crown. */
+function billTop(s, t) {
+  const r = rootAt[Math.round(s * 64)];
+  const k = nose(t), W = billW(t) * k, kh = cap(t, 0.78) * (0.5 + 0.45 * k + 0.05), H = billH(t) * kh;
+  const th = s * Math.PI / 2, c = Math.cos(th), sn = Math.sin(th);
+  const x = W * Math.pow(Math.max(c, 0), 0.95), y = H * Math.pow(Math.max(sn, 0), 0.8);
+  // the crown of the root runs a little further forward than its flanks
+  const m = smooth(0.23 + 0.11 * s, 0.64 + 0.1 * s, t);
+  return [lerp(r.x, x, m), lerp(r.y, y, m)];
 }
 
 function billGeometry() {
   const out = { p: [], n: [], a: [], i: [] };
-  const ease = (v) => 1 - (1 - v) ** 1.5;
-  // upper bill
-  loft(out, 56, 28, (u, v) => {
-    const t = ease(v), th = u * TAU, c = Math.cos(th), s = Math.sin(th), ax = Math.abs(c);
-    const k = nose(t), W = billW(t) * k, kh = cap(t, 0.8) * (0.55 + 0.45 * k), H = billH(t) * kh;
-    const root = 1 - smooth(0.3, 0.66, t);
-    let y;
-    if (s >= 0) {
-      const dome = Math.pow(Math.max(0, 1 - ax ** 2.8), 0.5);
-      const slab = Math.pow(Math.max(0, 1 - ax ** 3.4), 0.5);
-      const hump = Math.max(0, 1 - (c / 0.5) ** 2) ** 1.3 * 0.05 * (1 - smooth(0.36, 0.64, t));
-      const ridge = Math.exp(-((c / 0.35) ** 2)) * 0.012 * (1 - smooth(0.4, 0.8, t));
-      const lift = 0.012 * smooth(0.45, 0.8, ax) * root * slab;
-      y = H * lerp(dome, slab * 0.8 * (1 - 0.25 * smooth(0.7, 1, ax)), root) + Math.max(hump, ridge) * kh + lift;
-    } else y = -0.018 * Math.pow(Math.max(0, 1 - ax ** 3), 0.5) * kh;
-    return { p: V3(c * W, BY + billB(t) + y, lerp(BZ0, BZ1, t)), ao: s < 0 ? 0.7 : lerp(0.85, 1, smooth(0.25, 0.45, t)), inner: s < -0.05 ? Math.max((ax - 0.8) * 0.12, (t - 0.93) * 0.3) : 0.04 };
+  const ease = (v) => 1 - (1 - v) ** 1.4;
+  // upper bill: 48 steps over the top, 16 underneath
+  const NT = 48, NB = 16, NU = NT + NB;
+  loft(out, NU, 26, (u, v) => {
+    const t = ease(v), i = Math.round(u * NU), y0 = BY + billB(t);
+    if (i <= NT) {
+      const s = i <= NT / 2 ? i / (NT / 2) : (NT - i) / (NT / 2), [x, y] = billTop(s, t);
+      return { p: V3(i <= NT / 2 ? x : -x, y0 + y, billZ(t)), ao: lerp(0.9, 1, smooth(0.3, 0.5, t)), inner: 0.04 };
+    }
+    const c = -1 + (2 * (i - NT)) / NB, ax = Math.abs(c), W = billTop(0, t)[0], kh = cap(t, 0.78);
+    return { p: V3(c * W, y0 - 0.016 * Math.sqrt(Math.max(0, 1 - ax ** 3)) * kh, billZ(t)), ao: 0.7, inner: Math.max((ax - 0.82) * 0.12, (t - 0.92) * 0.3) };
   }, 'head');
   // lower bill
   loft(out, 36, 18, (u, v) => {
     const t = ease(v), th = u * TAU, c = Math.cos(th), s = Math.sin(th), ax = Math.abs(c);
-    const tt = t * 0.93, k = nose(t, 0.66), kh = cap(t, 0.78) * (0.55 + 0.45 * k), W = billW(tt) * 0.86 * k;
-    const y = s < 0 ? -0.038 * kh * Math.pow(Math.max(0, 1 - ax ** 2.4), 0.6) : 0.006 * (1 - ax * ax) * kh;
-    return { p: V3(c * W, BY + billB(tt) - 0.014 + y, lerp(BZ0 + 0.02, BZ1, tt)), ao: 0.75, inner: s > 0.05 ? Math.max((ax - 0.78) * 0.12, (t - 0.92) * 0.3) : 0.04 };
+    const tt = t * 0.94, k = nose(t, 0.64), kh = cap(t, 0.74) * (0.55 + 0.45 * k), W = billW(tt) * lerp(0.82, 0.9, smooth(0.3, 0.55, tt)) * k;
+    const y = s < 0 ? -0.046 * kh * Math.pow(Math.max(0, 1 - ax ** 2.6), 0.55) : 0.008 * (1 - ax * ax) * kh;
+    return { p: V3(c * W, BY + billB(tt) - 0.012 + y, billZ(tt)), ao: 0.8, inner: s > 0.05 ? Math.max((ax - 0.8) * 0.12, (t - 0.9) * 0.3) : 0.04 };
   }, 'jaw');
+  // throat: stretches between the jaws so the open mouth has a back wall
+  loft(out, 16, 6, (u, v) => {
+    const th = u * TAU, c = Math.cos(th), s = Math.sin(th), e = v > 0.99 ? 0 : 1;
+    return { p: V3(c * 0.115 * e, BY - 0.012 + s * 0.004 * e, lerp(0.16, 0.285, v)), ao: 0.5, inner: -0.04, jaw: s < 0 ? 1 : 0 };
+  }, 'head');
   return out;
 }
 
@@ -86,19 +102,22 @@ function splice(geo, bones) {
   }
   const at = g.attributes, bi = (nm) => bones.findIndex((b) => b.name === nm);
   // Occlusion baked from the outstretched arms would stain the flanks once they move.
-  const P = at.position.array, X8 = at.aAux.array;
+  const P = at.position.array, X8 = at.aAux.array, SI = at.skinIndex.array, SW = at.skinWeight.array;
+  const armBones = new Set(bones.map((b, i) => (/^(sh|el|wr)/.test(b.name) ? i : -1)));
   for (let i = 0; i < n0; i++) {
     const x = Math.abs(P[i * 3]), y = P[i * 3 + 1], z = P[i * 3 + 2];
-    const k = smooth(0.12, 0.2, x) * smooth(0.2, 0.3, y) * (1 - smooth(0.62, 0.7, y)) * (1 - smooth(0.15, 0.25, Math.abs(z - 0.05)));
+    if (armBones.has(SI[i * 4]) && SW[i * 4] > 100) { X8[i * 4] = Math.max(X8[i * 4], 215); continue; }
+    if (at.aP0.array[i * 4] < 128) { X8[i * 4] = Math.max(X8[i * 4], 170); continue; }
+    const k = smooth(0.1, 0.18, x) * smooth(0.2, 0.3, y) * (1 - smooth(0.62, 0.7, y)) * (1 - smooth(0.15, 0.25, Math.abs(z - 0.05)));
     X8[i * 4] = Math.max(X8[i * 4], 225 * k);
   }
   at.position.array.set(B.p, n0 * 3); at.normal.array.set(B.n, n0 * 3);
-  B.a.forEach(([ao, bone, inner], i) => {
+  B.a.forEach((q, i) => {
     const o = (n0 + i) * 4;
-    at.aAux.array.set([ao * 255, 0, 0, 0], o);
-    at.aP0.array.set([0, 255, Math.round(127.5 + 127.5 * clamp(inner / 0.04, -1, 1)), 255], o);
+    at.aAux.array.set([q.ao * 255, 0, 0, 0], o);
+    at.aP0.array.set([0, 255, Math.round(127.5 + 127.5 * clamp(q.inner / 0.04, -1, 1)), 255], o);
     at.aP1.array.set([255, 255, 255, 255], o);
-    at.skinIndex.array.set([bi(bone), 0, 0, 0], o); at.skinWeight.array.set([255, 0, 0, 0], o);
+    at.skinIndex.array.set([bi(q.jaw ? 'jaw' : q.bone), 0, 0, 0], o); at.skinWeight.array.set([255, 0, 0, 0], o);
   });
   const idx = new Uint16Array(geo.index.count + B.i.length); idx.set(geo.index.array);
   B.i.forEach((v, i) => (idx[geo.index.count + i] = v + n0));
@@ -109,29 +128,31 @@ function splice(geo, bones) {
 // ---------- sculpt ----------
 const TOP = HEAD[1] + HR[1] - 0.015;
 const HAIR = [
-  [[-0.012, TOP, 0], [-0.026, TOP + 0.07, 0.005], [-0.048, TOP + 0.135, 0.005]],
-  [[0.005, TOP, -0.005], [0.02, TOP + 0.08, -0.015], [0.042, TOP + 0.155, -0.025]],
-  [[0.02, TOP - 0.005, -0.01], [0.065, TOP + 0.05, -0.03], [0.118, TOP + 0.095, -0.05]],
+  [[-0.012, TOP, 0], [-0.028, TOP + 0.07, 0.005], [-0.05, TOP + 0.135, 0.005]],
+  [[0.005, TOP, -0.005], [0.022, TOP + 0.08, -0.015], [0.045, TOP + 0.155, -0.025]],
+  [[0.02, TOP - 0.005, -0.01], [0.07, TOP + 0.05, -0.03], [0.125, TOP + 0.09, -0.05]],
 ];
+const HAIR_R = [0.009, 0.0105, 0.012, 0.0135, 0.0148, 0.0158, 0.0165, 0.0168, 0.0168, 0.016, 0.012];
 
 function build(S) {
   S.bone('hips', 'root', [0, 0.22, 0]);
-  S.ball([0, 0.265, 0.0], [0.31, 0.235, 0.28]);
-  S.ball([0, 0.24, 0.06], [0.26, 0.2, 0.235], { k: 0.06 });
+  S.ball([0, 0.26, 0.0], [0.315, 0.23, 0.285]);
+  S.ball([0, 0.245, 0.07], [0.265, 0.198, 0.235], { k: 0.07 });
   S.bone('chest', 'hips', [0, 0.38, 0]);
-  S.ball([0, 0.41, -0.005], [0.245, 0.17, 0.225], { k: 0.1 });
+  S.ball([0, 0.42, -0.005], [0.255, 0.18, 0.23], { k: 0.1 });
+  S.ball([0, 0.43, 0.03], [0.27, 0.1, 0.16], { k: 0.08 });
   S.bone('head', 'chest', [0, 0.52, 0.0]);
-  S.ball(HEAD, HR, { k: 0.06 });
-  S.ball([0, 0.625, 0.02], [0.275, 0.15, 0.225], { k: 0.06 });
-  eyeAt = S.surf([0, 0.67, 0.02], [0.55, 0.26, 0.85]);
+  S.ball(HEAD, HR, { k: 0.08 });
+  S.ball([0, 0.625, 0.02], [0.28, 0.15, 0.228], { k: 0.06 });
+  eyeAt = S.surf([0, 0.67, 0.02], [0.58, 0.33, 0.85]);
   eyeN = S.normal(eyeAt);
   S.bone('jaw', 'head', [0, BY, 0.17]);
 
-  S.chain('tail', 'hips', [[0, 0.2, -0.17], [0, 0.2, -0.29], [0, 0.225, -0.39], [0, 0.265, -0.47]], [0.14, 0.105, 0.065, 0.016], { kind: 'tail', amp: 0.5, k: 0.05, flat: 0.85, group: 'tail' });
+  S.chain('tail', 'hips', [[0, 0.2, -0.16], [0, 0.2, -0.28], [0, 0.235, -0.38], [0, 0.3, -0.46]], [0.15, 0.11, 0.065, 0.012], { kind: 'tail', amp: 0.5, k: 0.09, inner: 0.03, group: 'tail' });
 
   HAIR.forEach((pts, i) => {
     const b = S.chain('hair' + i + '_', 'head', pts, null, { kind: 'dangle', bare: true, amp: 0 });
-    S.spike(pts[0], pts[2], 0.012, { pts, radii: [0.008, 0.0095, 0.011, 0.012, 0.013, 0.0138, 0.0142, 0.0145, 0.0145, 0.0135, 0.009], color: 'hair', bones: b, nu: 8, seg: 12 });
+    S.spike(pts[0], pts[2], 0.012, { pts, radii: HAIR_R, color: 'hair', bones: b, nu: 10, seg: 12 });
   });
 
   S.both(() => {
@@ -140,22 +161,22 @@ function build(S) {
       const d = V3(...WR).sub(V3(...EL)).normalize(), side = V3(0, 0, 1), nrm = V3().crossVectors(side, d).normalize();
       const H = (a, b = 0, c = 0) => V3(...WR).addScaledVector(d, a).addScaledVector(side, b).addScaledVector(nrm, c).toArray();
       const mid = V3(...SH).lerp(V3(...EL), 0.5).toArray(), mid2 = V3(...EL).lerp(V3(...WR), 0.5).toArray();
-      S.tube([SH, mid, EL, mid2, WR], [0.08, 0.083, 0.082, 0.076, 0.068], { bones: ['shL', 'shL', 'elL', 'elL'], k: 0.03, inner: 0.02 });
+      S.tube([SH, mid, EL, mid2, WR], [0.065, 0.08, 0.086, 0.08, 0.068], { bones: ['shL', 'shL', 'elL', 'elL'], k: 0.03, inner: 0.02 });
       S.with({ bone: 'wrL' }, () => {
-        S.ball(H(0.03), [0.068, 0.062, 0.054], { dir: nrm.toArray(), up: d.toArray(), k: 0.03 });
-        for (const [b, a] of [[-0.052, 0.105], [0, 0.125], [0.052, 0.105]]) S.limb(H(0.055, b * 0.7), H(a, b * 1.35), 0.03, 0.012, { k: 0.018 });
+        S.ball(H(0.03), [0.068, 0.058, 0.05], { dir: nrm.toArray(), up: d.toArray(), k: 0.03 });
+        for (const [b, a] of [[-0.052, 0.108], [0, 0.128], [0.052, 0.108]]) S.limb(H(0.05, b * 0.7), H(a, b * 1.3, -0.004), 0.03, 0.011, { k: 0.02 });
       });
     }));
     S.bone('legL', 'hips', [0.14, 0.2, 0.0]); S.bone('shinL', 'legL', [0.15, 0.12, 0.04]); S.bone('footL', 'shinL', [0.15, 0.05, 0.02]);
     S.limb([0.14, 0.2, 0.0], [0.15, 0.12, 0.04], 0.06, 0.05, { bone: 'legL', group: 'leg' });
     S.limb([0.15, 0.12, 0.04], [0.15, 0.06, 0.02], 0.045, 0.04, { bone: 'shinL', group: 'leg', k: 0.015 });
     S.with({ bone: 'footL', group: 'foot' }, () => S.shell({ res: 0.004, tris: 1300, color: 'bill', floor: 0 }, () => {
-      const o = [0.15, 0.03, 0.02], yaw = 0.28;
+      const o = [0.15, 0.03, 0.02], yaw = 0.3;
       const P = (a, l, y = 0.022) => [o[0] + Math.sin(a + yaw) * l, y, o[2] + Math.cos(a + yaw) * l];
       S.ball(P(0, 0, 0.035), [0.055, 0.042, 0.058]);
-      S.limb(P(0, 0.02, 0.028), P(0, 0.15, 0.022), 0.05, 0.105, { flat: 0.26, k: 0.03 });
-      for (const a of [-0.52, 0, 0.52]) S.limb(P(a, 0.04, 0.03), P(a, 0.24, 0.018), 0.04, 0.02, { flat: 0.65, k: 0.03 });
-      S.carve(() => { for (const a of [-0.26, 0.26]) S.ball(P(a, 0.3, 0.02), [0.045, 0.1, 0.075], { rot: [0, a + yaw, 0] }); }, 0.015);
+      S.limb(P(0, 0.02, 0.03), P(0, 0.16, 0.022), 0.05, 0.11, { flat: 0.3, k: 0.03 });
+      for (const a of [-0.5, 0, 0.5]) S.limb(P(a, 0.05, 0.032), P(a, 0.245, 0.016), 0.045, 0.013, { flat: 0.6, k: 0.04 });
+      S.carve(() => { for (const a of [-0.25, 0.25]) S.ball(P(a, 0.33, 0.02), [0.07, 0.1, 0.1], { rot: [0, a + yaw, 0] }); }, 0.02);
     }));
   });
 }
@@ -183,8 +204,9 @@ function faceCode() {
     vec3 ec = mix(vec3(1.,.995,.98), vec3(.78,.8,.9), smoothstep(-.022, -.002, max(e.y-top, e.y<0.?-1.:shape))*.5);
     vec2 pp = e - vec2(-.01, -.002) - vec2(uEye2.x*side, uEye2.y)*er*.3;
     pp += vec2(sin(uFace.w*60.), cos(uFace.w*53.))*.0025*strain;
-    float pr = .0088*(1.-uEye2.z*.3)*(1.-strain*.2);
-    ec = mix(ec, ink, cFill(length(pp)-pr)*(1.-dizzy));
+    float pr = .0092*(1.-uEye2.z*.3)*(1.-strain*.2), pw = clamp(length(fwidth(e))*.7, 1e-4, .007);
+    pr = max(pr, pw*1.3);
+    ec = mix(ec, ink, (1.-smoothstep(pr-pw, pr+pw, length(pp)))*(1.-dizzy));
     // dizzy spiral
     float sr = length(e), sa = atan(e.y, e.x+1e-5);
     float sp = abs(fract(sr/.016 - sa/6.28318 - uFace.w*1.5)-.5)*.016;
@@ -207,12 +229,15 @@ const GLSL = /* glsl */`{
   float isBill = cLayer(vP0.x), isHair = cLayer(vP0.y), isIn = cLayer(vP0.z);
   if (isBill > .5 && p.y > .4) {
     // nostrils
-    vec2 n = cRot(.5)*vec2(q.x-.028, q.y-${f(BY + 0.088)});
-    float nd = cEll(n, vec2(.0035, .011));
-    float on = step(.2, p.z)*step(p.z, .32);
-    col = mix(col, col*vec3(.45,.33,.28), cFill(nd)*on);
+    vec2 n = cRot(.45)*vec2(q.x-.03, (q.y-${f(BY + 0.098)})*.8 - (q.z-.258)*.6);
+    float nd = cEll(n, vec2(.0045, .012));
+    float on = step(.22, p.z)*step(p.z, .31)*step(${f(BY + 0.05)}, p.y);
+    col = mix(col, col*vec3(.32,.22,.18), cFill(nd)*on);
     // soft shade under the lip
-    col *= mix(.9, 1., smoothstep(${f(BY - 0.05)}, ${f(BY + 0.01)}, p.y));
+    col *= mix(vec3(.86,.8,.76), vec3(1.), smoothstep(${f(BY - 0.06)}, ${f(BY + 0.02)}, p.y));
+    col *= mix(vec3(1.), vec3(.93,.88,.84), smoothstep(.1, .18, q.x)*smoothstep(.36, .24, p.z));
+    // deeper red toward the throat
+    col = mix(col, mix(uPal[3], uPal[3]*.5, smoothstep(.4, .25, p.z)), isIn);
     gIn = isIn*.8;
   } else if (isBill > .5) {
     col = mix(col, uPal[1], .6);
@@ -329,7 +354,7 @@ const clips = {
     [0.72, ko, 'in'], [0.82, { ...ko, y: 0.04, sq: 0.06 }, 'out'], [0.92, ko, 'in'], [1, ko]], { hold: true }),
   guard: C(0.9, [[0, {}], [0.2, brace, 'back'], [0.75, { ...brace, shake: 0.5 }], [1, {}]]),
   happy: C(1.5, [[0, {}], [0.12, land, 'out'], [0.3, { ...hop, hr: 0.15 }, 'out'], [0.46, land, 'in'], [0.64, { ...hop, hr: -0.15 }, 'out'], [0.8, land, 'in'], [1, {}]]),
-  taunt: C(1.6, [[0, {}], [0.25, { hr: 0.4, side: 0.1, huh: 1, wide: 0.5 }, 'back'], [0.55, { hr: 0.4, side: 0.1, huh: 1, mouth: 0.5 }], [0.8, { hr: 0.35, side: 0.08, huh: 1, blink: 0 }], [1, {}]]),
+  taunt: C(1.6, [[0, {}], [0.25, { hr: 0.34, side: 0.1, huh: 1, wide: 0.5 }, 'back'], [0.55, { hr: 0.34, side: 0.1, huh: 1, mouth: 0.5 }], [0.8, { hr: 0.3, side: 0.08, huh: 1, blink: 0 }], [1, {}]]),
 };
 const fast = {
   attack: C(0.55, [[0, wind], [0.25, swipe, 'snap'], [0.55, { ...swipe, hz: 0.13, y: 0, twist: -0.25, upL: -0.2, fwL: 1.3, upR: 0.5, fwR: 1.1, mouth: 0.6, tCurl: -0.5 }], [1, {}]]),
@@ -340,7 +365,7 @@ const fidgets = [
   // headache
   C(2.6, [[0, {}], [0.15, { ...ache, hr: 0.2, side: 0.08, mouth: 0.4 }], [0.3, { ...ache, hr: -0.2, side: -0.08, mouth: 0.5 }], [0.45, { ...ache, hr: 0.2, side: 0.08, mouth: 0.4 }], [0.6, { ...ache, hr: -0.2, side: -0.08, mouth: 0.6, psy: 0.4 }], [0.8, { wide: 1, mouth: 0.3 }], [1, {}]]),
   // huh?
-  C(2.8, [[0, {}], [0.2, { hr: -0.38, huh: 1, hyaw: 0.2 }], [0.6, { hr: -0.38, huh: 1, hyaw: 0.2, mouth: 0.3 }], [0.8, { hr: -0.3, huh: 0.6 }], [1, {}]]),
+  C(2.8, [[0, {}], [0.2, { hr: -0.33, huh: 1, hyaw: 0.2 }], [0.6, { hr: -0.33, huh: 1, hyaw: 0.2, mouth: 0.3 }], [0.8, { hr: -0.3, huh: 0.6 }], [1, {}]]),
   // vacant look around, arms down
   C(3.0, [[0, {}], [0.15, { free: 1, up: -0.7, fw: 0.3, bend: 0.3, hyaw: 0.5 }], [0.4, { free: 1, up: -0.7, fw: 0.3, bend: 0.3, hyaw: 0.5, mouth: 0.4 }], [0.6, { free: 1, up: -0.6, fw: 0.4, bend: 0.3, hyaw: -0.5 }], [0.82, { free: 1, up: -0.7, fw: 0.3, bend: 0.3, hyaw: -0.4, wag: 1 }], [1, {}]]),
 ];
@@ -357,12 +382,12 @@ function makeArm(B, s, sg) {
   const D = W0.clone().sub(S0).normalize(), pole = E0.clone().sub(S0); pole.addScaledVector(D, -pole.dot(D)).normalize();
   const d2 = W0.clone().sub(E0).normalize();
   // palm orientation while gripping: fingers up and inward, palm against the temple
-  const gd = V3(-sg * 0.38, 1, 0.08).normalize();
+  const gd = V3(-sg * 0.45, 1, 0.1).normalize();
   const back = V3().crossVectors(V3(d2.x * sg, d2.y, d2.z), V3(0, 0, 1)).normalize(); back.x *= sg; // back of the hand in the bind pose
-  const gripQ = frameQ(new THREE.Quaternion(), gd, V3(sg, 0.4, 0.35).normalize()).multiply(frameQ(new THREE.Quaternion(), d2, back).invert());
+  const gripQ = frameQ(new THREE.Quaternion(), gd, V3(sg, 0.45, 0.6).normalize()).multiply(frameQ(new THREE.Quaternion(), d2, back).invert());
   return {
     s, sg, up, lo, hd, l1: lo.position.length(), l2: hd.position.length(), gripQ,
-    pole: V3(sg, -0.6, 0.25).normalize(),
+    pole: V3(sg, -0.5, 0.45).normalize(),
     i1: frameQ(new THREE.Quaternion(), E0.clone().sub(S0), pole).invert(), i2: frameQ(new THREE.Quaternion(), d2, pole).invert(),
     grip: V3(GRIP[0] * sg, GRIP[1], GRIP[2]).sub(B.head.userData.bind),
   };
@@ -377,8 +402,8 @@ function solveArm(A, target, pole) {
   frameQ(_q3, _g.subVectors(W, K), pole).multiply(A.i2); lo.quaternion.copy(_q2.copy(_q).invert()).multiply(_q3);
 }
 
-const PROBES = [['hips', [0, 0.27, -0.27]], ['hips', [0, 0.03, 0.02]], ['hips', [0, 0.27, 0.29]], ['hips', [0.3, 0.27, 0]], ['hips', [-0.31, 0.26, 0]], ['hips', [0, 0.12, -0.2]],
-  ['head', [0, 0.67, -0.23]], ['head', [0, 0.86, 0]], ['head', [0.26, 0.66, 0]], ['head', [-0.26, 0.66, 0]], ['head', [0, BY, 0.43]], ['head', [0, 0.78, -0.17]], ['tail2', [0, 0.25, -0.46]], ['wrL', WR], ['wrR', [-WR[0], WR[1], WR[2]]], ['wrR', [-WR[0] - 0.09, WR[1] + 0.08, WR[2] + 0.02]], ['footL', [0.33, 0.01, 0.17]], ['footL', [0.2, 0.01, 0.24]], ['elR', [-EL[0], EL[1] - 0.07, EL[2]]], ['footR', [-0.2, 0.01, 0.22]], ['footR', [-0.35, 0.005, 0.18]], ['footR', [-0.15, 0.01, -0.03]]];
+const PROBES = [['hips', [0, 0.27, -0.27]], ['hips', [0, 0.03, 0.02]], ['hips', [0, 0.27, 0.29]], ['hips', [0.3, 0.27, 0]], ['hips', [-0.315, 0.26, 0]], ['hips', [-0.305, 0.22, -0.08]], ['hips', [-0.3, 0.22, 0.1]], ['hips', [0, 0.12, -0.2]],
+  ['head', [0, 0.67, -0.23]], ['head', [0, 0.86, 0]], ['head', [0.26, 0.66, 0]], ['head', [-0.26, 0.66, 0]], ['head', [0, BY, 0.42]], ['head', [0, 0.78, -0.17]], ['tail2', [0, 0.3, -0.46]], ['wrL', WR], ['wrR', [-WR[0], WR[1], WR[2]]], ['wrR', [-WR[0] - 0.09, WR[1] + 0.08, WR[2] + 0.02]], ['footL', [0.33, 0.01, 0.17]], ['footL', [0.2, 0.01, 0.24]], ['elR', [-EL[0], EL[1] - 0.07, EL[2]]], ['footR', [-0.2, 0.01, 0.22]], ['footR', [-0.35, 0.005, 0.18]], ['footR', [-0.15, 0.01, -0.03]]];
 
 function attach(ctx) {
   const g = splice(ctx.mesh.geometry, ctx.bones);
@@ -424,7 +449,6 @@ function pose(ctx) {
   B.head.scale.set(1 - sq * 0.025, 1 + sq * 0.015, 1);
 
   // arms
-  
   for (const A of st.arms) {
     const sg = A.sg, free = clamp(Math.max(ch('free'), ch('free' + A.s)), 0, 1), w = free;
     // grip point rides on the head
@@ -436,8 +460,7 @@ function pose(ctx) {
       const L = (A.l1 + A.l2) * lerp(0.97, 0.7, clamp(bend, 0, 1));
       _a.set(sg * Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az));
       // keep the hand outside the torso
-      if (_a.x * sg < 0.45 && az < 1.0) _a.x = sg * 0.45;
-      else if (_a.x * sg < 0.4) _a.x = sg * 0.4;
+      _a.x = sg * Math.max(_a.x * sg, 0.55);
       _a.normalize().multiplyScalar(L).add(A.up.position);
       _a.x += sg * 0.04;
       // swing outward on the way so the hand clears the head
@@ -484,12 +507,12 @@ function post(ctx, st, dt) {
 
 export default creature({
   id: 'psyduck', size: 1.14, height: 1.01, radius: 0.36, center: 0.48,
-  base: { c: 0xffcc2e, c2: 0xf5b024, lo: 0.05, hi: 0.6 },
+  base: { c: 0xffd23c, c2: 0xf6b82c, lo: 0.05, hi: 0.6 },
   colors: { bill: { c: 0xfff2cc, c2: 0xf2dcaa, lo: 0.55, hi: 0.7, spec: 0.06 }, hair: 0x2a2630, mouth: 0xa83c44 },
   shiny: { base: { c: 0x8ee2f0, c2: 0x66c4e4 }, bill: { c: 0xf6faff, c2: 0xd6e2f0 } },
-  ao: 0xd8a080, glow: 0x70c8ff, line: 0x4a2a10,
+  ao: 0xd8a888, glow: 0x70c8ff, line: 0x4a2a10,
   tris: 10000, res: 0.006, skinSoft: 0.03, aoReach: 0.12,
-  mouthAt: [0, BY - 0.03, 0.43], mouthBone: 'head',
+  mouthAt: [0, BY - 0.03, 0.42], mouthBone: 'head',
   build, glsl: GLSL, get glslFace() { return faceCode(); }, attach,
   anim: {
     plan: 'biped', fall: 'custom', jaw: 0.32, headAmp: 0.8, stride: 0.08, lift: 0.06, cadence: 12, waddle: 0.16, reach: 0.8,
