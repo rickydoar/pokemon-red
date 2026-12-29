@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { K, hsl } from './geo.js';
+import { castLook } from './cast.js';
 
 // Lift very dark or dull source colours so they sit well in the stylized palette.
 function grade(c, minL = 0.16, sat = 0.05) {
@@ -11,6 +12,9 @@ const skinify = (c) => { const k = new THREE.Color(c), o = {}; k.getHSL(o, THREE
 
 // Resolve a LOOKS entry into a full character description.
 export function resolveLook(name, d) {
+  const cast = name && castLook(name);
+  if (cast) return cast;
+  d ||= {};
   const skin = skinify(d.skin ?? 0xf0c09a), top = grade(d.top ?? 0x888888), top2 = d.top2 != null ? grade(d.top2) : null;
   const legs = grade(d.shorts || d.legs || 0x444444), hair = grade(d.hair ?? 0x2a1a10, 0.14);
   let seed = 7; for (const ch of name || 'x') seed = (seed * 31 + ch.charCodeAt(0)) % 9973;
@@ -39,8 +43,6 @@ export function resolveLook(name, d) {
   PRESET[name]?.(L, O, d);
   return L;
 }
-const adult = (L, O) => { L.build = 'man'; L.scale = 1.08; L.headScale = 0.92; L.jaw = 1.1; L.armOut = 0.012; Object.assign(L.face, { style: 2, eh: 0.018, ew: 0.025, iris: 0.9, blush: 0.15, bt: 0.004, lash: 0.85, mw: 0.018 }); Object.assign(O, { shoeStyle: 'boot', sole: 0x3a3030, shoe2: hsl(O.shoe, 0, 0, 0.08) }); };
-
 const PRESET = {
   red(L, O) {
     Object.assign(L, { skin: 0xf7cdb0, hair: 0x34303f, hair2: 0x4a4a6a, hairStyle: 'red', hero: 1, seed: 7, stance: 'hero',
@@ -55,51 +57,4 @@ const PRESET = {
     Object.assign(O, { shirt: 0x6c4aa8, shirt2: 0x46307a, shirtPat: 11, sleeve: 0.76, sleeveLoose: 0.011, flare: 0.002, cuffC: 0x46307a, crew: 0x46307a, shirtHem: 0.79, loose: 0.012,
       pants: 0x4c4658, pants2: 0x6a6480, fit: 1, cuffAdd: 0.0, shoe: 0x6a4a3a, shoe2: 0x9a7458, shoeStyle: 'boot', sole: 0x2e2630, sole2: 0x1e1a22, pendant: 0xd8dce8, pouch: 0x5a8a50 });
   },
-  oak(L, O) {
-    adult(L, O); L.hairStyle = 'neat'; L.hair = 0xb8a890; L.hair2 = 0xd8ccb8; L.stance = 'neutral';
-    Object.assign(L.face, { bt: 0.0055, browC: 0x8a7a68, smile: 0.005, c1: 0x2a2018, c2: 0x7a6048 });
-    Object.assign(O, { coat: 0xf4f4f0, coat2: 0xb8bcc8, shirt: 0xa83a3a, shirtPat: 5, shirt2: 0xf0e0d0, sleeveC: 0xf4f4f0, pants: 0xa8946e, belt: 0x5a3a28 });
-  },
-  mom(L, O) {
-    L.hairStyle = 'bun'; L.scale = 1.03; L.headScale = 0.95; L.clasp = 1; L.face.eh = 0.021;
-    Object.assign(O, { shirtPat: 6, shirt2: 0xfaf4ea, apronSkirt: 0xfaf4ea, skirtHem: 0.5, pleats: 0.4, sleeve: 0.95, puff: 0.008 });
-  },
-  nurse(L, O) {
-    L.hairStyle = 'loops'; L.clasp = 1; Object.assign(L.face, { c1: 0x1e3a6a, c2: 0x6aa8e8, browC: 0xc06080 });
-    Object.assign(O, { vest: 0, shirt: 0xf27a9a, sleeveC: 0xf27a9a, shirtPat: 6, shirt2: 0xffffff, apronSkirt: 0xffffff, puff: 0.014, crew: 0xffffff, pleats: 0.3, sole: 0xe8c0c8 });
-  },
-  clerk(L, O) {
-    adult(L, O); L.hairStyle = 'neat';
-    Object.assign(O, { vest: 0, shirt: 0xf2f2f0, sleeveC: 0xf2f2f0, shirtPat: 6, shirt2: grade(0x3a6ab0), crew: 0x3a6ab0, belt: 0x2a2a30, shirtHem: 0.86 });
-  },
-  bug(L, O) { Object.assign(O, { shirtPat: 5, shirt2: 0x8a8a80, crew: 0x5a8a5a, roll: 0x5a7a5a }); L.face.open = 0.0; },
-  kid(L, O) {
-    L.capLogo = 2; L.acc = 0xf6f2ea; L.face.open = 0.5; L.face.smile = 0.006;
-    Object.assign(O, { shirtPat: 4, shirt2: 0x3a6ad0, socks2: 0xd84a3a, shoe: 0x3a6ad0 });
-  },
-  lass(L, O) {
-    L.hairStyle = 'bob'; L.ribbon = 0xf4f4f4; Object.assign(L.face, { c1: 0x3a2014, c2: 0xc08048 });
-    Object.assign(O, { shirtPat: 9, shirt2: 0x34509a, bow: 0xd83a40, crew: 0x34509a, cuffC: 0x34509a, cuffH: 0.02, skirt2: 0xf4f4f4, socks: 0xf6f6f6, sockTop: 0.36 });
-  },
-  brock(L, O) {
-    L.hairStyle = 'brock'; L.scale = 1.08; L.headScale = 0.95; L.stance = 'cross'; L.face.style = 3; L.face.bt = 0.005;
-    Object.assign(O, { vest: 0xe88a34, vestOpen: 0.22, vestPuff: 0.02, vestTrim: 0x6a8a3a, collarC2: 0x6a8a3a, shirt: 0x5e7a3a, sleeveC: 0x5e7a3a, sleeve: 1.02, pants: 0x7a5e48, belt: 0x3a2a20, shirtHem: 0.86 });
-  },
-  hiker(L, O) {
-    L.scale = 1.06; L.headScale = 0.95; L.bedroll = 0xb85a3a; L.pack = 0x7a8a48; L.pack2 = 0x5a6a38;
-    Object.assign(O, { shirt: 0xb07a48, shirtPat: 5, shirt2: 0xf0e0c0, legEnd: 0.5, short: 1, socks: 0xd8d0c0, sockTop: 0.26, belt: 0x4a3020, shirtHem: 0.86 });
-  },
-  rocket(L, O) { L.scale = 1.04; L.headScale = 0.96; L.capLogo = 2; L.acc = 0xd82030; Object.assign(L.face, { tilt: 0.18, brow: 0.25, lid: 0.25, smile: -0.002, blush: 0.1 }); O.shirt = 0x34343f; O.pants = 0x34343f; L.hat = 0x2e2e3a; },
-  nerd(L, O) { L.hairStyle = 'neat'; Object.assign(O, { vest: 0, shirt: 0xf4f4f4, sleeveC: 0xf4f4f4, shirtPat: 5, shirt2: 0x999999, tie: 0xb02a2a, crew: 0xe0e0e0, belt: 0x333333, shirtHem: 0.86 }); },
-  misty(L, O) {
-    Object.assign(L.face, { c1: 0x14504a, c2: 0x50c0a0, browC: 0xb85a20 });
-    Object.assign(O, { shirtPat: 8, shirt2: L.skin, sleeve: 1.2, crew: 0, suspenders: 0xd83a3a, shoeStyle: 'sneaker', sole: 0xf0ece4, legEnd: 0.62, roll: 0x6a90d0, pantsK: K.denim });
-  },
-  swimmer(L, O) { L.build = 'man'; L.armOut = 0.012; L.face.blush = 0.15; Object.assign(O, { sleeve: 1.2, shirtPat: 4, shirt2: 0xf4f4f4, legEnd: 0.56 }); },
-  oldman(L, O) {
-    adult(L, O); L.hairStyle = 'old'; L.stance = 'old'; L.scale = 1.02; L.beard = 0.8;
-    Object.assign(L.face, { browC: 0xeeeeee, bt: 0.006, lid: 0.35, blush: 0.35 });
-    Object.assign(O, { vest: 0x8a7458, vestTrim: 0x6a5840, vestPat: 2, collar: false, shirt: 0xe8e0cc, sleeveC: 0xe8e0cc, sleeve: 0.75, crew: 0xe8e0cc });
-  },
-  bill(L, O) { Object.assign(O, { vest: 0, shirt: 0x46a878, shirtPat: 4, shirt2: 0xf4f4f4, crew: 0xf4f4f4, sleeveC: 0x46a878, sleeve: 0.8, cuffC: 0xf4f4f4 }); },
 };

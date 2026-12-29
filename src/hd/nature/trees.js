@@ -74,7 +74,7 @@ function canopy(G, lobes, R, o) {
   }
 }
 
-function roots(G, R, n, r0, len, col, lod, attr, a0 = 0) {
+export function roots(G, R, n, r0, len, col, lod, attr, a0 = 0) {
   if (lod === 2) return;
   for (let i = 0; i < n; i++) {
     const a = a0 + (i / n) * TAU + (R() - 0.5) * 0.5, l = len * (0.7 + R() * 0.6), b = (R() - 0.5) * 0.5;
@@ -101,7 +101,7 @@ const BLOSSOM = [
 ];
 export const N_BROAD = BROAD.length, N_BLOSSOM = BLOSSOM.length;
 
-function skeleton(S, seed) {
+export function skeleton(S, seed) {
   const R = rng(seed), la = R() * TAU, ld = dirA(la);
   const sway = (p) => 0.16 * Math.pow(clamp(p.y / S.H, 0, 1.2), 2) + 0.02 * Math.hypot(p.x, p.z);
   const fork = ld.clone().multiplyScalar(S.lean).setY(S.fork);

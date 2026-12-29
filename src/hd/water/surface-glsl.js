@@ -478,3 +478,51 @@ if (alpha < .003 && max(C.r,max(C.g,C.b)) < .003) discard;
 outgoingLight = max(C, vec3(0.));
 diffuseColor.a = clamp(alpha,0.,1.);
 `;
+
+const swap = (s, a, b) => { if (!s.includes(a)) throw new Error('water: ' + a); return s.replace(a, b); };
+
+// Optional outer map describing water beyond the field: r shore distance, g depth, b sea.
+export function outerCommon(src) {
+  let s = swap(src, '// Gerstner swell.', `uniform sampler2D uOuter; uniform vec4 uOuterRect; uniform vec4 uCutRect;
+vec4 wOuter(vec2 p){ return textureLod(uOuter, (p-uOuterRect.xy)/uOuterRect.zw, 0.); }
+// Gerstner swell.`);
+  return swap(s, 'm = mix(m, wSeaward(p), smoothstep(0., 40., outD));', '{ vec4 O = wOuter(p); m = mix(m, O.b*smoothstep(3., 8., O.g)*smoothstep(10., 40., O.r), smoothstep(0., 40., outD)); }');
+}
+export function outerVert(src) {
+  return swap(src, 'if (outD > 0.) depth = depth < 1. ? 9. : mix(depth, 9., smoothstep(0.,30.,outD));', 'if (outD > 0.) depth = mix(depth, wOuter(p).g, smoothstep(0.,30.,outD));');
+}
+export function outerOut(src) {
+  const a = src.indexOf('if (outD > 0.) {\n  float o ='), b = src.indexOf('#endif', a);
+  return src.slice(0, a) + `if (outD > 0.) {
+  if (p.x > uCutRect.x && p.y > uCutRect.y && p.x < uCutRect.z && p.y < uCutRect.w) discard;
+  vec4 O = wOuter(p);
+  float o = smoothstep(0., 30., outD);
+  depth0 = mix(depth0, O.g, o); sd = mix(max(sd,0.), O.r, o);
+  sea = mix(sea, O.b, o); wide = mix(wide, mix(6.,40.,O.b), o); flowK = 0.;
+}
+` + src.slice(b);
+}
+
+// Custom style variant. The default shaders never include it.
+export const STYLE_HEAD = `
+uniform vec4 uStyA; // clarity, depth scale, waves, scale
+uniform vec4 uStyB; // speed, flow speed, foam, caustics
+uniform vec4 uStyC; // sparkle, reflectivity, glow, opacity
+uniform vec3 uCFoam;
+`;
+export function styleOut(src) {
+  let s = src;
+  s = swap(s, 'vec3 rp = wRipples(p, uT, sea > .5 ? 1.4 : .8);', 'amp *= uStyA.z;\nvec3 rp = wRipples(p, uT*uStyB.x, (sea > .5 ? 1.4 : .8)*uStyA.w);');
+  s = swap(s, 'float sp = 1.7;', 'float sp = 1.7*uStyB.y;');
+  s = swap(s, '// fresh water reads a little deeper than it is', 'dscale *= uStyA.y;');
+  s = swap(s, 'float alpha = 1.-exp(-max(od,0.)*2.);', 'float alpha = 1.-exp(-max(od,0.)*2./max(uStyA.x,.05));');
+  s = swap(s, 'alpha = max(alpha, mix(.32,.5,sea)*smoothstep(-.3,.1,depth0));', 'alpha = max(alpha, min(1., mix(.32,.5,sea)/max(uStyA.x,.05))*smoothstep(-.3,.1,depth0));');
+  s = swap(s, 'alpha = max(alpha, smoothstep(4.,8.,depth));', 'alpha = max(alpha, smoothstep(4.,8.,depth/max(uStyA.x,1.)));');
+  s = swap(s, 'vec3 C = body*bodyL*alpha;', 'alpha *= uStyC.w;\nbodyL += uStyC.z;\nvec3 C = body*bodyL*alpha;');
+  s = swap(s, '*nearK*shadow;\nif (ck', '*nearK*shadow*uStyB.w;\nif (ck');
+  s = swap(s, 'fr *= mix(.55, 1., smoothstep(0.,1.2,depth));', 'fr *= mix(.55, 1., smoothstep(0.,1.2,depth));\nfr = clamp(fr*uStyC.y, 0., .95);');
+  s = swap(s, 'glint *= shadow*smoothstep(0.,.25,depth);', 'glint *= shadow*smoothstep(0.,.25,depth)*uStyC.x;');
+  s = swap(s, 'foam = mix(calmF, seaF, sea);', 'foam = mix(calmF, seaF, sea)*uStyB.z; foamSoft *= uStyB.z;');
+  s = swap(s, '*vec3(.97,1.,1.);', '*vec3(.97,1.,1.)*uCFoam + uCFoam*uStyC.z*.5;');
+  return s;
+}

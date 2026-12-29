@@ -4,6 +4,7 @@ import { U, POST, QUALITY } from '../shared.js';
 import { getMat, freeMat } from './mats.js';
 import { GEO } from './geo.js';
 import { Particles, SH } from './particles.js';
+import { contain } from '../battle/framing.js';
 
 export const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 export const UP = V(0, 1, 0);
@@ -93,6 +94,16 @@ class Fx {
 }
 const _d = V();
 
+// Any other object living on the stage for a while. fn(f, k, dt); end(f) runs once on removal.
+class Prop {
+  constructor(stage, obj, o) {
+    this.st = stage; this.mesh = obj; this.t = 0; this.life = o.life ?? 1; this.fn = o.fn; this.end = o.end; this.dead = false; this.speed = 1;
+    this.u = { uEro: { value: { z: 0 } } };
+    stage.root.add(obj); stage.list.push(this);
+  }
+  kill() { if (this.dead) return; this.dead = true; this.mesh.removeFromParent(); try { this.end?.(this); } catch (e) { console.error(e); } }
+}
+
 export const CARD = { ring: 0, star: 1, flare: 2, glow: 3, sigil: 4, puddle: 5, scorch: 6, crack: 7, chevron: 9, patch: 10, caustic: 11, arc: 12 };
 
 export class Stage {
@@ -110,6 +121,7 @@ export class Stage {
   band(kind, o) { return this._go(new Fx(this, kind, GEO.band(), { mode: o.face === false ? 2 : 3, ...o })); }
   shape(kind, geo, o) { return this._go(new Fx(this, kind, geo, { mode: 0, ...o })); }
   card(k, o) { return this._go(new Fx(this, 'card', GEO.quad(), { k, ...o })); }
+  prop(obj, o = {}) { return this._go(new Prop(this, obj, o)); }
   _go(f) { f.fn?.(f, 0, 0); return f; }
   // Run fn(k, dt, t) for dur seconds without blocking.
   task(dur, fn, end) { const t = { t: 0, dur, fn, end }; this.tasks.push(t); fn?.(0, 0, 0); return t; }
@@ -147,7 +159,7 @@ export class Stage {
     if (B.director?.hd) {
       const asp = B.camera.aspect || 1.78;
       if (asp < 1.6) B.tFov = Math.min(80, (2 * Math.atan(Math.tan((fov * Math.PI) / 360) * (1.6 / asp) ** 0.75) * 180) / Math.PI);
-      if (B.arena.floorAt && Math.hypot(pos.x, pos.z) > 15) B.tPos.y = Math.max(B.tPos.y, B.arena.floorAt(pos.x, pos.z) + 0.8);
+      B.tFov = contain(B.arena, B.tPos, B.tLook, B.tFov, 0.8);
       if (cut) B.shift = 0;
     }
     if (cut) { B.shift = 0; B.camPos.copy(B.tPos); B.camLook.copy(B.tLook); B.fov = B.tFov; const c = B.camera; if (c) { c.position.copy(B.camPos); c.lookAt(B.camLook); c.updateMatrixWorld(); } }

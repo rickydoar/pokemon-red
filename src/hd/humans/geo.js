@@ -14,10 +14,10 @@ const mul = (a, s) => [a[0] * s, a[1] * s, a[2] * s];
 export const mad = (a, b, s) => [a[0] + b[0] * s, a[1] + b[1] * s, a[2] + b[2] * s];
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const len = (a) => Math.hypot(a[0], a[1], a[2]);
+const len = (a) => Math.sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]);
 export const norm = (a) => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 export const mix3 = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
-export const bez = (a, b, c, d, t) => { const u = 1 - t, w0 = u * u * u, w1 = 3 * u * u * t, w2 = 3 * u * t * t, w3 = t * t * t; return [0, 1, 2].map((i) => a[i] * w0 + b[i] * w1 + c[i] * w2 + d[i] * w3); };
+export const bez = (a, b, c, d, t) => { const u = 1 - t, w0 = u * u * u, w1 = 3 * u * u * t, w2 = 3 * u * t * t, w3 = t * t * t; return [a[0] * w0 + b[0] * w1 + c[0] * w2 + d[0] * w3, a[1] * w0 + b[1] * w1 + c[1] * w2 + d[1] * w3, a[2] * w0 + b[2] * w1 + c[2] * w2 + d[2] * w3]; };
 
 export function rng(seed) { let s = seed >>> 0; return () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
@@ -66,7 +66,7 @@ export function spline(pts) {
 }
 
 // Surface kinds understood by the material.
-export const K = { cloth: 0, skin: 1, face: 2, hair: 3, gloss: 4, denim: 5, cap: 6, pack: 7, shoe: 8, knit: 9, metal: 10, straw: 11, flat: 12, decal: 13, leather: 14, stripe: 16, torso: 17, sole: 18 };
+export const K = { cloth: 0, skin: 1, face: 2, hair: 3, gloss: 4, denim: 5, cap: 6, pack: 7, shoe: 8, knit: 9, metal: 10, straw: 11, flat: 12, decal: 13, leather: 14, stripe: 16, torso: 17, sole: 18, limb: 19, glow: 20, garb: 21, net: 22 };
 
 /**
  * Accumulates skinned parts into one geometry.
@@ -76,7 +76,9 @@ export const K = { cloth: 0, skin: 1, face: 2, hair: 3, gloss: 4, denim: 5, cap:
 export class Builder {
   constructor(q = 1) {
     this.q = q;
-    this.P = []; this.N = []; this.C = []; this.C2 = []; this.S = []; this.E = []; this.I = []; this.W = []; this.X = [];
+    this.cap = 16384; this.n = 0; this.nx = 0;
+    for (const [k, m] of ATTR) this[k] = k === 'I' ? new Uint16Array(this.cap * m) : new Float32Array(this.cap * m);
+    this.X = new Uint32Array(this.cap * 6);
   }
   seg(n, min = 4) { return Math.max(min, Math.round(n * this.q)); }
 
@@ -96,16 +98,17 @@ export class Builder {
       const u = i / nu, v = j / nv, id = j * cu + i;
       o.p = null; o.c = c0; o.c2 = c20; o.u = u; o.v = v; o.ao = opts.ao ?? 1; o.w = opts.w ?? 0; o.n = null; o.nb = 0; o.k = opts.k ?? 0; o.line = opts.line ?? 1; o.e = opts.e ?? 0; o.f = opts.f ?? 0; o.g = opts.g ?? 0;
       fn(u, v, o, i, j);
-      P.set(o.p, id * 3); C.set(col(o.c), id * 3); C2.set(col(o.c2), id * 3);
+      const i3 = id * 3, cc = col(o.c), cd = col(o.c2);
+      P[i3] = o.p[0]; P[i3 + 1] = o.p[1]; P[i3 + 2] = o.p[2]; C[i3] = cc[0]; C[i3 + 1] = cc[1]; C[i3 + 2] = cc[2]; C2[i3] = cd[0]; C2[i3 + 1] = cd[1]; C2[i3 + 2] = cd[2];
       S[id * 4] = o.u; S[id * 4 + 1] = o.v; S[id * 4 + 2] = o.k; S[id * 4 + 3] = o.ao;
       E[id * 4] = o.line; E[id * 4 + 1] = o.e; E[id * 4 + 2] = o.f; E[id * 4 + 3] = o.g;
       if (o.n) { CN[id * 4] = o.n[0]; CN[id * 4 + 1] = o.n[1]; CN[id * 4 + 2] = o.n[2]; CN[id * 4 + 3] = o.nb; }
       W[id] = o.w;
     }
-    const idx = [];
+    const idx = new Uint32Array(nu * nv * 6); let ii = 0;
     for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
       const a = j * cu + i, b = a + 1, c = a + cu, d = c + 1;
-      idx.push(a, b, c, b, d, c);
+      idx[ii++] = a; idx[ii++] = b; idx[ii++] = c; idx[ii++] = b; idx[ii++] = d; idx[ii++] = c;
     }
     // auto orient: normals should point away from opts.in (a point or fn(p)->point)
     let flip = !!opts.flip;
@@ -137,39 +140,60 @@ export class Builder {
       if (len(sub(a, b)) < 1e-5 && len(sub(a, c)) < 1e-5) weld(Array.from({ length: cu }, (_, i) => j * cu + i));
     }
     for (let id = 0; id < cnt; id++) {
-      let n = norm(g3(N, id));
+      let x = N[id * 3], y = N[id * 3 + 1], z = N[id * 3 + 2], l = Math.sqrt(x * x + y * y + z * z) || 1;
+      x /= l; y /= l; z /= l;
       const nb = CN[id * 4 + 3];
-      if (nb > 0) n = norm(mix3(n, norm([CN[id * 4], CN[id * 4 + 1], CN[id * 4 + 2]]), nb));
-      N.set(n, id * 3);
+      if (nb > 0) {
+        const cx = CN[id * 4], cy = CN[id * 4 + 1], cz = CN[id * 4 + 2], cl = Math.sqrt(cx * cx + cy * cy + cz * cz) || 1;
+        x += (cx / cl - x) * nb; y += (cy / cl - y) * nb; z += (cz / cl - z) * nb;
+        l = Math.sqrt(x * x + y * y + z * z) || 1; x /= l; y /= l; z /= l;
+      }
+      N[id * 3] = x; N[id * 3 + 1] = y; N[id * 3 + 2] = z;
     }
     this.emit(P, N, C, C2, S, E, W, idx, false);
     if (opts.mirror) this.emit(P, N, C, C2, S, E, W, idx, opts.mirror);
   }
 
+  reserve(n) {
+    if (this.n + n <= this.cap) return;
+    let cap = this.cap * 2; while (cap < this.n + n) cap *= 2;
+    for (const [k, m] of ATTR) { const o = this[k], x = new o.constructor(cap * m); x.set(o); this[k] = x; }
+    this.cap = cap;
+  }
+
   emit(P, N, C, C2, S, E, W, idx, mir) {
-    const base = this.P.length / 3, cnt = P.length / 3;
+    const cnt = P.length / 3, base = this.n;
+    this.reserve(cnt);
+    const { P: oP, N: oN, I, W: oW } = this;
+    oP.set(P, base * 3); oN.set(N, base * 3); this.C.set(C, base * 3); this.C2.set(C2, base * 3); this.S.set(S, base * 4); this.E.set(E, base * 4);
+    if (mir) for (let i = 0; i < cnt; i++) { oP[(base + i) * 3] = -P[i * 3]; oN[(base + i) * 3] = -N[i * 3]; }
+    const mb = MB, mw = MW;
     for (let i = 0; i < cnt; i++) {
-      this.P.push(mir ? -P[i * 3] : P[i * 3], P[i * 3 + 1], P[i * 3 + 2]);
-      this.N.push(mir ? -N[i * 3] : N[i * 3], N[i * 3 + 1], N[i * 3 + 2]);
-      for (let k = 0; k < 3; k++) { this.C.push(C[i * 3 + k]); this.C2.push(C2[i * 3 + k]); }
-      for (let k = 0; k < 4; k++) { this.S.push(S[i * 4 + k]); this.E.push(E[i * 4 + k]); }
-      const w = W[i];
-      if (typeof w === 'number') { this.I.push(mir && mir[w] !== undefined ? mir[w] : w, 0, 0, 0); this.W.push(1, 0, 0, 0); continue; }
-      // merge duplicates
-      const m = [];
-      for (const [b, x] of w) { if (x <= 1e-4) continue; const f = m.find((e) => e[0] === b); if (f) f[1] += x; else m.push([b, x]); }
-      m.sort((a, b) => b[1] - a[1]); m.length = Math.min(4, m.length);
-      let tot = 0; for (const e of m) tot += e[1];
-      for (let k = 0; k < 4; k++) {
-        const e = m[k];
-        this.I.push(e ? (mir && mir[e[0]] !== undefined ? mir[e[0]] : e[0]) : 0);
-        this.W.push(e ? e[1] / tot : 0);
+      const w = W[i], o = (base + i) * 4;
+      I[o + 1] = I[o + 2] = I[o + 3] = 0; oW[o + 1] = oW[o + 2] = oW[o + 3] = 0;
+      if (typeof w === 'number') { I[o] = mir && mir[w] !== undefined ? mir[w] : w; oW[o] = 1; continue; }
+      // merge duplicates, keep the four strongest
+      let m = 0;
+      for (let k = 0; k < w.length; k++) {
+        const b = w[k][0], x = w[k][1];
+        if (!(x > 1e-4)) continue;
+        let f = 0; while (f < m && mb[f] !== b) f++;
+        if (f < m) mw[f] += x; else if (m < 12) { mb[m] = b; mw[m++] = x; }
       }
+      for (let k = 1; k < m; k++) { const b = mb[k], x = mw[k]; let j = k - 1; while (j >= 0 && mw[j] < x) { mb[j + 1] = mb[j]; mw[j + 1] = mw[j]; j--; } mb[j + 1] = b; mw[j + 1] = x; }
+      if (m > 4) m = 4;
+      let tot = 0; for (let k = 0; k < m; k++) tot += mw[k];
+      if (!m) { I[o] = 0; oW[o] = 1; }
+      for (let k = 0; k < m; k++) { I[o + k] = mir && mir[mb[k]] !== undefined ? mir[mb[k]] : mb[k]; oW[o + k] = mw[k] / tot; }
     }
+    const X = this.X;
+    if (this.nx + idx.length > X.length) { const x = new Uint32Array(Math.max(X.length * 2, this.nx + idx.length)); x.set(X); this.X = x; }
+    const Y = this.X; let n = this.nx;
     for (let t = 0; t < idx.length; t += 3) {
-      if (mir) this.X.push(base + idx[t], base + idx[t + 2], base + idx[t + 1]);
-      else this.X.push(base + idx[t], base + idx[t + 1], base + idx[t + 2]);
+      Y[n++] = base + idx[t];
+      if (mir) { Y[n++] = base + idx[t + 2]; Y[n++] = base + idx[t + 1]; } else { Y[n++] = base + idx[t + 1]; Y[n++] = base + idx[t + 2]; }
     }
+    this.nx = n; this.n += cnt;
   }
 
   /**
@@ -215,26 +239,23 @@ export class Builder {
   }
 
   warp(fn) {
-    for (let i = 0; i < this.P.length / 3; i++) {
-      const p = fn([this.P[i * 3], this.P[i * 3 + 1], this.P[i * 3 + 2]], i);
-      this.P[i * 3] = p[0]; this.P[i * 3 + 1] = p[1]; this.P[i * 3 + 2] = p[2];
+    const P = this.P, p = [0, 0, 0];
+    for (let i = 0; i < this.n; i++) {
+      p[0] = P[i * 3]; p[1] = P[i * 3 + 1]; p[2] = P[i * 3 + 2];
+      const r = fn(p, i);
+      P[i * 3] = r[0]; P[i * 3 + 1] = r[1]; P[i * 3 + 2] = r[2];
     }
   }
   build() {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(this.P, 3));
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(this.N, 3));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(this.C, 3));
-    g.setAttribute('aCol2', new THREE.Float32BufferAttribute(this.C2, 3));
-    g.setAttribute('aSurf', new THREE.Float32BufferAttribute(this.S, 4));
-    g.setAttribute('aExt', new THREE.Float32BufferAttribute(this.E, 4));
-    g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(this.I, 4));
-    g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(this.W, 4));
-    g.setIndex(this.P.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(this.X, 1) : new THREE.Uint16BufferAttribute(this.X, 1));
+    const g = new THREE.BufferGeometry(), n = this.n;
+    for (const [k, m, name] of ATTR) g.setAttribute(name, new THREE.BufferAttribute(this[k].slice(0, n * m), m));
+    g.setIndex(new THREE.BufferAttribute(n > 65535 ? this.X.slice(0, this.nx) : Uint16Array.from(this.X.subarray(0, this.nx)), 1));
     g.computeBoundingBox(); g.computeBoundingSphere();
     return g;
   }
 }
+const ATTR = [['P', 3, 'position'], ['N', 3, 'normal'], ['C', 3, 'color'], ['C2', 3, 'aCol2'], ['S', 4, 'aSurf'], ['E', 4, 'aExt'], ['I', 4, 'skinIndex'], ['W', 4, 'skinWeight']];
+const MB = new Int32Array(12), MW = new Float64Array(12);
 const g3 = (A, i) => [A[i * 3], A[i * 3 + 1], A[i * 3 + 2]];
 
 export function rotX(a) { const c = Math.cos(a), s = Math.sin(a); return (p) => [p[0], p[1] * c - p[2] * s, p[1] * s + p[2] * c]; }
@@ -242,3 +263,4 @@ export function rotY(a) { const c = Math.cos(a), s = Math.sin(a); return (p) => 
 
 // Rounded-rectangle unit section
 export const rrect = (e = 0.5) => (a) => [spow(Math.cos(a), e), spow(Math.sin(a), e)];
+export function rotZ(a) { const c = Math.cos(a), s = Math.sin(a); return (p) => [p[0] * c - p[1] * s, p[0] * s + p[1] * c, p[2]]; }

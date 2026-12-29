@@ -1,3 +1,4 @@
+import { waterStyle } from './style.js';
 import * as THREE from 'three';
 import { QUALITY, U, shader } from '../shared.js';
 import { rng, clamp, smooth, lerp, noise } from '../../core.js';
@@ -152,7 +153,7 @@ function instanced(base, n, fill) {
 let quad;
 const getQuad = () => (quad ||= new THREE.PlaneGeometry(2, 2));
 
-export function createFalls(spec) {
+export function createFalls(spec, opts) {
   const group = new THREE.Group(); group.name = 'waterfall';
   if (!spec || !Number.isFinite(spec.x) || !Number.isFinite(spec.z)) return { object: group, update() {} };
   const S = fallsShape(spec);
@@ -208,6 +209,12 @@ export function createFalls(spec) {
     uShape: { value: new THREE.Vector4(W, drop, sc, feed) },
     uDeep: { value: col(0x1a6fbf) }, uMid: { value: col(0x3aaee0) }, uLight: { value: col(0x9fe0f5) },
   };
+  const sty = waterStyle({ palette: opts?.palette ?? spec.palette });
+  if (sty?.custom) {
+    U0.uDeep.value = sty.deep.clone().lerp(sty.mid, 0.2);
+    U0.uMid.value = sty.mid.clone().lerp(sty.shallow, 0.6);
+    U0.uLight.value = sty.clear.clone().lerp(col(0xffffff), 0.3);
+  }
   const vhead = SHEET_HEAD + 'attribute vec2 aUv; attribute vec4 aInfo;';
   const add = (geo, mat, order, shadow = true) => { const m = new THREE.Mesh(geo, mat); m.renderOrder = order; m.receiveShadow = shadow; group.add(m); return m; };
 
