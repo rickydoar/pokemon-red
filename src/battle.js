@@ -37,7 +37,9 @@ export async function grantExp(m, amt, tell) {
 // Fit any creature to a readable battle size.
 function fitCreature(m, boost = 1.8, maxH = 3.4) {
   const c = makeCreature(m.id, m.shiny);
-  const k = Math.min(boost, (maxH / c.height) * (['onix', 'gyarados'].includes(m.id) ? 1.15 : 1), (maxH * (['onix', 'gyarados'].includes(m.id) ? 1.1 : 0.8)) / c.radius);
+  // The smallest bodies get a little extra so they stay readable across the field.
+  const tiny = clamp((1.3 - Math.max(c.height, c.radius * 1.35) * boost) / 0.4, 0, 1);
+  const k = Math.min(boost * (1 + tiny * 0.18), (maxH / c.height) * (['onix', 'gyarados'].includes(m.id) ? 1.15 : 1), (maxH * (['onix', 'gyarados'].includes(m.id) ? 1.1 : 0.8)) / c.radius);
   return { c, s: c.scale * k, h: c.height * k, r: Math.max(0.7, c.radius * k), cy: c.center * k };
 }
 
