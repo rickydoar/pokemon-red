@@ -34,15 +34,18 @@ struct Shell { int root; float h, reach; V lo, hi; vector<int> paint; };
 vector<Node> nodes; vector<Shell> shells;
 
 static float ell(V q, V r) { V s = q / r; float k0 = len(s), k1 = len(s / r); return k1 < 1e-6f ? -min(r.x, min(r.y, r.z)) : k0 * (k0 - 1) / k1; }
+// Round cone. Evaluated in double: the quartic terms overflow float on longer segments.
 static float cone(V p, V a, V b, float ra, float rb) {
-  V ba = b - a; float l2 = dot(ba, ba); if (l2 < 1e-12f) return len(p - a) - max(ra, rb);
-  float rr = ra - rb, a2 = l2 - rr * rr, il2 = 1 / l2;
-  if (a2 <= 1e-10f) return ra > rb ? len(p - a) - ra : len(p - b) - rb;
-  V pa = p - a; float y = dot(pa, ba), z = y - l2; V xv = pa * l2 - ba * y; float x2 = dot(xv, xv);
-  float y2 = y * y * l2, z2 = z * z * l2, k = (rr < 0 ? -1.f : 1.f) * rr * rr * x2;
-  if ((z < 0 ? -1.f : 1.f) * a2 * z2 > k) return sqrtf(x2 + z2) * il2 - rb;
-  if ((y < 0 ? -1.f : 1.f) * a2 * y2 < k) return sqrtf(x2 + z2) * il2 - ra;
-  return (sqrtf(x2 * a2 * il2) + y * rr) * il2 - ra;
+  double bx = b.x - a.x, by = b.y - a.y, bz = b.z - a.z, l2 = bx * bx + by * by + bz * bz;
+  if (l2 < 1e-12) return len(p - a) - max(ra, rb);
+  double rr = ra - rb, a2 = l2 - rr * rr, il2 = 1 / l2;
+  if (a2 <= 1e-10) return ra > rb ? len(p - a) - ra : len(p - b) - rb;
+  double px = p.x - a.x, py = p.y - a.y, pz = p.z - a.z, y = px * bx + py * by + pz * bz, z = y - l2;
+  double xx = px * l2 - bx * y, xy = py * l2 - by * y, xz = pz * l2 - bz * y, x2 = xx * xx + xy * xy + xz * xz;
+  double y2 = y * y * l2, z2 = z * z * l2, k = (rr < 0 ? -1. : 1.) * rr * rr * x2;
+  if ((z < 0 ? -1. : 1.) * a2 * z2 > k) return sqrt(x2 + z2) * il2 - rb;
+  if ((y < 0 ? -1. : 1.) * a2 * y2 < k) return sqrt(x2 + y2) * il2 - ra;
+  return (sqrt(x2 * a2 * il2) + y * rr) * il2 - ra;
 }
 
 // Convex polyhedron with rounded edges. A smooth maximum keeps the field continuous; the
@@ -69,7 +72,10 @@ static float ev(int id, V p) {
       }
       break;
     case POLY: d = poly(N, p); break;
-    case CONE: d = cone(p, N.a, N.b, N.r.x, N.r.y); break;
+    case CONE:
+      if (N.r.z > 0) { V w = p - N.a; float h = dot(w, N.ay); d = cone(p + N.ay * (h * (1 / N.r.z - 1)), N.a, N.b, N.r.x, N.r.y) * min(1.f, N.r.z); }
+      else d = cone(p, N.a, N.b, N.r.x, N.r.y);
+      break;
     case PLANE: d = dot(p - N.a, N.ay); break;
     default: {
       V w = p - N.a, q(dot(w, N.ax), dot(w, N.ay), dot(w, N.az));
@@ -132,14 +138,16 @@ static void meshShell(const Shell &S, FILE *out) {
 }
 
 static float ao(const Shell &S, V p, V n) {
-  V t = nrm(cross(n, fabsf(n.y) < .9f ? V(0, 1, 0) : V(1, 0, 0))), b = cross(n, t); float occ = 0, R = S.reach; const int N = 24;
+  float occ = 0, tot = 0, R = S.reach; const int N = 48;
+  // Fixed world-space directions keep neighbouring vertices coherent.
   for (int i = 0; i < N; i++) {
-    float u = (i + .5f) / N, r = sqrtf(u) * .95f, a = i * 2.39996f; V d = nrm(t * (r * cosf(a)) + b * (r * sinf(a)) + n * sqrtf(1 - r * r));
-    float s = R * .04f, vis = 1;
-    for (int k = 0; k < 20 && s < R; k++) { float h = ev(S.root, p + n * (R * .03f) + d * s); if (h < R * .005f) { vis = min(vis, .6f * s / R); break; } vis = min(vis, 4 * h / s + .3f * s / R); s += max(h, R * .03f); }
-    occ += vis;
+    float y = 1 - 2 * (i + .5f) / N, r = sqrtf(1 - y * y), a = i * 2.39996f; V d(cosf(a) * r, y, sinf(a) * r);
+    float w = dot(d, n); if (w < .2f) continue;
+    float s = R * .05f, vis = 1;
+    for (int k = 0; k < 24 && s < R; k++) { float h = ev(S.root, p + n * (R * .04f) + d * s); if (h < R * .005f) { vis = min(vis, .6f * s / R); break; } vis = min(vis, 3 * h / s + .3f * s / R); s += max(h, R * .03f); }
+    occ += vis * w; tot += w;
   }
-  return occ / N;
+  return tot > 0 ? occ / tot : 1;
 }
 
 // Mean curvature from the field's Laplacian: positive on convex edges.

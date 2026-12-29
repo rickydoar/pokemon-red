@@ -47,8 +47,23 @@ export function hullPlanes(pts) {
 export const poly = (planes, round = 0.01) => node(T.POLY, { planes, round });
 export const hull = (pts, round = 0.01, extra = []) => poly([...hullPlanes(pts), ...extra], round);
 export const hullS = (pts, round = 0.01, extra = []) => hull(sym(pts), round, extra);
-export const ell = (c, r, dir) => node(T.ELL, { a: c, r: typeof r === 'number' ? [r, r, r] : r, ...(dir ? basis(dir) : {}) });
-export const cone = (a, b, r0, r1 = r0) => node(T.CONE, { a, b, r: [r0, r1, 0] });
+export const ell = (c, r, dir, up) => node(T.ELL, { a: c, r: typeof r === 'number' ? [r, r, r] : r, ...(dir ? basis(dir, up) : {}) });
+/** Tapered capsule. With `flat` < 1 it is squashed along `up`. */
+export function cone(a, b, r0, r1 = r0, flat = 0, up = [0, 1, 0]) {
+  if (!flat) return node(T.CONE, { a, b, r: [r0, r1, 0] });
+  const d = V(b).sub(V(a)).normalize(), u = V(up); u.addScaledVector(d, -u.dot(d)).normalize();
+  return node(T.CONE, { a, b, r: [r0, r1, flat], ay: A3(u) });
+}
+/** Smooth tube through points with per-point radii. */
+export function tube(pts, radii, { sub: n = 4, k = 0, flat = 0, up } = {}) {
+  const c = new THREE.CatmullRomCurve3(pts.map(V), false, 'centripetal'), m = pts.length - 1, out = [];
+  const R = (t) => { const f = Math.min(m - 1e-6, t * m), i = Math.floor(f); return radii[i] + (radii[i + 1] - radii[i]) * (f - i); };
+  for (let i = 0; i < m * n; i++) {
+    const t0 = i / (m * n), t1 = (i + 1) / (m * n);
+    out.push(add(cone(A3(c.getPoint(t0)), A3(c.getPoint(t1)), R(t0), R(t1), flat, up), i ? k : 0));
+  }
+  return group(...out);
+}
 export const box = (c, half, round = 0.005, dir, up) => node(T.BOX, { a: c, r: half, round, ...(dir ? basis(dir, up) : {}) });
 export const half = (p, n) => node(T.PLANE, { a: p, ay: A3(V(n).normalize()) });
 export const group = (...ch) => node(T.GROUP, { ch });
@@ -100,7 +115,8 @@ export async function meshShells(shells, { draft = false } = {}) {
     }
     for (let i = 0; i < nv * 3; i += 3) { const l = Math.hypot(nor[i], nor[i + 1], nor[i + 2]) || 1; nor[i] /= l; nor[i + 1] /= l; nor[i + 2] /= l; }
     const nw = s.nw ?? 0.15;
-    const [si] = MeshoptSimplifier.simplifyWithAttributes(idx, pos, 3, nor, 3, [nw, nw, nw], null, Math.round(s.tris * (draft ? 0.7 : 1)) * 3, 0.05, ['Regularize']);
+    const target = Math.round(s.tris * (draft ? 0.7 : 1)) * 3;
+    const [si] = nw ? MeshoptSimplifier.simplifyWithAttributes(idx, pos, 3, nor, 3, [nw, nw, nw], null, target, 0.05, ['Regularize']) : MeshoptSimplifier.simplify(idx, pos, 3, target, 0.02, ['Regularize']);
     const map = new Int32Array(nv).fill(-1), np = [], I = new Uint32Array(si.length);
     si.forEach((v, i) => { if (map[v] < 0) { map[v] = np.length / 3; np.push(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2]); } I[i] = map[v]; });
     const P = new Float32Array(np); out.push({ pos: P, idx: I, n: P.length / 3 });
@@ -145,11 +161,12 @@ export async function meshShells(shells, { draft = false } = {}) {
     m.ao = new Float32Array(m.n); m.curv = new Float32Array(m.n); m.paint = Array.from({ length: np }, () => new Float32Array(m.n));
     for (let i = 0; i < m.n; i++, o += st) {
       m.ao[i] = AF[o + 3]; m.curv[i] = AF[o + 4];
+      if (shells[j].pull === 0) m.nor.set(AF.subarray(o, o + 3), i * 3);
       for (let k = 0; k < np; k++) m.paint[k][i] = AF[o + 5 + k];
     }
   });
   fs.rmSync(tmp, { recursive: true });
-  for (const m of out) { smoothAttr(m, m.curv, 3); smoothAttr(m, m.ao, 1); }
+  out.forEach((m, j) => { smoothAttr(m, m.curv, shells[j].smooth ?? 3); smoothAttr(m, m.ao, shells[j].aoSmooth ?? 2); });
   return out;
 }
 
@@ -165,7 +182,7 @@ export const xAt = ([n, d], y, z) => (d - n[1] * y - n[2] * z) / n[0];
 export const flip = ([n, d], off = 0) => [[-n[0], -n[1], -n[2]], -d + off];
 
 // Averages a per-vertex value with its neighbours, across split vertices too.
-function smoothAttr(m, A, iters) {
+export function smoothAttr(m, A, iters) {
   const weld = new Map(), id = new Int32Array(m.n);
   for (let i = 0; i < m.n; i++) { const k = m.pos[i * 3] + ',' + m.pos[i * 3 + 1] + ',' + m.pos[i * 3 + 2]; if (!weld.has(k)) weld.set(k, weld.size); id[i] = weld.get(k); }
   let cur = new Float32Array(weld.size); for (let i = 0; i < m.n; i++) cur[id[i]] = A[i];

@@ -80,7 +80,7 @@ export function bakeCurvature(geo, scale = 1) {
   };
   for (let i = 0; i < I.length; i += 3) { edge(I[i], I[i + 1]); edge(I[i + 1], I[i + 2]); edge(I[i + 2], I[i]); }
   let cur = acc.map((v, i) => (cnt[i] ? clamp(v / cnt[i] / scale, -3, 3) : 0));
-  for (let it = 0; it < 2; it++) {
+  for (let it = 0; it < 4; it++) {
     acc.fill(0); cnt.fill(0);
     const s = (a, b) => { acc[a] += cur[b]; cnt[a]++; acc[b] += cur[a]; cnt[b]++; };
     for (let i = 0; i < I.length; i += 3) { s(I[i], I[i + 1]); s(I[i + 1], I[i + 2]); s(I[i + 2], I[i]); }
@@ -132,7 +132,7 @@ export function frame(n) {
  * Angular white eye with a small dark pupil, mirrored. Corners in units of `s`, clockwise from
  * inner-top: it, ot, ob, ib. +x points away from the midline. `cut` [low, high] trims the outer lower corner.
  */
-export function rockEyes({ at, n, s, quad, pupil = [-0.2, -0.05], pr = [0.2, 0.3], depth = 1.6, round = 0.3, line = 0.08, blush = true, glint = 1, glare = 1, cut }) {
+export function rockEyes({ at, n, s, quad, pupil = [-0.2, -0.05], pr = [0.2, 0.3], depth = 1.6, round = 0.3, line = 0.08, blush = true, glint = 1, glare = 1, cut, mood = 0 }) {
   const F = frame(n), [it, ot, ob, ib] = quad;
   const cx = (it[0] + ot[0] + ob[0] + ib[0]) / 4, cy = (it[1] + ot[1] + ob[1] + ib[1]) / 4;
   const hw = (Math.max(ot[0], ob[0]) - Math.min(it[0], ib[0])) / 2;
@@ -142,7 +142,7 @@ export function rockEyes({ at, n, s, quad, pupil = [-0.2, -0.05], pr = [0.2, 0.3
   vec3 ed = q - ${v3(at)}; vec2 e = vec2(dot(ed, ${v3(F.R)}), dot(ed, ${v3(F.U)}))/${f(s)};
   if (abs(dot(ed, ${v3(F.N)})) < ${f(depth * s)} && length(e) < 3.) {
     float blink=uEye.x, angry=uEye.y*${f(glare)}, happy=uEye.z, hurt=uEye.w, wide=uEye2.z;
-    ${blush ? `col = mix(col, vec3(1.,.25,.18), (1.-smoothstep(0.,.75,length((e-vec2(${f(cx + 0.35)},${f(cy - 1.0)}))*vec2(.8,1.5))))*.3*uFace.y);` : ''}
+    ${blush ? `col = mix(col, vec3(1.,.25,.18), (1.-smoothstep(0.,.75,length((e-vec2(${f(cx + 0.35)},${f(cy - 1.0)}))*vec2(.8,1.5))))*.22*uFace.y);` : ''}
     vec2 it=${v2(...it)}, ot=${v2(...ot)}, ob=${v2(...ob)}, ib=${v2(...ib)};
     it.y += wide*.4 - angry*.16; ot.y += wide*.2 - angry*.04; ob.y += angry*.12 - wide*.1; ib.y += angry*.08 - wide*.08;
     vec2 mt = mix(ib, it, .3), mo = mix(ob, ot, .3);
@@ -162,7 +162,7 @@ export function rockEyes({ at, n, s, quad, pupil = [-0.2, -0.05], pr = [0.2, 0.3
     float gl = ${glint ? `cFill(length(vec2(ip.x*side, ip.y)-ir*vec2(.3,.4))-ir.x*${f(0.34 * glint)})` : '0.'};
     ec = mix(ec, vec3(1.), gl); gGlint = gl*inside*.6;
     col = mix(col, uLine, outline); col = mix(col, ec, inside); gEye = inside;
-    vec2 c = e - ${v2(cx, cy)};
+    vec2 c = e - ${v2(cx, cy + mood)};
     float W = ${f(hw)};
     vec2 cl = cRot(${f(-Math.atan(slope) * 0.5)})*c;
     float ux = clamp(cl.x/W,-1.,1.), bow = 1.-ux*ux;
