@@ -55,7 +55,7 @@ const HEROES = {
   nurse: () => make('woman', SK.fair, [0xf48aa8, 0xffc0d0], 'blue', { hero: 1, hairStyle: 'joy', hatStyle: 'nurse', stance: 'soft', clasp: 1, seed: 71, scale: 1.03,
     face: { browC: 0xd06a88, smile: 0.006, eh: 0.024, lid: 0.05, blush: 0.6 } },
   { shirt: 0xf48aa4, peterpan: 0xffffff, bowtie: 0xe8506e, sleeve: 1.04, puff: 0.018, cuffC: 0xffffff, cuffH: 0.02, skirt: 0xf48aa4, skirtHem: 0.55, skirtFlare: 0.12, pleats: 0.4, petticoat: 0xffffff,
-    apron: 0xfdfbfb, apron2: 0xf8b8c8, apronTop: 1.1, apronPocket: 0xfbe4ea, apronMark: 6, markC: 0xffffff, markC2: 0xe8405a, socks: 0xffffff, sockTop: 0.24, shoe: 0xfdfbfb, shoeStyle: 'mary', shoe2: 0xffffff, sole: 0xe8b0c0 }),
+    apron: 0xfdfbfb, apron2: 0xf8b8c8, apronTop: 1.1, apronPocket: 0xf8b8c8, apronMark: 6, markC: 0xffffff, markC2: 0xe8405a, socks: 0xffffff, sockTop: 0.24, shoe: 0xfdfbfb, shoeStyle: 'mary', shoe2: 0xffffff, sole: 0xe8b0c0 }),
   bill: () => make('boy', SK.light, [0x7a4a2c, 0xb87a48], 'green', { hero: 1, hairStyle: 'bill', scale: 1.04, stance: 'hip', seed: 81, acc: 0xf0c850,
     face: { smile: 0.007, eh: 0.024, brow: -0.05 } },
   { shirt: 0xf4f2ec, shirtCollar: 0xf4f2ec, vest: 0x3f9a78, vestTrim: 0x2e7a5e, vpat: 15, vestOpen: 0.12, collar: false, tie: 0xe0a030, sleeve: 0.84, cuffC: 0xe0e0e0, cuffH: 0.04,
@@ -138,7 +138,7 @@ const CLASSES = {
 
 // ---------- named townsfolk ----------
 const FOLK = {
-  vale: () => make('woman', SK.bronze, [0x3a3448, 0x6a6488], 'amber', { hairStyle: 'topbun', tie: 0x30a0a0, specs: 0x8a3a30, goggles: 0xc89040, goggleFit: 0.95, goggleStrap: 0x6a4a30, prop: 'fossil', stance: 'neutral', face: { smile: 0.005 } },
+  vale: () => make('woman', SK.bronze, [0x3a3448, 0x6a6488], 'amber', { hairStyle: 'topbun', tie: 0x30a0a0, specs: 0x2e2a30, goggles: 0xc89040, goggleFit: 0.95, goggleStrap: 0x6a4a30, prop: 'fossil', stance: 'neutral', face: { smile: 0.006, eh: 0.024, lid: 0.05, iris: 1.05 } },
     { coat: 0xeef0f0, coat2: 0xa8b8c0, coatHem: 0.5, shirt: 0x2e8a8a, shirtPat: 10, shirt2: 0x3aa0a0, crew: 0x2e8a8a, pens: 1, lanyard: 0xc89040, glove: 0x6ab8d8, pants: 0x5a5068, legs: 7, shoe: 0x5a4a50 }),
   aide: () => make('man', SK.tan, 'black', 'dark', { hairStyle: 'crop', specs: 0x3a4a6a, specsSq: 1, prop: 'clip', scale: 1.06 },
     { coat: 0xf0f2f4, coat2: 0xb0b8c8, coatHem: 0.66, shirt: 0x5a80b8, shirtCollar: 0x5a80b8, tie: 0x2e4a7a, lanyard: 0xd84a3a, pants: 0x5a6070, legs: 7, shoe: 0x4a4048 }),

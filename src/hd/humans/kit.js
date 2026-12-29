@@ -73,7 +73,7 @@ export function buildKit(b, body, L) {
     };
     b.grid(24, 10, (u, v, q) => { q.p = ap(u, v); q.w = hemW(q.p, 0.88, 0.92 - hem); q.v = v; }, { c, c2, k: K.stripe, e: 1, in: (p) => [0, p[1], 0], line: 0.5 });
     b.grid(12, 5, (u, v, q) => { q.p = ap(u, v, -0.004); q.w = hemW(q.p, 0.88, 0.92 - hem); }, { c: tint(c, 0.7), in: (p) => [0, p[1], 0], flip: true, line: 0 });
-    if (O.apronPocket) for (const s of [0.3, 0.7]) b.grid(4, 3, (u, v, q) => { q.p = ap(s + (u - 0.5) * 0.24, 0.25 + v * 0.3, 0.006); q.w = hemW(q.p, 0.88, 0.92 - hem); }, { c: O.apronPocket, in: (p) => [0, p[1], 0], line: 0.4 });
+    if (O.apronPocket) for (const s of [0.3, 0.7]) b.grid(6, 4, (u, v, q) => { q.p = ap(s + (u - 0.5) * 0.24 * (1 - 0.3 * ss(0.6, 1, v)), 0.3 + v * 0.25, 0.012); q.w = hemW(q.p, 0.88, 0.92 - hem); }, { c: O.apronPocket, in: (p) => [0, p[1], 0], line: 0.4 });
     if (O.apronMark) emblem(b, front((O.apronTop ?? 1.11) - 0.065, 0, 0.022), 0.026, O.apronMark, O.markC ?? 0xe8405a, O.markC2 ?? 0xffffff, { w: B.chest, d: 0.005 });
   }
   if (O.petticoat) {

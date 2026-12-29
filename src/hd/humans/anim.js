@@ -144,7 +144,7 @@ export function makeAnimator(h, L, bones, u) {
   const seed = (seedN++ * 0.618) % 1;
   let t = seed * 20, ph = 0.15, v = 0, mv = 0, reach = 0, cheer = 0, cheerT = 0;
   let blinkT = 1 + seed * 3, blink = 0, lookT = 2, lookYaw = 0, lookPitch = 0, curYaw = 0, curPitch = 0;
-  let act = null, lastYaw = h.obj.rotation.y, yawRate = 0, accel = 0, prevV = 0, prevHipY = 0, hipVel = 0, rnd = seed * 100 + 1;
+  let act = null, prev = null, lastYaw = h.obj.rotation.y, yawRate = 0, accel = 0, prevV = 0, prevHipY = 0, hipVel = 0, rnd = seed * 100 + 1;
   const rand = () => { rnd = (rnd * 16807) % 2147483647; return (rnd / 2147483647); };
   rnd = Math.floor(rnd * 1000) + 7;
   const G = new Array(9).fill(0), tmp = armPose(), tmp2 = armPose(), tr = new Array(12).fill(0);
@@ -156,7 +156,7 @@ export function makeAnimator(h, L, bones, u) {
   let shift = 0;
 
   const bulkZ = L.build === 'stout' ? 0.05 : L.build === 'man' || L.build === 'athletic' ? 0.015 : 0;
-  const pose = { L: AL, R: AR, sides,
+  const pose = { L: AL, R: AR, sides, skirt: !!L.outfit.skirt,
     ik(S, x, y, z, pole, palm, g, w, clav = 0) { if (w <= 0.001) return; ikArm(tmp, x, y, z > 0 ? z + bulkZ : z, pole[0], pole[1], pole[2], palm, g); tmp.clav = clav; mixArm(S.A, tmp, w); },
     set(S, u, f, palm, g, w, point = 0) { if (w <= 0.001) return; setArm(tmp, u, f, palm, g, point, 0.1, 0.1); mixArm(S.A, tmp, w); } };
   const stanceFn = STANCES[stance];
@@ -167,6 +167,8 @@ export function makeAnimator(h, L, bones, u) {
     if (!Object.hasOwn(DUR, name)) return 0;
     const dur = o.dur > 0 ? o.dur : DUR[name];
     const keep = !!CLIPS[name];
+    // Rise smoothly out of a held pose instead of snapping.
+    if (act && act.w > 0.01 && CLIPS[act.name].hold) prev = { ...act, w0: act.w, fade: 0 };
     act = { name, t: 0, dur, loop: keep && !!o.loop, hold: keep && !!o.hold && !o.loop, out: 0 };
     return dur;
   }
@@ -199,7 +201,7 @@ export function makeAnimator(h, L, bones, u) {
       act.t += dt; aN = act.name; aK = act.t / act.dur;
       aK = act.loop ? (CLIPS[aN].loop ? aK % 1 : 0.2 + 0.6 * (1 - Math.abs(((aK % 1) * 2) - 1))) : Math.min(aK, 0.6);
       if (act.out) act.out += dt;
-      aW = ss(0, 0.3, act.t) * (act.out ? 1 - ss(0, 0.35, act.out) : 1);
+      aW = act.w = ss(0, 0.3, act.t) * (act.out ? 1 - ss(0, 0.35, act.out) : 1); act.k = aK;
       if (act.out > 0.35) { act = null; aN = ''; aW = 0; }
     } else if (act) { act.t += dt; aK = act.t / act.dur; aN = act.name; if (aK >= 1) { act = null; aN = ''; } else aW = ss(0, 0.15, aK) * ss(1, 0.82, aK); }
     const cheerA = Math.max(cheer, aN === 'cheer' ? aW : 0);
@@ -346,6 +348,7 @@ export function makeAnimator(h, L, bones, u) {
       const w = Math.sin(act.t * 13);
       setArm(tmp, [0.85, 0.25, 0.3], [0.25 + 0.45 * w, 1, 0.15], [0, 0, 1], 0.05, 0, 0.15, 0.05);
       mixArm(AR.A, tmp, aW);
+      if (L.cast && stance === 'cross') { fkArm(tmp2, 0.02, 0.13 + wide, 0.25, 0.02, 0.4); mixArm(AL.A, tmp2, aW); }
       chRoll -= 0.05 * aW; hdRoll -= 0.1 * aW; chYaw += 0.1 * aW;
       mouth = Math.max(mouth, 0.7 * aW); brow -= 0.1 * aW;
     }
@@ -366,16 +369,18 @@ export function makeAnimator(h, L, bones, u) {
     // ---------- gestures ----------
     talk = damp(talk, h.talking ? 1 : 0, 10, dt);
     const clip = aN && CLIPS[aN];
-    if (clip || talk > 0.01) {
+    if (prev && (prev.fade += dt) > 0.4) prev = null;
+    if (clip || prev || talk > 0.01) {
       Object.assign(pose, { hx, hy, hz, hipYaw, hipRoll, hipPitch, chYaw, chPitch, chRoll, hdPitch, hdYaw, hdRoll, mouth, happy, brow });
+      if (prev) { const pc = CLIPS[prev.name]; pc.fn(pose, prev.k, prev.t, prev.w0 * (1 - ss(0, 0.4, prev.fade)) * (pc.hold ? 1 - mv : 1)); }
       if (talk > 0.01 && !clip) CLIPS.talk.fn(pose, 0.5, t, talk * (1 - mv));
       if (clip) clip.fn(pose, aK, act.t, aW * (clip.hold ? 1 - mv : 1));
       if (talk > 0.01 && clip) pose.mouth = Math.max(pose.mouth, chatter(t) * 0.7 * talk);
       ({ hx, hy, hz, hipYaw, hipRoll, hipPitch, chYaw, chPitch, chRoll, hdPitch, hdYaw, hdRoll, mouth, happy, brow } = pose);
       // gestures own the left arm only partly while it carries something
-      if (grip) { ikArm(tmp, grip.at[0], grip.at[1], grip.at[2] + bulkZ, 0.5, -1, -0.6, grip.palm, grip.face ? 0.6 : 1); mixArm(AL.A, tmp, 0.7); }
+      if (grip) { ikArm(tmp, grip.at[0], grip.at[1], grip.at[2] + bulkZ, 0.5, -1, -0.6, grip.palm, grip.face ? 0.6 : 1); mixArm(AL.A, tmp, 0.85); }
     } else if (grip && (rch > 0.001 || cheerA > 0.001 || aN === 'throw')) {
-      ikArm(tmp, grip.at[0], grip.at[1] + 0.12 * cheerA, grip.at[2] + bulkZ, 0.5, -1, -0.6, grip.palm, 1); mixArm(AL.A, tmp, 0.85);
+      ikArm(tmp, grip.at[0], grip.at[1] + 0.12 * cheerA, grip.at[2] + bulkZ, 0.5, -1, -0.6, grip.palm, 1); mixArm(AL.A, tmp, 1);
     }
     focus = pose.focus;
 

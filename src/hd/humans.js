@@ -65,7 +65,7 @@ export const HUMAN_ANIMS = ANIMATIONS;
  *   'taunt'     1.8 s  beckon with one hand
  *   'fistpump'  1.3 s  two quick fist pumps
  *   'flinch'    0.9 s  recoil behind a raised arm
- *   'defeat'    2.4 s  shock, then drop to one knee (use opts.hold to stay down)
+ *   'defeat'    2.4 s  shock, then drop to one knee or slump over in a skirt (opts.hold stays down)
  *
  *   'stop' eases out of the current animation. Aliases: speak, yes, no, shocked, alert, lose,
  *   hit, attack, victory, happy, idle.

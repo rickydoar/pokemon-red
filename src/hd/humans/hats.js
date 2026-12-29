@@ -9,7 +9,7 @@ const C = (x, y, z) => [x, HC[1] + y, HC[2] + z];
 const SEAT = {
   straw: [0.065, -0.14, 0.15, 0.13], sun: [0.07, -0.2, 0.15, 0.13], bucket: [0.06, -0.12, 0.152, 0.13],
   peaked: [0.06, -0.16, 0.15, 0.12], ranger: [0.07, -0.12, 0.15, 0.13], fedora: [0.07, -0.1, 0.15, 0.12],
-  helmet: [0.05, -0.15, 0.16, 0.15], hardhat: [0.06, -0.12, 0.158, 0.14], beanie: [0.045, -0.18, 0.155, 0.15],
+  helmet: [0.04, -0.15, 0.16, 0.15], hardhat: [0.06, -0.12, 0.158, 0.14], beanie: [0.045, -0.18, 0.155, 0.15],
 };
 const seat = (L) => { const s = SEAT[L.hatStyle]; return s && { c: C(0, s[0], -0.01), tilt: s[1], r: s[2], h: s[3], R: rotX(s[1]) }; };
 
@@ -119,13 +119,25 @@ const HATS = {
   },
   helmet(b, L, s) {
     const c = L.hat;
-    lathe(b, s, [[0, 0.165], [0.1, 0.15], [0.16, 0.09], [0.178, 0.02], [0.172, -0.01], [0.15, -0.012], [0.13, 0.04]], {
-      c, k: K.gloss, zs: 1.18, nv: 16,
-      warp: (l, a, v, p) => { const back = Math.max(0, -Math.cos(a)); return [l[0] * (1 - 0.25 * back * ss(0.1, 0.18, p[0])), l[1] - 0.03 * back * ss(0.1, 0.18, p[0]) + 0.01 * back, l[2] * (1 + 0.25 * back)]; },
-      fn: (q, a, v) => { if (v > 0.62) q.c = 0x3a3a44; },
-    });
-    b.sweep((t) => { const a = lerp(0.12, PI - 0.1, t), back = Math.max(0, -Math.cos(a)); return add(s.c, s.R([0, Math.sin(a) * 0.166 - 0.02 * back, Math.cos(a) * 0.178 * 1.18 * (1 + 0.25 * back)])); }, () => [0.024, 0.006], { nu: 8, nv: 16, shape: rrect(0.6), up: (t, p) => norm([0, p[1] - s.c[1], p[2] - s.c[2]]), c: L.hat2, k: K.gloss, w: B.head, line: 0.4 });
-    for (const sx of [1, -1]) for (const k of [0, 1]) b.sweep((t) => { const a = sx * (0.5 + k * 0.6), e2 = lerp(0.35, 1.0, t); return add(s.c, s.R([Math.sin(a) * Math.cos(e2) * 0.18, Math.sin(e2) * 0.165, Math.cos(a) * Math.cos(e2) * 0.21])); }, (t) => [0.012 * Math.sin(t * PI) + 0.002, 0.004], { nu: 6, nv: 6, up: (t, p) => norm([p[0], p[1] - s.c[1], p[2]]), c: 0x2a2c36, w: B.head, line: 0 });
+    // Ellipsoid shell drawn out into a tail. a: azimuth, e: elevation.
+    const shellP = (a, e, k = 1) => {
+      const back = Math.max(0, -Math.cos(a)), ce = Math.cos(e), r = 0.176 * ce * k;
+      return add(s.c, s.R([Math.sin(a) * r * (1 - 0.25 * back * ce), Math.sin(e) * 0.155 * k - 0.02 * back * ce, Math.cos(a) * r * 1.16 * (1 + 0.3 * back * ce)]));
+    };
+    b.grid(b.seg(40, 28), 16, (u, v, q) => {
+      const a = (u - 0.5) * TAU;
+      if (v <= 0.75) q.p = shellP(a, lerp(PI / 2, -0.08, v / 0.75));
+      else { const k = (v - 0.75) / 0.25; q.p = shellP(a, -0.08 - 0.04 * Math.sin(k * PI), lerp(1, 0.8, k)); q.c = 0x3a3a44; }
+    }, { c, k: K.gloss, w: B.head, wrap: true, in: s.c });
+    // centre stripe and vents laid on the shell
+    const strip = (x, e0, e1, w, col, k) => b.grid(4, 20, (u, v, q) => {
+      const e = lerp(e0, e1, v), front = e < PI / 2, el = front ? e : PI - e;
+      const ww = w * Math.pow(Math.sin(v * PI), 0.5) * (u * 2 - 1);
+      const r = Math.max(0.03, 0.176 * Math.cos(el)), az = Math.asin(Math.max(-1, Math.min(1, (x + ww) / r)));
+      q.p = shellP(front ? az : PI - az, el, 1.012 + 0.01 * Math.sin(u * PI));
+    }, { c: col, k, w: B.head, in: s.c, line: 0 });
+    strip(0, 0.12, PI - 0.1, 0.026, L.hat2 ?? 0xffffff, K.gloss);
+    for (const sx of [1, -1]) { strip(sx * 0.075, 0.3, 0.95, 0.012, 0x2a2c36, K.cloth); strip(sx * 0.12, 0.25, 0.7, 0.01, 0x2a2c36, K.cloth); strip(sx * 0.07, 2.2, 2.8, 0.012, 0x2a2c36, K.cloth); }
     for (const sx of [1, -1]) b.sweep(spline([add(s.c, [sx * 0.16, 0, 0.04]), C(sx * 0.135, -0.07, 0.04), C(sx * 0.07, -0.14, 0.06), C(0, -0.158, 0.07)]), () => [0.006, 0.003], { nu: 4, nv: 8, up: [sx, -0.5, 0], c: 0x2a2c36, w: B.head, line: 0.3 });
   },
   hardhat(b, L, s) {
@@ -134,7 +146,7 @@ const HATS = {
       { c, k: K.gloss, warp: (l, a, v, p) => { const f = 1 + 0.2 * Math.max(0, Math.cos(a)) * ss(0.17, 0.2, p[0]); return [l[0], l[1], l[2] * f]; } });
     b.sweep((t) => { const a = lerp(0.15, PI - 0.15, t); return add(s.c, s.R([0, Math.sin(a) * 0.158, Math.cos(a) * 0.183])); }, () => [0.02, 0.01], { nu: 8, nv: 12, shape: rrect(0.6), up: (t, p) => norm([0, p[1] - s.c[1], p[2] - s.c[2]]), c, k: K.gloss, w: B.head });
     if (L.lamp) {
-      const p = add(s.c, s.R([0, 0.07, 0.17]));
+      const p = add(s.c, s.R([0, 0.07, 0.168]));
       b.blob(p, [0.035, 0.035, 0.025], { c: 0x4a4a55, k: K.metal, w: B.head, nu: 12, nv: 8 });
       b.blob(add(p, [0, 0.004, 0.02]), [0.026, 0.026, 0.01], { c: 0xffe8a0, k: K.glow, w: B.head, nu: 12, nv: 6, line: 0 });
     }

@@ -371,21 +371,34 @@ export function buildBeard(b, L, H) {
     for (let i = -1; i <= 1; i++) H.clump(C(i * 0.014, -0.128, 0.108), C(i * 0.016, -0.145, 0.125), C(i * 0.01, -0.165, 0.115), C(i * 0.004, -0.19, 0.1), 0.018, 0.016, { ...o, up: [0, 0, 1], nv: 6 });
     return;
   }
-  const len = kind === 'long' ? 0.05 : kind === 'trim' ? 0.0 : 0.025;
+  const [len, bulk] = kind === 'long' ? [0.1, 0.02] : kind === 'trim' ? [0.02, 0.013] : [0.055, 0.028];
   stache(kind === 'trim' ? 1 : 1.2);
-  // shell over the jaw
-  const top = (a) => lerp(my - 0.022, -0.04, Math.pow(ss(0.35, 1.4, Math.abs(a)), 1.3));
-  const jawP = (a, t, off) => {
-    const y = lerp(top(a), -0.149, t), p = S.at(y, a), m = 1 - Math.abs(a) / 1.5;
-    const d = norm([Math.sin(a), -0.3 * t, Math.cos(a)]);
-    return add(mad(p, d, off * ss(0, 0.3, t)), [0, -len * 0.5 * m * t * t, 0.008 * t]);
+  // One sculpted mass over the jaw, with soft ridges and pointed tufts along its lower edge.
+  const tufts = 9, span = 1.5;
+  const top = (a) => lerp(my - 0.02, -0.03, Math.pow(ss(0.3, 1.4, Math.abs(a)), 1.2));
+  const tuft = (a) => { const f = ((a / span + 1) / 2) * tufts; return 1 - Math.abs((f % 1) * 2 - 1); };
+  const beardP = (a, t) => {
+    const aa = Math.abs(a), m = Math.max(0, 1 - (aa / 1.5) ** 1.6), edge = ss(1.62, 1.3, aa);
+    const tf = tuft(a), drop = (len * (0.25 + 0.75 * m) + 0.012) * (kind === 'trim' ? 0.9 + 0.15 * tf : 0.8 + 0.3 * tf) * edge;
+    // outer face down to the rim, then tuck back under the chin
+    const o = Math.min(1, t / 0.7), k = Math.max(0, (t - 0.7) / 0.3);
+    const y0 = top(a), y1 = lerp(-0.1, -0.146, Math.sqrt(m));
+    const p = S.at(lerp(y0, y1, o), a), d = [Math.sin(a), 0, Math.cos(a)];
+    const thick = bulk * (0.5 + 0.5 * m) * edge * ss(-0.05, 0.45, o) * (0.75 + 0.4 * tf) + 0.004;
+    let q = mad(p, d, thick * (1 - 0.35 * ss(0.7, 1, o)));
+    q = [q[0] * (1 - 0.25 * m * o * o * Math.min(1, len * 10)), q[1] - drop * o ** 1.7 - 0.012 * (1 - m) * o * edge, q[2] + 0.016 * m * o - 0.02 * (1 - m) * o];
+    if (k > 0) { const c = C(0, -0.125, -0.01); q = mix3(q, [lerp(q[0], c[0], 0.7), Math.max(q[1] + 0.025, c[1] - 0.03), lerp(q[2], c[2], 0.7)], k); }
+    return q;
   };
-  b.grid(b.seg(24, 16), 8, (u, v, q) => { const a = lerp(-1.45, 1.45, u); q.p = jawP(a, v, 0.012); q.u = a; q.v = 0.3 + v * 0.5; q.ao = 0.85; }, { c: tint(c, 0.9), c2, k: K.hair, w: B.head, in: C(0, -0.06, 0), f: 1 });
-  const n = b.q < 0.8 ? 11 : 13;
-  for (let i = 0; i < n; i++) {
-    const a = lerp(-1.35, 1.35, i / (n - 1)), m = 1 - Math.abs(a) / 1.4;
-    const p0 = jawP(a, 0.15, 0.0), d = norm([Math.sin(a), 0, Math.cos(a)]);
-    const p3 = add(jawP(a * 0.9, 0.8, 0.012), [0, -0.02 - len * (0.4 + 0.8 * m), 0.012 * m]);
-    H.clump(p0, mad(add(p0, [0, -0.025, 0]), d, 0.022), mad(add(p3, [0, 0.03, 0]), d, 0.022), p3, 0.036, 0.022, { ...o, up: d, sharp: 0.75, sway: len > 0.05 ? 0.25 : 0, bone: B.hairF, shade: 0.93 + 0.1 * ((i * 7) % 3) / 2 });
+  b.grid(tufts * 4, 12, (u, v, q) => {
+    const a = lerp(-span, span, u), tf = tuft(a);
+    q.p = beardP(a, v); q.u = 0.25; q.v = 0.35 + 0.5 * Math.min(1, v / 0.7);
+    q.c = tint(c, 0.9 + 0.12 * tf); q.ao = v > 0.72 ? 0.8 : 0.9 + 0.1 * tf;
+    q.n = norm([Math.sin(a), 0.1 - 0.5 * v, Math.cos(a) + 0.2]); q.nb = 0.5;
+    q.line = 0.8 * ss(0, 0.3, v);
+  }, { c, c2, k: K.hair, w: B.head, in: C(0, -0.08, 0), f: 1 });
+  if (kind !== 'trim') for (let i = -2; i <= 2; i++) {
+    const a = i * 0.36, d = norm([Math.sin(a), 0, Math.cos(a)]), p0 = beardP(a, 0.15), p3 = add(beardP(a, 0.7), [0, -0.012, 0.004]);
+    H.clump(p0, mad(mix3(p0, p3, 0.3), d, 0.012), mad(mix3(p0, p3, 0.7), d, 0.012), p3, 0.03, 0.012, { ...o, up: d, sharp: 1.1, nb: 0.5, line: 0.5, shade: i % 2 ? 0.96 : 1.04 });
   }
 }

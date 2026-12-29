@@ -147,7 +147,7 @@ export function buildBody(b, L) {
   const lx = D.legX;
   const legR = (y, extra = 0) => { const r = LEG(y); return [r[0] * k + extra, r[1] * k + extra, r[2], (k - 1) * 0.03]; };
   const legEnd = O.legEnd ?? 0.13; // where trousers stop
-  if (legEnd < 0.7 && !O.bareLegs) {
+    if (legEnd < 0.7 && !O.bareLegs) {
     limb(b, lx, legEnd, 0.80, (y, th) => {
       const r = LEG(y);
       const tr = TROUSER(y);

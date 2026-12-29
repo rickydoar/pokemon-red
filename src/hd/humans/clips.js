@@ -23,7 +23,7 @@ export const CLIPS = {
     P.mouth = Math.max(P.mouth, chatter(t) * 0.8 * w); P.brow -= 0.08 * beat * w; P.focus = w;
   } },
   nod: { dur: 0.9, fn(P, k, t, w) {
-    const n = Math.max(0, sin(k * Math.PI * 4 - 0.3)) ;
+    const n = Math.max(0, sin(k * Math.PI * 4 - 0.3));
     P.hdPitch += 0.32 * n * w; P.chPitch += 0.05 * n * w; P.smile += 0.003 * w; P.focus = w;
     P.shut = 0.5 * n * w;
   } },
@@ -48,11 +48,17 @@ export const CLIPS = {
     P.chPitch += -0.12 * shock + (0.32 + sigh) * drop + 0.08 * over;
     P.hipPitch += 0.12 * drop;
     P.hdPitch += -0.15 * shock + 0.22 * drop; P.hdYaw += 0.12 * sin(t * 1.6) * drop;
-    P.hy -= (0.3 + 0.03 * over) * drop; P.hz -= 0.04 * drop;
-    // one knee down
-    P.L.foot3.z += 0.2 * drop; P.R.foot3.z -= 0.3 * drop; P.R.pitch += 1.0 * drop;
-    P.ik(P.L, -0.04, -0.36, 0.16, [0.8, 0, -0.5], DOWN, 0.4, drop);
-    P.ik(P.R, 0.08, -0.4, 0.08, [0.5, 0, -1], IN, 0.7, drop, -0.1);
+    if (P.skirt) {
+      // skirts stay standing and hang forward with hands on the knees
+      P.hy -= (0.07 + 0.02 * over) * drop; P.chPitch += 0.15 * drop;
+      for (const S of P.sides) P.ik(S, -0.04, -0.4, 0.04, [0.6, 0, -1], BACK, 0.4, drop, -0.1);
+    } else {
+      // one knee down
+      P.hy -= (0.3 + 0.03 * over) * drop; P.hz -= 0.04 * drop;
+      P.L.foot3.z += 0.2 * drop; P.R.foot3.z -= 0.3 * drop; P.R.pitch += 1.0 * drop;
+      P.ik(P.L, -0.04, -0.36, 0.16, [0.8, 0, -0.5], DOWN, 0.4, drop);
+      P.ik(P.R, 0.08, -0.4, 0.08, [0.5, 0, -1], IN, 0.7, drop, -0.1);
+    }
     P.wide = shock; P.mouth = Math.max(P.mouth, 0.7 * shock);
     P.shut = 0.7 * drop; P.brow -= 0.3 * drop; P.smile -= 0.01 * drop; P.gloom = 0.8 * drop; P.focus = Math.max(shock, drop);
   } },
@@ -187,5 +193,5 @@ const HOLD = { at: [0.1, -0.26, 0.2], palm: IN, up: [0.12, 1, 0.12] };
 const CARRY = { at: [0.14, -0.36, 0.06], palm: IN, up: [0, 1, 0] };
 const READ = { at: [0.1, -0.25, 0.2], palm: [-0.8, 0.5, 0.2], up: [-0.1, 0.9, -0.4], face: 1 };
 const SHOW = { at: [0.06, -0.2, 0.26], palm: [-0.5, 0.8, 0], up: [0, 1, 0] };
-export const GRIPS = { net: { ...HOLD, up: [0.14, 1, 0.2] }, rod: { ...HOLD, up: [0.2, 1, 0.3] }, cane: { at: [0.1, -0.36, 0.14], palm: IN, up: [0, 1, -0.05] }, staff: { ...HOLD, up: [0.04, 1, 0.03] }, pole: { at: [0.12, -0.34, 0.16], palm: IN, up: [0, 1, 0.05] },
+export const GRIPS = { net: { ...HOLD, up: [0.14, 1, 0.2] }, rod: { ...HOLD, up: [0.16, 1, 0.15] }, cane: { at: [0.1, -0.36, 0.14], palm: IN, up: [0, 1, -0.05] }, staff: { ...HOLD, up: [0.04, 1, 0.03] }, pole: { at: [0.12, -0.34, 0.16], palm: IN, up: [0, 1, 0.05] },
   clip: READ, book: READ, fossil: SHOW, nugget: SHOW, can: CARRY, bucket: CARRY, hammer: HOLD, baton: HOLD };
