@@ -63,10 +63,24 @@ export function palm(K, x, y, z, h, lean = 0.15) {
   const [tx, ty, tz] = pts[8];
   set(K, 0x8a6a40); K.ball(tx, ty - h * 0.02, tz, h * 0.05, h * 0.045, h * 0.05, 6, 4);
   K.phase = K.R();
-  const n = QUALITY.low ? 7 : 10;
+  const n = QUALITY.low ? 8 : 11, nl = QUALITY.low ? 6 : 9;
   for (let i = 0; i < n; i++) {
-    const up = i % 2;
-    leaf(K, tx, ty, tz, (i / n) * 6.283 + K.rnd(-0.2, 0.2), h * K.rnd(0.5, 0.62), h * 0.17, up ? 0.75 : 0.4, up ? 0.85 : 0.8, up ? C.leaf2 : C.leaf, h * 0.025);
+    const up = i % 3 === 0, yaw = (i / n) * 6.283 + K.rnd(-0.2, 0.2), cx = Math.cos(yaw), cz = Math.sin(yaw);
+    const len = h * K.rnd(0.5, 0.62), rise = up ? 0.9 : 0.5, droop = up ? 1.0 : 0.95;
+    const at = (t) => [tx + cx * len * t * 0.9, ty + len * (rise * t - droop * t * t), tz + cz * len * t * 0.9];
+    const base = mix(C.leaf, C.leaf2, up ? 0.7 : K.rnd(0, 0.4));
+    leaf(K, tx, ty, tz, yaw, len, h * 0.07, rise * 1.0, droop, base, h * 0.025);
+    set(K, base, 0, FX.leaf);
+    for (let j = 1; j <= nl; j++) {
+      const t = j / (nl + 1), p = at(t), w = len * 0.26 * Math.sin(Math.PI * (0.15 + t * 0.8));
+      for (const sd of [-1, 1]) for (const fl of [1, -1]) {
+        K.col(mix(base, C.leaf2, t * 0.5));
+        const V = (f, o, dn, k) => { K.sway = h * 0.025 * t; return K.v(p[0] + cx * f - cz * o * sd, p[1] - dn, p[2] + cz * f + cx * o * sd, cx * 0.3 - cz * sd * 0.4, fl, cz * 0.3 + cx * sd * 0.4, 0, 0, k * (fl > 0 ? 1 : 0.8)); };
+        const a = V(-len * 0.05, 0, 0, 0.7), b = V(len * 0.06, 0, 0, 0.8), m = V(len * 0.1, w * 0.6, w * 0.15, 1), e = V(len * 0.14, w, w * 0.5, 1.1);
+        K.quad(a, b, e, m);
+      }
+    }
+    K.sway = 0;
   }
 }
 

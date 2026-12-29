@@ -173,9 +173,10 @@ export class WaterFX {
               a=(m*.15+m2*.45)*smoothstep(1.,.6,e)*(.4+.6*f)*smoothstep(0.,.1,f);
               c=mix(light*lit*1.1,foamL*1.05,m2);
             } else {
-              float m=s1.r*.45+s1.g*.45+s2.g*.35+s3.a*.4;
-              a=clamp(.55+smoothstep(.35,.8,m)*.4+grad*.1,0.,.95);
-              c=mix(mix(mid,light,.35+grad*.4)*lit*1.1, foamL*1.05, clamp(smoothstep(.6,1.,m)*.8+(1.-smoothstep(0.,.06,f))+smoothstep(.8,1.,f),0.,1.));
+              vec4 c1=texture2D(uStroke, vec2(X/3., Y*.5-uTime*.7)); vec4 c2=texture2D(uFoam, vec2(X/4., Y*.8-uTime*1.1));
+              float m=c1.r*.4+c1.g*.35+c2.b*.5;
+              a=clamp(.5+smoothstep(.4,.9,m)*.35+grad*.15,0.,.92);
+              c=mix(mix(mid,light,.55+grad*.3)*lit*1.1, foamL*1.05, clamp(smoothstep(.6,1.1,m)*.7+(1.-smoothstep(0.,.06,f))+smoothstep(.8,1.,f),0.,1.));
             }
           }
           if (a<.01) discard;
@@ -195,7 +196,7 @@ export class WaterFX {
           vec3 S=normalize(cross(T,ref)), Bv=cross(T,S);
           vec3 n=S*cos(aC.y)+Bv*sin(aC.y);
           float r=aC.w;
-          if(aD.w>.5){ r*=mix(.7,1.9,t*t)*(1.-smoothstep(.82,1.,t)*.8); c.xz+=vec2(sin(uTime*3.+t*5.+aD.z*9.),cos(uTime*2.6+t*4.))*aC.w*.25*t; }
+          if(aD.w>.5){ r*=mix(.8,2.3,pow(t,1.5))*(1.-smoothstep(.8,1.,t)*.7); c.xz+=vec2(sin(uTime*3.+t*5.+aD.z*9.),cos(uTime*2.6+t*4.))*aC.w*.25*t; }
           else r*=mix(.8,1.7,t);
           r*=1.+.12*sin(t*20.-uTime*9.+aD.z*20.);
           vW=c+n*r; vN=n; vI=vec4(t,aC.y/6.2832,aD.z,aD.w); vL=length(aB-position)+aC.z;
@@ -211,7 +212,7 @@ export class WaterFX {
           float m=s.r*.4+s.g*.5+q.b*.5;
           float body=smoothstep(.05,.6,nv+(m-.5)*.5);
           float a=body*mix(.8,.95,t);
-          if(vI.w>.5) a*=1.-smoothstep(.7,1.,t+(q.r-.5)*.35);
+          if(vI.w>.5) a*=(1.-smoothstep(.6,1.,t+(q.r-.5)*.4))*mix(1.,.75,t);
           else a*=smoothstep(0.,.03,t);
           float l=.75+.35*smoothstep(-.2,.6,dot(N,uSunDir));
           vec3 c=mix(vec3(.12,.62,.95)*lit*1.15, foamL*1.08, clamp(smoothstep(.45,.95,m)*.6+t*.45+(1.-nv)*.35,0.,1.))*l;
