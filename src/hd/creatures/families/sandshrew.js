@@ -452,6 +452,14 @@ export class Limb {
   }
 }
 
+/** Position of a bone (plus a bind-space offset) in root space. */
+export function boneAt(ctx, bone, off, out) {
+  relTo(bone, ctx.bones[0], out, _hq);
+  if (off) out.add(_v.set(off[0], off[1], off[2]).applyQuaternion(_hq));
+  return out;
+}
+export function boneQ(ctx, bone, out) { relTo(bone, ctx.bones[0], _w, out); return out; }
+
 /** Walk cycle sample: returns [forward -1..1, lift 0..1] for a phase in radians. */
 export function stepCycle(ph, duty = 0.55) {
   const u = (((ph / (Math.PI * 2)) % 1) + 1) % 1;
