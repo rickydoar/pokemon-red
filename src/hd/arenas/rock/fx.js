@@ -1,0 +1,151 @@
+import * as THREE from 'three';
+import { rng } from '../../../core.js';
+import { shader, QUALITY } from '../../shared.js';
+
+// Fire, embers, light shafts and drifting motes. Each effect is one draw call.
+
+function quads(list, per, fill, sizes) {
+  const n = list.length * per, pos = new Float32Array(n * 12), idx = new Uint32Array(n * 6);
+  const A = Object.fromEntries(Object.entries(sizes).map(([k, s]) => [k, new Float32Array(n * 4 * s)]));
+  const corner = new Float32Array(n * 8);
+  let q = 0;
+  list.forEach((it, i) => {
+    for (let j = 0; j < per; j++, q++) {
+      const d = fill(it, i, j);
+      [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach((c, k) => {
+        const v = q * 4 + k; pos.set(d.p, v * 3); corner.set(c, v * 2);
+        for (const a in sizes) A[a].set(d[a], v * sizes[a]);
+      });
+      idx.set([q * 4, q * 4 + 1, q * 4 + 2, q * 4, q * 4 + 2, q * 4 + 3], q * 6);
+    }
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aQ', new THREE.BufferAttribute(corner, 2));
+  for (const a in sizes) g.setAttribute(a, new THREE.BufferAttribute(A[a], sizes[a]));
+  g.setIndex(new THREE.BufferAttribute(idx, 1));
+  return g;
+}
+function fxMesh(g, m, order = 6) { const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.renderOrder = order; return o; }
+const ADD = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide };
+
+/** Stylized flames. list: [{x,y,z,s}] where s is roughly the bowl radius. */
+export function makeFlames(list, F) {
+  const R = rng(77);
+  const g = quads(list, 3, (f, i, j) => ({ p: [f.x, f.y, f.z], aD: [f.s, R() * 10, j, f.s * (f.tall ?? 1)] }), { aD: 4 });
+  const m = shader({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uExcite: F.uExcite },
+    vertexShader: /* glsl */`
+      attribute vec2 aQ; attribute vec4 aD; uniform float uExcite; varying vec2 vQ; varying vec3 vD; varying vec3 vW;
+      void main(){
+        vec3 toC = cameraPosition - position; vec3 rt = normalize(vec3(toC.z, 0., -toC.x) + vec3(1e-5,0.,0.));
+        vec3 fw = normalize(vec3(toC.x, 0., toC.z) + vec3(0.,0.,1e-5));
+        float L = aD.z, s = aD.x;
+        float w = s*(L==0. ? 1.05 : .7), h = aD.w*(L==0. ? 2.6 : L==1. ? 1.9 : 1.6)*(1.+uExcite*.45);
+        float off = L==1. ? .3 : L==2. ? -.32 : 0.;
+        vQ = vec2(aQ.x, aQ.y*.5+.5); vD = vec3(aD.y, L, s);
+        vec3 c = position + rt*(aQ.x*w + off*s) + fw*(.12+.08*L)*s + vec3(0., vQ.y*h - .08*s, 0.);
+        c.xz += uWind.xy*vQ.y*vQ.y*.25*s*uWind.z;
+        vW = c; gl_Position = projectionMatrix*viewMatrix*vec4(c,1.);
+      }`,
+    fragmentShader: /* glsl */`
+      varying vec2 vQ; varying vec3 vD; varying vec3 vW;
+      void main(){
+        float t = uTime, sd = vD.x, y = vQ.y;
+        float n1 = texture2D(uNoise, vec2(vQ.x*.18+sd, y*.28 - t*.5)).r;
+        float n2 = texture2D(uNoise, vec2(vQ.x*.4+sd*1.7, y*.5 - t*.85)).g;
+        float x = vQ.x + (n1-.5)*.8*y + sin(t*4.5+sd+y*5.)*.1*y;
+        float body = .62*sqrt(max(1.-y,0.))*(1.-y*.55)*mix(.75,1.,smoothstep(0.,.2,y));
+        float f = (body - abs(x))*2.4 - (n2-.35)*1.9*smoothstep(.15,.9,y) - smoothstep(.75,1.,y);
+        f -= smoothstep(.8,1.,abs(vQ.x));
+        float a = smoothstep(.0,.06,f)*smoothstep(0.,.05,y);
+        if (a < .01) discard;
+        float heat = f - y*.9 + (vD.y>0. ? .1 : 0.);
+        vec3 c = vec3(1.7,.22,.03);
+        c = mix(c, vec3(2.3,.72,.08), smoothstep(.18,.24,heat));
+        c = mix(c, vec3(3.0,1.9,.6), smoothstep(.62,.7,heat));
+        gl_FragColor = vec4(hdDim(hdFog(c, vW)), a*.96);
+      }`,
+  });
+  return fxMesh(g, m, 6);
+}
+
+/** Soft additive halos. list: [{x,y,z,r,c:[r,g,b]}] */
+export function makeHalos(list, F) {
+  const g = quads(list, 1, (h, i) => ({ p: [h.x, h.y, h.z], aD: [h.r, i * 1.7, h.push ?? 0.5], aC: h.c }), { aD: 3, aC: 3 });
+  const m = shader({
+    ...ADD, uniforms: { uExcite: F.uExcite },
+    vertexShader: /* glsl */`
+      attribute vec2 aQ; attribute vec3 aD; attribute vec3 aC; uniform float uExcite; varying vec2 vQ; varying vec3 vC;
+      void main(){
+        vec4 mv = viewMatrix*vec4(position,1.);
+        float d = length(mv.xyz);
+        mv.xyz -= mv.xyz/max(d,1e-3)*min(aD.z, d*.5);
+        mv.xy += aQ*aD.x;
+        vQ = aQ; vC = aC*(.9+.1*sin(uTime*7.+aD.y))*(1.+uExcite*.6)*(1.-uDim*.7)*smoothstep(1.,4.,d);
+        gl_Position = projectionMatrix*mv;
+      }`,
+    fragmentShader: `varying vec2 vQ; varying vec3 vC; void main(){ float r = max(1.-length(vQ),0.); gl_FragColor = vec4(vC*r*r*r, 1.); }`,
+  });
+  return fxMesh(g, m, 7);
+}
+
+/** Rising embers above each flame, plus optional ambient motes in a box. */
+export function makeSparks(list, { per = 10, rise = 4, col = [3, 1.1, 0.25], size = 0.05, speed = 0.45, spread = 0.5, drift = 0 } = {}) {
+  const R = rng(list.length * 31 + per);
+  per = Math.max(1, Math.round(per * QUALITY.k));
+  const g = quads(list, per, (f) => { const s = f.s ?? 1; return { p: [f.x + (R() - 0.5) * spread * s, f.y, f.z + (R() - 0.5) * spread * s], aD: [R(), 0.6 + R() * 0.8, s, R() * 6.28] }; }, { aD: 4 });
+  const m = shader({
+    ...ADD, uniforms: { uP: { value: new THREE.Vector4(rise, size, speed, drift) }, uC: { value: new THREE.Vector3(...col) } },
+    vertexShader: /* glsl */`
+      attribute vec2 aQ; attribute vec4 aD; uniform vec4 uP; varying vec2 vQ; varying float vA;
+      void main(){
+        float k = fract(uTime*uP.z*aD.y + aD.x);
+        vec3 c = position; float s = aD.z;
+        c.y += k*uP.x*s;
+        c.x += sin(k*6.+aD.w)*.35*s*k + uWind.x*k*k*uP.w;
+        c.z += cos(k*5.+aD.w*1.3)*.35*s*k + uWind.y*k*k*uP.w;
+        vec4 mv = viewMatrix*vec4(c,1.);
+        float d = -mv.z;
+        float r = uP.y*s*aD.y*(1.-k*.6);
+        float rr = max(r, d*.0016);
+        mv.xy += aQ*rr*vec2(1., 1.3);
+        vQ = aQ; vA = smoothstep(0.,.1,k)*(1.-smoothstep(.5,1.,k))*(r/rr)*(.6+.4*sin(uTime*13.+aD.w*9.))*smoothstep(.5,2.5,d);
+        gl_Position = projectionMatrix*mv;
+      }`,
+    fragmentShader: `uniform vec3 uC; varying vec2 vQ; varying float vA; void main(){ float r = max(1.-length(vQ),0.); gl_FragColor = vec4(uC*vA*r*r, 1.); }`,
+  });
+  return fxMesh(g, m, 8);
+}
+
+/** Light shafts: axial billboards from `a` (source) to `b`. list: [{a,b,w0,w1,i}] */
+export function makeShafts(list, col = [1, 0.8, 0.55], gain = 1) {
+  const R = rng(5);
+  const g = quads(list, 1, (s) => ({ p: s.a, aB: [...s.b, s.i ?? 1], aD: [s.w0, s.w1, R() * 10, 0] }), { aB: 4, aD: 4 });
+  const m = shader({
+    ...ADD, uniforms: { uC: { value: new THREE.Vector3(...col).multiplyScalar(gain) } },
+    vertexShader: /* glsl */`
+      attribute vec2 aQ; attribute vec4 aB; attribute vec4 aD; varying vec2 vQ; varying vec3 vW; varying vec2 vI;
+      void main(){
+        float t = aQ.y*.5+.5;
+        vec3 ax = normalize(aB.xyz-position), c = mix(position, aB.xyz, t);
+        vec3 toC = normalize(cameraPosition-c);
+        vec3 sd = cross(ax,toC); sd /= max(length(sd),1e-4);
+        vW = c + sd*aQ.x*mix(aD.x,aD.y,t);
+        vQ = vec2(aQ.x,t); vI = vec2(aB.w*(1.-smoothstep(.75,.97,abs(dot(ax,toC)))), aD.z);
+        gl_Position = projectionMatrix*viewMatrix*vec4(vW,1.);
+      }`,
+    fragmentShader: /* glsl */`
+      uniform vec3 uC; varying vec2 vQ; varying vec3 vW; varying vec2 vI;
+      void main(){
+        float e = max(1.-abs(vQ.x),0.); e = e*e*(3.-2.*e);
+        float st = texture2D(uNoise, vec2(vQ.x*.35+vI.y+uTime*.004, vI.y*.3)).r;
+        float st2 = texture2D(uNoise, vec2(vQ.x*.9+vI.y, uTime*.01)).g;
+        float dust = texture2D(uNoise, vec2(vQ.x*.2+vI.y, vQ.y*.8-uTime*.02)).g;
+        float along = smoothstep(0.,.25,vQ.y)*(1.-smoothstep(.9,1.,vQ.y))*mix(1.,.6,vQ.y);
+        float near = smoothstep(3.,14.,length(vW-cameraPosition));
+        float a = e*along*(.35+1.1*st*st+.4*st2)*(.75+.5*dust)*vI.x*near*(1.-uDim);
+        gl_FragColor = vec4(uC*a, 1.);
+      }`,
+  });
+  return fxMesh(g, m, 9);
+}
