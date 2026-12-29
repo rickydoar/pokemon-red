@@ -6,6 +6,7 @@ import { ZONE, BUILDING, CAVES, RESERVED } from './world.js';
 import { wait } from './core.js';
 
 const healed = () => { G.S.party.forEach(healMon); G.refreshHud(); };
+const gotBadge = async (id, name) => { if (await G.celebrate?.('badge', id)) return; sfx('badge'); await say('', `You earned the ${name} Badge!`); };
 const gotItem = async (id, n = 1) => { give(id, n); sfx('item'); await G.celebrate?.('item', id, n); await say('', `${G.S.name} received ${n > 1 ? n + '× ' : ''}${ITEMS[id].name}!`); };
 const along = (zid, t, off = 0) => {
   const p = ZONE[zid].pts, L = []; let tot = 0;
@@ -111,7 +112,7 @@ npc('p_gym', 'brock', 'Brock', 'brock', 0, -9.5, { talk: async () => {
   if (flag('brock')) return say('Brock', 'The road east leads through Mt. Moon. Stay steady.');
   await say('Brock', 'I\'m Brock, leader of the Pewter Gym. My Pokémon and I were shaped by this mountain stone.', 'Show me whether your resolve is harder than rock.');
   if (!await G.fight({ team: [['geodude', 10, ['tackle', 'rockthrow', 'harden']], ['onix', 12, ['tackle', 'rocktomb', 'screech', 'harden']]], trainer: { name: 'Leader Brock', look: 'brock', smart: 0.45, boss: true, soft: 0.65, prize: 1500 }, biome: 'rock' })) return;
-  setFlag('brock'); G.S.badges.push('boulder'); await say('Brock', 'I misjudged you. Your team bends where mine would break.'); sfx('badge'); await G.celebrate?.('badge', 'boulder'); await say('', 'You earned the Boulder Badge!');
+  setFlag('brock'); G.S.badges.push('boulder'); await say('Brock', 'I misjudged you. Your team bends where mine would break.'); await gotBadge('boulder', 'Boulder');
   await gotItem('tm_bomb'); await gotItem('revive', 1); healed(); await say('Brock', 'Use that disc from your bag to teach Rock Tomb. Marts will now stock better supplies for you.');
 } });
 
@@ -151,7 +152,7 @@ npc('c_gym', 'misty', 'Misty', 'misty', 0, -9.5, { talk: async () => {
   if (flag('misty')) return say('Misty', 'Cross Nugget Bridge and find Bill. He\'s odd, but brilliant.');
   await say('Misty', 'So you\'re the new challenger. I\'m Misty, and my strategy is simple: all-out attack with Water types.', 'Ready to get soaked?');
   if (!await G.fight({ team: [['staryu', 17, ['waterpulse', 'swift', 'tackle', 'harden']], ['starmie', 20, ['waterpulse', 'swift', 'watergun', 'confusion']]], trainer: { name: 'Leader Misty', look: 'misty', smart: 0.55, boss: true, surge: true, prize: 2500 }, biome: 'water' })) return;
-  setFlag('misty'); G.S.badges.push('cascade'); await say('Misty', 'Whoa. You really rode that wave. Take this, you earned it.'); sfx('badge'); await G.celebrate?.('badge', 'cascade'); await say('', 'You earned the Cascade Badge!'); await gotItem('tm_pulse'); await gotItem('superpotion', 3); healed();
+  setFlag('misty'); G.S.badges.push('cascade'); await say('Misty', 'Whoa. You really rode that wave. Take this, you earned it.'); await gotBadge('cascade', 'Cascade'); await gotItem('tm_pulse'); await gotItem('superpotion', 3); healed();
 } });
 // ---------------- Nugget Bridge ----------------
 const bridge = [['Bug Catcher Sol', 'bug4', [['butterfree', 15], ['beedrill', 15]], 'Bridge rule number one: nobody crosses for free!', 'Rule two: lose gracefully.'],

@@ -216,8 +216,14 @@ export function createPlay({ camera, C, P, hud, chase, follower }) {
     async reward(kind, id, n = 1) {
       if (G.autoDialog || quiet() || !G.area) return;
       const r = describe(kind, id, n);
-      // the battle already staged this badge, so keep the hand-over brief
-      if (kind === 'badge' && staged === id) { r.big = false; staged = null; }
+      // the battle already staged this badge, so the hand-over needs no second announcement
+      if (kind === 'badge' && staged === id) {
+        staged = null; endReward(); const f = follower();
+        if (ctx.partner?.h) doGesture(ctx.partner.h, 'give');
+        doGesture(P.h, 'fistpump'); if (f) cheer(f, true);
+        fx.confetti(P.x, P.h.obj.position.y + 1.5, P.z, [0xff5a4a, 0xffd04a, 0x5ab0ff, 0x6ae08a, 0xffffff], 30);
+        return true;
+      }
       endReward(); reward = r; rewardSeen = false; showReward(r);
       const y = P.h.obj.position.y, f = follower();
       if (ctx.partner?.prop === 'fossil' && ctx.partner.id === id) ctx.partner.fx.hide(fx);
@@ -231,7 +237,6 @@ export function createPlay({ camera, C, P, hud, chase, follower }) {
       } else {
         fx.sparkle(P.x, y + 1.6, P.z, r.col, 8, 2, { s: 0.8 });
         if (ctx.partner?.h) doGesture(ctx.partner.h, 'give');
-        if (kind === 'badge') { doGesture(P.h, 'fistpump'); if (f) cheer(f, true); fx.confetti(P.x, y + 1.5, P.z, [0xff5a4a, 0xffd04a, 0x5ab0ff, 0x6ae08a, 0xffffff], 30); }
       }
     },
 

@@ -254,7 +254,7 @@ function updateWorld(dt) {
     if (hit('KeyU')) { unstick(); play.jump.reset(); }
     const room = A.indoor && !A.cave;
     const orbit = input.dragX * 0.006 + ((held('KeyR') ? 1 : 0) - (held('KeyQ') ? 1 : 0)) * dt * 2.2;
-    const follow = canFollow(A) && !G.freeCam && !G.showcase && !G.trailer && !G.steer;
+    const follow = canFollow(A) && !G.freeCam && !G.trailer && !G.steer;
     C.yaw -= orbit; if (follow && (orbit || input.dragY)) chase.manual(-orbit); if (follow && input.wheel) chase.zoomed();
     C.pitch = clamp(C.pitch + input.dragY * 0.004, 0.08, 1.2); if (room) { const my = A.cam?.maxYaw ?? 0.6; C.yaw = clamp(C.yaw, -my, my); C.pitch = Math.max(C.pitch, A.cam?.minPitch ?? 0.5); }
     C.dist = clamp(C.dist + input.wheel * 0.01, 3.5, A.cam?.maxDist ?? (A.indoor ? 16 : 13));
