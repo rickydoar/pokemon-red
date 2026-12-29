@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { FIELD_GLSL } from '../field.js';
 import { LOOK, QUALITY } from '../shared.js';
+import { findPlazas, plazaUniform } from './biome.js';
 
 // Shared ground description used by both the terrain and the grass.
 
@@ -18,19 +19,85 @@ function chamfer(inside, nx, nz, cap) {
   const D = new Float32Array(nx * nz);
   for (let i = 0; i < D.length; i++) D[i] = inside[i] ? cap : 0;
   const dg = 1.4142;
-  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
-    const k = j * nx + i; let d = D[k]; if (d === 0) continue;
-    if (i > 0) d = Math.min(d, D[k - 1] + 1);
-    if (j > 0) { d = Math.min(d, D[k - nx] + 1); if (i > 0) d = Math.min(d, D[k - nx - 1] + dg); if (i < nx - 1) d = Math.min(d, D[k - nx + 1] + dg); }
+  for (let j = 0; j < nz; j++) for (let i = 0, k = j * nx; i < nx; i++, k++) {
+    let d = D[k]; if (d === 0) continue;
+    let v;
+    if (i > 0 && (v = D[k - 1] + 1) < d) d = v;
+    if (j > 0) {
+      if ((v = D[k - nx] + 1) < d) d = v;
+      if (i > 0 && (v = D[k - nx - 1] + dg) < d) d = v;
+      if (i < nx - 1 && (v = D[k - nx + 1] + dg) < d) d = v;
+    }
     D[k] = d;
   }
-  for (let j = nz - 1; j >= 0; j--) for (let i = nx - 1; i >= 0; i--) {
-    const k = j * nx + i; let d = D[k]; if (d === 0) continue;
-    if (i < nx - 1) d = Math.min(d, D[k + 1] + 1);
-    if (j < nz - 1) { d = Math.min(d, D[k + nx] + 1); if (i < nx - 1) d = Math.min(d, D[k + nx + 1] + dg); if (i > 0) d = Math.min(d, D[k + nx - 1] + dg); }
+  for (let j = nz - 1; j >= 0; j--) for (let i = nx - 1, k = j * nx + i; i >= 0; i--, k--) {
+    let d = D[k]; if (d === 0) continue;
+    let v;
+    if (i < nx - 1 && (v = D[k + 1] + 1) < d) d = v;
+    if (j < nz - 1) {
+      if ((v = D[k + nx] + 1) < d) d = v;
+      if (i < nx - 1 && (v = D[k + nx + 1] + dg) < d) d = v;
+      if (i > 0 && (v = D[k + nx - 1] + dg) < d) d = v;
+    }
     D[k] = d;
   }
   return D;
+}
+
+// Chamfer distance to the nearest cell of the other class, for both classes in one sweep.
+// Same result as chamfer(ins) where ins is set and chamfer(!ins) elsewhere.
+function chamferBoth(ins, nx, nz, cap) {
+  const D = new Float32Array(nx * nz), dg = 1.4142;
+  for (let k = 0; k < D.length; k++) D[k] = cap;
+  for (let j = 0; j < nz; j++) for (let i = 0, k = j * nx; i < nx; i++, k++) {
+    let d = D[k], v; const c = ins[k];
+    if (i > 0 && (v = ins[k - 1] === c ? D[k - 1] + 1 : 1) < d) d = v;
+    if (j > 0) {
+      if ((v = ins[k - nx] === c ? D[k - nx] + 1 : 1) < d) d = v;
+      if (i > 0 && (v = ins[k - nx - 1] === c ? D[k - nx - 1] + dg : dg) < d) d = v;
+      if (i < nx - 1 && (v = ins[k - nx + 1] === c ? D[k - nx + 1] + dg : dg) < d) d = v;
+    }
+    D[k] = d;
+  }
+  for (let j = nz - 1; j >= 0; j--) for (let i = nx - 1, k = j * nx + i; i >= 0; i--, k--) {
+    let d = D[k], v; const c = ins[k];
+    if (i < nx - 1 && (v = ins[k + 1] === c ? D[k + 1] + 1 : 1) < d) d = v;
+    if (j < nz - 1) {
+      if ((v = ins[k + nx] === c ? D[k + nx] + 1 : 1) < d) d = v;
+      if (i < nx - 1 && (v = ins[k + nx + 1] === c ? D[k + nx + 1] + dg : dg) < d) d = v;
+      if (i > 0 && (v = ins[k + nx - 1] === c ? D[k + nx - 1] + dg : dg) < d) d = v;
+    }
+    D[k] = d;
+  }
+  return D;
+}
+
+// Cheaper stand-in for traceSlope on very large fields. Each cell points at its fall-line
+// neighbour and the extremes are propagated along those links in a few ordered sweeps.
+function sweepSlope(H, NX, NZ, steep, nx, nz, maxSteps) {
+  const n = nx * nz, top = new Float32Array(H), foot = new Float32Array(H);
+  const up = new Int32Array(n).fill(-1), dn = new Int32Array(n).fill(-1), lu = new Uint8Array(n), ld = new Uint8Array(n);
+  for (let j = 1; j < nz - 1; j++) for (let i = 1, k = j * nx + 1; i < nx - 1; i++, k++) {
+    if (!steep[k]) continue;
+    const dx = -NX[k], dz = -NZ[k], ax = Math.abs(dx), az = Math.abs(dz);
+    if (ax + az < 1e-4) continue;
+    const sx = ax > az * 0.4142 ? (dx > 0 ? 1 : -1) : 0, sz = az > ax * 0.4142 ? (dz > 0 ? nx : -nx) : 0, o = sx + sz;
+    if (H[k + o] >= H[k]) { up[k] = k + o; top[k] = H[k + o]; lu[k] = 1; }
+    if (H[k - o] <= H[k]) { dn[k] = k - o; foot[k] = H[k - o]; ld[k] = 1; }
+  }
+  const lim = Math.min(250, maxSteps);
+  const run = (link, E, len) => {
+    for (let pass = 0; pass < 4; pass++) {
+      const fwd = pass & 1, st = fwd ? 1 : -1;
+      for (let k = fwd ? 0 : n - 1; k >= 0 && k < n; k += st) {
+        const m = link[k]; if (m < 0 || link[m] < 0) continue;
+        const l = len[m];
+        if (l < lim) { E[k] = E[m]; len[k] = l + 1; } else { E[k] = H[m] + (E[m] - H[m]) * (1 - 1 / lim); len[k] = lim; }
+      }
+    }
+  };
+  run(up, top, lu); run(dn, foot, ld);
+  return [top, foot];
 }
 
 function boxBlur(src, nx, nz, r) {
@@ -38,32 +105,35 @@ function boxBlur(src, nx, nz, r) {
   for (let j = 0; j < nz; j++) {
     const o = j * nx; let s = 0;
     for (let i = -r; i <= r; i++) s += src[o + Math.min(nx - 1, Math.max(0, i))];
-    for (let i = 0; i < nx; i++) { tmp[o + i] = s * inv; s += src[o + Math.min(nx - 1, i + r + 1)] - src[o + Math.max(0, i - r)]; }
+    for (let i = 0; i < nx; i++) { tmp[o + i] = s * inv; s += src[o + (i + r + 1 < nx ? i + r + 1 : nx - 1)] - src[o + (i > r ? i - r : 0)]; }
   }
-  for (let i = 0; i < nx; i++) {
-    let s = 0;
-    for (let j = -r; j <= r; j++) s += tmp[Math.min(nz - 1, Math.max(0, j)) * nx + i];
-    for (let j = 0; j < nz; j++) { out[j * nx + i] = s * inv; s += tmp[Math.min(nz - 1, j + r + 1) * nx + i] - tmp[Math.max(0, j - r) * nx + i]; }
+  // vertical pass runs row by row for cache locality
+  const acc = new Float64Array(nx);
+  for (let j = -r; j <= r; j++) { const o = Math.min(nz - 1, Math.max(0, j)) * nx; for (let i = 0; i < nx; i++) acc[i] += tmp[o + i]; }
+  for (let j = 0; j < nz; j++) {
+    const o = j * nx, add = Math.min(nz - 1, j + r + 1) * nx, rem = Math.max(0, j - r) * nx;
+    for (let i = 0; i < nx; i++) { const s = acc[i]; out[o + i] = s * inv; acc[i] = s + (tmp[add + i] - tmp[rem + i]); }
   }
   return out;
 }
 
 // For each steep cell, walk along the local fall line to where the ground levels off.
 function traceSlope(H, NX, NZ, steep, nx, nz, sign, maxSteps) {
-  const E = Float32Array.from(H);
+  const E = new Float32Array(H);
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
     const k0 = j * nx + i; if (!steep[k0]) continue;
     let x = i, y = j, h = H[k0], dx = -NX[k0] * sign, dz = -NZ[k0] * sign;
     for (let s = 0; s < maxSteps; s++) {
-      const l = Math.hypot(dx, dz); if (l < 1e-4) break;
-      x += dx / l; y += dz / l;
+      const l = Math.sqrt(dx * dx + dz * dz); if (l < 1e-4) break;
+      const ux = dx / l, uz = dz / l;
+      x += ux; y += uz;
       const ci = Math.round(x), cj = Math.round(y);
       if (ci < 0 || cj < 0 || ci >= nx || cj >= nz) break;
       const k = cj * nx + ci;
       if ((H[k] - h) * sign < 0) break;
       h = H[k];
       if (!steep[k]) break;
-      dx = dx / l + -NX[k] * sign; dz = dz / l + -NZ[k] * sign;
+      dx = ux + -NX[k] * sign; dz = uz + -NZ[k] * sign;
     }
     E[k0] = h;
   }
@@ -112,19 +182,19 @@ export function groundData(F) {
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
     const k = j * nx + i, l = i > 0 ? k - 1 : k, r = i < nx - 1 ? k + 1 : k, u = j > 0 ? k - nx : k, d = j < nz - 1 ? k + nx : k;
     const dx = (H[r] - H[l]) / ((r - l) * step), dz = (H[d] - H[u]) / (((d - u) / nx) * step);
-    const inv = 1 / Math.hypot(dx, 1, dz);
+    const inv = 1 / Math.sqrt(dx * dx + 1 + dz * dz);
     NX[k] = -dx * inv; NY[k] = inv; NZ[k] = -dz * inv;
     steep[k] = dx * dx + dz * dz > 0.36 || rock[k] > 0.2 ? 1 : 0;
   }
-  const topS = traceSlope(H, NX, NZ, steep, nx, nz, 1, cells(12)), footS = traceSlope(H, NX, NZ, steep, nx, nz, -1, cells(12));
+  const [topS, footS] = n > 250000 ? sweepSlope(H, NX, NZ, steep, nx, nz, cells(12)) : [traceSlope(H, NX, NZ, steep, nx, nz, 1, cells(12)), traceSlope(H, NX, NZ, steep, nx, nz, -1, cells(12))];
   // dilate one cell outward so bilinear lookups at the rim stay valid
-  const topD = Float32Array.from(topS), footD = Float32Array.from(footS);
+  const topD = new Float32Array(topS), footD = new Float32Array(footS), nb = [-1, 1, -nx, nx];
   for (let j = 1; j < nz - 1; j++) for (let i = 1; i < nx - 1; i++) {
-    const k = j * nx + i; if (steep[k]) continue;
-    for (const m of [k - 1, k + 1, k - nx, k + nx]) if (steep[m]) { topD[k] = Math.max(topD[k], topS[m]); footD[k] = Math.min(footD[k], footS[m]); }
+    const k = j * nx + i; if (steep[k] || !(steep[k - 1] | steep[k + 1] | steep[k - nx] | steep[k + nx])) continue;
+    for (let q = 0; q < 4; q++) { const m = k + nb[q]; if (steep[m]) { topD[k] = Math.max(topD[k], topS[m]); footD[k] = Math.min(footD[k], footS[m]); } }
   }
-  const E = new Uint16Array(n * 2);
-  for (let k = 0; k < n; k++) { E[k * 2] = THREE.DataUtils.toHalfFloat(topD[k]); E[k * 2 + 1] = THREE.DataUtils.toHalfFloat(footD[k]); }
+  const E = new Uint16Array(n * 2), half = THREE.DataUtils.toHalfFloat;
+  for (let k = 0; k < n; k++) { const a = half(topD[k]); E[k * 2] = a; E[k * 2 + 1] = footD[k] === topD[k] ? a : half(footD[k]); }
   const eTex = new THREE.DataTexture(E, nx, nz, THREE.RGFormat, THREE.HalfFloatType); eTex.magFilter = eTex.minFilter = THREE.LinearFilter; eTex.needsUpdate = true;
   const broad = boxBlur(boxBlur(H, nx, nz, cells(3)), nx, nz, cells(3));
 
@@ -132,25 +202,25 @@ export function groundData(F) {
   // (buildings, decks), keep it removed. Elsewhere grass follows the shared surface edges.
   const allow = new Float32Array(n), known = new Uint8Array(n);
   for (let k = 0; k < n; k++) {
-    const s = Math.max(A[k * 4], A[k * 4 + 1], A[k * 4 + 2]) / 255, g = B[k * 4] / 255;
+    let s = A[k * 4]; if (A[k * 4 + 1] > s) s = A[k * 4 + 1]; if (A[k * 4 + 2] > s) s = A[k * 4 + 2]; s /= 255; const g = B[k * 4] / 255;
     if (H[k] < F.waterY + 0.2) { allow[k] = 0; known[k] = 1; }
     else if (s < 0.12) { allow[k] = g; known[k] = 1; }
     else if (g > 0.05) { allow[k] = 1; known[k] = 1; }
   }
   // flood unknown cells from known neighbours over a short distance
-  let front = [];
-  for (let k = nx; k < n - nx; k++) if (known[k] && !(known[k - 1] && known[k + 1] && known[k - nx] && known[k + nx])) front.push(k);
-  for (let it = 0; it < cells(2.5) && front.length; it++) {
-    const next = [];
-    for (const k of front) {
-      const i = k % nx;
+  let front = new Int32Array(n), nf = 0, next = new Int32Array(n);
+  for (let k = nx; k < n - nx; k++) if (known[k] && !(known[k - 1] && known[k + 1] && known[k - nx] && known[k + nx])) front[nf++] = k;
+  for (let it = 0; it < cells(2.5) && nf; it++) {
+    let nn = 0;
+    for (let f = 0; f < nf; f++) {
+      const k = front[f], i = k % nx;
       for (let q = 0; q < 4; q++) {
         const m = q === 0 ? (i > 0 ? k - 1 : -1) : q === 1 ? (i < nx - 1 ? k + 1 : -1) : q === 2 ? k - nx : k + nx;
         if (m < 0 || m >= n || known[m]) continue;
-        known[m] = 1; allow[m] = allow[k]; next.push(m);
+        known[m] = 1; allow[m] = allow[k]; next[nn++] = m;
       }
     }
-    front = next;
+    const sw = front; front = next; next = sw; nf = nn;
   }
 
   const C = new Uint8Array(n * 4), D = new Uint8Array(n * 4);
@@ -158,13 +228,18 @@ export function groundData(F) {
 
   // Conditioned masks: very wide transitions are tightened toward a fixed-width ramp so that
   // edge noise has a similar reach in meters everywhere.
-  const M = Uint8Array.from(A), ins = new Uint8Array(n), outs = new Uint8Array(n);
+  const M = new Uint8Array(A), ins = new Uint8Array(n);
   for (let c = 0; c < 3; c++) {
     const th = (c === 0 ? 0.42 : 0.45) * 255, ramp = c === 2 ? 1.6 : 1.3;
-    for (let k = 0; k < n; k++) { ins[k] = A[k * 4 + c] > th ? 1 : 0; outs[k] = 1 - ins[k]; }
-    const di = chamfer(ins, nx, nz, 6 / step), dout = chamfer(outs, nx, nz, 6 / step);
-    const sd = new Float32Array(n);
-    for (let k = 0; k < n; k++) sd[k] = (ins[k] ? di[k] - 0.5 : 0.5 - dout[k]) * step;
+    let cnt = 0;
+    for (let k = 0; k < n; k++) { ins[k] = A[k * 4 + c] > th ? 1 : 0; cnt += ins[k]; }
+    if (cnt === 0) {
+      const tight = ((0.5 - 6 / step) * step / ramp) * 0.5;
+      for (let k = 0; k < n; k++) M[k * 4 + c] = b8(0.5 + tight * 0.75 + (A[k * 4 + c] / 255 - th / 255) * 0.35);
+      continue;
+    }
+    const sd = chamferBoth(ins, nx, nz, 6 / step);
+    for (let k = 0; k < n; k++) sd[k] = (ins[k] ? sd[k] - 0.5 : 0.5 - sd[k]) * step;
     const sds = boxBlur(sd, nx, nz, 1);
     for (let k = 0; k < n; k++) {
       const raw = A[k * 4 + c] / 255 - th / 255, tight = (sds[k] / ramp) * 0.5;
@@ -182,6 +257,10 @@ export function groundData(F) {
     NX, NY, NZ, C, D,
     uniforms: { ...F.uniforms, uGroundC: { value: tex(C) }, uGroundD: { value: tex(D) }, uGroundE: { value: eTex }, uGroundM: { value: tex(M) } },
   };
+  if (F.C) {
+    G.biome = true;
+    G.uniforms.uPlaza = plazaUniform(findPlazas(F));
+  }
   cache.set(F, G);
   return G;
 }
