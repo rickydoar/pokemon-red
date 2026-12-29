@@ -12,7 +12,7 @@ export function makeChunks(size = 32) {
   const get = (x, z) => {
     const k = Math.floor(x / size) + ',' + Math.floor(z / size);
     let c = map.get(k);
-    if (!c) map.set(k, (c = { S: new Solid(), L: new Leaves(), s: new Solid(), l: new Leaves(), P: new Solid(), F: new Leaves() }));
+    if (!c) map.set(k, (c = { S: new Solid(), L: new Leaves(), s: new Solid(), l: new Leaves(), P: new Solid() }));
     return c;
   };
   function finish(M, root) {
@@ -20,14 +20,14 @@ export function makeChunks(size = 32) {
     const mk = (B, mat, name, o = {}) => {
       if (!B.n) return null;
       const m = new THREE.Mesh(B.build(o.pad || 0), mat);
-      m.matrixAutoUpdate = false; m.castShadow = !!o.cast; m.receiveShadow = mat === M.solid || mat === M.small; m.name = 'forest-' + name;
+      m.matrixAutoUpdate = false; m.receiveShadow = mat === M.solid; m.name = 'forest-' + name;
       if (o.noReflect) m.userData.noReflect = true;
       root.add(m); return m;
     };
     for (const c of map.values()) {
       const near = [mk(c.S, M.solid, 'wood'), mk(c.L, M.leaf, 'leaves', { pad: 4 })].filter(Boolean);
       const far = [mk(c.s, M.solid, 'wood-far'), mk(c.l, M.leaf, 'leaves-far', { pad: 5 })].filter(Boolean);
-      const small = [mk(c.P, M.small, 'floor', { noReflect: true }), mk(c.F, M.plant, 'plants', { pad: 1, noReflect: true })].filter(Boolean);
+      const small = [mk(c.P, M.solid, 'floor', { noReflect: true })].filter(Boolean);
       const all = [...near, ...far, ...small]; if (!all.length) continue;
       if (c.s.n) shadow.stamp(c.s, 0, 0, 0);
       const sph = all[0].geometry.boundingSphere.clone();
@@ -58,15 +58,13 @@ export function makeInstances(M, root) {
   const kinds = new Map(), mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), s3 = new THREE.Vector3();
   const api = {
     define(name, o) { kinds.set(name, { name, ...o, items: [], dist: o.dist.map((d) => d * QK) }); },
-    has: (name) => kinds.has(name),
     add(name, x, y, z, ry = 0, s = 1, o = {}) {
       const K = kinds.get(name);
       q.setFromAxisAngle(up, ry);
       if (o.n) q.premultiply(q2.setFromUnitVectors(up, o.n));
-      if (o.q) q.copy(o.q);
       const sy = o.sy ?? s;
       mtx.compose(p.set(x, y, z), q, s3.set(s, sy, s));
-      K.items.push({ m: Float32Array.from(mtx.elements), c: new THREE.Vector3(x, y + (K.h || 1) * sy * 0.5, z), r: Math.max(K.r || 1, (K.h || 1) * 0.6) * Math.max(s, sy) + 0.5, t: o.tint || [1, 1, 1], lod: -1 });
+      K.items.push({ m: Float32Array.from(mtx.elements), c: new THREE.Vector3(x, y + (K.h || 1) * sy * 0.5, z), r: Math.max(K.r || 1, (K.h || 1) * 0.6) * Math.max(s, sy) + 0.5, lod: -1 });
     },
     finish() {
       for (const K of kinds.values()) {
@@ -77,17 +75,16 @@ export function makeInstances(M, root) {
             if (!B || !B.n) return;
             const m = new THREE.InstancedMesh(B.build(pad), mat, n);
             m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-            if (B instanceof Leaves) m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage);
             m.count = 0; m.visible = false; m.frustumCulled = false; m.matrixAutoUpdate = false; m.castShadow = cast; m.receiveShadow = B instanceof Solid;
-            m.name = 'forest-' + K.name; if (K.small || (K.h || 0) < 5 && K.h !== 0) m.userData.noReflect = true;
+            m.name = 'forest-' + K.name; if (K.small || (K.h !== 0 && K.h < 5)) m.userData.noReflect = true;
             root.add(m); out.push(m);
           };
-          mk(L.S, K.small ? M.small : M.solid, 0, !!K.cast && (l > 0 || K.lods.length === 1));
+          mk(L.S, M.solid, 0, !!K.cast && l > 0);
           mk(L.L, K.small ? M.plant : M.leaf, 3, false);
           return out;
         });
         // near instances cast through the coarse model
-        if (K.cast && K.lods.length > 1 && K.lods[1].S) {
+        if (K.cast) {
           const m = new THREE.InstancedMesh(K.levels[K.levels.length - 1][0].geometry, hidden, n);
           m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.count = 0; m.visible = false; m.frustumCulled = false; m.matrixAutoUpdate = false; m.castShadow = true; m.name = 'forest-shadow'; m.userData.noReflect = true;
           root.add(m); K.proxy = m;
@@ -96,6 +93,10 @@ export function makeInstances(M, root) {
     },
     update(camera) {
       camera.updateMatrixWorld();
+      const e = camera.matrixWorld.elements, pe = camera.projectionMatrix.elements;
+      let same = true;
+      for (let i = 0; i < 16; i++) { const a = Math.fround(e[i]), b = Math.fround(pe[i]); if (last[i] !== a || last[16 + i] !== b) same = false; last[i] = a; last[16 + i] = b; }
+      if (same) return;
       fr.setFromProjectionMatrix(pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
       cam.setFromMatrixPosition(camera.matrixWorld);
       const sd = U.uSunDir.value;
@@ -120,11 +121,11 @@ export function makeInstances(M, root) {
       }
     },
   };
-  const fr = new THREE.Frustum(), pm = new THREE.Matrix4(), cam = new THREE.Vector3(), sph = new THREE.Sphere();
+  const fr = new THREE.Frustum(), pm = new THREE.Matrix4(), cam = new THREE.Vector3(), sph = new THREE.Sphere(), last = new Float32Array(32).fill(NaN);
   return api;
 }
-function put(m, it) { const i = m.count++; m.instanceMatrix.array.set(it.m, i * 16); if (m.instanceColor) m.instanceColor.array.set(it.t, i * 3); }
+function put(m, it) { const i = m.count++; m.instanceMatrix.array.set(it.m, i * 16); }
 function flush(m) {
   m.visible = m.count > 0; if (!m.count) return;
-  for (const a of [m.instanceMatrix, m.instanceColor]) if (a) { a.clearUpdateRanges(); a.addUpdateRange(0, m.count * a.itemSize); a.needsUpdate = true; }
+  const a = m.instanceMatrix; a.clearUpdateRanges(); a.addUpdateRange(0, m.count * 16); a.needsUpdate = true;
 }

@@ -73,7 +73,7 @@ class Buf {
   }
 }
 
-export const ST = { smooth: 0, bark: 1, spots: 2, gills: 3, grain: 4, moss: 5, silk: 6, band: 7 };
+export const ST = { smooth: 0, bark: 1, spots: 2, gills: 3, moss: 5, silk: 6, band: 7 };
 
 /** Matrix placing local +Y along dir at p. */
 export function frame(p, dir, s = 1, spin = 0) {
@@ -118,13 +118,6 @@ export class Solid extends Buf {
     }
     if (o.m) this.xform(base, o.m);
     return base;
-  }
-  /** Disc of end grain facing n. */
-  disc(c, n, r, seg, col, shape) {
-    const u = (Math.abs(n.y) > 0.9 ? V(1, 0, 0) : V(0, 1, 0)).cross(n).normalize(), v = n.clone().cross(u), f = [ST.grain, 0, 0, 0], cc = lin(col);
-    const o = this.v(c.x, c.y, c.z, n.x, n.y, n.z, 0, 0, 1, cc, f);
-    for (let i = 0; i < seg; i++) { const a = (i / seg) * TAU, k = shape ? shape(a) : 1, x = Math.cos(a) * k, y = Math.sin(a) * k; this.v(c.x + (u.x * x + v.x * y) * r, c.y + (u.y * x + v.y * y) * r, c.z + (u.z * x + v.z * y) * r, n.x, n.y, n.z, x, y, 1, cc, f); }
-    for (let i = 0; i < seg; i++) this.tri(o, o + 1 + i, o + 1 + ((i + 1) % seg));
   }
   /** Emit a grid of rings. rows[i][j] = [x,y,z]; normals from neighbors, facing away from centers[i]. */
   rings(rows, centers, fn) {

@@ -80,7 +80,7 @@ function trunk(S, R, o) {
     const y = p[1], m = ms[i][j], low = Math.exp(-Math.max(y, -0.3) / (1.6 + r0 * 0.6));
     const rel = (m - 0.9) / (0.16 + flare * low);
     st.k = lerp(0.62, 1.05, clamp(rel, 0, 1)) * lerp(0.75, 1, smooth(-0.3, 1.2, y)) * lerp(1, 0.65, smooth(top * 0.6, top, y));
-    if (m < 0.85) { st.k = 0.1; st.c = [0.3, 0.9, 1.0]; st.glow = 0.05; }
+    if (m < 0.85) { st.k = 0.1; st.c = [0.3, 0.9, 1.0]; st.glow = 0.02; }
     st.moss = m < 0.85 ? 0 : moss + 0.35 * smooth(5, 0, y);
     st.u = (j / sides) * circ + (twist * y) / H * 0.5; st.v = y / 4.5;
   });
@@ -250,19 +250,19 @@ export function arch(C, R, f, F, half, H, glows, o = {}) {
   const thick = (t) => 0.72 + 0.8 * Math.pow(Math.abs(t * 2 - 1), 2.6);
   const attr = (t, x, y, z, ny, m, st) => { st.k = lerp(0.72, 1, smooth(0, 1.5, y - y0)) * clamp(1 + (m - 1) * 1.5, 0.75, 1.1); st.moss = 0.6; };
   // strands wind around the centerline
-  const strandPts = (k, n, spread, turns, ph, ext = 0) => {
+  const strandPts = (k, n, spread, turns, ph) => {
     const pts = [], N = 16;
     for (let i = -1; i <= N + 1; i++) {
       const t = clamp(i / N, 0, 1), [u, y, w] = line(t), [u2, y2] = line(clamp(t + 0.01, 0, 1)), [u1, y1] = line(clamp(t - 0.01, 0, 1));
       let tu = u2 - u1, ty = y2 - y1; const l = Math.hypot(tu, ty) || 1; tu /= l; ty /= l;
-      const a = (k / n) * TAU + t * turns * TAU + ph, r = thick(t) * spread * (1 + 0.5 * Math.pow(Math.abs(t * 2 - 1), 4) + ext);
+      const a = (k / n) * TAU + t * turns * TAU + ph, r = thick(t) * spread * (1 + 0.5 * Math.pow(Math.abs(t * 2 - 1), 4));
       let pu = u - ty * Math.cos(a) * r, py = y + tu * Math.cos(a) * r, pw = w + Math.sin(a) * r;
       if (i < 0 || i > N) { py -= 1.8; pu *= 1.15; pw *= 1.4; }
       pts.push(W(pu, py, pw));
     }
     return pts;
   };
-  const core = both(C, strandPts(0, 1, 0, 0, 0), (t) => thick(t) * 0.75, { seg: 44, sides: 14, attr, seed: R(), twist: 4, shape: (t, a) => 1 + 0.1 * Math.sin(a * 5 + t * 6) }, col);
+  both(C, strandPts(0, 1, 0, 0, 0), (t) => thick(t) * 0.75, { seg: 44, sides: 14, attr, seed: R(), twist: 4, shape: (t, a) => 1 + 0.1 * Math.sin(a * 5 + t * 6) }, col);
   for (let k = 0; k < 4; k++) both(C, strandPts(k, 4, 0.72, 1.3, ph0), (t) => thick(t) * 0.42 * (0.85 + 0.3 * Math.sin(t * 13 + k)), { seg: 40, sides: 7, attr, seed: R() }, col);
   // loose strands that bow away from the bundle
   for (let k = 0; k < 2; k++) {
@@ -299,9 +299,9 @@ export function arch(C, R, f, F, half, H, glows, o = {}) {
 
 /** The Elder: a colossal hollow tree with a glowing heart. Faces +dir (angle). */
 export function elder(C, R, x, z, F, face, glows, ok) {
-  const y0 = F.height(x, z) - 0.3, col = 0x8e7662, r0 = 3.4, H = 32;
+  const y0 = F.height(x, z) - 0.3, col = 0x9a8068, r0 = 3.8, H = 34;
   const S = new Solid(), s = new Solid();
-  const spec = { H, r0, top: 22, taper: 0.7, flare: 1.1, ribs: 9, twist: 1.3, lean: 0.4, moss: 0.45, hollow: { a: face, y: 2.6, w: 0.42, h: 3.0, depth: 0.62 }, detail: 8, segs: 48 };
+  const spec = { H, r0, top: 22, taper: 0.7, flare: 1.1, ribs: 9, twist: 1.3, lean: 0.4, moss: 0.45, hollow: { a: face, y: 3.0, w: 0.4, h: 3.4, depth: 0.6 }, detail: 8, segs: 48 };
   S.set(col, ST.bark, 0.4); s.set(col, ST.bark, 0.4);
   const T = trunk(S, rng(555), spec); trunk(s, rng(555), { ...spec, lod: 1 });
   C.S.stamp(S, x, y0, z); C.s.stamp(s, x, y0, z);
@@ -327,22 +327,25 @@ export function elder(C, R, x, z, F, face, glows, ok) {
     both(C, [m2, m2.clone().lerp(e2, 0.5), e2], (t) => lerp(0.5, 0.12, t), { seg: 6, sides: 6, attr }, col);
     bothClump(C, R, e2.clone().add(V(0, 0.8, 0)), 3.4, 2.1, PAL.mid, { size: 2.6, sw: 0.2 });
     for (let k = 0; k < 4; k++) hang(C.L, R, m1.clone().lerp(e, 0.25 + k * 0.2), 2.4, 3 + R() * 3, k % 2 ? 'moss' : 'vine');
+    if (Math.cos(a - face) > -0.3) for (let k = 0; k < 3; k++) pod(C.S, m2.clone().lerp(k ? e : m1, k === 2 ? 0.6 : 0.2), 3 + R() * 3, glows);
     hooks.push(m1.clone().lerp(m2, 0.7));
   }
   for (let i = 0; i < 5; i++) bothClump(C, R, W(dirA(i * 1.26).multiplyScalar(i ? 5 : 0).setY(i ? 21 : 24)), 6, 3.4, PAL.deep, { size: 3.2, sw: 0.2, bias: 0.05 });
   // glowing heart in the hollow: a floating seed of light above a bed of fungi
-  const fd = dirA(face), fs = dirA(face + Math.PI / 2), heart = W(T.axis(2.7).addScaledVector(fd, T.core(2.7) * 0.66));
+  const fd = dirA(face), fs = dirA(face + Math.PI / 2), heart = W(T.axis(3.1).addScaledVector(fd, T.core(3.1) * 0.68));
   C.S.set(0x70e8e0, ST.smooth, 0, 2.4, 0.04);
-  C.S.lathe([[0.01, -0.55], [0.22, -0.3], [0.32, 0], [0.22, 0.3], [0.01, 0.55]], 12, { m: frame(heart, UP) });
-  for (let i = 0; i < 6; i++) { const q = (i / 6) * TAU, p = heart.clone().addScaledVector(fs, Math.cos(q) * 0.75).add(V(0, Math.sin(q) * 0.9, 0)).addScaledVector(fd, 0.2); C.S.set(0x70e8e0, ST.smooth, 0, 2, 0.06); C.S.lathe([[0.01, -0.12], [0.07, 0], [0.01, 0.12]], 6, { m: frame(p, UP) }); }
+  C.S.lathe([[0.01, -0.55], [0.22, -0.3], [0.32, 0], [0.22, 0.3], [0.01, 0.55]], 12, { m: frame(heart, UP, 1.5) });
+  // roots cradling the seed
+  for (let i = 0; i < 5; i++) { const q = (i / 5) * TAU, o = V(Math.cos(q), 0, Math.sin(q)); tube(C.S, [heart.clone().add(V(0, -3.4, 0)), heart.clone().addScaledVector(o, 0.3).add(V(0, -1.6, 0)), heart.clone().addScaledVector(o, 0.8).add(V(0, -0.5, 0)), heart.clone().addScaledVector(o, 0.6).add(V(0, 0.5, 0))], (t) => lerp(0.2, 0.03, t), { seg: 10, sides: 6, col: 0x5a4a40 }); }
+  for (let i = 0; i < 6; i++) { const q = (i / 6) * TAU, p = heart.clone().addScaledVector(fs, Math.cos(q) * 1.0).add(V(0, Math.sin(q) * 1.3, 0)).addScaledVector(fd, 0.2); C.S.set(0x70e8e0, ST.smooth, 0, 2, 0.06); C.S.lathe([[0.01, -0.12], [0.07, 0], [0.01, 0.12]], 6, { m: frame(p, UP) }); }
   for (let i = 0; i < 6; i++) { const p = heart.clone().addScaledVector(fs, (R() - 0.5) * 1.8).addScaledVector(fd, 0.3 + R() * 0.8); p.y = F.height(p.x, p.z) - 0.05; shroom(C.S, R, p, V((R() - 0.5) * 0.5, 1, (R() - 0.5) * 0.5), 0.4 + R() * 0.6, 'glow'); }
-  glows.push({ x: heart.x + fd.x * 0.6, y: heart.y, z: heart.z + fd.z * 0.6, r: 2.6, c: lin(0x50e0d0), k: 0.4 });
+  glows.push({ x: heart.x + fd.x * 0.6, y: heart.y, z: heart.z + fd.z * 0.6, r: 4, c: lin(0x50e0d0), k: 0.45 });
   // luminous seams in the furrows above the hollow
   C.S.set(0x40c8d8, ST.smooth, 0, 0.9);
   for (let i = 0; i < 9; i++) {
     const a0 = T.ribA[i], a1 = T.ribA[(i + 1) % 9], mid = a0 + (((a1 - a0) % TAU) + TAU) % TAU / 2;
     if (Math.cos(mid - face) < -0.2) continue;
-    const pts = [], y1 = 3 + R() * 3, len = 3 + R() * 4;
+    const pts = [], y1 = 5 + R() * 3, len = 3 + R() * 5;
     for (let k = 0; k <= 6; k++) { const y = y1 + (k / 6) * len; pts.push(W(T.surf(y, mid + (1.3 * y) / H + Math.sin(k * 2 + i) * 0.03, 1.0))); }
     tube(C.S, pts, (t) => 0.05 * Math.sin(Math.PI * clamp(t, 0.05, 0.95)) + 0.01, { seg: 12, sides: 4 });
   }
@@ -360,12 +363,12 @@ export function elder(C, R, x, z, F, face, glows, ok) {
 
 /** A huge hollow fallen trunk lying along angle `a`. */
 export function hollowLog(C, R, x, z, a, len, r, F, glows) {
-  const d = dirA(a), side = dirA(a + Math.PI / 2), col = lin(BARK[2]), inner = lin(0x6a5040), rim = lin(0xa88460);
+  const d = dirA(a), side = dirA(a + Math.PI / 2), col = lin(BARK[2]), inner = lin(0x6a5040), rim = lin(0x9a7c5c);
   const segs = 16, sides = 28, ph = R() * 6;
   const axis = (t) => { const p = V(x, 0, z).addScaledVector(d, (t - 0.5) * len).addScaledVector(side, Math.sin(t * 3 + ph) * 0.3); p.y = F.height(p.x, p.z) + r * 0.72; return p; };
   const ya = axis(0).y, yb = axis(1).y, ax = (t) => axis(t).setY(lerp(ya, yb, t));
   const rad = (t, q) => r * lerp(1.12, 0.9, t) * (1 + 0.25 * Math.exp(-t * 9)) * (1 + 0.08 * Math.sin(q * 6 + t * 5 + ph) + 0.04 * Math.sin(q * 11 + t * 3));
-  const jag = (q, e) => (Math.sin(q * 2 + e * 2 + ph) * 0.5 + Math.sin(q * 5 + e) * 0.2 + Math.pow(Math.max(0, Math.sin(q * 7 + e * 4)), 3) * 0.6) * r * 0.45;
+  const jag = (q, e) => (Math.sin(q * 2 + e * 2 + ph) * 0.5 + Math.sin(q * 5 + e) * 0.2 + Math.pow(Math.max(0, Math.sin(q * 4 + e * 4)), 2) * 0.35) * r * 0.4;
   const P = (t, q, k) => { const e = t === 0 ? -jag(q, 0) : t === 1 ? jag(q, 1) : 0, c = ax(t).addScaledVector(d, e), rr = rad(t, q) * k; return [c.x + side.x * Math.sin(q) * rr, c.y + Math.cos(q) * rr, c.z + side.z * Math.sin(q) * rr]; };
   const build = (S, sg, sd, inside) => {
     const rows = [], cs = [], irows = [];

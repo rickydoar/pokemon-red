@@ -1,9 +1,9 @@
 import { rng, lerp, smooth, clamp } from '../../../../core.js';
-import { Solid, Leaves, ST, tube, frame, V, UP, TAU, dirA, lin, mixc, mulc, TILE } from './geo.js';
+import { Solid, Leaves, ST, tube, frame, V, UP, TAU, lin, mixc, mulc, TILE } from './geo.js';
 import { PAL } from './mats.js';
 import { tileUV } from './tex.js';
 
-// Models for the forest floor: fungi, deadwood, moss and undergrowth.
+// Models for the forest floor: landmark fungi, moss, cocoons and undergrowth.
 
 export const BARK = [0x8c7460, 0x85705e, 0x947a64, 0x8a6e5c];
 
@@ -58,14 +58,6 @@ export function mound(S, R, x, z, r, h, lod = 0, y = 0) {
   S.lathe([[r, -0.1, 0.7, c0], [r * 0.8, h * 0.55, 0.9, mixc(c0, c1, 0.5)], [r * 0.4, h, 1, c1], [0.01, h * 1.05, 1, c1]], lod ? 6 : 10, { m: frame(V(x, y, z), UP), wob: (a) => [1 + 0.15 * Math.sin(a * 3 + ph), 0] });
 }
 
-function cluster(seed, kind, lod) {
-  const R = rng(seed), S = new Solid();
-  mound(S, R, 0, 0, 0.4, 0.08, lod);
-  const set = [[0, 0, 0.6], [0.24, 0.1, 0.4], [-0.2, 0.16, 0.32], [0.04, -0.24, 0.26], [-0.22, -0.14, 0.2]];
-  set.forEach(([x, z, h], i) => { if (lod && i > 2) return; shroom(S, R, V(x, 0.02, z), V(x * 1.2 + (R() - 0.5) * 0.15, 1, z * 1.2 + (R() - 0.5) * 0.15), h, kind, lod); });
-  return { S };
-}
-
 /** Oversized fungi used as landmarks. */
 function giantShroom(seed, kind, lod) {
   const R = rng(seed), S = new Solid(), l = lod ? 0 : -1;
@@ -74,41 +66,6 @@ function giantShroom(seed, kind, lod) {
   shroom(S, R, V(0.8, 0.05, 0.5), V(0.45, 1, 0.25), 1.5, kind, l);
   shroom(S, R, V(-0.7, 0.05, 0.6), V(-0.4, 1, 0.35), 1.0, kind, lod);
   if (!lod) for (let i = 0; i < 5; i++) { const a = 2 + i * 0.8; shroom(S, R, V(Math.cos(a) * 1.0, 0.05, Math.sin(a) * 1.0), V(Math.cos(a) * 0.5, 1, Math.sin(a) * 0.5), 0.35 + R() * 0.3, kind, 0); }
-  return { S };
-}
-
-/** Fallen log along X, 5 m long. */
-function log(seed, lod) {
-  const R = rng(seed), S = new Solid(), r = 0.5, L = 2.5;
-  S.set(BARK[seed % 4], ST.bark, 0.6);
-  const attr = (t, x, y, z, ny, m, st) => { st.k = lerp(0.6, 1, smooth(0, 0.6, y)); st.moss = 0.7; };
-  const pts = [V(-L, r * 0.8, 0), V(-0.8, r * 0.88, 0.1), V(0.8, r * 0.82, -0.08), V(L, r * 0.72, 0.05)];
-  const cv = tube(S, pts, (t) => r * lerp(1.1, 0.85, t), { seg: lod ? 3 : 10, sides: lod ? 7 : 14, attr, shape: lod ? null : (t, a) => 1 + 0.06 * Math.sin(a * 5 + t * 4), seed: R() });
-  S.disc(pts[0], cv.getTangentAt(0).negate(), r * 1.1, lod ? 7 : 14, 0xd0a878); S.disc(pts[3], cv.getTangentAt(1), r * 0.86, lod ? 7 : 14, 0xd0a878);
-  if (!lod) {
-    tube(S, [V(0.5, r, 0), V(1.0, r * 2, 0.4), V(1.3, r * 2.6, 0.7)], (t) => lerp(0.16, 0.08, t), { seg: 3, sides: 6, attr });
-    for (let i = 0; i < 5; i++) { const p = cv.getPointAt(0.15 + R() * 0.7), s = i % 2 ? 1 : -1; p.z += s * r * 0.85; p.y += (R() - 0.4) * 0.3; shelf(S, p, V(0, 0, s), 0.16 + R() * 0.1); }
-    for (let i = 0; i < 3; i++) mound(S, R, -1.8 + i * 1.7, i % 2 ? 0.45 : -0.45, 0.4, 0.16);
-  }
-  return { S };
-}
-
-function stump(seed, lod) {
-  const R = rng(seed), S = new Solid(), r = 0.5, h = 0.9;
-  S.set(BARK[1], ST.bark, 0.5);
-  const attr = (t, x, y, z, ny, m, st) => { st.k = lerp(0.65, 1, smooth(-0.2, 0.5, y)); st.moss = 0.6 - t * 0.3; };
-  tube(S, [V(0, -0.6, 0), V(0, 0.1, 0), V(0, h, 0)], (t) => r * (1 + 0.5 * smooth(0.65, 0.3, t)), { seg: lod ? 2 : 5, sides: lod ? 8 : 16, attr, shape: lod ? null : (t, a) => 1 + 0.15 * Math.sin(a * 5) * (1 - t) });
-  S.disc(V(0, h, 0), UP, r, lod ? 8 : 16, 0xd4ac7c);
-  if (!lod) {
-    for (let i = 0; i < 5; i++) { const a = i * 1.256 + R() * 0.4; tube(S, [dirA(a).multiplyScalar(0.3).setY(0.4), dirA(a).multiplyScalar(0.85).setY(0.08), dirA(a + 0.2).multiplyScalar(1.4).setY(-0.3)], (t) => lerp(0.2, 0.06, t), { seg: 4, sides: 6, attr }); }
-    for (let i = 0; i < 3; i++) { const d = dirA(i * 0.5); shelf(S, d.clone().multiplyScalar(r * 0.95).setY(0.35 + i * 0.14), d, 0.18 - i * 0.02); }
-  }
-  return { S };
-}
-
-function mossMound(seed, lod) {
-  const R = rng(seed), S = new Solid();
-  mound(S, R, 0, 0, 1.1, 0.35, lod); mound(S, R, 0.8, 0.4, 0.7, 0.25, lod); if (!lod) mound(S, R, -0.6, 0.6, 0.6, 0.2);
   return { S };
 }
 
@@ -231,10 +188,7 @@ function carpet(seed, col) {
 export function defineFloor(I) {
   const two = (f) => [f(0), f(1)];
   const small = (name, f, o = {}) => I.define(name, { lods: two(f), dist: [22, 62], r: 1, h: 1, small: true, ...o });
-  Object.keys(CAPS).forEach((k, i) => small('m-' + k, (l) => cluster(10 + i, k, l), { r: 0.6, h: 0.6 }));
   ['red', 'glow', 'violet'].forEach((k, i) => I.define('big-' + k, { lods: two((l) => giantShroom(20 + i, k, l)), dist: [35, 110], r: 2, h: 2.8 }));
-  small('log', (l) => log(31, l), { r: 2.6 }); small('stump', (l) => stump(32, l));
-  small('mound', (l) => mossMound(33, l), { r: 1.5 });
   I.define('cocoon-g', { lods: [cocoon(0x8cc85a)], dist: [70], r: 3, h: -4 });
   I.define('cocoon-y', { lods: [cocoon(0xe8c050)], dist: [70], r: 3, h: -4 });
   small('bed0', (l) => fernBed(40, l), { r: 2.4, dist: [20, 58] }); small('bed1', (l) => fernBed(41, l), { r: 2.4, dist: [20, 58] });

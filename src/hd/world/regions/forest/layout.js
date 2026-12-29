@@ -40,7 +40,7 @@ export function makeTrail(pts) {
 export const MAP = { x0: -110, z0: -200, size: 220 };
 
 /** CPU lookup into the shared noise texture. */
-export function noiseAt(u, v, ch) {
+function noiseAt(u, v, ch) {
   const img = U.uNoise.value.image, N = img.width, D = img.data;
   const x = (u - Math.floor(u)) * N - 0.5, y = (v - Math.floor(v)) * N - 0.5, i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j;
   const g = (a, b) => D[((((b % N) + N) % N) * N + (((a % N) + N) % N)) * 4 + ch] / 255;

@@ -34,7 +34,7 @@ float fVeil(vec3 w){
 }`;
 const RAYCOL = `vec3 fRayCol(){ vec3 s = fSunC(); return mix(vec3(1.,.8,.48), s/max(max(s.r,s.g),.2), .35); }`;
 
-export function makeFx({ F, U2, pools, glows, flies, fires, smoke, dappled }) {
+export function makeFx({ F, U2, pools, glows, flies, fires, smoke }) {
   const R = rng(5150), root = new THREE.Group(); root.name = 'forest-vfx'; root.userData.noReflect = true;
   const uOn = { value: 1 };
   const base = { ...U2, ...F.uniforms, uOn };
@@ -46,7 +46,7 @@ export function makeFx({ F, U2, pools, glows, flies, fires, smoke, dappled }) {
   // ---------- god rays: each is a soft cylinder integrated along the view ray ----------
   const A = [], B = [];
   for (const p of pools) {
-    const k = (p.k ?? 1) * 0.85, top = p.top || 14;
+    const k = (p.k ?? 1) * 0.8, top = p.top || 14;
     A.push(p.x, p.y, p.z, p.r * 1.15); B.push(R(), 0.5 * k, top, 0);
     const n = Math.max(2, Math.round((2 + p.r * 1.6) * Math.min(1.2, Q)));
     for (let i = 0; i < n; i++) {
@@ -127,7 +127,7 @@ export function makeFx({ F, U2, pools, glows, flies, fires, smoke, dappled }) {
           a *= .55+.6*smoothstep(.3,.8,c);
           float d = distance(vW,cameraPosition);
           a *= vK.x*uOn*(1.-uDim)*(1.-smoothstep(50.,80.,d));
-          gl_FragColor = vec4(fRayCol()*a*${dappled ? '.55' : '.35'},1.);
+          gl_FragColor = vec4(fRayCol()*a*.55,1.);
         }`,
     });
     root.add(fxMesh(g, m, 'pools', 2));
@@ -152,21 +152,6 @@ export function makeFx({ F, U2, pools, glows, flies, fires, smoke, dappled }) {
       float k = smoothstep(0.,.2,t)*(1.-smoothstep(.8,1.,t))*smoothstep(1.,3.,d)*(1.-smoothstep(30.,45.,d))*(.35+.65*tw)*uOn;
       vec4 mv = viewMatrix*vec4(c,1.); mv.xy += position.xy*max(.04+aB.w*.04, d*.0045);
       vQ = position.xy; vC = vec3(1.,.85,.55)*k*1.4;
-      gl_Position = k>.002 ? projectionMatrix*mv : ${OFF};
-    }`, SPRITE, {}, 7);
-
-  // ---------- drifting spores around the camera ----------
-  add({ aA: seeds(Math.round(160 * Q)) }, 'spores', `
-    varying vec2 vQ; varying vec3 vC;
-    void main(){
-      float S=34.; vec2 w = aA.xy*S + uWind.xy*uTime*(.15+aA.z*.25);
-      vec2 xz = uFCam.xz + mod(w-uFCam.xz+S*.5,S)-S*.5;
-      float t = fract(uTime*(.03+aA.w*.03)+aA.z);
-      vec3 c = vec3(xz.x+sin(uTime*.5+aA.x*40.)*.6, max(fieldH(xz),uWaterY)+.3+t*6., xz.y+cos(uTime*.4+aA.y*40.)*.6);
-      float d = distance(c,cameraPosition);
-      float k = fMap(xz).g*smoothstep(0.,.15,t)*(1.-smoothstep(.7,1.,t))*smoothstep(1.,3.,d)*(1.-smoothstep(12.,17.,length(xz-uFCam.xz)))*uOn;
-      vec4 mv = viewMatrix*vec4(c,1.); mv.xy += position.xy*max(.035+aA.w*.03, d*.004);
-      vQ=position.xy; vC=mix(vec3(.9,1.,.7),vec3(.6,1.,.9),aA.w)*k*.7;
       gl_Position = k>.002 ? projectionMatrix*mv : ${OFF};
     }`, SPRITE, {}, 7);
 

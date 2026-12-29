@@ -44,7 +44,7 @@ vec3 fWind(vec3 w, float sw, float ph){
 }`;
 
 // [deep, shade, mid, light, accent]
-export const PAL = { custom: 0, deep: 1, mid: 2, warm: 3, under: 4, moss: 5, autumn: 6, ivy: 7, glow: 8 };
+export const PAL = { custom: 0, deep: 1, mid: 2, warm: 3, under: 4, moss: 5, ivy: 6, glow: 7 };
 const PALS = [
   [0, 0, 0, 0, 0],
   [0x133f4a, 0x1f604c, 0x3d8444, 0x8cb450, 0x6a9a40],
@@ -52,7 +52,6 @@ const PALS = [
   [0x1f4e44, 0x3a7a3e, 0x6ea03a, 0xc0d054, 0xc8b040],
   [0x164a46, 0x2a7a48, 0x56a446, 0xaadc5c, 0x3a9a70],
   [0x2a5c4c, 0x4c8450, 0x7aa45c, 0xb4cc78, 0x9ab070],
-  [0x6a3a34, 0xb0602a, 0xe0902e, 0xffc450, 0xd85a28],
   [0x123e40, 0x1f6444, 0x3c8c44, 0x84c050, 0x5aa040],
   [0x1a4a68, 0x2a7898, 0x48b0c0, 0x90e8e8, 0x80c0ff],
 ];
@@ -64,28 +63,27 @@ mat4 fM = modelMatrix*instanceMatrix;
 mat4 fM = modelMatrix;
 #endif`;
 
-export function makeMaterials(mapU, { dappled = false } = {}) {
+export function makeMaterials(mapU) {
   const pal = PALS.flatMap((p) => p.slice(0, 4).map((h) => new THREE.Color(h)));
   const accs = PALS.map((p) => new THREE.Color(p[4]));
   const uCam = { value: new THREE.Vector3() };
   const U2 = { ...mapU, uFCam: uCam };
 
   // ---------- bark, wood, fungi ----------
-  const solidMat = (key, cut, fade) => {
+  const solidMat = (key, cut) => {
     const m = toon({
       vertexColors: true, key: 'vforest-solid-' + key, ramp: 0.0, soft: 0.25, rim: 0.1, shade: 0xd8dcf4, amb: 1.3,
-      uniforms: { ...U2, uBark: { value: getBark() }, uFS: { value: new THREE.Vector2(cut, fade) } },
-      vhead: `attribute vec4 aF; uniform vec2 uFS; varying vec4 vF; varying vec2 vFuv; varying vec3 vFN; varying vec3 vFL; ${WIND_GLSL}${MAP_GLSL}`,
+      uniforms: { ...U2, uBark: { value: getBark() }, uFS: { value: cut } },
+      vhead: `attribute vec4 aF; varying vec4 vF; varying vec2 vFuv; varying vec3 vFN; varying vec3 vFL; ${WIND_GLSL}${MAP_GLSL}`,
       vert: `${INST}
         vF=aF; vFuv=uv; vFN=normalize(mat3(fM)*normal);
         vec3 fW=(fM*vec4(position,1.)).xyz;
         vec4 fm=fMap(fGround(fW));
         vFL=vec3(fm.r, fm.g, fm.b);
-        if (uFS.y>0.) transformed *= 1.-smoothstep(uFS.y*.75,uFS.y,distance(fM[3].xyz,uFCam));
         transformed += fWind(fW, aF.w, 0.);`,
-      fhead: `${CUT_GLSL}${MAP_GLSL} uniform sampler2D uBark; uniform vec2 uFS; varying vec4 vF; varying vec2 vFuv; varying vec3 vFN; varying vec3 vFL;`,
+      fhead: `${CUT_GLSL}${MAP_GLSL} uniform sampler2D uBark; uniform float uFS; varying vec4 vF; varying vec2 vFuv; varying vec3 vFN; varying vec3 vFL;`,
       frag: `
-        if (uFS.x > 0.) { float ck = fCut(vHdW, uFS.x); if (ck < .999 && hdIGN(gl_FragCoord.xy) >= ck) discard; }
+        { float ck = fCut(vHdW, uFS); if (ck < .999 && hdIGN(gl_FragCoord.xy) >= ck) discard; }
         vec3 N = normalize(vFN);
         vec3 base = diffuseColor.rgb, bc = base;
         float st = floor(vF.x+.5), glow = vF.z, hgt = .6;
@@ -107,10 +105,6 @@ export function makeMaterials(mapU, { dappled = false } = {}) {
           glow *= 1.+sp*.4;
         } else if (st == 3.) {
           bc = base*mix(.72,1.08,smoothstep(-.4,.7,sin(bu.x*6.2832*40.)));
-        } else if (st == 4.) {
-          float r = length(bu)+(texture2D(uNoise,bu*.7).r-.5)*.14;
-          bc = base*mix(1.05,.78,smoothstep(.5,.95,sin(r*30.))*.8)*mix(.85,1.,smoothstep(0.,.3,r));
-          bc = mix(bc, base*.5, smoothstep(.86,.92,length(bu)));
         } else if (st == 5.) {
           hgt = texture2D(uBark, vHdW.xz*.45+vHdW.y*.3).b;
           bc = base*mix(.7,1.2,smoothstep(.2,.9,hgt));
@@ -133,15 +127,17 @@ export function makeMaterials(mapU, { dappled = false } = {}) {
         }
         diffuseColor.rgb = bc;`,
       fnorm: `
-        if (st == 1. || st == 5.) {
+        {
           // relief from the painted height
           vec3 dp1 = dFdx(-vViewPosition), dp2 = dFdy(-vViewPosition);
           float hx = dFdx(hgt), hy = dFdy(hgt);
+          if (st == 1. || st == 5.) {
           vec3 r1 = cross(dp2, normal), r2 = cross(normal, dp1);
           float det = dot(dp1, r1);
           vec3 gr = sign(det)*(hx*r1+hy*r2);
           float fade = 1.-smoothstep(15.,45.,length(vViewPosition));
           normal = normalize(abs(det)*normal - gr*.02*fade + normal*1e-12);
+          }
         }`,
       outc: `
       #if NUM_SUN_LIGHTS > 0
@@ -158,7 +154,7 @@ export function makeMaterials(mapU, { dappled = false } = {}) {
         float fr = 1.-max(dot(Nw,Vd),0.);
         outgoingLight += diffuseColor.rgb*1.1*amb*smoothstep(.55,1.,fr)*.5*vFL.y*(.4+.6*max(Nw.y+.5,0.));
         // light caught inside the shafts
-        outgoingLight += diffuseColor.rgb*fSunC()*vFL.z*.45*smoothstep(-.2,.7,dot(Nw,uSunDir))*(1.-hdLit*.7);
+        outgoingLight += diffuseColor.rgb*fSunC()*vFL.z*.35*smoothstep(-.2,.7,dot(Nw,uSunDir))*(1.-hdLit*.7);
       }
       #endif
         if (glow > .001) {
@@ -211,9 +207,6 @@ export function makeMaterials(mapU, { dappled = false } = {}) {
         float ol = length(off);
         vN = normalize(n0 + (upright ? vec3(0.) : off/max(ol,1e-4)*.5*step(1e-4,ol)));
         vUv = uv; vD = vec4(aD.xyz, abs(aD.w)); vW = w; vC = color;
-        #ifdef USE_INSTANCING_COLOR
-        vC *= instanceColor;
-        #endif
         vX = vec4(card ? vis : -1., m.b, m.g, m.r);
         gl_Position = projectionMatrix*viewMatrix*vec4(w,1.);
         if ((card && vis < .02) || sc < 1e-3) gl_Position = vec4(2.,2.,2.,1.);
@@ -268,7 +261,7 @@ export function makeMaterials(mapU, { dappled = false } = {}) {
 
   // ---------- invisible canopy shadow ----------
   const shade = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide });
-  shade.customProgramCacheKey = () => 'vforest-shade' + (dappled ? 'd' : '');
+  shade.customProgramCacheKey = () => 'vforest-shade';
   shade.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U, U2);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vFW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFW=(modelMatrix*vec4(position,1.)).xyz;');
@@ -283,10 +276,9 @@ export function makeMaterials(mapU, { dappled = false } = {}) {
         float c1 = textureLod(uNoise, g/11., 0.).b, c2 = textureLod(uNoise, g/6.3+.37, 0.).b;
         float leafy = c1*.6+c2*.5-.45;
         float open = m.r + (n-.5)*.45 + leafy*.9;
-        ${dappled
-    // the ground already carries its own dapple: only thicken the shade between the pools
-    ? 'float cover = smoothstep(.42,.6,textureLod(uNoise, g/52.+.2, 0.).g)*m.g; if (cover < .5) discard;'
-    : 'float f = textureLod(uNoise, g/45.+.3, 0.).g; open = max(open, (c2*.8+c1*.5 + (f-.5)*1.2)*.62);'}
+        // the ground already carries its own dapple: only thicken the shade between the pools
+        float cover = smoothstep(.42,.6,textureLod(uNoise, g/52.+.2, 0.).g)*m.g;
+        if (cover < .5) discard;
         if (open > .5) discard;
       }`);
   };
@@ -294,7 +286,7 @@ export function makeMaterials(mapU, { dappled = false } = {}) {
   const qk = Math.min(1.25, Math.max(0.7, 0.5 + 0.5 * QUALITY.k));
   return {
     uCam, U2,
-    solid: solidMat('t', 0.85, 0), small: solidMat('s', 0.5, 62 * qk),
+    solid: solidMat('t', 0.85),
     leaf: leafMat(1.25, 0, false), plant: leafMat(0.55, 58 * qk, true),
     shade, prop: withCut(townMat(), 'vforest-prop'), cloth: withCut(clothMat(), 'vforest-cloth'), sign: (t) => withCut(signMat(t), 'vforest-sign'),
   };

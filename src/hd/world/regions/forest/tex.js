@@ -5,7 +5,7 @@ import { QUALITY } from '../../../shared.js';
 // Painted textures for the forest: a foliage atlas and a tileable bark map.
 
 // Atlas channels: R value, G per-leaf variation, B accent, A coverage.
-export const TILE = { leaf: 0, leaf2: 1, dense: 2, sprig: 3, far: 4, fern: 5, vine: 6, moss: 7, broad: 8, ivy: 9, bloom: 10, wisteria: 11, bough: 12, solid: 13, clover: 14, petal: 15 };
+export const TILE = { leaf: 0, leaf2: 1, dense: 2, sprig: 3, far: 4, fern: 5, vine: 6, moss: 7, broad: 8, ivy: 9, bloom: 10, wisteria: 11, solid: 13, petal: 15 };
 const COLS = 4;
 
 export function tileUV(i, u, v, inset = 0.012) {
@@ -140,19 +140,6 @@ function wisteria(c, R) {
     }
   }
 }
-function bough(c, R) {
-  // a leafy branch growing upward from the bottom edge
-  c.strokeStyle = col(0.25, 0.5); c.lineWidth = 6; c.beginPath(); c.moveTo(128, 256); c.quadraticCurveTo(120, 140, 128, 40); c.stroke();
-  for (let i = 0; i < 7; i++) {
-    const t = i / 7, y = 225 - t * 170, len = 95 * Math.sin(Math.PI * (0.3 + t * 0.7));
-    for (const s of [-1, 1]) {
-      const a = -Math.PI / 2 + s * (1.15 - t * 0.5), g = R(), b = acc(R);
-      for (let k = 0; k < 4; k++) { const q = (k / 4) * len * 0.75; leaf(c, 128 + Math.cos(a) * q, y + Math.sin(a) * q, a + (k % 2 ? 0.6 : -0.6) * (k < 3 ? 1 : 0), 40, 14, 0.42 + t * 0.2 + k * 0.04 + R() * 0.08, g, b); }
-    }
-  }
-  leaf(c, 128, 60, -Math.PI / 2, 52, 16, 0.75, 0.5);
-}
-
 let atlas;
 export function getAtlas() {
   if (atlas) return atlas;
@@ -166,9 +153,8 @@ export function getAtlas() {
     fern: () => fern(c, R), vine: () => vine(c, R), moss: () => moss(c, R), broad: () => broad(c),
     ivy: () => { for (let i = 0; i < 26; i++) { const t = i / 26, a = i * 2.4, d = 75 * (1 - t * 0.8); ivyLeaf(c, 128 + Math.cos(a) * d, 128 + Math.sin(a) * d, a + (R() - 0.5), 40 + R() * 10, 0.4 + t * 0.3 + R() * 0.1, R()); } },
     bloom: () => { for (let i = 0; i < 11; i++) { const a = i * 2.4, d = 92 * Math.sqrt((i + 0.5) / 11); flower5(c, 128 + Math.cos(a) * d, 128 + Math.sin(a) * d, 24 + R() * 8, R() * 6, 0.5 + R() * 0.2, R()); } },
-    wisteria: () => wisteria(c, R), bough: () => bough(c, R),
+    wisteria: () => wisteria(c, R),
     solid: () => { c.fillStyle = col(0.55, 0.5); c.fillRect(0, 0, 256, 256); },
-    clover: () => { for (let i = 0; i < 9; i++) { const a = i * 2.4, d = 80 * Math.sqrt((i + 0.3) / 9), g = R(); for (let k = 0; k < 3; k++) leaf(c, 128 + Math.cos(a) * d, 128 + Math.sin(a) * d, a + k * 2.09, 34, 17, 0.5 + R() * 0.2, g); } },
     petal: () => leaf(c, 128, 244, -Math.PI / 2, 232, 64, 0.6, 0.5, 0, true),
   };
   for (const [k, i] of Object.entries(TILE)) { c.save(); c.translate((i % COLS) * T, ((i / COLS) | 0) * T); c.beginPath(); c.rect(0, 0, T, T); c.clip(); c.scale(T / 256, T / 256); draws[k](); c.restore(); }

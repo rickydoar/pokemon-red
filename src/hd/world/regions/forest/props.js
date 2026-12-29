@@ -19,7 +19,7 @@ const WOOD = 0x9c6c46, DARK = 0x704630, LIGHT = 0xc49060, GREEN = 0x3f7a52;
 export function makeWorks(ctx, M, env) {
   const { area, F } = ctx, { glows, smoke, clear, chunks } = env;
   const atlas = new SignAtlas(2048, 1024), T = new Kit(1), W = new Kit(2), list = [], cache = {};
-  const root = new THREE.Group(); root.name = 'forest-works';
+  const root = new THREE.Group(); root.name = 'forest-works'; root.userData.noReflect = true;
   let shared = null;
   return {
     root,
