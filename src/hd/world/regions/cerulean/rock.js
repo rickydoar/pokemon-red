@@ -8,7 +8,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 let mat;
 function rockMat() {
   return (mat ||= toon({
-    vertexColors: true, key: 'cerulean-rock', ramp: 0.05, soft: 0.14, rim: 0.08, shade: 0xd4e0f4, amb: 1.2,
+    vertexColors: true, key: 'cerulean-rock', ramp: 0.05, soft: 0.16, rim: 0.08, shade: 0xe4e4f0, amb: 1.3,
     vhead: 'attribute vec3 aR; varying vec3 vR; varying vec3 vRN;', vert: 'vR = aR; vRN = normal;',
     fhead: 'varying vec3 vR; varying vec3 vRN;',
     frag: `

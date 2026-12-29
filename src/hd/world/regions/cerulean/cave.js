@@ -94,7 +94,7 @@ function tunnel() {
 export function buildCave(X) {
   const cv = X.G.CAVES.east, y0 = X.h(cv.x, cv.z), c = Math.cos(cv.ry), s = Math.sin(cv.ry), Rk = X.rocks, R = Rk.R;
   const W = (a, b) => [cv.x + a * c + b * s, cv.z - a * s + b * c];
-  const rock = 0xa69e96;
+  const rock = 0xb4a898;
 
   // ---------- cliff ----------
   Rk.setFrame(cv.x, y0, cv.z, cv.ry);

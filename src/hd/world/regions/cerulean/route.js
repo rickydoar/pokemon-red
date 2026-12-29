@@ -157,7 +157,7 @@ export function buildRoute(X) {
 
   // ---- the cascade ----
   X.chunk((Cc) => {
-    const { K } = Cc, col = 0xa69e96;
+    const { K } = Cc, col = 0xb0a494;
     // A mountain stream tumbles down the southern slope in three leaps.
     const [px, pz] = xz(29, 12.6), [ux0, uz0] = xz(25, 30);
     let dx = px - ux0, dz = pz - uz0; const dl = Math.hypot(dx, dz); dx /= dl; dz /= dl;
