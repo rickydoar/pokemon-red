@@ -98,6 +98,8 @@ async function spiritFight(api, foe) {
   const { G, ITEMS } = api, done = api.fight({ foes: [foe], biome: 'tower' });
   const B = G.battle;
   if (B) {
+    const spawn = B.spawn.bind(B);
+    B.spawn = (m, mine) => { const s = spawn(m, mine); if (!mine && s?.c) s.c.ghost = 1; return s; };
     B.tryCatch = async (item) => { api.give(item, 1); api.sfx('whoosh'); await B.msg('The ball passes right through! This spirit can\'t be caught.'); return false; };
     const choose = B.chooseAction.bind(B);
     B.chooseAction = async () => {
@@ -112,6 +114,8 @@ async function spiritFight(api, foe) {
 
 function topFloor(api) {
   const { say, G } = api, A = 'tower3', P = T3.spots;
+  const spirit = () => api.live('lav_spirit')?.c;
+  const hauntBody = () => { const c = spirit(); if (c) c.ghost = 1; };
   const back = async () => { G.player.yaw = 0; await stepBack(api, 0, Math.max(0, 13 - G.player.z)); };
 
   const haunt = async () => {
@@ -137,26 +141,26 @@ function topFloor(api) {
       await say('Ghost', 'Leave… Leave this place…');
       await say('', 'The Silph Scope grows warm in your hands. You raise it to your eye…');
       api.sfx('surge'); G.warpFlash('#c8f0ff'); api.event('reveal');
-      api.mark(F.revealed); await api.wait(1);
-      api.cry(api.DEX.marowak.no);
+      api.mark(F.revealed); hauntBody(); await api.wait(1);
+      api.cry(api.DEX.marowak.no); spirit()?.play?.('wail');
       await say('', 'The shadow peels away. The ghost was the restless spirit of Cubone\'s mother, Marowak!');
     }
     await say('', 'Marowak\'s spirit bars the way, trembling with grief and fury.');
     if (!api.auto && !await api.ask('', 'Face Marowak and calm her spirit?')) { await back(); return false; }
     const foe = api.makeMon('marowak', 30, { iv: 20, shiny: false, moves: ['bonemerang', 'headbutt', 'focusenergy', 'growl'] });
-    foe.nick = 'Ghost Marowak';
     const r = await spiritFight(api, foe);
     if (r === 'run') { await back(); return false; }
     if (r !== true && r !== 'caught') return false;
-    api.event('calm'); api.sfx('heal');
-    await say('', 'Marowak lowers her club. The fury drains out of her, and for a moment she only looks tired.');
+    api.sfx('heal'); hauntBody(); spirit()?.play?.('calm');
+    await say('', 'Marowak lowers her club. The fury drains out of her, and she bows her head.');
+    api.event('calm');
     await say('', 'She gazes down toward the little house where her child is safe. Then, at peace, her spirit drifts away.');
     G.warpFlash('#f4ecff');
     api.mark(F.marowak);
     return true;
   };
 
-  ghostHook.use = confront;
+  ghostHook.use = confront; ghostHook.tick = hauntBody;
   api.trigger(A, () => has(F.flute) && !has(F.marowak) && (async () => api.mark(F.marowak)));
   api.trigger(A, (p) => !calmed() && p.z < 10.5 && p.z > 4 && Math.abs(p.x) < 3 && confront);
   api.mon(A, 'lav_spirit', 'marowak', P.marowak, { name: 'Ghost Marowak', label: 'Face Marowak', solid: 0, r: 0, when: () => ghostState() === 'marowak', talk: confront });

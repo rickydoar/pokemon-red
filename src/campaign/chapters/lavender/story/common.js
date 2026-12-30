@@ -20,7 +20,7 @@ export function onArrive(api, area, key, fn) {
 export function critter(api, area, id, species, at, lines, o = {}) {
   return api.mon(area, id, species, at, {
     label: 'Pet ' + (o.name || api.DEX[species].name), ...o,
-    talk: async () => { api.cry(api.DEX[species].no); await api.say('', typeof lines === 'function' ? lines() : lines); },
+    talk: async () => { api.cry(api.DEX[species].no); if (!o.mood || o.mood()) api.live(id)?.c?.play?.('happy'); await api.say('', typeof lines === 'function' ? lines() : lines); },
   });
 }
 

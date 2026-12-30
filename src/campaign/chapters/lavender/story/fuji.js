@@ -17,7 +17,7 @@ export function fujiStory(api) {
 
   critter(api, A, 'lav_cubone', 'cubone', P.cubone, () => (has(F.flute)
     ? ['Cubone looks up at you and gives a small, brave cry.', 'For the first time in a long while, its eyes are dry.']
-    : ['Cubone clutches its bone and stares toward the window, where the tower looms.', 'It lets out a thin, lonely cry for its mother.']));
+    : ['Cubone clutches its bone and stares toward the window, where the tower looms.', 'It lets out a thin, lonely cry for its mother.']), { mood: () => has(F.flute) });
   critter(api, A, 'lav_psyduck', 'psyduck', P.psyduck, 'Psyduck holds its head and stares at nothing in particular. It seems content with that.');
   critter(api, A, 'lav_nidoran', 'nidoran', P.nidoran, 'Nidoran sniffs your hand, decides you\'re acceptable, and goes back to its nap.');
 
