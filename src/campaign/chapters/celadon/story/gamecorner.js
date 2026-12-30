@@ -23,8 +23,8 @@ export default function story(api) {
 
   // ---- prizes ----
   const PRIZES = [
-    { id: 'mon1', mon: api.or('dratini', 'abra'), lv: 22, cost: 150 },
-    { id: 'mon2', mon: api.or('scyther', 'mrmime'), lv: 26, cost: 300 },
+    { id: 'mon1', mon: 'abra', lv: 22, cost: 150 },
+    { id: 'mon2', mon: 'mrmime', lv: 26, cost: 300 },
     { id: 'mon3', mon: 'jynx', lv: 25, cost: 250 },
     { id: 'candy', item: 'rarecandy', n: 2, cost: 120, again: true },
   ];

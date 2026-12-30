@@ -47,13 +47,14 @@ export function buildArea(D, standard) {
   A.blockViews = new Map();
   const cols = D.blocks.map((b) => {
     const c = b.box ? { x: b.x, z: b.z, hw: b.box[0], hd: b.box[1], ry: b.yaw || 0, c: Math.cos(b.yaw || 0), s: Math.sin(b.yaw || 0), tall: 0 } : { x: b.x, z: b.z, r: b.r, tall: 0 };
-    c.passable = true; // routes lead through obstacles, so the walker meets them
+    c.passable = !D.navDoors; // routes lead through obstacles, so the walker meets them
     A.addCol(c);
     const v = G.noRender ? null : makeBlock(A, b); if (v) A.blockViews.set(b, v);
     return [b, c];
   });
   A.syncBlocks = () => { for (const [b, c] of cols) { c.off = isOpen(b); A.blockViews.get(b)?.reset(c.off); } };
-  A.navBlocked = (x, z, r) => { for (const [ox, oz] of [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]]) for (const c of A.near(x + ox * r, z + oz * r)) if (!c.passable && A.hitTest(c, x, z, r)) return true; return false; };
+  if (D.navDoors) A.navKey = () => cols.map(([, c]) => (c.off ? 1 : 0)).join(''); // shut doors send routes around
+  else A.navBlocked = (x, z, r) => { for (const [ox, oz] of [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]]) for (const c of A.near(x + ox * r, z + oz * r)) if (!c.passable && A.hitTest(c, x, z, r)) return true; return false; };
   A.syncBlocks();
   if (D.tick) A.updaters.push((dt) => { if (G.area === A && G.mode === 'play') D.tick(G.campaign.api, dt, A); });
   return guardArea(A);

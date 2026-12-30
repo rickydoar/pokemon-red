@@ -47,7 +47,7 @@ Shapes are described in `geo.js`: `{ path, w }`, `{ disc }`, `{ oval }`, `{ rect
 | `water`, `surf`, `surfEnc`, `decks` | Land only. `water` shapes carve lakes and sea; `surf` shapes are where Surf works (overlap the shore by a few metres); `decks` are walkable shapes with `y` |
 | `theme`, `look`, `terrain`, `env`, `horizon`, `waterLook`, `ambient`, `scatter`, `style` | Land look. See `THEMES` in `build/land.js`. `terrain: { base(x,z), hills, roll, flats: [[x,z,r,y]], shape(x,z,h,e), paint(x,z,o,e,wd), margin, depth }`. `env` takes `makeEnv` options. `style` picks civic building styling (`viridian`, `pewter`, `cerulean`) |
 | `cave`, `style`, `shell`, `cam`, `floorY`, `wide` | Interiors. See `STYLES` in `build/interior.js` and the optional `shell` fields in `build/interior/README.md`. `shell: { decor: false }` drops the automatic dressing. Exits take `stairs: true`, `'up'` or `'down'` |
-| `speed`, `spotLook`, `spawn`, `center` | Movement multiplier, hiding-spot look, default arrival `[x, z, yaw]`, respawn Center |
+| `navDoors`, `speed`, `spotLook`, `spawn`, `center` | `navDoors` makes routes go around shut blocks. Movement multiplier, hiding-spot look, default arrival `[x, z, yaw]`, respawn Center |
 
 ## Scene module
 

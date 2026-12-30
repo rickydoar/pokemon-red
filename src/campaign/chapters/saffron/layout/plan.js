@@ -112,6 +112,8 @@ export const doorOpen = (b) => has('b_' + b.id) || freed();
 export function syncNav(A) {
   if (!A || A.saffNav || !A.camp?.blocks.length) return;
   A.saffNav = true;
+  for (const c of A.cols) c.passable = false;
+  A.navBlocked = null;
   A.navKey = () => A.camp.blocks.reduce((k, b, i) => k | (doorOpen(b) ? 1 << i : 0), 0);
 }
 
