@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { clamp, lerp, damp, noise, anim, wait, ease, clock, hit } from '../core.js';
 import { POST } from './shared.js';
+import { MOBILE } from '../mobile/device.js';
 import { extents, hull, headAt, contain, camLimit, floorAt, toVec } from './battle/framing.js';
 
 // Battle cinematography. Drives the Battle's public camera fields (camPos, camLook, tPos, tLook,
@@ -476,7 +477,7 @@ export class Director {
       B.tLook.copy(I.look); B.tFov = I.fov;
       // Open submenus are wider and taller, so ease the pair up and to the left.
       const pg = B.menu?.firstChild ? B.menu.dataset.page : '';
-      const want = !pg || pg === 'root' || this.aspect < 1.2 ? 0 : pg === 'fight' ? 0.6 : 1;
+      const want = !pg || pg === 'root' || this.aspect < 1.2 || MOBILE ? 0 : pg === 'fight' ? 0.6 : 1;
       this.room = damp(this.room || 0, want, 5, dt);
       if (this.room > 0.001) {
         _d.subVectors(I.look, B.tPos).applyAxisAngle(UP, -0.07 * this.room);
