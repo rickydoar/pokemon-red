@@ -83,7 +83,7 @@ function secondFloor(api) {
     'Thank you. I dreamed I was a very rude teapot.');
   api.trainer(A, 'lav_t12', 'Channeler Juno', 'channeler', P.t_ch3, [['gastly', 23], ['gastly', 24], ['haunter', 25]],
     'Kekeke! Join us! JOIN US!', 'Wha— I would never cackle like that!',
-    'Whatever waits above isn\'t evil. It\'s heartbroken. That can be far more dangerous.', { must: 7 });
+    'Whatever waits above isn\'t evil. It\'s heartbroken. That can be far more dangerous.', { must: 11 });
 
   api.mon(A, 'lav_haunter', 'haunter', P.haunter, { when: () => !has('lav_haunter'), talk: async () => {
     api.cry(api.DEX.haunter.no);
@@ -112,7 +112,7 @@ async function spiritFight(api, foe) {
 
 function topFloor(api) {
   const { say, G } = api, A = 'tower3', P = T3.spots;
-  const back = () => stepBack(api, 0, Math.max(0, 12.5 - G.player.z));
+  const back = async () => { G.player.yaw = 0; await stepBack(api, 0, Math.max(0, 13 - G.player.z)); };
 
   const haunt = async () => {
     api.event('haunt'); api.sfx('psychic'); G.warpFlash('#6a4aa0');
