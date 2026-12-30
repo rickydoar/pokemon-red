@@ -57,8 +57,8 @@ export default function story(api) {
   api.talker(A, 'verm_officer', 'Officer Reyes', 'officer', AT.officer, ['Route 11 runs east to Diglett\'s Cave. The tunnel goes all the way under to Route 2.', 'Watch for Drowzee in the grass. Half my patrol is asleep out there.']);
 
   // ---------- side quest: the runaway Meowth ----------
-  const O = 'Fishmonger Barnaby';
-  api.npc(A, 'verm_owner', O, 'merchant', AT.lostOwner, { talk: async () => {
+  const O = 'Sailor Barnaby';
+  api.npc(A, 'verm_owner', O, 'sailor2', AT.lostOwner, { talk: async () => {
     if (flag('verm_quest')) return say(O, 'Biscuit hasn\'t left my side since. Well, except to raid the fish stall.');
     if (flag('verm_found')) {
       act(api, 'verm_owner', 'cheer');
@@ -100,6 +100,5 @@ export default function story(api) {
   api.sign(A, 'verm_scity', AT.sCity, 'VERMILION CITY', 'Vermilion City. The port of exquisite sunsets.', N);
   api.sign(A, 'verm_sgym', AT.sGym, 'VERMILION GYM', 'Vermilion City Pokémon Gym. Leader: Lt. Surge, the Lightning Lieutenant.', E);
   api.sign(A, 'verm_s11', AT.s11, 'ROUTE 11', 'Route 11. East to Diglett\'s Cave.', W);
-  api.sign(A, 'verm_spier', AT.sPier, 'S.S. ANNE', 'Pier 1. Now boarding: the S.S. Anne. Ticket required.', N);
   api.sign(A, 'verm_sdig', AT.sDig, "DIGLETT'S CAVE", 'Diglett\'s Cave. Through passage to Route 2.', -0.8);
 }
