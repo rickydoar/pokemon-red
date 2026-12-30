@@ -7,6 +7,7 @@ import { createNature, createAmbient } from './nature.js';
 import { createWater, createWaterfall } from './water.js';
 import { buildTown, createSite } from './town.js';
 import { trailScenery, blocksTrail } from './world/trails/index.js';
+import { keepScatter } from './world/trails/pallet/scatter.js';
 
 export function scatter(seed, fn) {
   const R = rng(seed), items = [];
@@ -63,7 +64,7 @@ export function buildSlice(area, { legacy, buildings }) {
     part: (p) => tparts.push(p),
   });
   trails.reserve();
-  const items = placeNature(F, [...(town.blocked || []), ...taken.map(([x, z, r]) => ({ x, z, r }))]).filter((it) => it.kind === 'great' || !blocksTrail(it, L.roadDist));
+  const items = keepScatter(F, legacy, (F0) => placeNature(F0, town.blocked || [])).filter((it) => it.kind === 'great' || !blocksTrail(it, L.roadDist));
   for (const it of items) if (it.s > 0 && !/flowers|fern|lily/.test(it.kind)) taken.push([it.x, it.z, /tree|pine|blossom|great/.test(it.kind) ? 2 : 0.8]);
   trails.dress(); items.push(...extra);
   for (const it of items) if (it.solid) area.circ(it.x, it.z, it.solid, 6);
