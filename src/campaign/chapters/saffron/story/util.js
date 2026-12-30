@@ -13,10 +13,37 @@ export function goal(t, area, [x, z], o = {}) {
   if (P && G.player) {
     const way = here === area ? [x, z] : WAYS[here][FLOORS.indexOf(area) > FLOORS.indexOf(here) ? 1 : 0];
     const pad = P.next(G.player, { x: way[0], z: way[1] });
-    if (pad) return { t, area: here, x: pad.at[0], z: pad.at[1], r: 0.6, ...o };
+    if (pad) return { t, ...o, area: here, x: pad.at[0], z: pad.at[1], r: 0.6 };
   }
   return { t, area, x, z, ...o };
 }
 
 /** Plays a gesture on a character in the scene. */
 export const act = (api, id, name, o) => api.live(id)?.h?.play?.(name, o);
+
+/**
+ * The story api, with a lost battle counting as a loss. G.fight resolves to the string 'lose',
+ * which the shared trainer, leader and boss handlers would take for a win.
+ */
+export function strict(api) {
+  const guard = (n) => {
+    const talk = n.talk;
+    n.talk = async (...a) => {
+      const fight = G.fight;
+      G.fight = async (o) => { const r = await fight(o); return r === 'lose' ? false : r; };
+      try { return await talk(...a); } finally { G.fight = fight; }
+    };
+    return n;
+  };
+  const a = Object.create(api);
+  a.trainer = (...x) => guard(api.trainer(...x));
+  a.grunt = (...x) => guard(api.grunt(...x));
+  a.leader = (s) => guard(api.leader(s));
+  a.boss = (s) => {
+    // api.boss keeps its handler private, so run the trigger through the guarded talk
+    const n = guard(api.boss({ ...s, must: 0 }));
+    if (s.must) { const r = s.must === true ? 7 : s.must, k = s.flag || s.id; api.trigger(s.area, (q) => !api.flag(k) && Math.hypot(q.x - n.x, q.z - n.z) < r && (!n.when || n.when()) && n.talk); }
+    return n;
+  };
+  return a;
+}

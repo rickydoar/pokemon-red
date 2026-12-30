@@ -14,5 +14,5 @@ export default {
   size: [18, 28], wide: true,
   shell: { floor: 0xb88a58, wall: 0xe8dcc0, trim: 0x5a2e20, bg: 0x1a100c, tex: 'planks', wallTex: 'plaster', height: 5.5 },
   cam: { pitch: 0.6, dist: 12, minPitch: 0.42, maxYaw: 0.5, maxDist: 16 },
-  finds: [{ id: 'saff_f_dojo', at: [-7.5, -12.5], item: 'tm_brickbreak', hide: 'barrel', text: 'A barrel of training weights. Something flat is tucked underneath.' }],
+  finds: [{ id: 'saff_f_dojo', at: [-7.5, -12.5], item: 'maxrevive', hide: 'barrel', text: 'A barrel of training weights. The master keeps emergency supplies at the bottom.' }],
 };

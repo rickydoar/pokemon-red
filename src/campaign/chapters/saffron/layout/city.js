@@ -112,8 +112,8 @@ export default {
   ],
   finds: [
     { id: 'saff_f_depot', at: [97, 57], item: 'maxrevive', hide: 'crate', text: 'Under a stack of Rocket ration bars, you find something useful.' },
-    { id: 'saff_f_park', at: [-20, 87], item: 'rarecandy', hide: 'bush', biome: 'autumn' },
-    { id: 'saff_f_secret', at: [103, 33], item: 'tm_swordsdance' },
+    { id: 'saff_f_park', at: [-20, 87], item: 'maxpotion', hide: 'bush', biome: 'autumn' },
+    { id: 'saff_f_secret', at: [103, 33], item: 'rarecandy', n: 3 },
     { id: 'saff_f_cut', at: [40, -18.5], item: 'ultraball', n: 3, hide: 'barrel' },
     { id: 'saff_f_north', at: [-22, 2], item: 'nugget', hide: 'flowers', text: 'Someone dropped a little gold in the flower bed.' },
   ],

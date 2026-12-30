@@ -58,6 +58,6 @@ export default {
   places: [{ id: 'saff_unseen', at: [24, -18], r: 5, kind: 'hidden', name: 'The Unseen Room', sub: 'A thought Sabrina set aside' }],
   finds: [
     { id: 'saff_f_dream', at: [-25, -20], item: 'ether', n: 2, hide: 'crystal', biome: 'cave' },
-    { id: 'saff_f_unseen', at: [25.5, -20], item: 'rarecandy', n: 2, hide: 'crystal', biome: 'cave', text: 'The crystal hums your name and lets go of its prize.' },
+    { id: 'saff_f_unseen', at: [25.5, -20], item: 'moonstone', hide: 'crystal', biome: 'cave', text: 'The crystal hums your name and lets go of its prize.' },
   ],
 };
