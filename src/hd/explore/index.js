@@ -16,7 +16,7 @@ import { hash, free, biomeAt, survey, faceOpen, fitCollider } from './site.js';
 import { burst, SOUND } from './burst.js';
 import { makeItem } from './items.js';
 import { pose, startPose, stopPose } from './pose.js';
-import { SPOT_PLACES, HIDDEN_TRAILS, seen, deepIn } from './progress.js';
+import { SPOT_PLACES, HIDDEN_TRAILS, seen, deepIn, placeOf } from './progress.js';
 import { showSecret, clearSecret, noteFind } from './ui.js';
 import { hookGrass, setTrim, TRIM_MAX } from './trim.js';
 
@@ -367,7 +367,7 @@ export function createExplore({ play, P, camera, follower = () => null }) {
     if (A.id === 'world') {
       // a secret counts once the player has really gone in
       for (const t of HIDDEN_TRAILS) if (!seen(t) && deepIn(t, P.x, P.z)) return t;
-      const h = trailAt(P.x, P.z), t = h.t;
+      const h = trailAt(P.x, P.z), t = placeOf(h.t);
       if (t?.name && h.d < (t === inside ? 1.5 : 0) && (t.kind !== 'hidden' || seen(t))) return t;
     }
     return placeAt(A, false);

@@ -12,8 +12,19 @@ const has = (k) => !!G.S?.flags?.[k];
 export const seen = (p) => has('xd_' + p.id);
 export const taken = (f) => has('x_' + f.id);
 
+// An unnamed hidden stretch that runs into a named secret is that secret's way in.
+const leadIns = new Map(), joined = new Map(), loose = [];
+const meets = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 1.5;
+for (const t of TRAILS) {
+  if (t.kind !== 'hidden' || t.name) continue;
+  const host = TRAILS.find((o) => o.kind === 'hidden' && o.name && meets(t.pts[t.pts.length - 1], o.pts[0]));
+  if (host) { leadIns.set(host, t.pts); joined.set(t, host); } else loose.push(t);
+}
+/** The place a trail belongs to. */
+export const placeOf = (t) => joined.get(t) || t;
+
 /** Every discoverable place: named trails and places, plus hidden trails that carry no name. */
-export const SPOT_PLACES = [...PLACES, ...TRAILS.filter((t) => t.kind === 'hidden' && !t.name)];
+export const SPOT_PLACES = [...PLACES, ...loose];
 export const SECRETS = SPOT_PLACES.filter((p) => p.kind === 'hidden');
 export const HIDDEN_TRAILS = SECRETS.filter((p) => p.pts);
 export const HIDDEN_FINDS = FINDS.filter((f) => f.hide && ITEMS[f.item]);
@@ -41,7 +52,7 @@ export function placeInfo(p) {
   let o = info.get(p);
   if (o) return o;
   if (p.pts) {
-    let pts = p.pts;
+    let pts = leadIns.has(p) ? [...leadIns.get(p), ...p.pts.slice(1)] : p.pts;
     const d0 = outside(p, pts[0]), d1 = outside(p, pts[pts.length - 1]);
     if (d0 > 1 && d1 < d0 - 1) pts = [...pts].reverse(); // authored from the far end
     const through = d0 <= 1 && d1 <= 1;

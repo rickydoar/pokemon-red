@@ -33,7 +33,7 @@ export function drawSecretPaths(g, area, tx, ty, k, u, near) {
     const o = placeInfo(p), b = o.box;
     if (near && (b[2] < near.x - near.r || b[0] > near.x + near.r || b[3] < near.z - near.r || b[1] > near.z + near.r)) continue;
     if (p.pts) {
-      const line = () => { g.beginPath(); p.pts.forEach((q, i) => (i ? g.lineTo(tx(q[0]), ty(q[1])) : g.moveTo(tx(q[0]), ty(q[1])))); };
+      const line = () => { g.beginPath(); o.pts.forEach((q, i) => (i ? g.lineTo(tx(q[0]), ty(q[1])) : g.moveTo(tx(q[0]), ty(q[1])))); };
       // the clearing and the strip, opened up in the undergrowth
       const wide = Math.max(p.w * 1.7 * k, 4.5 * u);
       g.fillStyle = 'rgba(190,250,215,.34)'; g.strokeStyle = 'rgba(190,250,215,.34)';

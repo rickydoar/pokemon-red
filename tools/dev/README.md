@@ -13,4 +13,5 @@ node tools/dev/shot.mjs '?debug' /tmp/out script.mjs --w 960 --h 540
 - `BOX=x0,z0,x1,z1 node tools/dev/shot.mjs plan /tmp/out tools/dev/plan.mjs` draws a top-down planning map.
 - `SET=forest node tools/dev/shot.mjs '?debug' /tmp/out tools/dev/trails.mjs` photographs side trails. Rebake with `sh tools/bake/trails.sh` after moving them.
 - `node tools/dev/check-trails.mjs [--looks]` validates the side-trail data.
+- `node tools/dev/shot.mjs '?debug' /tmp/out tools/dev/explore-test.mjs --w 480 --h 270` walks every trail and plays through the side content.
 - `spots.md` lists fixed NPC, pickup and sign positions.
