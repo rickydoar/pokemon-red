@@ -6,6 +6,7 @@ import { sfx } from './audio.js';
 import { vegLib } from './env.js';
 import { flashScreen } from './ui.js';
 import { playHDMove } from './hd/vfx/index.js';
+import { RARE_FX } from './rare/look.js';
 
 // Per-type look: secondary colour, particle style and sound.
 const T = {
@@ -17,6 +18,7 @@ const T = {
   bug: { c2: 0xe8ff80, style: 'leaf', snd: 'grass' }, rock: { c2: 0x8a7a60, style: 'rock', snd: 'rock' },
   dark: { c2: 0x6a30c0, c: 0x8a40ff, style: 'dark', snd: 'whoosh' }, steel: { c2: 0xffffff, style: 'spark', snd: 'whoosh' },
   fairy: { c2: 0xffffff, style: 'star', snd: 'psychic' },
+  ...RARE_FX,
 };
 export function look(type) { const t = T[type]; return { ...t, c: t.c || typeColor(type) }; }
 

@@ -1,4 +1,5 @@
 // Procedural music and sound effects. All melodies are original.
+import { addRareSounds, addRareSongs } from './rare/audio.js';
 let ctx, master, musicBus, sfxBus, noiseBuf, current = null, step = 0, nextT = 0;
 export const audio = { muted: false, silent: false };
 
@@ -62,6 +63,7 @@ const SFX = {
   surge: () => { tone(80, 0.8, { type: 'sawtooth', to: 800, vol: 0.12, lp: 2000, att: 0.3 }); hiss(0.8, { f: 200, to: 4000, att: 0.4 }); },
   coin: () => arp([83, 88], 0.07, { dur: 0.3 }),
 };
+addRareSounds(SFX, { tone, hiss, arp, hz, now: () => ctx.currentTime });
 export function sfx(n) { if (!ctx || audio.silent) return; (SFX[n] || SFX.whoosh)(); }
 export function cry(no) { if (!ctx || audio.silent) return; const b = 200 + ((no * 97) % 600); tone(b, 0.18, { type: 'sawtooth', to: b * 1.6, vol: 0.1, lp: 2500 }); tone(b * 1.5, 0.3, { type: 'square', to: b * 0.7, vol: 0.07, lp: 2000, at: ctx.currentTime + 0.12 }); }
 
@@ -81,6 +83,7 @@ const SONGS = {
   win: { bpm: 120, root: 60, sc: MAJ, ch: [0, 3, 4, 0], mel: [4, 4, 7, _, 7, _, _, _, 5, 5, 7, _, 8, _, _, _, 8, 7, 6, _, 4, _, 6, _, 7, _, _, _, _, _, _, _], drum: 0.5, lead: 'square' },
   center: { bpm: 84, root: 64, sc: MAJ, ch: [3, 0, 1, 4], mel: [5, _, 3, _, 2, _, _, _, 4, _, 2, _, 0, _, _, _, 3, _, 5, _, 3, _, 1, _, 4, _, _, _, _, _, _, _], lead: 'sine' },
 };
+addRareSongs(SONGS);
 const deg = (s, d) => s.root + s.sc[((d % 7) + 7) % 7] + 12 * Math.floor(d / 7);
 export function music(name) { if (current === name) return; current = name; step = 0; if (ctx) nextT = ctx.currentTime + 0.05; }
 function schedule() {

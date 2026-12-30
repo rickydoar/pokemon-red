@@ -1,6 +1,6 @@
 import { clamp, rand, randi, pick } from './core.js';
 import { canLearn } from './compat.js';
-import { addRareTypes, addRareMoves, addRareSpecies } from './rare/data.js';
+import { addRareTypes, addRareMoves, addRareSpecies, rareCatch } from './rare/data.js';
 
 export const TYPES = {
   normal: ['#b8b09a', { rock: 0.5, steel: 0.5 }],
@@ -262,5 +262,5 @@ export function aiChoose(a, d, smart) {
 export function catchChance(m, item) {
   const bonus = m.status === 'slp' ? 2 : m.status ? 1.5 : 1;
   const a = (((3 * m.stats.hp - 2 * m.hp) * DEX[m.id].cr * ITEMS[item].ball * bonus) / (3 * m.stats.hp));
-  return clamp((a / 255) * 1.35 + 0.06, 0.05, 0.97);
+  return rareCatch(m, clamp((a / 255) * 1.35 + 0.06, 0.05, 0.97));
 }

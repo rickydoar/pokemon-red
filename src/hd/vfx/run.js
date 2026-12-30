@@ -7,10 +7,11 @@ import * as nature from './ext/nature.js';
 import * as earth from './ext/earth.js';
 import * as mind from './ext/mind.js';
 import * as brawl from './ext/brawl.js';
+import * as rare from '../../rare/vfx.js';
 
 // Extension packs export MOVES and optionally prewarm(S, ids), which spawns one sample of each
 // material those moves use on a scratch stage. Materials must return to a pool, never be disposed.
-const PACKS = [nature, earth, mind, brawl];
+const PACKS = [nature, earth, mind, brawl, rare];
 const MOVES = Object.assign({ ...WATER_MOVES, ...OTHER_MOVES }, ...PACKS.map((p) => p.MOVES));
 export const hasMove = (id) => Object.prototype.hasOwnProperty.call(MOVES, id);
 
@@ -25,6 +26,7 @@ const SHOWS = {
 const LIGHT = new Set('agility nastyplot leer screech'.split(' '));
 const shown = {};
 for (const [beat, ids] of Object.entries(SHOWS)) for (const id of ids.split(' ')) shown[id] = beat;
+Object.assign(shown, rare.SHOWS);
 
 /**
  * outcome (optional): { missed, immune, failed } known before the effect plays.

@@ -3,6 +3,7 @@ import { input, hit, held, clock, wait, clamp } from './core.js';
 import { sfx, audio } from './audio.js';
 import { G } from './state.js';
 import { typeColor, STATUS, nameOf, DEX } from './data.js';
+import { RARE_ICONS } from './rare/look.js';
 
 // ---------- fonts ----------
 const FONTS = [['HD Sans', 'figtree-latin-wght-normal', '300 900', 'normal'], ['HD Punch', 'barlow-condensed-latin-800-italic', '800', 'italic'], ['HD Serif', 'cormorant-garamond-latin-wght-normal', '300 700', 'normal'], ['HD Serif', 'cormorant-garamond-latin-wght-italic', '300 700', 'italic'], ['HD Logo', 'lilita-one-latin-400-normal', '400', 'normal']];
@@ -73,6 +74,7 @@ const ICONS = {
   dark: 'M14.5 2.3A10 10 0 1 0 21.7 15 8.5 8.5 0 0 1 14.5 2.3z',
   steel: 'M12 2l8.7 5v10L12 22l-8.7-5V7zm0 6a4 4 0 1 0 0 8 4 4 0 0 0 0-8z',
   fairy: 'M12 1.5l2.6 7.9 7.9 2.6-7.9 2.6L12 22.5l-2.6-7.9L1.5 12l7.9-2.6z',
+  ...RARE_ICONS,
 };
 export function icon(name, cls = '') {
   const d = ICONS[name] || ICONS.normal, s = d.startsWith('s:');

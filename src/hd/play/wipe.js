@@ -1,4 +1,5 @@
 import { anim, ease, clamp, smooth } from '../../core.js';
+import { addRareWipe } from '../../rare/wipe.js';
 
 // Screen transitions drawn on a 2D canvas and driven by the game clock.
 
@@ -103,11 +104,12 @@ const STYLES = {
   trainer: { kind: 'slash', col: INK, edge: '#ef4b3f', in: 0.6, out: 0.45, reveal: 'split', mark: '#ffffff' },
   boss: { kind: 'halves', col: '#2a3560', top: '#c8323a', edge: '#f6cf72', in: 0.65, out: 0.5, reveal: 'split', mark: '#f6cf72' },
 };
+addRareWipe(PAINT, STYLES);
 
 function paint(kind, k, o, markA = 0) {
   g.clearRect(0, 0, W, H);
   if (k >= 1) { g.fillStyle = o.col; g.fillRect(0, 0, W, H); if (kind === 'halves') PAINT.halves(1, o); }
-  else if (k > 0) PAINT[kind](k, o);
+  else if (k > 0) PAINT[kind](k, o, g, W, H);
   if (o.mark && markA > 0) ballMark(W / 2, H / 2, H * 0.07 * (0.7 + 0.3 * markA), (1 - markA) * -2, markA, o.mark);
 }
 

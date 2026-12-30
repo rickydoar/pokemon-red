@@ -1,0 +1,25 @@
+/* Super rare Pokémon: entrance card, tags and menu marks. */
+
+.type.raretag { --c: #b8862a; background: linear-gradient(180deg, #ffe9a0, #e0a83a); color: #3a2204; text-shadow: none; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.5), 0 0 0.6em rgba(255, 200, 80, 0.45); }
+.type.raretag.myth { background: linear-gradient(120deg, #ff9ad8, #c8a0ff, #8ad8ff); color: #2a1040; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.5), 0 0 0.7em rgba(255, 130, 210, 0.6); }
+
+.bcard.foe.rarefoe { --acc: #ffd060; }
+.bcard.foe.rarefoe::before { border-color: rgba(255, 214, 110, 0.7); box-shadow: inset -0.3em 0 0 var(--acc), 0 0 1.2em color-mix(in srgb, var(--rare) 45%, transparent), var(--shadow); }
+
+.bcer.rarecer h1 { background: linear-gradient(180deg, #fffdf0 30%, #ffe08a 62%, color-mix(in srgb, var(--c) 70%, #fff)); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; padding: 0 0.15em 0.05em 0; }
+.bcer.rarecer .bcer-in { filter: drop-shadow(0 2px 6px rgba(10, 8, 30, 0.55)); }
+.bcer.rarecer::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(105deg, transparent 40%, rgba(255, 240, 200, 0.16) 50%, transparent 60%); background-size: 300% 100%; animation: rareSheen 1.6s 0.3s ease-out both; -webkit-mask-image: linear-gradient(90deg, #000 40%, transparent 80%); mask-image: linear-gradient(90deg, #000 40%, transparent 80%); }
+@keyframes rareSheen { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@media (max-aspect-ratio: 6/5) { .bcer.rarecer::after { display: none; } }
+
+.toast.raretoast { border-color: rgba(255, 214, 110, 0.7); background: linear-gradient(90deg, rgba(60, 36, 110, 0.92), rgba(24, 20, 56, 0.92)); box-shadow: 0 0 1.4em rgba(200, 160, 255, 0.5); color: #fff3d0; }
+.toast.raretoast::before { background: #ffe08a; box-shadow: 0 0 0.6em #ffd060; }
+
+.drow.rarerow:not(.focus) { background: linear-gradient(90deg, rgba(255, 200, 90, 0.16), rgba(255, 200, 90, 0.03)); box-shadow: inset 0 0 0 1px rgba(255, 210, 110, 0.28); }
+.drow.rarerow small { color: #f0c860; }
+.drow.rarerow.focus small { color: #a06a10; }
+
+.rarenote { display: flex; gap: 0.6em; align-items: flex-start; margin: 0 0 0.8em; font-size: 0.85em; color: #f6dc9a; }
+.rarenote .ico { flex: none; margin-top: 0.15em; }
+.hab span.rarechip { background: rgba(255, 200, 90, 0.12); box-shadow: inset 0 0 0 1px rgba(255, 210, 110, 0.4); }
+.hab .rarechip .ico { color: #f6cf72; }

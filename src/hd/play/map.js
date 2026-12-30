@@ -7,6 +7,7 @@ import { QUALITY } from '../shared.js';
 import { TRAILS, trailDist, mappedDist } from '../../explore/trails.js';
 import { drawSecretPaths, drawSecretMarks } from '../explore/maplayer.js';
 import { caveMapD } from '../explore/progress.js';
+import { rareDot } from '../../rare/look.js';
 
 // Illustrated map of Kanto painted from the baked terrain fields.
 
@@ -363,7 +364,7 @@ export function drawMinimap(cv) {
   drawSecretPaths(g, A.id, tx, ty, k, u, { x: P.x, z: P.z, r: 45 }); drawSecretMarks(g, A.id, tx, ty, 4.5 * u, u, 0, { x: P.x, z: P.z, r: 45 });
   if (G.wp) trail(g, G.path, tx, ty, 2.6 * u);
   const vis = (x, z) => Math.abs(x - P.x) < 45 && Math.abs(z - P.z) < 45;
-  for (const w of G.wilds || []) if (vis(w.x, w.z)) dot(g, tx(w.x), ty(w.z), 2.6 * u, '#ff9a5a');
+  for (const w of G.wilds || []) if (w.rare) rareDot(g, tx(w.x), ty(w.z), c, u); else if (vis(w.x, w.z)) dot(g, tx(w.x), ty(w.z), 2.6 * u, '#ff9a5a');
   for (const n of G.npcs || []) {
     if (!vis(n.x, n.z)) continue;
     if (n.prop === 'item') { g.save(); g.translate(tx(n.x), ty(n.z)); g.rotate(Math.PI / 4); g.fillStyle = '#7fe8ff'; g.strokeStyle = '#16203a'; g.lineWidth = 1.5 * u; g.strokeRect(-2.6 * u, -2.6 * u, 5.2 * u, 5.2 * u); g.fillRect(-2.6 * u, -2.6 * u, 5.2 * u, 5.2 * u); g.restore(); }

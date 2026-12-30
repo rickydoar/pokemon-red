@@ -42,7 +42,7 @@ export function addRareSpecies(sp) {
     '1:pound 1:growl 1:fairywind 6:sing 10:swift 15:waterpulse 20:recover 26:bodyslam 32:thunderbolt 40:psychic 48:moonblast 55:hyperbeam', null,
     'Keeps a warm egg tucked in its pouch and gladly shares one with anyone who looks worn out.');
   sp('scyther', 123, 'Scyther', 'bug/flying', [70, 110, 80, 55, 80, 105], 30, 150,
-    '1:quickattack 1:leer 1:gust 6:bugbite 11:wingattack 16:focusenergy 22:slash 28:agility 34:brickbreak 40:xscissor 48:swordsdance 54:takedown', null,
+    '1:quickattack 1:leer 1:gust 6:bugbite 12:focusenergy 17:wingattack 23:slash 29:agility 34:xscissor 40:brickbreak 47:swordsdance 54:takedown', null,
     'A green blur between the trees. Travelers hear the hum of its wings long after it has passed.');
   sp('tauros', 128, 'Tauros', 'normal', [75, 100, 95, 40, 70, 110], 30, 170,
     '1:tackle 1:tailwhip 6:quickattack 11:headbutt 16:focusenergy 22:bulldoze 28:bodyslam 35:rockslide 42:takedown 48:earthquake 55:hyperbeam', null,
@@ -58,3 +58,9 @@ export function addRareSpecies(sp) {
     '1:pound 1:confusion 6:swift 10:waterpulse 15:psybeam 20:recover 25:thunderbolt 30:flamethrower 36:psychic 42:dragonpulse 48:nastyplot 55:hyperbeam', null,
     'Most scholars doubt it exists. A few swear a pink glimmer once followed them home, giggling.');
 }
+
+// Each ball a rare Pokémon breaks out of makes the next one likelier.
+export const CATCH_STEP = 0.04, CATCH_STEP_MAX = 0.32;
+const tries = new WeakMap();
+export const rareCatch = (m, ch) => { const n = tries.get(m); return n ? Math.min(0.97, ch + Math.min(CATCH_STEP_MAX, n * CATCH_STEP)) : ch; };
+export const rareEscaped = (m) => { if (isRare(m.id)) tries.set(m, (tries.get(m) || 0) + 1); };
