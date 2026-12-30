@@ -9,7 +9,7 @@ import { spotOf } from './spots.js';
 // Turns the finds and folk of ./areas into NPCs. Called once from src/story.js.
 
 export const findFlag = (id) => 'x_' + id;
-const where = () => (G.area?.cave ? 'Mt. Moon' : trailAt(G.player.x, G.player.z).t?.name || G.zone?.name || 'Kanto');
+const where = () => G.area?.camp ? G.zone?.name || G.area.name : (G.area?.cave ? 'Mt. Moon' : trailAt(G.player.x, G.player.z).t?.name || G.zone?.name || 'Kanto');
 
 export function addExploration({ npc, trainer, gotItem }) {
   const api = {

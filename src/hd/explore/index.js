@@ -72,7 +72,7 @@ export function createExplore({ play, P, camera, follower = () => null }) {
     if (i < 0) return false;
     site(s);
     const { n, A } = s;
-    B.attach(A.scene, !!A.cave);
+    B.attach(A.scene, !!A.cave && !A.camp);
     const M = (s.model = getModel(n.find.hide, biomeAt(A, n.x, n.z, n.find.biome), s.seed < 0.5 ? 0 : 1));
     // settle onto uneven ground
     const r = Math.min(0.7, M.r * 0.7) * s.s, g0 = A.ground(n.x, n.z);
@@ -375,7 +375,7 @@ export function createExplore({ play, P, camera, follower = () => null }) {
   function discover() {
     const A = G.area;
     if (insideA !== A || insideS !== G.S) { inside = null; insideA = A; insideS = G.S; }
-    if (G.showcase || G.busy || !G.S || (A.id !== 'world' && !A.cave)) return;
+    if (G.showcase || G.busy || !G.S || (A.id !== 'world' && !A.cave && !A.camp)) return;
     const here = placeHere(A);
     if (here === inside) return;
     inside = here; const hud = document.querySelector('.zone');
@@ -396,7 +396,7 @@ export function createExplore({ play, P, camera, follower = () => null }) {
 
   function trim() {
     trimList.length = 0;
-    if (G.area?.id === 'world' && spots.size) {
+    if ((G.area?.id === 'world' || G.area?.field) && spots.size) {
       hookGrass(G.area.scene);
       for (const s of spots) {
         const M = s.model; if (!M || s.A !== G.area) continue;
@@ -418,7 +418,7 @@ export function createExplore({ play, P, camera, follower = () => null }) {
       const def = spotOf(n.find.hide), k = clamp(+n.find.s || 1, 0.7, 1.3);
       const s = { n, A, s: k, seed: hash(String(n.id)), want: def.solid * k, slot: -1, model: null, done: flag(n.id), fade: 1, open: 0, shake: 0, squash: 0, rustle: 0, glow: 0, spread: 0, glint: 0, rattle: 0, hint: null, hints: 0, next: rand(0.4, 1.6) };
       n.spot = s; n.solid = 0; n.off = s.done;
-      if (A.id === 'world' && !G.noRender) guard(() => hookGrass(A.scene));
+      if ((A.id === 'world' || A.field) && !G.noRender) guard(() => hookGrass(A.scene));
       spots.add(s); fresh = 2;
     },
     update(n, dt, d) {

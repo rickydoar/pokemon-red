@@ -73,6 +73,7 @@ export class Area {
   addCol(c) { this.cols.push(c); const ext = c.r || Math.hypot(c.hw, c.hd); for (let i = Math.floor((c.x - ext) / 10); i <= Math.floor((c.x + ext) / 10); i++) for (let j = Math.floor((c.z - ext) / 10); j <= Math.floor((c.z + ext) / 10); j++) (this.grid[i + ',' + j] ||= []).push(c); }
   near(x, z) { return this.grid[Math.floor(x / 10) + ',' + Math.floor(z / 10)] || []; }
   hitTest(c, x, z, r) {
+    if (c.off) return null;
     if (c.r) { const d = Math.hypot(x - c.x, z - c.z); if (d < c.r + r) { const k = (c.r + r - d) / (d || 1); return [(x - c.x) * k, (z - c.z) * k]; } return null; }
     const dx = x - c.x, dz = z - c.z; const lx = dx * c.c - dz * c.s, lz = dx * c.s + dz * c.c;
     const px = clamp(lx, -c.hw, c.hw), pz = clamp(lz, -c.hd, c.hd); let ox = lx - px, oz = lz - pz; const d = Math.hypot(ox, oz);

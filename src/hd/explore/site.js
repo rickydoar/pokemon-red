@@ -9,6 +9,7 @@ export const free = (A, x, z, r = 0.3) => A.inside(x, z) && !A.blocked(x, z, r);
 
 export function biomeAt(A, x, z, want) {
   if (want && Object.hasOwn(BIOMES, want)) return want;
+  if (A.camp) return A.camp.spotLook || (A.camp.cave ? 'cave' : 'meadow');
   if (A.cave) return 'cave';
   if (A.id !== 'world') return 'meadow';
   if (z > 52 && Math.abs(x) < 108) return z - SL.shoreZ(x) > -16 ? 'coast' : 'meadow';

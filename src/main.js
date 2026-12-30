@@ -31,6 +31,8 @@ import { createPlay, initNpc, initFollower } from './hd/play/index.js';
 import { FollowCam, canFollow } from './hd/play/controls.js';
 import { detour } from './hd/play/detour.js';
 import { createExplore, TRAIL_ENC, trailEnc, CAVE_ROAM, caveWild } from './hd/explore/index.js';
+import { createCampaign, isCampaign } from './campaign/runtime.js';
+import { debugStage } from './campaign/debug.js';
 
 // ================= renderer =================
 const params = new URLSearchParams(location.search), LOW = params.has('low');
@@ -49,7 +51,7 @@ await Promise.all([preloadCreatures(), preloadHumans(), preloadWorld()]);
 const world = (G.areas.world = buildOverworld());
 const wfx = new FX(world.scene);
 NPCS.push(...showcaseNpcs);
-for (const n of NPCS) if (n.prop === 'sign') groundSign(world, n.x, n.z, n.yaw, n.text);
+for (const n of NPCS) if (n.prop === 'sign' && !isCampaign(n.area)) groundSign(world, n.x, n.z, n.yaw, n.text);
 document.getElementById('loading').remove();
 
 // ================= HUD =================
@@ -73,6 +75,8 @@ G.npcs = []; G.wilds = [];
 const chase = new FollowCam(C);
 const play = createPlay({ camera, C, P, hud, chase, follower: () => fol });
 G.explore = createExplore({ play, P, camera, hud, follower: () => fol });
+const camp = createCampaign({ play, P, C, script, snapCam: () => { chase.reset(); navT = 0; align(P.h.obj); syncFollower(true); updateCam(1, true); } });
+for (const n of NPCS) if (n.prop === 'sign' && isCampaign(n.area)) (camp.AREAS[n.area].signs ||= []).push(n);
 G.onLine = play.line; G.onFade = play.fade; G.ownsFlash = play.ownsFlash; G.celebrate = play.reward;
 if (MOBILE) initMobile({ canvas: renderer.domElement, hud, chase, C, P, play, script, interact, labelOf: (t) => labelOf(t) });
 
@@ -86,11 +90,12 @@ function script(fn) {
 function needs(id, x, z) {
   const out = G.S.party.map((m) => m.id);
   for (const n of NPCS) if (n.area === id && n.mon) out.push(n.mon);
-  if (id === 'cave') out.push(...ZONE.cave.enc.map((e) => e[0]));
+  if (isCampaign(id)) out.push(...camp.needs(id, x, z));
+  else if (id === 'cave') out.push(...ZONE.cave.enc.map((e) => e[0]));
   else if (id === 'world') for (const q of [...Object.values(ZONE), ...TRAIL_ENC]) if (q.grass?.some((g) => Math.hypot(g[0] - x, g[1] - z) < 90)) out.push(...q.enc.map((e) => e[0]));
   return out;
 }
-function getArea(id) { return (G.areas[id] ||= buildInterior(id)); }
+function getArea(id) { return (G.areas[id] ||= isCampaign(id) ? camp.build(id, buildInterior) : buildInterior(id)); }
 function freeSpot(area, x, z, r = 0.6) {
   const ok = (a, b) => area.inside(a, b) && !area.blocked(a, b, r);
   if (ok(x, z)) return { x, z };
@@ -100,14 +105,15 @@ function freeSpot(area, x, z, r = 0.6) {
 function place(id, x, z, yaw) {
   clearEnts(); const A = (G.area = getArea(id)); A.fx ||= id === 'world' ? wfx : new FX(A.scene); A.fx.clear();
   P.x = x; P.z = z; P.yaw = yaw ?? 0; P.vx = P.vz = 0; A.scene.add(P.h.obj); chase.reset(); play.enter(A); align(P.h.obj);
-  C.yaw = P.yaw + Math.PI; C.pitch = A.cave ? 0.85 : A.indoor ? 0.72 : 0.17; C.dist = A.cave ? 13 : A.indoor ? 9.5 : 5.6; if (A.cam) { C.pitch = A.cam.pitch ?? C.pitch; C.dist = A.cam.dist ?? C.dist; } if (A.indoor) C.yaw = 0; else if (G.exitCam) { G.exitCam = false; C.yaw = P.yaw + 1.1; C.pitch = 0.35; } C.cur = C.dist; C.look.set(x, A.ground(x, z) + 1.4, z);
+  C.yaw = P.yaw + Math.PI; C.pitch = A.cave ? 0.85 : A.indoor ? 0.72 : 0.17; C.dist = A.cave ? 13 : A.indoor ? 9.5 : 5.6; if (A.cam) { C.pitch = A.cam.pitch ?? C.pitch; C.dist = A.cam.dist ?? C.dist; } if (A.indoor && !A.dungeon) C.yaw = 0; else if (G.exitCam) { G.exitCam = false; C.yaw = P.yaw + 1.1; C.pitch = 0.35; } C.cur = C.dist; C.look.set(x, A.ground(x, z) + 1.4, z);
   safe = [{ x, z }]; doorLock = true; graceT = 3; grassD = -10; G.zone = null; navT = 0; path = [];
   if (A.out?.kind === 'center') setFlag('v_' + id);
+  camp.enter(A);
   G.view = worldView; G.refreshNpcs(); syncFollower(true); updateZone(); updateCam(1, true);
 }
 G.warp = async (id, x, z, yaw) => {
   sfx('door'); const through = !!play.walkDir, wiped = await play.doorOut(id); if (!wiped) { play.walkDir = null; await fade(1); }
-  const A = getArea(id); if (x === undefined) { const s = A.spawn || A.ends.west.spawn; x = s.x; z = s.z; yaw = Math.PI; }
+  const A = getArea(id); if (x === undefined) { const s = A.spawn || A.ends.west.spawn; x = s.x; z = s.z; yaw = A.camp?.yaw ?? Math.PI; }
   await loadCreatures(needs(id, x, z)); place(id, x, z, yaw); if (wiped) await play.doorIn(through); else await fade(0);
   const f = await onEnter(A); if (f) await f();
 };
@@ -116,11 +122,11 @@ G.warpFlash = (c = '#fff') => flashScreen(c, 0.85);
 G.save = () => saveGame(); G.openPC = openPC; G.openShop = openShop; G.tell = (t) => say('', t);
 G.afterBattle = () => { play.jump.reset(); align(P.h.obj); C.look.set(P.x, G.area.ground(P.x, P.z) + 1.4, P.z); updateCam(1, true); music(zoneMusic()); G.refreshHud(); graceT = 4; grassD = -12; };
 
-G.fight = async ({ team, foes, trainer, biome, noWhiteout }) => {
+G.fight = async ({ team, foes, trainer, biome, noWhiteout, ...more }) => {
   foes ||= team.map(([id, lv, moves]) => makeMon(id, lv, { iv: 8, shiny: false, moves }));
   biome ||= G.area.biome || G.zone?.biome || ZONE[G.zone?.entry]?.biome || 'meadow';
   play.beforeBattle(trainer);
-  const r = await runBattle({ foes, trainer, biome, where: G.area.cave ? 'Mt. Moon' : G.zone?.name || G.area.name });
+  const r = await runBattle({ ...more, foes, trainer, biome, where: G.area.id === 'cave' ? 'Mt. Moon' : G.zone?.name || G.area.name });
   play.afterBattle(r === 'win');
   if (r === 'lose') {
     G.S.stats.losses++;
@@ -150,8 +156,8 @@ G.refreshNpcs = () => {
     else if (d.prop === 'item') { Object.assign(n, freeSpot(A, d.x, d.z, 0.8)); play.prop(n, A, d.item || PICKUP_ITEM[d.id]); }
     else if (d.prop === 'find') G.explore.make(n, A);
     else if (d.prop === 'fossil') play.prop(n, A);
-    else if (d.prop === 'mon') { n.c = makeCreature(d.mon); n.obj = n.c.obj; n.obj.scale.multiplyScalar(d.ground ? Math.min(1.25, 2.2 / n.c.height) : 1.4); n.obj.position.set(d.x, d.ground ? A.ground(d.x, d.z) : 0, d.z); n.obj.rotation.y = d.yaw; n.solid = 0.6; }
-    else if (!d.prop) { n.h = pending.get(d) || makeHuman(d.look); pending.set(d, n.h); n.obj = n.h.obj; if (A.id === 'world') Object.assign(n, freeSpot(A, d.x, d.z)); n.home = { x: n.x, z: n.z }; n.obj.position.set(n.x, A.ground(n.x, n.z), n.z); n.obj.rotation.y = d.yaw; n.solid = 0.45; n.h.speed = 0; initNpc(n); }
+    else if (d.prop === 'mon') { n.c = makeCreature(d.mon); n.obj = n.c.obj; n.obj.scale.multiplyScalar(d.scale ?? (d.ground ? Math.min(1.25, 2.2 / n.c.height) : 1.4)); n.obj.position.set(d.x, (d.ground ? A.ground(d.x, d.z) : 0) + (d.lift || 0), d.z); n.obj.rotation.y = d.yaw; n.solid = d.solid ?? 0.6; if (d.clip) n.c.play?.(d.clip, { loop: true }); }
+    else if (!d.prop) { n.h = pending.get(d) || makeHuman(d.look); pending.set(d, n.h); n.obj = n.h.obj; if (A.id === 'world' || A.camp) Object.assign(n, freeSpot(A, d.x, d.z)); n.home = { x: n.x, z: n.z }; n.obj.position.set(n.x, A.ground(n.x, n.z), n.z); n.obj.rotation.y = d.yaw; n.solid = 0.45; n.h.speed = 0; initNpc(n); }
     if (n.obj) A.scene.add(n.obj);
     G.npcs.push(n);
   }
@@ -180,7 +186,8 @@ function updWilds(dt) {
   if (G.S.repel > 0) { G.S.repel -= dt; for (const w of G.wilds) w.c.dispose(); G.wilds = []; return; }
   if ((spawnT -= dt) < 0 && G.wilds.length < 4 && G.S.party.length) {
     spawnT = 1.5; let x, z, zn;
-    if (A.cave) { const q = pick(CAVE_ROAM); x = q[0] + rand(-3, 3); z = q[1] + rand(-3, 3); zn = ZONE.cave; }
+    if (A.camp) { const q = camp.roam(A); if (q) ({ x, z, zn } = q); }
+    else if (A.cave) { const q = pick(CAVE_ROAM); x = q[0] + rand(-3, 3); z = q[1] + rand(-3, 3); zn = ZONE.cave; }
     else if (A.id === 'world') { const cands = [...Object.values(ZONE), ...TRAIL_ENC].filter((q) => q.grass).flatMap((q) => q.grass.map((g) => [q, g])).filter(([, g]) => Math.hypot(g[0] - P.x, g[1] - P.z) < 60); if (cands.length) { const [q, g] = pick(cands); zn = q; const a = rand(0, 6.28), r = rand(0, g[2]); x = g[0] + Math.cos(a) * r; z = g[1] + Math.sin(a) * r; } }
     if (zn) { const d = Math.hypot(x - P.x, z - P.z); if (d > 14 && !A.blocked(x, z, 0.8) && A.inside(x, z) && (A.id !== 'world' || zn.id !== 'route1' || flag('rival1'))) { const m = rollWild(zn); if (!creatureReady(m.id)) loadCreatures([m.id]); else { const c = makeCreature(m.id, m.shiny); c.obj.scale.multiplyScalar(1.25); A.scene.add(c.obj); const w = { m, c, x, z, hx: x, hz: z, yaw: rand(0, 6), t: 0, biome: ZONE[zn.id] === zn ? undefined : zn.biome }; pose(w); G.wilds.push(w); } } }
   }
@@ -206,6 +213,7 @@ G.engage = async (id) => { const n = G.npcs.find((q) => q.id === id); if (n) awa
 function interact(t) {
   if (G.busy || G.mode !== 'play') return;
   input.keys.clear();
+  if (t.camp) return script(t.camp);
   if (t.door) return script(() => (t.door.to ? enterDoor(t.door) : say('', t.door.locked)));
   if (t.cave) return script(() => enterCave(t.cave));
   if (t.exit) return script(() => leave(t.exit));
@@ -222,6 +230,8 @@ function findTarget() {
   const A = G.area; let best = null, bs = 1e9;
   const consider = (t, p, r, bias = 0) => { const d = dTo(p); if (d > r) return; const a = Math.abs(angDiff(P.yaw, Math.atan2(p.x - P.x, p.z - P.z))); const s = d + a * 0.8 + bias; if (s < bs) { bs = s; best = t; } };
   for (const n of G.npcs) if (!n.off) consider(n, n, n.r);
+  camp.targets(A, consider);
+  if (A.camp) { if (!best && fol && !camp.surfing && dTo(fol) < 2.3 && Math.abs(angDiff(P.yaw, Math.atan2(fol.x - P.x, fol.z - P.z))) < 0.7) best = fol; return best; }
   if (A.id === 'world') { for (const b of BUILDINGS) consider(b.t ||= { door: b, label: (b.to ? 'Enter ' : 'Knock · ') + bname(b) }, b.door, 2.6); for (const k in CAVES) consider(CAVES[k].t ||= { cave: k, label: 'Enter Mt. Moon' }, CAVES[k].door, 3.5); }
   else if (A.exit) consider(A.t ||= { exit: 1, label: 'Go outside' }, A.exit, 1.1);
   if (A.cave) for (const k in A.ends) consider(A.ends[k].t ||= { exit: k, label: 'Leave Mt. Moon' }, A.ends[k], 3.5);
@@ -231,8 +241,8 @@ function findTarget() {
 const bname = (b) => ({ home: 'Home', lab: "Oak's Lab", p_gym: 'Pewter Gym', c_gym: 'Cerulean Gym', p_museum: 'Museum', cottage: 'Sea Cottage' }[b.id] || (b.kind === 'center' ? 'Pokémon Center' : b.kind === 'mart' ? 'Poké Mart' : 'House'));
 const labelOf = (t) => (t.label || (t === fol ? 'Pet ' + DEX[t.m.id].name : t.prop === 'item' ? 'Pick up' : t.prop === 'sign' ? 'Read sign' : t.prop === 'starter' || t.prop === 'fossil' ? 'Choose ' + t.name : t.prop === 'none' ? 'Use PC' : (t.trigger || (t.trainer && !flag('t_' + t.id)) ? 'Battle ' : 'Talk to ') + t.name));
 function autoDoor(mx, mz) {
-  const A = G.area; let hitFn = null, near = false;
-  if (A.id === 'world') {
+  const A = G.area; const ca = camp.auto(A, mx, mz); let hitFn = ca.fn, near = ca.near;
+  if (A.camp) { /* campaign portals only */ } else if (A.id === 'world') {
     for (const b of BUILDINGS) if (b.to && dTo(b.door) < 1.8) { near = true; if (dTo(b.door) < 1.0 && -(mx * b.fx + mz * b.fz) > 0.6) hitFn = () => enterDoor(b); }
     for (const k in CAVES) { const c = CAVES[k]; if (dTo(c.door) < 3.5) { near = true; if (-(mx * Math.sin(c.ry) + mz * Math.cos(c.ry)) > 0.5 && dTo(c.door) < 2) hitFn = () => enterCave(k); } }
   } else if (A.cave) { for (const k in A.ends) { const e = A.ends[k]; if (dTo(e) < 3) { near = true; if ((k === 'west' ? mz : -mz) > 0.4) hitFn = () => leave(k); } } }
@@ -242,12 +252,12 @@ function autoDoor(mx, mz) {
 }
 
 // ================= movement & camera =================
-function zoneMusic() { const A = G.area; if (A.cave) return 'cave'; const k = A.out?.kind; if (k) return k === 'center' ? 'center' : k === 'gym' ? 'gym' : k === 'mart' || k === 'museum' ? 'city' : 'town'; const z = G.zone; return z.id === 'pallet' ? 'town' : z.town ? 'city' : z.id === 'forest' ? 'forest' : 'route'; }
+function zoneMusic() { const A = G.area; if (A.camp) return camp.music(A); if (A.cave) return 'cave'; const k = A.out?.kind; if (k) return k === 'center' ? 'center' : k === 'gym' ? 'gym' : k === 'mart' || k === 'museum' ? 'city' : 'town'; const z = G.zone; return z.id === 'pallet' ? 'town' : z.town ? 'city' : z.id === 'forest' ? 'forest' : 'route'; }
 function updateZone() {
   if (G.mode !== 'play') return; const A = G.area;
-  const z = A.id === 'world' ? zoneAt(P.x, P.z) : { id: A.id, name: A.name, sub: A.cave ? ZONE.cave.sub : '' };
+  const z = A.camp ? camp.zone(A) : A.id === 'world' ? zoneAt(P.x, P.z) : { id: A.id, name: A.name, sub: A.cave ? ZONE.cave.sub : '' };
   if (G.zone?.id === z.id) return; const first = !G.zone; G.zone = z;
-  const rs = { viridian: 'v_center', pewter: 'p_center', moonfoot: 'm_center', cerulean: 'c_center' }[z.id]; if (rs) { G.S.respawn = rs; setFlag('v_' + rs); } $('.zone').textContent = z.name; music(zoneMusic()); hud.classList.toggle('room', !!(A.indoor && !A.cave));
+  const rs = { viridian: 'v_center', pewter: 'p_center', moonfoot: 'm_center', cerulean: 'c_center' }[z.id]; if (rs) { G.S.respawn = rs; setFlag('v_' + rs); } if (A.camp) camp.onZone(z); $('.zone').textContent = z.name; music(zoneMusic()); hud.classList.toggle('room', !!(A.indoor && !A.cave));
   if (z.sub || !first) banner(z.name, z.sub);
   loadCreatures(needs(A.id, P.x, P.z));
 }
@@ -270,8 +280,8 @@ function updateWorld(dt) {
     C.dist = clamp(C.dist + input.wheel * 0.01, 3.5, A.cam?.maxDist ?? (A.indoor ? 16 : 13));
     const ax = G.steer || axis(); let fx = -Math.sin(C.yaw), fz = -Math.cos(C.yaw), mx = 0, mz = 0;
     if (G.steer) { mx = ax.x; mz = ax.z; } else if (follow) { const s = chase.steer(ax, dt); if (s) { mx = s.x; mz = s.z; } } else if (ax.x || ax.y) { const l = Math.hypot(ax.x, ax.y); mx = (fx * ax.y - fz * ax.x) / l; mz = (fz * ax.y + fx * ax.x) / l; }
-    const run = held('ShiftLeft', 'ShiftRight') || G.steer, sp = (A.indoor && !A.cave ? (run ? 6 : 4.2) : run ? 11 : 6) * (ax.mag ?? 1);
-    play.jump.input(hit('Space'), held('Space'), Math.hypot(P.vx, P.vz));
+    const run = held('ShiftLeft', 'ShiftRight') || G.steer, sp = (A.indoor && !A.cave ? (run ? 6 : 4.2) : A.dungeon ? (run ? 9 : 5.5) : run ? 11 : 6) * (ax.mag ?? 1) * camp.speed(A);
+    play.jump.input(hit('Space') && !camp.surfing, held('Space'), Math.hypot(P.vx, P.vz));
     // in the air, steering is gentler and momentum carries on
     const air = play.jump.airborne, acc = air ? (mx || mz ? 3.5 : 0.8) : mx || mz ? 9 : 14;
     P.vx = damp(P.vx, mx * sp, acc, dt); P.vz = damp(P.vz, mz * sp, acc, dt);
@@ -285,6 +295,7 @@ function updateWorld(dt) {
       const last = safe[safe.length - 1]; if (!last || dTo(last) > 4) { safe.push({ x: P.x, z: P.z }); if (safe.length > 8) safe.shift(); }
       if ((grass || (A.cave && caveWild(P.x, P.z))) && !G.noEnc && !(G.S.repel > 0) && flag('rival1')) { grassD += moving * dt * (grass ? 1 : 0.5); if (grassD > 14 && rand() < moving * dt * 0.06) { grassD = -8; const zn = A.cave ? ZONE.cave : trailEnc(P.x, P.z) || (G.zone.enc ? G.zone : Object.values(ZONE).find((q) => q.grass?.some((g) => Math.hypot(g[0] - P.x, g[1] - P.z) < g[2] + 3))); if (zn) wildFight(rollWild(zn), ZONE[zn.id] === zn ? undefined : zn.biome); } }
     }
+    if (A.camp) { camp.move(A, mx, mz, dt); if (moving > 0.5 && !G.busy && !G.noEnc && !(G.S.repel > 0)) { const e = camp.encAt(A); if (e) { grassD += moving * dt * e.k; if (grassD > 14 && rand() < moving * dt * 0.06) { grassD = -8; wildFight(rollWild(e.t), e.t.biome); } } } }
     if (!G.busy) autoDoor(mx, mz);
     if (!G.busy) { const t = trigger(A.id, P); if (t) script(t); }
     if (!G.busy && graceT < 2.5) { const n = spotter(A, P); if (n) script(() => approach(n)); }
@@ -295,7 +306,7 @@ function updateWorld(dt) {
   chase.update(dt, moving, steerOn && !G.busy && !uiOpen() && !play.rig.shot);
   if (G.busy || uiOpen()) play.jump.cancel();
   play.jump.update(dt, moving);
-  $('.hint').classList.toggle('gone', G.S.time > 40 || G.busy); P.h.speed = moving; align(P.h.obj); play.update(dt, moving); P.h.update(dt); play.afterPlayer(dt);
+  $('.hint').classList.toggle('gone', G.S.time > 40 || G.busy); P.h.speed = moving; align(P.h.obj); play.update(dt, moving); P.h.update(dt); play.afterPlayer(dt); if (A.camp) camp.pose(A, dt, fol);
   for (const n of G.npcs) {
     const d = dTo(n); if (n.obj) n.obj.visible = d < 90; if (d > 90) continue;
     if (n.h) {
@@ -376,7 +387,7 @@ function enterQuietly() {
 const trailer = () => { getArena('meadow'); return runTrailer({ world, cam: camera, time: () => clock.t, enter: enterQuietly, leave: () => { G.busy = false; G.toTitle(); } }); };
 async function start(S) {
   await fade(1, '#000', 500); clearTitle(); G.S = S; G.mode = 'play'; G.busy = false; document.body.className = 'play';
-  const A = getArea(S.area), p = S.pos && A.inside(S.pos.x, S.pos.z) ? S.pos : A.spawn || A.ends.west.spawn;
+  const A = getArea(S.area), p = S.pos && (A.navInside || A.inside)(S.pos.x, S.pos.z) ? S.pos : A.spawn || A.ends.west.spawn;
   await loadCreatures(needs(S.area, p.x, p.z));
   place(S.area, p.x, p.z, Math.PI); if (!A.indoor && S.pos) { C.yaw = S.yaw; P.yaw = S.yaw + Math.PI; } G.refreshHud(); updateCam(1, true); await fade(0, '#000', 500);
   if (!S.pos) script(() => say('', 'Morning light spills over Pallet Town. Today is the day your journey begins.'));
@@ -437,6 +448,7 @@ if (params.has('debug')) {
     fight: (o) => { script(() => G.fight(o)); },
     engage: (id) => { script(() => G.engage(id)); },
     heal: () => G.S.party.forEach(healMon),
+    stage: (step, o) => { while (topUI()) popUI(topUI()); return start(debugStage(step, o)); },
     // Jump straight into a mid-game state.
     quick(lv = 20) { while (topUI()) popUI(topUI()); const S = newState(); G.S = S; S.starter = 'charmander'; S.money = 9000; Object.assign(S.flags, { mom: 1, oakmet: 1, rival1: 1, parcel: 1, dex: 1, brock: 1, fossil: 1, v_v_center: 1, v_p_center: 1 }); S.badges = ['boulder']; S.pos = { x: 0, z: 1.5 }; addMon(makeMon('charizard', lv, { shiny: false })); addMon(makeMon('pikachu', lv, { shiny: false })); addMon(makeMon('wartortle', lv, { shiny: false })); give('pokeball', 10); give('helix'); S.area = 'v_center'; start(S); },
     // Steer the player along the objective path for up to `sec` seconds.
@@ -446,11 +458,14 @@ if (params.has('debug')) {
         if (G.busy || G.area.id !== start) break;
         if (G.wpArea !== G.area) updateObjective(0); if (!pth.length || k % 20 === 0) { const o = objective(), w = D.goal || waypoint(o, G.area, P); pth = findPath(G.area, P, w); pth.push(w); D.cur = w; }
         k++; const w = D.cur;
+        if (!w) break;
+        if (w.portal && dTo(w) < 1.6) { G.steer = null; script(() => camp.go(w.portal)); break; }
+        if (w.area === G.area.id && !D.goal && dTo(w) < (w.r || 0)) { G.steer = null; break; }
         if (D.goal ? dTo(w) < (w.r || 1.8) : w === G.objective || (w.area === G.area.id && dTo(w) < 1.8)) {
           const cand = G.npcs.filter((n) => n.talk && n.prop !== 'sign' && n.prop !== 'find').sort((a, b) => dTo(a, w) - dTo(b, w))[0];
           if (!G.area.exit || dTo(G.area.exit) > 0.5) if (cand && dTo(cand, w) < 2) { G.steer = null; await 0; interact(cand); break; }
         }
-        if (w.area === G.area.id && !D.goal && dTo(w) < 3.6) { const cand = G.npcs.find((n) => dTo(n, w) < 0.6); if (cand && dTo(cand) < cand.r - 0.2) { G.steer = null; interact(cand); break; } }
+        if (w.area === G.area.id && !D.goal && dTo(w) < (G.area.camp ? 6 : 3.6)) { const cand = G.npcs.find((n) => dTo(n, w) < 0.6 || (n.d && G.area.camp && dTo(n.d, w) < 0.6)); if (cand && dTo(cand) < cand.r - 0.2) { G.steer = null; interact(cand); break; } }
         while (pth.length > 1 && dTo(pth[0]) < 0.8) pth.shift();
         while (around.length && dTo(around[0]) < 0.5) { around.shift(); if (!around.length) pth = []; }
         const n = around[0] || pth[0] || w, l = dTo(n) || 1; G.steer = { x: (n.x - P.x) / l, z: (n.z - P.z) / l };

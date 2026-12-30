@@ -5,6 +5,8 @@ import { sfx, music } from './audio.js';
 import { ZONE, BUILDING, CAVES, RESERVED } from './world.js';
 import { wait } from './core.js';
 import { addExploration } from './explore/story.js';
+import { installCampaign, campaignTrigger, campaignEnter, campaignObjective, campaignWaypoint } from './campaign/story.js';
+import { installBlocks } from './campaign/runtime.js';
 
 const healed = () => { G.S.party.forEach(healMon); G.refreshHud(); };
 const gotBadge = async (id, name) => { if (await G.celebrate?.('badge', id)) return; sfx('badge'); await say('', `You earned the ${name} Badge!`); };
@@ -178,7 +180,8 @@ npc('cottage', 'billmon', 'Clefairy?', null, -1.5, -1.5, { prop: 'mon', mon: 'cl
   if (!await ask('', 'Start the Cell Separator?')) return say('Bill', 'I\'ll just… wait here. Being round.');
   music(null); sfx('surge'); G.area.onEvent?.('separate'); G.warpFlash(); await wait(1.5); sfx('pop'); setFlag('bill'); G.refreshNpcs();
   await say('Bill', 'Hands! I have hands again! Thank you, {name}.', 'Take this. There\'s a party aboard the S.S. Anne in Vermilion City, and I\'d much rather stay home with my research.');
-  await gotItem('ticket'); setFlag('ending'); music('win'); await G.ending();
+  await gotItem('ticket'); setFlag('ending'); G.dirty = true;
+  await say('Bill', 'Vermilion lies south of Cerulean. Take the road past the gardens below town. Fair winds, {name}!');
 } });
 talker('cottage', 'bill', 'Bill', 'bill', -1.5, -1.5, 'Enjoy the S.S. Anne for me. And keep filling that Pokédex!', { yaw: 0.5, when: () => flag('bill') });
 
@@ -196,6 +199,8 @@ for (const [id, area, x, z, it, n] of PICKUPS) npc(area, id, 'Item', null, x, z,
 for (const [id, x, z, yaw, t, txt] of [['s1', 7, 128, 0, 'ROUTE 1', 'North to Viridian City.'], ['s2', 7, 42, 0, 'VIRIDIAN CITY', 'Viridian City. Green in every season.'], ['s3', -28, 18, 0.8, 'ROUTE 22', 'West to the Pokémon League gate.'], ['s4', 8, -162, 0, 'PEWTER CITY', 'Pewter City, carved from the mountain.'], ['s5', 270, -203, -1.4, 'CERULEAN CITY', 'Cerulean City, where blossoms meet the water.'], ['s6', 154, -206, -1.2, 'MT. MOON', 'Mt. Moon tunnel. Exit on the far side leads to Cerulean.']]) npc('world', id, 'Sign', null, x, z, { prop: 'sign', text: t, yaw, talk: () => say('', txt) });
 
 addExploration({ npc, trainer, gotItem });
+installCampaign({ npc, trainer, gotItem, gotBadge });
+installBlocks(npc, () => G.campaign);
 
 // ---------------- triggers ----------------
 // Returns a handler if stepping here should fire a story event.
@@ -217,18 +222,17 @@ export function trigger(area, p) {
     if (!flag('fossil') && p.z < -43) return async () => { await say('Collector Nils', 'Wait! Pick a fossil before you head out!'); G.nudge(0, 4); };
   }
   if (area === 'lab' && G.S.starter && !flag('rival1') && p.z > 2.5) return rival1;
-  return null;
+  return campaignTrigger(area, p);
 }
 export async function onEnter(area) {
   if (area.out?.kind === 'center') G.S.respawn = area.id;
   if (area.id === 'v_mart' && flag('rival1') && !flag('parcel')) return parcel;
   if (area.id === 'lab' && !flag('oakmet')) return async () => { setFlag('oakmet'); setFlag('mom'); };
-  return null;
+  return G.showcase ? null : campaignEnter(area);
 }
 
 // ---------------- objectives ----------------
 const at = (area, x, z) => ({ area, x, z });
-const door = (id) => at('world', BUILDING[id].door.x, BUILDING[id].door.z);
 export function objective() {
   if (!flag('mom') && !flag('oakmet') && G.area?.id === 'home') return { t: 'Talk to Mom', ...at('home', 2.4, -1) };
   if (!G.S.starter) return G.area?.id === 'lab' ? { t: 'Choose a partner Pokémon', ...at('lab', 4, -1.5) } : { t: 'Find Professor Oak', ...at('lab', 0, -3.5) };
@@ -242,12 +246,12 @@ export function objective() {
   if (!cleared()) { const i = bridge.findIndex((_, k) => !flag('t_nb' + k)); return { t: `Conquer Nugget Bridge (${i}/5)`, ...at('world', 292, -252 - i * 9) }; }
   if (!flag('t_nbr')) return { t: 'Claim the prize past the bridge', ...at('world', 293, -302) };
   if (!flag('ending')) return { t: "Visit Bill's Sea Cottage", ...at('cottage', -1.5, -1.5) };
-  const left = Object.keys(DEX).length - Object.values(G.S.dex).filter((v) => v === 2).length;
-  return { t: `Chapter complete! Fill the Pokédex (${left} to go)`, free: true, ...door('lab'), side: count('helix') || count('dome') ? 'Revive your fossil at the Pewter Museum' : '' };
+  return campaignObjective();
 }
 // Translate an objective into a point inside the current area.
 export function waypoint(o, area, p) {
   if (!o || o.free) return null;
+  const via = campaignWaypoint(o, area, p); if (via !== undefined) return via;
   if (o.area === area.id) return o;
   const side = (x) => (x > 183 ? 'east' : 'west');
   const out = area.id === 'cave' ? null : area.out;

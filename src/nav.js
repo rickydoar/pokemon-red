@@ -8,6 +8,7 @@ const cache = new WeakMap();
 const RADIUS = 0.45;
 
 function bounds(area) {
+  if (area.navBox) return area.navBox;
   if (area.id === 'world') return [...WORLD_BOX, 1];
   if (area.cave) return [...CAVE_BOX, 0.5];
   return [-area.hw, -area.hd, area.hw, area.hd, 0.25];
@@ -15,7 +16,9 @@ function bounds(area) {
 
 function gridFor(area) {
   let g = cache.get(area);
-  if (g && g.cols === area.cols.length) return g;
+  const nk = area.navKey?.();
+  if (g && g.cols === area.cols.length && g.nk === nk) return g;
+  const inside = area.navInside || area.inside;
   const [x0, z0, x1, z1, s] = bounds(area);
   const W = Math.ceil((x1 - x0) / s), H = Math.ceil((z1 - z0) / s), N = W * H, ok = new Uint8Array(N);
   // ok: 1 = open, 2 = open with room to spare
@@ -24,7 +27,7 @@ function gridFor(area) {
   for (let bj = 0; bj < H; bj += B) for (let bi = 0; bi < W; bi += B) {
     if (area.farOutside?.(x0 + (bi + B / 2) * s, z0 + (bj + B / 2) * s, B * s * 0.75)) continue;
     for (let j = bj; j < Math.min(H, bj + B); j++) for (let i = bi; i < Math.min(W, bi + B); i++) {
-      if (area.inside(x0 + (i + 0.5) * s, z0 + (j + 0.5) * s)) ok[j * W + i] = 2;
+      if (inside(x0 + (i + 0.5) * s, z0 + (j + 0.5) * s)) ok[j * W + i] = 2;
     }
   }
   // On the coarse grid a thin fence or post can slip between cell centres, so steps near any
@@ -43,7 +46,7 @@ function gridFor(area) {
   // cells beside an obstacle or an edge cost more, which keeps paths off corners
   for (let j = 1; j < H - 1; j++) for (let i = 1, c = j * W + 1; i < W - 1; i++, c++) if (ok[c] && (!ok[c - 1] || !ok[c + 1] || !ok[c - W] || !ok[c + W] || !ok[c - W - 1] || !ok[c - W + 1] || !ok[c + W - 1] || !ok[c + W + 1])) ok[c] = 1;
   if (watch) for (let c = 0; c < N; c++) if (ok[c] === 1) watch[c] = 1;
-  g = { x0, z0, s, W, H, ok, watch, cols: area.cols.length, cost: new Float32Array(N), from: new Int32Array(N), seen: new Uint32Array(N), done: new Uint32Array(N), edge: watch && new Int8Array(N * 4), gen: 0 };
+  g = { nk, x0, z0, s, W, H, ok, watch, cols: area.cols.length, cost: new Float32Array(N), from: new Int32Array(N), seen: new Uint32Array(N), done: new Uint32Array(N), edge: watch && new Int8Array(N * 4), gen: 0 };
   // drop isolated pockets so a path target never snaps to one
   const reg = new Int32Array(N), sizes = [0], q = new Int32Array(N);
   for (let c0 = 0; c0 < N; c0++) {
@@ -60,7 +63,7 @@ function gridFor(area) {
     sizes.push(n);
   }
   let big = 0; for (const n of sizes) if (n > big) big = n;
-  for (let c = 0; c < N; c++) if (ok[c] && sizes[reg[c]] < big * 0.2) ok[c] = 0;
+  for (let c = 0; c < N; c++) if (ok[c] && sizes[reg[c]] < (area.keepPockets ? 4 : big * 0.2)) ok[c] = 0;
   g.mask = new Uint16Array(N); g.av = new Uint32Array(N); g.off = DX.map((d, k) => d + DZ[k] * W);
   cache.set(area, g); return g;
 }
@@ -78,7 +81,7 @@ function open(area, g, c, k) {
   const key = k < 4 ? c * 4 + k : n * 4 + k - 4;
   if (!edge[key]) {
     const mx = x0 + (x + 0.5 + DX[k] / 2) * s, mz = z0 + (z + 0.5 + DZ[k] / 2) * s;
-    edge[key] = area.blocked(mx, mz, RADIUS * 0.9) || ((ok[c] === 1 || ok[n] === 1) && !area.inside(mx, mz)) ? 2 : 1;
+    edge[key] = area.blocked(mx, mz, RADIUS * 0.9) || ((ok[c] === 1 || ok[n] === 1) && !(area.navInside || area.inside)(mx, mz)) ? 2 : 1;
   }
   return edge[key] === 1;
 }

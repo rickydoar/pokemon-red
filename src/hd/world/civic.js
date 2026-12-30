@@ -16,6 +16,7 @@ import { seaCottage } from './civic/cape.js';
 const BY_ID = { p_gym: pewterGym, c_gym: ceruleanGym, p_museum: museum, m_center: lodge, cottage: seaCottage };
 
 function builderFor(b, town) {
+  if (b.build) return b.build;
   if (BY_ID[b.id]) return BY_ID[b.id];
   if (b.kind === 'center') return center;
   if (b.kind === 'mart') return mart;

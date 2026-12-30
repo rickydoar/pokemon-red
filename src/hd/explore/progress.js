@@ -89,7 +89,8 @@ const zoneOf = new Map();
 function findZone(f) {
   let z = zoneOf.get(f);
   if (!z) {
-    if (f.area !== 'world') z = f.area;
+    if (f.zone) z = f.zone;
+    else if (f.area !== 'world') z = f.area;
     else { const h = trailAt(f.at[0], f.at[1]); z = h.t && h.d < 4 ? h.t.zone : zoneAt(f.at[0], f.at[1]).id; }
     zoneOf.set(f, z);
   }
