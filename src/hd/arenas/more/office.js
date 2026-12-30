@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { createIndoorLight } from '../../light.js';
-import { F, PI, TAU, Q, YAW, count, seg, gl, W, W3, Wd, at, Stage, Atlas, makeField, spireMat, floorMesh, mover, excite, glassMat, curve } from './spire/kit.js';
+import { F, PI, TAU, YAW, count, seg, gl, W, W3, Wd, at, Stage, Atlas, makeField, spireMat, floorMesh, mover, excite, glassMat, curve } from './spire/kit.js';
 import { halos, shafts, motes } from './spire/fx.js';
 import { sunsetDome, skyline, SUN } from './spire/city.js';
 import { O, white, metal, dark, led, rackRow, masterBall, silphMark, screen, desk, consoleDesk, warpPad, vitrine, trough, tree, lounge, column, elevators, logoSign, floorSign, poster, wallMap } from './spire/officekit.js';
@@ -23,7 +23,6 @@ export function build(A) {
   const map = B.atlas.add(768, 384, wallMap);
   const posters = [0, 1, 2].map((i) => B.atlas.add(256, 384, poster(i)));
   const f11 = B.atlas.add(512, 128, floorSign('11F', 'EXECUTIVE RESEARCH'));
-  const srv = B.atlas.add(512, 128, floorSign('SERVER HALL', 'AUTHORIZED STAFF ONLY'));
   const put = (x, z, ry, fn, s = 1) => { B.push(x, 0, z, ry, 0, 0, s); fn(); B.pop(); };
   const onRing = (a, r, fn, turn = 0) => { const [x, , z] = at(a, r); put(x, z, -a + turn, fn); };
 
@@ -38,7 +37,7 @@ export function build(A) {
         B.glass([[-fw / 2, 0, 0], [fw / 2, 0, 0], [fw / 2, H, 0], [-fw / 2, H, 0]], 0xb8c8ff);
         metal(S, O.slate);
         for (let k = 1; k < 3; k++) S.box(-fw / 2 + (k * fw) / 3, H / 2, 0, 0.14, H, 0.3, { b: 0 });
-        for (const y of [9.5]) S.box(0, y, 0, fw, 0.14, 0.25, { b: 0 });
+        S.box(0, 9.5, 0, fw, 0.14, 0.25, { b: 0 });
         dark(S, O.navy); S.box(0, 0.2, 0.1, fw + 0.1, 0.4, 0.6, { b: 0.03, skip: 'y' });
         led(S, O.cyan, 1.2); S.box(0, 0.42, 0.3, fw, 0.04, 0.06, { b: 0 });
         // low sun through the panes behind the rig
@@ -107,24 +106,24 @@ export function build(A) {
   }
   B.pop();
 
-  // server bank on the left, brand wall and an open view on the right
+  // server bank on the left, an open view on the right
   onRing(-0.5, 26.5, () => {
-    rackRow(B, 6, { back: true });
-    metal(K, O.slate); for (const x of [-5.2, 5.2]) K.box(x, 3.6, 1.3, 0.25, 7.2, 0.25, { b: 0.03 });
-    dark(K, O.ink); K.box(0, 7.0, 1.3, 10.8, 1.5, 0.4, { b: 0.05 });
-    B.decal(srv, 0, 7.0, 1.52, 5.2, 1.3, 1, 1.1);
-    led(K, O.cyan, 1.6, F.run); for (const x of [-4, 4]) K.box(x, 7.0, 1.52, 2, 0.12, 0.04, { b: 0 });
+    rackRow(B, 6, { back: true, tray: false });
+    // header kept low enough to clear the status cards
+    metal(K, O.slate); for (const x of [-5.2, 5.2]) K.box(x, 2.8, 1.3, 0.25, 5.6, 0.25, { b: 0.03 });
+    dark(K, O.ink); K.box(0, 5.6, 1.3, 10.8, 1.6, 0.4, { b: 0.05 });
+    B.decal(logo, 0, 5.6, 1.52, 5.8, 1.45, 1, 1.25);
+    led(K, O.cyan, 1.6, F.run); for (const x of [-4.1, 4.1]) K.box(x, 5.6, 1.52, 1.8, 0.12, 0.04, { b: 0 });
   });
   onRing(-0.95, 25, () => warpPad(B, 1.5));
-  onRing(0.45, 27.5, () => {
-    // low monument sign that leaves the skyline open above it
-    dark(K, O.navy); K.block(0, 0, 0, 10, 2.6, 1.0, 0.3);
-    metal(K, O.gold); K.box(0, 2.65, 0, 10.1, 0.14, 1.1, { b: 0.03 });
-    dark(K, O.navy); K.disc(-3.6, 2.6, -0.55, 2.0, 1.15, 40, { back: true });
-    metal(K, O.gold); K.torus(-3.6, 2.6, 0.6, 2.0, 0.1, 40, 6);
-    K.push(-3.6, 2.6, 0.62); silphMark(K, 1.6, 0.2); K.pop();
-    B.decal(logo, 1.6, 1.35, 0.53, 6.4, 1.6, 1, 1.25);
-    led(K, O.warm, 1.6); K.box(1.5, 0.15, 0.53, 6.6, 0.08, 0.06, { b: 0 });
+  onRing(0.4, 27, () => {
+    // company mark on a plinth, leaving the skyline open beside it
+    dark(K, O.navy); K.block(0, 0, 0, 4.4, 1.2, 1.2, 0.3);
+    metal(K, O.gold); K.box(0, 1.25, 0, 4.5, 0.14, 1.3, { b: 0.03 });
+    dark(K, O.navy); K.disc(0, 2.9, -0.4, 2.0, 0.8, 40, { back: true });
+    metal(K, O.gold); K.torus(0, 2.9, 0.4, 2.0, 0.1, 40, 6);
+    K.push(0, 2.9, 0.42); silphMark(K, 1.6, 0.2); K.pop();
+    led(K, O.warm, 1.6); K.box(0, 0.2, 0.63, 3.6, 0.08, 0.06, { b: 0 });
     B.light(0, 1.5, 3, 8, O.warm, 0.4);
   });
   onRing(0.78, 25.5, () => consoleDesk(B, 5, 2));
@@ -219,7 +218,6 @@ export function build(A) {
       float run = .5+.5*sin(r*.6-uTime*2.5);
       vec3 glow = ${gl(O.cyan)}*spBand(sp,.05,aa)*step(11.1,r)*step(r,19.)*(.4+1.2*run*run);
       // court markings
-      vec2 w2 = abs(p);
       float lines = max(spBand(p.y,.07,aa)*step(3.6,r), spBand(r-9.6,.06,aa))*court;
       c = mix(c, ${gl(0xdfe6f4)}, lines*.75);
       // medallion with the company mark
@@ -286,7 +284,6 @@ export function build(A) {
   A.focus = W3(0, CY, HZ);
   const pu = floor.u.uPulse.value;
   A.water = { ripple: (x, z, s = 1) => { if (pu.z > 0.3) pu.set(x, z, 0, Math.min(1, s)); }, setReflections: (on) => { if (floor.refl) floor.refl.enabled = !!on; } };
-  A.waterCarry = false;
   A.intro = { pos: [W(-8, 4.5, -11), W(3, 6, -7), W(12, 4.5, 3), [8.5, 2.8, 11]], look: [W(0, 5.5, HZ), W(0, 5, HZ), [-3, 2, -8], [-0.5, 1.3, -1.5]] };
   let spin = 0;
   excite(A, U0, (dt, t, cam, ex) => {

@@ -40,7 +40,7 @@ export function build(A) {
     stone(S, T.dark); S.lathe(0, 0, 0, [[r1, h, 0.7], [r + 0.5, h, 1]], 72, span);
   });
 
-  const beamBays = new Set([0, 1, 2, 10, 9, 5]);
+  const beamBays = new Set([0, 1, 2, 10, 9]);
   for (let i = 0; i < BAYS; i++) {
     const a = APSE + (i + 0.5) * BAY, bw = 2 * WALL * Math.tan(BAY / 2) + 0.6;
     const door = i === 5;
@@ -61,12 +61,12 @@ export function build(A) {
         for (const y of [2.6, 5.2]) S.box(0, y, -1, ww, 0.18, 0.3, { b: 0 });
         G.add(S, gothic(ww, wh, rise), -1.1, ww, wh, i % 2, 0, 1);
         if (beamBays.has(i)) {
-          const dir = [i < 5 ? -0.25 : 0.25, -0.62, 1];
+          const dir = [i < 5 ? -0.25 : 0.6, -0.62, 1];
           B.beam(0, 0, -1, ww, wh, dir, { bars: 2, rows: 4, k: 1, len: 40 });
           const L = 1 / 0.62;
           for (const [ox, oy, w] of [[-1.3, 6.5, 1.5], [1.3, 5, 1.5], [0, 8.5, 1.2]]) {
             const t = (y0 + oy + 1) * L;
-            B.shaft([ox, oy, -1], [ox + dir[0] * t, oy + dir[1] * t, -1 + t], w * 0.8, w * 1.4, T.moon, 0.2);
+            B.shaft([ox, oy, -1], [ox + dir[0] * t, oy + dir[1] * t, -1 + t], w * 0.8, w * 1.4, T.moon, 0.3);
           }
           for (let k = 0; k < count(14); k++) { const t = rnd(3, 14); B.mote(rnd(-2, 2) + dir[0] * t, rnd(2, 8) + dir[1] * t, t, 0.05, 0xb8c8ff, 1.6, { rise: 2, sp: 0.08, drift: 0.8 }); }
         }
@@ -74,7 +74,7 @@ export function build(A) {
         B.light(0, 2, 5, 9, 0x5070ff, 0.5);
         if (i % 2 === 0) candles(B, rnd(-1, 1), y0 + 0.2, 0.1, 0.8, 4, { glow: 0.6 });
       }
-      // cornice and blind arcade
+      // cornice
       stone(S, T.mid); S.box(0, TOP, 0.3, bw, 1.0, 1.6, { b: 0.1 });
       stone(S, T.dark); S.box(0, TOP - 0.8, 0.2, bw, 0.5, 0.8, { b: 0.05 });
     });
@@ -247,7 +247,7 @@ export function build(A) {
     }
     K.e(T.spirit, 2, F.run); K.tube(gothicPath(OW - 0.5, OH - 0.3, OR - 0.2, 0.3, 12, 0.2), 0.07, 4);
     // gable and finial
-    stone(K, T.mid); K.extrude([[-5.4, 10.5], ...gothic(OW + 1, OH + 0.6, OR + 0.4, 12).slice(2).reverse().filter(([x, y]) => y > 10.5), [5.4, 10.5], [0, OH + 6]], -0.5, 0.5, { b: 0.05 });
+    stone(K, T.mid); K.extrude([[-5.4, 10.5], ...gothic(OW + 1, OH + 0.6, OR + 0.4, 12).slice(2).reverse().filter(([, y]) => y > 10.5), [5.4, 10.5], [0, OH + 6]], -0.5, 0.5, { b: 0.05 });
     stone(K, T.pale); for (const s of [-1, 1]) K.beam([s * 5.2, 10.5, 0.5], [0, OH + 6.3, 0.5], 0.5, 0.5, { up: [0, 0, 1] });
     K.e(0xc0a8ff, 1.8, F.pulse); K.push(0, OH + 3.2, 0.52, 0, 0, PI / 2); K.extrude(crescent(0.9, 14), 0, 0.1, { b: 0, back: false }); K.pop();
     brass(K); K.lathe(0, OH + 6, 0, [[0.5, 0], [0.2, 0.6], [0.4, 1], [0, 3]], 8);
@@ -309,7 +309,7 @@ export function build(A) {
           const roll = R();
           if (roll < 0.3) candles(B, rnd(-0.5, 0.5), 0, 1.05, 0.75, 3, { glow: R() < 0.6 ? 0.8 : 0 });
           else if (roll < 0.5) offering(K, 0.3, 0, 0.85, 1.2);
-        }, y);
+        });
       } else if (R() < 0.18) { B.ring(a, r, () => candles(B, 0, 0, 1.1, 0.9, 3, { glow: 0.8 }), y); }
     }
   });
@@ -328,7 +328,6 @@ export function build(A) {
   });
 
   // ---------------------------------------------------------------- light and assembly
-  
   const U0 = makeField({
     lights: B.lights, beams: B.beams.slice(0, 8), half: 46, reach: 5, flicker: 0.25,
     key: [0.8, 12, 24, 0.42], up: [8, 26, 0.35], fog: [24, 0.016, 0.45, 0.2], fogCol: 0x2a2a68,
@@ -452,7 +451,7 @@ export function build(A) {
   Sc.add(wisps(wl, U0));
 
   for (let i = 0; i < count(160); i++) { const [x, , z] = at(rnd(0, TAU), rnd(8, 30)); B.mote(x, rnd(0, 5), z, rnd(0.04, 0.08), i % 2 ? 0xb090ff : 0x90b0ff, 1.5, { rise: 6, sp: 0.06, drift: 1.2 }); }
-    B.halo(0, 9, -APSE_R + 3, 13, 0x6080ff, 0.18, { push: 2 });
+  B.halo(0, 9, -APSE_R + 3, 13, 0x6080ff, 0.18, { push: 2 });
 
   const ml = [];
   for (let i = 0; i < count(46, 20); i++) ml.push({ a: rnd(0, TAU), r: rnd(15, 29), y: rnd(0.8, 1.8), w: rnd(5, 9), h: rnd(1.3, 2.4), k: rnd(0.22, 0.4), sp: rnd(0.012, 0.03) });

@@ -1,20 +1,19 @@
 import * as THREE from 'three';
 import { clamp, damp, rng } from '../../../../core.js';
 import { toon, shader, QUALITY, U, POST } from '../../../shared.js';
-import { CKit, F as CF, Atlas, FONT, rgb, mix, mul, roundRect, archPts, circlePts, curve, sag, part } from '../../../rooms/civic/kit.js';
+import { CKit, F as CF, Atlas, FONT, rgb, mix, mul, archPts, circlePts, curve, part } from '../../../rooms/civic/kit.js';
 import { Flora, floraMat, floraDepth } from '../../../rooms/civic/flora.js';
 import { surfaceArray } from '../../../town/tex.js';
 import { waterMaterial } from '../../../water/material.js';
 import { createReflection } from '../../../water/reflect.js';
 
 // Shared building blocks for the tower and office arenas.
-export { CKit, Atlas, FONT, rgb, mix, mul, roundRect, archPts, circlePts, curve, sag, part, Flora };
+export { Atlas, FONT, rgb, mix, mul, archPts, circlePts, curve, part };
 export const PI = Math.PI, TAU = Math.PI * 2;
 export const Q = QUALITY.k;
 export const count = (n, min = 1) => Math.max(min, Math.round(n * Q));
 export const seg = (n, min = 5) => Math.max(min, Math.round(n * clamp(0.5 + 0.5 * Q, 0.65, 1.2)));
 export const gl = (hex, k = 1) => { const c = new THREE.Color(hex); return `vec3(${(c.r * k).toFixed(4)},${(c.g * k).toFixed(4)},${(c.b * k).toFixed(4)})`; };
-export const f2 = (v) => v.toFixed(3);
 
 // Surface kinds. 0..9 match the civic kit so its props drop in.
 export const F = { ...CF, rack: 10, screen: 11, ashlar: 12, run: 13, wax: 14, slats: 15 };
@@ -306,7 +305,7 @@ export function foliage(geo, U0, cast = false) {
 
 /**
  * Fully authored floor. `body` runs in the fragment stage with p (world xz), q (view frame), r, a, aa, V, dist
- * and must set `col`. Available: sh (shadow), amb, sun, loc, beam, refl(off, lod).
+ * and must set `col`. Available: sh (shadow), amb, sun, loc, beam, spRefl(off, lod).
  */
 export function floorMesh(geo, U0, { key, head = '', body, uniforms = {}, reflect = false }) {
   const refl = reflect ? createReflection(0, () => true, Q >= 1) : null;
