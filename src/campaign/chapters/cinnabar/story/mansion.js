@@ -30,7 +30,7 @@ export function story(api) {
   const apply = () => { syncDoors(); G.campaign?.sync(); G.refreshNpcs?.(); };
 
   hooks.manorDoor = async (api, b) => {
-    await say('', `This shutter only rises while the statues' eyes ${b.door === 'b' ? 'blaze' : 'are dim'}. A statue switch nearby must control it.`);
+    await say('', `This ${b.door === 'b' ? 'orange' : 'blue'} shutter only rises while the statues' eyes glow ${b.door === 'b' ? 'orange' : 'blue'}. A statue switch nearby must control it.`);
     return false;
   };
 
@@ -43,7 +43,7 @@ export function story(api) {
         if (!api.auto && !await api.ask('', 'Press the hidden switch?')) return;
         api.sfx('push'); api.setFlag(SW, switched() ? 0 : 1); G.dirty = true; apply(); api.event('switch', switched());
         await api.wait(0.5);
-        await say('', switched() ? 'Click! The statue\'s eyes flare. Shutters rumble through the halls: some rise, others fall.' : 'Click! The statue\'s eyes dim. Shutters rumble back the other way.');
+        await say('', switched() ? 'Click! The statue\'s eyes blaze orange. Orange shutters rise across the mansion as the blue ones slam down.' : 'Click! The statue\'s eyes cool to blue. Blue shutters rise as the orange ones slam down.');
       }, { r: 2.8 });
     }
   }
