@@ -6,6 +6,7 @@ import { createSite } from '../../hd/town.js';
 import { Kit, FX } from '../../hd/town/kit.js';
 import { mesh } from '../../hd/town/mat.js';
 import { occupancy, seedOf } from './util.js';
+import { CAVE_STYLES, caveEnv, buildCave } from './interior/cave.js';
 
 // Interiors and dungeons of the campaign. Rooms keep the fixed high camera; dungeons are seen from above
 // with walls cut low on the camera side, so any floor plan stays readable.
@@ -18,11 +19,13 @@ export const STYLES = {
   tower: { floor: 0x7a7090, wall: 0x9a90b0, trim: 0x4a4060, bg: 0x0c0a16, tex: 'stone', wallTex: 'masonry' },
   office: { floor: 0xc8ccd4, wall: 0xe4e8ee, trim: 0x4a6a9a, bg: 0x12161e, tex: 'stone', wallTex: 'plaster' },
   mansion: { floor: 0x7a5a44, wall: 0x9a8a78, trim: 0x4a3428, bg: 0x120e0c, tex: 'planks', wallTex: 'plaster' },
-  cave: { floor: 0x7a7068, wall: 0x6a6268, trim: 0x4a4448, bg: 0x08080c, tex: 'soil', wallTex: 'stone' },
+  ...CAVE_STYLES,
 };
 
 export function buildInteriorShell(A, D, scene) {
-  const S = { ...STYLES[D.style || (D.cave ? 'cave' : /gym|dojo|e4_/.test(D.id) ? 'gym' : 'room')], ...D.shell };
+  const name = STYLES[D.style] ? D.style : D.cave ? (D.id === 'seafoam' || D.biome === 'ice' ? 'ice' : 'cave') : /gym|dojo|e4_/.test(D.id) ? 'gym' : 'room';
+  const S = { ...STYLES[name], ...D.shell, kind: STYLES[name].kind || name };
+  const rocky = scene.shell !== false && (S.kind === 'cave' || S.kind === 'ice');
   const big = D.kind === 'dungeon';
   A.indoor = true;
   if (big) { A.cave = true; A.dungeon = true; A.cam = { pitch: 0.95, dist: 14, maxDist: 20, ...D.cam }; }
@@ -31,7 +34,7 @@ export function buildInteriorShell(A, D, scene) {
   A.wide = D.wide ?? (!D.size || D.size[0] > 20);
   A.caveD = big ? (x, z) => D.walk.d(x, z, 20) : undefined;
   A.ground = D.floorY || (() => 0);
-  A.light = createIndoorLight(A.scene, { background: S.bg, far: big ? 70 : 60, ...D.env });
+  A.light = createIndoorLight(A.scene, { background: S.bg, far: big ? 70 : 60, ...(rocky ? caveEnv(D, S) : {}), ...D.env });
 
   const seed = seedOf(D.id), R = rng(seed), occ = occupancy(), parts = [];
   for (const [x, z, r] of D.spots) occ.add(x, z, r);
@@ -42,10 +45,14 @@ export function buildInteriorShell(A, D, scene) {
     put(x, z, ry, fn, o = {}) { site.chunk(x, o.y ?? A.ground(x, z), z, ry, (C) => { fn(C.K, C); if (o.r) C.circ(0, 0, o.r); if (o.box) C.rect(0, 0, o.box[0], o.box[1]); }, o.far || 200); occ.add(x, z, o.space ?? (o.r || 1)); },
     part(p) { A.scene.add(p.object); parts.push(p); },
   };
-  if (scene.shell !== false) (D.cave ? caveShell : roomShell)(ctx);
-  if (scene.doors !== false) for (const p of Object.values(D.portals)) if (!p.bare) ctx.put(p.x, p.z, p.yaw, (K) => doorway(K, p, S), { space: 2 });
+  const cave = rocky ? buildCave(ctx, { doors: scene.doors !== false, defer: true }) : null;
+  if (cave) ctx.shell = cave;
+  else if (scene.shell !== false) (D.cave ? caveShell : roomShell)(ctx);
+  if (cave) { if (scene.doors !== false) for (const p of Object.values(D.portals)) if (!p.bare) occ.add(p.x, p.z, 2); }
+  else if (scene.doors !== false) for (const p of Object.values(D.portals)) if (!p.bare) ctx.put(p.x, p.z, p.yaw, (K) => doorway(K, p, S), { space: 2 });
   scene.build?.(ctx);
   const built = site.finish(); A.scene.add(built.object); parts.push(built);
+  cave?.finish?.(built.object);
   A.updaters.push((dt, t, cam) => { for (const p of parts) p.update?.(dt, t, cam); });
   scene.after?.(ctx);
 }
@@ -85,7 +92,9 @@ export function roomShell({ A, D, S }) {
 }
 
 /** A height-field cavern around any plan. */
-export function caveShell({ A, D, S }) {
+export function caveShell(ctx) {
+  const { A, D, S } = ctx;
+  if (buildCave(ctx, { doors: false, defer: false })) return;
   const [x0, z0, x1, z1] = D.box, m = 10, w = x1 - x0 + m * 2, d = z1 - z0 + m * 2, st = Math.max(0.5, Math.sqrt((w * d) / 60000));
   const g = new THREE.PlaneGeometry(w, d, Math.ceil(w / st), Math.ceil(d / st)).rotateX(-Math.PI / 2).translate((x0 + x1) / 2, 0, (z0 + z1) / 2);
   const p = g.attributes.position, col = new Float32Array(p.count * 3), c = new THREE.Color(), f = new THREE.Color(S.floor), wl = new THREE.Color(S.wall);
