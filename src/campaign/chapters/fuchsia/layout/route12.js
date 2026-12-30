@@ -1,4 +1,4 @@
-import { N, S, E, W, look, post, or, smooth, wave, hook } from '../common.js';
+import { N, S, E, W, look, post, smooth, wave, hook } from '../common.js';
 
 // Route 12's fishing boardwalks run south from Lavender over Silence Bay, then bend west
 // through the fenced lanes of Routes 13, 14 and 15 toward Fuchsia City.
@@ -117,7 +117,7 @@ export default {
   ground, water, decks, trails,
   // surfing only south of Snorlax, so nobody paddles around it
   surf: [{ rect: [104, 12, 26, 22, 0, 8] }],
-  surfEnc: [['tentacool', 26, 29, 40], ['slowpoke', 27, 30, 25], ['magikarp', 25, 28, 15], ['kingler', 28, 31, 15], [or('dratini', 'golduck'), 28, 30, 5]],
+  surfEnc: [['tentacool', 26, 29, 40], ['slowpoke', 27, 30, 25], ['magikarp', 25, 28, 15], ['kingler', 28, 31, 15], ['golduck', 28, 30, 5]],
   surfBiome: 'water',
   roads: [{ path: [[70, -126], [70, -104]], w: 2.4 }, ...[R13, R14, R15].map((path) => ({ path, w: 1.8, sharp: true }))],
   exits: {

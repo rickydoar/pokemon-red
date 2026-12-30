@@ -1,5 +1,4 @@
 import { G } from '../../../state.js';
-import { DEX } from '../../../data.js';
 import { face, along, curve } from '../../geo.js';
 
 // Small helpers shared by the Fuchsia chapter. Usable in Node.
@@ -10,9 +9,6 @@ export const N = Math.PI, S = 0, E = Math.PI / 2, W = -Math.PI / 2;
 export const flag = (k) => !!G.S?.flags[k];
 export const has = (k) => !!G.S?.bag[k];
 export const here = () => G.area?.id || G.S?.area;
-
-/** A rare-set species when that set is installed, else `fallback`. */
-export const or = (id, fallback) => (DEX[id] ? id : fallback);
 
 /** [x, z, yaw] at (x, z) facing (tx, tz). */
 export const look = (x, z, tx, tz) => [x, z, face(x, z, tx, tz)];

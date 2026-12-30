@@ -7,7 +7,6 @@ const PLAQUES = {
   kangaskhan: 'Kangaskhan. The young ride in their mother\'s pouch for three years. Please do not ask to hold the baby.',
   slowpoke: 'Slowpoke. Friendly and very slow. If you call its name, allow five seconds for a reply.',
   voltorb: 'Voltorb. Looks exactly like a Poké Ball. This is why the gift shop no longer stocks them.',
-  chansey: 'Chansey. Rare and gentle. Catching one is said to bring good luck.',
   exeggcute: 'Exeggcute. Six eggs, one mind. Staff are still unsure how many tickets to charge.',
 };
 

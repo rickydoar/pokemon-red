@@ -1,4 +1,4 @@
-import { N, S, E, W, look, or, smooth, wave, lerp } from '../common.js';
+import { N, S, E, W, look, smooth, wave, lerp } from '../common.js';
 
 // Fuchsia City: a walled garden town of animal pens, with the Safari Zone gate to the north
 // and a beach opening onto the southern sea.
@@ -13,7 +13,7 @@ const PENS = [
   { id: 'kangaskhan', x: -36, z: -14, hw: 8, hd: 6, mon: 'kangaskhan', kind: 'meadow' },
   { id: 'slowpoke', x: 34, z: -14, hw: 8, hd: 6, mon: 'slowpoke', kind: 'pond' },
   { id: 'voltorb', x: 24, z: 20, hw: 6, hd: 5, mon: 'voltorb', kind: 'yard' },
-  { id: 'chansey', x: 14, z: -26, hw: 5, hd: 4.5, mon: or('chansey', 'exeggcute'), kind: 'grove' },
+  { id: 'chansey', x: 14, z: -26, hw: 5, hd: 4.5, mon: 'exeggcute', kind: 'grove' },
 ];
 const pen = (id) => PENS.find((p) => p.id === id);
 // residents stand near the front fence so visitors can greet them

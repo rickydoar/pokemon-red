@@ -1,4 +1,4 @@
-import { N, S, E, W, look, or, smooth, wave } from '../common.js';
+import { N, S, E, W, look, smooth, wave } from '../common.js';
 
 // The Safari Zone: four savanna ranges around a central lake.
 // Center (entrance, south) -> East (rocky rise) -> North (high grass) -> West (marsh and the Secret House).
@@ -34,10 +34,10 @@ const at = {
 };
 
 const enc = {
-  c: [['nidorina', 28, 31, 22], ['exeggcute', 28, 31, 22], ['rhyhorn', 28, 31, 18], ['venomoth', 30, 32, 14], ['parasect', 28, 31, 14], ['tangela', 29, 31, 6], [or('scyther', 'farfetchd'), 30, 32, 4]],
-  e: [['rhyhorn', 29, 32, 26], ['cubone', 28, 30, 14], ['marowak', 30, 32, 10], ['sandslash', 29, 32, 16], ['exeggcute', 29, 32, 14], ['kangaskhan', 30, 33, 8], [or('tauros', 'rapidash'), 31, 33, 6], ['rhydon', 34, 35, 2]],
-  n: [['exeggcute', 29, 32, 20], ['parasect', 29, 32, 18], ['nidorina', 29, 32, 16], ['tangela', 30, 32, 12], ['venomoth', 30, 33, 14], ['kangaskhan', 31, 33, 8], [or('chansey', 'wigglytuff'), 30, 33, 6], [or('scyther', 'farfetchd'), 31, 33, 6]],
-  w: [['nidorina', 30, 33, 18], ['exeggcute', 30, 33, 18], ['tangela', 30, 33, 14], ['golduck', 31, 33, 12], ['arbok', 30, 33, 12], ['kangaskhan', 31, 34, 10], [or('tauros', 'nidoking'), 32, 34, 6], [or('chansey', 'nidoqueen'), 32, 34, 5], ['exeggutor', 33, 35, 3]],
+  c: [['nidorina', 28, 31, 22], ['exeggcute', 28, 31, 22], ['rhyhorn', 28, 31, 18], ['venomoth', 30, 32, 14], ['parasect', 28, 31, 14], ['tangela', 29, 31, 6], ['farfetchd', 30, 32, 4]],
+  e: [['rhyhorn', 29, 32, 26], ['cubone', 28, 30, 14], ['marowak', 30, 32, 10], ['sandslash', 29, 32, 16], ['exeggcute', 29, 32, 14], ['kangaskhan', 30, 33, 8], ['rapidash', 31, 33, 6], ['rhydon', 34, 35, 2]],
+  n: [['exeggcute', 29, 32, 20], ['parasect', 29, 32, 18], ['nidorina', 29, 32, 16], ['tangela', 30, 32, 12], ['venomoth', 30, 33, 14], ['kangaskhan', 31, 33, 8], ['wigglytuff', 30, 33, 6], ['farfetchd', 31, 33, 6]],
+  w: [['nidorina', 30, 33, 18], ['exeggcute', 30, 33, 18], ['tangela', 30, 33, 14], ['golduck', 31, 33, 12], ['arbok', 30, 33, 12], ['kangaskhan', 31, 34, 10], ['nidoking', 32, 34, 6], ['nidoqueen', 32, 34, 5], ['exeggutor', 33, 35, 3]],
 };
 
 const zone = (id, name, sub, c, r, e, grass) => ({ id, name, sub, at: c, r, enc: e, grass, biome: 'savanna', habitat: 'safari', music: 'safari' });
@@ -82,7 +82,7 @@ export default {
   ],
   water: [{ oval: LAKE }, { oval: [24, 8, 16, 12] }, { oval: [-22, -22, 16, 12] }, { oval: [-92, 12, 7, 9] }, { oval: [ISLE[0], ISLE[1], ISLE[2] + 1, ISLE[3] + 1], cut: true }],
   surf: [{ oval: [LAKE[0], LAKE[1], LAKE[2] + 5, LAKE[3] + 5] }, { oval: [24, 8, 21, 17] }, { oval: [-22, -22, 21, 17] }],
-  surfEnc: [['psyduck', 28, 31, 30], ['slowpoke', 28, 31, 30], ['golduck', 32, 34, 15], ['kingler', 30, 33, 15], [or('dratini', 'slowbro'), 28, 32, 8], [or('dragonair', 'gyarados'), 33, 35, 2]],
+  surfEnc: [['psyduck', 28, 31, 30], ['slowpoke', 28, 31, 30], ['golduck', 32, 34, 15], ['kingler', 30, 33, 15], ['slowbro', 28, 32, 8], ['gyarados', 33, 35, 2]],
   surfBiome: 'water',
   roads: [
     { path: [[0, 106], [0, 70], [4, 56]], w: 2.2 },

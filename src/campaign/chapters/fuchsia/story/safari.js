@@ -1,5 +1,5 @@
 import D from '../layout/safari.js';
-import { F, flag, has, goal, side, or } from '../common.js';
+import { F, flag, has, goal, side } from '../common.js';
 
 const A = 'k_safari', at = D.at;
 const gotTeeth = () => has('goldteeth') || flag('strength');
@@ -106,9 +106,9 @@ export function story(api) {
       await say('', `${name} loses interest and wanders off for a while.`);
     } });
   };
-  lure('e', or('tauros', 'kangaskhan'), 32, at.lure1, `A ${DEX[or('tauros', 'kangaskhan')].name} is grazing among the red rocks. One wrong step and it will charge or flee.`);
-  lure('n', or('chansey', 'tangela'), 31, at.lure2, `A shy ${DEX[or('chansey', 'tangela')].name} peeks out of the high grass.`);
-  lure('w', or('scyther', 'exeggutor'), 33, at.lure3, `A ${DEX[or('scyther', 'exeggutor')].name} stands perfectly still at the edge of the marsh.`);
+  lure('e', 'kangaskhan', 32, at.lure1, `A ${DEX['kangaskhan'].name} is grazing among the red rocks. One wrong step and it will charge or flee.`);
+  lure('n', 'tangela', 31, at.lure2, `A shy ${DEX['tangela'].name} peeks out of the high grass.`);
+  lure('w', 'exeggutor', 33, at.lure3, `A ${DEX['exeggutor'].name} stands perfectly still at the edge of the marsh.`);
 
   // ---- rest houses ----
   const rest = (id, who, look, pos, line) => api.npc(A, id, who, look, pos, { talk: async () => { await say(who, line); api.heal(); await say('', 'You rest in the shade a while. Your team feels refreshed!'); } });
