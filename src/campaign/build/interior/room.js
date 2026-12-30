@@ -219,6 +219,15 @@ export function buildRoom(ctx, { doors: withDoors = true, defer = false, bare = 
       W.m(mul(S.wall, 0.8), 0, S.wallTex); W.slab(q, b - skirt, b + h, { b: 0 });
       W.m(S.cap, F.cap); W.slab(q, b + h - 0.02, b + h + 0.1, { b: 0 });
     }
+    // cap solid pillars carved out of the floor
+    plan.loops.forEach((l, li) => {
+      const e = plan.edges.find((q) => q.loop === li);
+      if (!e?.hole || e.share) return;
+      let ar = 0; for (let i = 0; i < l.length; i++) { const p = l[i], q = l[(i + 1) % l.length]; ar += p[0] * q[1] - q[0] * p[1]; }
+      if (Math.abs(ar) / 2 > 80) return;
+      const es = plan.edges.filter((q) => q.loop === li), h = Math.min(...es.map((q) => (q.low ? low : H))), b = baseAt(e, 0);
+      B.free(b); W.m(mul(S.cap, 0.8), F.cap); W.slab(l, b + h - 0.1, b + h + 0.04, { b: 0 });
+    });
     B.free(0);
   }
 
@@ -231,7 +240,7 @@ export function buildRoom(ctx, { doors: withDoors = true, defer = false, bare = 
     const lock = gated ? new IKit(seed + 9) : null;
     const up = s.kind === 'up';
     const [ax, az] = e ? blockAt(e, s.t) : [s.x, s.z];
-    const anchor = () => (s.kind === 'down' || s.kind === 'exit' ? B.free(s.y) : B.anchor(ax, az, s.y, e ? nx : 0, e ? nz : 0, up ? 3 : 2, up ? 0.35 : 3, share));
+    const anchor = () => (s.kind === 'down' || s.kind === 'exit' ? B.free(s.y) : B.anchor(ax, az, s.y, e ? nx : 0, e ? nz : 0, up ? 3 : 2, up ? 0.45 : 3, share));
     anchor();
     if (lock) lock.tag = [...B.K.tag];
     const main = B.K, mainT = B.T;
@@ -239,7 +248,7 @@ export function buildRoom(ctx, { doors: withDoors = true, defer = false, bare = 
     if (p.hidden) { own = [new IKit(seed + 11), new IKit(seed + 12)]; own[1].m(0xffffff); for (const k of own) k.tag = [...main.tag]; B.K = own[0]; B.T = own[1]; B.kits = [B.W, own[0], own[1], B.G]; }
     B.at(s.x, s.y, s.z, s.ry, () => {
       lock?.push(s.x, s.y, s.z, s.ry);
-      const o = { H, out: s.out, reach: s.reach, lock, low, th: e?.th ?? th, z0: s.z0, z1: s.z1, w: s.w, wall: !!e, squat: !!e?.low, ground: -0.5, label: p.sign };
+      const o = { H, out: s.out, reach: s.reach, lock, low, th: e?.th ?? th, z0: s.z0, z1: s.z1, w: s.w, wall: !!e, squat: !!e?.low, ground: -0.5, label: p.sign, upper: () => { B.K.tag = [ax, az, s.y, share ? 2 : 0, e ? nx : 0, e ? nz : 0, H, share]; } };
       if (s.kind === 'up') doors.stairsUp(B, S, o);
       else if (s.kind === 'down') doors.stairsDown(B, S, o);
       else if (s.kind === 'exit') doors.threshold(B, S, o);

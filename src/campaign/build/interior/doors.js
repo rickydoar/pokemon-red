@@ -156,7 +156,7 @@ function railing(K, S, L, x, z0, y0, z1, y1, n = 5) {
 }
 
 /** Stairs climbing away from the room, from z0 (front) back to z1. */
-export function stairsUp(B, S, { H, z0, z1, wall, lock, w = 2.6, squat = false }) {
+export function stairsUp(B, S, { H, z0, z1, wall, lock, w = 2.6, squat = false, upper }) {
   const L = doorLook(S), K = B.K, len = z0 - z1, n = Math.max(4, Math.round(len / 0.36)), rise = Math.min(0.24, (squat ? 0.9 : Math.max(0.8, H - 1.8)) / n), run = len / n;
   const top = n * rise, col = L.step(S), carpet = S.kind === 'mansion' || S.kind === 'ship' || S.kind === 'room' || S.kind === 'gym';
   for (let i = 0; i < n; i++) {
@@ -177,9 +177,11 @@ export function stairsUp(B, S, { H, z0, z1, wall, lock, w = 2.6, squat = false }
     K.e(c, 0.8, F.soft); K.box(0, top + 0.01, z1 + run / 2, w * 0.8, 0.02, run * 0.6, { b: 0 });
     B.halo(0, top + 0.4, z1 + 0.3, 1.6, c, 0.2);
   } else if (wall) {
+    upper?.();
     const dh = Math.max(1.4, Math.min(2.6, H - top - 0.25));
     K.push(0, top, z1); frame(K, S, L, w - 0.4, dh, 0.2, 0.2); K.e(c, 0.6, F.portal); B.pane(outline(L.shape, w - 0.4, dh), 0.13); K.pop();
   } else {
+    upper?.();
     K.m(L.frame(S), L.fx || 0, L.tex);
     for (const s of [-1, 1]) K.box(s * (w / 2 + 0.08), top + 1.2, z1 + 0.1, 0.24, 2.4, 0.24);
     K.box(0, top + 2.5, z1 + 0.1, w + 0.6, 0.3, 0.34);

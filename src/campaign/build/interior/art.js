@@ -187,7 +187,7 @@ export const exitSign = (g, w, h) => {
 export const doormat = (a, b) => (g, w, h) => {
   P.fill(g, w, h, tone(a, 0.9));
   g.strokeStyle = css(b); g.lineWidth = h * 0.06; g.beginPath(); g.roundRect(h * 0.1, h * 0.1, w - h * 0.2, h * 0.8, h * 0.12); g.stroke();
-  for (let i = -1; i <= 1; i++) { const x = w / 2 + i * w * 0.26, s = h * 0.17; line(g, [[x - s, h / 2 - s * 0.5], [x, h / 2 + s * 0.5], [x + s, h / 2 - s * 0.5]], css(b), h * 0.08); }
+  for (let i = -1; i <= 1; i++) { const x = w / 2 + i * w * 0.26, s = h * 0.2, y = h / 2; poly(g, [[x, y + s], [x + s, y], [x + s * 0.4, y], [x + s * 0.4, y - s], [x - s * 0.4, y - s], [x - s * 0.4, y], [x - s, y]], css(b)); }
   weave(g, w, h, 0.12);
 };
 
@@ -245,7 +245,7 @@ export function court(g, x, z, w, d, a, b, kind) {
   g.save(); g.translate(x, z);
   if (w > d) { g.rotate(Math.PI / 2); [w, d] = [d, w]; }
   rect(g, -w / 2 - 0.6, -d / 2 - 0.6, w + 1.2, d + 1.2, tone(a, 0.55, 0.55));
-  rect(g, -w / 2, -d / 2, w, d, 'rgba(245,240,230,.55)');
+  rect(g, -w / 2, -d / 2, w, d, 'rgba(235,230,222,.4)');
   rect(g, -w / 2, -d / 2, w, d / 2, tone(a, 1, 0.3)); rect(g, -w / 2, 0, w, d / 2, tone(a, 1, 0.16));
   for (const s of [-1, 1]) { g.fillStyle = tone(a, 0.9, 0.35); g.beginPath(); g.moveTo(-w / 2, s * d / 2); g.lineTo(w / 2, s * d / 2); g.lineTo(w / 2, s * d * 0.3); g.quadraticCurveTo(0, s * d * 0.16, -w / 2, s * d * 0.3); g.fill(); }
   g.strokeStyle = 'rgba(255,252,240,.95)'; g.lineWidth = 0.16; g.strokeRect(-w / 2, -d / 2, w, d);
@@ -266,7 +266,7 @@ export function medallion(g, x, z, r, a, b, kind, bgc) {
   for (let i = 0; i < 24; i++) { const t = (i / 24) * TAU; P.circ(g, x + Math.cos(t) * r * 0.8, z + Math.sin(t) * r * 0.8, r * 0.025, css(b)); }
   ring(g, x, z, r * 0.72, css(b), r * 0.03);
   if (kind === 'compass') { star(g, x, z, r * 0.5, tone(b, 0.9), 4, 0.25, Math.PI / 4); star(g, x, z, r * 0.68, css(b), 4, 0.22); P.circ(g, x, z, r * 0.1, css(a)); }
-  else if (kind === 'sigil') { for (let k = 0; k < 2; k++) { const pts = [0, 1, 2, 3].map((i) => { const t = (i / 3) * TAU + k * Math.PI; return [x + Math.cos(t) * r * 0.68, z + Math.sin(t) * r * 0.68]; }); line(g, pts, css(b), r * 0.03); } ring(g, x, z, r * 0.34, css(b), r * 0.03); P.circ(g, x, z, r * 0.2, css(b)); P.circ(g, x + r * 0.08, z - r * 0.05, r * 0.17, bgc ? css(bgc) : css(a)); }
+  else if (kind === 'sigil') { for (let i = 0; i < 12; i++) { const t = (i / 12) * TAU, c = Math.cos(t), n = Math.sin(t); line(g, [[x + c * r * 0.42, z + n * r * 0.42], [x + c * r * 0.66, z + n * r * 0.66]], css(b), r * 0.025); P.circ(g, x + Math.cos(t + 0.26) * r * 0.56, z + Math.sin(t + 0.26) * r * 0.56, r * 0.05, css(b)); } ring(g, x, z, r * 0.4, css(b), r * 0.03); P.circ(g, x, z, r * 0.24, css(b)); P.circ(g, x + r * 0.1, z - r * 0.06, r * 0.2, bgc ? css(bgc) : css(a)); }
   else emblem(g, kind, x, z, r * 0.45, css(b), bgc ? css(bgc) : css(a));
 }
 
