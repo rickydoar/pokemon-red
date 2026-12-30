@@ -11,6 +11,7 @@ import * as P from './props.js';
 import { CFX } from './mats.js';
 import * as fx from './fx.js';
 import { CAVE_PATH } from './path.js';
+import { CAVERN_BOX, SIDE_POOLS, SIDE_WATER, sideShape, reserve, dress } from './branches.js';
 
 // Mt. Moon interior. See ../rooms/index.js for the contract.
 
@@ -33,7 +34,7 @@ const TRAIL = [[0, 60], [0, 40], [-0.5, 27], [-8, 20], [-11.5, 13], [-7, 3], [-2
 function zoneColor(z) { return z > 22 ? MOON.azure : z > 4 ? MOON.cyan : z > -3 ? MOON.teal : z > -27 ? MOON.violet : MOON.pink; }
 
 export function build(A) {
-  const box = { x0: -40, z0: -72, w: 82, d: 140, y0: -3, h: 26 };
+  const box = CAVERN_BOX;
   const CF = new Field2(box.x0, box.z0, box.w, box.d, 0.5, A.caveD), caveD = (x, z) => CF.at(x, z);
   const C = new CaveScene(A, { seed: 21, box, waterY: WATER_Y, rock: 0x8e8aac });
   const R = C.R, r = (a, b) => C.r(a, b);
@@ -42,23 +43,24 @@ export function build(A) {
   const TF = new Field2(box.x0, box.z0, box.w, box.d, 1, (x, z) => { let d = 10; for (let i = 0; i < trail.length - 1; i++) if (Math.abs(trail[i][1] - z) < 10 && Math.abs(trail[i][0] - x) < 10) d = Math.min(d, segD(x, z, trail[i], trail[i + 1])); return d; });
   const trailD = (x, z) => TF.at(x, z);
 
+  const S = sideShape(box, (mainD) => (x, z) => {
+    let d = mainD(x, z) - 1.4;
+    for (const a of ALCOVES) d = smin(d, ell(x, z, a), 3.5);
+    d = smin(d, segD(x, z, [0, 40], [0, 60]) - 4.4, 2);
+    return smin(d, segD(x, z, [-4, -48], [-4, -64]) - 4.2, 2);
+  });
   const PF = new Field2(box.x0, box.z0, box.w, box.d, 0.5, (x, z) => {
     let d = 1e9; for (const p of POOLS) d = smin(d, ell(x, z, p), 3);
-    if (d > 12) return d;
+    if (d > 12) return Math.min(d, S.pool(x, z));
     d += (noise(x * 0.22, z * 0.22) - 0.5) * 2;
     // keep dry ground around pickups and along the trail
     for (const [sx, sz, sr] of SPOTS) d = smax(d, sr + 0.5 - Math.hypot(x - sx, z - sz), 1.5);
     return smax(d, 4.5 - trailD(x, z), 1.5);
   });
   const poolD = (x, z) => PF.at(x, z);
-  const flatK = (x, z) => Math.max(1 - smooth(5, 9, Math.hypot(x - 3.5, z - 18)), 1 - smooth(6, 10, Math.hypot(x + 2, z + 13)));
+  const flatK = (x, z) => Math.max(1 - smooth(5, 9, Math.hypot(x - 3.5, z - 18)), 1 - smooth(6, 10, Math.hypot(x + 2, z + 13)), S.flat(x, z));
   const exitK = (x, z) => Math.max(flatK(x, z), z > 44 ? 1 - smooth(4, 7, Math.abs(x)) : z < -50 ? 1 - smooth(4, 7, Math.abs(x + 4)) : 0);
-  const wall = (x, z) => {
-    let d = caveD(x, z) - 1.4;
-    for (const a of ALCOVES) d = smin(d, ell(x, z, a), 3.5);
-    d = smin(d, segD(x, z, [0, 40], [0, 60]) - 4.4, 2);
-    return smin(d, segD(x, z, [-4, -48], [-4, -64]) - 4.2, 2);
-  };
+  const wall = S.wall;
   const ROOFS = [[0, 42, 9], [0, 30, 9], [2, 15, 14], [-16, 12, 17], [-22, 0, 16], [-6, 0, 11], [14, -8, 19], [24, -14, 19], [10, -24, 11], [-4, -37, 19], [-4, -54, 9]];
   const roof = (x, z) => { let s = 0, w = 0; for (const [a, b, h] of ROOFS) { const k = 1 / (Math.pow(Math.hypot(x - a, z - b), 4) + 400); s += h * k; w += k; } return s / w; };
   const floor = (x, z) => {
@@ -68,8 +70,8 @@ export function build(A) {
     return h;
   };
   // Rock never enters the walkable tunnel below head height.
-  const limit = (x, y, z) => { if (y > 5) return 99; const cd = caveD(x, z); return Math.max(cd + 0.1, (y - 3.5) * 2 + Math.min(cd, 0)); };
-  const cav = new Cavern(box, { wall, roof, floor, limit });
+  const limit = (x, y, z) => { if (y > 8) return 99; const cd = caveD(x, z); return Math.min(y > 5 ? 99 : Math.max(cd + 0.1, (y - 3.5) * 2 + Math.min(cd, 0)), S.limit(x, y, z)); };
+  const cav = new Cavern(box, { wall, roof: S.roof(roof), floor, limit, carve: S.carve });
   C.ground = floor;
   C.bake.occlude = cav.occluder();
 
@@ -78,6 +80,7 @@ export function build(A) {
   const free = (x, z, rad) => !taken.some(([a, b, q]) => Math.hypot(a - x, b - z) < q + rad);
   const put = (rad, fn, x, z, ...rest) => { claim(x, z, rad); return fn(C, x, z, ...rest); };
   const veins = [], skylights = [];
+  reserve(claim, S);
 
   for (let x = -26; x <= 26; x += 1) for (let z = -56; z <= 48; z += 1) if (caveD(x, z) < 0.5 && poolD(x, z) < 0.9) A.circ(x, z, 0.75);
 
@@ -168,7 +171,7 @@ export function build(A) {
     claim(ax, az, 2); claim(bx, bz, 2);
   }
   put(1, P.lampPost, -13.8, 3.5, -0.5);
-  hero(2.2, 3.4, 2.4, MOON.teal, [-0.4, 1, -0.6], { power: 1.5, reach: 8 });
+  hero(0.6, 4.8, 2.4, MOON.teal, [-0.4, 1, -0.6], { power: 1.5, reach: 8 });
 
   // ---------- Team Rocket dig ----------
   put(4.5, P.drillRig, -1.5, -11.5, Math.PI + 0.6);
@@ -214,7 +217,7 @@ export function build(A) {
 
   // ---------- scattered dressing along the walls ----------
   const edge = [];
-  for (let i = 0; i < 4000; i++) { const x = r(-36, 36), z = r(-56, 50), w = cav.W.at(x, z); if (w > -2.8 && w < -0.6) edge.push([x, z]); }
+  for (let i = 0; i < 4000; i++) { const x = r(-36, 36), z = r(-56, 50), w = cav.W.at(x, z); if (w > -2.8 && w < -0.6 && !S.owns(x, z)) edge.push([x, z]); }
   let nG = 0, nS = 0, nC = 0;
   for (const [x, z] of edge) {
     if (z > 45 || z < -50 || poolD(x, z) < 0.8 || !free(x, z, 1.2) || trailD(x, z) < 3.5) continue;
@@ -239,13 +242,13 @@ export function build(A) {
   // glowing grass along the foot of the walls and shores
   for (let i = 0, n = 0, max = fx.count(150); i < 6000 && n < max; i++) {
     const x = r(-34, 34), z = r(-50, 28), w = cav.W.at(x, z), pd = poolD(x, z);
-    if (w > -0.5 || pd < 0.8 || trailD(x, z) < 3.5 || (w < -4.5 && pd > 3) || fbm(x * 0.2, z * 0.2, 2) < 0.45) continue;
+    if (w > -0.5 || pd < 0.8 || S.owns(x, z) || trailD(x, z) < 3.5 || (w < -4.5 && pd > 3) || fbm(x * 0.2, z * 0.2, 2) < 0.45) continue;
     C.grass(x, z, z < -27 ? 0xe080ff : z < -3 ? 0x8090ff : 0x40e0d0, r(0.35, 0.7)); n++;
   }
   // buttresses break up the walls
   for (let i = 0, n = 0; i < 5000 && n < 34; i++) {
     const x = r(-37, 38), z = r(-54, 46), w = cav.W.at(x, z);
-    if (w < -0.6 || w > 0.8 || caveD(x, z) < 1.4 || !free(x, z, 0.8) || z > 27) continue;
+    if (w < -0.6 || w > 0.8 || caveD(x, z) < 1.4 || S.owns(x, z) || !free(x, z, 0.8) || z > 27) continue;
     const [gx, gz] = cav.W.grad(x, z), h = r(3.5, 9);
     buttress(C.decor, R, x + gx * 0.8, Math.max(floor(x, z), -1.5), z + gz * 0.8, h, r(1.3, 2.2), C.rock, { dx: gx, dz: gz, caus: poolD(x, z) < 3 ? 0.5 : 0 });
     claim(x, z, 2.5); n++;
@@ -254,14 +257,14 @@ export function build(A) {
   for (let i = 0, n = 0; i < 500 && n < 24; i++) {
     const [px, pz] = CAVE_PATH[1 + ((R() * 6) | 0)], a = r(0, 6.28), y = r(5, 10), dx = Math.cos(a), dz = Math.sin(a);
     const [x, z] = cav.cast(px, y, pz, dx, dz, 30);
-    if (z > 24 || Math.hypot(x - px, z - pz) > 28 || cav.sdf(x - dx, y, z - dz) > 0 || veins.some(([a2, b2]) => Math.hypot(a2 - x, b2 - z) < 5)) continue;
+    if (z > 24 || S.owns(x, z) || Math.hypot(x - px, z - pz) > 28 || cav.sdf(x - dx, y, z - dz) > 0 || veins.some(([a2, b2]) => Math.hypot(a2 - x, b2 - z) < 5)) continue;
     C.gemsAt(x + dx * 0.2, y, z + dz * 0.2, r(1.5, 3), zoneColor(z), [-dx, -0.1, -dz], { n: 6, base: false, power: 1.5 });
     veins.push([x, z, 4]); n++;
   }
   // stalactites in clumps
   for (let i = 0, n = 0, max = fx.count(130); i < 3000 && n < max; i++) {
     const cx = r(-32, 34), cz = r(-52, 44);
-    if (cav.W.at(cx, cz) > -2.5 || (cz > 27 && Math.abs(cx) < 7)) continue;
+    if (cav.W.at(cx, cz) > -2.5 || S.owns(cx, cz) || (cz > 27 && Math.abs(cx) < 7)) continue;
     for (let k = 0; k < 5; k++) {
       const x = cx + r(-2, 2) * (k ? 1 : 0), z = cz + r(-2, 2) * (k ? 1 : 0);
       if (skylights.some(([a, b, q]) => Math.hypot(a - x, b - z) < q)) continue;
@@ -273,7 +276,7 @@ export function build(A) {
   // pebbles
   for (let i = 0, n = 0, max = fx.count(220); i < 4000 && n < max; i++) {
     const x = r(-24, 24), z = r(-50, 44), cd = caveD(x, z);
-    if (cd > 0 || poolD(x, z) < 1.5 || trailD(x, z) < 2.4 || Math.hypot(x + 4, z + 38) < 6.5) continue;
+    if (cd > 0 || S.owns(x, z) || poolD(x, z) < 1.5 || trailD(x, z) < 2.4 || Math.hypot(x + 4, z + 38) < 6.5) continue;
     const s = r(0.06, 0.22); boulder(C.small, R, x, 0.02, z, s * 1.3, s * 0.7, s, 0x9a94b0, { planes: 4 }); n++;
   }
   // shore stones
@@ -283,18 +286,20 @@ export function build(A) {
     const s = r(0.2, 0.65); boulder(C.small, R, x, floor(x, z) + 0.05, z, s * 1.3, s * 0.6, s, 0x8a88a8, { sides: 8, rings: 5 }); n++;
   }
 
+  dress({ A, C, cav, S, caveD, poolD, floor, claim, free, put, hero, moon, fall, veins, skylights });
+
   // ---------- shell ----------
   const veinAt = (x, y, z) => { let v = 0; for (const [a, b, q] of veins) { const d = Math.hypot(a - x, b - z); if (d < q) v = Math.max(v, 1 - d / q); } return v * (1 - smooth(6, 12, y)); };
   const q = clamp(Math.sqrt(QUALITY.k), 0.7, 1.1);
   cav.build(C, {
     s: 0.78 / q, fs: 0.8, top: 24,
-    color: (x, y, z) => tint(tint(0x8e8aac, 0xae9aa4, smooth(22, 34, z)), 0x66689a, smooth(5, 18, y)),
-    floorCol: (x, y, z) => tint(tint(0x8a86a2, 0x9e94a8, fbm(x * 0.08, z * 0.08, 2) * 1.6 - 0.3), 0xa89898, smooth(24, 34, z) * 0.6),
-    path: (x, z) => 1 - smooth(1.3, 3.4, trailD(x, z)),
+    color: (x, y, z) => tint(S.rock(x, z, tint(0x8e8aac, 0xae9aa4, smooth(22, 34, z))), 0x66689a, smooth(5, 18, y)),
+    floorCol: (x, y, z) => S.rock(x, z, tint(tint(0x8a86a2, 0x9e94a8, fbm(x * 0.08, z * 0.08, 2) * 1.6 - 0.3), 0xa89898, smooth(24, 34, z) * 0.6), 0.5),
+    path: (x, z) => Math.max(1 - smooth(1.3, 3.4, trailD(x, z)), S.path(x, z)),
     wet: poolD, vein: veinAt,
   });
-  const tintAt = (x, z) => { let best = 1e9, c = 0; for (const p of POOLS) { const d = ell(x, z, p); if (d < best) { best = d; c = p[4]; } } return c; };
-  C.pool([{ x0: -36, z0: -10, w: 22, d: 34, s: 0.6 }, { x0: 16, z0: -28, w: 22, d: 32, s: 0.6 }, { x0: -23, z0: -51, w: 38, d: 16, s: 0.6 }],
+  const tintAt = (x, z) => { let best = 1e9, c = 0; for (const p of [...POOLS, ...SIDE_POOLS]) { const d = ell(x, z, p); if (d < best) { best = d; c = p[4]; } } return c; };
+  C.pool([{ x0: -36, z0: -10, w: 22, d: 34, s: 0.6 }, { x0: 16, z0: -28, w: 22, d: 32, s: 0.6 }, { x0: -23, z0: -51, w: 38, d: 16, s: 0.6 }, ...SIDE_WATER],
     (x, z) => (cav.W.at(x, z) > 3 || poolD(x, z) > 1 ? -1 : WATER_Y - floor(x, z)), tintAt);
   for (const [cx, cz, rx, rz, c] of POOLS) {
     C.lightAt(cx, 0.8, cz, c, 0.8, rx * 1.8);
@@ -304,7 +309,7 @@ export function build(A) {
   for (const [x, z, c, p] of [[0, 34, 0xffb070, 0.3], [-10, 14, 0x60a8ff, 0.4], [-6, 0, 0x60b0d0, 0.3], [10, -8, 0x9080ff, 0.4], [10, -23, 0xff9080, 0.3], [-4, -35, 0xc0a0ff, 0.4]]) C.lightAt(x, 5, z, c, p * 1.2, 17, { through: true });
 
   for (let i = 0, n = 0, max = fx.count(800); i < 6000 && n < max; i++) {
-    const x = r(-32, 34), z = r(-60, 56); if (cav.W.at(x, z) > -1) continue;
+    const x = r(-32, 34), z = r(-60, 56); if (cav.W.at(x, z) > -1 || S.owns(x, z)) continue;
     C.mote(x, r(0.6, 7), z, z > 27 ? 0xffc080 : R() < 0.5 ? zoneColor(z) : 0xb0c8ff, { rise: 1.5, drift: 1, k: 1.8 }); n++;
   }
   C.finish({ chunkSize: 48 }); A.water = C.water;
@@ -329,7 +334,9 @@ export function build(A) {
     const rig = G.cam;
     if (rig.cur !== undefined && (Math.abs(len - rig.cur) > 0.05 || Math.abs(dir.y - Math.sin(rig.pitch)) > 0.02)) { cut.w = -1; return; } // scripted camera
     let ok = len;
-    for (let d = 1.5; d <= len + 0.01; d += 0.4) if (cav.sdf(L.x + dir.x * d, L.y + dir.y * d, L.z + dir.z * d) > -1) { ok = Math.max(2.5, d - 0.4); break; }
+    // narrower side passages let the camera ride a little closer to the rock
+    const gap = lerp(1, 0.6, S.k(L.x, L.z));
+    for (let d = 1.5; d <= len + 0.01; d += 0.4) if (cav.sdf(L.x + dir.x * d, L.y + dir.y * d, L.z + dir.z * d) > -gap) { ok = Math.max(2.5, d - 0.4); break; }
     const want = Math.min(1, ok / len);
     pull = want < pull || dt <= 0 ? want : damp(pull, want, 2.5, dt);
     if (pull < 0.999) { cam.position.copy(L).addScaledVector(dir, len * pull); cam.updateMatrixWorld(); }

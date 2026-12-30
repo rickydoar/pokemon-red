@@ -28,7 +28,7 @@ float cvCut(vec3 w){
 `;
 
 const ROCK_HEAD = LIGHT_GLSL + CUT_GLSL + /* glsl */`
-uniform sampler2D uPaint; uniform sampler2D uRock; uniform sampler2D uFloor; uniform float uCvWater; uniform vec4 uCvRing; uniform float uCvScale; uniform float uCvArena;
+uniform sampler2D uPaint; uniform sampler2D uRock; uniform sampler2D uFloor; uniform float uCvWater; uniform vec4 uCvRing; uniform vec4 uCvRing2; uniform float uCvScale; uniform float uCvArena;
 varying vec3 vN; varying vec4 vD;
 vec3 cN; float cVein; float cCaus; float cWet; float cGlint; float cGlow; float cOcc;
 vec3 cHash(vec2 p){ vec3 q = fract(vec3(p.xyx)*vec3(.1031,.1030,.0973)); q += dot(q,q.yxz+33.33); return fract((q.xxy+q.yzz)*q.zyx); }
@@ -130,23 +130,24 @@ const ROCK_FRAG = /* glsl */`
     fc = mix(fc, pc, path*.8);
     vec2 ft = (F.rg*2.-1.)*cover*(1.-path)*.7;
     // carved rings around a landmark
-    if (uCvRing.z > 0.) {
-      vec2 o = xz-uCvRing.xy; float rr = length(o);
-      if (rr < uCvRing.z+1.) {
+    vec4 RG = uCvRing2.z > 0. && distance(xz,uCvRing2.xy) < uCvRing2.z+1. ? uCvRing2 : uCvRing;
+    if (RG.z > 0.) {
+      vec2 o = xz-RG.xy; float rr = length(o);
+      if (rr < RG.z+1.) {
         float ang = atan(o.y,o.x+1e-5)/6.2832+.5;
         float band = floor(rr/1.5), bf = fract(rr/1.5);
         float nseg = 6.+band*6.; float sa = ang*nseg+band*.37; float sf = fract(sa);
         float e = min(min(bf,1.-bf)*1.5, min(sf,1.-sf)*6.2832*rr/nseg);
-        float inside = 1.-smoothstep(uCvRing.z-.05,uCvRing.z+.05,rr+(p1.g-.5)*.3);
+        float inside = 1.-smoothstep(RG.z-.05,RG.z+.05,rr+(p1.g-.5)*.3);
         vec3 hh = cHash(vec2(floor(sa),band));
         vec3 sc = ${glc(0x9c98b4)}*(.92+.14*hh.x)*mix(.9,1.03,smoothstep(0.,.25,e))*(1.+(p1.r-.5)*.1);
         sc = mix(sc*.7, sc, smoothstep(.01,.035+px,e));
         fc = mix(fc, sc, inside); ft *= 1.-inside;
-        float ringL = 1.-smoothstep(.02,.045+px,abs(rr-uCvRing.w));
-        float ring2 = 1.-smoothstep(.015,.04+px,abs(rr-uCvRing.w-.45));
-        vec2 tq = vec2((fract(ang*16.)-.5)*6.2832*rr/16., rr-uCvRing.w-.23); float tick = 1.-smoothstep(.08,.12,abs(tq.x)*.6+abs(tq.y));
+        float ringL = 1.-smoothstep(.02,.045+px,abs(rr-RG.w));
+        float ring2 = 1.-smoothstep(.015,.04+px,abs(rr-RG.w-.45));
+        vec2 tq = vec2((fract(ang*16.)-.5)*6.2832*rr/16., rr-RG.w-.23); float tick = 1.-smoothstep(.08,.12,abs(tq.x)*.6+abs(tq.y));
         // crescent moon inlay
-        vec2 mo = o-vec2(0.,uCvRing.w*.62);
+        vec2 mo = o-vec2(0.,RG.w*.62);
         float moon = (1.-smoothstep(.62,.66,length(mo)))*smoothstep(.52,.56,length(mo-vec2(.28,-.12)));
         cGlow = max(max(ringL,ring2*.5), max(tick*.7,moon*.8))*inside;
       }
@@ -217,7 +218,7 @@ const ROCK_OUT = /* glsl */`
   o += (B*.4+vec3(.03,.1,.15))*cCaus*.7;
   o += B*cWet*fr*fr*.6;
   o += (B+vec3(.25,.3,.5))*cGlint*2.5;
-  o += vec3(.4,.6,1.3)*cGlow*(.55+.3*sin(uTime*1.5-length(vHdW.xz-uCvRing.xy)*1.5));
+  o += vec3(.4,.6,1.3)*cGlow*(.55+.3*sin(uTime*1.5-length(vHdW.xz-(uCvRing2.z > 0. && distance(vHdW.xz,uCvRing2.xy) < uCvRing2.z+1. ? uCvRing2.xy : uCvRing.xy))*1.5));
   outgoingLight = o;
 }
 `;

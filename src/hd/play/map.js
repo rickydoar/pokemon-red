@@ -295,7 +295,7 @@ export function warmMap(n = 1) {
 export function mapBase() { while (!warmMap(50)); return base; }
 
 // ---------- cave ----------
-let caveCv; const CV = { x0: -40, z0: -70, w: 80, h: 140, s: 4 };
+let caveCv; const CV = { x0: -76, z0: -70, w: 158, h: 140, s: 3 };
 function caveBase(A) {
   if (caveCv) return caveCv;
   const W = CV.w * CV.s, H = CV.h * CV.s; caveCv = canvas(W, H); const g = caveCv.getContext('2d'), img = g.createImageData(W, H), D = img.data;
