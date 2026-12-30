@@ -1,8 +1,9 @@
 // Runtime side of the graphics settings: applies them, paces frames and drives adaptive resolution.
 import './gfx.css';
 import { G, saveGame, loadGame } from '../../state.js';
+import { initAudio } from '../../audio.js';
 import { KNOBS, setKnobs } from './knobs.js';
-import { BOOT, PRESET, DETAIL, OPTIONS, QUALITY_KEYS, DISPLAY_KEYS, presetId, knobsFor, builtShadow, builtRefl, writeStored } from './presets.js';
+import { STORE_KEY, BOOT, PRESET, DETAIL, OPTIONS, QUALITY_KEYS, DISPLAY_KEYS, presetId, knobsFor, builtShadow, builtRefl, writeStored } from './presets.js';
 import { createAdaptive } from './adaptive.js';
 import { createShadows } from './shadows.js';
 import { createPrewarm } from './prewarm.js';
@@ -44,7 +45,10 @@ export function initGraphics({ renderer, pipe, pr, onPR }) {
 
   const basePR = () => {
     if (typeof dev.pixelRatio === 'function') return dev.pixelRatio();
-    if (dev.maxPR) return Math.min(devicePixelRatio || 1, dev.maxPR);
+    if (dev.maxPR) {
+      const r = Math.min(devicePixelRatio || 1, dev.maxPR);
+      return dev.maxPixels ? Math.max(Math.min(r, 0.7), Math.min(r, Math.sqrt(dev.maxPixels / Math.max(1, innerWidth * innerHeight)))) : r;
+    }
     return custom || std(DETAIL[S.detail].level);
   };
   const chosenPR = () => fixedPR || basePR() * (S.scale / 100);
@@ -71,7 +75,7 @@ export function initGraphics({ renderer, pipe, pr, onPR }) {
     showMeter(S.fps);
   }
   function persist() {
-    if (!DISPLAY_KEYS.some((k) => saved[k] !== undefined) && !saved.preset) { try { localStorage.removeItem('pokemon-red-3d-graphics-v1'); } catch { /* storage blocked */ } return true; }
+    if (!DISPLAY_KEYS.some((k) => saved[k] !== undefined) && !saved.preset) { try { localStorage.removeItem(STORE_KEY); } catch { /* storage blocked */ } return true; }
     return writeStored(saved);
   }
   function remember() {
@@ -135,7 +139,13 @@ export function initGraphics({ renderer, pipe, pr, onPR }) {
     resume(showcase) {
       let r = null;
       try { r = sessionStorage.getItem(RESUME); sessionStorage.removeItem(RESUME); } catch { /* none */ }
-      return r === 'show' ? showcase() : r === 'cont' ? loadGame() : null;
+      const S = r === 'show' ? showcase() : r === 'cont' ? loadGame() : null;
+      if (S) {
+        // Browsers allow sound only after the first input.
+        const evs = ['pointerdown', 'keydown'], once = () => { initAudio(); for (const e of evs) removeEventListener(e, once, true); };
+        for (const e of evs) addEventListener(e, once, true);
+      }
+      return S;
     },
     /** Frame pacing. True when this animation frame should be skipped. */
     skip(now) {

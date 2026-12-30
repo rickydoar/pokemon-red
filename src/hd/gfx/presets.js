@@ -106,12 +106,13 @@ export const BOOT = { preset: 'high', device: { preset: 'high' }, values: { ...P
  * `device` is the default for this hardware. It may be a preset name ('medium', 'balanced'),
  * the QUALITY object src/hd/shared.js computed ({ level }), or an object of defaults:
  *   { preset: 'modest', cap: 60, adaptive: true, maxPR: 1.25, pixelRatio: () => 1.1, ...overrides }
- * `pixelRatio` or `maxPR` sets what 100% render scale means. Any key of OPTIONS may be overridden.
+ * `pixelRatio` or `maxPR` (with an optional `maxPixels` budget) sets what 100% render scale means.
+ * A numeric `fps` is read as a frame cap. Any key of OPTIONS may be overridden.
  */
 export function bootQuality(params, device = 'high') {
   const d = typeof device === 'string' ? { preset: device } : device || {};
   const devPreset = presetId(d.preset) || presetId(d.quality) || presetId(d.level) || 'high';
-  const dev = { ...d, preset: devPreset, overrides: clean(d, QUALITY_KEYS) };
+  const dev = { ...d, ...(typeof d.fps === 'number' ? { cap: d.cap ?? d.fps } : {}), fps: d.fps === true, preset: devPreset, overrides: clean(d, QUALITY_KEYS) };
   const stored = readStored();
   const url = params.has('low') ? 'low' : presetId(params.get('q'));
   const preset = url || stored.preset || devPreset;

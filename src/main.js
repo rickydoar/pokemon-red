@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { U, POST, QUALITY, ctx as hdCtx, setPusher, installFog } from './hd/shared.js';
 import { createPipeline } from './hd/post.js';
 import { initGraphics } from './hd/gfx/index.js';
+import { guidePath } from './nav.js';
 import { preloadCreatures } from './hd/creatures/index.js';
 import { preloadHumans } from './hd/humans.js';
 import { showcaseState, showcaseNpcs, showcaseObjective, titleScene, runTrailer, playShot, trailerShots } from './hd/showcase.js';
@@ -21,7 +22,7 @@ import { el, esc, root, nav, pushUI, popUI, tickUI, uiOpen, topUI, say, toast, l
 import { NPCS, PICKUPS, trigger, onEnter, objective, waypoint } from './story.js';
 import { runBattle } from './battle.js';
 import { openMenu, MENUS, drawMinimap, warmMap, openPC, openShop, badgeCase } from './menus.js';
-import { findPath, guidePath } from './nav.js';
+import { findPath } from './nav.js';
 import { createPlay, initNpc, initFollower } from './hd/play/index.js';
 import { FollowCam, canFollow } from './hd/play/controls.js';
 import { detour } from './hd/play/detour.js';
@@ -395,9 +396,9 @@ function draw() {
 let last = performance.now();
 function frame(now) {
   requestAnimationFrame(frame);
-  if (gfx.skip(now)) return;
   const raw = (now - last) / 1000; last = now; const dt = clamp(raw, 0, 0.05);
   if (G.manual) return;
+  if (gfx.skip(now)) { last = now - raw * 1000; return; }
   for (let i = 0; i < Math.max(1, Math.round(clock.scale)); i++) step(dt);
   if (!G.noRender) {
     draw();
