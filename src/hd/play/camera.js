@@ -33,6 +33,7 @@ export function clearance(A, o, dx, dy, dz, want, min = 2.2) {
     if (A.blocked(x, z, 0.35, true)) {
       for (const b of BUILDINGS) if (inBuilding(b, x, z, 1.2)) return Math.max(min, Math.min(want, d - 0.7));
       for (const k in CAVES) if (Math.hypot(CAVES[k].x - x, CAVES[k].z - z) < 16) return Math.max(min, Math.min(want, d - 0.7));
+      for (const c of A.near(x, z)) if (c.cam && h < A.ground(x, z) + c.tall + 1 && A.hitTest(c, x, z, 0.35)) return Math.max(min, Math.min(want, d - 0.7));
     }
   }
   return want;

@@ -82,7 +82,7 @@ talker('world', 't3', 'Scout', 'scout', ...xz(along('route1', 0.3, 0), 5), 'Pok�
 function xz(p, dx = 0, dz = 0) { return [p.x + dx, p.z + dz]; }
 
 // ---------------- Viridian ----------------
-talker('world', 'v1', 'Coach', 'coach', 6, 18, 'The Gym in this town has been shut for months. Head west to Route 22 if you want to catch Mankey or Nidoran. Both can handle rocky foes.', { yaw: -1.2 });
+talker('world', 'v1', 'Coach', 'coach', 6, 18, () => (flag('giovanni') ? 'All eight badges! The League gate waits at the end of Route 22. Go show them what Viridian\'s challengers are made of.' : flag('blaine') ? 'The Gym up in the north-west corner has finally opened! Its leader favors Ground types, so bring Water, Grass or Ice.' : 'The Gym in this town has been shut for months. Head west to Route 22 if you want to catch Mankey or Nidoran. Both can handle rocky foes.'), { yaw: -1.2 });
 talker('world', 'v2', 'Gardener', 'gardener', -5, 22, 'A tip from the roadside: your whole team shares experience, so nobody falls far behind.', { yaw: 1, wander: 2 });
 talker('world', 'v3', 'Camper', 'camper', 22, 18, 'Stock up on Poké Balls before the forest. They say a yellow spark darts between the trees in there.', { yaw: -1.5 });
 async function parcel() {
@@ -92,7 +92,7 @@ npc('world', 'rival22', '{rival}', 'blue', -50, 12, { yaw: 0.1, sight: 16, trigg
   await say('{rival}', 'Sneaking off to scout the League gate, {name}? The guard only laughs at trainers with no badges.');
   if (await rivalFight([['pidgey', 8], [rivalStarter(), 9]], { biome: 'meadow' })) { setFlag('rival22'); await say('{rival}', 'Tch. I was saving my strength. See you in Cerulean.'); }
 } });
-talker('world', 'league', 'Gate Guard', 'guard', -101, 12, 'Beyond here lies the road to the Pokémon League. Come back with eight badges.', { yaw: 1.57 });
+talker('world', 'league', 'Gate Guard', 'guard', -101, 12, () => (flag('champion') ? 'Welcome back, Champion! The gate is always open to you.' : flag('giovanni') ? 'Eight badges, every one accounted for. The road to the Pokémon League is yours. Good luck!' : 'Beyond here lies the road to the Pokémon League. Come back with eight badges.'), { yaw: 1.57 });
 
 // ---------------- Forest ----------------
 route('forest', 0.3, 5, 'f1', 'Bug Catcher Pip', 'bug', [['weedle', 6], ['caterpie', 6]], 'Freeze! You nearly stepped on my best catch. Battle me for it!', 'Squashed flat…', 'Catching a Caterpie pays off. It becomes a Butterfree by level 10.');
