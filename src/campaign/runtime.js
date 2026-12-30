@@ -2,13 +2,14 @@ import { G, flag, setFlag } from '../state.js';
 import { DEX, nameOf } from '../data.js';
 import { say, ask, toast } from '../ui.js';
 import { sfx, cry } from '../audio.js';
-import { anim, rand, pick, noise, clock } from '../core.js';
+import { anim, rand, pick, noise } from '../core.js';
 import { AREAS } from './registry.js';
 import { CENTERS } from './world.js';
 import { portalsOf, held, WORLD_PORTALS } from './route.js';
 import { refusal, api } from './story.js';
 import { buildArea } from './build/index.js';
-import { makeMount, makeAnchor } from './build/props.js';
+import { makeAnchor } from './build/props.js';
+import { createTraversal } from './build/traversal/index.js';
 import { drawAreaMap } from './map.js';
 
 // Runtime side of campaign areas: portals, obstacles, surfing and encounters.
@@ -24,7 +25,9 @@ export const isCampaign = (id) => !!AREAS[id];
 export const blockOpen = (b) => flag(b.key) || (!!b.until && held(b.until));
 
 export function createCampaign({ play, P, C, script, snapCam }) {
-  let mount = null, surfing = false, anchors = null, bumpT = 0;
+  let surfing = false, anchors = null, bumpT = 0;
+  const T = createTraversal({ play, P, C, setSurf, isOn: () => surfing });
+  const canSurf = () => held('hm_surf');
 
   const R = (G.campaign = {
     api, AREAS, drawMap: drawAreaMap,
@@ -45,10 +48,11 @@ export function createCampaign({ play, P, C, script, snapCam }) {
     },
 
     enter(A) {
-      surfing = false; if (mount) mount.obj.visible = false;
+      surfing = false;
       if (A.id === 'world' && !anchors && !G.showcase) { anchors = Object.values(WORLD_PORTALS).map((p) => makeAnchor(A, p)).filter(Boolean); }
       if (anchors) for (const a of anchors) a.visible = !G.showcase;
-      if (A.camp) { A.syncBlocks?.(); if (A.onWater(P.x, P.z)) setSurf(true); A.arrive?.(); }
+      T.enter(A);
+      if (A.camp) { A.syncBlocks?.(); A.arrive?.(); }
     },
 
     zone(A) { return A.camp.zoneAt(P.x, P.z); },
@@ -86,7 +90,8 @@ export function createCampaign({ play, P, C, script, snapCam }) {
     targets(A, consider) {
       if (G.showcase) return;
       const ps = portalsOf(A.id);
-      for (const k in ps) { const p = ps[k]; if (p.hidden?.()) continue; consider(p.t ||= { camp: () => go(p), label: p.label || 'Go to ' + (AREAS[p.to]?.name || 'the road back'), portal: p }, p, p.reach || p.r + 1); }
+      for (const k in ps) { const p = ps[k]; if (p.hidden?.()) continue; T.offer(p, p.t ||= { camp: () => go(p), label: p.label || 'Go to ' + (AREAS[p.to]?.name || 'the road back'), portal: p }, consider); }
+      T.surf.target(A, consider, canSurf, startSurf);
       if (A.camp) for (const b of A.camp.buildings) if (!b.to && b.locked) consider(b.t ||= { camp: () => say('', b.locked), label: 'Knock · ' + (b.name || 'House') }, b.door, 2.6);
     },
     /** Walking into a portal. Returns { near, fn }. */
@@ -99,7 +104,7 @@ export function createCampaign({ play, P, C, script, snapCam }) {
         const d = Math.hypot(p.x - P.x, p.z - P.z);
         if (d > p.r + 1) continue;
         out.near = true;
-        if (d < p.r && (p.any || -(mx * Math.sin(p.yaw) + mz * Math.cos(p.yaw)) > 0.5)) out.fn = () => go(p);
+        if (T.through(p, mx, mz, d)) out.fn = () => go(p);
       }
       return out;
     },
@@ -110,45 +115,29 @@ export function createCampaign({ play, P, C, script, snapCam }) {
       bumpT -= dt;
       if (!A.camp) return;
       const D = A.camp;
-      if (surfing && A.ashore(P.x, P.z)) { setSurf(false); sfx('land'); }
+      if (T.surf.move(A, mx, mz, dt, canSurf, startSurf, script)) return;
       if (!mx && !mz) return;
       for (const b of D.blocks) {
         if (blockOpen(b) || bumpT > 0) continue;
         const dx = b.x - P.x, dz = b.z - P.z, d = Math.hypot(dx, dz);
         if (d < b.r + 0.9 && (dx * mx + dz * mz) / d > 0.5 && (G.steer || b.bump)) { bumpT = 1; script(() => useBlock(b)); return; }
       }
-      if (!surfing && !D.surfSet.empty && bumpT <= 0) {
-        const x = P.x + mx * 1.2, z = P.z + mz * 1.2;
-        if (!A.land(x, z) && A.onWater(x, z) && held('hm_surf')) {
-          bumpT = 2;
-          script(async () => {
-            if (!G.steer && !G.autoDialog && !await ask('', 'The water is calm here. Use Surf?')) { bumpT = 4; return; }
-            const m = user('surf'); if (!G.autoDialog) { cry(DEX[m.id].no); toast(`${nameOf(m)} used Surf!`); }
-            sfx('splash'); setSurf(true);
-            let tx = x, tz = z; for (let i = 0; i < 6 && A.camp.deckSet.d(tx, tz) < 0.5; i++) { tx += mx * 0.5; tz += mz * 0.5; }
-            const x0 = P.x, z0 = P.z; await anim(0.35, (k) => { P.x = x0 + (tx - x0) * k; P.z = z0 + (tz - z0) * k; });
-          });
-        }
-      }
     },
-    speed: (A) => (surfing ? 1.25 : A.camp?.speed || 1),
+    speed: (A) => (surfing ? T.surf.speed() : A.camp?.speed || 1),
     /** After the player is posed. */
-    pose(A, dt, fol) {
-      if (fol) fol.c.obj.visible = !surfing;
-      if (!surfing || !mount) return;
-      const y = A.ground(P.x, P.z), bob = Math.sin(clock.t * 2.4) * 0.06;
-      mount.obj.position.set(P.x, y + bob, P.z); mount.obj.rotation.y = P.h.obj.rotation.y;
-      P.h.obj.position.y = y + bob + mount.seat; P.h.speed = 0;
-      mount.update(dt, Math.hypot(P.vx, P.vz), A);
-    },
+    pose(A, dt, fol) { T.surf.pose(A, dt, fol); },
     useBlock,
   });
 
   function setSurf(on) {
     surfing = on;
-    if (on) { mount ||= makeMount(); G.area.scene.add(mount.obj); mount.obj.visible = true; play.jump.reset(); }
-    else if (mount) mount.obj.visible = false;
+    if (on) play.jump.reset();
     if (G.zone) api.music(R.music(G.area));
+  }
+  async function startSurf(spot, confirm) {
+    if (confirm && !await ask('', 'The water is calm here. Use Surf?')) { T.surf.declined(); return; }
+    const m = user('surf'); if (!G.autoDialog) { cry(DEX[m.id].no); toast(`${nameOf(m)} used Surf!`); }
+    await T.surf.board(G.area, spot);
   }
 
   async function go(p) {
@@ -157,6 +146,7 @@ export function createCampaign({ play, P, C, script, snapCam }) {
     if (p.before && (await p.before()) === false) return;
     const q = portalsOf(p.to)[p.link];
     play.walkDir = [-Math.sin(p.yaw), -Math.cos(p.yaw)];
+    await T.depart(G.area, p);
     if (p.to === 'world') G.exitCam = true;
     await G.warp(p.to, q.spawn.x, q.spawn.z, q.yaw);
   }
@@ -167,6 +157,7 @@ export function createCampaign({ play, P, C, script, snapCam }) {
     if (b.use) { if (await b.use(api, b)) open(b); return; }
     if (!H) { await say('', b.text || 'The way is blocked.'); return; }
     if (!held(H.item) || !held(b.needs)) { await say('', b.text || H.look); return; }
+    T.face(b);
     if (!G.autoDialog && !await ask('', H.ask)) return;
     const m = user(b.kind); cry(DEX[m.id].no);
     await say('', `${nameOf(m)} ${H.done}`);

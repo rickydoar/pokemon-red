@@ -57,6 +57,13 @@ Shapes are described in `geo.js`: `{ path, w }`, `{ disc }`, `{ oval }`, `{ rect
 
 Custom buildings use the civic kit (`src/hd/world/civic/`), door on local +Z.
 
+## Traversal
+
+`build/props.js` supplies the shared obstacles, gateway and surf mount (models in `build/traversal/`).
+
+- `blocks`: `scale` sizes the model. A `gate` spans its `box` and picks a look from the area; `style: 'wood'|'iron'|'force'|'stone'` overrides it and `color` tints a force field. Opening a nearby block through `use` or `until` plays its animation.
+- `exits`: every portal gets ground chevrons and a name tag. `mark: false` hides both, `dest` renames the tag, `tagY` sets its height and `shut` replaces the prompt while locked.
+
 ## Tools
 
 - `node tools/dev/campaign-check.mjs [chapter]`

@@ -117,7 +117,7 @@ export function createPlay({ camera, C, P, hud, chase, follower }) {
       P.h.obj.rotation.y = faceYaw;
 
       P.h.obj.position.y = y + jump.y; rig.lift = jump.y / JUMP.height;
-      if (!quiet() && !jump.airborne) { // no footsteps in the air
+      if (!quiet() && !jump.airborne && !G.campaign?.surfing) { // no footsteps in the air or on the water
         const s = moving > 0.5 || wasFast > 0 ? surface(A, P.x, P.z) : null;
         const grass = grassy(A, P.x, P.z);
         if (grass && !inG && moving > 2) { fx.leaves(P.x, y, P.z, P.vx, P.vz, s?.leaves || LEAVES.green, 12, 1.25); rustle = 1; sfx('rustle'); }
