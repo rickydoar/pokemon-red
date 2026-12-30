@@ -8,6 +8,7 @@ import { STEPS, CENTERS } from './world.js';
 import { STORY, GOALS } from './chapters/index.js';
 import { route, portalOpen, held } from './route.js';
 import { playEnding } from './ui/ending.js';
+import { noteSpot } from './build/land/people.js';
 
 // Story runtime for the later campaign. Chapters register their people and events through `api`.
 
@@ -37,7 +38,7 @@ export const api = {
   /** The starter weak to the player's, as the rival's coverage pick. */
   rivalPick: (table) => table[rivalStarter()] || table.charmander,
 
-  npc(area, id, name, look, at, o = {}) { const p = pos(at); return K.npc(area, id, name, look, p.x, p.z, { yaw: p.yaw || 0, ...o }); },
+  npc(area, id, name, look, at, o = {}) { const p = pos(at); noteSpot(area, p.x, p.z); return K.npc(area, id, name, look, p.x, p.z, { yaw: p.yaw || 0, ...o }); },
   talker(area, id, name, look, at, lines, o = {}) { return api.npc(area, id, name, look, at, { ...o, talk: () => say(name, typeof lines === 'function' ? lines() : lines) }); },
   /** An invisible point the player can inspect. */
   spot(area, id, label, at, talk, o = {}) { return api.npc(area, id, label, null, at, { prop: 'none', r: 2.6, label, talk, ...o }); },
@@ -52,7 +53,7 @@ export const api = {
    * turn, sight, smart, prize, biome, when, then, boss.
    */
   trainer(area, id, name, look, at, team, pre, post, after, o = {}) {
-    const { must, gone, ...rest } = o, p = pos(at);
+    const { must, gone, ...rest } = o, p = pos(at); noteSpot(area, p.x, p.z);
     const opts = { ...rest };
     if (must) opts.guard = true;
     if (gone) { const w = o.when; opts.when = () => !flag('t_' + id) && (!w || w()); }
