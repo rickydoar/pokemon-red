@@ -22,9 +22,9 @@ export const GYM = {
 
 export default {
   name: 'Cinnabar Gym', sub: "Blaine's hall of fire and riddles", biome: 'volcano', music: 'gym', style: 'gym', wide: true,
-  shell: { floor: 0x5a4a48, wall: 0x7a5a50, trim: 0x2e2224, bg: 0x1a0c0a, height: 4 },
-  env: { sunDir: [-0.4, 0.85, 0.4], sunColor: 0xffd0a0, sunPower: 1.9, ambSky: [0.55, 0.42, 0.42], ambGround: [0.6, 0.3, 0.18], charFill: [0.25, 0.2, 0.18], bloom: 1.3, vignette: 0.1 },
-  cam: { pitch: 0.72, dist: 13, minPitch: 0.5, maxYaw: 0.45, maxDist: 18 },
+  shell: { floor: 0x5a4a48, wall: 0x7a5a50, trim: 0x2e2224, bg: 0x1e0e14, height: 4 },
+  env: { sunDir: [-0.4, 0.85, 0.45], sunColor: 0xffdcc0, sunPower: 2.3, ambSky: [0.4, 0.37, 0.56], ambGround: [0.6, 0.32, 0.22], zenith: 0x24163a, horizon: 0xc8502a, fog: 0x3a1a22, fogDensity: 0.004, wind: 0.4, charFill: [0.26, 0.23, 0.25], bloom: 1.15, vignette: 0.12, grade: 0.8 },
+  cam: { pitch: 0.6, dist: 14, minPitch: 0.4, maxYaw: 0.45, maxDist: 18 },
   ground: [...GYM.rooms.map((r) => box(...r)), ...DOORS.map(([x, z]) => box(x - 2, z - 2.5, x + 2, z + 2.5))],
   exits: { cin_gym: { at: GYM.enter, yaw: N, back: 2.5, r: 1.4, reach: 2.2, label: 'Leave' } },
   blocks: GYM.quiz.map((q) => ({ id: 'cin_gd' + (q.i + 1), kind: 'gate', at: q.door, r: 1.6, box: [2.4, 0.5], until: q.flag, quiz: q.i, label: 'Inspect furnace door', use: useHook('gymDoor') })),

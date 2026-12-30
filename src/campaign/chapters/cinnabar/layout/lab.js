@@ -16,6 +16,6 @@ export const LAB = {
 
 export default {
   name: 'Cinnabar Lab', sub: 'Where ancient life wakes again', size: [20, 16], style: 'office', music: 'city', biome: 'office',
-  cam: { pitch: 0.6, dist: 12.5, minPitch: 0.45, maxYaw: 0.45, maxDist: 17 },
+  cam: { pitch: 0.55, dist: 13.5, minPitch: 0.42, maxYaw: 0.45, maxDist: 17 },
   solids: [[0, -6.4, 1.8], [-6.5, -5.8, 1.6, 0.7]],
 };
