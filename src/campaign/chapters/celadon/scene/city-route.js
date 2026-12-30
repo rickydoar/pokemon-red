@@ -19,11 +19,11 @@ function gazebo(X) {
   const [gx, gz] = MARK.gazebo, r = 3.2, n = 8, H = 3.2, y0 = X.h(gx, gz);
   // one bay faces the Sunbell; bays toward the two arms of the walk stay open too
   const [bxp, bzp] = AT.blooms[1], ab = Math.atan2(bzp - gz, bxp - gx), a0 = ab - TAU / 16;
-  const open = new Set([0, 5, 2]);
+  const open = new Set([0, 5, 2, 7]);
   const P = (i, rr = r) => { const a = a0 + (i / n) * TAU; return [Math.cos(a) * rr, Math.sin(a) * rr]; };
   X.paving.round(gx, gz, r + 0.6, COURT.round, 0);
   X.put(gx, gz, 0, (K) => {
-    stone(K, COL.cream); K.lathe(0, -0.3, 0, [[r + 0.9, 0, 0.8], [r + 0.9, 0.4], [r + 0.6, 0.42], [r + 0.55, 0.3]], 32);
+    stone(K, COL.cream); K.lathe(0, -0.3, 0, [[r + 0.75, 0, 0.8], [r + 0.75, 0.37], [r + 0.5, 0.38], [r + 0.45, 0.3]], 32);
     for (let i = 0; i < n; i++) {
       const [x, z] = P(i), [x2, z2] = P(i + 1), mx = (x + x2) / 2, mz = (z + z2) / 2;
       stone(K, COL.stone); K.box(x, 0.15, z, 0.5, 0.6, 0.5, { b: 0.04 });
@@ -35,7 +35,7 @@ function gazebo(X) {
       K.push(mx, H - 0.2, mz, Math.atan2(-(z2 - z), x2 - x)); for (const s of [-1, 1]) scroll(K, 0, 0, 0, 0.16, s, HP, 1.1, 0.02); K.pop();
       if (!open.has(i)) {
         railing(K, [x, 0, z], [x2, 0, z2], 0.9, { scrolls: true });
-        if (i % 2 === 1) { const [sx, sz] = P(i + 0.5, r - 0.6); K.push(sx, 0, sz, face(sx, sz, 0, 0)); benchModel(K); K.pop(); }
+        if (i === 3 || i === 4) { const [sx, sz] = P(i + 0.5, r - 0.6); K.push(sx, 0, sz, face(sx, sz, 0, 0)); benchModel(K); K.pop(); }
         for (const o of [-0.2, 0, 0.2]) { const [px, pz] = P(i + 0.5 + o, r + 1.5); X.flora.mound(gx + px, y0 + 0.15, gz + pz, 0.55, 0.42, 0.55, i % 2 ? 'sun' : 'ivory'); }
       }
       if (i % 2 === 0) X.flora.wrap([W(K, x, 0.4, z), W(K, x * 1.03, 1.8, z * 1.03), W(K, x, H, z)], 0.2, { pal: 7, bloom: 'blush', nb: 0.4 });
@@ -66,8 +66,8 @@ function gazebo(X) {
     const q = along(t.pts, 0.1 + (i / 16) * 0.86, s * 2.6);
     if (X.grass(q.x, q.z) > 1 && Math.hypot(q.x - gx, q.z - gz) > 12 && X.kept.free(q.x, q.z, 0.5)) X.plant('flowers', q.x, q.z, 1.1, { tint: [1, 0, 2, 4][i % 4] });
   }
-  for (const [u, s] of [[0.3, 1], [0.7, -1]]) { const p = along(t.pts, u, s * 2.6); if (X.grass(p.x, p.z) > 1.5) bench(X, p.x, p.z, p.yaw, true, COL.wood); }
-  for (const u of [0.12, 0.4, 0.62, 0.9]) { const p = along(t.pts, u, 2.4); if (X.grass(p.x, p.z) > 1) lamp(X, p.x, p.z, 0, 0, null, true); }
+  for (const [u, s] of [[0.3, 1], [0.7, -1]]) { const p = along(t.pts, u, s * 2.6); if (X.grass(p.x, p.z) > 1.5 && Math.hypot(p.x - gx, p.z - gz) > 12) bench(X, p.x, p.z, p.yaw, true, COL.wood); }
+  for (const u of [0.12, 0.4, 0.62, 0.9]) { const p = along(t.pts, u, 2.4); if (X.grass(p.x, p.z) > 1 && Math.hypot(p.x - gx, p.z - gz) > 12) lamp(X, p.x, p.z, 0, 0, null, true); }
   // a grand old tree inside the loop
   X.tree('tree', 92, 13, 1.7, { variant: 1, force: true });
   X.take(92, 13, 6);
@@ -84,9 +84,9 @@ function appleTree(X, x, z, s, col) {
     K.tube(curve([[0, -0.4, 0], [0.12, 0.7, 0.05], [-0.08, 1.5, 0], [0, 2.6, 0]], 6), (t) => 0.3 - t * 0.18, 7);
     for (const [lx, ly, lz] of lobes.slice(1)) K.tube(curve([[0, 1.4, 0], [lx * 0.5, 1.9, lz * 0.5], [lx, ly, lz]], 4), (t) => 0.13 - t * 0.08, 5);
     K.mat(col, 'plain', FX.gloss);
-    for (const [lx, ly, lz, r] of lobes.slice(1)) for (let i = 0; i < qn(3, 2); i++) {
-      const a = Math.atan2(lz, lx) + K.rnd(-1.2, 1.2), e = K.rnd(-0.6, 0.4), d = r * 0.95;
-      K.col(K.vary(col, 0.12)); K.ball(lx + Math.cos(a) * Math.cos(e) * d, ly + Math.sin(e) * d * 0.8, lz + Math.sin(a) * Math.cos(e) * d, 0.15, 0.14, 0.15, 5, 3);
+    for (const [lx, ly, lz, r] of lobes.slice(1)) for (let i = 0; i < qn(4, 2); i++) {
+      const a = Math.atan2(lz, lx) + K.rnd(-1.2, 1.2), e = K.rnd(-0.7, 0.3), d = r * 1.12;
+      K.col(K.vary(col, 0.12)); K.ball(lx + Math.cos(a) * Math.cos(e) * d, ly + Math.sin(e) * d * 0.8, lz + Math.sin(a) * Math.cos(e) * d, 0.13, 0.12, 0.13, 6, 4);
     }
     for (let i = 0; i < 3; i++) K.ball(Math.cos(i * 2.3) * 1.3, 0.08, Math.sin(i * 2.3) * 1.3, 0.11, 0.1, 0.11, 6, 3);
     K.pop();
@@ -107,10 +107,11 @@ function orchard(X) {
     const x = ox + i * 5.5 + (j % 2) * 1.2, z = oz + j * 5.5;
     if (Math.hypot(x - ox, z - oz) > 19) continue;
     const e = X.edge(x, z);
-    if (e < 1.2 && !(e < -1.5 && X.kept.free(x, z, 2.5) && Math.hypot(x - ox, z - oz) > 6.5 && X.grass(x, z) > 2)) continue;
+    if (e < 1.2 && !(e < -1.5 && X.kept.free(x, z, 2.5) && Math.hypot(x - ox, z - oz) > 7 && z < oz + 2 && X.grass(x, z) > 2)) continue;
     if (X.R() < 0.12) { if (e > 1) X.put(x, z, 0, (K) => stump(K, 0.4)); continue; }
     appleTree(X, x, z, X.rnd(1.0, 1.25), fruit[n++ % 4]);
   }
+  for (const a of [3.3, 3.9, 5.6, 0.2, 2.6]) { const x = ox + Math.cos(a) * 12, z = oz + Math.sin(a) * 12; if (X.occ.free(x, z, 1.5)) appleTree(X, x, z, 1.15, fruit[n++ % 4]); }
   // keep the wild woods off the rows
   for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) X.ctx.take(ox + i * 7, oz + j * 7, 5);
   // props around the clearing
@@ -141,13 +142,13 @@ function orchard(X) {
     X.flora.wrap([W(K, -2.6, 0.5, 0), W(K, -2.6, 3.95, 0), W(K, 0, 4.05, 0), W(K, 2.6, 3.95, 0)], 0.2, { pal: 3, bloom: 'ivory', nb: 0.2 });
   });
   for (const s of [-1, 1]) X.circ(p.x + Math.cos(p.fwd) * s * 2.6, p.z - Math.sin(p.fwd) * s * 2.6, 0.2);
-  for (let i = 0; i < qn(16); i++) { const a = X.R() * TAU, d = X.rnd(3, 9), x = ox + Math.cos(a) * d, z = oz + Math.sin(a) * d; if (X.kept.free(x, z, 0.3)) X.plant(i % 5 ? 'flowers' : 'mushroom', x, z, 1, { tint: i % 2 ? 6 : 1 }); }
+  X.deco(16, (i) => { const a = X.R() * TAU, d = X.rnd(3, 9), x = ox + Math.cos(a) * d, z = oz + Math.sin(a) * d; if (X.kept.free(x, z, 0.3)) X.plant(i % 5 ? 'flowers' : 'mushroom', x, z, 1, { tint: i % 2 ? 6 : 1 }); });
   X.life.push([ox, oz, 9]);
 }
 
 function overlook(X) {
   const [ox, oz] = MARK.overlook, y0 = X.h(ox, oz);
-  // the view opens to the south-west, over Cycling Road
+  // the view opens westward over the hills
   const view = Math.atan2(0.2, -1);
   X.paving.round(ox, oz, 6.2, COURT.deck);
   X.world(ox, oz, (K) => {
@@ -164,7 +165,7 @@ function overlook(X) {
   });
   for (let i = 0; i < 9; i++) { const a = view - 1.2 + (i / 9) * 2.4, b = a + 2.4 / 9; X.wall(ox + Math.cos(a) * 7.2, oz + Math.sin(a) * 7.2, ox + Math.cos(b) * 7.2, oz + Math.sin(b) * 7.2, 0.3); }
   // clear the woods in front of the view
-  for (let d = 10; d < 70; d += 6) for (let k = -2; k <= 2; k++) X.ctx.take(ox + Math.cos(view + k * 0.28) * d, oz + Math.sin(view + k * 0.28) * d, 7);
+  for (let d = 10; d < 44; d += 6) for (let k = -1; k <= 1; k++) X.ctx.take(ox + Math.cos(view + k * 0.35) * d, oz + Math.sin(view + k * 0.35) * d, 6);
   const at = (a, d) => [ox + Math.cos(a) * d, oz + Math.sin(a) * d];
   const out = (a) => face(0, 0, Math.cos(a), Math.sin(a));
   X.put(...at(view, 5.6), out(view), (K) => telescope(K), { r: 0.4 });
@@ -193,14 +194,9 @@ function overlook(X) {
     iron(K); K.tube(curve([[0.8, 0.2, 0], [1.1, 0.5, 0.1], [0.9, 0.9, 0.05]], 6), 0.015, 3);
   }, { r: 0.5 });
   X.put(...at(-1.65, 6.4), 0.4, (K) => { crate(K, 0.7); K.push(0.8, 0, 0, 0.5); crate(K, 0.6); K.pop(); }, { r: 0.7 });
-  // a long ribbon of road far below, glimpsed from the rail
-  X.world(ox, oz, (K) => {
-    const pts = [];
-    for (let i = 0; i <= 24; i++) { const t = i / 24, x = ox - 34 + Math.sin(t * 5) * 6, z = oz + 70 - t * 140; pts.push([x, X.h(x, z) + 3, z]); }
-    K.mat(0x6a6e78, 'stone'); K.sweep(pts, [[-3, -0.5], [3, -0.5], [3, 0], [-3, 0]]);
-    K.mat(0xe8e8e8); for (const s of [-3, 3]) K.sweep(pts.map(([x, y, z]) => [x + s, y, z]), [[-0.1, 0], [0.1, 0], [0.1, 0.8], [-0.1, 0.8]]);
-    K.mat(0xb8b4ac, 'stone'); for (let i = 1; i < 24; i += 3) K.cyl(pts[i][0], pts[i][1] - 8, pts[i][2], 0.8, 0.7, 7.6, 8);
-  });
+  // the slope beyond the rail is a meadow of wildflowers framed by birches
+  X.deco(70, (i) => { const [x, z] = at(view + X.rnd(-0.6, 0.6), X.rnd(10, 34)); X.plant(i % 9 ? 'flowers' : 'bush', x, z, X.rnd(1.1, 1.8), { tint: [0, 1, 3, 7][Math.floor(i / 6) % 4] }); });
+  for (const k of [-1, 1]) for (let i = 0; i < 4; i++) X.tree(i % 2 ? 'birch' : 'blossom', ...at(view + k * (0.75 + i * 0.05), 13 + i * 7), 1.1, { force: true });
 }
 
 function roadside(X) {
@@ -229,10 +225,10 @@ function roadside(X) {
   X.tree('tree', 134, -9, 1.0, { variant: 1 });
   // blossom trees framing the approach to the city
   for (const [x, z] of [[52, -19], [53, -2], [60, -22], [58, 0]]) X.tree('blossom', x, z, 1.0, { variant: 1, force: X.edge(x, z) > 0.5 });
-  for (let i = 0; i < qn(60); i++) {
+  X.deco(60, (i) => {
     const p = along(ROUTE7, X.R(), (X.R() < 0.5 ? -1 : 1) * X.rnd(3.4, 8));
     if (X.ok(p.x, p.z, 0.3)) X.plant('flowers', p.x, p.z, X.rnd(0.9, 1.3), { tint: [0, 1, 2, 4, 7][Math.floor(p.x / 15) % 5] });
-  }
+  });
   // Route 16
   for (let i = 0; i < 6; i++) {
     const p = along(ROUTE16, 0.12 + i * 0.13, (i % 2 ? 1 : -1) * 4.6);
@@ -240,7 +236,7 @@ function roadside(X) {
   }
   const [cx, cz] = AT.cyclist;
   X.try(cx + 2.8, cz + 1.2, 0.6, (K) => { K.push(0, 0, 0, 0, 0.12); bike(K, 0x3a8ad8); K.pop(); }, { r: 0.6, fit: 0.5 });
-  for (let i = 0; i < qn(24); i++) { const p = along(ROUTE16, X.R(), (X.R() < 0.5 ? -1 : 1) * X.rnd(3.8, 7.5)); if (X.ok(p.x, p.z, 0.3)) X.plant('flowers', p.x, p.z, 1.1, { tint: i % 2 ? 3 : 0 }); }
+  X.deco(24, (i) => { const p = along(ROUTE16, X.R(), (X.R() < 0.5 ? -1 : 1) * X.rnd(3.8, 7.5)); if (X.ok(p.x, p.z, 0.3)) X.plant('flowers', p.x, p.z, 1.1, { tint: i % 2 ? 3 : 0 }); });
 }
 const fenceBloom = (u) => ['sun', 'rose', 'ivory', 'lilac'][Math.floor(u * 10) % 4];
 

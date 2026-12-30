@@ -120,10 +120,10 @@ export function buildPond(X) {
       if (K.R() < 0.35) lotus(K, x, WY + 0.06, z, K.rnd(1.1, 1.6), K.pick([0xff8ab8, 0xffb0cc, 0xfff4f0, 0xc8a0ff]));
     }
   });
-  for (let i = 0; i < qn(26); i++) {
+  X.deco(26, (i) => {
     const [x, z] = edge(X.R() * TAU, -X.rnd(1.5, 4));
     if (X.shore(x, z) < -1.2 && !(x > -60 && Math.abs(z - 12) < 5)) X.plant('lily', x, z, X.rnd(1.1, 1.7), { y: WY });
-  }
+  });
   for (let i = 0; i < 7; i++) { const [x, z] = edge(0.6 + i * 0.85, -4.5); if (X.shore(x, z) < -2) X.water.koi(x, WY, z, i, 1.8, 1.0); }
 
   // island planting, clear of the stump
@@ -134,7 +134,7 @@ export function buildPond(X) {
   dock(X);
 
   // willows around the bank
-  for (const a of [0.95, 2.0, 2.6, 3.6, 4.3, 5.3]) {
+  for (const a of [0.95, 2.0, 2.45, 3.85, 4.5, 5.3]) {
     const [x, z] = edge(a, 3.6);
     if (X.tree('willow', x, z, X.rnd(0.85, 1.05), { variant: Math.round(a * 3) % 2, ok: { shore: 1.5, pave: 1, edge: -1 } })) {
       for (let k = 0; k < 3; k++) X.plant(k ? 'flowers' : 'fern', x + X.rnd(-2, 2), z + X.rnd(-2, 2), 1, { tint: 3 });
@@ -153,7 +153,8 @@ export function buildPond(X) {
   for (const a of [0.28, -0.28, 1.35, 2.75, 4.0, 5.2]) { const [x, z] = edge(a, 2.0); lamp(X, x, z, 0, 0, null); }
   // a quiet nook for the Dewdrop Lily
   const [lx, lz] = AT.blooms[2];
-  for (let i = 0; i < 9; i++) { const a = 1.8 + i * 0.35; X.plant('flowers', lx + Math.cos(a) * 3, lz + Math.sin(a) * 3, 1.1, { tint: i % 2 ? 3 : 0 }); }
+  for (let i = 0; i < 7; i++) { const a = 2.2 + i * 0.32; X.plant('flowers', lx + Math.cos(a) * 2.6, lz + Math.sin(a) * 2.6, 1.1, { tint: 0 }); }
+  X.reserve(lx, lz, 4);
   roundBed(X, -50, 2, 1.5, 'sky', 'flowers');
   X.life.push([CX, CZ, 16]);
 }

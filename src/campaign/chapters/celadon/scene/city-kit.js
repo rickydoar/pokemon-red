@@ -53,8 +53,6 @@ export function ring(K, x, y, z, R, r, n = 16, rs = 4) { K.push(x, y, z, 0, HP);
 export function disc(K, x, y, z, r, d = 0.05, n = 16) { K.push(x, y, z, 0, HP); K.cyl(0, 0, 0, r, r, d, n, { b: 0 }); K.pop(); }
 /** Flat disc facing up. */
 export function top(K, x, y, z, r, n = 16) { K.lathe(x, y, z, [[r, 0], [0, 0]], n); }
-/** Plan outline [[x,z]] extruded upward. */
-export function slab(K, pts, y0, y1, o = {}) { K.push(0, 0, 0, 0, -HP); K.extrude(pts.map(([x, z]) => [x, -z]), y0, y1, o); K.pop(); }
 /** Cheap unbevelled box. */
 export const bx = (K, x, y, z, w, h, d, o) => K.box(x, y, z, w, h, d, { b: 0, ...o });
 
@@ -121,7 +119,7 @@ const b8 = (v) => Math.max(0, Math.min(255, Math.round(v * 255)));
  */
 export function makeCity(ctx) {
   const { A, D, F } = ctx;
-  const R = rng(20261230), occ = occupancy(), queue = [];
+  const R = rng(20261230), decoR = rng(77), occ = occupancy(), queue = [];
   const paved = shapeSet(D.paving, 20);
   const paveD = bakeGrid([-100, -70, 60, 85], 0.5, (x, z) => paved.d(x, z, 12));
   const keep = [];
@@ -163,8 +161,9 @@ export function makeCity(ctx) {
 
   const X = {
     ctx, A, D, F, R, h: F.height, paved, occ, kept, cells,
-    rnd: (a = 0, b = 1) => a + (b - a) * R(),
-    pick: (l) => l[Math.floor(R() * l.length)],
+    rnd: (a = 0, b = 1) => a + (b - a) * X.R(),
+    /** Runs quality-scaled decoration on its own random stream, so colliders placed later never shift. */
+    deco(n, fn) { const keepR = X.R; X.R = decoR; for (let i = 0, m = qn(n); i < m; i++) fn(i); X.R = keepR; },
     pave: (x, z) => (x > -100 && x < 60 && z > -70 && z < 85 ? paveD(x, z) : 12),
     road: (x, z) => D.roadSet.d(x, z, 10),
     shore: (x, z) => D.waterSet.d(x, z, 20),
@@ -211,12 +210,12 @@ export function makeCity(ctx) {
       const { fit, force, ...rest } = o;
       if (!force && !X.ok(x, z, fit ?? 0.8, { house: 2.5 * s, pave: 0.4, ...o.ok })) return false;
       delete rest.ok;
-      ctx.add(kind, x, z, s, { r: R() * TAU, ...rest });
+      ctx.add(kind, x, z, s, { r: X.R() * TAU, ...rest });
       if (X.edge(x, z) < 1) A.circ(x, z, 0.45 * Math.max(1, s), 6);
       X.take(x, z, 1.6 * s);
       return true;
     },
-    plant(kind, x, z, s = 1, o = {}) { ctx.add(kind, x, z, s, { r: R() * TAU, ...o }); },
+    plant(kind, x, z, s = 1, o = {}) { ctx.add(kind, x, z, s, { r: X.R() * TAU, ...o }); },
     /** Thins the grass in a disc or, with hd, a rectangle. */
     mow(x, z, r, keepK = 0, hd) {
       const e = (hd === undefined ? r : Math.max(r, hd)) + 1;

@@ -125,7 +125,7 @@ export function grandFountain(X, s) {
   Wt.mist(s.x, y0 + T[0][0] + 0.4, s.z, 5, 1.0, { spread: 1.8, rise: 1.2, alpha: 0.1 });
   Wt.mist(s.x, y0 + ty, s.z, 4, 1.2, { spread: 1, rise: 1.5, alpha: 0.1 });
 
-  X.fx.push(rainbow(s.x, y0 + 0.6, s.z, 8.5));
+  X.fx.push(rainbow(s.x, y0 + 0.4, s.z, 7.5));
 }
 
 /** A faint double rainbow that always faces the viewer. */

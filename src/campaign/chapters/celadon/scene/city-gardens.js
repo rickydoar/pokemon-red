@@ -1,7 +1,7 @@
 import { crate, barrel, wateringCan, cart } from '../../../../hd/town/props.js';
 import { festoon, flowerCart, produceStack } from '../../../../hd/world/regions/viridian/props.js';
 import { MARK } from '../layout/city.js';
-import { COL, SCHEMES, WILD, TAU, HP, qn, face, arc, iron, gold, stone, glaze, finial } from './city-kit.js';
+import { COL, SCHEMES, WILD, TAU, HP, face, arc, iron, gold, stone, glaze, finial } from './city-kit.js';
 import { COURT } from './city-paving.js';
 import { lamp, bench, urn, planter, trough, roundBed, topiary, hedge, pier, arch, pergola, bannerPole, pennants, sundial, armillary, birdBath, bikeRack, steps, menuBoard, exedra } from './city-props.js';
 
@@ -16,9 +16,10 @@ function parterre(X, cx, cz, hw, hd, a, b, mid) {
   const g = 1.3, F = X.flora;
   X.paint('sand', cx - hw - 2, cz - hd - 2, cx + hw + 2, cz + hd + 2, (x, z) => Math.max(Math.abs(x - cx) - hw, Math.abs(z - cz) - hd), 1, 0.5);
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    const x0 = cx + sx * g, x1 = cx + sx * hw, z0 = cz + sz * g, z1 = cz + sz * hd, cut = Math.min(1.6, (hw - g) * 0.4);
-    const inner = arc(cx, cz, g + cut, Math.atan2(sz * g, sx * (g + cut)), Math.atan2(sz * (g + cut), sx * g), 0.5);
-    const outline = [[x1, z0], [x1, z1], [x0, z1], ...inner.slice().reverse(), [x1, z0]];
+    const x0 = cx + sx * g, x1 = cx + sx * hw, z0 = cz + sz * g, z1 = cz + sz * hd, cut = Math.min(1.4, (Math.min(hw, hd) - g) * 0.6), rc = g + cut;
+    const a0 = Math.asin(g / rc), inner = [];
+    for (let i = 0; i <= 6; i++) { const a = HP - a0 - ((HP - 2 * a0) * i) / 6; inner.push([cx + sx * Math.cos(a) * rc, cz + sz * Math.sin(a) * rc]); }
+    const outline = [[x1, z0], [x1, z1], [x0, z1], ...inner, [x1, z0]];
     F.hedge(outline, { h: 0.42, w: 0.2, pal: 2, size: 0.3 });
     const s = sx * sz > 0 ? a : b;
     for (let u = g + 0.6; u < hw - 0.4; u += 0.75) for (let v = g + 0.6; v < hd - 0.4; v += 0.75) {
@@ -29,12 +30,12 @@ function parterre(X, cx, cz, hw, hd, a, b, mid) {
     topiary(X, cx + sx * (hw - 0.1), cz + sz * (hd - 0.1), 'cone', 0.75, true);
   }
   mid?.(cx, cz);
-  X.take(cx, cz, Math.min(hw, hd));
+  for (let u = -hw; u <= hw; u += 2) for (let v = -hd; v <= hd; v += 2) X.take(cx + u, cz + v, 1.8);
   X.life.push([cx, cz, Math.max(hw, hd)]);
 }
 
 /** Loose grove of trees with shrubs and wildflowers. */
-export function grove(X, cx, cz, r, n, kinds = ['tree', 'blossom', 'birch'], fl = 2) {
+function grove(X, cx, cz, r, n, kinds = ['tree', 'blossom', 'birch'], fl = 2) {
   let made = 0;
   for (let i = 0; i < n * 6 && made < n; i++) {
     const [x, z] = polar(cx, cz, r * Math.sqrt(X.R()), X.R() * TAU);
@@ -46,11 +47,11 @@ export function grove(X, cx, cz, r, n, kinds = ['tree', 'blossom', 'birch'], fl 
   }
   meadow(X, cx, cz, r + 2, Math.round(n * 3), fl);
 }
-export function meadow(X, cx, cz, r, n, fl = 2) {
-  for (let i = 0; i < qn(n); i++) {
+function meadow(X, cx, cz, r, n, fl = 2) {
+  X.deco(n, (i) => {
     const [x, z] = polar(cx, cz, r * Math.sqrt(X.R()), X.R() * TAU);
     if (X.ok(x, z, 0.4)) X.plant('flowers', x, z, X.rnd(0.8, 1.2), { tint: i % 3 ? fl : 0 });
-  }
+  });
 }
 
 /** Lines both sides of a straight street with trees, lamps and benches. */

@@ -259,8 +259,8 @@ export function pergola(X, x, z, ry, len = 8, wid = 3.2, fl = 'wisteria') {
       const u = -len / 2 + (i * len) / (n * 2);
       for (const v of [-wid / 2, 0, wid / 2]) { const p = W(K, u, h + 0.5, v); X.flora.clump(p[0], p[1], p[2], 1.0, { pal: 7, size: 0.75, sy: 0.4 }); }
     }
-    const cnt = qn(len * 5);
-    for (let i = 0; i < cnt; i++) { const p = W(K, K.rnd(-len / 2, len / 2), h + 0.25, K.rnd(-wid / 2 - 0.4, wid / 2 + 0.4)); X.flora.raceme(p[0], p[1], p[2], K.rnd(0.5, 0.95), fl); }
+    const cnt = qn(len * 9);
+    for (let i = 0; i < cnt; i++) { const p = W(K, K.rnd(-len / 2, len / 2), h + 0.25, K.rnd(-wid / 2 - 0.4, wid / 2 + 0.4)); X.flora.raceme(p[0], p[1] - 0.15, p[2], K.rnd(0.6, 1.1), fl); }
   });
 }
 

@@ -36,9 +36,9 @@ export class Flora {
   }
   tone(s) { s = scheme(s); const r = this.R(); return s[r < 0.55 ? 0 : r < 0.85 ? 1 : 2] ?? s[0]; }
 
-  core(rings, pal, col) {
+  core(rings, pal) {
     const L = this.L, m = rings[0].length - 1, pp = (i) => 0.32 + 0.18 * (Math.abs((i % 4) - 2));
-    L.pal = col ? 0 : pal; L.tr = 0.4; if (col) L.col = L3(col);
+    L.pal = pal; L.tr = 0.4;
     let prev = null;
     rings.forEach((ring, j) => {
       const ids = ring.map((p, i) => { const [u, v] = tileUV(TILE.leafDense, pp(i), pp(j)); return L.v(V(p[0], p[1], p[2]), V(p[3], p[4], p[5]).normalize(), u, v, 0, 0, 0.3, 0, p[6], p[7], 0); });
@@ -113,7 +113,7 @@ export class Flora {
   }
   /** Spiral topiary. */
   spiral(x, y, z, r, h, o = {}) {
-    this.shape(x, y, z, h, (t) => r * (1 - t * 0.85) * (0.72 + 0.28 * Math.abs(Math.sin(t * Math.PI * 3.2))), { maxR: r, size: 0.3, sw: 0.03, ...o });
+    this.shape(x, y, z, h, (t) => r * (1 - t * 0.8) * (0.62 + 0.38 * Math.abs(Math.sin(t * Math.PI * 3))), { maxR: r, size: 0.26, sw: 0.03, ...o });
   }
 
   /** Mound of flowers. */
@@ -168,27 +168,17 @@ export class Flora {
     }
   }
   /** Hanging curtain of vines. */
-  vine(x, y, z, nx, nz, w, len, { pal = 7, out = 0.2, col } = {}) {
-    const L = this.L; L.pal = col ? 0 : pal; L.tr = 0.9; if (col) L.col = L3(col);
+  vine(x, y, z, nx, nz, w, len, { pal = 7, out = 0.2 } = {}) {
+    const L = this.L; L.pal = pal; L.tr = 0.9;
     const s = V(-nz, 0, nx).normalize().multiplyScalar(w / 2), n = V(nx, 0.5, nz).normalize(), rows = [];
     for (let i = 0; i <= 3; i++) { const t = i / 3; rows.push({ c: V(x + nx * out * t, y - len * t, z + nz * out * t), s, n, t: 1 - t, sw: 0.02 + t * 0.1, ao: 0.75 + t * 0.25, bias: 0.05 }); }
     L.strip(rows, TILE.vine, this.R());
   }
   /** Hanging raceme of wisteria. */
   raceme(x, y, z, len, s = 'wisteria') {
-    const n = Math.max(3, Math.round(len / 0.16)), c = this.tone(s);
-    for (let i = 0; i < n; i++) { const t = i / n; this.bloom(x + (this.R() - 0.5) * 0.06, y - t * len, z + (this.R() - 0.5) * 0.06, this.R() - 0.5, 0.5, this.R() - 0.5, 0.3 * (1 - t * 0.65), i > n * 0.6 ? scheme(s)[2] : c, 0.03 + t * 0.06); }
+    const n = Math.max(3, Math.round(len / 0.13)), c = this.tone(s);
+    for (let i = 0; i < n; i++) { const t = i / n; this.bloom(x + (this.R() - 0.5) * 0.06, y - t * len, z + (this.R() - 0.5) * 0.06, this.R() - 0.5, 0.5, this.R() - 0.5, 0.36 * (1 - t * 0.6), i > n * 0.6 ? scheme(s)[2] : c, 0.03 + t * 0.06); }
   }
-  /** Upright tuft of blades. */
-  tuft(x, y, z, w, h, pal = 1) {
-    const L = this.L; L.pal = pal; L.tr = 0.8;
-    const a = this.R() * TAU, ph = this.R();
-    for (let i = 0; i < 2; i++) {
-      const s = V(Math.cos(a + i * 1.57) * w / 2, 0, Math.sin(a + i * 1.57) * w / 2), n = V(Math.cos(a) * 0.3, 1, Math.sin(a) * 0.3).normalize();
-      L.strip([{ c: V(x, y - 0.05, z), s, n, t: 0, sw: 0, ao: 0.6, bias: -0.05 }, { c: V(x, y + h, z), s, n, t: 1, sw: 0.08, ao: 1, bias: 0.15 }], TILE.grass, ph);
-    }
-  }
-
   /** Tall foliage casts shadows; low beds do not. */
   build() { return [this.mesh(this.tall, true), this.mesh(this.low, false)].filter(Boolean); }
   mesh(L, cast) {

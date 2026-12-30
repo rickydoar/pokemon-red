@@ -1,7 +1,7 @@
 import { along } from '../../../geo.js';
 import { rock } from '../../../../hd/world/civic/common.js';
 import { MARK, AT } from '../layout/city.js';
-import { CFX, COL, TAU, HP, qn, face, arc, sag, gold, glaze, stone, bx, top, finial } from './city-kit.js';
+import { CFX, COL, TAU, HP, face, arc, sag, gold, glaze, stone, bx, top, finial } from './city-kit.js';
 import { COURT } from './city-paving.js';
 import { steps } from './city-props.js';
 
@@ -137,7 +137,7 @@ export function buildTeaGarden(X) {
   for (const s of [-1, 1]) X.circ(g.x + Math.cos(g.fwd) * s * 2.4, g.z - Math.sin(g.fwd) * s * 2.4, 0.35);
 
   // stone lanterns
-  for (const [dx, dz, s] of [[-2.8, -3.2, 1.2], [2.8, -3.2, 1.2], [-3.5, 4.2, 1], [1.5, 5.6, 1], [5.6, -1.2, 1]]) {
+  for (const [dx, dz, s] of [[-2.8, -3.2, 1.2], [2.8, -3.2, 1.2], [-3.5, 4.2, 1], [0.8, 6.4, 1], [6.4, 0.4, 1]]) {
     X.put(cx + dx, cz + dz, 0, (K) => toro(K, s), { r: 0.4 });
     X.glows.push([cx + dx, X.h(cx + dx, cz + dz) + 1.28 * s, cz + dz, 0.9, 0xffb060]);
   }
@@ -165,14 +165,14 @@ export function buildTeaGarden(X) {
   X.water.jet([wx, X.h(wx, wz) + 0.85, wz + 0.1], [wx, X.h(wx, wz) + 0.48, wz - 0.05], 0.05, 0.02, { n: 6, seg: 4 });
   // mossy stones and night flowers
   X.world(cx, cz, (K) => {
-    for (const [a, d, r] of [[0.1, 7.3, 0.9], [1.9, 7.2, 0.8], [2.5, 7.4, 1.1], [4.0, 7.3, 1.0], [5.3, 7.5, 0.8]]) rock(K, cx + Math.cos(a) * d, X.h(cx + Math.cos(a) * d, cz + Math.sin(a) * d) + 0.2, cz + Math.sin(a) * d, r, r * 0.7, r * 0.8, 0x8a9088);
+    for (const [a, d, r] of [[0.0, 7.6, 0.7], [2.1, 7.6, 0.6], [4.0, 7.5, 0.8], [5.4, 7.7, 0.7]]) rock(K, cx + Math.cos(a) * d, X.h(cx + Math.cos(a) * d, cz + Math.sin(a) * d) + 0.2, cz + Math.sin(a) * d, r, r * 0.7, r * 0.8, 0x8a9088);
   });
   for (const [a0, a1] of [[1.95, 2.5], [3.7, 4.3], [5.1, 5.5]]) X.flora.border(arc(cx, cz, 6.6, a0, a1, 0.8), 'wisteria', { alt: 'sky', w: 0.5, h: 0.45 });
   const [mx, mz] = AT.blooms[0];
-  for (let i = 0; i < qn(14); i++) { const a = X.R() * TAU, d = X.rnd(5, 7.8), x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d; if (Math.hypot(x - mx, z - mz) > 1.5 && X.occ.free(x, z, 0.3)) X.plant(i % 3 ? 'flowers' : 'glowshroom', x, z, 1, { tint: i % 2 ? 3 : 0 }); }
+  X.deco(14, (i) => { const a = X.R() * TAU, d = X.rnd(5, 7.8), x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d; if (Math.hypot(x - mx, z - mz) > 1.5 && X.occ.free(x, z, 0.3)) X.plant(i % 3 ? 'flowers' : 'glowshroom', x, z, 1, { tint: i % 2 ? 3 : 0 }); });
   // paper lanterns strung between the trees
   X.world(cx, cz, (K) => {
-    for (const [a, b] of [[[cx - 8, 4.5, cz - 4], [cx + 8, 4.5, cz - 5]], [[cx - 6, 4.2, cz + 6], [cx + 7, 4.6, cz + 3]]]) {
+    for (const [a, b] of [[[cx - 8, 5.2, cz + 1], [cx + 8, 5.2, cz - 1]], [[cx - 6, 4.6, cz + 6.5], [cx + 7, 5, cz + 5]]]) {
       K.mat(0x3a3030); K.tube(sag(a, b, 0.8, 10), 0.015, 3);
       for (let i = 1; i < 8; i++) {
         const u = i / 8, x = a[0] + (b[0] - a[0]) * u, y = a[1] + (b[1] - a[1]) * u - 0.8 * 4 * u * (1 - u) - 0.3, z = a[2] + (b[2] - a[2]) * u;

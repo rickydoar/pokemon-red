@@ -131,7 +131,7 @@ class Glows {
 
 // ---------------- rare blooms ----------------
 const BLOOM = [
-  { col: 0xc8d8ff, core: 0xffffff, glow: 0x8ab0ff }, // Moonpetal
+  { col: 0xb8c8ff, core: 0xe8f0ff, glow: 0x8aa8ff }, // Moonpetal
   { col: 0xffc030, core: 0xfff0a0, glow: 0xffb020 }, // Sunbell
   { col: 0x50a8ff, core: 0xc0f0ff, glow: 0x40b0ff }, // Dewdrop Lily
 ];
@@ -150,8 +150,8 @@ function bloomModel(K, i) {
   if (i === 0) {
     // one wide silver flower on a tall stem, with two buds
     K.mat(stemC); K.tube(curve([[0, 0, 0], [0.05, 0.5, 0], [0, 1.05, 0.05]], 6), 0.03, 5);
-    K.push(0, 1.05, 0.05, 0, 0.35);
-    for (let k = 0; k < 8; k++) { K.push(0, 0, 0, (k / 8) * TAU); K.mat(B.col, 'plain', CFX.lamp); blade(K, 0.42, 0.11, 1, 0.45); K.pop(); }
+    K.push(0, 1.05, 0.05, 0, 0.2);
+    for (let k = 0; k < 8; k++) { K.push(0, 0, 0, (k / 8) * TAU); K.mat(B.col, 'plain', CFX.lamp); blade(K, 0.5, 0.14, 0.9, 0.8); K.pop(); }
     for (let k = 0; k < 6; k++) { K.push(0, 0.02, 0, (k / 6) * TAU + 0.3); K.mat(B.core, 'plain', CFX.pulse); blade(K, 0.28, 0.08, 0.8, 0.8); K.pop(); }
     K.mat(0xfff0b0, 'plain', FX.glow); K.ball(0, 0.08, 0, 0.07, 0.07, 0.07, 8, 6);
     K.pop();
@@ -160,10 +160,10 @@ function bloomModel(K, i) {
     // an arching stem hung with golden bells
     for (const [ry, h] of [[0, 1.3], [2.4, 1.0]]) {
       K.push(0, 0, 0, ry);
-      const pts = curve([[0, 0, 0], [0, h * 0.6, 0], [0.15, h, 0], [0.55, h * 0.95, 0], [0.75, h * 0.75, 0]], 10);
+      const pts = curve([[0, 0, 0], [0, h * 0.6, 0], [0.2, h, 0], [0.7, h * 0.98, 0], [1.0, h * 0.8, 0]], 10);
       K.mat(stemC); K.tube(pts, (t) => 0.035 - t * 0.02, 5);
-      for (const k of [5, 7, 9, 10]) {
-        const [x, y, z] = pts[k], s = 1.25 - (k - 5) * 0.08;
+      for (const k of [6, 8, 10]) {
+        const [x, y, z] = pts[k], s = 1.45 - (k - 6) * 0.08;
         K.mat(B.col, 'plain', CFX.lamp);
         K.lathe(x, y - 0.3 * s, z, [[0.16 * s, 0], [0.11 * s, 0.06 * s], [0.1 * s, 0.18 * s], [0.05 * s, 0.26 * s], [0, 0.28 * s]], 10);
         K.lathe(x, y - 0.3 * s, z, [[0, 0.2 * s], [0.15 * s, 0]], 10);
@@ -222,7 +222,7 @@ export function buildFx(X) {
   const G = new Glows();
   for (const [x, y, z, r, c] of X.glows) G.add(0, x, y, z, r, c, 0.45);
   const [tx, tz] = X.D.trails.find((t) => t.id === 'cel_shrine').goal;
-  for (let i = 0; i < qn(40, 12); i++) { const a = X.R() * TAU, d = X.R() * 8; G.add(3, tx + Math.cos(a) * d, X.h(tx, tz) + 0.6 + X.R() * 2.5, tz + Math.sin(a) * d, 0.09, i % 2 ? 0xa8d0ff : 0xd0ffa0, 1.6, 1.2); }
+  for (let i = 0; i < qn(40, 12); i++) { const a = G.R() * TAU, d = G.R() * 8; G.add(3, tx + Math.cos(a) * d, X.h(tx, tz) + 0.6 + G.R() * 2.5, tz + Math.sin(a) * d, 0.09, i % 2 ? 0xa8d0ff : 0xd0ffa0, 1.6, 1.2); }
   X.ctx.part({ object: G.build() });
 
   const near = (x, z) => !X.cam || Math.hypot(X.cam.x - x, X.cam.z - z) < 80;
@@ -238,7 +238,7 @@ export function buildFx(X) {
     showWhen(X.ctx, g, () => !has(F.bloom + i) && near(x, z));
     spinners.push(m);
     // a ring of pebbles marks the spot even after picking
-    X.plant('pebbles', x, z, 1.1);
+    X.plant('pebbles', x, z, 1.1); X.mow(x, z, 1.2, 0.3);
   });
   AT.coins.forEach(([x, z], i) => {
     const g = new THREE.Group(), m = solo(coinModel, 21 + i, { cast: false }); m.scale.setScalar(1.3); g.add(m);
@@ -247,9 +247,9 @@ export function buildFx(X) {
     g.add(L.build());
     g.position.set(x, X.h(x, z), z); g.name = 'celadon-coins';
     showWhen(X.ctx, g, () => !has(F.coin + 'c' + i) && near(x, z));
-    X.mow(x, z, 0.8, 0.2);
+    X.mow(x, z, 1.4, 0);
   });
-  X.ctx.part({ object: new THREE.Group(), update: (dt, t, cam) => { if (cam) X.cam = cam.position; spinners.forEach((m, i) => { m.rotation.y = t * 0.4 + i; }); } });
+  X.ctx.part({ object: new THREE.Group(), update: (dt, t, cam) => { if (cam) X.cam = cam.position; spinners.forEach((m, i) => { m.rotation.y = i * 2 + Math.sin(t * 0.5 + i) * 0.6; }); } });
 
   const burst = bursts(X);
   X.A.onEvent = (name, arg) => {

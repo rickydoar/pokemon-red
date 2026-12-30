@@ -72,7 +72,7 @@ function build(ctx) {
     A.updaters.push((dt) => {
       const want = G.S && (portalOpen(p) || has(F.shared)) ? 1 : 0;
       k = k < 0 ? want : k + Math.sign(want - k) * Math.min(Math.abs(want - k), (dt || 0) * 0.8);
-      bar.rotation.z = k * 1.35;
+      bar.rotation.z = k * 1.2;
     });
   }
 }

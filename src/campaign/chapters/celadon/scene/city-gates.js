@@ -130,7 +130,7 @@ function saffronGate(K, C, p) {
     for (let i = 0; i < 10; i++) { A.mat(i % 2 ? 0xffffff : 0xe8402e, 'plain'); bx(A, 0.3 + i * 0.6, 0, 0, 0.6, 0.16, 0.12); }
     A.mat(0x4a5060); bx(A, -0.4, 0, 0, 0.6, 0.3, 0.25);
   });
-  arm.position.copy(K.world(-S + 0.4, 1.1, 2.3)); arm.rotation.order = 'YXZ'; arm.rotation.y = p.yaw;
+  arm.position.copy(K.world(-S + 0.4, 1.1, 2.32)); arm.rotation.order = 'YXZ'; arm.rotation.y = p.yaw;
   C.add(arm);
   C.area.cityBarrier = arm;
 }
