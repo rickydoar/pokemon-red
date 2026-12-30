@@ -4,6 +4,7 @@ import { U, POST, QUALITY, ctx as hdCtx, setPusher, installFog } from './hd/shar
 import { createPipeline } from './hd/post.js';
 import { initGraphics } from './hd/gfx/index.js';
 import { guidePath } from './nav.js';
+import { levelsReady } from './hd/creatures/lod.js';
 import { preloadCreatures } from './hd/creatures/index.js';
 import { preloadHumans } from './hd/humans.js';
 import { showcaseState, showcaseNpcs, showcaseObjective, titleScene, runTrailer, playShot, trailerShots } from './hd/showcase.js';
@@ -417,7 +418,7 @@ if (params.has('showcase') || params.has('trailer')) {
 if (params.has('debug')) {
   const flush = () => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); });
   const D = (window.DBG = {
-    gfx, settled: () => import('./hd/creatures/lod.js').then((m) => m.levelsReady()),
+    gfx, settled: levelsReady,
     G, clock, audio, flag, topUI, uiOpen, waypoint, findPath, makeMon, addMon, give, draw, POST, U, place, start, newState, popUI, get fol() { return fol; }, play, chase, talk: (id) => { interact(G.npcs.find((n) => n.id === id) || fol); }, run: (fn) => { script(fn); }, enterQuietly, trailer, shot: (name) => { G.trailer = true; G.trailerShot = name; document.body.className = 'cinematic'; playShot(world, camera, trailerShots().find((s) => s.name === name), () => clock.t).then(() => (G.trailerShot = 'done')); },
     async adv(sec, dt = 0.05) { G.manual = true; for (let t = 0; t < sec; t += dt) { step(dt); await flush(); } },
     resume() { G.manual = false; },

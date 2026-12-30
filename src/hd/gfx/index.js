@@ -7,6 +7,7 @@ import { STORE_KEY, BOOT, PRESET, DETAIL, OPTIONS, QUALITY_KEYS, DISPLAY_KEYS, p
 import { createAdaptive } from './adaptive.js';
 import { createShadows } from './shadows.js';
 import { createPrewarm } from './prewarm.js';
+import { adoptDevice } from './device.js';
 
 const RESUME = 'pokemon-red-3d-graphics-resume';
 let api = null;
@@ -17,15 +18,17 @@ export const gfx = () => api;
  * value chosen there carries through. onPR(v) reports the ratio now in use.
  */
 export function initGraphics({ renderer, pipe, pr, onPR }) {
-  const params = new URLSearchParams(location.search), dev = BOOT.device;
+  const params = new URLSearchParams(location.search), dev = adoptDevice(BOOT.device);
   const std = (level) => Math.min(devicePixelRatio || 1, level === 'ultra' ? 2 : 1.5);
   const urlPR = +params.get('pr') || (params.has('low') ? 0.6 : 0);
   // Keep a custom ratio from main.js as the device's 100%.
   const custom = !urlPR && Math.abs(pr - std(BOOT.level)) > 1e-6 ? pr : 0;
   const urlLocked = BOOT.forced || !!urlPR || params.has('debug');
 
+  // A device cap between the offered steps takes the nearest one.
+  const devCap = dev.cap > 0 ? OPTIONS.cap.reduce((a, [v]) => (v && Math.abs(v - dev.cap) < Math.abs(a - dev.cap) ? v : a), 30) : 0;
   const defaults = () => ({
-    cap: dev.cap ?? 0,
+    cap: devCap,
     adaptive: urlLocked ? false : dev.adaptive ?? true,
     fps: dev.fps ?? false,
   });
@@ -141,8 +144,9 @@ export function initGraphics({ renderer, pipe, pr, onPR }) {
       try { r = sessionStorage.getItem(RESUME); sessionStorage.removeItem(RESUME); } catch { /* none */ }
       const S = r === 'show' ? showcase() : r === 'cont' ? loadGame() : null;
       if (S) {
-        // Browsers allow sound only after the first input.
-        const evs = ['pointerdown', 'keydown'], once = () => { initAudio(); for (const e of evs) removeEventListener(e, once, true); };
+        // Browsers allow sound only after the first input, which for touch is the release.
+        const evs = ['pointerdown', 'touchend', 'click', 'keydown'];
+        const once = (e) => { initAudio(); if (e.pointerType !== 'touch') for (const t of evs) removeEventListener(t, once, true); };
         for (const e of evs) addEventListener(e, once, true);
       }
       return S;

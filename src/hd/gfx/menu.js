@@ -48,7 +48,7 @@ function help(k) {
 
 export async function openGraphics() {
   const g = gfx(); if (!g) return;
-  let focus = 'preset', dir = 0, shown = '';
+  let focus = 'preset', dir = 0, shown = '', touch = false;
   const playing = G.mode === 'play' && !G.showcase;
   const status = () => `${g.stats.fps ? Math.round(g.stats.fps) + ' FPS · ' : ''}${G.renderer.domElement.width}×${G.renderer.domElement.height}`;
 
@@ -73,13 +73,16 @@ ${g.pending ? `<div class="note gfx-note"><span>World detail <b>${DETAIL[g.setti
   };
   const reload = () => { if (!g.reload()) toast('Could not save. Settings will apply next time you load the game.'); };
 
-  await modal('Graphics', 'screen gfxm', build, (k, a) => {
+  const touchy = document.documentElement.classList.contains('mobile') || matchMedia('(pointer: coarse)').matches;
+  await modal('Graphics', touchy ? 'screen gfxm gfx-touch' : 'screen gfxm', build, (k, a) => {
     const d = dir; dir = 0;
     if (k === 'reload') return reload();
     if (k === 'reset') { g.reset(); focus = 'reset'; redraw(a); return toast('Graphics settings reset.'); }
     const o = opts(k), i = indexOf(k);
     if (d && typeof d === 'object') return change(k, d.j, a);
     if (d) return change(k, i + d, a);
+    // A finger on a multi-step row only selects it, so a stray tap cannot jump the setting.
+    if (touch && o.length > 2) { focus = k; topUI().refresh(false); return paint(a); }
     // Enter or a click on the label steps up and wraps around.
     change(k, k === 'preset' && g.custom ? i : (i + 1) % o.length, a);
   }, {
@@ -98,10 +101,12 @@ ${g.pending ? `<div class="note gfx-note"><span>World detail <b>${DETAIL[g.setti
     after: (a) => {
       if (!a) return; // called bare on refresh
       paint(a);
+      a.body.addEventListener('pointerdown', (e) => { touch = e.pointerType === 'touch'; }, true);
       a.body.addEventListener('click', (e) => {
         const t = e.target.closest('[data-d],[data-j]');
-        dir = !t ? 0 : t.dataset.d ? +t.dataset.d : { j: +t.dataset.j };
-        setTimeout(() => (dir = 0));
+        if (e.pointerType !== undefined) touch = e.pointerType === 'touch'; // empty when activated from the keyboard
+        dir = !t ? 0 : t.dataset.d ? +t.dataset.d : touch ? 0 : { j: +t.dataset.j };
+        setTimeout(() => { dir = 0; touch = false; });
       }, true);
     },
     tick: (dt, a) => { const s = status(); if (s !== shown) { shown = s; const e = a.ov.querySelector('.gfx-stat'); if (e) e.textContent = s; } },
