@@ -6,8 +6,9 @@ import { label } from './parts.js';
 import { buildBuilding } from './buildings.js';
 import { buildDock, buildBridge, buildGate, buildWindmill } from './landmarks.js';
 import { buildYards, buildRoute } from './yards.js';
-import { makeSign } from './sign.js';
+import { makeSign, makeSigns } from './sign.js';
 import { QUALITY } from '../shared.js';
+import { KNOBS } from '../gfx/knobs.js';
 
 export function buildTown({ area, F, buildings = [], layout }) {
   const S = createSite({ area, F, layout });
@@ -80,18 +81,21 @@ export function createSite({ area, F, layout, name = 'town', seed: seed0 = 10 })
     fn(C);
     W.pop();
     if (K.n) { const m = mesh(K); m.matrixAutoUpdate = false; object.add(m); chunks.push({ m, far: far * (0.6 + 0.4 * QUALITY.k) }); }
+    K.release();
   };
 
   const finish = () => {
   if (F.uniforms?.uFieldB) F.uniforms.uFieldB.value.needsUpdate = true;
   if (T.n) object.add(mesh(T, signMat(atlas.texture()), { cast: false }));
   if (W.n) object.add(mesh(W, clothMat()));
+  T.release(); W.release();
   if (smoke.length) object.add(makeSmoke(smoke, Math.round(10 * Math.max(0.6, QUALITY.k))));
 
   const update = (dt, t, cam) => {
     t = t || 0;
     for (const f of anims) f(dt, t);
-    if (cam) for (const ch of chunks) { const s = ch.m.geometry.boundingSphere; ch.m.visible = s.center.distanceTo(cam.position) - s.radius < ch.far; }
+    // the world culler shortens draw distances; this only lets them grow
+    if (cam) { const k = KNOBS.dist > 1 ? KNOBS.dist : 1; for (const ch of chunks) { const s = ch.m.geometry.boundingSphere; ch.m.visible = s.center.distanceTo(cam.position) - s.radius < ch.far * k; } }
   };
   update(0, 0);
   object.userData.skipped = skipped;
@@ -99,7 +103,24 @@ export function createSite({ area, F, layout, name = 'town', seed: seed0 = 10 })
   };
   return { chunk, finish, blocked, object };
 }
+const batches = new WeakMap();
 export function buildSign(area, x, z, ry, text) {
+  const cull = area.world?.cull;
+  if (cull) {
+    // signs placed together are merged and handed to the culler before the next frame
+    let list = batches.get(area);
+    if (!list) {
+      batches.set(area, (list = []));
+      queueMicrotask(() => {
+        batches.delete(area);
+        const g = makeSigns(list); area.scene.add(g);
+        cull.add(g, { lod: true, near: 40, far: 300, group: (geo) => g.children.find((m) => m.geometry === geo)?.userData.cell, each: 2.8 });
+      });
+    }
+    list.push({ x, y: area.ground(x, z), z, ry: ry || 0, text: String(text ?? ''), seed: Math.abs(Math.round(x * 7 + z * 13)) });
+    area.rect(x, z, 1.0, 0.2, ry || 0);
+    return true;
+  }
   const s = makeSign(String(text ?? ''), Math.abs(Math.round(x * 7 + z * 13)));
   s.position.set(x, area.ground(x, z), z); s.rotation.y = ry || 0;
   area.scene.add(s); area.rect(x, z, 1.0, 0.2, ry || 0);
