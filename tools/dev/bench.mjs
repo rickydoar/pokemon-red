@@ -2,7 +2,7 @@
 // Frame cost benchmark against a running game.
 //   node tools/dev/bench.mjs [--url http://127.0.0.1:5173] [--q high] [--views pallet,route1,...]
 //        [--frames 120] [--pr 0.25|auto] [--json out.json] [--shots dir] [--size 960x540] [--detail]
-//        [--eval "js run in the page after entering the world"] [--settle "async js run before each view is measured"]
+//        [--eval "js run in the page after entering the world"]
 //
 // --pr auto leaves the pixel ratio to the game, so a preset's render scale applies.
 //
@@ -11,6 +11,7 @@
 // cpu        median milliseconds of main-thread work per frame (update + render submission).
 //            Rasterization is stubbed out while timing so software GL does not pollute it.
 // startup    milliseconds from navigation until the game is ready.
+// Each view waits for background level-of-detail work (DBG.settled) before it is measured.
 // Needs playwright-core (sh tools/dev/setup.sh) and Chrome. Talks to the game only through ?debug.
 import { createRequire } from 'module';
 import fs from 'fs';
@@ -33,7 +34,7 @@ const VIEWS = {
 };
 
 const base = opt('url', 'http://127.0.0.1:5173'), q = opt('q', ''), names = opt('views', Object.keys(VIEWS).join(',')).split(',').filter(Boolean);
-const frames = +opt('frames', 120), shots = opt('shots', ''), json = opt('json', ''), extra = opt('eval', ''), settle = opt('settle', '');
+const frames = +opt('frames', 120), shots = opt('shots', ''), json = opt('json', ''), extra = opt('eval', '');
 const [W, H] = opt('size', shots ? '960x540' : '640x360').split('x').map(Number);
 const pr = opt('pr', shots ? '1' : '0.25'), detail = flag('detail');
 
@@ -135,9 +136,9 @@ function install() {
     go, stub,
     async measure(n, detail) {
       stub(true);
-      try { D.draw(); D.draw(); const c = count(detail); return n > 0 ? { ...c, ...(await time(n)) } : c; } finally { stub(false); }
+      try { D.draw(); await D.settled?.(); D.draw(); const c = count(detail); return n > 0 ? { ...c, ...(await time(n)) } : c; } finally { stub(false); }
     },
-    shot() { document.getElementById('ui').style.visibility = 'hidden'; D.U.uTime.value = 20; clearPost(); D.draw(); clearPost(); D.draw(); },
+    async shot() { await D.settled?.(); document.getElementById('ui').style.visibility = 'hidden'; D.U.uTime.value = 20; clearPost(); D.draw(); clearPost(); D.draw(); },
   };
 }
 await ev(install);
@@ -151,7 +152,6 @@ for (const n of names) {
   await ev((v) => BENCH.go(v), VIEWS[n]);
   if (first && extra) await ev(`(async () => { ${extra} })()`);
   first = false;
-  if (settle) await ev(`(async () => { ${settle} })()`);
   const m = (res.views[n] = await ev(([f, d]) => BENCH.measure(f, d), [frames, detail]));
   const pc = (k) => m.passes[k]?.[0] ?? 0;
   console.log(n.padEnd(10), String(m.calls).padStart(6), String(m.sub).padStart(9), String(Math.round(m.tris / 1000)).padStart(8), String(m.cpu ?? '-').padStart(7), String(m.update ?? '-').padStart(7), String(m.submit ?? '-').padStart(7), `  ${pc('main')}/${pc('shadow')}/${pc('mirror')}`);
