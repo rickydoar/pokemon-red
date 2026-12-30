@@ -1,6 +1,6 @@
 import { nameOf } from '../../../../data.js';
 import { AT } from '../layout/route5.js';
-import { N, E } from '../layout/util.js';
+import { N } from '../layout/util.js';
 import { ARRIVE } from './goals.js';
 import { act, pet, fighters, live } from './util.js';
 
@@ -109,8 +109,6 @@ export default function story(api) {
 
   api.sign(A, 'verm_s5', AT.s5, 'ROUTE 5', 'Route 5. North to Cerulean City, south to Saffron City.', N);
   api.sign(A, 'verm_sgate', AT.sGate, 'SAFFRON CITY', 'Saffron City, the shining golden land of commerce. A notice is pinned below: "Closed until further notice."', N);
-  api.sign(A, 'verm_sunder', AT.sUnder, 'UNDERPASS', 'Underground Path. Around Saffron City to Route 6 and Vermilion. Route 7 to Celadon branches off halfway.', E);
-  api.sign(A, 'verm_s7', AT.s7, 'ROUTE 7', 'Route 7. West to Celadon City.', E);
   api.sign(A, 'verm_s6', AT.s6, 'ROUTE 6', 'Route 6. South to Vermilion City.', N);
   api.sign(A, 'verm_sverm', AT.sVerm, 'VERMILION', 'Vermilion City ahead. Home of the S.S. Anne and Lt. Surge\'s Gym.', N);
 }
