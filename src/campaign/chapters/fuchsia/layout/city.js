@@ -1,4 +1,5 @@
-import { N, S, E, W, look, smooth, wave, lerp } from '../common.js';
+import { N, S, E, W, look } from '../common.js';
+import { shape, paint } from '../scene/city/ground.js';
 
 // Fuchsia City: a walled garden town of animal pens, with the Safari Zone gate to the north
 // and a beach opening onto the southern sea.
@@ -41,21 +42,16 @@ const shore = (x) => 76;
 
 export default {
   name: 'Fuchsia City', sub: 'Pink walls and wild neighbors', biome: 'meadow', music: 'city', habitat: 'meadow', theme: 'city', style: 'cerulean', spotLook: 'meadow',
-  look: { hills: 10, woods: 0.8, trees: ['blossom', 'tree', 'blossom', 'willow', 'birch'] },
-  horizon: { openSouth: true },
-  waterLook: { palette: 'tropical' },
-  terrain: {
-    roll: 0.25, margin: 60, flats: [[0, -3, 70, 0]],
-    shape(x, z, h) {
-      // a gentle beach instead of a bank
-      if (z > 44) { const b = 0.2 - smooth(50, 76, z) * 0.7 - smooth(76, 100, z) * 4, k = smooth(60, 80, Math.abs(x)) * (1 - smooth(70, 90, z)); return lerp(Math.min(h, b), h, k); }
-      return h;
-    },
-    paint(x, z, o) {
-      const s = smooth(47, 53, z + wave(x, z) * 3);
-      if (s > 0) { o.sand = Math.max(o.sand, s); o.grass *= 1 - s; o.path *= 1 - s; o.rock = 0; }
-    },
+  look: {
+    hills: 12, woods: 0.75, trees: ['blossom', 'tree', 'blossom', 'tree', 'cypress', 'birch'], biome: {}, roadside: false,
+    dress: { shore: ['palm', 'palm', 'tree'], hedge: 0, lily: 0, reeds: 0, sand: ['dunegrass', 'shells'], crags: 0.3 },
   },
+  env: { sunDir: [0.68, 0.62, 0.4], sunColor: 0xfff2e4, sunPower: 2.8, ambSky: [0.42, 0.5, 0.68], ambGround: [0.37, 0.34, 0.35], zenith: 0x1a74dc, horizon: 0xd0e8f6, fog: 0xbcdcf0, fogDensity: 0.0014, cloudShadow: 0.28 },
+  horizon: { openSouth: true, snow: 0.4 },
+  waterLook: { palette: 'tropical', waves: 0.9, foam: 1.2 },
+  ambient: { density: 1.2, shafts: 0.3 },
+  scatter: 0.9,
+  terrain: { roll: 0.25, margin: 60, flats: [[0, -3, 70, 0]], shape, paint },
   ground: [
     { rect: [0, -3, 62, 43, 0, 6] },
     { rect: [0, -50, GATE_W, 10] },
