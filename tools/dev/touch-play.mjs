@@ -84,8 +84,8 @@ export default async (t) => {
     await t.tap('.overlay .close'); await t.step(0.5);
     t.check(!(await st()).busy, `${sel} closes`);
   }
-  await t.eval(() => DBG.G.unstick()); await t.step(0.2);
-  t.check(await t.eval(() => document.getElementById('toasts').textContent.includes('safe ground')), 'unstick hook');
+  await t.tap('[data-m=menu]'); await t.step(0.8); await t.tap('[data-i=unstick]'); await t.step(0.3);
+  t.check(await t.eval(() => document.getElementById('toasts')?.textContent.includes('safe ground')), 'Unstick in the menu moves the player');
 
   // interact and dialogue
   await t.eval(() => { const n = DBG.G.npcs.find((n) => n.id === 't2'); n.wander = 0; DBG.tp(n.x, n.z + 1.8, 0); DBG.G.player.yaw = Math.PI; });

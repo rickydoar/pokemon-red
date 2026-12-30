@@ -43,7 +43,7 @@ export function initShell() {
   G.retext = reword;
 
   // A click synthesized after a touch we already handled must not reach whatever opened underneath.
-  let eaten = 0, down = null, seen = null, seenAt = 0;
+  let eaten = 0, advanced = -1e9, down = null, seen = null, seenAt = 0;
   const swallow = () => { eaten = performance.now() + 450; };
   const note = () => { const h = topUI(); if (h !== seen) { seen = h; seenAt = performance.now(); } return h; };
 
@@ -56,15 +56,15 @@ export function initShell() {
     const d = down; down = null;
     if (topUI() !== d.h || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 24) return;
     if (e.target.closest?.('button, input')) return;
-    swallow(); d.h.advance();
+    swallow(); advanced = performance.now(); d.h.advance();
   }, true);
   addEventListener('pointercancel', () => { down = null; }, true);
   addEventListener('click', (e) => {
     if (!e.isTrusted) return;
     const h = note();
     // a hurried second tap on dialogue should not answer the question that follows
-    const early = h?.opts && e.target.closest?.('.choice') && performance.now() - seenAt < 300;
-    if (performance.now() < eaten || early) { eaten = 0; e.stopPropagation(); e.preventDefault(); }
+    const now = performance.now(), early = h?.opts && e.target.closest?.('.choice') && now - seenAt < 300 && seenAt - advanced < 500;
+    if (now < eaten || early) { eaten = 0; e.stopPropagation(); e.preventDefault(); }
   }, true);
 
   // Keep choices sitting just above the dialogue box, however tall it is.
