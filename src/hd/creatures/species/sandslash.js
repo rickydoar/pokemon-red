@@ -269,7 +269,7 @@ export default make({
     claw: { c: 0xfffaf0, c2: 0xd8d0c8 }, quill: { c: 0xc07a34, c2: 0x8a5020 },
     skin: { c: 0xfbeed6, c2: 0xf0d8b8, lo: 0.1, hi: 0.7 },
   },
-  shiny: { base: { c: 0xf4f0a0, c2: 0xe2dc80 }, seam: 0xa8a050, quill: { c: 0xe0403a, c2: 0x981c24 }, skin: { c: 0xfdf8e8, c2: 0xece4cc } },
+  shiny: { base: { c: 0x88d488, c2: 0x64bc78 }, seam: 0x34885a, quill: { c: 0xd8304a, c2: 0x901830 }, skin: { c: 0xdcf2e4, c2: 0xb8dcc8 }, claw: { c: 0xf0f4ff, c2: 0xc0c8e0 } },
   line: 0x4a2c14, lineCol: [0x6a4418, 0x6a3028], ao: 0xd8a890, glow: 0xffd070,
   shade: { rim: 0.4, soft: 0.2, ramp: -0.08, shade: 0xfff0e0 },
   glsl: bodyGLSL, build, parts, anim, rig,

@@ -103,8 +103,8 @@ export default mon({
     inner: 0x6a2a3a, deep: 0x1c1016,
   }),
   shiny: {
-    base: { c: 0xf8ec78, c2: 0xecd060 },
-    leaf: { c: 0xf0d83a, c2: 0xc8a020 }, sheen: { c: 0xfff4a0, c2: 0xf0dc90 }, rib: 0x9a7018,
+    base: { c: 0xfbeec0, c2: 0xf0dca8 },
+    leaf: { c: 0xf8c430, c2: 0xd08c1c }, sheen: { c: 0xfff4a0, c2: 0xf0dc90 }, rib: 0x9a7018,
     lip: { c: 0xd8a8f0, c2: 0xb080d8 }, stem: { c: 0xc0a888, c2: 0xa08868 }, inner: 0x4a2a5a,
   },
   line: 0x3a2a14, outline: 0x3a3018, ao: 0xc8b0a0, glow: 0xd8ff80,

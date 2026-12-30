@@ -381,7 +381,7 @@ export default beast({
     pad: { c: 0x9a7c66, c2: 0x84685a },
     claw: { c: 0xfffcf4, c2: 0xd8d4d0 },
   },
-  shiny: { base: { c: 0x3c5cc8, c2: 0x2e48aa }, cream: { c: 0xfbf4d4, c2: 0xf0e2b4 }, pad: { c: 0xb89478, c2: 0xa07c64 } },
+  shiny: { base: { c: 0x4a50d8, c2: 0x3a3cbc }, cream: { c: 0xfff0c0, c2: 0xf4dca0 }, pad: { c: 0xb89478, c2: 0xa07c64 } },
   line: 0x3a2a24, lineCol: [0x12384a, 0x182a6a], ao: 0xa8b4d0, glow: 0xfff0c0,
   shade: { rim: 0.45, soft: 0.2, ramp: -0.08, shade: 0xf4f4ff },
   glsl: GLSL, build, parts, anim, rig, fx, wrap,

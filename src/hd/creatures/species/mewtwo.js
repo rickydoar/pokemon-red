@@ -355,14 +355,14 @@ function rig(ctx) {
   };
 }
 
-const SKIN = { c: 0xe0dae8, c2: 0xcac0d6, lo: 0, hi: 0.9 }, SKIN_S = { c: 0xe2e2e4, c2: 0xc6c8cc };
+const SKIN = { c: 0xe0dae8, c2: 0xcac0d6, lo: 0, hi: 0.9 }, SKIN_S = { c: 0xb0d8bc, c2: 0x90c0a4 };
 
 export default mon({
   id: 'mewtwo', size: 2.4, height: 1.0, radius: 0.36, center: 0.5,
   res: 0.0045, tris: 6200, floor: 0, skinSoft: 0.02, aoReach: 0.08, faceGroups: ['head'],
   base: SKIN,
   colors: { tail: { c: 0x9a6cb0, c2: 0x7c5496, lo: 0.3, hi: 0.8 }, limb: SKIN, mantle: SKIN },
-  shiny: { base: SKIN_S, limb: SKIN_S, mantle: SKIN_S, tail: { c: 0x62c05a, c2: 0x3f9a4c } },
+  shiny: { base: SKIN_S, limb: SKIN_S, mantle: SKIN_S, tail: { c: 0x4cc048, c2: 0x2c9438 } },
   line: 0x2c2038, outline: 0x4a3c5c, ao: 0xb0a0c8, glow: 0xb070ff, shade: { shade: 0xe0d4f0, amb: 1.15, soft: 0.24 },
   mouthAt: ORB_AT, mouthBone: 'chest',
   build, rig, refine, zoff: -0.1, glslHead: LIB, get glsl() { return glsl(); }, get glslFace() { return face(); },

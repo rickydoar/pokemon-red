@@ -225,7 +225,7 @@ export default mon({
     band: 0x7c7090,
     leg: 0xf6f2f4,
   },
-  shiny: { base: { c: 0x5aa8f0, c2: 0x3a80d8 }, wing: { c: 0xa8d8f8, c2: 0x70b0ec }, vein: 0x3a70b8, rim: 0xd8f0ff, fuzz: { c: 0xe0e4f0, c2: 0xb0b8d0 }, band: 0x6a7490 },
+  shiny: { base: { c: 0x3490f0, c2: 0x2064d0 }, wing: { c: 0x6cc4fa, c2: 0x3494ec }, vein: 0x1c54a8, rim: 0xb8e4ff, fuzz: { c: 0xc8e0f8, c2: 0x90b4e0 }, band: 0x4a6490 },
   eyes: { color: 0xa8c8e8, color2: 0xd8ecf8, color3: 0x6a88c0 },
   shinyEyes: { color: 0xc8d8f0, color2: 0xf0f4ff, color3: 0x8090c0 },
   line: 0x2a2040, ao: 0xb0a8d0, glow: 0xe0b0ff,

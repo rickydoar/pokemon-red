@@ -265,7 +265,7 @@ export default dojo({
   res: 0.005, tris: 2200, skinSoft: 0.02, aoReach: 0.08, faceGroups: ['head'],
   base: { c: 0xd2a878, c2: 0xbc9064, lo: 0.1, hi: 0.95 },
   colors: { cloth: { c: 0xcbbfe0, c2: 0xb4a6cc, lo: 0, hi: 0.6 }, glove: { c: 0xe8402e, spec: 0.35 }, belt: 0x34303a, skin: 0xd2a878 },
-  shiny: { base: { c: 0xa8bc78, c2: 0x90a462 }, glove: { c: 0x2e86d8, spec: 0.35 }, cloth: { c: 0xd4d0e4, c2: 0xbcb6d0 } },
+  shiny: { base: { c: 0x8cc464, c2: 0x70a84c }, glove: { c: 0x2e86d8, c2: 0x2e86d8 }, cloth: { c: 0xb0d8f0, c2: 0x90bce0 } },
   line: 0x3a2418, lineCol: [0x5a3c28, 0x3c4a26], ao: 0xd8bcc8, glow: 0xffa050,
   glsl, build, parts, anim: A, rig,
 });

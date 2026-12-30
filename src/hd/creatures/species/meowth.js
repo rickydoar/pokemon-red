@@ -215,10 +215,7 @@ export default make({
     gold: { c: 0xffd75a, c2: 0xe8a42a },
     whisker: 0xf0dcae,
   },
-  shiny: {
-    base: { c: 0xfbe6d6, c2: 0xf0ccb8 }, brown: { c: 0xe8707a, c2: 0xd05a68 }, ear: 0x5a3a44,
-    inner: { c: 0xe88a90, c2: 0xc06070 }, whisker: 0xf4cfc0,
-  },
+  shiny: { base: { c: 0xf8b0a4, c2: 0xec988c }, brown: { c: 0xd83c50, c2: 0xb82c44 }, ear: 0x5a2a3a, inner: { c: 0xf07888, c2: 0xc84860 }, whisker: 0xf0a8a0 },
   line: 0x3a2418, lineCol: [0x6a4a30, 0x7a3c44], ao: 0xd8b0a8, glow: 0xffd860,
   shade: { rim: 0.4, soft: 0.2, ramp: -0.08, shade: 0xfff4ec },
   glsl: bodyGLSL, build, parts, anim, rig,

@@ -122,7 +122,7 @@ export default nido({
     belly: { c: 0xe4e8f0, c2: 0xc8d0e0, lo: 0.1, hi: 0.4 }, seam: { c: 0x4c58b0, c2: 0x44509e, lo: 0, hi: 0.5 },
     deep: { c: 0x4a4cb0, c2: 0x3c3c98 }, lite: { c: 0x6aa8e0, c2: 0x5088cc },
   }),
-  shiny: { base: { c: 0xe8bce8, c2: 0xd4a0d8 }, belly: { c: 0xf4e4f4, c2: 0xe0c8e4 }, seam: { c: 0x8a3a98, c2: 0x7a3088 }, deep: { c: 0x4e7a48, c2: 0x3e683c }, lite: { c: 0x8cb070, c2: 0x70985a } },
+  shiny: { base: { c: 0xf0a8dc, c2: 0xdc8ccc }, belly: { c: 0xf8e0f0, c2: 0xe8c0dc }, seam: { c: 0x9a2c88, c2: 0x842478 }, deep: { c: 0x4e7a48, c2: 0x3e683c }, lite: { c: 0xa0c860, c2: 0x80ac48 } },
   line: 0x2a2448, lineCol: [0x3c4c78, 0x6a3478], ao: 0xb0b0e0, glow: 0xd8a0ff,
   shade: { rim: 0.4, soft: 0.2, ramp: -0.08, shade: 0xf0f0ff },
   glsl: skinGLSL({ inner: 'nBox(cRot(-.35) * (e - vec2(.14, .0)), vec2(.1, .075), .05)', body }),

@@ -405,7 +405,7 @@ export default mon({
   glsl, glslHead: G.glsl, refine,
   mouthAt: [0, 0.8, 0.28],
   build, parts,
-  shiny: { base: { c: 0x9aa596, c2: 0x76847a }, seam: 0x46504a, belly: { c: 0xf6f0d8, c2: 0xdcd4b4 }, cap: { c: 0x4c8a3a, c2: 0x2c5a26 }, baby: { c: 0x9cc4f0, c2: 0x7aa0d8 }, ear: { c: 0xf6f0d8, c2: 0xc8c0a0 } },
+  shiny: { base: { c: 0x7cb484, c2: 0x5c986c }, seam: 0x2e5a3c, belly: { c: 0xeef4e4, c2: 0xd0e0cc }, cap: { c: 0x3c7a34, c2: 0x245024 }, baby: { c: 0x8cc0f8, c2: 0x6c9ce0 }, ear: { c: 0xeef4e4, c2: 0xb8ccb0 } },
   shinyEyes: { color: 0xe89a20, color2: 0xffd070, color3: 0x7a4008 },
   shinyU: { uLine: 0x22301f, uAO: 0xa8b8b8 },
   glow: 0xffe0a0,

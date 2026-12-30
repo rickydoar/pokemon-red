@@ -172,7 +172,7 @@ export default mon({
   id: 'cloyster', size: 1.45, height: 1.05, hover: HOVER, radius: 0.55, center: CY, res: 0.03, tris: 100, replace: true,
   base: { c: 0xaaa4cc, c2: 0x8c86b4, lo: 0.1, hi: 0.9 },
   colors: { inner: { c: 0xd4d8e4, c2: 0xa8aec4, lo: 0.2, hi: 0.8 }, face: { c: 0x5a4c86, c2: 0x3a3060, lo: 0.36, hi: 0.66 }, rim: 0xd8d4f0, deep: 0x625c8c },
-  shiny: { base: { c: 0x6c9ae6, c2: 0x4a70c4 }, face: { c: 0x8a5cb0, c2: 0x5e3a84 }, rim: 0xc0dcff, deep: 0x2e4a98 },
+  shiny: { base: { c: 0x4c8cf0, c2: 0x2c64cc }, inner: { c: 0xc0dcf8, c2: 0x90b4e4 }, face: { c: 0xb050b8, c2: 0x7c3090 }, rim: 0xa8d4ff, deep: 0x20409a },
   shinyLook: { outline: 0x1c2c60, ao: 0x90a0d0 },
   line: 0x1c1630, outline: 0x2e2850, ao: 0xa098c8, glow: 0x90e0ff,
   shade: { shade: 0xe8e4ff, rim: 0.45, soft: 0.18, ramp: -0.05 },

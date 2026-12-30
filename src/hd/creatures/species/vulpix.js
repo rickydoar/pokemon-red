@@ -94,7 +94,7 @@ export default canine({
   id: 'vulpix', size: 1.1, height: 0.9, radius: 0.5, center: 0.45, tris: 7000, res: 0.0055,
   base: { c: 0xd08058, c2: 0xc07048, lo: 0.1, hi: 0.7 },
   colors: { fur: { c: 0xff9440, c2: 0xe8702a, lo: 0.3, hi: 0.9 }, mark: 0x9a5440, ear: { c: 0x8a4a38, c2: 0x5a2c24 }, pale: 0xfff0d8, nose: { c: 0x4a2a28, c2: 0x241414 } },
-  shiny: { base: { c: 0xe8c050, c2: 0xd8a83c }, fur: { c: 0xffa860, c2: 0xf08a48 }, mark: 0x8a8a48, ear: { c: 0x6a6a30, c2: 0x44441e } },
+  shiny: { base: { c: 0xf0c848, c2: 0xdcaa30 }, fur: { c: 0xffd468, c2: 0xf6b040 }, mark: 0x8a8a48, ear: { c: 0x6a6a30, c2: 0x44441e } },
   shinyEyes: { color: 0x4a6a30, color2: 0x90b060, color3: 0x1c2a10 },
   line: 0x4a2018, lineCol: [0x5a2a1c, 0x5a4810], ao: 0xd8a0a0,
   glsl, build, parts,

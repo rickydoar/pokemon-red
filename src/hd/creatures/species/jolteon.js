@@ -89,7 +89,7 @@ export default evo({
   id: 'jolteon', size: 1.42, height: 0.98, radius: 0.42, center: 0.5, tris: 7000,
   base: { c: 0xffd83a, c2: 0xf4bc2a, lo: 0.0, hi: 0.7 },
   colors: { fluff: { c: 0xffffff, c2: 0xdcdcec, lo: 0.3, hi: 0.6 }, ear: { c: 0x4a2a6a, c2: 0x1c1030 } },
-  shiny: { base: { c: 0xc2e46a, c2: 0x9cc850 }, ear: { c: 0x5a2a80, c2: 0x24103a } },
+  shiny: { base: { c: 0xa0e05c, c2: 0x7cc444 }, ear: { c: 0x5a2a80, c2: 0x24103a } },
   line: 0x4a3410, lineCol: [0x7a5a18, 0x3e5a18], ao: 0xe0b8a0, glow: 0xfff060,
   glsl: skin({
     b: B,

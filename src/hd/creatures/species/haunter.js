@@ -200,7 +200,7 @@ export default ghost({
   res: 0.0055, tris: 9500, blend: 0.05, skinSoft: 0.03,
   base: { c: 0x8470bc, c2: 0x64529a, lo: 0.1, hi: 0.8 },
   colors: { tongue: { c: 0xf58a94, c2: 0xc8506e }, groove: 0xb03a5a },
-  shiny: { base: { c: 0x5a6cb0, c2: 0x3c4688 }, tongue: { c: 0x8ad8ff, c2: 0x4a90e0 } },
+  shiny: { base: { c: 0x3a90c8, c2: 0x26689e }, tongue: { c: 0x8ad8ff, c2: 0x4a90e0 }, groove: 0x2c58a8 },
   pal: { mouth: 0xc84a6a, tongue: 0xff9a9a, aura: 0xa070ff },
   palShiny: { mouth: 0x3a70d0, tongue: 0x9ae0ff, aura: 0x50c8ff, line: 0x10143a, ink: 0x10143a, outline: 0x12163e },
   line: 0x24143c, outline: 0x2a1a48, ao: 0xa890c8, glow: 0xa070ff, rim: 0.25,
