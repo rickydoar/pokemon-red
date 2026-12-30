@@ -25,10 +25,10 @@ export default function gymStory(api) {
     await say('???', 'I foresaw your arrival, {name}.', 'Cross the stars between us. If your mind is clear, the way will open.');
   }, () => !has('sabrina'));
 
-  t('saff_p1', 'Psychic Ione', 'psychic', AT.t1, [['kadabra', 37], ['slowbro', 37]], 'I knew you would step on that tile. I also know how this ends.', 'That was… not the ending I saw.', 'The tile to the north leads onward. I think. My visions are a bit fuzzy today.', { must: 4.5 });
+  t('saff_p1', 'Psychic Ione', 'psychic', AT.t1, [['kadabra', 37], ['slowbro', 37]], 'I knew you would step on that tile. I also know how this ends.', 'That was… not the ending I saw.', 'The tile to the north leads onward. I think. My visions are a bit fuzzy today.');
   t('saff_p2', 'Channeler Wren', 'channeler', AT.t4, [['haunter', 37], ['hypno', 38]], 'The spirits whisper that you are lost. Let me guide you… into defeat!', 'The spirits have gone very quiet.', 'The comet points east. Follow its tail.');
-  t('saff_p3', 'Psychic Cassius', 'psychic2', AT.t2, [['mrmime', 38], ['exeggutor', 38]], 'Every possible future runs through this chamber. In most of them, I win.', 'Ah. One of the other futures.', 'Sabrina sees further than any of us. She has been waiting for you since morning.', { must: 4.5, heal: 1 });
-  t('saff_p4', 'Channeler Morrow', 'channeler2', AT.t3, [['jynx', 38], ['kadabra', 38], ['haunter', 39]], 'Beyond this star lies the sanctum. Beyond me lies nothing!', 'Beyond me lies… the sanctum, apparently.', 'Go on. She already knows you\'re coming.', { must: 4.5 });
+  t('saff_p3', 'Psychic Cassius', 'psychic2', AT.t2, [['mrmime', 38], ['exeggutor', 38]], 'Every possible future runs through this chamber. In most of them, I win.', 'Ah. One of the other futures.', 'Sabrina sees further than any of us. She has been waiting for you since morning.', { heal: 1 });
+  t('saff_p4', 'Channeler Morrow', 'channeler2', AT.t3, [['jynx', 38], ['kadabra', 38], ['haunter', 39]], 'Beyond this star lies the sanctum. Beyond me lies nothing!', 'Beyond me lies… the sanctum, apparently.', 'Go on. She already knows you\'re coming.');
 
   api.talker('saff_gym', 'saff_lost', 'Dizzy Trainer', 'kid4', AT.lost, ['I\'ve been bouncing between these tiles for two days. I think that mirror just winked at me.', 'If you find the sleepy little island past the comet, look closely. One of its tiles is barely there.']);
 
