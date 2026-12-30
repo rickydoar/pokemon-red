@@ -62,7 +62,7 @@ export default function story(api) {
 
   api.pickup(L, F.scope, H2.scope, 'silphscope', 1, { when: () => flag(F.boss) && live(), label: 'Pick up Silph Scope', r: 3, then: async () => {
     api.event('scope'); api.mark('scope');
-    await say('', 'Through the Silph Scope, hidden shapes come into focus. This could unmask the ghost in Pokémon Tower!', 'A service lift hums to life in the corner of the office.');
+    await say('', 'Through the Silph Scope, hidden shapes come into focus. This could unmask the ghost in Pokémon Tower!', 'The hum of the spinner floors dies away, and a service lift lights up in the corner of the office.');
   } });
   api.spot(L, 'cel_escape', 'Ride service lift up', H2.exit, async () => {
     if (!await api.ask('', 'Ride the service lift back to the surface?')) return;

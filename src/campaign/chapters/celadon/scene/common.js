@@ -40,10 +40,14 @@ export function batcher(ctx, size = 40, far = 220) {
   };
 }
 
+const held = (k) => !!(k && (G.S?.flags[k] || G.S?.bag[k]));
+
 function colliders({ A, D, take }) {
+  A.switches = [];
   for (const s of D.solids || []) {
     if (s.r) { A.circ(s.x, s.z, s.r, s.tall || 0); take(s.x, s.z, s.r + 0.5); }
     else { A.rect(s.x, s.z, s.hw, s.hd, s.ry || 0, s.tall || 0); take(s.x, s.z, Math.max(s.hw, s.hd) + 0.5); }
+    if (s.off) A.switches.push([A.cols[A.cols.length - 1], s.off]);
   }
   for (const [x, z, r] of D.keep || []) take(x, z, r);
 }
@@ -55,7 +59,8 @@ function navRefresh(A) {
   A.navKey = () => gen * 2 + (key ? key() : 0);
   A.syncBlocks = () => {
     sync();
-    const now = A.camp.blocks.map((b) => (G.S?.flags[b.key] || (b.until && (G.S?.flags[b.until] || G.S?.bag[b.until])) ? 1 : 0)).join('');
+    for (const [c, k] of A.switches) c.off = held(k);
+    const now = A.camp.blocks.map((b) => +held(b.key) + +held(b.until)).join('') + A.switches.map(([c]) => +c.off).join('');
     if (now !== last) { last = now; gen++; }
   };
 }
@@ -85,6 +90,6 @@ export function wrap(scene = {}) {
   return {
     ...scene,
     build(ctx) { colliders(ctx); (scene.build || placeholder)(ctx); },
-    after(ctx) { scene.after?.(ctx); if (ctx.D.blocks.length) navRefresh(ctx.A); lockCam(ctx.A); },
+    after(ctx) { scene.after?.(ctx); if (ctx.D.blocks.length || ctx.A.switches.length) navRefresh(ctx.A); lockCam(ctx.A); },
   };
 }
