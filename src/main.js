@@ -19,7 +19,7 @@ import { makeCreature, makeBall, makeHuman, loadCreatures, creatureReady } from 
 import { initAudio, sfx, cry, music, toggleMute, audio } from './audio.js';
 import { FX, V3 } from './fx.js';
 import { DEX, healMon } from './data.js';
-import { el, esc, root, nav, pushUI, popUI, tickUI, uiOpen, topUI, say, toast, layer, banner, fade, flashScreen, fmt, hpBar, monName, statusTag, modal } from './ui.js';
+import { el, esc, root, nav, pushUI, popUI, tickUI, uiOpen, topUI, say, toast, layer, banner, fade, flashScreen, fmt, hpBar, monName, statusTag } from './ui.js';
 import { NPCS, PICKUPS, trigger, onEnter, objective, waypoint } from './story.js';
 import { runBattle } from './battle.js';
 import { openMenu, MENUS, drawMinimap, warmMap, openPC, openShop } from './menus.js';
