@@ -59,7 +59,7 @@ export function story(api) {
     } else api.toast(`Diary pages read: ${n}/${MANOR.diaries.length}`);
   }, { r: 2.8 }));
 
-  api.once('mansion1', 'cin_manor_in', [0, 20], 6, () => say('', 'Ash drifts through the broken roof. Deep inside the house, old machinery is still humming.'));
+  api.once('mansion1', 'cin_manor_in', [0, 20], 6, () => say('', 'Ash drifts through the broken roof. Deep inside the house, old machinery is still humming.'), () => !flag('secretkey'));
 
   api.npc('mansion1', 'cin_survivor', 'Researcher Imre', 'researcher2', MANOR.survivor, { talk: async () => {
     if (flag('secretkey')) return say('Researcher Imre', 'You found the key and opened the whole place up? Remarkable. I\'ll be right behind you. Eventually.');
