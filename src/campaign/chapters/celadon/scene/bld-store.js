@@ -1,4 +1,4 @@
-import { FX, CFX, mix, mul, c, HP, TAU, LOW, cnt, COL, ASHLAR, BLOOMS, RAINBOW, hole, glass, wall, archPts, circlePts, brass, iron, enamel, stoneM, quadXY, block, strip, arc, moulding, spandrel, archPath, footing, rustic, courses, pilaster, course, entablature, pediment, win, entry, stoop, ironRail, balcony, corbel, bracket, finial, stoneUrn, sconce, clump, fbox, trail, ivyPatch, clearOf, topiaryPot, trough, treelet, mansard, lucarne, domeAwning, plaque, clock, flower } from './bld-kit.js';
+import { showcase, FX, CFX, c, HP, TAU, LOW, COL, ASHLAR, BLOOMS, RAINBOW, hole, glass, wall, archPts, brass, iron, enamel, stoneM, quadXY, block, arc, moulding, spandrel, archPath, footing, rustic, courses, pilaster, course, entablature, pediment, win, entry, stoop, balcony, finial, stoneUrn, sconce, ivyPatch, topiaryPot, trough, treelet, mansard, lucarne, plaque, clock } from './bld-kit.js';
 
 // Celadon Department Store: a Beaux-Arts emporium crowned by a clock tower and a glazed dome.
 
@@ -65,7 +65,7 @@ function display(K, h, z, kind) {
 
 function shopfront(C, h, kind) {
   const { K } = C;
-  c.shopWindow(K, h, { frame: JADE, bg: 0xffe6c0, side: 0xe8d4b4, d: 0.8, transom: 0.55, t: 0.16 }, (q, z) => display(K, q, z, kind));
+  showcase(K, h, { frame: JADE, bg: 0xffe6c0, side: 0xe8d4b4, d: 0.8, transom: 0.55, t: 0.16 }, (q, z) => display(K, q, z, kind));
   brass(K); for (let i = 1; i < 6; i++) block(K, h.x0 + (h.w * i) / 6, h.y1 - 0.27, 0.04, 0.55, 0.04, -0.08);
   enamel(K, JADE); block(K, h.x, h.y0 / 2 + 0.1, h.w + 0.2, h.y0 - 0.4, 0.08);
   brass(K); for (const s of [-1, 1]) { const px = h.x + s * h.w * 0.24, pw = h.w * 0.2; moulding(K, [[px + pw, 0.42], [px + pw, h.y0 - 0.24], [px - pw, h.y0 - 0.24], [px - pw, 0.42], [px + pw, 0.42]], 0.03, 0.02, 0.08); }
@@ -77,7 +77,7 @@ function marquise(C, w, y, d) {
   const { K } = C, n = 9, up = 0.55, P = (i, e = 1) => { const a = (i / n) * Math.PI; return [Math.cos(a) * w * e, Math.sin(a) * d * e]; };
   for (let i = 0; i < n; i++) {
     const [ax, az] = P(i), [bx, bz] = P(i + 1);
-    K.mat(i % 2 ? 0x9ad8c8 : 0xb8e8d8, 'plain', CFX.dome);
+    K.mat(i % 2 ? 0x3f9c84 : 0xf0d890, 'plain', CFX.enamel);
     for (const f of [1, -1]) K.face([[0, y + up, 0], [ax, y, az], [bx, y, bz]], [(ax + bx) * 0.2 * f, f, (az + bz) * 0.3 * f]);
     iron(K); K.tube([[0, y + up + 0.02, 0], [ax, y + 0.02, az]], 0.04, 4);
     // scalloped valance
@@ -88,12 +88,12 @@ function marquise(C, w, y, d) {
     if (i % 2) { K.mat(0xffd890, 'plain', CFX.lamp); K.ball(mx * 0.7, y + 0.05, mz * 0.7, 0.12, 0.12, 0.12, 8, 5); }
   }
   brass(K); K.tube(Array.from({ length: n + 1 }, (_, i) => { const [a, b] = P(i); return [a, y, b]; }), 0.07, 6);
-  for (const s of [-1, 1]) bracket(K, s * (w - 0.5), y - 0.05, d * 0.5, 1.0);
+  for (const s of [-1, 1]) { const [bx, bz] = P(s > 0 ? 1 : n - 1); iron(K); K.tube([[bx, y - 1.1, 0], [bx, y - 0.5, bz * 0.3], [bx, y - 0.12, bz * 0.7], [bx, y, bz]], 0.04, 5); }
 }
 
 export function store(C, b) {
   const { K } = C, E = b.d / 2, hw = b.w / 2 - 0.4, hd = E - 0.8;
-  const G0 = 5.4, F1 = 7.6, FH = 3.5, NF = 4, H = F1 + FH * NF; // 21.6
+  const G0 = 5.4, F1 = 7.6, FH = 3.7, NF = 3, H = F1 + FH * NF;
   footing(K, hw, hd, 0.3, 2.2, { row: 0.3 });
 
   const bays = (w, front) => {
@@ -137,32 +137,32 @@ export function store(C, b) {
     for (let f = 0; f < NF; f++) {
       const y = F1 + f * FH, top = f === NF - 1, holes = [];
       for (const x of xs) {
-        if (top) holes.push(hole(x, y + 1.75, 2.2, 2.2));
-        else for (const s of [-1, 1]) holes.push(hole(x + s * 0.78, y + 1.85, 1.15, 2.4));
+        if (top) holes.push(hole(x, y + 1.8, 2.3, 2.4));
+        else for (const s of [-1, 1]) holes.push(hole(x + s * 0.78, y + 1.95, 1.2, 2.55));
       }
       const mid = front ? hole(0, y + FH / 2, 4.6, FH) : null;
       courses(K, -w, w, y, y + FH, mid ? [...holes, mid] : holes, COL.cream, 0.7);
       holes.forEach((h, k) => {
         const lit = (k * 7 + f * 3 + i) % 5 === 0;
         win(K, h, {
-          arch: top ? 0.8 : f === 0 ? 0.57 : 0, frame: JADE, cols: top ? 3 : 2, rows: 3, lit, lite: !front, fan: top,
+          arch: top ? 0.9 : f === 0 ? 0.6 : 0, frame: JADE, cols: top ? 3 : 2, rows: 3, lit, lite: !front, fan: top,
           head: f === 1 && front ? 'cap' : undefined, key: front ? COL.brass : undefined, curtain: front && (k + f) % 2 ? 0xf6e2c8 : null,
-          rail: front && f === 2 ? true : null, apron: !front && !lite && f < 3,
+          rail: front && top ? true : null, apron: !front && !lite,
           flowers: front && f === 1 ? (k % 4 < 2 ? BLOOMS.rose : BLOOMS.gold) : null,
         });
       });
       if (front && f === 0) for (const x of xs) balcony(K, x, y + 0.55, 3.5, 0.75, { flowers: BLOOMS.coral });
-      if (front && top) for (const x of xs) c.awning(C, x, 2.5, y + 3.05, 0.7, 0.55, AWN, 0xfff4e0, { arm: COL.brass });
+      if (front && top) for (const x of xs) c.awning(C, x, 2.6, y + 3.3, 0.7, 0.6, AWN, 0xfff4e0, { arm: COL.brass });
     }
     // giant-order pilasters
     const px = front ? [-w + 0.3, -8.05, 8.05, w - 0.3] : Array.from({ length: xs.length + 1 }, (_, k) => Math.max(-w + 0.3, Math.min(w - 0.3, -w + k * bw)));
     for (const x of px) pilaster(K, x, F1 + 0.2, H, 0.6, COL.ivory, 0.2, { lite: !front, flute: true, cap: COL.brass });
     if (!front) for (const x of px) pilaster(K, x, 0.3, G0, 0.7, COL.stone, 0.16, { lite: true });
-    if (i === 1 || i === 3) ivyPatch(K, i === 1 ? w - 0.8 : -w + 0.8, 0.2, 9, 1.1, { z: 0.22 });
+    if (i === 1 || i === 3) ivyPatch(K, i === 1 ? w - 0.9 : -w + 0.9, 0.2, 9, 0.9, { z: 0.22, skip: (x) => Math.abs(x) > w });
   });
   course(K, hw, hd, G0 - 0.05, COL.ivory, 0.3, 0.25);
   course(K, hw, hd, F1 - 0.15, COL.ivory, 0.35, 0.35);
-  course(K, hw, hd, F1 + FH * 3 - 0.1, COL.ivory, 0.2, 0.25);
+  course(K, hw, hd, F1 + FH * (NF - 1) - 0.1, COL.ivory, 0.2, 0.25);
   const R0 = entablature(K, hw, hd, H, { s: 1.2, frieze: JADE, dots: COL.gold, step: 0.9 });
 
   // central glazed atrium bay
@@ -176,8 +176,19 @@ export function store(C, b) {
   K.face([[-aw / 2, A0, 0], [aw / 2, A0, 0], [aw / 2, A0, -0.4], [-aw / 2, A0, -0.4]], [0, 1, 0]);
   for (let f = 0; f < NF; f++) {
     const ya = f ? F1 + f * FH : A0, yb = f === NF - 1 ? A1 - ar : F1 + (f + 1) * FH;
-    for (let k = 0; k < 4; k++) { const xa = -aw / 2 + (k * aw) / 4; glass(K, [[xa, ya], [xa + aw / 4, ya], [xa + aw / 4, yb], [xa, yb]], -0.4, (f + k) % 3 !== 1 || f === 0, 0xfff0d8); }
-    brass(K); block(K, 0, yb, aw, 0.16, 0.12, -0.4); block(K, 0, (ya + yb) / 2, aw, 0.06, 0.08, -0.4);
+    // a glimpse of each sales floor: gallery, balustrade and hanging lamps
+    c.backdrop(K, hole(0, (ya + yb) / 2, aw, yb - ya), -0.4, [0xf0c890, 0xe8c0a0, 0xd8d0b0][f % 3]);
+    K.mat(0x9a6a48, 'plain', CFX.room); c.backdrop(K, hole(0, ya + 0.25, aw, 0.5), -0.38, 0x8a5a40);
+    for (let k = 0; k < 3; k++) {
+      const lx = (k - 1) * 1.4, ly = yb - 0.9 - (k % 2) * 0.4;
+      K.mat(0x6a4a30); quadXY(K, lx - 0.015, ly, lx + 0.015, yb, -0.37);
+      K.mat(0xffe0a0, 'plain', FX.glow); K.ball(lx, ly, -0.33, 0.16, 0.18, 0.05, 8, 6);
+      c.backdrop(K, hole(lx, ya + 1.0, 0.9, 1.0), -0.385, [0x6ab8a0, 0xe88a9a, 0x7aa8e0, 0xe8b050][(k + f) % 4]);
+      for (let j = 0; j < 3; j++) c.backdrop(K, hole(lx - 0.28 + j * 0.28, ya + 1.0 + (j % 2) * 0.3 - 0.15, 0.18, 0.26), -0.38, 0xfff4e0);
+    }
+    K.mat(0x5a4030); quadXY(K, -aw / 2, ya + 1.2, aw / 2, ya + 1.26, -0.36); for (let x = -aw / 2 + 0.2; x < aw / 2; x += 0.3) quadXY(K, x - 0.02, ya + 0.5, x + 0.02, ya + 1.2, -0.36);
+    enamel(K, JADE); block(K, 0, yb, aw, 0.3, 0.14, -0.4);
+    brass(K); block(K, 0, yb, aw, 0.08, 0.18, -0.4); block(K, 0, ya + (yb - ya) * 0.7, aw, 0.06, 0.08, -0.4);
   }
   glass(K, arc(0, A1 - ar, aw / 2, ar, 14), -0.4, true);
   brass(K);
@@ -194,10 +205,10 @@ export function store(C, b) {
     stoneM(K, COL.stone); K.box(s * 3.3, G0 / 2, 0.2, 0.7, G0, 0.4, { b: 0.04, skip: 'z', ao: 0.2 });
   }
   for (const s of [-1, 1]) {
-    K.push(s * 8.05, 0, 0.2, HP); K.push(-0.8, 0, 0);
-    brass(K); K.rod([0.85, F1 + FH * 3 - 0.4, 0], [0, F1 + FH * 3 - 0.4, 0], 0.05, 0.05, 6);
-    c.banner(C, 0, F1 + FH * 3 - 0.4, 0, 1.2, 5.4, s < 0 ? 0xd8506a : 0xe8a83a, { trim: 0xfff4e0, mark: c.polyPts(1, 16), markCol: 0xfff4e0, markAt: 0.3, point: true, tail: 0.5, amp: 0.1 });
-    K.pop(); K.pop();
+    K.push(s * 3.15, 0, 0.95);
+    c.banner(C, 0, H - 1.6, 0.15, 1.15, 5.6, s < 0 ? 0xd8506a : 0x2f8f78, { trim: COL.gold, mark: c.polyPts(1, 16), markCol: 0xfff4e0, markAt: 0.3, point: true, tail: 0.5, amp: 0.06 });
+    brass(K); K.rod([0, H - 1.6, -0.3], [0, H - 1.6, 0.15], 0.04, 0.04, 5);
+    K.pop();
   }
   marquise(C, 3.0, 4.75, 1.9);
   K.pop();
@@ -239,13 +250,13 @@ export function store(C, b) {
   }
 
   // clock tower
-  const tz = hd - 3.0, tw = 3.6, td = 3.2, T0 = R0, T1 = R0 + 6.4;
+  const tz = hd - 3.0, tw = 3.6, td = 3.2, T0 = R0, T1 = R0 + 6.0;
   K.push(0, 0, tz);
   stoneM(K, COL.cream); K.box(0, (T0 + T1) / 2 - 0.5, 0, tw * 2, T1 - T0 + 1, td * 2, { b: 0.05 });
   c.allSides(K, tw, td, (w, i) => {
     for (const s of [-1, 1]) pilaster(K, s * (w - 0.4), T0, T1, 0.7, COL.ivory, 0.22, { cap: COL.brass, flute: i === 0, lite: i === 2 });
     if (i === 2) { win(K, hole(0, T0 + 4.2, 2.2, 2.6), { flat: true, arch: 1.1, frame: JADE, lite: true, cols: 3 }); return; }
-    const cy = T0 + 3.3, r = i === 0 ? 2.05 : 1.6;
+    const cy = T0 + 3.1, r = i === 0 ? 2.0 : 1.6;
     enamel(K, JADE); c.disc(K, 0, cy, 0, r + 0.5, 0.08, 32, 0.03);
     brass(K); for (let k = 0; k < 16; k++) { const a = (k / 16) * TAU; K.rbox(Math.cos(a) * (r + 0.32), cy + Math.sin(a) * (r + 0.32), 0.1, 0.22, 0.08, 0.05, 0, 0, a, { b: 0 }); }
     clock(K, 0, cy, 0.08, r);
@@ -277,5 +288,5 @@ export function store(C, b) {
     c.pokeBall(S, 0, 0, 0, 1.05, { glow: true, both: true });
     brass(S, COL.gold); S.push(0, 0, 0, 0, 1.25, 0.3); S.torus(0, 0, 0, 1.6, 0.07, 32, 5); S.pop();
   }, -1);
-  return 26;
+  return 24;
 }

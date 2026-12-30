@@ -1,4 +1,4 @@
-import { FX, CFX, c, HP, TAU, LOW, COL, ASHLAR, BLOOMS, hole, glass, wall, archPts, brass, iron, enamel, stoneM, quadXY, block, arc, moulding, footing, rustic, pilaster, course, entablature, pediment, win, entry, stoop, ironRail, balcony, bracket, cresting, finial, stoneUrn, sconce, clump, fbox, trail, ivyPatch, clearOf, garland, wisteria, topiaryPot, trough, mansard, lucarne, domeAwning, stack, plaque, clock } from './bld-kit.js';
+import { showcase, FX, CFX, c, HP, TAU, COL, ASHLAR, BLOOMS, hole, wall, brass, iron, enamel, stoneM, arc, moulding, footing, rustic, pilaster, course, entablature, win, entry, stoop, ironRail, balcony, finial, ivyPatch, clearOf, topiaryPot, trough, mansard, lucarne, domeAwning, stack, plaque, clock } from './bld-kit.js';
 
 // Hotel Verdure: a grand Belle Époque hotel with a domed corner turret and a canopied entrance.
 
@@ -25,7 +25,7 @@ export function hotel(C, b) {
     if (front) entry(K, D, { col: SASH, bar: COL.brass, rise: 1.0, d: 0.35, fw: 0.25, key: false, pull: true, wall: ASHLAR[1] });
     lo.forEach((h, k) => {
       if (front) {
-        c.shopWindow(K, h, { frame: SASH, bg: 0xffd8a0, side: 0xc8a0a8, d: 0.6, t: 0.12 }, (q, z) => {
+        showcase(K, h, { frame: SASH, bg: 0xffd8a0, side: 0xc8a0a8, d: 0.6, t: 0.12 }, (q, z) => {
           chandelier(K, q.x, q.y1 - 0.7, z + 0.3);
           K.mat(PLUM, 'cloth'); for (const s of [-1, 1]) K.grid(3, 4, (u, v) => [q.x + s * (q.w / 2 - u * (0.45 - 0.25 * Math.sin(v * 2.8))), q.y1 - v * q.h, -0.15 + Math.sin(u * 9) * 0.03, 1 - v * 0.2]);
           K.mat(0xc85a6a, 'cloth'); K.box(q.x, q.y0 + 0.3, z + 0.25, 0.8, 0.5, 0.35, { b: 0.08 }); K.box(q.x, q.y0 + 0.65, z + 0.12, 0.8, 0.5, 0.14, { b: 0.06 });
@@ -46,9 +46,10 @@ export function hotel(C, b) {
       balcony(K, 0, F0 + FH + 0.45, 2.4, 0.7, { flowers: BLOOMS.white, boxCol: PLUM });
       for (const x of [-1.3, 1.3]) pilaster(K, x, F0 + 0.3, H, 0.45, COL.ivory, 0.15, { cap: COL.brass });
     } else if (i === 3) balcony(K, 0, F0 + 0.45, 6.6, 0.6, { fancy: false });
-    const skip = clearOf(all, 0.2);
+    const skip = clearOf(all, -0.05, w);
     if (i === 3) ivyPatch(K, 0, 0.3, 11, 1.5, { skip, z: 0.12, flowers: BLOOMS.lilac });
     if (i === 2) ivyPatch(K, -3.9, 0.3, 9, 1.2, { skip, z: 0.12 });
+    if (front) ivyPatch(K, -w + 0.6, F0, 8, 0.8, { skip, z: 0.14, flowers: BLOOMS.lilac });
     if (i === 1) ivyPatch(K, -0.9, 0.3, 9, 0.8, { skip, z: 0.12, flowers: BLOOMS.rose });
   });
   c.quoins(K, hw, hd, F0 + 0.2, H, COL.ivory, 1.1);
@@ -64,9 +65,9 @@ export function hotel(C, b) {
   const rw = M.R.tw, rd = M.R.td, ry = M.peak + 0.1;
   ironRail(K, [-rw, ry, rd], [rw, ry, rd], 0.8, { fancy: false }); ironRail(K, [rw, ry, -rd], [-rw, ry, -rd], 0.8, { fancy: false });
   for (const s of [-1, 1]) ironRail(K, [s * rw, ry, -rd], [s * rw, ry, rd], 0.8, { fancy: false });
-  iron(K); for (const x of [-3, 0, 3]) K.box(x - 1, ry + 1.0, 0, 0.12, 2.0, 0.12, { b: 0 });
-  enamel(K, PLUM); K.box(-1, ry + 2.0, 0, 7.6, 1.6, 0.2, { b: 0.04 });
-  for (const s of [0, Math.PI]) { K.push(-1, ry + 2.0, 0, s); plaque(C, 'HOTEL', 0, 0, 0.1, 7.2, 1.35, { bg: '#5a3270', fg: '#ffe08a', size: 0.95, track: 0.25, px: 96 }); K.pop(); }
+  iron(K); for (const x of [-3, 0, 3]) K.box(x - 1, ry + 1.5, 0, 0.12, 3.0, 0.12, { b: 0 });
+  enamel(K, PLUM); K.box(-1, ry + 3.0, 0, 7.6, 1.6, 0.2, { b: 0.04 });
+  for (const s of [0, Math.PI]) { K.push(-1, ry + 3.0, 0, s); plaque(C, 'HOTEL', 0, 0, 0.1, 7.2, 1.35, { bg: '#5a3270', fg: '#ffe08a', size: 0.95, track: 0.25, px: 96 }); K.pop(); }
   stack(C, -5.6, -1.8, R0 + 1.5, ry + 1.4, { smoke: true });
 
   // front gable over the central bay
@@ -90,7 +91,7 @@ export function hotel(C, b) {
     for (let f = -1; f <= NF; f++) {
       const y = f < 0 ? 1.2 : F0 + f * FH + 0.6;
       if (f === NF && k > 2) continue;
-      win(K, hole(0, y + 1.0, 0.8, f === NF ? 1.6 : 2.0), { flat: true, arch: 0.4, rows: 2, lite: true, lit: (k + f) % 3 === 0, key: false, t: 0.1, fd: 0.14 });
+      win(K, hole(0, y + 1.0, 0.8, f === NF ? 1.6 : 2.0), { flat: true, arch: 0.4, rows: 2, lite: true, lit: f < 0 || (k + f) % 3 === 0, key: false, t: 0.1, fd: 0.14, frame: f < 0 ? SASH : undefined });
     }
     K.pop(); K.pop();
   }
@@ -121,7 +122,7 @@ export function hotel(C, b) {
   // five stars on the canopy face
   for (let i = 0; i < 5; i++) { const a = Math.PI * (0.2 + i * 0.15); K.push(Math.cos(a) * 1.3, cy + 0.05 + Math.sin(a) * 0.5, cd + 0.03); K.mat(COL.gold, 'plain', CFX.lamp); K.extrude(Array.from({ length: 10 }, (_, k) => { const q = HP + (k / 10) * TAU, r = k % 2 ? 0.06 : 0.14; return [Math.cos(q) * r, Math.sin(q) * r]; }), 0, 0.03, { b: 0, back: false }); K.pop(); }
   // name above
-  balcony(K, 0, F0 + 0.45, 3.0, 0.5, { stone: false, fancy: true });
+  balcony(K, 0, F0 + 0.45, 3.0, 0.5, {});
   enamel(K, 0x5a3270); K.box(0, F0 + 1.05, 0.62, 4.4, 0.85, 0.12, { b: 0.03 });
   plaque(C, 'HOTEL VERDURE', 0, F0 + 1.05, 0.68, 4.2, 0.72, { bg: '#5a3270', fg: '#ffe08a', size: 0.85, f: 0.06, d: 0.06 });
   for (const s of [-1, 1]) c.banner(C, s * 1.3, F0 + FH * 2 + 2.9, 0.45, 0.7, 2.6, PLUM, { trim: COL.gold, mark: c.polyPts(1, 4, HP), point: true, tail: 0.3 });

@@ -1,24 +1,25 @@
-import { FX, mix, mul, rgb, chamferRect, roundRect, archPts, circlePts, curve, sag } from '../../../../../hd/town/kit.js';
-import { PAL, FLOWERS, bush, tuft, flower, leaf, pot, wall, hole, glass, windowUnit, archWindow, roundWindow, door, gableRoof, gableFill, coneRoof, tiles, lantern, wallLantern, chimney, flowerBox } from '../../../../../hd/town/parts.js';
-import { CFX } from '../../../../../hd/world/civic/mat.js';
-import * as c from '../../../../../hd/world/civic/common.js';
+import { FX, mix, mul, archPts, circlePts, curve } from '../../../../hd/town/kit.js';
+import { PAL, bush, tuft, flower, leaf, wall, hole, glass, roundWindow, gableRoof, gableFill, coneRoof, tiles, lantern } from '../../../../hd/town/parts.js';
+import { CFX } from '../../../../hd/world/civic/mat.js';
+import * as c from '../../../../hd/world/civic/common.js';
 
 // Shared palette and architectural parts for the Celadon exteriors.
 
-export { FX, CFX, mix, mul, rgb, chamferRect, roundRect, archPts, circlePts, curve, sag, c };
-export { PAL, FLOWERS, bush, tuft, flower, leaf, pot, wall, hole, glass, windowUnit, archWindow, roundWindow, door, gableRoof, gableFill, coneRoof, tiles, lantern, wallLantern, chimney, flowerBox };
+export { FX, CFX, mix, mul, archPts, circlePts, curve, c };
+export { flower, leaf, wall, hole, glass, roundWindow, gableFill, coneRoof, lantern };
 
-export const { HP, TAU, Q } = c;
+export const { HP, TAU } = c;
+const { Q } = c;
 export const LOW = Q < 0.6;
 /** Scales a decoration count with quality. */
 export const cnt = (n, min = 1) => Math.max(min, Math.round(n * Math.min(1.2, Math.max(0.45, Q))));
 
 export const COL = {
   cream: 0xf4e8cf, ivory: 0xfff6e4, stone: 0xe6d6b8, stone2: 0xd8c6a6, base: 0xbfae92,
-  glaze: 0x4fa88c, glaze2: 0x74c4a4, jade: 0x2f7a68, jadeDark: 0x24584e, mint: 0xb8dcc4,
+  glaze: 0x4fa88c, glaze2: 0x74c4a4, jade: 0x2f7a68, mint: 0xb8dcc4,
   brass: 0xe2ac48, gold: 0xf2c458, iron: 0x2c3a3a, wood: 0x7a4e34,
 };
-export const STONES = [0xc8b89c, 0xd2c2a4, 0xbcac92, 0xcbbba0];
+const STONES = [0xc8b89c, 0xd2c2a4, 0xbcac92, 0xcbbba0];
 export const ASHLAR = [0xeee0c4, 0xe8d8ba, 0xf2e6ce, 0xe4d2b2];
 export const BLOOMS = {
   rose: [0xff5a78, 0xff9ab0, 0xfff2e6], gold: [0xffc43a, 0xfff4d8, 0xff9440], lilac: [0xb48cff, 0xe0c0ff, 0xfff4f0],
@@ -51,12 +52,8 @@ export const gableZ = (K, o) => glazed(K, () => c.gableZ(K, { lite: true, ...o }
 export const quadXY = (K, x0, y0, x1, y1, z = 0, k = 1) => K.face([[x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]], [0, 0, 1], k);
 /** Cheap raised block on the wall plane: front and four sides. */
 export function block(K, x, y, w, h, d, z = 0, k = 1) {
-  const x0 = x - w / 2, x1 = x + w / 2, y0 = y - h / 2, y1 = y + h / 2, z1 = z + d;
-  quadXY(K, x0, y0, x1, y1, z1, k);
-  K.face([[x0, y1, z1], [x1, y1, z1], [x1, y1, z], [x0, y1, z]], [0, 1, 0], k);
-  K.face([[x0, y0, z1], [x1, y0, z1], [x1, y0, z], [x0, y0, z]], [0, -1, 0], k * 0.75);
-  K.face([[x0, y0, z], [x0, y0, z1], [x0, y1, z1], [x0, y1, z]], [-1, 0, 0], k * 0.92);
-  K.face([[x1, y0, z], [x1, y0, z1], [x1, y1, z1], [x1, y1, z]], [1, 0, 0], k * 0.92);
+  // a box, so that distant views can drop the small ones
+  const k0 = K.k; K.k = k0 * k; K.box(x, y, z + d / 2, w, h, d, { b: 0, skip: 'z' }); K.k = k0;
 }
 /** Flat strip between two points on the XY plane. */
 export function strip(K, ax, ay, bx, by, w, z, k = 1) {
@@ -129,7 +126,7 @@ export function entablature(K, hw, hd, y, o = {}) {
   c.allSides(K, hw, hd, (w, i) => {
     if (o.frieze) { enamel(K, o.frieze); quadXY(K, -w - 0.1, y + 0.2 * s, w + 0.1, y + 0.54 * s, 0.15); }
     if (o.dots && !LOW) { brass(K, o.dots); for (let x = -w + 0.5; x < w - 0.2; x += o.gap ?? 1.1) { const r = 0.11 * s, yy = y + 0.37 * s; K.face([[x - r, yy, 0.17], [x, yy - r, 0.17], [x + r, yy, 0.17], [x, yy + r, 0.17]], [0, 0, 1]); } }
-    if (o.dentil !== false && (!LOW || i === 0)) {
+    if (!LOW || i === 0) {
       stoneM(K, col); const st = (o.step ?? 0.7) * (i === 0 ? 1 : 1.5);
       for (let x = -w + 0.3; x < w - 0.1; x += st) block(K, x, y + 0.72 * s, 0.2 * s, 0.2 * s, out * 0.7, 0.12, 0.95);
     }
@@ -195,7 +192,7 @@ export function win(K, h, o = {}) {
   if (o.rail) juliet(K, x, y0, w + 0.2, o.rail === true ? COL.iron : o.rail);
   if (o.flowers) fbox(K, x, y0 - 0.32, 0.22, w + 0.15, o.flowers, o.boxCol ?? COL.jade);
 }
-export function shutter(K, x, y, s, w, h, col) {
+function shutter(K, x, y, s, w, h, col) {
   const cx = x + (s * w) / 2;
   K.mat(col, 'wood'); block(K, cx, y, w, h, 0.06, 0.02);
   K.col(mul(col, 0.62)); quadXY(K, cx - w / 2 + 0.07, y - h / 2 + 0.08, cx + w / 2 - 0.07, y + h / 2 - 0.08, 0.085);
@@ -250,7 +247,7 @@ export function stoop(K, z, edge, w, o = {}) {
   const col = o.col ?? COL.stone, end = edge + (o.out ?? 0.55), len = end - z;
   stoneM(K, col);
   K.box(0, -0.08, z + (len - 0.3) / 2 - 0.1, w, 0.4, len - 0.1, { b: 0.03 });
-  K.col(mul(col, 0.93)); K.box(0, -0.1, end - 0.25, w + (o.flare ?? 0.5), 0.32, 0.5, { b: 0.03 });
+  K.col(mul(col, 0.93)); K.box(0, -0.1, end - 0.25, w + 0.5, 0.32, 0.5, { b: 0.03 });
   if (o.mat) {
     K.mat(o.mat, 'cloth'); const mw = Math.min(w - 0.4, o.mw ?? 1.8), ml = o.runner ? len - 0.3 : Math.min(0.7, len - 0.3);
     K.box(0, 0.125, z + ml / 2, mw, 0.02, ml, { b: 0 });
@@ -286,7 +283,7 @@ export function ironRail(K, a, b, h = 0.95, o = {}) {
   K.pop();
 }
 /** Flat Juliet balcony rail across a window. */
-export function juliet(K, x, y, w, col = COL.iron) {
+function juliet(K, x, y, w, col = COL.iron) {
   iron(K, col);
   const z = 0.2, h = 0.75;
   K.box(x, y + h, z, w + 0.1, 0.05, 0.06, { b: 0 }); K.box(x, y + 0.08, z, w, 0.04, 0.04, { b: 0 });
@@ -297,14 +294,13 @@ export function juliet(K, x, y, w, col = COL.iron) {
 }
 /** Stone balcony with iron railing projecting from the wall. */
 export function balcony(K, x, y, w, d = 0.9, o = {}) {
-  stoneM(K, o.slab ?? COL.ivory);
+  stoneM(K, COL.ivory);
   K.box(x, y - 0.09, d / 2, w, 0.18, d, { b: 0.04, skip: 'z' });
   K.box(x, y - 0.23, d / 2 - 0.06, w - 0.16, 0.1, d - 0.12, { b: 0.02, skip: 'zY' });
   const nc = Math.max(2, Math.round(w / 2.2) + 1);
-  for (let i = 0; i < nc; i++) corbel(K, x - w / 2 + 0.3 + ((w - 0.6) * i) / (nc - 1), y - 0.28, d * 0.8, 0.6, o.slab ?? COL.ivory);
-  const a = x - w / 2 + 0.08, b = x + w / 2 - 0.08, e = d - 0.08, ro = { col: o.iron, fancy: o.fancy };
-  if (o.stone) { c.balustrade(K, [a, y, e], [b, y, e], 0.9, o.slab ?? COL.ivory); for (const q of [a, b]) c.balustrade(K, [q, y, 0.1], [q, y, e], 0.9, o.slab ?? COL.ivory); }
-  else { ironRail(K, [a, y, e], [b, y, e], 0.95, ro); ironRail(K, [a, y, 0.02], [a, y, e], 0.95, { ...ro, knob: false, fancy: false }); ironRail(K, [b, y, e], [b, y, 0.02], 0.95, { ...ro, knob: false, fancy: false }); }
+  for (let i = 0; i < nc; i++) corbel(K, x - w / 2 + 0.3 + ((w - 0.6) * i) / (nc - 1), y - 0.28, d * 0.8, 0.6, COL.ivory);
+  const a = x - w / 2 + 0.08, b = x + w / 2 - 0.08, e = d - 0.08;
+  ironRail(K, [a, y, e], [b, y, e], 0.95, { fancy: o.fancy }); ironRail(K, [a, y, 0.02], [a, y, e], 0.95, { knob: false, fancy: false }); ironRail(K, [b, y, e], [b, y, 0.02], 0.95, { knob: false, fancy: false });
   if (o.flowers) {
     const m = Math.max(1, Math.round(w / 3));
     for (let i = 0; i < m; i++) fbox(K, x - w / 2 + ((i + 0.5) / m) * w, y + 0.78, e + 0.16, Math.min(1.6, (w / m) * 0.6), o.flowers, o.boxCol ?? COL.jade, true);
@@ -318,7 +314,7 @@ export function corbel(K, x, y, d, h, col = COL.ivory, w = 0.22) {
   K.pop();
 }
 /** Scrolled iron bracket. */
-export function bracket(K, x, y, d, h, col = COL.iron) {
+function bracket(K, x, y, d, h, col = COL.iron) {
   iron(K, col);
   K.tube([[x, y, 0], [x, y, d]], 0.03, 4);
   K.tube(curve([[x, y - h, 0], [x, y - h * 0.45, d * 0.25], [x, y - h * 0.12, d * 0.6], [x, y, d * 0.95]], 6), 0.025, 4);
@@ -389,7 +385,7 @@ function ivyLeaf(K, x, y, z, r, col) {
   const A = V(-0.5, 0, 0, 0.7), B = V(0, 0.85, 0.1, 1), T = V(1.1, 0, 0.45, 1.15), D = V(0, -0.85, 0.1, 1), M = V(0.15, 0, 0.4, 1.05);
   K.otri(A, B, M); K.otri(B, T, M); K.otri(T, D, M); K.otri(D, A, M);
 }
-const leafCol = (K, t = 0.5) => K.vary(mix(0x2c6a3a, 0x7cb444, Math.min(1, Math.max(0, t * 0.5 + K.rnd(0, 0.55)))), 0.1);
+const leafCol = (K, t = 0.5) => K.vary(mix(0x2e6238, 0x74a848, Math.min(1, Math.max(0, t * 0.45 + K.rnd(0, 0.5)))), 0.1);
 /** Hanging strand of leaves. */
 export function trail(K, x, y, z, len, flowers) {
   const n = Math.max(2, Math.round(len / (LOW ? 0.3 : 0.16)));
@@ -400,38 +396,56 @@ export function trail(K, x, y, z, len, flowers) {
     if (flowers && i % 3 === 1) flower(K, px, y - t * len, z + 0.1, 0.09, K.pick(flowers), [0, 0.3, 1]);
   }
 }
-/** Climbing ivy: branching stems covered in leaves. skip(x,y) keeps openings clear. */
+/** Climbing ivy. skip(x,y) keeps openings clear. */
 export function ivyPatch(K, x, y, h, spread = 1.2, o = {}) {
-  const z = o.z ?? 0.08, stems = o.stems ?? Math.max(2, Math.round(spread * 2.5)), dens = LOW ? 5 : 9;
-  for (let s = 0; s < stems; s++) {
-    const off = stems === 1 ? 0 : (s / (stems - 1) - 0.5) * 2, sh = h * (1 - Math.abs(off) * 0.45) * K.rnd(0.75, 1.05), ph = K.R() * 6;
-    const n = Math.round(sh * dens);
-    for (let i = 0; i < n; i++) {
-      const t = i / n, px = x + off * spread * (0.35 + t * 0.9) + Math.sin(t * 7 + ph) * 0.25 + K.rnd(-0.28, 0.28), py = y + t * sh + K.rnd(-0.1, 0.1);
-      if (o.skip?.(px, py)) continue;
-      ivyLeaf(K, px, py, z + K.rnd(0, 0.1), K.rnd(0.15, 0.24) * (1.15 - t * 0.45) * (o.s ?? 1), leafCol(K, t));
-      if (o.flowers && K.R() < (o.nf ?? 0.12)) flower(K, px, py, z + 0.2, 0.12, K.pick(o.flowers), [0, 0.3, 1]);
+  // a ragged mass that narrows as it climbs
+  const z = o.z ?? 0.08, ph = K.R() * 9, sc = o.s ?? 1, W = spread * 1.15;
+  const n = Math.round(h * W * (LOW ? 10 : 20) / (sc * sc));
+  const mid = (t) => x + Math.sin(t * 5 + ph) * spread * 0.3;
+  const half = (t) => W * (1.15 - 0.95 * t) * (0.8 + 0.35 * Math.sin(t * 8 + ph * 2));
+  // dark backing so the mass reads as one
+  K.mat(0x356a3a, 'leaf', FX.leaf);
+  const rows = Math.max(2, Math.round(h / 0.45));
+  for (let j = 0; j < rows; j++) {
+    const t = (j + 0.5) / rows, hw = half(t), m = Math.max(1, Math.round(hw * 2 / 0.5));
+    for (let i = 0; i < m; i++) {
+      const px = mid(t) + ((i + 0.5) / m - 0.5) * hw * 1.7 + K.rnd(-0.1, 0.1), py = y + t * h + K.rnd(-0.1, 0.1), r = Math.min(0.42, (hw / m) * 1.3 + 0.1);
+      if (o.skip?.(px, py) || o.skip?.(px + r * 0.6, py) || o.skip?.(px - r * 0.6, py)) continue;
+      const ci = K.v(px, py, z + 0.08, 0, 0.4, 1, 0, 0, 1.1), ids = [];
+      for (let k = 0; k < 6; k++) { const a = (k / 6) * TAU + j; ids.push(K.v(px + Math.cos(a) * r, py + Math.sin(a) * r, z, Math.cos(a) * 0.6, Math.sin(a) * 0.6 + 0.3, 1, 0, 0, 0.8)); }
+      for (let k = 0; k < 6; k++) K.otri(ci, ids[k], ids[(k + 1) % 6]);
     }
   }
+  for (let i = 0; i < n; i++) {
+    const t = Math.pow(K.R(), 1.2), u = K.rnd(-1, 1), px = mid(t) + u * half(t), py = y + t * h;
+    if (o.skip?.(px, py)) continue;
+    const r = K.rnd(0.18, 0.28) * (1.15 - t * 0.35) * sc * (LOW ? 1.3 : 1), edge = Math.abs(u);
+    ivyLeaf(K, px, py, z + (1 - edge) * 0.1 + K.rnd(0, 0.06), r, leafCol(K, 0.15 + t * 0.5 + (1 - edge) * 0.2 + K.rnd(-0.2, 0.3)));
+    if (o.flowers && K.R() < (o.nf ?? 0.12) * 0.6) flower(K, px, py, z + 0.24, 0.13, K.pick(o.flowers), [0, 0.3, 1]);
+  }
 }
-/** Predicate for keeping ivy off a list of holes. */
-export const clearOf = (holes, m = 0.15) => (x, y) => holes.some((h) => x > h.x0 - m && x < h.x1 + m && y > h.y0 - m && y < h.y1 + m);
+/** Predicate for keeping ivy off a list of holes and inside a wall of half width w. */
+export const clearOf = (holes, m = 0.05, w = 1e9) => (x, y) => Math.abs(x) > w || holes.some((h) => x > h.x0 - m && x < h.x1 + m && y > h.y0 - m && y < h.y1 + m);
 /** Garland of leaves and flowers along a sagging line. */
 export function garland(K, a, b, drop, flowers, n = 10) {
-  const m = cnt(n, 4);
+  const len = Math.hypot(b[0] - a[0], b[1] - a[1]), m = cnt(Math.max(n, len * 6), 4);
+  const P = (t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - drop * 4 * t * (1 - t), a[2] + (b[2] - a[2]) * t];
+  K.mat(0x2f6e3a, 'leaf', FX.leaf); K.tube(Array.from({ length: 9 }, (_, i) => P(i / 8)), (t) => 0.06 + 0.06 * Math.sin(t * Math.PI), 6);
   for (let i = 0; i <= m; i++) {
-    const t = i / m, x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t - drop * 4 * t * (1 - t), z = a[2] + (b[2] - a[2]) * t;
-    if (i % 2 === 0) clump(K, x, y, z, 0.24, 0.17, 0.17, PAL.leaf, 4);
-    else for (let k = 0; k < 3; k++) ivyLeaf(K, x + K.rnd(-0.15, 0.15), y + K.rnd(-0.1, 0.1), z + 0.05, 0.16, leafCol(K));
-    if (flowers) flower(K, x + K.rnd(-0.1, 0.1), y + K.rnd(-0.05, 0.08), z + 0.2, 0.12, flowers[i % flowers.length], [0, 0.3, 1]);
+    const t = i / m, [x, y, z] = P(t), th = 0.08 + 0.1 * Math.sin(t * Math.PI);
+    for (let k = 0; k < 3; k++) ivyLeaf(K, x + K.rnd(-0.1, 0.1), y + K.rnd(-th, th), z + 0.06 + k * 0.03, 0.15, leafCol(K, 0.3 + k * 0.25));
+    if (flowers && i % 2 === 0) flower(K, x + K.rnd(-0.08, 0.08), y + K.rnd(-th, th) * 0.7, z + 0.2, 0.13, flowers[(i / 2) % flowers.length], [0, 0.3, 1]);
   }
 }
 /** Wisteria or blossom clusters hanging from a point. */
 export function wisteria(K, x, y, z, len = 0.8, col = 0xb48cff) {
   K.mat(col, 'plain', FX.leaf);
-  const n0 = K.n;
-  K.lathe(x, y - len, z, [[0, 0, 1.25], [0.07, len * 0.35, 1.1], [0.13, len * 0.75, 0.95], [0.1, len, 0.75], [0, len * 1.05, 0.7]], 6, { crease: 0 });
-  return n0;
+  const n = LOW ? 3 : 5;
+  for (let i = 0; i < n; i++) {
+    const t = i / (n - 1), r = 0.13 - t * 0.08;
+    K.col(mix(col, 0xffffff, t * 0.45));
+    K.ball(x + Math.sin(i * 2.4) * 0.03, y - 0.08 - t * (len - 0.1), z + Math.cos(i * 2.4) * 0.03, r, (len / n) * 0.85, r, 6, 3, { ao: 0.3 });
+  }
 }
 /** Clipped ball topiary in a planter. */
 export function topiaryPot(K, x, y, z, s = 1, o = {}) {
@@ -439,10 +453,10 @@ export function topiaryPot(K, x, y, z, s = 1, o = {}) {
   if (o.round) { K.mat(col, 'plain', CFX.enamel); K.lathe(x, y, z, [[0.24 * s, 0, 0.7], [0.36 * s, 0.5 * s], [0.4 * s, 0.52 * s], [0.4 * s, 0.62 * s], [0, 0.6 * s, 0.5]], 12); brass(K); K.cyl(x, y + 0.4 * s, z, 0.345 * s, 0.36 * s, 0.06 * s, 12, { top: false }); }
   else {
     K.mat(col, 'plain', CFX.enamel); K.box(x, y + 0.32 * s, z, 0.7 * s, 0.64 * s, 0.7 * s, { b: 0.03, ao: 0.2 });
-    K.mat(o.edge ?? COL.ivory, 'plain', CFX.enamel); K.box(x, y + 0.64 * s, z, 0.78 * s, 0.08 * s, 0.78 * s, { b: 0.02 });
+    K.mat(COL.ivory, 'plain', CFX.enamel); K.box(x, y + 0.64 * s, z, 0.78 * s, 0.08 * s, 0.78 * s, { b: 0.02 });
     brass(K); for (const i of [-1, 1]) for (const j of [-1, 1]) K.ball(x + i * 0.35 * s, y + 0.72 * s, z + j * 0.35 * s, 0.05 * s, 0.05 * s, 0.05 * s, 6, 4);
   }
-  const g = o.leaf ?? 0x3c8a48, top = y + 0.66 * s;
+  const g = 0x3c8a48, top = y + 0.66 * s;
   if (o.kind === 'cone') {
     K.mat(g, 'leaf', FX.leaf); K.lathe(x, top, z, [[0.3 * s, 0, 0.7], [0.36 * s, 0.2 * s, 0.85], [0.2 * s, 0.9 * s], [0, 1.6 * s, 1.2]], 10, { crease: 0 });
     clump(K, x, top + 0.3 * s, z, 0.36 * s, 0.35 * s, 0.36 * s, g, 12); clump(K, x, top + 0.85 * s, z, 0.22 * s, 0.3 * s, 0.22 * s, g, 8);
@@ -463,7 +477,7 @@ export function trough(K, x, y, z, w, d = 0.6, o = {}) {
   const n = Math.max(1, Math.round(w / 0.7));
   for (let i = 0; i < n; i++) {
     const px = x - w / 2 + ((i + 0.5) / n) * w;
-    clump(K, px, y + h + 0.2, z, (w / n) * 0.7, 0.3 * (o.tall ?? 1), d * 0.55, o.leaf ?? mix(PAL.leafDark, PAL.leaf, K.rnd(0.4, 1)), 10);
+    clump(K, px, y + h + 0.2, z, (w / n) * 0.7, 0.3 * (o.tall ?? 1), d * 0.55, mix(PAL.leafDark, PAL.leaf, K.rnd(0.4, 1)), 10);
     if (o.flowers) for (let k = 0; k < cnt(5, 2); k++) { const a = K.rnd(0.2, 2.9), e = K.rnd(0.3, 1.3); flower(K, px + Math.cos(a) * Math.cos(e) * 0.4, y + h + 0.22 + Math.sin(e) * 0.3 * (o.tall ?? 1), z + Math.sin(a) * Math.cos(e) * d * 0.58, 0.11, K.pick(o.flowers), [Math.cos(a) * 0.5, 0.8, Math.sin(a)]); }
   }
 }
@@ -502,7 +516,7 @@ export function mansard(K, hw, hd, y, h, run, o = {}) {
   enamel(K, o.ridge ?? mul(col, 0.75));
   c.band(K, tw, td, ty - 0.1, [[0.1, 0, 0.8], [0.16, 0.1], [0.16, 0.22, 1.1], [0.05, 0.28, 1.1]]);
   const cap = o.cap ?? Math.min(tw, td) * 0.35, crun = o.capRun ?? Math.min(tw, td);
-  const R = c.hipRoof(K, tw, td, ty + 0.12, cap, { col: o.capCol ?? mix(col, 0x8a9a9a, 0.25), smooth: true, seams: LOW ? null : mul(col, 0.8), run: crun, flare: 0, thick: 0.05, trim: o.ridge ?? mul(col, 0.75), ridge: o.ridge ?? mul(col, 0.75), rr: 0.08, deck: o.deck ?? mul(col, 0.7) });
+  const R = c.hipRoof(K, tw, td, ty + 0.12, cap, { col: mix(col, 0x8a9a9a, 0.25), smooth: true, seams: LOW ? null : mul(col, 0.8), run: crun, flare: 0, thick: 0.05, trim: o.ridge ?? mul(col, 0.75), ridge: o.ridge ?? mul(col, 0.75), rr: 0.08, deck: o.deck ?? mul(col, 0.7) });
   return { top: ty + 0.15, tw, td, at, peak: R.top, R };
 }
 /** Round-headed dormer for a mansard, front at z=0. */
@@ -548,7 +562,7 @@ export function domeAwning(C, x, y, r, c1, c2 = 0xfff6e8, o = {}) {
 }
 
 // ---------------- signs ----------------
-export const SIGN = { bg: '#1f5a4e', fg: '#f6d27a', edge: '#d8a848', style: 'serif', track: 0.08, size: 0.78, frame: COL.brass, r: 0.04, f: 0.08, d: 0.1, shadow: 'rgba(0,0,0,0.55)' };
+const SIGN = { bg: '#1f5a4e', fg: '#f6d27a', edge: '#d8a848', style: 'serif', track: 0.08, size: 0.78, frame: COL.brass, r: 0.04, f: 0.08, d: 0.1, shadow: 'rgba(0,0,0,0.55)' };
 export const plaque = (C, text, x, y, z, w, h, o = {}) => c.sign(C, text, x, y, z, w, h, { ...SIGN, ...o });
 /** Swinging bracket sign perpendicular to the wall. fn(S) builds around the pivot, hanging down. */
 export function hangSign(C, x, y, fn, d = 1.3) {
@@ -563,10 +577,10 @@ export function hangSign(C, x, y, fn, d = 1.3) {
 /** Clock face on the XY plane. */
 export function clock(K, x, y, z, r, o = {}) {
   K.push(x, y, z);
-  K.mat(o.face ?? 0xfff4dc, 'plain', CFX.lamp); K.k = 0.72;
+  K.mat(0xfff4dc, 'plain', CFX.lamp); K.k = 0.72;
   c.disc(K, 0, 0, 0, r, 0.08, 32, 0);
-  brass(K, o.rim ?? COL.brass); K.torus(0, 0, 0.1, r + r * 0.04, r * 0.09, 32, 6); K.torus(0, 0, 0.09, r * 0.62, r * 0.015, 28, 3);
-  K.mat(o.ink ?? 0x24343a);
+  brass(K); K.torus(0, 0, 0.1, r + r * 0.04, r * 0.09, 32, 6); K.torus(0, 0, 0.09, r * 0.62, r * 0.015, 28, 3);
+  K.mat(0x24343a);
   for (let i = 0; i < 12; i++) {
     const a = (i / 12) * TAU, big = i % 3 === 0, l = big ? 0.24 : 0.14;
     K.rbox(Math.cos(a) * r * 0.8, Math.sin(a) * r * 0.8, 0.1, r * l, r * (big ? 0.08 : 0.045), 0.03, 0, 0, a, { b: 0 });
@@ -575,4 +589,24 @@ export function clock(K, x, y, z, r, o = {}) {
   hand(2.1, r * 0.55, r * 0.045, 0.12); hand(0.55, r * 0.8, r * 0.035, 0.16);
   brass(K); c.disc(K, 0, 0, 0.12, r * 0.08, 0.1, 10, 0.02);
   K.pop();
+}
+
+/** Display window with a lit interior and a discreet glint; fill(h, z) places goods inside. */
+export function showcase(K, h, o, fill) {
+  const d = o.d ?? 0.7, t = o.t ?? 0.14, frame = o.frame ?? COL.ivory;
+  K.mat(o.side ?? 0xe8d8c0, 'plaster'); c.reveal(K, h, d);
+  c.backdrop(K, h, -d, o.bg ?? 0xffe2b8);
+  fill?.(h, -d);
+  enamel(K, frame);
+  if (o.transom) K.box(h.x, h.y1 - o.transom, -0.05, h.w, 0.08, 0.08, { b: 0 });
+  for (const s of [-1, 1]) K.box(h.x + s * (h.w / 2 + t / 2 - 0.02), h.y, 0.06, t, h.h + t, 0.16, { skip: 'z' });
+  K.box(h.x, h.y1 + t / 2 - 0.02, 0.08, t * 2 + h.w, t, 0.2, { skip: 'z' });
+  K.box(h.x, h.y0 - t / 2 + 0.02, 0.12, t * 2 + h.w + 0.1, t, 0.28, { skip: 'z' });
+  // short glints tucked into the upper corner
+  const g = Math.min(0.7, h.w * 0.25, h.h * 0.3), x = h.x1 - 0.12, y = h.y1 - (o.transom || 0) - 0.12;
+  K.mat(0xe8f4f8, 'plain', CFX.room);
+  for (const [o2, w, l] of [[0.1, 0.07, 1], [0.3, 0.03, 0.7]]) {
+    const ax = x - o2 - g * 0.5, ay = y - g * l;
+    K.quad(...[[ax, ay], [ax + w, ay], [ax + w + g * 0.5 * l, y], [ax + g * 0.5 * l, y]].map(([a, b]) => K.rawUV(K.v(a, b, -0.03, 0, 0, 1), 0.5, 0.6)));
+  }
 }

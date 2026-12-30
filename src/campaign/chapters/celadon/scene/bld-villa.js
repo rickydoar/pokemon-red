@@ -1,4 +1,4 @@
-import { FX, CFX, mix, mul, c, HP, TAU, COL, ASHLAR, BLOOMS, hole, glass, wall, archPts, circlePts, curve, flower, coneRoof, brass, iron, enamel, stoneM, glazed, quadXY, block, strip, arc, moulding, roofOf, hip, gable, gableZ, gableFill, footing, rustic, pilaster, course, entablature, pediment, win, entry, stoop, ironRail, balcony, corbel, bracket, cresting, finial, stoneUrn, sconce, clump, fbox, trail, ivyPatch, clearOf, garland, wisteria, topiaryPot, trough, mansard, lucarne, domeAwning, stack, roundWindow, lantern } from './bld-kit.js';
+import { FX, mix, mul, c, HP, COL, ASHLAR, BLOOMS, hole, glass, wall, coneRoof, brass, iron, enamel, stoneM, glazed, strip, arc, moulding, roofOf, hip, gable, gableZ, gableFill, footing, rustic, course, entablature, win, entry, stoop, balcony, cresting, finial, sconce, clump, fbox, ivyPatch, clearOf, garland, wisteria, topiaryPot, trough, mansard, lucarne, domeAwning, stack, roundWindow, lantern } from './bld-kit.js';
 
 // Celadon townhouses. Each id picks its own silhouette, palette and a nod to the note on its door.
 
@@ -36,7 +36,7 @@ function slowpoke(K, x, y, z) {
   K.pop();
 }
 function note(K, s, col) {
-  K.push(0, 0, 0, 0, 0, 0, s); brass(K, col);
+  K.push(0, 0, 0, 0, 0, 0, s); K.mat(col, 'plain', FX.gloss);
   for (const o of [0, 0.5]) { K.ball(o, o * 0.2, 0, 0.16, 0.12, 0.06, 8, 6); K.box(o + 0.13, o * 0.2 + 0.35, 0, 0.05, 0.7, 0.05, { b: 0 }); }
   K.beam([0.13, 0.7, 0], [0.63, 0.8, 0], 0.12, 0.05, { up: [0, 0, 1], b: 0 });
   K.pop();
@@ -115,8 +115,8 @@ export function villa(C, b) {
         }
       });
     }
-    const skip = clearOf(all, S.win === 'shutter' ? 0.5 : 0.2);
-    if (front) ivyPatch(K, -sd * (w - 0.3), 0.2, H - 0.6, 0.8, { skip, z: 0.12, flowers: idx % 2 ? S.fl : null });
+    const skip0 = clearOf(all, 0, w), skip = (x, y) => skip0(x, y) || (S.win === 'shutter' && i !== 2 && all.some((h) => h !== D && Math.abs(x - h.x) < h.w / 2 + 0.35 && y > h.y0 && y < h.y1));
+    if (front) ivyPatch(K, -sd * (w - 0.7), 0.2, H - 0.6, 0.9, { skip, z: 0.12, flowers: idx % 2 ? S.fl : null });
     else if ((i + idx) % 2 === 0 || i === 2) ivyPatch(K, (idx % 2 ? 1 : -1) * (i === 2 ? 0 : 0.1), 0.2, H - 0.4, 1.1, { skip, z: 0.12, flowers: i === 2 ? null : S.fl2 });
   });
   if (S.win !== 'shutter') c.quoins(K, hw, hd, G0 + 0.1, H - 0.3, COL.ivory, 0.9);
@@ -196,7 +196,7 @@ export function villa(C, b) {
   if (S.porch === 'arch') {
     for (const s of [-1, 1]) { stoneM(K, COL.ivory); K.box(s * 1.25, 0.25, pd - 0.25, 0.4, 0.5, 0.4); K.cyl(s * 1.25, 0.5, pd - 0.25, 0.14, 0.12, G0 - 0.75, 10); K.box(s * 1.25, G0 - 0.2, pd - 0.25, 0.36, 0.16, 0.36); }
     stoneM(K, COL.ivory); K.box(0, G0 + 0.02, pd / 2, 3.0, 0.3, pd + 0.1, { b: 0.04 });
-    garland(K, [-1.3, G0 - 0.15, pd + 0.08], [1.3, G0 - 0.15, pd + 0.08], 0.3, S.fl, 9);
+    garland(K, [-1.3, G0 - 0.12, pd + 0.1], [1.3, G0 - 0.12, pd + 0.1], 0.28, S.fl, 9);
   } else if (S.porch === 'loggia') {
     const lw = hw - 0.2;
     stoneM(K, COL.ivory); K.box(0, G0 + 0.15, pd / 2, lw * 2 + 0.3, 0.3, pd + 0.1, { b: 0.04 });
@@ -221,7 +221,7 @@ export function villa(C, b) {
   if (S.porch === 'arch') lantern(K, 0, G0 - 0.45, 0.7, 1.0, COL.brass);
 
   // ---------- quirks ----------
-  if (S.quirk === 'notes') for (let k = 0; k < 3; k++) C.spin([-3.6, -1.9, 2.6][k], G0 + 1.9 + (k % 2) * 0.6, 1.6, [0, 1, 0], 1.5 + k * 0.3, (Q) => note(Q, 0.7, COL.gold), 0.6);
+  if (S.quirk === 'notes') for (let k = 0; k < 3; k++) C.spin([-3.9, -2.2, 2.8][k], G0 + 1.7 + (k % 2) * 0.7, 1.7, [0, 0, 1], 2 + k * 0.4, (Q) => note(Q, 1.0, [COL.gold, 0x3f78a0, 0xe0607a][k]), 0.25);
   K.pop();
   if (S.quirk === 'vane') {
     iron(K); K.cyl(-sd * 0.5, top - 0.2, 0, 0.04, 0.03, 1.6, 5);

@@ -1,4 +1,4 @@
-import { FX, CFX, mix, mul, c, HP, TAU, LOW, cnt, COL, ASHLAR, BLOOMS, hole, glass, wall, archPts, circlePts, curve, flower, leaf, brass, iron, enamel, stoneM, quadXY, block, strip, arc, moulding, archPath, roofOf, hip, gable, gableZ, gableFill, footing, rustic, pilaster, course, entablature, pediment, win, entry, stoop, ironRail, balcony, corbel, bracket, cresting, finial, stoneUrn, sconce, clump, fbox, trail, ivyPatch, clearOf, garland, wisteria, topiaryPot, trough, mansard, lucarne, domeAwning, stack, plaque, hangSign, lantern, roundWindow } from './bld-kit.js';
+import { showcase, FX, CFX, mix, mul, c, HP, TAU, COL, ASHLAR, BLOOMS, hole, wall, curve, flower, brass, iron, enamel, stoneM, block, strip, arc, moulding, roofOf, hip, gable, gableZ, gableFill, footing, rustic, pilaster, course, entablature, win, entry, stoop, balcony, corbel, cresting, finial, stoneUrn, ivyPatch, clearOf, topiaryPot, trough, mansard, lucarne, domeAwning, stack, plaque, hangSign, roundWindow } from './bld-kit.js';
 
 // Café Céladon and the Petal & Thread boutique.
 
@@ -47,7 +47,7 @@ const menu = {
 function shopPier(K, x, h, col, w = 0.4) {
   enamel(K, col); K.box(x, h / 2, 0.12, w, h, 0.26, { b: 0.03, skip: 'z' });
   K.box(x, 0.3, 0.15, w + 0.1, 0.6, 0.32, { b: 0.03, skip: 'z' });
-  corbel(K, x, h + 0.75, 0.42, 0.9, col, w);
+  corbel(K, x, h, 0.4, 0.7, col, w);
   brass(K); block(K, x, h * 0.55, w * 0.4, h * 0.6, 0.02, 0.25);
 }
 
@@ -65,7 +65,7 @@ export function diner(C, b) {
       enamel(K, BOTTLE); wall(K, -w, w, 0, F0, [D, ...ws]);
       entry(K, D, { col: TERRA, single: true, rise: 0.5, trim: COL.ivory, trimTex: 'plain', trimFx: CFX.enamel, wall: BOTTLE, wallTex: 'plain', fw: 0.14, key: false });
       ws.forEach((h, k) => {
-        c.shopWindow(K, h, { frame: COL.ivory, bg: 0xffdcae, side: 0xd8b088, d: 0.7, transom: 0.45 }, (q, z) => pastries(K, q, z, k));
+        showcase(K, h, { frame: COL.ivory, bg: 0xffdcae, side: 0xd8b088, d: 0.7, transom: 0.45 }, (q, z) => pastries(K, q, z, k));
         for (let j = 1; j < 6; j++) { enamel(K, COL.ivory); block(K, h.x0 + (h.w * j) / 6, h.y1 - 0.22, 0.04, 0.45, 0.04, -0.08); }
         enamel(K, mul(BOTTLE, 1.3)); for (const s of [-1, 1]) block(K, h.x + s * 0.8, 0.42, 1.3, 0.4, 0.05);
       });
@@ -81,7 +81,7 @@ export function diner(C, b) {
       const lo = xs.map((x) => hole(x, 2.2, 1.5, 2.1));
       rustic(K, -w, w, 0, F0, lo, ASHLAR[1], 0.6);
       lo.forEach((h, k) => { win(K, h, { arch: 0.5, frame: BOTTLE, wall: ASHLAR[1], lit: true, cols: 3, lite: i === 2 }); if (i === 3) c.awning(C, h.x, 1.9, h.y1 + 0.55, 0.8, 0.5, TERRA, 0xfff2dc); });
-      const skip = clearOf([...lo, ...up], 0.55);
+      const skip = clearOf([...lo, ...up], 0.3, w);
       if (i === 1) ivyPatch(K, 0, 0.3, 7, 1.0, { skip, z: 0.1, flowers: BLOOMS.coral });
       if (i === 2) ivyPatch(K, 1.9, 0.3, 6.5, 1.2, { skip, z: 0.1 });
       if (i === 3) ivyPatch(K, 0, 0.3, 6, 0.7, { skip, z: 0.1, flowers: BLOOMS.gold });
@@ -101,11 +101,13 @@ export function diner(C, b) {
   roundWindow(K, 0, H + 0.75, 0.5, { trim: COL.ivory, frame: BOTTLE, spokes: true, lit: true });
   K.pop();
   brass(K); K.lathe(0, R.top - 0.3, 0.6, [[0.5, 0], [0.2, 0.5], [0.15, 1.3], [0.5, 1.5]], 10);
-  C.spin(0, R.top + 1.85, 0.6, [0, 1, 0], 0.6, (S) => {
-    cup(S, 1.4);
+  C.spin(0, R.top + 2.05, 0.6, [0, 1, 0], 0.8, (S) => {
+    S.push(0, 0, 0, 0, 0.28); cup(S, 1.7); S.pop();
+    S.push(0, 0.3, 0.2, 0, 0, 0, 1.2);
     S.mat(0xffffff, 'plain', CFX.enamel);
     for (const o of [-0.3, 0.3]) S.tube(curve([[o, 0.7, 0], [o + 0.2, 1.1, 0], [o - 0.15, 1.5, 0], [o + 0.1, 1.95, 0]], 10), (t) => 0.1 * Math.sin(t * Math.PI) + 0.02, 6);
-  });
+    S.pop();
+  }, 0.7);
   K.push(-hw, 0, hd - 0.6, -HP);
   hangSign(C, 0, 5.6, (S) => { enamel(S, BOTTLE); S.push(0, 0, 0, 0, HP); S.cyl(0, -0.05, 0, 0.45, 0.45, 0.1, 16, { bottom: true }); S.pop(); brass(S); S.torus(0, 0, 0, 0.45, 0.05, 16, 4); for (const f of [-1, 1]) { S.push(0, 0, f * 0.06, 0, 0, 0, [1, 1, 0.3]); cup(S, 0.3); S.pop(); } });
   K.pop();
@@ -131,14 +133,14 @@ const ROSE = 0xd8607e, BLUSH = 0xf8dcd8, MAUVE = 0x8a4a78;
 /** Kimono on a T-stand. */
 function kimono(K, x, y, z, col, col2, s = 1) {
   K.push(x, y, z, 0, 0, 0, s);
-  K.mat(0x3a2a28, 'wood'); K.box(0, 0.03, 0, 0.6, 0.06, 0.3, { b: 0 }); K.box(0, 1.0, -0.06, 0.05, 2.0, 0.05, { b: 0 }); K.box(0, 1.85, -0.06, 1.5, 0.05, 0.05, { b: 0 });
+  K.mat(0x3a2a28, 'wood'); K.box(0, 0.03, 0, 0.6, 0.06, 0.3, { b: 0 }); K.box(0, 1.0, -0.06, 0.05, 2.0, 0.05, { b: 0 }); K.box(0, 1.85, -0.06, 1.36, 0.05, 0.05, { b: 0 });
   K.mat(col, 'plain', CFX.enamel);
   K.grid(4, 6, (u, v) => [(u - 0.5) * (0.62 + (1 - v) * 0.12), 0.2 + v * 1.65, Math.sin(u * 9) * 0.015], { col: (u, v) => mix(col2, col, Math.min(1, v * 1.6)) });
-  for (const q of [-1, 1]) K.grid(2, 3, (u, v) => [q * (0.3 + u * 0.42), 1.85 - v * (0.75 - (u > 0.9 ? 0.05 : 0)), 0.005], { col: (u, v) => mix(col, col2, v * 0.8) });
+  for (const q of [-1, 1]) K.grid(2, 3, (u, v) => [q * (0.3 + u * 0.36), 1.85 - v * (0.8 - (u > 0.9 ? 0.06 : 0)), 0.005], { col: (u, v) => mix(col, col2, v * 0.8), n: () => [0, 0, 1] });
   enamel(K, COL.gold); block(K, 0, 1.2, 0.66, 0.26, 0.03, 0.01);
   enamel(K, 0xc8304a); block(K, 0, 1.2, 0.67, 0.04, 0.04, 0.01);
   K.mat(0xfff8f0); strip(K, -0.16, 1.85, 0.05, 1.35, 0.07, 0.03); strip(K, 0.16, 1.85, -0.02, 1.5, 0.07, 0.035);
-  for (let i = 0; i < 9; i++) { const px = i < 5 ? K.rnd(-0.25, 0.25) : (i % 2 ? 1 : -1) * K.rnd(0.4, 0.65), py = i < 5 ? K.rnd(0.3, 0.95) : K.rnd(1.2, 1.7); flower(K, px, py, 0.04, 0.07, i % 2 ? 0xffffff : 0xffe0a0, [0, 0, 1]); }
+  for (let i = 0; i < 9; i++) { const px = i < 5 ? K.rnd(-0.25, 0.25) : (i % 2 ? 1 : -1) * K.rnd(0.4, 0.58), py = i < 5 ? K.rnd(0.3, 0.95) : K.rnd(1.2, 1.7); flower(K, px, py, 0.04, 0.07, i % 2 ? 0xffffff : 0xffe0a0, [0, 0, 1]); }
   K.pop();
 }
 function parasol(K, x, y, z, r, col, tilt = 1.1, ry = 0) {
@@ -166,10 +168,10 @@ export function boutique(C, b) {
       enamel(K, MAUVE); wall(K, -w, w, 0, F0, [D, ...ws]);
       entry(K, D, { col: ROSE, single: true, rise: 0.85, trim: COL.ivory, trimTex: 'plain', trimFx: CFX.enamel, wall: MAUVE, wallTex: 'plain', fw: 0.14, key: COL.brass });
       ws.forEach((h, k) => {
-        c.shopWindow(K, h, { frame: COL.gold, bg: 0xffe4e8, side: 0xe8b8c4, d: 0.75 }, (q, z) => {
-          if (k === 0) { kimono(K, q.x - 0.65, q.y0, z + 0.3, 0xe84a6a, 0xffb0c0, 1.0); kimono(K, q.x + 0.7, q.y0, z + 0.45, 0x5a6ad8, 0xa8c8ff, 1.0); }
+        showcase(K, h, { frame: COL.gold, bg: 0xffe4e8, side: 0xe8b8c4, d: 0.75 }, (q, z) => {
+          if (k === 0) { kimono(K, q.x - 0.72, q.y0 + 0.1, z + 0.3, 0xe84a6a, 0xffb0c0, 1.0); kimono(K, q.x + 0.72, q.y0 + 0.1, z + 0.4, 0x5a6ad8, 0xa8c8ff, 1.0); }
           else {
-            kimono(K, q.x - 0.5, q.y0, z + 0.3, 0x3aa888, 0xf0e080, 1.0);
+            kimono(K, q.x - 0.6, q.y0 + 0.1, z + 0.3, 0x3aa888, 0xf0e080, 1.0);
             parasol(K, q.x + 0.8, q.y0 + 1.5, z + 0.4, 0.55, 0xb060d0, 1.3, -0.2);
             for (let j = 0; j < 4; j++) { enamel(K, [0xff8aa8, 0xffd060, 0x80c0f0, 0xc090f0][j]); K.push(q.x + 0.5 + (j % 3) * 0.3 + (j > 2 ? 0.15 : 0), q.y0 + 0.14 + (j > 2 ? 0.25 : 0), z + 0.2, 0, HP); K.cyl(0, 0, 0, 0.14, 0.14, 0.4, 10); K.pop(); }
           }
@@ -184,13 +186,12 @@ export function boutique(C, b) {
       plaque(C, 'Petal & Thread', 0, 4.12, 0.3, 6.0, 0.7, { bg: '#fff0f0', fg: '#b03a68', edge: '#e0a0b0', size: 0.95, track: 0.04, f: 0.05, d: 0.05, shadow: 'rgba(200,80,120,0.25)' });
       for (const s of [-1, 1]) { K.push(s * 4.2, 4.12, 0.36); blossom(K, 0.3); K.pop(); }
       balcony(K, 0, F0 + 0.62, 2.8, 0.7, { flowers: BLOOMS.rose, boxCol: ROSE });
-      garland(K, [-w + 0.3, H - 0.35, 0.2], [-1.6, H - 0.35, 0.2], 0.3, BLOOMS.rose, 10);
-      garland(K, [1.6, H - 0.35, 0.2], [w - 0.3, H - 0.35, 0.2], 0.3, BLOOMS.rose, 10);
+      for (const s of [-1, 1]) { ivyPatch(K, s * (w - 0.55), F0 + 0.2, 2.6, 0.5, { flowers: BLOOMS.rose, nf: 0.35, skip: clearOf(up, 0.1, w) }); }
     } else {
       const lo = xs.map((x) => hole(x, 2.2, 1.3, 2.2));
       K.mat(0xf0ccc8, 'plaster'); wall(K, -w, w, 0, F0, lo);
       lo.forEach((h, k) => win(K, h, { arch: true, wall: 0xf0ccc8, wallTex: 'plaster', frame: 0xffffff, lit: k === 1, curtain: 0xffb8c8, lite: i === 2 }));
-      const skip = clearOf([...lo, ...up], 0.2);
+      const skip = clearOf([...lo, ...up], 0, w);
       ivyPatch(K, i % 2 ? 0 : -1.7, 0.3, 6.8, 1.0, { skip, z: 0.1, flowers: BLOOMS.rose, nf: 0.18 });
     }
   });

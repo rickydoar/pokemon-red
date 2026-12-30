@@ -1,10 +1,10 @@
-import { FX, CFX, mix, mul, c, HP, TAU, LOW, COL, RAINBOW, hole, glass, wall, archPts, circlePts, roundRect, curve, brass, iron, enamel, stoneM, quadXY, block, strip, arc, moulding, archPath, entry, stoop, plaque, roundWindow } from './bld-kit.js';
+import { showcase, FX, CFX, c, HP, TAU, LOW, RAINBOW, hole, wall, curve, brass, iron, enamel, quadXY, block, strip, arc, moulding, entry, stoop } from './bld-kit.js';
 import { FxKit, LIGHT } from './bld-fx.js';
 
 // Rocket Game Corner: an Art Deco arcade in crimson and gold, lit by neon and chasing bulbs.
 
-const RED = 0xc8243c, DEEP = 0x7a1830, PLUM = 0x2e1a3a, GOLD = 0xf0b838, CREAM = 0xffe8c0;
-const BULB = 0xffc860, PINK = 0xff3a8a, CYAN = 0x30d8ff, LIME = 0x80ff60, AMBER = 0xffa020;
+const RED = 0xc8243c, DEEP = 0x7a1830, PLUM = 0x2e1a3a, GOLD = 0xf0b838;
+const BULB = 0xffc860, PINK = 0xff3a8a, CYAN = 0x30d8ff, AMBER = 0xffa020;
 
 const star = (r, n = 5, k = 0.45, a0 = HP) => Array.from({ length: n * 2 }, (_, i) => { const a = a0 + (i / (n * 2)) * TAU, q = i % 2 ? r * k : r; return [Math.cos(a) * q, Math.sin(a) * q]; });
 
@@ -62,7 +62,7 @@ const poster = (k) => ({
 });
 
 /** The Rocket "R", extruded, centred on the origin. */
-function rocketR(K, s, d, col = 0xe8202e, fx = CFX.enamel) {
+function rocketR(K, s, d, col, fx) {
   K.push(0, 0, 0, 0, 0, 0, s); K.mat(col, 'plain', fx);
   const o = { b: 0.03, back: true };
   K.extrude([[-0.55, -0.8], [-0.15, -0.8], [-0.15, 0.8], [-0.55, 0.8]], -d, d, o);
@@ -74,13 +74,13 @@ function rocketR(K, s, d, col = 0xe8202e, fx = CFX.enamel) {
 function coin(K, r) {
   brass(K, GOLD);
   K.push(0, 0, 0, 0, HP); K.lathe(0, -r * 0.12, 0, [[0, 0.03 * r], [r * 0.8, 0.03 * r], [r * 0.85, 0], [r, 0], [r * 1.02, r * 0.12], [r, r * 0.24], [r * 0.85, r * 0.24], [r * 0.8, r * 0.21], [0, r * 0.21]], 28); K.pop();
-  rocketR(K, r * 0.72, r * 0.16, 0xe8202e, CFX.lamp);
+  for (const s of [0, Math.PI]) { K.push(0, 0, 0, s); K.push(0, 0, r * 0.12); rocketR(K, r * 0.7, 0.06, 0xd01828, FX.gloss); K.pop(); K.pop(); }
 }
 
 export function corner(C, b) {
   const { K } = C, E = b.d / 2, hw = b.w / 2 - 0.4, hd = E - 1.0, zc = -0.5, H = 7.4, r = 1.6;
   const L = new FxKit(C);
-  const bulb = (x, y, z, i, col = BULB, mode = LIGHT.chase, s = 0.085) => { L.set(col, i, mode, mode === LIGHT.chase ? 7 : 1.2, 0); L.ball(x, y, z, s, s, s, 6, 4, { ao: 0 }); };
+  const bulb = (x, y, z, i, col = BULB, mode = LIGHT.chase, s = 0.1) => { L.set(col, i, mode, mode === LIGHT.chase ? 7 : 1.2, 0); L.ball(x, y, z, s, s, s, 5, 3, { ao: 0 }); };
   /** Bulbs spaced along a polyline in the current frame. */
   const chase = (pts, gap = 0.42, col = BULB, mode, s) => L.here(() => {
     let i = 0, acc = 0; const g = LOW ? gap * 1.5 : gap;
@@ -106,7 +106,7 @@ export function corner(C, b) {
   enamel(K, DEEP); c.band(K, hw, hd, H - 0.3, [[0.1, 0, 0.8], [0.35, 0.2], [0.4, 0.6], [0.4, 1.0], [-0.1, 1.0]], { r });
   brass(K, GOLD); c.band(K, hw, hd, H + 0.6, [[0.45, 0], [0.48, 0.1], [0.4, 0.2], [-0.1, 0.2]], { r });
   c.band(K, hw, hd, H - 0.05, [[0.42, 0], [0.42, 0.1]], { r });
-  K.mat(0x4a3a50); c.roundBody(K, hw, hd, r, H, H + 0.3, { cap: true });
+  K.mat(0x6a2a44); c.roundBody(K, hw, hd, r, H, H + 0.3, { cap: true });
   // neon racing around the parapet
   const ring = (y, e) => {
     const p = [];
@@ -148,7 +148,7 @@ export function corner(C, b) {
       if (i === 2 && k % 2 === 0) C.text('', x, 2.5, 0.08, pw - 0.2, 2.4, poster(k === 2 ? 0 : 1), 192);
       else {
         // sunburst grille
-        K.mat(0xff9a50, 'plain', CFX.room); c.backdrop(K, hole(x, 2.5, pw - 0.2, 2.4), 0.07, k % 2 ? 0xff7aa8 : 0xffb860);
+        c.backdrop(K, hole(x, 2.5, pw - 0.2, 2.4), 0.07, k % 2 ? 0xff7aa8 : 0xffb860);
         brass(K, GOLD); for (let q = 1; q < 8; q++) { const a = (q / 8) * Math.PI, ex = Math.cos(a) * 3, ey = Math.sin(a) * 3, t = Math.min(1, (pw / 2 - 0.1) / Math.max(1e-3, Math.abs(ex)), 2.4 / ey); strip(K, x, 1.3, x + ex * t, 1.3 + ey * t, 0.07, 0.1); }
         enamel(K, RED); K.face(arc(x, 1.3, 0.6, 0.6, 10).map(([a, q]) => [a, q, 0.12]), [0, 0, 1]);
       }
@@ -164,15 +164,15 @@ export function corner(C, b) {
   const fw = hw - r, D = hole(0, 1.75, 3.4, 3.3), ws = [hole(-5.6, 2.2, 3.2, 2.4), hole(5.6, 2.2, 3.2, 2.4)];
   enamel(K, RED); wall(K, -fw, fw, 0, H, [D, ...ws], [0.85, 1, 0.85]);
   enamel(K, PLUM); for (const s of [-1, 1]) block(K, s * (1.9 + (fw - 1.9) / 2), 0.25, fw - 1.9, 0.9, 0.1);
-  entry(K, D, { col: GOLD, bar: GOLD, trim: GOLD, trimTex: 'plain', trimFx: FX.gloss, reveal: DEEP, wall: RED, wallTex: 'plain', rise: 0.5, d: 0.4, fw: 0.25, key: false, pull: true, tint: 0xffb0d0 });
+  entry(K, D, { col: DEEP, bar: GOLD, trim: GOLD, trimTex: 'plain', trimFx: FX.gloss, reveal: DEEP, wall: RED, wallTex: 'plain', rise: 0.5, d: 0.4, fw: 0.25, key: false, pull: true, tint: 0xff80c0 });
   ws.forEach((h, k) => {
-    c.shopWindow(K, h, { frame: GOLD, bg: k ? 0xff8ac0 : 0xb090ff, side: 0x5a2a60, d: 0.7, t: 0.16 }, (q, z) => {
+    showcase(K, h, { frame: GOLD, bg: k ? 0xff8ac0 : 0xb090ff, side: 0x5a2a60, d: 0.7, t: 0.16 }, (q, z) => {
       for (let j = 0; j < 3; j++) cabinet(K, q.x + (j - 1) * 1.0, q.y0, z + 0.35, [0xe83a5a, 0x3a8ae8, 0xf0b030][(j + k) % 3], j + k);
     });
     chase(rectPts(h.x, h.y, h.w + 0.5, h.h + 0.5, 0.12), 0.4);
     enamel(K, DEEP); moulding(K, rectPts(h.x, h.y, h.w + 0.14, h.h + 0.14, 0).map(([a, q]) => [a, q]), 0.24, 0.08);
   });
-  // ticket-window style gold pilasters
+  // gilded pilasters
   for (const s of [-1, 1]) {
     for (const x of [2.9, 7.85]) { enamel(K, DEEP); block(K, s * x, 2.2, 0.5, 4.4, 0.25); brass(K, GOLD); for (const o of [-0.13, 0.13]) block(K, s * x + o, 2.2, 0.08, 4.2, 0.08, 0.25); }
     neon([[s * 2.35, 0.4, 0.12], [s * 2.35, 3.5, 0.12]], CYAN, 0.05);
@@ -197,28 +197,32 @@ export function corner(C, b) {
   L.here(() => { for (let i = 0; i < 4; i++) for (let j = 0; j < 11; j++) { L.set(i % 2 ? PINK : BULB, i + Math.abs(j - 5), LIGHT.chase, 6, 0); L.lathe((j - 5) * 0.62, my - 0.15, 0.3 + i * 0.45, [[0, -0.06], [0.1, 0]], 6); } });
 
   // stepped deco tower
-  const tiers = [[4.2, 5.4, 10.3], [3.2, 10.3, 12.1], [2.1, 12.1, 13.5]];
+  const tiers = [[3.9, 5.4, 10.6], [3.0, 10.6, 12.4], [2.0, 12.4, 13.8]];
   tiers.forEach(([w, y0, y1], k) => {
-    enamel(K, k % 2 ? DEEP : RED); K.box(0, (y0 + y1) / 2, -1.6, w * 2, y1 - y0, 3.8, { b: 0.06 });
-    brass(K, GOLD); K.box(0, y1, -1.6, w * 2 + 0.2, 0.2, 4.0, { b: 0.04 });
-    for (const s of [-1, 1]) { for (let j = 0; j < 3; j++) block(K, s * (w - 0.15 - j * 0.22), (y0 + y1) / 2, 0.1, y1 - y0 - 0.2 - j * 0.3, 0.1, 0.3); }
+    enamel(K, k % 2 ? DEEP : RED); K.box(0, (y0 + y1) / 2, -1.4, w * 2, y1 - y0, 4.0, { b: 0.06 });
+    brass(K, GOLD); K.box(0, y1, -1.4, w * 2 + 0.2, 0.2, 4.2, { b: 0.04 });
+    for (const s of [-1, 1]) { for (let j = 0; j < 3; j++) block(K, s * (w - 0.15 - j * 0.22), (y0 + y1) / 2, 0.1, y1 - y0 - 0.2 - j * 0.3, 0.1, 0.6); }
+    if (k < 2) for (const s of [-1, 1]) chase([[s * (w + 0.05), y0 + 0.2, 0.7], [s * (w + 0.05), y1, 0.7], [s * tiers[k + 1][0], y1 + 0.15, 0.7]], 0.4);
   });
+  K.push(0, 0.3, 0.3);
   // sunburst fan behind the tower
-  const fy = 8.6, fr = 6.6;
-  for (let i = 0; i < 13; i++) {
-    const a0 = (i / 13) * Math.PI, a1 = ((i + 1) / 13) * Math.PI, rr = i % 2 ? fr * 0.82 : fr;
+  K.push(0, -0.3, -0.3);
+  const fy = 8.4, fr = 8.4;
+  for (let i = 0; i < 15; i++) {
+    const a0 = 0.12 + (i / 15) * (Math.PI - 0.24), a1 = 0.12 + ((i + 1) / 15) * (Math.PI - 0.24), rr = i % 2 ? fr * 0.84 : fr;
     K.mat(i % 2 ? GOLD : RED, 'plain', i % 2 ? FX.gloss : CFX.enamel);
-    K.extrude([[0, fy], [Math.cos(a0) * rr, fy + Math.sin(a0) * rr], [Math.cos((a0 + a1) / 2) * rr * 1.06, fy + Math.sin((a0 + a1) / 2) * rr * 1.06], [Math.cos(a1) * rr, fy + Math.sin(a1) * rr]], -2.2, -1.9, { b: 0 });
+    K.extrude([[0, fy], [Math.cos(a0) * rr, fy + Math.sin(a0) * rr], [Math.cos((a0 + a1) / 2) * rr * 1.06, fy + Math.sin((a0 + a1) / 2) * rr * 1.06], [Math.cos(a1) * rr, fy + Math.sin(a1) * rr]], -2.6, -2.3, { b: 0 });
     const am = (a0 + a1) / 2;
-    chase([[Math.cos(am) * 3.6, fy + Math.sin(am) * 3.6, -1.82], [Math.cos(am) * (rr - 0.3), fy + Math.sin(am) * (rr - 0.3), -1.82]], 0.45, i % 2 ? 0xfff0c0 : PINK, LIGHT.chase, 0.1);
+    for (const z of [-2.22, -2.68]) chase([[Math.cos(am) * 4.4, fy + Math.sin(am) * 4.4, z], [Math.cos(am) * (rr - 0.3), fy + Math.sin(am) * (rr - 0.3), z]], 0.6, i % 2 ? 0xfff0c0 : 0xffd060, LIGHT.chase, 0.13);
   }
-  enamel(K, PLUM); K.extrude(arc(0, fy, 4.0, 4.0, 20), -2.3, -1.8, { b: 0 });
+  enamel(K, PLUM); K.extrude(arc(0, fy, 4.3, 4.3, 20), -2.75, -2.2, { b: 0 });
+  K.pop();
   // medallion on the tower face
   enamel(K, PLUM); c.disc(K, 0, 7.85, 0.3, 1.9, 0.15, 32, 0.04);
   brass(K, GOLD); K.torus(0, 7.85, 0.45, 1.95, 0.14, 32, 6);
   chase(arc(0, 7.85, 1.65, 1.65, 24, 0, TAU).map(([x, y]) => [x, y, 0.5]), 0.38);
   neon(arc(0, 7.85, 2.25, 2.25, 32, 0, TAU).map(([x, y]) => [x, y, 0.4]), PINK, 0.06);
-  K.push(0, 7.85, 0.55); rocketR(K, 1.35, 0.12, 0xff3040, CFX.pulse); K.pop();
+  K.push(0, 7.85, 0.55); rocketR(K, 1.35, 0.12, 0xc8101c, CFX.lamp); K.pop();
   enamel(K, PLUM); block(K, 0, 11.2, 4.6, 1.2, 0.1, 0.3);
   C.text('', 0, 11.2, 0.42, 4.4, 1.05, neonArt('ROCKET', '#ffd0d0', '#ff2030', { bg2: '#5a0a18' }), 128);
   L.here(() => { for (let i = 0; i < 5; i++) { L.set(AMBER, i, LIGHT.chase, 6, 0); L.box((i - 2) * 0.5, 12.8, 0.36, 0.22, 0.9 - Math.abs(i - 2) * 0.2, 0.1, { b: 0 }); } });
@@ -227,7 +231,7 @@ export function corner(C, b) {
 
   // upper front: neon stars and slot reels
   for (const s of [-1, 1]) {
-    const x = s * 6.2;
+    const x = s * 6.1;
     enamel(K, PLUM); block(K, x, 6.0, 3.4, 1.9, 0.1);
     brass(K, GOLD); moulding(K, rectPts(x, 6.0, 3.4, 1.9, 0).map(([a, q]) => [a, q]), 0.12, 0.16);
     for (let j = 0; j < 3; j++) {
@@ -242,11 +246,12 @@ export function corner(C, b) {
       K.pop();
     }
     // rooftop star
-    brass(K, GOLD); K.cyl(x, H + 0.5, -0.6, 0.08, 0.08, 1.6, 6);
-    C.spin(x, H + 2.9, -0.6, [0, 0, 1], s * 0.8, (S) => { brass(S, GOLD); S.extrude(star(1.1), -0.12, 0.12, { b: 0.05 }); S.mat(s < 0 ? PINK : CYAN, 'plain', CFX.pulse); S.extrude(star(0.7), -0.16, 0.16, { b: 0 }); });
+    brass(K, GOLD); K.cyl(x, H + 0.5, -0.5, 0.08, 0.08, 2.4, 6);
+    C.spin(x, H + 2.9, -0.3, [0, 0, 1], s * 0.8, (S) => { brass(S, GOLD); S.extrude(star(1.1), -0.12, 0.12, { b: 0.05 }); S.mat(s < 0 ? PINK : CYAN, 'plain', CFX.pulse); S.extrude(star(0.7), -0.16, 0.16, { b: 0 }); });
   }
   // blade sign on the corner
-  K.push(hw - 1.0, 0, -1.0, 0.75);
+  K.pop();
+  K.push(-hw + 1.0, 0, -1.0, -0.5);
   brass(K, GOLD); for (const y of [5.2, 8.8]) K.box(0, y, 0.6, 0.12, 0.12, 1.4, { b: 0 });
   enamel(K, DEEP); K.box(0, 7.0, 1.75, 0.4, 5.0, 1.3, { b: 0.06 });
   for (const s of [-1, 1]) {
@@ -260,15 +265,12 @@ export function corner(C, b) {
   K.pop();
 
   // rear billboard facing the plaza
-  K.push(0, H + 0.3, -hd + 1.2, Math.PI);
+  K.push(0, H + 0.3, -hd + 0.9, Math.PI);
   iron(K); for (const x of [-4, 0, 4]) { K.box(x, 1.2, -0.3, 0.2, 2.4, 0.2, { b: 0 }); K.beam([x, 0, -1.8], [x, 3.5, -0.3], 0.12, 0.12, { b: 0 }); }
   enamel(K, DEEP); K.box(0, 2.9, 0, 11, 3.0, 0.4, { b: 0.06 });
   C.text('', 0, 2.9, 0.22, 10.2, 2.3, neonArt('GAME CORNER', '#fff6c8', '#ff2a6a'), 160);
   chase(rectPts(0, 2.9, 10.7, 2.7, 0.26), 0.45, BULB, LIGHT.chase, 0.1);
-  K.push(0, 5.6, 0); brass(K, GOLD); K.push(0, 0, 0, 0, HP); K.cyl(0, -0.15, 0, 1.3, 1.3, 0.3, 24, { bottom: true }); K.pop(); rocketR(K, 1.1, 0.22, 0xff3040, CFX.pulse); K.pop();
   K.pop();
-  // rooftop vents
-  for (const s of [-1, 1]) { K.mat(0x8a8494, 'plain', FX.gloss); K.box(s * 6.5, H + 0.8, -0.5, 1.6, 1.0, 1.2, { b: 0.05 }); K.cyl(s * 6.5, H + 1.3, -0.5, 0.4, 0.4, 0.3, 10); }
   K.pop();
 
   // red carpet and velvet ropes, inside the footprint

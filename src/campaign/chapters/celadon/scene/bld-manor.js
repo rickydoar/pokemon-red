@@ -1,4 +1,4 @@
-import { FX, CFX, mix, mul, c, HP, TAU, LOW, COL, ASHLAR, BLOOMS, hole, glass, wall, archPts, circlePts, brass, iron, enamel, stoneM, quadXY, block, arc, moulding, footing, rustic, courses, pilaster, course, entablature, pediment, win, entry, stoop, ironRail, balcony, corbel, cresting, finial, stoneUrn, sconce, clump, fbox, trail, ivyPatch, clearOf, garland, wisteria, topiaryPot, trough, mansard, lucarne, stack, plaque, lantern, flower } from './bld-kit.js';
+import { c, TAU, COL, ASHLAR, BLOOMS, hole, wall, archPts, brass, iron, enamel, stoneM, block, arc, moulding, footing, rustic, courses, pilaster, course, entablature, pediment, win, entry, stoop, balcony, cresting, finial, sconce, trail, ivyPatch, clearOf, garland, wisteria, topiaryPot, trough, mansard, lucarne, stack, plaque } from './bld-kit.js';
 
 // Celadon Mansion: a Second Empire house with a tall mansard, iron balconies and ivy.
 
@@ -14,7 +14,7 @@ function crest(K, x, y, z, r) {
   K.torus(r * 0.42, -r * 0.02, 0.15, r * 0.12, r * 0.035, 10, 4);
   block(K, 0, -r * 0.36, r * 0.9, r * 0.08, 0.06, 0.12);
   for (const s of [-1, 0, 1]) K.tube([[s * r * 0.16, r * 0.25, 0.15], [s * r * 0.16 + r * 0.06, r * 0.38, 0.15], [s * r * 0.16, r * 0.52, 0.15]], r * 0.025, 4);
-  for (const s of [-1, 1]) for (let i = 0; i < 6; i++) { const a = -1.3 + i * 0.32; K.rbox(s * Math.cos(a) * r * 1.25, Math.sin(a) * r * 1.25, 0.06, r * 0.36, r * 0.16, 0.06, 0, 0, s * (a + 1.2), { b: 0 }); }
+  for (const s of [-1, 1]) { K.tube(Array.from({ length: 9 }, (_, i) => { const t = i / 8; return [s * (r * 1.05 + t * r * 1.5), -r * 0.6 + Math.sin(t * 5) * r * 0.18, 0.06]; }), (t) => 0.06 - t * 0.03, 5); K.torus(s * r * 2.6, -r * 0.5, 0.06, r * 0.16, 0.035, 10, 4); K.ball(s * r * 1.7, -r * 0.15, 0.06, 0.12, 0.12, 0.06, 8, 5); }
   K.pop();
 }
 
@@ -31,7 +31,7 @@ export function manor(C, b) {
     for (let f = 0; f < 3; f++) {
       const y = F[f], fh = F[f + 1] - y, wh = [2.6, 2.6, 2.0][f], wy = y + [0.55, 0.4, 0.6][f];
       const ws = xs.map((x) => hole(x, wy + wh / 2, f === 2 ? 1.3 : 1.4, wh));
-      const mid = front ? hole(0, (y + y + fh) / 2, 6.0, fh) : null;
+      const mid = front ? hole(0, y + fh / 2, 6.0, fh) : null;
       const holes = mid ? [...ws, mid] : ws; all.push(...holes);
       if (f === 0) { if (i === 2) courses(K, -w, w, y, y + fh, holes, ASHLAR[1], 0.5); else rustic(K, -w, w, y, y + fh, holes, ASHLAR[1], 0.55); }
       else { K.mat(WALL, 'plaster'); wall(K, -w, w, y, y + fh, holes, [0.92, 1, f === 2 ? 0.8 : 0.95]); }
@@ -51,8 +51,8 @@ export function manor(C, b) {
     }
     if (i % 2) balcony(K, 0, F[1] + 0.3, 7.0, 0.7, { fancy: false, flowers: BLOOMS.gold, boxCol: SASH });
     // ivy climbs the corners
-    const skip = clearOf(all, 0.2);
-    if (front) { ivyPatch(K, -w + 0.5, 0.3, 10.5, 1.3, { skip, z: 0.14, flowers: ROSES, nf: 0.08 }); ivyPatch(K, w - 0.6, 0.3, 6.5, 1.1, { skip, z: 0.14 }); ivyPatch(K, -5.95, 0.3, 3.8, 0.5, { skip, z: 0.1 }); }
+    const skip = clearOf(all, -0.05, w);
+    if (front) { ivyPatch(K, -w + 1.0, 0.3, 11, 1.6, { skip, z: 0.14, flowers: ROSES, nf: 0.08 }); ivyPatch(K, w - 1.0, 0.3, 7.5, 1.3, { skip, z: 0.14 }); ivyPatch(K, -5.95, 0.3, 4.2, 0.7, { skip, z: 0.1 }); ivyPatch(K, 5.95, F[2], 3.2, 0.7, { skip, z: 0.1, flowers: ROSES }); }
     else if (i === 3) { ivyPatch(K, 0, 0.3, 10.5, 1.6, { skip, z: 0.12, flowers: ROSES }); ivyPatch(K, w - 0.8, 0.3, 8, 1.2, { skip, z: 0.12 }); }
     else if (i === 1) ivyPatch(K, -w + 0.8, 0.3, 8, 1.2, { skip, z: 0.12 });
     else { ivyPatch(K, 5.4, 0.3, 9, 1.4, { skip, z: 0.12, flowers: BLOOMS.white }); ivyPatch(K, -1.8, 0.3, 6, 1.0, { skip, z: 0.12 }); }
@@ -131,7 +131,7 @@ export function manor(C, b) {
   stoneM(K, TRIM); K.extrude(arc(0, 0, 2.6, 2.3, 16), -1.2, 0.15, { b: 0.05 });
   stoneM(K, 0xdccaa8); K.face(arc(0, 0.2, 2.2, 1.85, 16).map(([a, q]) => [a, q, 0.16]), [0, 0, 1]);
   stoneM(K, TRIM); moulding(K, arc(0, 0, 2.5, 2.2, 16), 0.28, 0.35); K.box(0, 0.1, 0.2, 5.8, 0.25, 0.4);
-  crest(K, 0, 1.0, 0.17, 0.68);
+  crest(K, 0, 1.0, 0.17, 0.62);
   finial(K, 0, 2.4, 0.1, 0.8);
   K.pop();
   for (const i of [1, 3]) c.facade(K, i, pw, 2.6, () => { K.push(0, P0 + 2.2, 0.15); stoneM(K, TRIM); c.disc(K, 0, 0, -1.2, 0.75, 1.2, 16); c.porthole(K, 0, 0, 0.5, { col: COL.brass, bolts: false, cross: SASH, lit: true }); K.pop(); });
