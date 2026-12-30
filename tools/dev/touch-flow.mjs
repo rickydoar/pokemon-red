@@ -1,6 +1,6 @@
 // New Game through the first rival battle, using only touch input. Run with tools/dev/touch.mjs.
 export default async (t) => {
-  const shots = !process.env.NOSHOTS, shot = (n) => (shots ? t.shot(n) : null);
+  const shots = !process.env.NOSHOTS, shot = async (n) => { if (!shots) return; await t.eval(() => { Object.assign(DBG.POST, { impact: 0, flash: 0, aberration: 0, radialBlur: 0 }); }); await t.shot(n); };
   const ui = () => t.eval(() => { const h = DBG.topUI(), G = DBG.G; return { kind: !h ? '' : h.advance ? 'say' : h.opts ? 'choice' : h.bmenu ? 'menu' : h.battleMsg ? 'msg' : 'other', page: h?.page, text: h?.text, busy: !!G.busy, battle: !!G.battle, area: G.area?.id }; });
   const seen = new Set();
   const once = async (n) => { if (!seen.has(n)) { seen.add(n); await t.step(1.2); await shot(n); } };
@@ -12,9 +12,9 @@ export default async (t) => {
       const u = await ui();
       if (!u.busy && !u.kind) return turns;
       if (u.kind === 'say') { await once('say-' + u.area); await t.tapXY(t.w / 2, t.h * 0.35); await t.step(0.05); await t.tapXY(t.w / 2, t.h * 0.35); await t.step(0.2); }
-      else if (u.kind === 'choice') { await t.step(0.5); await t.sleep(350); await once('choice'); await t.tap('.choice button[data-i="0"]'); await t.step(0.3); }
+      else if (u.kind === 'choice') { await t.step(0.5); await t.sleep(550); await once('choice'); await t.tap('.choice button[data-i="0"]'); await t.step(0.3); }
       else if (u.kind === 'menu') {
-        await t.step(0.6); await t.sleep(500);
+        await t.step(0.6); await t.sleep(550);
         if (u.page === 'root') {
           await once('battle');
           if (await t.eval(() => DBG.G.S.surge >= 100)) await t.tap('.bmenu [data-i=surge]'); else await t.tap('.bmenu [data-i=fight]');
