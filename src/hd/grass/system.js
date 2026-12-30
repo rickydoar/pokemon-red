@@ -214,7 +214,7 @@ export function buildGrass(F, opts) {
     }),
     makeLayer(F, G, shared, {
       id: 't', tall: true, T: 4, blades: cachedBlades('t', () => tallBlades(4, 49, k < 0.6 ? 6 : 8)), d0: 14 * s, power: 1.3, range: R * 1.3, widen: 2.2,
-      lods: [{ end: 12 * s, segs: 6, slots: 12 }, { end: 20 * s, segs: 3, slots: 16 }, { end: 32 * s, segs: 3, slots: 24 }, { end: 50 * s, segs: 3, slots: 32 }, { end: 1e9, segs: 3, slots: 32 }],
+      lods: [{ end: 12 * s, segs: 6, slots: 12 }, { end: 20 * s, segs: 3, slots: 16 }, { end: 32 * s, segs: 3, slots: 24 }, { end: 50 * s, segs: 3, slots: 32 }, { end: 1e9, segs: 3 }],
     }),
   ];
   for (const l of layers) { object.add(...l.meshes); if (G.clip) l.reclip(); }

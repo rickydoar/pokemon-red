@@ -7,7 +7,7 @@ import { ctx } from '../shared.js';
 
 export const canMultiDraw = () => !!ctx.renderer?.extensions?.has?.('WEBGL_multi_draw');
 
-export const ALL = null; // every blade of the tile may show
+const ALL = null; // every blade of the tile may show
 const NONE = new Uint16Array(0);
 
 // Lowest mask values at which groundCover() hides grass whatever its noise adds.
@@ -133,7 +133,7 @@ function blankIds() {
 export function tileBatch(S, count, per, maxTiles, slots) {
   const geo = new THREE.BufferGeometry();
   for (const k in S.attrs) geo.setAttribute(k, S.attrs[k]);
-  const full = count * per, wide = S.attrs.position.count > 65535, bytes = wide ? 4 : 2;
+  const full = count * per, wide = S.attrs.position.count > 65534, bytes = wide ? 4 : 2;
   slots = Math.min(slots, maxTiles);
   const idx = new (wide ? Uint32Array : Uint16Array)(full * (slots + 1));
   idx.set(S.index.array.subarray(0, full));

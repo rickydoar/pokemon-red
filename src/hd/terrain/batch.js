@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { ctx } from '../shared.js';
 
 // Draws every chunk of one terrain material in a single multi-draw call. The chunk meshes stay
 // in the group as stand-ins: their `visible` flag and geometry still decide what is drawn.
@@ -36,7 +37,9 @@ const byDepth = (a, b) => a.z - b.z;
  * and source() returns it, relative to vertex `base`.
  */
 export function createBatch(group, material, pos, nor, capacity) {
-  plainShader(material);
+  // Without multi-draw the visible chunks are packed into one range of a plain mesh.
+  const packed = !!ctx.renderer?.extensions && !ctx.renderer.extensions.has('WEBGL_multi_draw');
+  if (!packed) plainShader(material);
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
@@ -46,7 +49,7 @@ export function createBatch(group, material, pos, nor, capacity) {
 
   const mesh = new THREE.Mesh(geo, material), T = blankTextures();
   // the fields WebGLRenderer reads from a BatchedMesh
-  Object.assign(mesh, { isBatchedMesh: true, _matricesTexture: T.m, _indirectTexture: T.id, _colorsTexture: null, _multiDrawStarts: new Int32Array(1), _multiDrawCounts: new Int32Array(1), _multiDrawCount: 0 });
+  if (!packed) Object.assign(mesh, { isBatchedMesh: true, _matricesTexture: T.m, _indirectTexture: T.id, _colorsTexture: null, _multiDrawStarts: new Int32Array(1), _multiDrawCounts: new Int32Array(1), _multiDrawCount: 0 });
   mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; mesh.frustumCulled = false;
   mesh.raycast = () => {};
   // Callers that toggle every child of the group reach the stand-ins; this mesh follows them.
@@ -61,7 +64,7 @@ export function createBatch(group, material, pos, nor, capacity) {
       p.slots = []; p.slot = null; p.z = 0;
       parts.push(p);
       geo.boundingBox.union(p.box); geo.boundingBox.getBoundingSphere(geo.boundingSphere);
-      if (mesh._multiDrawStarts.length < parts.length) { mesh._multiDrawStarts = new Int32Array(parts.length * 2); mesh._multiDrawCounts = new Int32Array(parts.length * 2); }
+      if (!packed && mesh._multiDrawStarts.length < parts.length) { mesh._multiDrawStarts = new Int32Array(parts.length * 2); mesh._multiDrawCounts = new Int32Array(parts.length * 2); }
       p.mesh.layers.mask = 0;
       return p;
     },
@@ -86,6 +89,33 @@ export function createBatch(group, material, pos, nor, capacity) {
 
   const fill = (p) => p.slots[p.key] || (api.store(p, p.key, p.source()) ? p.slots[p.key] : null);
 
+  // fallback: one packed list for the view and one for the mirror pass
+  const lists = [{ at: 0, n: 0, sig: [] }, { at: 0, n: 0, sig: [] }];
+  function pack(camera) {
+    const L = lists[camera.userData.waterReflection ? 1 : 0], sig = L.sig;
+    let same = sig.length === live.length * 2, need = 0;
+    for (let i = 0; i < live.length; i++) {
+      const p = live[i]; need += p.source().length;
+      if (same && (sig[i * 2] !== p || sig[i * 2 + 1] !== p.key)) same = false;
+    }
+    if (!same) {
+      const half = Math.max(need, lists[0].n, lists[1].n);
+      if (half * 2 > index.count) {
+        index = new THREE.BufferAttribute(new Uint32Array(half * 3), 1); geo.setIndex(index);
+        for (const o of lists) { o.n = 0; o.sig.length = 0; }
+      }
+      L.at = L === lists[0] ? 0 : index.count >> 1; L.n = need; sig.length = 0;
+      let o = L.at;
+      for (const p of live) {
+        const src = p.source();
+        for (let i = 0; i < src.length; i++) index.array[o++] = src[i] + p.base;
+        sig.push(p, p.key);
+      }
+      if (need) { index.addUpdateRange(L.at, need); index.needsUpdate = true; }
+    }
+    geo.setDrawRange(L.at, L.n);
+  }
+
   mesh.onBeforeRender = (r, scene, camera) => {
     _pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     if (!mesh.matrixWorld.equals(_I)) _pm.multiply(mesh.matrixWorld);
@@ -97,13 +127,14 @@ export function createBatch(group, material, pos, nor, capacity) {
       if (!m.visible || m.parent !== group || !_fr.intersectsBox(p.box)) continue;
       p.z = _v.set(p.sphere.center.x, p.sphere.center.y, p.sphere.center.z, 1).applyMatrix4(_pm).z;
       live.push(p);
-      if (!full && !(p.slot = fill(p))) full = true;
+      if (!packed && !full && !(p.slot = fill(p))) full = true;
     }
     if (full) {
       let need = 0; for (const p of live) need += p.source().length;
       api.reset(need);
       for (const p of live) p.slot = fill(p);
     }
+    if (packed) return pack(camera);
     live.sort(byDepth);
     const S = mesh._multiDrawStarts, C = mesh._multiDrawCounts;
     for (let i = 0; i < live.length; i++) { const s = live[i].slot; S[i] = s[0] * 4; C[i] = s[1]; }
@@ -140,7 +171,7 @@ function batchNow(group) {
     // the stand-ins share the batch's copy
     P.array = pos.subarray(v * 3, v * 3 + P.count * 3); N.array = nor.subarray(v * 3, v * 3 + N.count * 3);
     const p = B.add({ mesh: m, box: g.boundingBox, sphere: g.boundingSphere, base: v, key: 0, source: () => src });
-    B.store(p, 0, src);
+    if (B.mesh.isBatchedMesh) B.store(p, 0, src);
     v += P.count;
   }
   B.mesh.geometry.index.clearUpdateRanges();

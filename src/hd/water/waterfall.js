@@ -5,6 +5,7 @@ import { rng, clamp, smooth, lerp, noise } from '../../core.js';
 import { fallsShape } from './falls-shape.js';
 import { strokeTex, foamTex } from './textures.js';
 import { waterMaterial, col } from './material.js';
+import { KNOBS } from '../gfx/knobs.js';
 
 // Local frame: +Z is downstream, +X runs across the lip, Y is world height.
 
@@ -428,7 +429,7 @@ export function createFalls(spec, opts) {
 
   const center = new THREE.Vector3(S.x, bottom + drop / 2, S.z);
   const cull = (p) => {
-    const d = p.distanceTo(center), near = Math.hypot(p.x - S.x, p.z - S.z) < FAR;
+    const d = p.distanceTo(center), near = Math.hypot(p.x - S.x, p.z - S.z) < FAR * Math.max(1, KNOBS.dist);
     for (const m of group.children) m.visible = near;
     bow.visible = d < 200; blobs.visible = d < 300; drops.visible = d < 120;
   };

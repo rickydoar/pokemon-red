@@ -6,7 +6,7 @@ import { KNOBS } from '../gfx/knobs.js';
 
 let busy = false, replaying = false;
 export const reflecting = () => busy;
-/** Multiplier on how far reflections look for water and draw scenery. */
+/** Multiplier on how far reflections draw scenery. */
 export const mirrorReach = () => (KNOBS.refl === 'low' ? 0.6 : 1);
 
 /** `built` false makes a reflection that stays off until the live setting asks for one. */
@@ -35,16 +35,22 @@ export function createReflection(waterY, visible, built = true) {
     walk(scene);
   }
 
-  // Cheap reflections leave out scenery whose mirrored image is small.
+  // Cheap reflections leave out scenery whose mirrored image is small, and distant characters.
   function thin(o) {
     const ch = o.children;
     for (let i = 0; i < ch.length; i++) {
       const c = ch[i];
-      if (!c.visible) continue;
-      if (c.isMesh && c.frustumCulled && c.layers.mask && !c.isInstancedMesh && !c.isBatchedMesh && !c.isSkinnedMesh && c.geometry.boundingSphere) {
-        sph.copy(c.geometry.boundingSphere).applyMatrix4(c.matrixWorld);
-        const d = sph.center.distanceTo(pos) - sph.radius;
-        if (d > 40 && d > sph.radius * 12) { c.visible = false; hidden.push(c); continue; }
+      if (!c.visible || !c.layers.mask) continue;
+      if (c.isSkinnedMesh) {
+        const e = c.matrixWorld.elements;
+        if (Math.hypot(e[12] - pos.x, e[14] - pos.z) > 25) { c.visible = false; hidden.push(c); continue; }
+      } else if (c.isMesh && c.frustumCulled && !c.isBatchedMesh) {
+        const b = c.isInstancedMesh ? c.boundingSphere : c.geometry.boundingSphere;
+        if (b) {
+          sph.copy(b).applyMatrix4(c.matrixWorld);
+          const d = sph.center.distanceTo(pos) - sph.radius;
+          if (d > 30 && (d > 200 || d > sph.radius * 8)) { c.visible = false; hidden.push(c); continue; }
+        }
       }
       if (c.children.length && !c.isBone && !c.isSkinnedMesh) thin(c);
     }
