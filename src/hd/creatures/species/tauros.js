@@ -501,7 +501,9 @@ function rig(r, ctx) {
       if (mv > 0.01) gait += dt * cad * (0.6 + 0.4 * mv);
       const gp = gait * TAU, gs = Math.sin(gp), gc = Math.cos(gp);
 
-      const rear = clamp(g(o, 'rear'), 0, 1.2) * live, ram = clamp(g(o, 'ram'), -0.5, 1.3) * live;
+      // moves such as Headbutt pitch the whole body forward, so lower the head less then
+      const tipped = c.c ? Math.max(0, -_d.set(0, 0, 1).applyQuaternion(c.c.obj.quaternion).y) : 0;
+      const rear = clamp(g(o, 'rear'), 0, 1.2) * live, ram = clamp(g(o, 'ram'), -0.5, 1.3) * live * (1 - 0.7 * smooth(0.05, 0.35, tipped));
       const lash = Math.max(0, g(o, 'lash')) * live, paw = sat(g(o, 'paw')) * live, kick = sat(g(o, 'kick')) * live;
       const bristle = sat(g(o, 'bristle')), spread = clamp(g(o, 'spread'), -1, 1.2);
       pawPh = paw > 0.05 ? pawPh + dt * 2.6 : 0;

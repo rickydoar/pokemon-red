@@ -363,8 +363,8 @@ function rig(r, ctx) {
       const E = B.egg, eb = bob.step(0, dt);
       // rise clear of the pouch before moving forward
       const rise = up * 0.13 + out * 0.09 * (1 - up * 0.6);
-      E.position.y += rise + Math.abs(eb) * (0.4 + held) + jos * 0.05;
-      E.position.z += (out * 0.17 + up * 0.08) * smooth(0.03, 0.12, rise);
+      E.position.y += Math.min(rise, 0.09 + (rise - 0.09) * 0.3) + Math.abs(eb) * (0.4 + held) + jos * 0.05;
+      E.position.z += (out * 0.18 + up * 0.1) * smooth(0.03, 0.12, rise);
       r.rot(E, -0.15 * out + 0.1 * up, 0, Math.sin(t * 30) * 0.2 * jos + Math.sin(t * 2.2) * 0.05 * held + gs * 0.04 * mv);
       r.fk(B.pouch);
 
