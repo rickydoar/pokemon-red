@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { toon } from '../shared.js';
+import { CLASS_GLSL } from './classes-paint.js';
 
 const VHEAD = /* glsl */`
 attribute vec3 aCol2; attribute vec4 aSurf; attribute vec4 aExt;
@@ -666,6 +667,7 @@ else if (kind == 17) {
     alb = mix(alb, alb*.82, aa(y-(vExt.z+.022)));
   }
 }
+${CLASS_GLSL}
 diffuseColor.rgb = vec3(1.);
 `;
 
