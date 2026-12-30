@@ -1,6 +1,6 @@
 import { bench, crate, railFence, routeLantern, signpost, hayBale, cart } from '../../../../../hd/town/props.js';
 import { bush, lantern } from '../../../../../hd/town/parts.js';
-import { picnicTable, cafeTable, tent, fireRing, log, festoon, steppingStones } from '../../../../../hd/world/regions/viridian/props.js';
+import { picnicTable, cafeTable, tent, fireRing, log, festoon } from '../../../../../hd/world/regions/viridian/props.js';
 import { gull, gullPost } from '../../../../../hd/world/trails/cerulean/props.js';
 import { road, loop, spur, GATES, HANGOUTS, REST, BLUFF, KIOSK } from '../../layout/cycling.js';
 import { COL, FX, FLOWERS, HP, TAU, c, paint, gloss, wood, postSign, windsock, frame, lerp } from './kit.js';
@@ -273,7 +273,7 @@ export function buildBluff(B) {
     moto(B, C, m.x, m.z, m.yaw + 0.5, 0x3a8a8a, { style: 1, accent: COL.white });
     const m2 = spur.at(19.5, -7.6);
     prop(B, C, m2.x, m2.z, m2.yaw, (P, Q) => { p.cooler(Q, COL.red); Q.push(0.9, 0, 0.3, -1); p.campChair(Q, COL.yellow); Q.pop(); }, { space: 1.2 });
-    for (let i = 0; i < 3; i++) { const [x, z] = rim(B, cx, cz, out - 2.3 - i * 0.25, 1.5 + i); if (B.h(x, z) > y - 3) prop(B, C, x, z, 0, one(gullPost, 1.2 + i * 0.4, i !== 1), { space: 0.4 }); }
+    for (let i = 0; i < 3; i++) { const [x, z] = rim(B, cx, cz, out - 2.0 - i * 0.22, 1.5 + i * 0.6, 12); if (B.edge(x, z) > 1 && B.h(x, z) > y - 3) prop(B, C, x, z, 0, one(gullPost, 1.2 + i * 0.4, i !== 1), { space: 0.4 }); }
   });
 }
 const nearFind = (B, x, z, r) => B.D.finds.some((f) => Math.hypot(f.at[0] - x, f.at[1] - z) < r);
@@ -422,13 +422,12 @@ function beyond(B, C, portal) {
   if (!portal) return;
   const dx = -Math.sin(portal.yaw), dz = -Math.cos(portal.yaw);
   const P = (d, o) => [portal.x + dx * d - dz * o, portal.z + dz * d + dx * o];
-  for (let d = 0; d < 50; d += 4) B.take(...P(d, 0), 4.5);
+  for (let d = 0; d < 70; d += 4) B.take(...P(d, 0), 4.5);
   for (const s of [-1, 1]) {
     const pts = []; for (let d = 4; d <= 28; d += 4) pts.push(P(d, s * 5));
     railFence(C, pts);
     for (let d = 8; d < 50; d += 9) { const [x, z] = P(d + B.R() * 3, s * (8 + B.R() * 3)); B.add(B.pick(['tree', 'birch']), x, z, 1 + B.R() * 0.3); }
   }
-  steppingStones(C.K, P(4, 0), P(26, 0), B.h);
 }
 
 // ---------------------------------------------------------------- Route 18

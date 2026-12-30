@@ -1,7 +1,7 @@
 import { makeBuilder } from './cycling/kit.js';
 import { buildAsphalt, buildRoadside } from './cycling/road.js';
 import { buildGates, buildPlaza, buildHangouts, buildRestStop, buildBluff, buildRoute16, buildRoute18, exitGate } from './cycling/places.js';
-import { buildCliffs, buildSeamarks, buildGreenery, buildBackdrop } from './cycling/land.js';
+import { buildCliffs, buildSeamarks, buildGreenery, buildBackdropTrees } from './cycling/land.js';
 import { flyhouse } from './cycling/cottage.js';
 import { installRide } from './cycling/ride.js';
 
@@ -24,7 +24,7 @@ export default {
     buildSeamarks(B);
     buildCliffs(B);
     buildGreenery(B);
-    buildBackdrop(B);
+    buildBackdropTrees(B);
     B.finish();
     installRide(ctx);
   },

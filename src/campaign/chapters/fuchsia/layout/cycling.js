@@ -46,15 +46,16 @@ const trails = [
 
 export default {
   name: 'Cycling Road', sub: 'All downhill to Fuchsia', biome: 'meadow', music: 'route', habitat: 'meadow', theme: 'coast', style: 'viridian',
-  look: { hills: 12, woods: 0.8, trees: ['tree', 'pine', 'tree', 'birch'] },
+  look: { hills: 12, woods: 0.8, trees: ['tree', 'pine', 'tree', 'birch'], roadside: false },
   speed: 1.5,
   // afternoon sun from the south-west lights the sea cliffs
   env: { sunDir: [-0.62, 0.62, 0.48], sunColor: 0xfff2dc, sunPower: 2.85, ambSky: [0.42, 0.52, 0.7], ambGround: [0.36, 0.35, 0.34], zenith: 0x1278de, horizon: 0xc6eefa, fog: 0xaee0f4, fogDensity: 0.0011, cloudShadow: 0.25, exposure: 1.03, wind: 1.3 },
-  horizon: { openSouth: true, gap: [0.5, 0.2, 0.3], height: 170 },
-  waterLook: { palette: { preset: 'tropical', deep: 0x0e78c0 }, waves: 1.1, foam: 1.2, bounds: [-2400, -2400, 2400, 2400] },
+  horizon: { height: 170 },
+  waterLook: { palette: { preset: 'tropical', deep: 0x0e78c0 }, waves: 1.1, foam: 1.2 },
   ambient: { shafts: 0.25 },
   scatter: false,
-  terrain: { base: (x, z) => bed(x, z), roll: 0, hills: 0, margin: 60, shape: (x, z, h, e) => shape(x, z, h, e), paint: (x, z, o, e) => paint(x, z, o, e) },
+  // `shape` replaces the builder's heights; `hills` only sets the relief of its backdrop
+  terrain: { base: (x, z) => bed(x, z), roll: 0, hills: 14, margin: 60, shape: (x, z, h, e) => shape(x, z, h, e), paint: (x, z, o, e) => paint(x, z, o, e) },
   water: [{ rect: [-246, 0, 150, 300] }],
   ground: [
     { path: [[94, -100], [64, -100], [52, -100]], w: 8 },
@@ -332,13 +333,19 @@ function landform(x, z, e) {
   return lerp(b, h, smooth(0.8, 2.2, e));
 }
 
-/** Memoised landform: the builder samples each point three times. */
-const memo = new Map();
+// The builder shapes every cell of its grid before painting, so paint reads slopes back from here.
+const SG = { x0: -200, z0: -260, n: 480, H: null };
 function shape(x, z, h, e) {
-  const key = Math.round(x * 4) * 8192 + Math.round(z * 4);
-  let v = memo.get(key);
-  if (v === undefined) { v = landform(x, z, e); memo.set(key, v); if (memo.size > 400000) memo.clear(); }
+  const v = landform(x, z, e), i = Math.round(x) - SG.x0, j = Math.round(z) - SG.z0;
+  SG.H ||= new Float32Array(SG.n * SG.n).fill(NaN);
+  if (i >= 0 && j >= 0 && i < SG.n && j < SG.n) SG.H[j * SG.n + i] = v;
   return v;
+}
+function steepness(x, z, h, e) {
+  const k = (Math.round(z) - SG.z0) * SG.n + Math.round(x) - SG.x0, H = SG.H;
+  const a = H?.[k - 1], b = H?.[k + 1], c = H?.[k - SG.n], d = H?.[k + SG.n];
+  const s = Math.hypot(b - a, d - c) / 2;
+  return s >= 0 ? s : Math.hypot(landform(x + 1, z, e) - h, landform(x, z + 1, e) - h);
 }
 
 function paint(x, z, o, e) {
@@ -349,8 +356,7 @@ function paint(x, z, o, e) {
   if (above < 2.2 && e > 2) o.sand = smooth(2.0, 1.0, above + n * 0.8) * (1 - o.rock) * smooth(16, 8, inland(x, z, e) + n * 4);
   // bare rock wherever the ground is steep
   if (e > 1.5 && o.rock < 1) {
-    const sl = Math.hypot(landform(x + 1.5, z, e + 0.5) - o.h, landform(x, z + 1.5, e + 0.5) - o.h) / 1.5;
-    o.rock = Math.max(o.rock, smooth(0.6, 1.0, sl + n * 0.2));
+    o.rock = Math.max(o.rock, smooth(0.6, 1.0, steepness(x, z, o.h, e) + n * 0.2));
   }
   if (e < 1) o.rock = 0;
   // side paths stay narrow where their clearings widen
@@ -385,6 +391,8 @@ function paint(x, z, o, e) {
   const court = Math.hypot(x - KIOSK.x, z - KIOSK.z) - 6;
   if (court < 1) { const v = smooth(0.5, -0.5, court) * (1 - o.tall); o.pave = Math.max(o.pave, v); o.path *= 1 - v; }
   if (rest < 1) { const v = smooth(0.5, -0.5, rest) * (1 - o.tall); o.pave = Math.max(o.pave, v); o.path *= 1 - v; }
+  // the dirt road carries on through both exits
+  if ((x > 90 && Math.abs(z + 100) < 5) || (x > 68 && Math.abs(z - 100) < 5)) o.path = Math.max(o.path, smooth(3, 1.8, Math.abs(Math.abs(z) - 100) + n * 1.2) * smooth(160, 130, x));
   // the thicket hides its path, and the cottage stands in a lawn
   if (z < -109 && Math.abs(x - 60) < 16) o.path = Math.min(o.path, smooth(1.3, 0.5, Math.abs(x - 60) + n)) * (z > -121 ? 0.25 : 0.8);
   // woodland floor around the thicket, drier grass on the clifftops

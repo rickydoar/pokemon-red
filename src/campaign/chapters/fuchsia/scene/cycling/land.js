@@ -5,7 +5,9 @@ import { Kit } from '../../../../../hd/town/kit.js';
 import { mesh, clothMat } from '../../../../../hd/town/mat.js';
 import { gulls, beacon, wake } from '../../../../../hd/world/regions/cape/fx.js';
 import { sailboat, trawler, buoy } from '../../../../../hd/world/regions/cape/boats.js';
-import { buildLand as outerLand } from '../../../../../hd/world/env/land-mesh.js';
+import { planBackdrop, backdropTrees } from '../../../../build/land/backdrop.js';
+import { nz } from '../../../../build/land/grid.js';
+import { seedOf } from '../../../../build/util.js';
 import { road, spineX, LIGHT, REST, BLUFF, TOP_Y, vn, fb } from '../../layout/cycling.js';
 import { COL, Q, LOW, TAU, count, clamp, lerp, smooth } from './kit.js';
 import { lighthouse, turbine } from './props.js';
@@ -182,7 +184,8 @@ export function buildGreenery(B) {
     const sea = seaward(x, z);
     if (patch > 0.55 || (inLoop(x, z) && r < 0.7) || (sea && r < 0.45)) { B.add('flowers', x, z, 0.9 + s * 0.7, { tint: sea ? [0, 1, 3, 6][tint % 4] : tint, space: 0.5 }); continue; }
     if (e > 9 || r > 0.55) continue;
-    if (sea || inLoop(x, z)) B.add(r < 0.3 ? 'bush' : 'rock', x, z, 0.6 + s * 0.5, { space: 1 });
+    if (sea) B.add(r < 0.16 ? 'bush' : r < 0.26 ? 'rock' : 'dunegrass', x, z, r < 0.26 ? 0.6 + s * 0.5 : 1 + s * 0.6, { space: 1 });
+    else if (inLoop(x, z)) B.add(r < 0.3 ? 'bush' : 'rock', x, z, 0.6 + s * 0.5, { space: 1 });
     else B.add(r < 0.36 ? 'bush' : r < 0.46 ? 'rock' : 'fern', x, z, 0.8 + s * 0.7, { space: 1 });
   }
   // drifts of wildflowers in the loop meadow
@@ -190,44 +193,24 @@ export function buildGreenery(B) {
     const x = -12 + R() * 16, z = -14 + R() * 42;
     if (B.ctx.edge(x, z) > 0.5 && B.free(x, z, 0.4)) B.add('flowers', x, z, 1.1 + R() * 0.6, { tint: [1, 0, 2, 3][Math.floor(vn(x * 0.15, z * 0.15) * 4)] });
   }
+  // palms, dune grass, shells and driftwood on the southern beach
+  for (const [x, z, s] of [[-14, 118, 1.1], [-11, 121, 0.85], [-44, 108, 1], [-47, 104, 0.8], [-6, 126, 1.15], [-52, 96, 0.95]]) if (B.ctx.edge(x, z) > 2 && F.height(x, z) > B.wy + 0.5 && B.free(x, z, 1)) B.add('palm', x, z, s, { space: 1.5 });
+  for (let i = 0; i < count(1400); i++) {
+    const x = -90 + R() * 110, z = 80 + R() * 90, r = R(), s = R(), above = F.height(x, z) - B.wy;
+    if (above < 0.5 || F.mask('sand', x, z) < 0.4 || !B.free(x, z, 0.6)) continue;
+    if (r < 0.03) B.add('driftwood', x, z, 1 + s * 0.4, { space: 2 });
+    else if (above > 1.1 && fb(x * 0.12, z * 0.12) > 0.5) B.add('dunegrass', x, z, 1 + s * 0.8, { space: 0.6 });
+    else if (above < 1.1 && r < 0.2) B.add('shells', x, z, 1.2 + s * 0.5);
+  }
   for (let i = 0; i < count(60); i++) {
     const f = road.at(R() * road.len, -(10 + R() * 14));
     if (B.ctx.edge(f.x, f.z) > 2 && B.free(f.x, f.z, 1.5) && !inLoop(f.x, f.z)) B.add(pick(['pebbles', 'stump', 'log', 'boulder']), f.x, f.z, 0.6 + R() * 0.5, { space: 1.5 });
   }
 }
 
-/** Land beyond the edge of the terrain, and the horizon turned to open over the sea. */
-export function buildBackdrop(B) {
-  const F = B.F, W = F.waterY, x0 = F.x0, z0 = F.z0, x1 = x0 + F.w, z1 = z0 + F.d;
-  const hz = B.A.scene.getObjectByName('horizon');
-  if (hz) hz.rotation.y = -Math.PI / 2 + 0.25;
-  const near = { x: 0, z: 0, d: 0, h: 0, f: F };
-  const nearest = (x, z) => { near.x = clamp(x, x0, x1); near.z = clamp(z, z0, z1); near.d = Math.hypot(x - near.x, z - near.z); near.h = F.height(near.x, near.z); return near; };
-  const coast = (x, z) => {
-    const wob = (fb(x * 0.008 + 5, z * 0.008) - 0.5) * 120;
-    const west = x - (-100 - Math.max(0, z0 - z) * 0.5) + wob * smooth(0, 150, z0 - z);
-    const south = 150 + Math.max(0, x + 40) * 0.45 + wob * smooth(0, 150, Math.max(x - x1, z - z1)) - z;
-    return Math.min(west, south);
-  };
-  const height = (x, z, N = nearest(x, z)) => {
-    if (N.d <= 0) return N.h;
-    const c = coast(x, z), n = fb(x * 0.005 + 3, z * 0.005 + 9);
-    const land = Math.max(4, lerp(TOP_Y + 10, 8, smooth(-150, 150, z)) + (n - 0.4) * 60 * smooth(20, 200, N.d)) * lerp(1, 0.4, smooth(350, 700, N.d));
-    const tgt = c > 0 ? lerp(W + 0.5, land, smooth(0, 60, c)) : W - Math.min(12, -c * 0.2);
-    return lerp(N.h, tgt, smooth(0, N.h < W || tgt < W ? 60 : 140, N.d));
-  };
-  const L = {
-    covered: (x, z) => x > x0 && x < x1 && z > z0 && z < z1, nearest, coast, height,
-    biome: (x, z, N, out) => { out[0] = 0.3; out[1] = 0; out[2] = 0; return out; },
-    outline: [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], box: [x0, z0, x1, z1], slice: [x0, z1, x1, z1],
-  };
-  B.A.scene.add(outerLand(L, F));
-  const R = rng(77), cell = 11 / Math.sqrt(clamp(Q, 0.5, 1.2));
-  for (let z = z0 - 110; z < z1 + 90; z += cell) for (let x = x0; x < x1 + 110; x += cell) {
-    const px = x + R() * cell, pz = z + R() * cell, r = R();
-    if (L.covered(px, pz)) continue;
-    const N = nearest(px, pz); if (N.d < 5 || r > 0.7 * (1 - smooth(30, 110, N.d))) continue;
-    const h = height(px, pz, N); if (h < 1.5) continue;
-    B.add(r < 0.25 ? 'pine' : 'tree', px, pz, 1.2 + R() * 0.7, { y: h - 0.5, variant: Math.floor(r * 97) % 2 });
-  }
+/** Trees on the land the builder lays beyond the terrain; it plants none itself when `scatter` is off. */
+export function buildBackdropTrees(B) {
+  const { F, D, T, sea } = B.ctx, seed = seedOf(D.id), ox = seed % 97;
+  const S = { F, hasWater: true, anySea: true, sea, hills: D.terrain.hills ?? T.hills, N: (c, x, z, s) => nz(c, x + ox * 13.7, z + ox * 7.3, s) };
+  for (const { kind, x, z, s, ...o } of backdropTrees(S, T, planBackdrop(S, T, D, seed), seed)) B.add(kind, x, z, s, o);
 }

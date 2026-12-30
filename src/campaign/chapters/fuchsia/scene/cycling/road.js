@@ -222,6 +222,11 @@ function chevronBoard(K, dir) {
   paint(K, COL.yellow); K.box(0, 1.75, 0, 1.7, 1.1, 0.08, { b: 0.03 });
   K.mat(0x24262e);
   for (const x of [-0.38, 0.38]) K.extrude(chevron(0.62, 0.86, 0.3).map(([a, b]) => [x + a * dir, 1.75 + b]), 0.04, 0.06, { b: 0, back: false });
+  // riders climbing back see the same warning
+  K.push(0, 0, -0.1, Math.PI);
+  paint(K, COL.yellow); K.box(0, 1.75, 0, 1.7, 1.1, 0.08, { b: 0.03 }); K.mat(0x24262e);
+  for (const x of [-0.38, 0.38]) K.extrude(chevron(0.62, 0.86, 0.3).map(([a, b]) => [x + a * dir, 1.75 + b]), 0.04, 0.06, { b: 0, back: false });
+  K.pop();
 }
 
 /** Kilometre marker. */
