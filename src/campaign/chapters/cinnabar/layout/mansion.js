@@ -137,8 +137,9 @@ function plan(fl) {
 const common = {
   style: 'mansion', biome: 'mansion', music: 'tower', habitat: 'indoor', spotLook: 'autumn',
   shell: { floor: 0x6e5040, wall: 0x8a7868, trim: 0x3a2a22, bg: 0x100c0c, height: 3.6 },
-  env: { sunDir: [-0.4, 0.85, 0.35], sunColor: 0xffd8b0, sunPower: 1.5, ambSky: [0.42, 0.38, 0.48], ambGround: [0.3, 0.24, 0.22], charFill: [0.3, 0.28, 0.3], bloom: 1.2, vignette: 0.15 },
-  cam: { pitch: 0.95, dist: 15, maxDist: 22 },
+  env: { sunDir: [-0.38, 0.86, -0.3], sunColor: 0xffd8b0, sunPower: 1.6, ambSky: [0.42, 0.38, 0.48], ambGround: [0.3, 0.24, 0.22], charFill: [0.32, 0.3, 0.32], bloom: 1.2, vignette: 0.15, background: 0x15110f },
+  // maxYaw only switches off auto-follow; the camera still orbits freely and walls are cut away in the shader
+  cam: { pitch: 0.82, dist: 16, minPitch: 0.62, maxYaw: 4, maxDist: 22 },
   wildRate: 0.35, navDoors: true,
   // doors follow the switch even when the state changed elsewhere (another floor, a loaded save)
   tick(api, dt, A) {
@@ -170,6 +171,7 @@ export const mansion1 = {
 
 export const mansion2 = {
   ...common, ...p2,
+  env: { ...common.env, sunDir: [0.35, 0.9, -0.3], sunColor: 0xc8d0ff, sunPower: 1.3, ambSky: [0.36, 0.4, 0.58], ambGround: [0.24, 0.22, 0.32], charFill: [0.34, 0.34, 0.42], background: 0x0b0b14 },
   solids: [...p2.solids, [MANOR.tank[0], MANOR.tank[1] - 0.5, 2.2]],
   name: 'Pokémon Mansion', sub: 'The sealed research wing',
   zones: [{ id: 'mansion2', name: 'Mansion Research Wing', sub: 'Where something impossible was born' }],
