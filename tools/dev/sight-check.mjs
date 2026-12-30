@@ -108,19 +108,62 @@ export default async (api) => {
       const bd = W.BUILDING.p_center; mk('zz5', { x: bd.x + bd.fx * (bd.d / 2 + 1), z: bd.z + bd.fz * (bd.d / 2 + 1), yaw: bd.ry + Math.PI }); G.refreshNpcs();
       const f = get('zz5'); ok(S.reach(G.area, f, f.yaw, 5) >= 3, 'unknown trainer facing a wall looks elsewhere'); }
 
-    // story fights start before their backstop trigger
+    // story fights
     G.S.flags = flags; await go('world', 0, 10);
-    const story = async (id, from, to) => {
-      const n = get(id); only(n); const path = DBG.findPath(G.area, from, to); let early = false;
-      for (let i = 0; i < path.length - 1 && !early; i++) { const a = path[i], b = path[i + 1], k = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.3); for (let j = 0; j < k; j++) { const q = { x: a.x + (b.x - a.x) * j / k, z: a.z + (b.z - a.z) * j / k }; if (trigger(G.area.id, q)) { i = 1e9; break; } if (S.spotter(G.area, q) === n) { early = true; break; } } }
-      ok(early, `${id} engages on approach`);
+    const dens = (path) => { const o = []; for (let i = 0; i < path.length - 1; i++) { const a = path[i], b = path[i + 1], k = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.3)); for (let j = 0; j < k; j++) o.push({ x: a.x + (b.x - a.x) * j / k, z: a.z + (b.z - a.z) * j / k }); } return o; };
+    // nothing reaches past the short range, and only the small fallback works off the lane
+    const bounded = (n) => {
+      const R = S.sightRange(n), bad = [];
+      if (R > 7 || n.watch.guard > 4) bad.push(`range ${R} guard ${n.watch.guard}`);
+      for (let i = 0; i < 24; i++) for (const f of [n.watch.guard + 0.5, 5, R + 0.5, R + 3, 12]) {
+        const q = at(n, n.yaw + i * Math.PI / 12, f);
+        if (S.inLane(n, q, R) || n.watch.past?.(q)) continue;
+        if (S.sees(n, q)) { bad.push(`spotted at ${f} m, angle ${i * 15}`); return bad; }
+      }
+      return bad;
     };
-    await story('rival22', { x: -10, z: 15 }, { x: -95, z: 10 });
-    await story('rival3', W.CAVES.east.door, { x: 292, z: -234 });
-    for (let i = 0; i < 5; i++) { await story('nb' + i, { x: 292, z: -240 }, { x: 292, z: -300 }); G.S.flags['t_nb' + i] = 1; }
-    await story('nbr', { x: 292, z: -280 }, W.BUILDING.cottage.door);
+    { const n = get('rival22'); only(n); hold(n); const bad = bounded(n), y = n.yaw;
+      if (n.watch.guard) bad.push('has a fallback');
+      for (const [f, o] of [[-2, 0], [-4, 0], [0, 2], [0, -2], [0, 4], [0, -4]]) { const q = at(n, y, f, o); if (free(q) && await probe(q)) bad.push(`spotted at ${f},${o}`); }
+      const road = dens(W.ZONE.route22.pts.map(([x, z]) => ({ x, z }))).filter((q) => Math.hypot(q.x - n.x, q.z - n.z) < 10);
+      if (!(await walk(road))) bad.push('road misses the lane');
+      ok(!bad.length, `rival22 watches across the road ${bad.join('; ')}`); }
+
+    // the lane catches a player arriving the usual way, before any backstop
+    const story = (id, from, to, via = '') => {
+      const n = get(id); only(n); hold(n); const bad = bounded(n); let seen = null;
+      for (const q of dens(DBG.findPath(G.area, from, to))) { if (trigger(G.area.id, q)) break; if (S.spotter(G.area, q) === n) { seen = q; break; } }
+      if (!seen) bad.push('not spotted on approach');
+      else if (!S.inLane(n, seen, S.sightRange(n))) bad.push('spotted outside the lane');
+      ok(!bad.length, `${id} spots the player on approach${via} ${bad.join('; ')}`);
+    };
+    const r3 = { x: 292, z: -234 };
+    story('rival3', W.CAVES.east.door, r3);
+    story('rival3', W.BUILDING.c_center.door, r3, ' from the Pokémon Center');
+    { const n = get('rival3'); only(n); hold(n);
+      // no way onto the bridge without meeting this rival
+      const st = 0.5, seen = new Set(), todo = [[584, -430]]; let out = false;
+      while (todo.length && !out) {
+        const [i, j] = todo.pop(), q = { x: i * st, z: j * st };
+        if (q.z < -248) out = true;
+        for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const c = [i + a, j + b], k = c + '', m = { x: c[0] * st, z: c[1] * st };
+          if (seen.has(k) || m.x < 250 || m.x > 335 || m.z > -170) continue; seen.add(k);
+          if (free(m) && !S.sees(n, m)) todo.push(c);
+        }
+      }
+      ok(!out && await probe({ x: 292, z: -240 }), 'rival3 stops a player who slips past');
+      n.sight = 0; ok(!(await probe({ x: 292, z: -240 })), 'sight 0 disables rival3'); }
+    G.S.flags.rival3 = 1; G.refreshNpcs();
+    for (let i = 0; i < 5; i++) { story('nb' + i, { x: 292, z: -240 }, { x: 292, z: -300 }); G.S.flags['t_nb' + i] = 1; }
+    story('nbr', { x: 292, z: -280 }, W.BUILDING.cottage.door);
+    story('nbr', { x: 292, z: -280 }, { x: 293, z: -302 }, ' along the objective');
     await go('cave', 0, 40);
-    for (const id of ['c2', 'c3', 'c4']) { await story(id, { x: CAVE_PATH[0][0], z: 40 }, { x: -4.9, z: -38 }); G.S.flags['t_' + id] = 1; }
+    for (const id of ['c2', 'c3', 'c4']) { story(id, { x: CAVE_PATH[0][0], z: 40 }, { x: -4.9, z: -38 }); G.S.flags['t_' + id] = 1; }
+    { const { showcaseNpcs } = await import('/src/hd/showcase.js'); DBG.place('world', 0, 10, 0);
+      const n = { ...showcaseNpcs[0], d: showcaseNpcs[0] }; S.initWatch(n);
+      const bad = bounded(n); if (!S.sees(n, at(n, n.yaw, 6))) bad.push('not spotted in front');
+      ok(!bad.length, `showcase rival uses the short range ${bad.join('; ')}`); }
     delete G.S.flags.t_c2; await go('cave', 0, 40); fought = null; put(6, -9); await DBG.adv(0.1); await settle();
     ok(fought === 'Rocket Grunt', 'backstop trigger still engages');
     ok(!G.errors, 'no errors ' + (G.errors || ''));

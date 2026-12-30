@@ -11,10 +11,11 @@ import { G, flag } from './state.js';
 //              the open ground around the trainer, or false to hold still. Left out, about half
 //              of new trainers get such a pattern, chosen by id.
 //   turnEvery  seconds spent on each heading.
-//   guard      true, or a radius in metres: the trainer notices the player from any side.
-//              Meant for fights the story requires.
+//   guard      true, or a radius in metres up to 4: besides the lane, the trainer notices a
+//              player who comes that close from any side. Meant for fights the story requires.
 
 const RANGE = { outdoor: 7, cave: 6, room: 4.5 };
+const GUARD = 3, GUARD_MAX = 4;   // all-round fallback for required fights
 const EVERY = 3;      // seconds on each heading
 const LEAD = 0.6;     // the head turns this long before the body
 const ACTIVE = 45;    // trainers farther than this from the player rest
@@ -37,14 +38,20 @@ const WATCH = {
   g2: { turn: [1.65, 0.3], turnEvery: 3.2 },
   r251: { turn: [-0.06, -1.0, -0.06, 1.4], turnEvery: 3 },
 
-  // Fights the story requires keep their original all-round watch, so they start as the player
-  // arrives and before the backstop triggers in src/story.js.
-  c2: { yaw: -1.9, guard: true },
-  c3: { yaw: -0.2, guard: true },
-  c4: { yaw: 0.85, guard: true },
-  nb0: { yaw: 0.6, guard: true }, nb1: { yaw: -0.6, guard: true }, nb2: { yaw: 0.6, guard: true },
-  nb3: { yaw: -0.6, guard: true }, nb4: { yaw: 0.6, guard: true },
-  nbr: { yaw: -0.15, guard: true },
+  // The optional rival on Route 22 looks across the road toward Viridian
+  rival22: { yaw: 0.6 },
+
+  // Fights the story requires watch the way the player arrives and also notice anyone who
+  // brushes past. The backstop triggers in src/story.js catch whoever slips by.
+  c2: { yaw: -1.85, guard: true },
+  c3: { yaw: -0.1, guard: true },
+  c4: { yaw: 0.8, guard: true },
+  nb0: { yaw: 0.9, guard: true }, nb1: { yaw: -0.9, guard: true }, nb2: { yaw: 0.9, guard: true },
+  nb3: { yaw: -0.9, guard: true }, nb4: { yaw: 0.9, guard: true },
+  nbr: { yaw: 0.2, guard: true },
+  // src/story.js has no backstop for this rival, so slipping past toward the bridge counts
+  rival3: { yaw: -0.15, guard: GUARD_MAX, past: (p) => p.z < -236 && p.z > -262 && Math.abs(p.x - 292) < 20 },
+  show_rival: { yaw: 0.55, guard: GUARD_MAX },
 };
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -92,20 +99,14 @@ export function inLane(n, p, range, yaw = n.yaw) {
   return Math.abs(dx * c - dz * s) <= laneHalf(f);
 }
 
-// The original coarse test, kept for scripted encounters so that they fire exactly as before.
-function openLine(A, n, p) {
-  for (let i = 1; i < 6; i++) if (A.blocked(lerp(n.x, p.x, i / 6), lerp(n.z, p.z, i / 6), 0)) return false;
-  return true;
-}
-
 /** Whether trainer n notices the player at p. */
 export function sees(n, p, A = G.area) {
+  const range = sightRange(n, A), w = n.watch || initWatch(n, A);
+  if (w?.past?.(p)) return true;
   const d = Math.hypot(p.x - n.x, p.z - n.z);
-  if (n.trigger) return d < n.sight && openLine(A, n, p);
-  const w = n.watch || initWatch(n, A);
-  if (w?.guard) return d < Math.min(w.guard, n.sight) && openLine(A, n, p);
-  const range = sightRange(n, A);
-  return d <= range + 2 && inLane(n, p, range) && clearLine(A, n.x, n.z, p.x, p.z);
+  if (d > range + 2) return false;
+  const close = w?.guard > 0 && d < Math.min(w.guard, range);
+  return (close || inLane(n, p, range)) && clearLine(A, n.x, n.z, p.x, p.z);
 }
 
 /** The first trainer who has spotted the player, or null. */
@@ -146,7 +147,7 @@ function autoTurns(A, n, yaw, range) {
 
 /** Sets up a spawned trainer's watch and faces them down it. */
 export function initWatch(n, A = G.area) {
-  if (!A || !n.trainer || n.trigger) return null;
+  if (!A || !(n.trainer || n.trigger)) return null;
   const known = WATCH[n.id], d = n.d || n;
   // options on the trainer win over the table
   const o = { ...known };
@@ -156,12 +157,12 @@ export function initWatch(n, A = G.area) {
   let yaw = o.yaw ?? d.yaw ?? 0;
   if (!known) yaw = openHeading(A, n, yaw, range);
   const seed = hash(String(n.id));
-  const auto = o.turn === true || (o.turn === undefined && !known && !o.guard && (seed >>> 8) & 1);
+  const auto = o.turn === true || (o.turn === undefined && !known && !o.guard && !n.trigger && (seed >>> 8) & 1);
   let turns = Array.isArray(o.turn) ? o.turn.filter(Number.isFinite) : auto ? autoTurns(A, n, yaw, range) : [yaw];
   if (!turns.length) turns = [yaw];
   if (n.wander) turns = [yaw];
   const every = o.turnEvery > 0 ? o.turnEvery : EVERY;
-  const w = (n.watch = { turns, i: 0, every, t: every * (0.6 + (seed % 40) / 100), guard: o.guard === true ? Infinity : o.guard || 0, from: 0, delta: 0, k: 1, dur: 0, clock: 0, stepping: false });
+  const w = (n.watch = { turns, i: 0, every, t: every * (0.6 + (seed % 40) / 100), guard: o.guard === true ? GUARD : o.guard > 0 ? Math.min(o.guard, GUARD_MAX) : 0, past: o.past, from: 0, delta: 0, k: 1, dur: 0, clock: 0, stepping: false });
   n.yaw = turns[0];
   if (n.obj) n.obj.rotation.y = n.yaw;
   return w;
@@ -214,7 +215,7 @@ export function updateWatch(n, dt, d, engaged, look) {
 
 /** Paints a trainer's sight lane on the minimap. */
 export function drawLane(g, n, tx, ty, u = 1) {
-  const w = n.watch; if (!w || w.guard || !(n.sight > 0)) return;
+  const w = n.watch; if (!w || !(n.sight > 0)) return;
   const A = G.area, range = sightRange(n, A);
   if (w.laneYaw === undefined || Math.abs(angDiff(w.laneYaw, n.yaw)) > 0.08) { w.laneYaw = n.yaw; w.lane = Math.max(1, reach(A, n, n.yaw, range)); }
   const s = Math.sin(n.yaw), c = Math.cos(n.yaw), L = w.lane;
