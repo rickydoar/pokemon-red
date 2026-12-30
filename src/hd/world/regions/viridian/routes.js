@@ -94,7 +94,7 @@ function fence(V, C, pts, kind = 'rail') {
 }
 
 /** Decorative jetty running from the shore along (dx,dz). */
-function jetty(V, C, x, z, dx, dz, len) {
+export function jetty(V, C, x, z, dx, dz, len) {
   const { K } = C, y = V.G.WATER_Y + 0.65, ry = Math.atan2(dx, dz), hw = 1.0;
   K.push(x, y, z, ry);
   const n = Math.round(len / 0.38);
@@ -137,7 +137,7 @@ export function buildRoutes(V, gate) {
 
   // ================= Route 22 =================
   site.chunk(0, 0, 0, 0, (C) => {
-    post(C, ...at22(-37, -4.4), [['LEAGUE', Math.PI + 0.2], ['VIRIDIAN', 0.2]]);
+    post(C, ...at22(-39.5, -4.4), [['LEAGUE', Math.PI + 0.2], ['VIRIDIAN', 0.2]]);
     lant(C, ...at22(-43, 4.2), -43, road(-43));
     lant(C, ...at22(-57.5, -4.2), -57.5, road(-57.5));
     lant(C, ...at22(-74, 4.2), -74, road(-74));
@@ -146,7 +146,7 @@ export function buildRoutes(V, gate) {
     ledge(V, C, [at22(-41, 16), at22(-49, 17), at22(-57, 16.5)], { h: 2.6, depth: 6, side: 1 });
     ledge(V, C, along(-70, -92, 13), { h: 1.5, depth: 6, side: 1 });
     ledge(V, C, [at22(-45, 9.5), at22(-48, 7.2), at22(-55.5, 7.0)], { h: 1.1, depth: 3.2, side: 1, inside: true, bank: true });
-    ledge(V, C, along(-35, -45, -13), { h: 1.3, depth: 5, side: -1 });
+    ledge(V, C, along(-39.5, -46, -13), { h: 1.3, depth: 5, side: -1 });
     ledge(V, C, [at22(-82, 7.2), at22(-86, 7.8), at22(-90.5, 7.4)], { h: 1.1, depth: 3.2, side: 1, inside: true, bank: true });
     fence(V, C, along(-35, -43.5, 7.5));
     fence(V, C, along(-60.5, -68, -10.5));
@@ -172,9 +172,9 @@ export function buildRoutes(V, gate) {
     fence(V, C, [[-11.2, -41.5], [-10.8, -46], [-11.6, -50]]);
     fence(V, C, [[11.6, -24], [12.2, -28.5]]);
     fence(V, C, [[12.2, -39], [12.4, -44]]);
-    ledge(V, C, [[-13.2, -45], [-12.8, -36], [-13.4, -29], [-13.2, -24]], { h: 1.5, depth: 6, side: -1 });
+    ledge(V, C, [[-13.2, -45], [-12.8, -36], [-13.4, -29], [-13.2, -24]], { h: 1.5, depth: 4, side: -1 });
     ledge(V, C, [[-11, -25.2], [-8.8, -25.0], [-6.6, -25.6]], { h: 0.9, depth: 2.0, side: 1, inside: true, bank: true });
-    ledge(V, C, [[13.6, -45], [13.2, -49], [13.8, -53]], { h: 1.3, depth: 5, side: 1 });
+    ledge(V, C, [[14.5, -53.6], [17.5, -53.4], [20.5, -53.8]], { h: 1.1, depth: 3.5, side: 1 });
     // woodcutter's corner
     V.put(C, -8, -45.5, HP + 0.3, 1.1, (K) => P.woodpile(K, 2.2), { box: [1.1, 0.4] });
     stumpAt(C, -8.5, -42.5);
@@ -194,7 +194,7 @@ export function buildRoutes(V, gate) {
     C.put(cx + 5.2, cz - 0.8, 0.7, (c) => Q.log(c.K, 1.8, 0.25));
     C.put(cx - 1.8, cz - 1.5, 0.4, (c) => { P.crate(c.K, 0.7); });
     jetty(V, C, 20.5, -34, 1, 0, 8);
-    for (const [x, z] of [[-12, -47], [12.8, -42], [-10, -40.5], [11.5, -50.5]]) if (G.pathDist(x, z) > 1) shrooms(C, x, z, 1.3);
+    for (const [x, z] of [[-12, -47], [12.8, -42], [-10, -40.5], [11.5, -52.5]]) if (G.pathDist(x, z) > 1) shrooms(C, x, z, 1.3);
   }, 200);
 
   // ================= approach from Route 1 =================
