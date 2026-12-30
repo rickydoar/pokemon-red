@@ -3,9 +3,10 @@
 import * as THREE from 'three';
 import { DEX } from '/src/data.js';
 import { makeCreature } from '/src/models.js';
-import { loadCreatures, creatureReady } from '/src/hd/creatures/index.js';
+import { loadCreatures, creatureReady, creatureDef } from '/src/hd/creatures/index.js';
 import { createIndoorLight, applyEnv } from '/src/hd/light.js';
 import { LIN, labOf } from '/src/shiny/color.js';
+import { shinyOf, resetShiny } from '/src/shiny/palette.js';
 
 const seeded = (s) => () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 
@@ -63,12 +64,18 @@ export default async (lab) => {
   };
 
   lab.ids = () => Object.values(DEX).sort((a, b) => a.no - b.no).map((d) => ({ id: d.id, name: d.name, no: d.no }));
-  lab.pair = async (id, px = 256) => {
+  lab.pair = async (id, px = 256, generated = false) => {
     await loadCreatures([id]);
     if (!creatureReady(id)) return { id, error: 'model failed to load' };
     r.setSize(px, px, false); cv.width = cv.height = px;
-    let n, sh;
-    try { n = make(id, false); sh = make(id, true); } catch (e) { return { id, error: String(e) }; }
+    const def = creatureDef(id), kit = !!def && !def.ownShiny && def.base !== undefined && typeof def.base !== 'function';
+    if (generated && !kit) return { id, skip: true };
+    let n, sh, auto = false; const kept = def?.shiny;
+    try {
+      if (generated) { def.shiny = undefined; resetShiny(def); }
+      auto = kit && shinyOf(def).generated;
+      n = make(id, false); sh = make(id, true);
+    } catch (e) { return { id, error: String(e) }; } finally { if (generated) { def.shiny = kept; resetShiny(def); } }
     samePose(n, sh);
     const box = bounds(n), sz = box.getSize(new THREE.Vector3()), ce = box.getCenter(new THREE.Vector3());
     const wide = Math.max(sz.x, sz.z), f = 2 / Math.max(sz.y, wide * 0.95, 1e-3), h = sz.y * f, w = wide * f;
@@ -82,7 +89,7 @@ export default async (lab) => {
     }
     const hd = !!sh.hd;
     n.dispose(); sh.dispose();
-    return { id, hd, ...out, mean: acc.n ? acc.sum / acc.n : 0, changed: acc.n ? acc.far / acc.n : 0 };
+    return { id, hd, auto, ...out, mean: acc.n ? acc.sum / acc.n : 0, changed: acc.n ? acc.far / acc.n : 0 };
   };
   // Compose one contact sheet and return it as a JPEG data URL.
   lab.sheet = async (cells, cols, px, title, scores) => {

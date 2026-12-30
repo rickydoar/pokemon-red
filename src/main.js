@@ -27,6 +27,8 @@ import { MOBILE, mobilePR, skipFrame } from './mobile/device.js';
 import { initMobile } from './mobile/index.js';
 import { findPath } from './nav.js';
 import { spotter } from './sight.js';
+import { settleRoamer, dressShiny, tickShiny } from './shiny/world.js';
+import { shinyDebug } from './shiny/debug.js';
 import { createPlay, initNpc, initFollower } from './hd/play/index.js';
 import { FollowCam, canFollow } from './hd/play/controls.js';
 import { detour } from './hd/play/detour.js';
@@ -150,7 +152,7 @@ G.refreshNpcs = () => {
     else if (d.prop === 'item') { Object.assign(n, freeSpot(A, d.x, d.z, 0.8)); play.prop(n, A, d.item || PICKUP_ITEM[d.id]); }
     else if (d.prop === 'find') G.explore.make(n, A);
     else if (d.prop === 'fossil') play.prop(n, A);
-    else if (d.prop === 'mon') { n.c = makeCreature(d.mon); n.obj = n.c.obj; n.obj.scale.multiplyScalar(d.ground ? Math.min(1.25, 2.2 / n.c.height) : 1.4); n.obj.position.set(d.x, d.ground ? A.ground(d.x, d.z) : 0, d.z); n.obj.rotation.y = d.yaw; n.solid = 0.6; }
+    else if (d.prop === 'mon') { n.c = dressShiny(makeCreature(d.mon, !!d.shiny), d, 'roam'); n.obj = n.c.obj; n.obj.scale.multiplyScalar(d.ground ? Math.min(1.25, 2.2 / n.c.height) : 1.4); n.obj.position.set(d.x, d.ground ? A.ground(d.x, d.z) : 0, d.z); n.obj.rotation.y = d.yaw; n.solid = 0.6; }
     else if (!d.prop) { n.h = pending.get(d) || makeHuman(d.look); pending.set(d, n.h); n.obj = n.h.obj; if (A.id === 'world') Object.assign(n, freeSpot(A, d.x, d.z)); n.home = { x: n.x, z: n.z }; n.obj.position.set(n.x, A.ground(n.x, n.z), n.z); n.obj.rotation.y = d.yaw; n.solid = 0.45; n.h.speed = 0; initNpc(n); }
     if (n.obj) A.scene.add(n.obj);
     G.npcs.push(n);
@@ -158,14 +160,14 @@ G.refreshNpcs = () => {
 };
 const dTo = (a, b = P) => Math.hypot(a.x - b.x, a.z - b.z);
 function syncFollower(snap) {
-  const m = G.mode === 'play' && G.S && lead(); const key = m ? m.uid + m.id : null;
+  const m = G.mode === 'play' && G.S && lead(); const key = m ? m.uid + m.id + (m.shiny ? '*' : '') : null;
   if (m && !creatureReady(m.id)) { loadCreatures([m.id]); return; }
-  if (fol?.key !== key) { fol?.c.dispose(); fol = null; if (m) { fol = { key, m, c: makeCreature(m.id, m.shiny), x: P.x, z: P.z, yaw: P.yaw }; const k = Math.min(1, 1.7 / fol.c.height); fol.c.obj.scale.multiplyScalar(k); fol.r = Math.min(1.3, fol.c.radius * k); initFollower(fol); G.area.scene.add(fol.c.obj); snap = true; } }
+  if (fol?.key !== key) { fol?.c.dispose(); fol = null; if (m) { fol = { key, m, c: dressShiny(makeCreature(m.id, m.shiny), m, 'follow'), x: P.x, z: P.z, yaw: P.yaw }; const k = Math.min(1, 1.7 / fol.c.height); fol.c.obj.scale.multiplyScalar(k); fol.r = Math.min(1.3, fol.c.radius * k); initFollower(fol); G.area.scene.add(fol.c.obj); snap = true; } }
   if (fol) { fol.m = m; if (snap) { const s = freeSpot(G.area, P.x - Math.cos(C.yaw) * (1.1 + fol.r), P.z + Math.sin(C.yaw) * (1.1 + fol.r), 0.4); fol.x = s.x; fol.z = s.z; fol.yaw = P.yaw; fol.vx = fol.vz = fol.sp = 0; fol.goal = fol.act = null; } pose(fol); }
 }
 const pose = (e) => { e.c.obj.position.set(e.x, G.area.ground(e.x, e.z), e.z); e.c.obj.rotation.y = e.yaw; };
 function updFollower(dt) {
-  const m = lead(); if ((fol?.key || null) !== (m ? m.uid + m.id : null)) syncFollower(true); if (!fol) return;
+  const m = lead(); if ((fol?.key || null) !== (m ? m.uid + m.id + (m.shiny ? '*' : '') : null)) syncFollower(true); if (!fol) return;
   if (dTo(fol) > 18) return syncFollower(true);
   play.follow(fol, dt);
 }
@@ -182,7 +184,7 @@ function updWilds(dt) {
     spawnT = 1.5; let x, z, zn;
     if (A.cave) { const q = pick(CAVE_ROAM); x = q[0] + rand(-3, 3); z = q[1] + rand(-3, 3); zn = ZONE.cave; }
     else if (A.id === 'world') { const cands = [...Object.values(ZONE), ...TRAIL_ENC].filter((q) => q.grass).flatMap((q) => q.grass.map((g) => [q, g])).filter(([, g]) => Math.hypot(g[0] - P.x, g[1] - P.z) < 60); if (cands.length) { const [q, g] = pick(cands); zn = q; const a = rand(0, 6.28), r = rand(0, g[2]); x = g[0] + Math.cos(a) * r; z = g[1] + Math.sin(a) * r; } }
-    if (zn) { const d = Math.hypot(x - P.x, z - P.z); if (d > 14 && !A.blocked(x, z, 0.8) && A.inside(x, z) && (A.id !== 'world' || zn.id !== 'route1' || flag('rival1'))) { const m = rollWild(zn); if (!creatureReady(m.id)) loadCreatures([m.id]); else { const c = makeCreature(m.id, m.shiny); c.obj.scale.multiplyScalar(1.25); A.scene.add(c.obj); const w = { m, c, x, z, hx: x, hz: z, yaw: rand(0, 6), t: 0, biome: ZONE[zn.id] === zn ? undefined : zn.biome }; pose(w); G.wilds.push(w); } } }
+    if (zn) { const d = Math.hypot(x - P.x, z - P.z); if (d > 14 && !A.blocked(x, z, 0.8) && A.inside(x, z) && (A.id !== 'world' || zn.id !== 'route1' || flag('rival1'))) { const m = rollWild(zn); if (!creatureReady(m.id)) loadCreatures([m.id]); else { settleRoamer(m); const c = dressShiny(makeCreature(m.id, m.shiny), m, 'roam'); c.obj.scale.multiplyScalar(1.25); A.scene.add(c.obj); const w = { m, c, x, z, hx: x, hz: z, yaw: rand(0, 6), t: 0, biome: ZONE[zn.id] === zn ? undefined : zn.biome }; pose(w); G.wilds.push(w); } } }
   }
   for (const w of G.wilds) {
     w.t -= dt; if (w.t < 0) { w.t = rand(1.5, 4); w.go = rand() < 0.6 ? { x: w.hx + rand(-3.5, 3.5), z: w.hz + rand(-3.5, 3.5) } : null; }
@@ -311,7 +313,7 @@ function updateWorld(dt) {
     if (n.prop === 'find') G.explore.update(n, dt, d);
     n.c?.update(dt);
   }
-  updFollower(dt); updWilds(dt); updateZone(); G.explore.tick(dt);
+  updFollower(dt); updWilds(dt); tickShiny(P); updateZone(); G.explore.tick(dt);
   setPusher(0, P.x, P.h.obj.position.y - play.jump.y, P.z, play.pushRadius());
   if (fol) setPusher(1, fol.x, fol.c.obj.position.y, fol.z, 0.6 + fol.r); else setPusher(1, 0, 0, 0, 0);
   for (let i = 0; i < 2; i++) { const w = G.wilds[i]; if (w) setPusher(2 + i, w.x, w.c.obj.position.y, w.z, 0.9); else setPusher(2 + i, 0, 0, 0, 0); }
@@ -426,7 +428,7 @@ if (params.has('showcase') || params.has('trailer')) {
 if (params.has('debug')) {
   const flush = () => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); });
   const D = (window.DBG = {
-    gfx, settled: levelsReady,
+    gfx, settled: levelsReady, shiny: shinyDebug({ params, rollWild, wildFight, zones: ZONE }),
     G, clock, audio, flag, topUI, uiOpen, waypoint, findPath, makeMon, addMon, give, draw, POST, U, place, start, newState, popUI, get fol() { return fol; }, play, chase, talk: (id) => { interact(G.npcs.find((n) => n.id === id) || fol); }, run: (fn) => { script(fn); }, enterQuietly, trailer, shot: (name) => { G.trailer = true; G.trailerShot = name; document.body.className = 'cinematic'; playShot(world, camera, trailerShots().find((s) => s.name === name), () => clock.t).then(() => (G.trailerShot = 'done')); },
     async adv(sec, dt = 0.05) { G.manual = true; for (let t = 0; t < sec; t += dt) { step(dt); await flush(); } },
     resume() { G.manual = false; },

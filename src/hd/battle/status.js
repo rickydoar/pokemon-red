@@ -246,24 +246,6 @@ export async function immune(B, D) {
   for (let i = 0; i < 6; i++) S.P.add(SH.puff, c, rdir(2.5), { c: 0xc8ccd8, s: 0.2 * K, s1: 0.45 * K, grow: 1, life: 0.6, drag: 3, a: 0.6 });
 }
 
-export async function shiny(B, s) {
-  const S = stageOf(B), K = size(s), c = mid(s), R = Math.max(rad(s), s.h * 0.5) + 0.5, Rt = camRight(S), U = camUp(S);
-  const cols = [0xfff0a0, 0xffc8f0, 0xb8f0ff, 0xd8ffc0, 0xffe070];
-  snd('item'); focus(B, s, { fill: 0.42, ang: s.mine ? 0.5 : 0.42, life: 1.5, push: -0.06 });
-  // The classic ring of stars bursting outward, then a second inner ring.
-  for (let w = 0; w < 2; w++) for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * TAU + w * 0.39, d = Rt.clone().multiplyScalar(Math.cos(a)).addScaledVector(U, Math.sin(a));
-    glyph(S, GL.star, c, { c: cols[(i + w) % 5], life: 0.9, delay: w * 0.3, I: 1.1, fn: (it, k) => { it.p.copy(c).addScaledVector(d, R * (0.55 + (w ? 0.35 : 0.6) * ease.out(k))); it.size = (w ? 0.14 : 0.22) * K * Math.sin(Math.PI * k) ** 0.6; it.rot = k * 3; } });
-  }
-  rays(S, c, 2.6 * K, 0xffe8a0, 1.4, 0.4);
-  flare(S, c, 1.3 * K, { pal: PAL.gold, life: 0.35, sx: 1.5, glow: 0.8 });
-  ring(S, c, 2.0 * K, { pal: PAL.gold, face: 'cam', life: 0.6, w: 0.12 });
-  S.after(0.3, () => ring(S, c, 1.7 * K, { pal: TPAL.fairy, face: 'cam', life: 0.6, w: 0.15 }));
-  for (let i = 0; i < cnt(36); i++) S.P.add(SH.glint, c.clone().add(rdir(R * rand(0.6, 1.2))), V(0, 0.3, 0), { c: cols[i % 5], s: rand(0.12, 0.26) * K, life: rand(0.4, 0.8), delay: rand(0, 1.1), I: 2 });
-  pulse(S, s, 0xfff0c0, 0.4, 0.6, 1);
-  await wait(0.9);
-}
-
 export async function escape(B, s) {
   const S = stageOf(B), o = s.c.obj, K = size(s);
   dust(S, s.home, 12, { r: 0.6, sp: 4, s: 0.6 * K });

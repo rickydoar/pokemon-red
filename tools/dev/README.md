@@ -16,5 +16,6 @@ node tools/dev/shot.mjs '?debug' /tmp/out script.mjs --w 960 --h 540
 - `SET=forest node tools/dev/shot.mjs '?debug' /tmp/out tools/dev/trails.mjs` photographs side trails. Rebake with `sh tools/bake/trails.sh` after moving them.
 - `node tools/dev/check-trails.mjs [--looks]` validates the side-trail data.
 - `node tools/dev/shot.mjs '?debug' /tmp/out tools/dev/explore-test.mjs --w 480 --h 270` walks every trail and plays through the side content.
+- `node tools/dev/shiny-check.mjs [id ...] [--sheets <dir>] [--generated]` renders each species normal and shiny and lists those whose shiny look is too close. Run it after adding a species. `node tools/dev/shot.mjs '?debug' /tmp/shiny tools/dev/shiny-test.mjs --w 640 --h 360` follows a shiny through catching, menus, evolution and saving.
 - `spots.md` lists fixed NPC, pickup and sign positions.
 - `node tools/dev/compat-check.mjs` checks move compatibility (`src/compat.js`) against the game data. Run it after adding a species, move or TM.

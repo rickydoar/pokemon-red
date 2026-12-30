@@ -6,6 +6,8 @@ import { makeCreature, loadCreatures, creatureReady } from '../../models.js';
 import { cry } from '../../audio.js';
 import { U, shader, QUALITY } from '../shared.js';
 import { createIndoorLight, applyEnv } from '../light.js';
+import { shimmer } from '../../shiny/sparkle.js';
+import { dressStage } from '../../shiny/ui.js';
 
 // Shared 3D creature viewer for the menus, lit with the same model as the world.
 
@@ -102,7 +104,8 @@ function create() {
     cam.aspect = aspect; cam.position.set(0, y + Math.sin(tilt) * d, Math.cos(tilt) * d); cam.lookAt(0, y, 0); cam.updateProjectionMatrix();
   };
   const render = () => { const dim = U.uDim.value, cut = U.uCut.value.w; U.uDim.value = 0; U.uCut.value.w = 0; applyEnv(s); r.render(s, cam); U.uCut.value.w = cut; U.uDim.value = dim; if (G.view?.scene) applyEnv(G.view.scene); };
-  const clear = () => { if (V.c) { V.c.dispose(); V.c = null; } holder.clear(); };
+  let glints = null;
+  const clear = () => { if (V.c) { V.c.dispose(); V.c = null; } glints?.userData.dispose(); glints = null; holder.clear(); };
 
   V = {
     cv, st, key: '', c: null, host: null,
@@ -110,7 +113,7 @@ function create() {
       if (!host) return;
       V.host = host; if (cv.parentNode !== host) host.prepend(cv);
       const key = id + (shiny ? 's' : '') + (dark ? 'd' : '');
-      host.classList.toggle('loading', !creatureReady(id));
+      host.classList.toggle('loading', !creatureReady(id)); dressStage(host, shiny && !dark);
       if (key === V.key) return;
       V.key = key; clear();
       const col = new THREE.Color(dark ? 0x8090b0 : typeColor(DEX[id].types[0]));
@@ -124,6 +127,7 @@ function create() {
       // silhouettes keep each creature's own shaders and are darkened in CSS
       cv.classList.toggle('sil', !!dark); deco.visible = !dark;
       holder.add(fit.c.obj);
+      if (shiny && !dark) { glints = shimmer('view', fit.h, fit.w * 0.5); holder.add(glints); }
       Object.assign(st, { rot: -0.6, vel: 0, born: 0, idle: 2, next: rand(5, 8), zoom: 1, tilt: 0.16 });
       V.tick(0);
     },
@@ -162,7 +166,7 @@ function create() {
     const q = queue.shift();
     if (!creatureReady(q.id)) { loadCreatures([q.id]).then(() => { if (creatureReady(q.id)) queue.push(q); }); return; }
     let fit; try { fit = mount(q.id, q.shiny); } catch (e) { console.error(e); return; }
-    const keep = V.c; if (keep) keep.obj.visible = false;
+    const keep = V.c; if (keep) keep.obj.visible = false; if (glints) glints.visible = false;
     const pr = piv.rotation.y, ps = holder.scale.x, py = holder.position.y;
     holder.add(fit.c.obj); holder.scale.setScalar(1); holder.position.y = 0; piv.rotation.y = 0.45; deco.visible = false;
     const pr0 = r.getPixelRatio(); r.setPixelRatio(1); r.setSize(224, 224, false);
@@ -170,7 +174,7 @@ function create() {
     og.clearRect(0, 0, 224, 224); og.drawImage(cv, 0, 0);
     const url = out.toDataURL(); thumbs.set(q.key, url);
     fit.c.dispose(); fit.c.obj.removeFromParent();
-    if (keep) keep.obj.visible = true; piv.rotation.y = pr; holder.scale.setScalar(ps); holder.position.y = py; deco.visible = !st.dark;
+    if (keep) keep.obj.visible = true; if (glints) glints.visible = true; piv.rotation.y = pr; holder.scale.setScalar(ps); holder.position.y = py; deco.visible = !st.dark;
     r.setPixelRatio(pr0); V.w = 0; if (keep) r.setSize(400, 400, false);
     for (const im of document.querySelectorAll(`img[data-thumb="${q.key}"]`)) { im.src = url; im.classList.add('ok'); }
   }

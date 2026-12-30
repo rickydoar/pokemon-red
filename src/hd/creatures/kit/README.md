@@ -10,6 +10,7 @@ Model space: about 1 unit tall, facing +Z, +X is the creature's left, feet at y 
 `id, size, height, radius, center` (model units; default from bounds), `hover` (float height), `res` (voxel, 0.006), `tris` (14000), `floor` (clip below y), `blend` (default smooth-union 0.04), `skinSoft`, `aoReach`, `paintRange`.
 `base` and up to 8 `colors`: hex or `{ c, c2, lo, hi, spec, glow }` (c2→c gradient over y lo..hi). Later colors paint over earlier ones.
 `shiny: { base, <color>: hex }`, `shinyEyes`. `line`, `outline` (hex or false), `ao`, `glow`, `shade` (toon overrides).
+`shinyLook: { line, outline, ao, glow, shade }` overrides those tints for the shiny form; unset ones follow the new base color. Without a `shiny` palette one is generated. Run `node tools/dev/shiny-check.mjs <id>` to confirm the shiny form stands out.
 `glsl`, `glslHead`, `glslFace`: custom fragment code. In scope: `p`, `q` (mirrored), `side`, `col`, `gSpec`, `gGlow`, `vP0/vP1`, `cFill cEll cSmin cSeg cTri cRot cLayer`, `uNoise`, `uFace`.
 `faceGroups`: groups that receive eyes and mouth (default `['body']`). `mouthAt`, `mouthBone`.
 `attach(ctx)` → `{ update(dt, ctx), flash(col, v), dispose() }` for extra objects such as flames (see `../charmander/flame.js`).

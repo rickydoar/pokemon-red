@@ -1,0 +1,55 @@
+/* Shiny Pokémon: name mark, cards, portraits, menu stage and battle title. */
+
+:root { --sh-prism: linear-gradient(100deg, #ffe27a 0%, #ffb0e0 30%, #a8e4ff 55%, #fff3b0 80%, #ffe27a 100%); --sh-glint: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 0C13 8 16 11 24 12C16 13 13 16 12 24C11 16 8 13 0 12C8 11 11 8 12 0Z'/%3E%3C/svg%3E"); }
+
+.ico.shiny { color: #ffd34a; width: 1em; height: 1em; vertical-align: -0.1em; overflow: visible; filter: drop-shadow(0 0 1px #8a4a00) drop-shadow(0 0 4px rgba(255, 200, 80, 0.8)); animation: shPulse 2.4s ease-in-out infinite; }
+.pcard.focus .ico.shiny { color: #e89a10; filter: drop-shadow(0 0 1px rgba(120, 60, 0, 0.6)); }
+.chip .ico.shiny { align-self: center; flex: none; }
+.shglint { width: 1em; height: 1em; fill: currentColor; flex: none; }
+@keyframes shPulse { 0%, 70%, 100% { transform: scale(1) rotate(0); } 80% { transform: scale(1.25) rotate(12deg); } 90% { transform: scale(0.95) rotate(-4deg); } }
+@keyframes shTwinkle { 0%, 100% { opacity: 0; transform: scale(0.2) rotate(-30deg); } 20% { opacity: 1; transform: scale(1.15) rotate(0); } 35% { opacity: 0.9; transform: scale(0.9) rotate(10deg); } 55% { opacity: 0; transform: scale(0.2) rotate(30deg); } }
+@keyframes shSheen { 0%, 55% { background-position: 160% 0; } 100% { background-position: -60% 0; } }
+@keyframes shFlow { to { background-position: 200% 0; } }
+
+/* portraits in the party, PC, trainer card and TM lists */
+.por:has(> img[data-thumb$='-s']) { box-shadow: 0 0 0 2px #ffd75a, 0 0 0 3.5px rgba(255, 150, 220, 0.55), 0 0 0.9em rgba(255, 210, 90, 0.6); }
+.por:has(> img[data-thumb$='-s'])::after { content: ''; position: absolute; z-index: 1; top: -6%; right: -6%; width: 34%; height: 34%; background: #fff2b0; -webkit-mask: var(--sh-glint) center / contain no-repeat; mask: var(--sh-glint) center / contain no-repeat; animation: shTwinkle 2.6s ease-in-out infinite; pointer-events: none; }
+.por:has(> img[data-thumb$='-s'])::before { content: ''; position: absolute; z-index: 1; bottom: 2%; left: -4%; width: 24%; height: 24%; background: #ffd0f0; -webkit-mask: var(--sh-glint) center / contain no-repeat; mask: var(--sh-glint) center / contain no-repeat; animation: shTwinkle 2.6s -1.3s ease-in-out infinite; pointer-events: none; }
+
+/* party and PC cards */
+#ui .pcard:has(.ico.shiny):not(.focus)::before { border-color: rgba(255, 214, 100, 0.75); box-shadow: inset 0.28em 0 0 #ffd34a, 0 0 1em rgba(255, 200, 80, 0.28); background: linear-gradient(90deg, color-mix(in srgb, var(--c) 36%, rgba(14, 22, 44, 0.85)), rgba(60, 44, 30, 0.55) 75%, rgba(70, 40, 80, 0.6)); }
+#ui .pcard.focus:has(.ico.shiny)::before { border-color: #ffd34a; box-shadow: inset 0.35em 0 0 #f0b030, 0 0 0 1.5px #ffd34a, 0 0.3em 1.6em rgba(255, 200, 80, 0.5); }
+#ui .pcard:has(.ico.shiny)::after { content: ''; position: absolute; inset: 0; z-index: -1; transform: skewX(-6deg); border-radius: 0.5em; pointer-events: none; background: linear-gradient(105deg, transparent 40%, rgba(255, 230, 150, 0.22) 47%, rgba(255, 180, 240, 0.2) 51%, rgba(160, 220, 255, 0.2) 55%, transparent 62%) 160% 0 / 250% 100% no-repeat; animation: shSheen 4.5s ease-in-out infinite; }
+
+/* menu stage */
+.pdetail:has(.is-shiny) { border-color: rgba(255, 214, 100, 0.45); }
+.stage.is-shiny::before { background: radial-gradient(closest-side, rgba(255, 220, 130, 0.42), rgba(255, 150, 220, 0.16) 60%, transparent); }
+.shstage { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
+.shbadge { position: absolute; top: 0.4em; left: 0.4em; display: inline-flex; align-items: center; gap: 0.4em; padding: 0.25em 0.9em 0.25em 0.7em; border-radius: 2em; font-size: max(0.72em, 10px); font-weight: 900; letter-spacing: 0.14em; text-transform: uppercase; color: #4a2a08; background: var(--sh-prism); background-size: 200% 100%; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.6), 0 0 1em rgba(255, 210, 90, 0.55); animation: shFlow 4s linear infinite; }
+.shstage i { position: absolute; width: 1.3em; height: 1.3em; color: #ffe58a; filter: drop-shadow(0 0 4px rgba(255, 200, 80, 0.9)); animation: shTwinkle 3s calc(var(--i) * -0.6s) ease-in-out infinite; }
+.shstage i .shglint { width: 100%; height: 100%; display: block; }
+.shstage i:nth-of-type(1) { left: 14%; top: 30%; }
+.shstage i:nth-of-type(2) { right: 12%; top: 18%; width: 1.7em; height: 1.7em; }
+.shstage i:nth-of-type(3) { right: 16%; top: 58%; color: #ffc0ec; }
+.shstage i:nth-of-type(4) { left: 20%; top: 66%; width: 1em; height: 1em; color: #b8e8ff; }
+.shstage i:nth-of-type(5) { left: 52%; top: 8%; width: 0.9em; height: 0.9em; }
+
+/* battle */
+#ui .bcard:has(.ico.shiny)::before { border-color: rgba(255, 214, 100, 0.85); box-shadow: inset 0.3em 0 0 #ffd34a, 0 0 1.2em rgba(255, 200, 80, 0.45); }
+#ui .bcard.foe:has(.ico.shiny)::before { box-shadow: inset -0.3em 0 0 #ffd34a, 0 0 1.2em rgba(255, 200, 80, 0.45); }
+#ui .bcer.shtitle h1 { font-size: calc(min(5.4em, 13vh) * var(--fit, 1)); padding: 0 0.3em; color: transparent; -webkit-text-stroke: 0; text-shadow: none; background: linear-gradient(100deg, #fff6c0 0%, #ffd040 25%, #ff9ad8 45%, #8ad8ff 62%, #ffe27a 80%, #fff6c0 100%) 0 0 / 200% 100%; -webkit-background-clip: text; background-clip: text; filter: drop-shadow(0 0.04em 0 #5a2a50) drop-shadow(0 0 0.12em rgba(255, 210, 100, 0.8)); animation: bcerSlam 0.45s var(--ease) both, shFlow 2.5s linear infinite; }
+#ui .bcer.shtitle { padding-top: 1.3em; padding-bottom: 1.1em; }
+#ui .bcer.shtitle p { animation-delay: 0.15s; }
+#ui .bcer.shtitle small { opacity: 1; font-size: max(0.95em, 11px); color: #ffe9a0; }
+#ui .bcer.shtitle { top: max(2vh, var(--sat, 0px)); }
+@media (max-height: 500px) { #ui .bcer.shtitle { padding-top: 0.5em; padding-bottom: 0.5em; } #ui .bcer.shtitle h1 { font-size: calc(min(5em, 11vh) * var(--fit, 1)); } #ui .bcer.shtitle p { font-size: 1.4em; } }
+@media (orientation: portrait) { #ui .bcer.shtitle { top: calc(max(var(--bt, 5vh), 5vh) + var(--mute, 0px) + 1vh); } #ui .bcer.shtitle h1 { font-size: calc(min(6em, 20vw) * var(--fit, 1)); } }
+html.mobile #ui .partym .shstage i:nth-of-type(4) { top: 55%; }
+#ui .bcer.shtitle p { font-size: 1.8em; display: flex; align-items: center; gap: 0.5em; margin-top: 0; }
+#ui .bcer.shtitle p .shglint { color: #ffd75a; width: 0.8em; height: 0.8em; }
+#ui .bcer.gotcha.shcaught small { color: #ffe58a; }
+#ui .bcer.gotcha.shcaught h1 { color: #fff0b0; filter: drop-shadow(0 0 0.15em rgba(255, 160, 230, 0.8)); }
+
+.toast.shnear { border-color: rgba(255, 214, 100, 0.8); color: #fff0c0; box-shadow: 0 0 1.2em rgba(255, 200, 80, 0.45); }
+
+@media (prefers-reduced-motion: reduce) { .ico.shiny, .shbadge, #ui .pcard:has(.ico.shiny)::after { animation: none; } }
