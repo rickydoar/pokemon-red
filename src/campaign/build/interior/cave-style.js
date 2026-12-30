@@ -4,7 +4,7 @@ import { rgb, mix, mul } from '../../../hd/town/kit.js';
 // Looks of the campaign caves: the public styles, per-area flavors and their lighting.
 
 export const CAVE_STYLES = {
-  cave: { floor: 0x7a7068, wall: 0x6a6268, trim: 0x4a4448, bg: 0x0b0a12, tex: 'soil', wallTex: 'stone', kind: 'cave' },
+  cave: { floor: 0x7a7068, wall: 0x6a6268, trim: 0x4a4448, bg: 0x08080c, tex: 'soil', wallTex: 'stone', kind: 'cave' },
   ice: { floor: 0xb8d4e8, wall: 0x8ab8dc, trim: 0x5a88b8, bg: 0x0c1c34, tex: 'soil', wallTex: 'stone', kind: 'ice' },
 };
 

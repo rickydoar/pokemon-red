@@ -67,5 +67,5 @@ export function roomShell(ctx) {
 /** A sculpted cavern around any plan. */
 export function caveShell(ctx) {
   const c = withKind(ctx, 'cave');
-  return buildCave(rocky(c.S.kind) ? c : { ...c, S: { ...c.S, kind: 'cave' } }, { doors: false, defer: false });
+  return buildCave(c, { doors: false, defer: false });
 }

@@ -34,7 +34,7 @@ export function keepClear(D) {
   for (const p of D.pads || []) { out.push([p.at[0], p.at[1], (p.r || 1) + 0.6]); out.push([p.to[0], p.to[1], 1.4]); }
   for (const s of D.slides || []) out.push([s.at[0], s.at[1], (s.r || 1.2) + 0.4]);
   for (const s of D.signs || []) out.push([s.x, s.z, 1.6]);
-  if (Array.isArray(D.shell?.clear)) for (const c of D.shell.clear) out.push([c[0], c[1], c[2] ?? 2]);
+  if (Array.isArray(D.shell?.clear)) for (const c of D.shell.clear) if (Array.isArray(c)) out.push([c[0], c[1], c[2] ?? 2]); else if (c) out.push([c.x, c.z, c.r ?? 2]);
   return out;
 }
 

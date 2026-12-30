@@ -1,21 +1,21 @@
 import * as THREE from 'three';
 
-// Looks of the built interiors. floor, wall, trim, bg, tex and wallTex keep their original meaning.
+// Looks of the built interiors. floor, wall, trim, bg, tex and wallTex keep their original meaning and values.
 
 export const ROOM_STYLES = {
-  room: { floor: 0xb98a5c, wall: 0xeee0c6, trim: 0x7a5a40, bg: 0x1a1620, tex: 'planks', wallTex: 'plaster',
+  room: { floor: 0xb08a64, wall: 0xe8dcc4, trim: 0x7a5a40, bg: 0x1a1620, tex: 'planks', wallTex: 'plaster',
     accent: 0xc8604a, accent2: 0x5a8a78, wains: 0xa87a54, cap: 0x6a4a34, lamp: 0xffc880, sun: 0xffdca0, bay: 4.2, outside: 'garden' },
-  gym: { floor: 0xc4c0b8, wall: 0xdcd8d0, trim: 0x505868, bg: 0x14161e, tex: 'stone', wallTex: 'masonry',
+  gym: { floor: 0xa8a8b0, wall: 0xd8d8e0, trim: 0x505868, bg: 0x14161e, tex: 'stone', wallTex: 'masonry',
     accent: 0x3a6ab8, accent2: 0xe8b84a, wains: 0x8a8e9a, cap: 0x4a5060, lamp: 0xfff0d0, sun: 0xfff0d8, bay: 5, outside: 'plaza', tall: 5.5 },
-  ship: { floor: 0xc09058, wall: 0xf2eee4, trim: 0x2a4a80, bg: 0x101828, tex: 'planks', wallTex: 'plaster',
+  ship: { floor: 0xb88a58, wall: 0xf2eee4, trim: 0x2a4a80, bg: 0x101828, tex: 'planks', wallTex: 'plaster',
     accent: 0xc8403a, accent2: 0xe0b050, wains: 0x9a5e38, cap: 0x2a3e6a, lamp: 0xffd890, sun: 0xfff0d0, bay: 4, outside: 'sea' },
-  hideout: { floor: 0x6e7280, wall: 0x8a8e9a, trim: 0xb83030, bg: 0x0e0e14, tex: 'stone', wallTex: 'masonry',
+  hideout: { floor: 0x6a6e7a, wall: 0x8a8e9a, trim: 0xb83030, bg: 0x0e0e14, tex: 'stone', wallTex: 'masonry',
     accent: 0xe83a3a, accent2: 0xf0b030, wains: 0x4a4e5c, cap: 0x2a2c36, lamp: 0xc8e0ff, sun: 0xff5040, bay: 4.5, outside: 'void' },
-  tower: { floor: 0x847a98, wall: 0x9a90b0, trim: 0x4a4060, bg: 0x0c0a16, tex: 'stone', wallTex: 'masonry',
+  tower: { floor: 0x7a7090, wall: 0x9a90b0, trim: 0x4a4060, bg: 0x0c0a16, tex: 'stone', wallTex: 'masonry',
     accent: 0xa080ff, accent2: 0x70e0d0, wains: 0x6e6488, cap: 0x3a3250, lamp: 0xb090ff, sun: 0x90a0ff, bay: 4.5, outside: 'void', tall: 5 },
-  office: { floor: 0xc4c8d0, wall: 0xdfe3ea, trim: 0x4a6a9a, bg: 0x12161e, tex: 'stone', wallTex: 'plaster',
+  office: { floor: 0xc8ccd4, wall: 0xe4e8ee, trim: 0x4a6a9a, bg: 0x12161e, tex: 'stone', wallTex: 'plaster',
     accent: 0x4a6a9e, accent2: 0xe0b050, wains: 0x7a8aa4, cap: 0x3e4a60, lamp: 0xf0f6ff, sun: 0xe8f0ff, bay: 4.5, outside: 'city' },
-  mansion: { floor: 0x8a6448, wall: 0x8a6a68, trim: 0x4a3428, bg: 0x120e0c, tex: 'planks', wallTex: 'plaster',
+  mansion: { floor: 0x7a5a44, wall: 0x9a8a78, trim: 0x4a3428, bg: 0x120e0c, tex: 'planks', wallTex: 'plaster',
     accent: 0x8a2a34, accent2: 0xc8a050, wains: 0x5e4030, cap: 0x34241c, lamp: 0xffa860, sun: 0xa8b8ff, bay: 4.5, outside: 'gloom', tall: 5 },
 };
 
@@ -76,6 +76,9 @@ export function defaultStyle(D) {
   return BY_BIOME[D.biome] || 'room';
 }
 
+// Colors the shell itself is drawn in where the author left the style's own.
+const TUNE = { room: { floor: 0xb98a5c, wall: 0xeee0c6 }, gym: { floor: 0xc4c0b8, wall: 0xdcd8d0 }, ship: { floor: 0xc09058 }, hideout: { floor: 0x6e7280 }, tower: { floor: 0x847a98 }, office: { floor: 0xc4c8d0, wall: 0xdfe3ea }, mansion: { floor: 0x8a6448, wall: 0x8a6a68 } };
+
 const shade = (c, k) => new THREE.Color(c).multiplyScalar(k).getHex();
 const blend = (a, b, t) => new THREE.Color(a).lerp(new THREE.Color(b), t).getHex();
 const hsl = (c) => new THREE.Color(c).getHSL({}, THREE.SRGBColorSpace);
@@ -86,6 +89,7 @@ export function resolveStyle(kind, S, D) {
   const base = ROOM_STYLES[kind] || ROOM_STYLES.room, over = D.shell || {};
   const o = { ...base, ...S, kind: ROOM_STYLES[kind] ? kind : 'room' };
   const set = (k, v) => { if (over[k] === undefined && v !== undefined) o[k] = v; };
+  for (const k in TUNE[o.kind]) if (o[k] === base[k]) set(k, TUNE[o.kind][k]);
   if (o.kind === 'gym') {
     const th = over.theme || GYM_IDS[D.id] || ALIAS[D.biome] || D.biome, G = GYMS[th] || GYMS[ALIAS[th]];
     o.emblem = over.emblem || 'ball';

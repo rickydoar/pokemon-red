@@ -55,9 +55,31 @@ Available in `build(ctx)` when the builder makes the shell.
 
 | Member | Meaning |
 | --- | --- |
-| `kind`, `style` | Style in use and its resolved fields |
+| `kind`, `style` | Style in use and, in built interiors, its resolved fields (`look` in caves) |
 | `clear(x, z, r)` | Keeps dressing away. `ctx.take` and `ctx.put` do this too, and colliders and tall props against walls are avoided |
 | `light(x, y, z, color, power, reach)` | Adds a baked light |
 | `height(x, z)` | Surface height |
 | `wallHeight`, `walls` | Built interiors: wall height and wall edges `{ ax, az, bx, bz, len, nx, nz, ry, low }`, where `n` points into the room |
 | `object`, `mat` | Root group and, after building, the material |
+
+## Caves
+
+`cave` and `ice` sculpt rock around the floor plan. `decor`, `clear`, `lights`, `height`, `low`, `mist`, `motes`, `water` and `cutaway` work as above.
+
+| Field | Meaning |
+| --- | --- |
+| `floor`, `wall`, `trim`, `bg` | `floor` and `wall` re-tint the palette; a vivid `trim` tints the glow |
+| `flavor` | `plain earth dark crystal rugged ember`. Picked from the area id otherwise |
+| `crystals`, `crystalDensity` | `false`, a density, one color or a list of colors |
+| `mushrooms`, `lamps`, `falls`, `snow`, `drifts` | `false` or a density |
+| `shafts`, `shaftColor` | `false`, a density, or `[[x, z, r, color]]` |
+| `rough` | Ruggedness of the rock |
+| `open`, `pools` | Extra open ground and decorative water outside the floor, as `[x, z, r]` or shapes |
+| `tints` | `[[x, z, r, color, strength, glow]]` local color zones |
+| `trail` | `false`, a strength, or a polyline `[[x, z], ...]` |
+| `waterDeep`, `waterY`, `waterDrop`, `waterDepth` | Water color at depth, fixed level, drop below the floor, depth |
+| `key`, `bounce` | Strength of the key light on rock, color of the fill light |
+| `stairs`, `timber` | `'stairs'` or `'ladder'` (per exit: `ladder: true`); wooden frames at exits |
+| `roof`, `seed` | `true` builds a roofed cavern, the default when `cam.pitch` is below 0.5; `seed` varies the layout |
+
+`ctx.shell` in caves adds `edge`, `wall`, `wet`, `waterY` and `ceil` (each `(x, z)`), `open(...shapes)`, `pool(...shapes)`, `trail(points)`, `tint(x, z, r, color, strength, glow)`, `shaft(x, z, r, color)`, `crystal(x, z, size, color)`, `halo(x, y, z, r, color, strength)`, `ring(x, z, r)` and `sink(object)`, which lowers a tall object of yours with the rock in front of the camera.

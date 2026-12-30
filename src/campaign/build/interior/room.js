@@ -314,7 +314,7 @@ export function buildRoom(ctx, { doors: withDoors = true, defer = false, bare = 
     clear(x, z, r = 2) { clear.add(x, z, r); },
     finish,
   };
-  if (Array.isArray(S.lights)) for (const l of S.lights) { if (Array.isArray(l) && l.length >= 6) api.light(...l); else if (Array.isArray(l)) api.light(l[0], ground(l[0], l[1]) + 3, l[1], l[2], l[3], l[4]); else if (l) api.light(l.x, l.y ?? 3, l.z, l.col, l.power, l.r); }
+  if (Array.isArray(S.lights)) for (const l of S.lights) { if (Array.isArray(l) && l.length <= 5 && (l[2] > 255 || typeof l[2] === 'string')) api.light(l[0], ground(l[0], l[1]) + 3, l[1], l[2], l[3], l[4]); else if (Array.isArray(l)) api.light(...l); else if (l) api.light(l.x, l.y ?? 3, l.z, l.col, l.power, l.r); }
 
   let done = false;
   function finish(site) {
