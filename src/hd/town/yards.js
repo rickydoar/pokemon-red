@@ -92,7 +92,9 @@ export function buildRoute(chunk) {
     lant(3.6, 78.3, 0, 80);
     lant(-9.8, 70, -5, 71);
     lant(0.6, 60.5, -3, 61);
-    put(8.2, 119.5, 0, 0.25, (K, c) => P.signpost(c, [['VIRIDIAN', 0.9], ['PALLET', -2.6]]), 0.3);
+    // Moved back from the side trail. The scatter keeps the old spot so the trees stay put.
+    C.block(8.2, 119.5, 0.6);
+    C.put(8.4, 123.6, 0, (c) => { P.signpost(c, [['VIRIDIAN', 0.25], ['PALLET', -2.6]]); c.circ(0, 0, 0.25); });
     put(1.2, 99.2, 0, 0.25, (K, c) => P.signpost(c, [['FALLS', Math.PI + 0.2], ['VIRIDIAN', 0.8]]), 0.3);
     put(-10.6, 76.5, 0, 0.25, (K, c) => P.signpost(c, [['PALLET', -0.5]]), 0.3);
     P.lowWall(C, [[-6, 118.5], [-9, 114], [-12.5, 112.5]]);

@@ -27,7 +27,7 @@ export function reserve(ctx) {
   clear(...LOOKOUT, 5.5); clear(SITES.lookout[0] - 1, SITES.lookout[1] + 4, 4.5);
   clear(...HAY, 4.5); clear(...SITES.post2, 2.5);
   clear(...SITES.shrine, 5); clear(rx, rz, 7, isTree); clear(...GATE, 3.5, isTree);
-  clear(SITES.gap[0] - 1, SITES.gap[1] - 0.5, 6.5, isTree); clear(25, 124, 2.2, isTree); clear(19.8, 118.2, 3.8, isTree); clear(24.5, 78.2, 2, isTree);
+  clear(SITES.gap[0] - 1, SITES.gap[1] - 0.5, 6.5, isTree); clear(25, 124, 2.2, isTree); clear(19.8, 118.2, 3.8, isTree); clear(24.5, 78.2, 2, isTree); clear(8.4, 123.6, 2.4, isTree);
   clear(vx, vz + 1, 12.5); clear(...WRECK, 5); clear(...HUT, 4);
   clear(vx, vz + 10, 9);
 }
