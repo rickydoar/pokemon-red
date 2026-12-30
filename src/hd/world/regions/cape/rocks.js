@@ -61,10 +61,10 @@ export class Rocks {
   rnd(a, b) { return a + (b - a) * this.R(); }
 
   /** One stone spanning y0..y1 with radius r. Returns its top height. */
-  block(x, z, y0, y1, r, { kind, sx = 1, sz = 1, ry = this.R() * TAU, moss = 0.4, tilt = 0.12, ground = this.wy } = {}) {
+  block(x, z, y0, y1, r, { kind, sx = 1, sz = 1, ry = this.R() * TAU, moss = 0.4, tilt = 0.12, lean = 0, ground = this.wy } = {}) {
     const h = y1 - y0, S = shapes()[kind || (h > r * 2.6 ? 'tall' : h < r * 1.3 ? 'slab' : 'round')], F = S[(this.R() * S.length) | 0];
     const G = this.parts[x < 300 ? 0 : 1], col = STONE[(this.R() * 4) | 0], k = this.rnd(0.95, 1.05);
-    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(this.rnd(-tilt, tilt), ry, this.rnd(-tilt, tilt), 'YXZ'));
+    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(this.rnd(-tilt, tilt), ry, this.rnd(-tilt, tilt) + lean, 'YXZ'));
     const M = new THREE.Matrix4().compose(V(x, (y0 + y1) / 2, z), q, V(r * sx, h / 2, r * sz)), NM = new THREE.Matrix3().getNormalMatrix(M);
     const span = Math.max(1.2, Math.min(5, h * 0.5)), bev = Q < 0.6 || r < 1.6 ? 0 : Math.min(0.2, 0.06 + 0.12 / r);
     const put = (p, n, e, tint, m) => {

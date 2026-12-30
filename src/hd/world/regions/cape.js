@@ -11,6 +11,7 @@ import { buildRiver } from './cape/river.js';
 import { buildCoast, buildWilds } from './cape/coast.js';
 import { buildLighthouse, LIGHT } from './cape/lighthouse.js';
 import { buildGarden } from './cape/garden.js';
+import { buildTrails } from '../trails/cape.js';
 
 // Dressing for the cape region: Nugget Bridge, the river below the falls and Route 25.
 // See ../index.js for the context passed in.
@@ -28,6 +29,7 @@ export function build(ctx) {
   buildLighthouse(B, fleet);
   buildCoast(B, fleet);
   buildRiver(B, fleet);
+  buildTrails(B, fleet);
   buildWilds(B);
   fleet.finish();
   B.works.finish();
