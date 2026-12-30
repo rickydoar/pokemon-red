@@ -22,7 +22,7 @@ import { DEX, healMon } from './data.js';
 import { el, esc, root, nav, pushUI, popUI, tickUI, uiOpen, topUI, say, toast, layer, banner, fade, flashScreen, fmt, hpBar, monName, statusTag, modal } from './ui.js';
 import { NPCS, PICKUPS, trigger, onEnter, objective, waypoint } from './story.js';
 import { runBattle } from './battle.js';
-import { openMenu, MENUS, drawMinimap, warmMap, openPC, openShop, badgeCase } from './menus.js';
+import { openMenu, MENUS, drawMinimap, warmMap, openPC, openShop } from './menus.js';
 import { MOBILE, mobilePR, skipFrame } from './mobile/device.js';
 import { initMobile } from './mobile/index.js';
 import { findPath } from './nav.js';
@@ -392,12 +392,6 @@ async function start(S) {
   place(S.area, p.x, p.z, Math.PI); if (!A.indoor && S.pos) { C.yaw = S.yaw; P.yaw = S.yaw + Math.PI; } G.refreshHud(); updateCam(1, true); await fade(0, '#000', 500);
   if (!S.pos) script(() => say('', 'Morning light spills over Pallet Town. Today is the day your journey begins.'));
 }
-G.ending = async () => {
-  saveGame(); sfx('badge'); const S = G.S;
-  await modal('Chapter One Complete', 'screen endm end', () => `<div class="logo"><h1>Well done, ${esc(S.name)}!</h1></div><p>From Pallet Town to Bill's windswept cape, your first journey is complete. The S.S. Anne is waiting in Vermilion City… but that is a story for another chapter.</p>${badgeCase(true)}<ul class="final">${S.party.map((m) => `<li>${monName(m)} <small>Lv ${m.lv}</small></li>`).join('')}</ul><p><small>${S.stats.wins} battles won · ${Object.values(S.dex).filter((v) => v === 2).length} species caught · ${Math.max(1, Math.round(S.time / 60))} min played</small></p><button data-i="1" class="act">Keep exploring</button>`, (i, a) => a.close(), { ico: 'medal', kicker: 'Kanto' });
-  music(zoneMusic());
-};
-
 // ================= loop =================
 function step(dt) {
   tickUI(dt);

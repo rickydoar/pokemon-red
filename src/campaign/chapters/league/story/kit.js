@@ -5,22 +5,18 @@ import { AREAS } from '../../../registry.js';
 
 // Shared staging and battle helpers for the League chapter.
 
-/**
- * Runs fn with G.fight reporting a loss as false, which is what api.leader, api.boss and
- * trainers expect. `dress(o)` may adjust the battle options; `lost()` runs after a defeat.
- */
+/** Runs fn, calling `lost()` after any defeat inside it. */
 export async function fair(fn, { lost } = {}) {
   const fight = G.fight;
   G.fight = async (o) => {
     const r = await fight(o);
-    if (r !== 'lose') return r;
-    await lost?.();
-    return false;
+    if (!r) await lost?.();
+    return r;
   };
   try { return await fn(); } finally { G.fight = fight; }
 }
 
-/** Makes a registered NPC's battles honour defeats. */
+/** Calls `o.lost()` whenever a battle started by this NPC is lost. */
 export function guard(n, o) {
   const talk = n.talk;
   n.talk = () => fair(talk, o);
