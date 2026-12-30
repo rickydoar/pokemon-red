@@ -1,4 +1,5 @@
-import { smooth, clamp } from '../../../../core.js';
+import { smooth } from '../../../../core.js';
+import { makePlan } from '../scene/indigo/plan.js';
 import { N, S, E, W, keepClear } from '../shared.js';
 
 // Indigo Plateau: a high table of land above the clouds. A ceremonial avenue climbs from the
@@ -31,10 +32,12 @@ export const rise = (z) => smooth(58, 36, z) * 4 + smooth(-16, -30, z) * 2;
 
 const { league: LG, center: C } = INDIGO;
 
-export default {
+const def = {
   name: 'Indigo Plateau', sub: 'Seat of the Pokémon League', biome: 'league', music: 'league', habitat: 'mountain',
   theme: 'city', style: 'pewter',
-  look: { hills: 0, woods: 0.5, trees: ['pine', 'blossom', 'ginkgo', 'pine'], bush: 'bush', rocks: 0.6, biome: { rocky: 0.2 } },
+  look: { hills: 0, woods: 0.5, trees: ['pine', 'blossom', 'ginkgo', 'pine'], bush: 'bush', rocks: 0.6, biome: { rocky: 0.1 } },
+  env: { sunDir: [0.62, 0.6, 0.5], sunColor: 0xfff0d6, sunPower: 2.8, ambSky: [0.43, 0.48, 0.7], ambGround: [0.37, 0.35, 0.38], zenith: 0x1d5fd0, horizon: 0xcfe2fa, fog: 0xbccff0, fogDensity: 0.0011, cloudShadow: 0.22, wind: 1.25, bloom: 1.1 },
+  horizon: false, scatter: false, ambient: { shafts: 0, density: 1 },
   ground: [
     { path: [[0, 60], [0, -30]], w: 12, sharp: true },
     { disc: [0, -8, 24] },
@@ -68,16 +71,14 @@ export default {
     base: (x, z) => rise(z),
     roll: 0.25, hills: 0, margin: 90,
     flats: [[0, -50, 26, 6], [-30, -6, 9, 4], [26, -4, 6, 4]],
-    shape(x, z, h, e) {
-      // Beyond the rim the ground falls away; behind the League a peak rises.
-      const behind = smooth(-40, -70, z) * smooth(70, 30, Math.abs(x));
-      const drop = smooth(8, 30, e) * 45 * (1 - behind);
-      const peak = behind * smooth(20, 80, e) * 30;
-      const south = smooth(68, 84, z) * smooth(30, 10, Math.abs(x)) * smooth(0, 10, e) * 14;
-      return h - drop * (1 - clamp(south / 6, 0, 1)) + peak + south;
-    },
-    paint(x, z, o, e) {
-      if (e > 10) { o.rock = Math.max(o.rock, smooth(10, 18, e)); o.grass *= 1 - smooth(10, 18, e); }
+    // A level table that falls away into the clouds just past the rim.
+    shape: (x, z) => LAND.shape(x, z),
+    paint(x, z, o) {
+      const d = LAND.land(x, z);
+      o.path = 0; o.rock = smooth(0.6, 2, d); o.grass = 1 - o.rock; o.ao = 1;
     },
   },
 };
+
+export const LAND = makePlan({ league: LG, center: C, rise, ground: def.ground, trails: def.trails });
+export default def;
