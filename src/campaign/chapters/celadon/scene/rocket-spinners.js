@@ -164,18 +164,6 @@ export function spinnerHall(room, maze, { colors = [0x30d0ff, 0xffb020, 0x50f080
     }
   }, { cast: true, power });
 
-  // Keep the rail colliders in step with the barriers. The shared refresh in common.js is
-  // installed before the area defines syncBlocks, so it never runs on its own.
-  const { A } = room, sw = A.switches || [];
-  let gen = 0, last = '';
-  const sync = () => {
-    for (const [c, f] of sw) c.off = has(f);
-    const now = sw.map(([c]) => +c.off).join('') + room.ctx.D.blocks.map((b) => +(has(b.key) || (!!b.until && has(b.until)))).join('');
-    if (now !== last) { last = now; gen++; }
-  };
-  const key = A.navKey; A.navKey = () => { sync(); return gen * 2 + (key ? key() : 0); };
-  sync(); room.arrive(sync); room.up(sync);
-
   let k = power.value;
   const apply = (v, dim = 1) => {
     power.value = v * dim;

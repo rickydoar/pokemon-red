@@ -52,23 +52,31 @@ function colliders({ A, D, take }) {
   for (const [x, z, r] of D.keep || []) take(x, z, r);
 }
 
-// The navigation grid is cached; rebuild it whenever an obstacle opens or closes.
+const onArrive = (A, fn) => { const prev = A.arrive; A.arrive = () => { fn(); prev?.(); }; };
+
+// Switches off solids tied to a flag and rebuilds the cached navigation grid whenever an
+// obstacle opens or closes. The builder defines A.syncBlocks after the scene, so hook it on arrival.
 function navRefresh(A) {
-  const sync = A.syncBlocks, key = A.navKey;
+  const key = A.navKey;
   let gen = 0, last = '';
-  A.navKey = () => gen * 2 + (key ? key() : 0);
-  A.syncBlocks = () => {
-    sync();
+  const sync = () => {
     for (const [c, k] of A.switches) c.off = held(k);
-    const now = A.camp.blocks.map((b) => +held(b.key) + +held(b.until)).join('') + A.switches.map(([c]) => +c.off).join('');
+    const now = A.camp.blocks.map((b) => +(held(b.key) || held(b.until))).join('') + A.switches.map(([c]) => +c.off).join('');
     if (now !== last) { last = now; gen++; }
   };
+  A.navKey = () => { sync(); return gen * 2 + (key ? key() : 0); };
+  let hooked = false;
+  onArrive(A, () => {
+    if (!hooked && A.syncBlocks) { hooked = true; const base = A.syncBlocks; A.syncBlocks = () => { base(); sync(); }; }
+    sync();
+  });
+  sync();
 }
 
 function lockCam(A) {
   const m = A.cam?.maxYaw;
   if (!A.dungeon || m === undefined) return;
-  A.arrive = ((prev) => () => { if (G.cam) G.cam.yaw = 0; prev?.(); })(A.arrive);
+  onArrive(A, () => { if (G.cam) G.cam.yaw = 0; });
   A.updaters.push(() => { if (G.area === A && G.cam && !G.freeCam) G.cam.yaw = Math.max(-m, Math.min(m, G.cam.yaw)); });
 }
 
