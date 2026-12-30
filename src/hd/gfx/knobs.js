@@ -7,7 +7,7 @@ export const KNOBS = {
   dist: 1, // multiplier on draw distances and level-of-detail distances (0.5 .. 1.3)
   foliage: 1, // multiplier on grass and small-plant density (0.3 .. 1)
   shadow: 1, // multiplier on how far scenery casts shadows (0.5 .. 1.2); 0 = shadows off
-  refl: null, // water reflections: null = as built, 'off', 'low', 'high'
+  refl: null, // water reflections: null = as built, 'off', 'low' (lighter), 'high' (as High builds them), 'ultra'
 };
 
 const subs = new Set();

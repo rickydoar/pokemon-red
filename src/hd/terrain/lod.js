@@ -163,7 +163,7 @@ export function buildLodChunks(F, G, material, { size = 64, cut = null, alt = nu
   }
   group.addEventListener('added', hook);
   // The parent may not be in a scene yet when we are added, so also check from the first draw.
-  for (const m of group.children) if (m.isBatchedMesh) {
+  for (const m of group.children) if (m.layers.mask) {
     const draw = m.onBeforeRender;
     m.onBeforeRender = (r, sc, camera, ...rest) => {
       if (!hooked && !camera.userData.waterReflection) { hook(); update(cam.setFromMatrixPosition(camera.matrixWorld)); }

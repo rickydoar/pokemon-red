@@ -21,7 +21,6 @@ export function createReflection(waterY, visible, built = true) {
   const bias = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
   const hidden = [], sph = new THREE.Sphere();
   let skip = [], scanAge = 0, broken = false, fresh = false;
-  const scale = QUALITY.k > 1 ? 0.6 : 0.4;
 
   // Dense ground cover and effects add cost and little to a reflection.
   function scan(scene) {
@@ -61,7 +60,7 @@ export function createReflection(waterY, visible, built = true) {
     uniforms.uReflOn.value = 0;
     if (api.share) api.share.uReflOn.value = 0;
     const mode = KNOBS.refl, low = mode === 'low';
-    if (mode === 'off' || (!built && !low && mode !== 'high') || api.follower) return false;
+    if (mode === 'off' || (!built && !mode) || api.follower) return false;
     if (broken || !api.enabled || !camera?.isPerspectiveCamera || scene.overrideMaterial || renderer.xr?.isPresenting) return false;
     if (renderer.capabilities.reversedDepthBuffer) return false;
     pos.setFromMatrixPosition(camera.matrixWorld);
@@ -71,7 +70,8 @@ export function createReflection(waterY, visible, built = true) {
 
     const prev = renderer.getRenderTarget();
     if (prev) size.set(prev.width, prev.height); else renderer.getDrawingBufferSize(size);
-    const sc = low ? 0.25 : scale, cap = low ? 512 : QUALITY.k > 1 ? 1280 : 1024;
+    const sharp = mode ? mode === 'ultra' : QUALITY.k > 1;
+    const sc = low ? 0.25 : sharp ? 0.6 : 0.4, cap = low ? 512 : sharp ? 1280 : 1024;
     const w = Math.max(64, Math.min(cap, Math.round(size.x * sc))), h = Math.max(64, Math.min(cap, Math.round(size.y * sc)));
     if (rt.width !== w || rt.height !== h) rt.setSize(w, h);
 
@@ -154,7 +154,7 @@ export function createReflection(waterY, visible, built = true) {
   if (!built) {
     // Until the live setting turns it on, switching it does nothing, as when there was none.
     let on = true;
-    Object.defineProperty(api, 'enabled', { enumerable: true, get: () => on, set: (v) => { if (KNOBS.refl === 'low' || KNOBS.refl === 'high') on = v; } });
+    Object.defineProperty(api, 'enabled', { enumerable: true, get: () => on, set: (v) => { if (KNOBS.refl && KNOBS.refl !== 'off') on = v; } });
   }
   return api;
 }

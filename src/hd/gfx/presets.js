@@ -18,7 +18,7 @@ export const DETAIL = {
 export const builtDist = (k) => Math.round(60 + 40 * k);
 export const builtFoliage = (k) => Math.round(50 + 50 * k);
 export const builtShadow = (k) => (k <= 0.4 ? 'low' : 'high');
-export const builtRefl = (k) => (k > 1 ? 'high' : k >= 1 ? 'low' : 'off');
+export const builtRefl = (k) => (k > 1 ? 'ultra' : k >= 1 ? 'high' : 'off');
 
 export const SHADOWS = {
   off: { size: 512, reach: 0, label: 'Off' },
@@ -34,7 +34,7 @@ export const OPTIONS = {
   shadow: Object.entries(SHADOWS).map(([k, s]) => [k, s.label]),
   dist: [60, 68, 76, 82, 88, 94, 100, 108, 116, 125].map(pct),
   foliage: [40, 50, 60, 70, 78, 85, 93, 100, 110, 120].map(pct),
-  refl: [['off', 'Off'], ['low', 'Standard'], ['high', 'Sharp']],
+  refl: [['off', 'Off'], ['low', 'Light'], ['high', 'Standard'], ['ultra', 'Sharp']],
   post: [['off', 'Off'], ['low', 'Low'], ['medium', 'Medium'], ['balanced', 'Balanced'], ['high', 'High'], ['ultra', 'Ultra']],
   aa: [['off', 'Off'], ['fxaa', 'FXAA'], ['2x', 'MSAA 2×'], ['4x', 'MSAA 4×']],
   detail: Object.entries(DETAIL).map(([k, d]) => [k, d.label]),
@@ -57,7 +57,7 @@ export const PRESETS = [
   make('modest', 'Modest', 'modest', 'A step up from Low, with fuller grass and ambient shading.', { shadow: 'medium', aa: 'fxaa' }),
   make('medium', 'Medium', 'medium', 'Sharp shadows and smoother edges.'),
   make('balanced', 'Balanced', 'balanced', 'Adds water reflections and richer scenery.', { refl: 'low', post: 'balanced' }),
-  make('fine', 'High−', 'high', 'Just under High. Slightly lighter effects and foliage.', { scale: 95, dist: 94, foliage: 93, post: 'balanced', aa: '2x' }),
+  make('fine', 'High−', 'high', 'Just under High. Lighter reflections, effects and foliage.', { scale: 95, dist: 94, foliage: 93, refl: 'low', post: 'balanced', aa: '2x' }),
   make('high', 'High', 'high', 'The intended look of the game.'),
   make('ultra', 'Ultra', 'ultra', 'Longer views, denser grass and sharper reflections.'),
 ];

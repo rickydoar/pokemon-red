@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 // Frame cost benchmark against a running game.
 //   node tools/dev/bench.mjs [--url http://127.0.0.1:5173] [--q high] [--views pallet,route1,...]
-//        [--frames 120] [--pr 0.25] [--json out.json] [--shots dir] [--size 960x540] [--detail]
-//        [--eval "js run in the page after entering the world"]
+//        [--frames 120] [--pr 0.25|auto] [--json out.json] [--shots dir] [--size 960x540] [--detail]
+//        [--eval "js run in the page after entering the world"] [--settle "async js run before each view is measured"]
+//
+// --pr auto leaves the pixel ratio to the game, so a preset's render scale applies.
 //
 // calls      draw calls as three.js counts them (one multi-draw = 1)
 // subdraws   the same, counting every sub-draw inside a multi-draw
@@ -31,7 +33,7 @@ const VIEWS = {
 };
 
 const base = opt('url', 'http://127.0.0.1:5173'), q = opt('q', ''), names = opt('views', Object.keys(VIEWS).join(',')).split(',').filter(Boolean);
-const frames = +opt('frames', 120), shots = opt('shots', ''), json = opt('json', ''), extra = opt('eval', '');
+const frames = +opt('frames', 120), shots = opt('shots', ''), json = opt('json', ''), extra = opt('eval', ''), settle = opt('settle', '');
 const [W, H] = opt('size', shots ? '960x540' : '640x360').split('x').map(Number);
 const pr = opt('pr', shots ? '1' : '0.25'), detail = flag('detail');
 
@@ -49,7 +51,7 @@ await page.addInitScript(() => {
   const raf = window.requestAnimationFrame.bind(window);
   window.requestAnimationFrame = (f) => (d?.G.manual ? setTimeout(() => f(performance.now()), 250) : raf(f));
 });
-const url = new URL(base); url.searchParams.set('debug', ''); url.searchParams.set('pr', pr); if (q) url.searchParams.set('q', q);
+const url = new URL(base); url.searchParams.set('debug', ''); if (pr !== 'auto') url.searchParams.set('pr', pr); if (q) url.searchParams.set('q', q);
 await page.goto(url.href);
 await page.waitForFunction(() => window.DBG, null, { polling: 100 });
 const ev = (f, a) => page.evaluate(f, a);
@@ -139,8 +141,8 @@ function install() {
   };
 }
 await ev(install);
-const res = { url: url.href, startup: Math.round(await ev(() => window.__ready)), views: {} };
-console.log(`startup ${res.startup} ms  (${url.search})`);
+const res = { url: url.href, startup: Math.round(await ev(() => window.__ready)), size: await ev(() => [DBG.G.renderer.domElement.width, DBG.G.renderer.domElement.height]), views: {} };
+console.log(`startup ${res.startup} ms  ${res.size.join('x')}  (${url.search})`);
 if (shots) fs.mkdirSync(shots, { recursive: true });
 console.log('view'.padEnd(10), 'calls'.padStart(6), 'subdraws'.padStart(9), 'tris(k)'.padStart(8), 'cpu ms'.padStart(7), 'update'.padStart(7), 'submit'.padStart(7), '  main/shadow/mirror calls');
 let first = true;
@@ -149,6 +151,7 @@ for (const n of names) {
   await ev((v) => BENCH.go(v), VIEWS[n]);
   if (first && extra) await ev(`(async () => { ${extra} })()`);
   first = false;
+  if (settle) await ev(`(async () => { ${settle} })()`);
   const m = (res.views[n] = await ev(([f, d]) => BENCH.measure(f, d), [frames, detail]));
   const pc = (k) => m.passes[k]?.[0] ?? 0;
   console.log(n.padEnd(10), String(m.calls).padStart(6), String(m.sub).padStart(9), String(Math.round(m.tris / 1000)).padStart(8), String(m.cpu ?? '-').padStart(7), String(m.update ?? '-').padStart(7), String(m.submit ?? '-').padStart(7), `  ${pc('main')}/${pc('shadow')}/${pc('mirror')}`);
