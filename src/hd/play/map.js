@@ -1,5 +1,6 @@
 import { clamp, lerp, smooth, fbm, noise, rng, clock } from '../../core.js';
 import { G, flag } from '../../state.js';
+import { drawLane } from '../../sight.js';
 import * as WG from '../world/geo.js';
 import * as SL from '../layout.js';
 import { QUALITY } from '../shared.js';
@@ -362,7 +363,7 @@ export function drawMinimap(cv) {
   for (const n of G.npcs || []) {
     if (!vis(n.x, n.z)) continue;
     if (n.prop === 'item') { g.save(); g.translate(tx(n.x), ty(n.z)); g.rotate(Math.PI / 4); g.fillStyle = '#7fe8ff'; g.strokeStyle = '#16203a'; g.lineWidth = 1.5 * u; g.strokeRect(-2.6 * u, -2.6 * u, 5.2 * u, 5.2 * u); g.fillRect(-2.6 * u, -2.6 * u, 5.2 * u, 5.2 * u); g.restore(); }
-    else if ((n.trainer || n.trigger) && !flag('t_' + n.id)) dot(g, tx(n.x), ty(n.z), 3.2 * u, '#ff4a4a');
+    else if ((n.trainer || n.trigger) && !flag('t_' + n.id)) { drawLane(g, n, tx, ty, u); dot(g, tx(n.x), ty(n.z), 3.2 * u, '#ff4a4a'); }
     else if (n.h) dot(g, tx(n.x), ty(n.z), 2.2 * u, '#fbf6ea');
   }
   viewCone(g, c, c, G.cam.yaw, 46 * u);

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { clamp, damp, angDiff, rand, pick, smooth } from '../../core.js';
 import { G, flag } from '../../state.js';
+import { initWatch, updateWatch } from '../../sight.js';
 
 // Ambient behaviour for townsfolk and the follower.
 
@@ -38,6 +39,7 @@ const hostile = (n) => (n.trainer || n.trigger) && !flag('t_' + n.id);
 export function doGesture(h, name, dur) { return h?.play?.(name, dur ? { dur } : {}) || 0; }
 
 export function initNpc(n) {
+  if (!n.watch) initWatch(n);
   n.ai = { rest: n.yaw, cool: rand(0, 1), near: false, idle: rand(4, 12), look: new THREE.Vector3(), hop: 0, lines: 0, talkT: 0, lost: false };
 }
 
@@ -50,7 +52,8 @@ export function updateNpc(n, dt, d, ctx) {
   // Only fill in what it leaves out.
   const reacts = h.auto && !G.showcase && !G.trailer;
   const ownGaze = aware && !(reacts && d < 5);
-  if (ownGaze) { ai.look.set(P.x, P.h.obj.position.y + 1.35, P.z); h.lookAt = ai.look; } else if (h.lookAt === ai.look) h.lookAt = null;
+  const watching = updateWatch(n, dt, d, engaged, ai.look);
+  if (ownGaze) { ai.look.set(P.x, P.h.obj.position.y + 1.35, P.z); h.lookAt = ai.look; } else if (!watching && h.lookAt === ai.look) h.lookAt = null;
   ai.cool -= dt;
   ai.talkT -= dt;
   const ownTalk = ai.talkT > 0 && G.busy && !(reacts && d < 6);
@@ -76,7 +79,7 @@ export function updateNpc(n, dt, d, ctx) {
   }
   if (!aware && !walking && !G.busy && d < 30 && (ai.idle -= dt) < 0) {
     ai.idle = rand(8, 16);
-    if (!h.playing) doGesture(h, foe ? pick(['look', 'ready', 'fistpump']) : pick(['think', 'stretch', 'look', 'shrug']));
+    if (!h.playing) doGesture(h, watching ? pick(['ready', 'fistpump']) : foe ? pick(['look', 'ready', 'fistpump']) : pick(['think', 'stretch', 'look', 'shrug']));
   }
   if (engaged && !walking && n.r < 3.5) n.yaw = toward(n, P);
   n.obj.rotation.y = turn(n.obj.rotation.y, n.yaw, engaged ? 9 : 5, dt);
