@@ -1,4 +1,5 @@
 import { K, hsl } from './geo.js';
+import { heroCast } from './cast-heroes.js';
 
 // Hand-authored designs for everyone besides Red and Blue.
 const SK = { fair: 0xfad6bc, light: 0xf5c8a8, warm: 0xeab48c, tan: 0xd29a70, bronze: 0xb87c54, deep: 0x8e5a3c };
@@ -61,6 +62,7 @@ const HEROES = {
   { shirt: 0xf4f2ec, shirtCollar: 0xf4f2ec, vest: 0x3f9a78, vestTrim: 0x2e7a5e, vpat: 15, vestOpen: 0.12, collar: false, tie: 0xe0a030, sleeve: 0.84, cuffC: 0xe0e0e0, cuffH: 0.04,
     ...denim(0x4a5a8a), legEnd: 0.15, roll: 0x8090c0, shoe: 0x3f9a78, shoe2: WHITE, wrist: 0x303848, watch: 0x60c0f0, pouch: 0xc8783a }),
 };
+Object.assign(HEROES, heroCast({ make, SK, HAIR, EYE }));
 
 // ---------- trainer classes, with variants ----------
 const kid = (skin, hair, eyes, shirt, c2, pants, L = {}, o = {}) => make('kid', skin, hair, eyes, { hatStyle: 'cap', hat: c2, capLogo: 2, acc: WHITE, ...L, face: { open: 0.45, ...L.face } },
