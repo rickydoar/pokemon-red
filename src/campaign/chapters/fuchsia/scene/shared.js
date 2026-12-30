@@ -15,21 +15,22 @@ const segDist = ([ax, az, bx, bz], x, z) => {
 
 /** Invisible panes of Koga's maze. They ripple where bumped and show once revealed. */
 function panes(ctx) {
-  const { A, D } = ctx, walls = D.plan.walls, H = 2.2;
+  const { A, D } = ctx, walls = D.plan.walls, H = 1.6;
   const geo = new THREE.PlaneGeometry(1, 1, 1, 1).translate(0, 0.5, 0);
-  const vert = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelMatrix * vec4(position, 1.0); }';
-  const frag = `uniform float uA, uT, uHit, uS; uniform vec2 uP; varying vec2 vUv;
+  const vert = 'varying vec2 vUv; varying float vD; void main(){ vUv = uv; vec4 mv = modelViewMatrix * vec4(position, 1.0); vD = -mv.z; gl_Position = projectionMatrix * mv; }';
+  const frag = `uniform float uA, uT, uHit, uS; uniform vec2 uP; varying vec2 vUv; varying float vD;
     void main(){
-      vec2 q = vec2(vUv.x * 4.0, vUv.y * 2.2);
+      vec2 q = vec2(vUv.x * 4.0, vUv.y * 1.6);
       float w = q.x + uS;
       float wisp = 0.5 + 0.5 * sin(w * 1.7 + sin(q.y * 2.3 - uT * 0.7) * 1.4 + uT * 0.4) * sin(w * 0.9 - q.y * 3.1 + uT * 0.6);
       float fade = 1.0 - smoothstep(0.45, 1.0, vUv.y);
-      float foot = smoothstep(0.16, 0.0, q.y);
+      float foot = smoothstep(0.12, 0.0, q.y);
       float post = smoothstep(0.1, 0.0, min(q.x, 4.0 - q.x)) * 0.5;
       float d = length(q - uP);
       float ring = uHit * (exp(-d * 1.4) * 0.7 + smoothstep(0.3, 0.0, abs(d - (1.0 - uHit) * 4.0)) * 0.8);
-      float a = uA * ((0.2 + wisp * 0.22 + post * 0.6) * fade + foot * 0.6) + ring * (0.4 + 0.6 * fade);
-      gl_FragColor = vec4(mix(vec3(0.62, 0.3, 1.0), vec3(0.95, 0.7, 1.0), clamp(foot + ring * 0.5, 0.0, 1.0)), clamp(a, 0.0, 0.8));
+      float near = mix(0.35, 1.0, smoothstep(9.0, 15.0, vD));
+      float a = uA * ((0.2 + wisp * 0.22 + post * 0.6) * fade * near + foot * 0.6) + ring * (0.4 + 0.6 * fade);
+      gl_FragColor = vec4(mix(vec3(0.62, 0.3, 1.0), vec3(0.85, 0.55, 1.0), clamp(foot + ring * 0.5, 0.0, 1.0)), clamp(a, 0.0, 0.8));
     }`;
   const list = walls.map(([ax, az, bx, bz]) => {
     const m = new THREE.ShaderMaterial({ vertexShader: vert, fragmentShader: frag, transparent: true, depthWrite: false, side: THREE.DoubleSide,
@@ -57,22 +58,25 @@ function panes(ctx) {
   });
 }
 
-/** Plain stand-in planks, used until an area draws its own decks. */
-export function basicDecks(ctx) {
-  for (const s of ctx.D.decks || []) {
-    const y = s.y ?? 0.2;
-    ctx.site.chunk(0, 0, 0, 0, ({ K }) => {
-      K.mat(0xa87a50, 'planks');
-      if (s.rect) { const [x, z, hw, hd] = s.rect; K.box(x, y - 0.15, z, hw * 2, 0.3, hd * 2); return; }
-      for (let i = 0; i < s.path.length - 1; i++) {
-        const [ax, az] = s.path[i], [bx, bz] = s.path[i + 1], l = Math.hypot(bx - ax, bz - az);
-        K.at((ax + bx) / 2, 0, (az + bz) / 2, Math.atan2(bx - ax, bz - az), () => K.box(0, y - 0.15, 0, s.w * 2, 0.3, l + s.w));
-      }
-    }, 400);
-  }
-}
-
 export function kitMesh(fn, seed = 5) { const K = new Kit(seed); fn(K); return mesh(K); }
+
+/**
+ * Keeps obstacle colliders out of the navigation grid, which is baked once and would otherwise
+ * stay cut in two after an obstacle opens. Walking still collides with them.
+ */
+function routeThroughBlocks(A, D) {
+  const mine = new Set(A.cols.filter((c) => 'off' in c && D.blocks.some((b) => b.x === c.x && b.z === c.z)));
+  if (!mine.size) return;
+  A.cols = A.cols.filter((c) => !mine.has(c));
+  const blocked = A.blocked.bind(A);
+  A.blocked = (x, z, r, tallOnly) => {
+    const live = [];
+    for (const c of mine) if (!c.off) { c.off = true; live.push(c); }
+    const hit = blocked(x, z, r, tallOnly);
+    for (const c of live) c.off = false;
+    return hit;
+  };
+}
 
 export function wrap(id, scene = {}) {
   return {
@@ -90,6 +94,13 @@ export function wrap(id, scene = {}) {
       // a scene may also assign A.onEvent directly
       const own = A.onEvent;
       A.onEvent = (name, arg) => { for (const f of handlers[name] || []) f(arg); own?.(name, arg); };
+    },
+    after(ctx) {
+      scene.after?.(ctx);
+      const { A, D } = ctx;
+      if (!D.blocks.length) return;
+      const arrive = A.arrive; let done = false;
+      A.arrive = (...a) => { if (!done) { done = true; routeThroughBlocks(A, D); } return arrive?.(...a); };
     },
   };
 }
