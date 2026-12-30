@@ -38,6 +38,8 @@ Object.assign(KINDS, EXTRA_KINDS);
 
 /** Every kind createNature() understands, with its approximate size at s=1. */
 export const NATURE_KINDS = Object.fromEntries(Object.entries(KINDS).map(([k, K]) => [k, { variants: K.n, height: K.h, radius: K.r }]));
+/** Adds kinds described like those in ./extra.js. */
+export function addKinds(more) { for (const k in more) { if (KINDS[k]) continue; const K = (KINDS[k] = EXTRA_KINDS[k] = more[k]); NATURE_KINDS[k] = { variants: K.n, height: K.h, radius: K.r }; } }
 
 function batch(geo, mat, depth, cap, cast) {
   const g = new THREE.BufferGeometry();
@@ -178,7 +180,7 @@ export function createNature(items = [], opts = {}) {
       if (multi) G.bound = unionReach(G.levels.flatMap((L, l) => partsOf(M, K, L.geo, castsAt(K, l))));
       if (!endless) continue;
       const last = G.levels[n - 1];
-      const model = G.key.includes('@') ? makeFar(last.geo, K, G.kind) : cached(G.key + ':far', () => makeFar(last.geo, K, G.kind) || {});
+      const model = K.far ? cached(G.key + ':far', () => K.far(last.geo, K, G.kind, makeFar) || {}) : G.key.includes('@') ? makeFar(last.geo, K, G.kind) : cached(G.key + ':far', () => makeFar(last.geo, K, G.kind) || {});
       if (model.v) {
         last.d = Math.min(maxDist, Math.max(n > 1 ? G.levels[n - 2].d + 40 : 0, (K.h > 12 ? 190 : 150) * qk));
         farModels.push(model);
