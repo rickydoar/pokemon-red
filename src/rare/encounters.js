@@ -59,11 +59,11 @@ const trailOf = new Map(TRAILS.filter((t) => t.enc).map((t) => [t.enc, t]));
 
 // Battle backdrops, for zones that name no habitat.
 const BIOMES = [
-  [/safari/, 'safari'],
-  [/indoor|inside|interior|tower|mansion|building|factory|powerplant|power_plant|office|hideout|gym|grave|haunt|ghost|room|house/, 'indoor'],
+  [/safari|savanna/, 'safari'],
+  [/indoor|inside|interior|tower|mansion|building|factory|powerplant|power_plant|office|hideout|gym|grave|haunt|ghost|room|house|ship|dojo|electric|psychic|league|champion/, 'indoor'],
   [/volcan|lava|magma|fire|ember/, 'volcano'],
-  [/cave|cavern|tunnel|underground|dungeon/, 'cave'],
-  [/mountain|rock|cliff|peak|canyon|summit|desert|snow/, 'mountain'],
+  [/cave|cavern|tunnel|underground|dungeon|^ice/, 'cave'],
+  [/mountain|rock|earth|cliff|peak|canyon|summit|desert|snow/, 'mountain'],
   [/water|river|sea|ocean|lake|pond|beach|coast|shore|swamp|marsh|surf/, 'water'],
   [/forest|wood|jungle|grove/, 'forest'],
 ];
@@ -87,7 +87,9 @@ export function poolOf(z) {
   if (!z.habitat && own(ZONES, z.id)) return ZONES[z.id];
   return HABITATS[habitatOf(z)];
 }
-export const oddsOf = (z) => (habitatOf(z) === 'safari' ? ODDS.safari : ODDS.rare);
+// Every part of a safari reserve keeps the better odds, its waters included.
+const inSafari = (z) => habitatOf(z) === 'safari' || /safari/i.test(`${z.id || ''} ${z.area || ''} ${z.name || ''}`);
+export const oddsOf = (z) => (inSafari(z) ? ODDS.safari : ODDS.rare);
 
 const topOf = (z) => Math.max(1, ...(z.enc || []).map((e) => +e[2] || +e[1] || 1));
 /** [lowest, highest] level of a rare Pokémon in this zone. */
@@ -136,7 +138,8 @@ export function forceRare(id, o = {}) { forced = id ? { id, ...o } : null; }
 
 // Rares that were rolled for the overworld but never met come back on the next roll in that zone.
 const kept = new Map();
-export const keepRare = (zone, m) => { if (!kept.has(zone)) kept.set(zone, m); };
+export const keyOf = (z) => `${z.id}:${habitatOf(z)}`;
+export const keepRare = (key, m) => { if (!kept.has(key)) kept.set(key, m); };
 export const clearKept = () => kept.clear();
 
 /** Wraps the result of a wild roll. */
@@ -148,16 +151,25 @@ export function rareRoll(z, m, rnd = Math.random) {
     return makeRare(id, z, { ...f, exact: isRare(f.id) }, rnd);
   }
   if (isRare(m.id)) return m;
-  if (kept.has(z.id)) { const k = kept.get(z.id); kept.delete(z.id); return k; }
+  if (kept.size && kept.has(keyOf(z))) { const k = kept.get(keyOf(z)); kept.delete(keyOf(z)); return k; }
   const r = rnd();
   if (r < ODDS.mew) return makeRare('mew', z, {}, rnd);
   if (r < ODDS.mew + oddsOf(z)) { const id = choose(poolOf(z), rnd); if (id) return makeRare(id, z, {}, rnd); }
   return m;
 }
 
+// Areas of a later campaign, when present: [{ zoneList, patches: [{ table }], surfTable }].
+let later = () => [];
+export const setLaterAreas = (fn) => { later = fn; };
+const tablesOf = (D) => [...(D.zoneList || []), ...(D.patches || []).map((p) => p.table), D.surfTable].filter((t) => t?.enc?.length);
+/** Encounter tables outside the first chapter's map. */
+export const laterSources = () => Object.values(later() || {}).flatMap(tablesOf);
+
 /** Encounter sources inside a zone: the zone itself and its side trails. */
 export function sourcesIn(zn) {
   const out = zn.enc?.length ? [zn] : [];
+  const D = zn.area && later()?.[zn.area];
+  if (D) return [...new Map(tablesOf(D).filter((t) => t.id === zn.id).map((t) => [t.enc, t])).values()];
   for (const t of TRAILS) if (t.zone === zn.id && t.grass?.length) {
     const enc = t.enc || zn.enc || ZONE[zn.entry]?.enc;
     if (enc) out.push({ id: zn.id, enc, biome: t.biome, trail: t });

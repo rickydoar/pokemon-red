@@ -419,9 +419,6 @@ async function hyperbeam(C) {
 }
 
 export const MOVES = { twister, dragonbreath, dragonclaw, dragonpulse, psychic, slash: slashMove, xscissor, swordsdance, takedown, hyperbeam };
-// Follow-up beats these effects already show.
-export const SHOWS = { swordsdance: 'stat' };
-
 export function prewarm(S, ids) {
   sprite(S, 'orb', V(), { life: 0.1 }); sprite(S, 'rays', V(), { life: 0.1 });
   if (ids.some((i) => i === 'dragonpulse' || i === 'dragonclaw' || i === 'swordsdance')) { spirit(S, 'dragon', DRAGON, 1); spirit(S, 'talon', DRAGON, 1); spirit(S, 'sword', DRAGON, 1); }

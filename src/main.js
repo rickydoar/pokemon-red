@@ -27,11 +27,11 @@ import { MOBILE, mobilePR, skipFrame } from './mobile/device.js';
 import { initMobile } from './mobile/index.js';
 import { findPath } from './nav.js';
 import { spotter } from './sight.js';
+import { initRare, rollRare, roamRare, rareAlert, rareDebug } from './rare/world.js';
 import { createPlay, initNpc, initFollower } from './hd/play/index.js';
 import { FollowCam, canFollow } from './hd/play/controls.js';
 import { detour } from './hd/play/detour.js';
 import { createExplore, TRAIL_ENC, trailEnc, CAVE_ROAM, caveWild } from './hd/explore/index.js';
-import { initRare, rollRare, roamRare, rareAlert, rareDebug } from './rare/world.js';
 
 // ================= renderer =================
 const params = new URLSearchParams(location.search), LOW = params.has('low');

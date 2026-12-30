@@ -11,7 +11,7 @@ import { mapTally, mapLegend, zoneTally } from './hd/explore/ui.js';
 import { MapView, worldPos } from './hd/play/map.js';
 import { badgeArt, itemArt, ITEM_TINT } from './hd/play/art.js';
 import { canTeach, teachTag, teachList, refuseTeach, partyCompat, dexCompat } from './compat-ui.js';
-import { addRareHabitats, rareRow, rareDexTag, rareUnknown, rareNote, rareZoneInfo } from './rare/menu.js';
+import { rareHabitats, rareRow, rareDexTag, rareUnknown, rareNote, rareZoneInfo } from './rare/menu.js';
 
 export { drawMinimap, warmMap } from './hd/play/map.js';
 onUITick(tickViewer);
@@ -128,7 +128,6 @@ async function bag() {
 const DEXLIST = Object.values(DEX).sort((a, b) => a.no - b.no);
 const PRE = {}; for (const d of DEXLIST) if (d.evo) PRE[d.evo[1]] = d.id;
 const HABITAT = {}; for (const z of [...ZONES, ZONE.cave]) for (const [id] of z.enc || []) (HABITAT[id] ||= []).push(z.name);
-addRareHabitats(HABITAT);
 const evoLine = (id) => { let r = id; while (PRE[r]) r = PRE[r]; const out = [r]; while (DEX[out[out.length - 1]].evo) out.push(DEX[out[out.length - 1]].evo[1]); return out; };
 
 async function dex() {
@@ -145,7 +144,7 @@ async function dex() {
       const weak = full ? Object.keys(TYPES).filter((t) => effectiveness(t, d.types) > 1) : [];
       h.innerHTML = `<div class="dleft"><span class="bignum">${String(d.no).padStart(3, '0')}</span>${stage(s ? id : null, 'big')}<div class="dname"><span class="no">${dexNo(id)}${full ? ' · <i class="own"></i> Caught' : s ? ' · Seen' : ''}</span><h3>${s ? d.name : '???'}</h3><div class="ptags">${s ? types(d.types) + rareDexTag(id) : ''}</div></div></div>
       <div class="dright scroll">${full ? `<p class="entry">${d.dex}</p><h4>Base stats <small>${d.base.reduce((x, y) => x + y, 0)}</small></h4>${stats(d.base, 150)}${weak.length ? `<h4>Weak to</h4><div class="ptags">${types(weak)}</div>` : ''}${dexCompat(id)}` : `<p class="entry dim">${s ? 'Catch this Pokémon to record its full entry.' : (rareUnknown(id) || 'Not yet encountered. Keep exploring Kanto.')}</p>`}
-      ${s ? `${evo}<h4>Habitat</h4>${rareNote(id)}<div class="hab">${(HABITAT[id] || []).map((n) => `<span>${icon('pin')}${n}</span>`).join('') || '<span class="dim">Not found in the wild</span>'}</div>` : ''}</div>`;
+      ${s ? `${evo}<h4>Habitat</h4>${rareNote(id)}<div class="hab">${rareHabitats(id, HABITAT[id]).map((n) => `<span>${icon('pin')}${n}</span>`).join('') || '<span class="dim">Not found in the wild</span>'}</div>` : ''}</div>`;
       viewer().show(h.querySelector('.stage'), id, { dark: !s });
     },
   });

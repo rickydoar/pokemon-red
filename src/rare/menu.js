@@ -3,33 +3,31 @@ import { G } from '../state.js';
 import { DEX, typeColor } from '../data.js';
 import { ZONE } from '../map.js';
 import { esc, icon } from '../ui.js';
-import { isRare, RARE_IDS } from './data.js';
-import { ODDS, speciesIn, sourcesIn, levelsOf } from './encounters.js';
+import { isRare } from './data.js';
+import { ODDS, speciesIn, sourcesIn, laterSources, levelsOf } from './encounters.js';
 import { rareTag } from './battle.js';
 import './rare.css';
 
+const MAX_PLACES = 10;
 const odds = (p) => `1 in ${Math.round(1 / p).toLocaleString('en-US')}`;
-
 const seenSource = (s) => !s.trail || s.trail.kind !== 'hidden' || !!G.S?.flags['xd_' + s.trail.id];
-let table = null; const base = {};
 
-/** Adds rare habitats to the Pokédex table of place names. */
-export function addRareHabitats(H) {
-  if (!table) { table = H; for (const id of RARE_IDS) base[id] = H[id] || []; }
-  for (const id of RARE_IDS) {
-    if (id === 'mew') { H.mew = ['Anywhere in the wild']; continue; }
-    const names = new Set(base[id]);
-    for (const zn of Object.values(ZONE)) for (const s of sourcesIn(zn)) {
-      if (!seenSource(s) || !speciesIn(s).includes(id)) continue;
-      const main = zn.enc?.length && speciesIn(zn).includes(id);
-      names.add(main || !s.trail?.name ? zn.name : `${s.trail.name} (${zn.name})`);
-    }
-    if (names.size) H[id] = [...names]; else delete H[id];
+/** Place names for a species' habitat list in the Pokédex. */
+export function rareHabitats(id, list = []) {
+  if (!isRare(id)) return list;
+  if (id === 'mew') return ['Anywhere in the wild'];
+  const names = new Set(list);
+  for (const zn of Object.values(ZONE)) {
+    const main = speciesIn(zn).includes(id);
+    for (const s of sourcesIn(zn)) if (seenSource(s) && speciesIn(s).includes(id)) names.add(main || !s.trail?.name ? zn.name : `${s.trail.name} (${zn.name})`);
   }
+  for (const s of laterSources()) if (s.name && speciesIn(s).includes(id)) names.add(s.name);
+  const out = [...names];
+  return out.length > MAX_PLACES ? [...out.slice(0, MAX_PLACES), `and ${out.length - MAX_PLACES} more`] : out;
 }
 
 export const rareRow = (id) => (isRare(id) ? ' rarerow' : '');
-export const rareDexTag = (id) => { if (isRare(id) && table) addRareHabitats(table); return rareTag(id); };
+export const rareDexTag = rareTag;
 export const rareUnknown = (id) => (isRare(id) ? `A ${id === 'mew' ? 'mythical' : 'very rare'} Pokémon. Few trainers have ever seen one.` : '');
 export function rareNote(id) {
   if (!isRare(id)) return '';

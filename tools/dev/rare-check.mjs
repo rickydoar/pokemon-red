@@ -4,7 +4,7 @@ import { DEX, MOVES, TYPES, effectiveness, movesAt, makeMon, catchChance, evoFor
 import { ZONE } from '../../src/map.js';
 import { rng } from '../../src/core.js';
 import { RARE_IDS, RARE_MOVES, isRare, addRareTypes, addRareMoves, rareEscaped } from '../../src/rare/data.js';
-import { ODDS, rareRoll, poolOf, habitatOf, speciesIn, sourcesIn, levelsOf, forceRare, keepRare, clearKept, makeRare } from '../../src/rare/encounters.js';
+import { ODDS, rareRoll, poolOf, habitatOf, speciesIn, sourcesIn, levelsOf, forceRare, keepRare, keyOf, clearKept, makeRare } from '../../src/rare/encounters.js';
 import { RARE_LOOK, RARE_ICONS, RARE_FX } from '../../src/rare/look.js';
 
 const errs = [];
@@ -47,7 +47,7 @@ check(makeRare('mew', zone({ enc: [['x', 99, 100, 1]] })).lv === 100, 'level cap
 // Forced and kept rolls.
 forceRare('tauros', { lv: 12 }); const f = rareRoll(ZONE.cave, common); check(f.id === 'tauros' && f.lv === 12, 'forced roll');
 check(rareRoll(ZONE.cave, common, () => 0.9) === common, 'forced roll is one-shot');
-keepRare('route1', f); check(rareRoll(ZONE.route1, common, () => 0.9) === f, 'kept roll'); clearKept();
+keepRare(keyOf(ZONE.route1), f); check(rareRoll(ZONE.route1, common, () => 0.9) === f, 'kept roll'); clearKept();
 
 // Data.
 for (const id of RARE_IDS) {

@@ -1,6 +1,6 @@
+import { addRareTypes, addRareMoves, addRareSpecies, rareCatch } from './rare/data.js';
 import { clamp, rand, randi, pick } from './core.js';
 import { canLearn } from './compat.js';
-import { addRareTypes, addRareMoves, addRareSpecies, rareCatch } from './rare/data.js';
 
 export const TYPES = {
   normal: ['#b8b09a', { rock: 0.5, steel: 0.5 }],
@@ -18,8 +18,7 @@ export const TYPES = {
   dark: ['#8a7488', { fighting: 0.5, psychic: 2, dark: 0.5, fairy: 0.5 }],
   steel: ['#a7b8cc', { fire: 0.5, water: 0.5, electric: 0.5, rock: 2, steel: 0.5, fairy: 2 }],
   fairy: ['#ff9ee0', { fire: 0.5, fighting: 2, poison: 0.5, dark: 2, steel: 0.5 }],
-};
-addRareTypes(TYPES);
+}; addRareTypes(TYPES);
 export const typeColor = (t) => TYPES[t][0];
 export const effectiveness = (atk, defs) => defs.reduce((m, d) => m * (TYPES[atk][1][d] ?? 1), 1);
 

@@ -17,7 +17,7 @@ export function addRareTypes(TYPES) {
 }
 
 export const RARE_MOVES = [
-  ['twister', 'Twister', 'dragon', 's', 40, 100, 20, 'wind', { flinch: 0.2, ch: 1 }],
+  ['twister', 'Twister', 'dragon', 's', 45, 100, 20, 'wind', { flinch: 0.2, ch: 1 }],
   ['dragonbreath', 'Dragon Breath', 'dragon', 's', 60, 100, 20, 'beam', { st: 'par', ch: 0.3 }],
   ['dragonclaw', 'Dragon Claw', 'dragon', 'p', 80, 100, 15, 'slash'],
   ['dragonpulse', 'Dragon Pulse', 'dragon', 's', 85, 100, 10, 'beam'],
@@ -27,7 +27,7 @@ export const RARE_MOVES = [
   ['swordsdance', 'Swords Dance', 'normal', 'x', 0, 100, 20, 'buff', { stat: ['atk', 2], self: 1 }],
   ['takedown', 'Take Down', 'normal', 'p', 90, 90, 20, 'rush', { recoil: 0.25 }],
   // No recharge turn in this battle system, so the power is trimmed.
-  ['hyperbeam', 'Hyper Beam', 'normal', 's', 120, 90, 5, 'beam'],
+  ['hyperbeam', 'Hyper Beam', 'normal', 's', 130, 90, 5, 'beam'],
 ];
 
 export function addRareMoves(MOVES, mv) {
@@ -62,5 +62,5 @@ export function addRareSpecies(sp) {
 // Each ball a rare Pokémon breaks out of makes the next one likelier.
 export const CATCH_STEP = 0.04, CATCH_STEP_MAX = 0.32;
 const tries = new WeakMap();
-export const rareCatch = (m, ch) => { const n = tries.get(m); return n ? Math.min(0.97, ch + Math.min(CATCH_STEP_MAX, n * CATCH_STEP)) : ch; };
+export const rareCatch = (m, ch) => { const n = tries.get(m); return n ? Math.max(ch, Math.min(0.97, ch + Math.min(CATCH_STEP_MAX, n * CATCH_STEP))) : ch; };
 export const rareEscaped = (m) => { if (isRare(m.id)) tries.set(m, (tries.get(m) || 0) + 1); };

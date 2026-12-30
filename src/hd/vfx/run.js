@@ -1,3 +1,4 @@
+import * as rare from '../../rare/vfx.js';
 import * as THREE from 'three';
 import { stageOf, Stage } from './stage.js';
 import { Ctx } from './kit.js';
@@ -7,7 +8,6 @@ import * as nature from './ext/nature.js';
 import * as earth from './ext/earth.js';
 import * as mind from './ext/mind.js';
 import * as brawl from './ext/brawl.js';
-import * as rare from '../../rare/vfx.js';
 
 // Extension packs export MOVES and optionally prewarm(S, ids), which spawns one sample of each
 // material those moves use on a scratch stage. Materials must return to a pool, never be disposed.
@@ -25,8 +25,7 @@ const SHOWS = {
 // Effects that stage the change but leave its chevrons to the battle.
 const LIGHT = new Set('agility nastyplot leer screech'.split(' '));
 const shown = {};
-for (const [beat, ids] of Object.entries(SHOWS)) for (const id of ids.split(' ')) shown[id] = beat;
-Object.assign(shown, rare.SHOWS);
+for (const [beat, ids] of Object.entries(SHOWS)) for (const id of ids.split(' ')) shown[id] = beat; shown.swordsdance = 'stat';
 
 /**
  * outcome (optional): { missed, immune, failed } known before the effect plays.

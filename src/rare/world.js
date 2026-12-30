@@ -11,19 +11,19 @@ import { POST } from '../hd/shared.js';
 import { Parts, propMesh, glow, beam, TAU } from '../hd/play/kit.js';
 import { isRare, RARE_IDS } from './data.js';
 import { lookOf } from './look.js';
-import { rareRoll, forceRare, keepRare, clearKept, sourcesIn, speciesIn, ODDS } from './encounters.js';
+import { rareRoll, forceRare, keepRare, clearKept, sourcesIn, speciesIn, keyOf, setLaterAreas, ODDS } from './encounters.js';
 
 let host = null, owner = null;
 const zoneOf = new WeakMap(), told = new WeakSet(), met = new WeakSet();
 const quiet = () => clock.skip || G.noRender || G.trailer;
 
 /** host: { play, rollWild, wildFight, trailEnc, trails } from main.js. */
-export function initRare(h) { host = h; }
+export function initRare(h) { host = h; setLaterAreas(() => G.campaign?.AREAS); }
 
 export function rollRare(z, m) {
   if (owner !== G.S) { owner = G.S; clearKept(); }
   const r = rareRoll(z, m);
-  if (isRare(r.id)) zoneOf.set(r, z.id);
+  if (isRare(r.id)) zoneOf.set(r, keyOf(z));
   return r;
 }
 
@@ -104,7 +104,7 @@ export function roamRare(m, zn, x, z) {
   if (creatureReady(m.id)) spawn(m, x, z, biome);
   else loadCreatures([m.id]).then(() => {
     if (G.S !== S) return;
-    if (G.area === A && G.mode === 'play' && !(G.S.repel > 0)) spawn(m, x, z, biome); else keepRare(zn.id, m);
+    if (G.area === A && G.mode === 'play' && !(G.S.repel > 0)) spawn(m, x, z, biome); else keepRare(keyOf(zn), m);
   });
   return true;
 }
@@ -126,7 +126,7 @@ export function rareAlert(m) {
 // ---------- debug (?debug only) ----------
 function here() {
   const A = G.area, P = G.player;
-  if (A.cave && ZONE[A.id]?.enc) return ZONE[A.id];
+  if (A.camp) return G.campaign?.encAt?.(A)?.t || (G.zone?.enc ? G.zone : A.camp.patches?.find((p) => p.table)?.table || A.camp.surfTable) || ZONE.route25;
   if (A.cave) return ZONE.cave;
   const t = host.trailEnc(P.x, P.z); if (t) return t;
   if (G.zone?.enc) return G.zone;
