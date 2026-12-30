@@ -87,7 +87,7 @@ export function dexBrowser(list, viewer) {
   };
 
   const opts = {
-    foot: [['← →', 'Page'], ['Q R', 'Prev / next seen'], ['E', 'Cry'], ['Esc', 'Back']],
+    foot: [['A D', 'Page'], ['Q R', 'Prev / next seen'], ['E', 'Cry'], ['Esc', 'Back']],
     keys: (h) => {
       if (!rows) return false;
       const one = cols() === 1;

@@ -8,7 +8,7 @@ import { Parts, lathe, seg, glow } from '../../hd/play/kit.js';
 import { stageOf, dropStage } from '../../hd/vfx/stage.js';
 import { V, TAU, cnt, seg as span, ease, clamp, lerp, rand, SH, PAL, play, act, typePal, helices, sigil } from '../../hd/battle/fx.js';
 import { snd, ring, groundRing, sparks, glints, pillar } from '../../hd/vfx/kit.js';
-import { GL, glyph, rays, shaft } from '../../hd/battle/glyphs.js';
+import { sunburst } from './sprites.js';
 import { fitScale, extents, setShapeSource } from '../../hd/battle/framing.js';
 
 // The Hall of Fame: a round colonnade under a starlit sky where each champion steps into the light.
@@ -146,11 +146,11 @@ export function openHall(G, team) {
   const R = { a: 0.6, d: 16, y: 5, ly: 2, sx: 0, sy: 0, fov: 38 };
   let from = { ...R }, to = { ...R }, mv = 1, mvDur = 1, t = 0, drift = 0.04, cur = null, born = 9, nextCheer = 3, mode = 'intro', live = [];
   const look = V();
-  const go = (o, dur = 1.4, cut = false) => { from = { ...R }; to = { ...to, ...o }; mvDur = dur; mv = 0; if (cut) { Object.assign(R, to); from = { ...R }; mv = 1; } };
+  const go = (o, dur = 1.4, cut = false) => { from = { ...R }; to = { ...to, fov: 38, ...o }; mvDur = dur; mv = 0; if (cut) { Object.assign(R, to); from = { ...R }; mv = 1; } };
 
   const tall = () => (cam.aspect || 1.78) < 1.1;
   // Distance that fits a box of w x h meters into a fraction of the frame.
-  const distFor = (w, h, fw, fh) => { const tv = Math.tan((R.fov * Math.PI) / 360), th = tv * (cam.aspect || 1.78); return Math.max(h / (fh * 2 * tv), w / (fw * 2 * th)); };
+  const distFor = (w, h, fw, fh, fov = 38) => { const tv = Math.tan((fov * Math.PI) / 360), th = tv * (cam.aspect || 1.78); return Math.max(h / (fh * 2 * tv), w / (fw * 2 * th)); };
 
   const clearFx = () => { for (const f of live) { if (f.kill) f.kill(); else { f.dead = true; f.fn = null; f.end = null; } } live = []; };
   const keep = (f) => { if (Array.isArray(f)) live.push(...f); else if (f) live.push(f); return f; };
@@ -197,7 +197,6 @@ export function openHall(G, team) {
       go({ a: 0.5, d: 12, y: 4.5, ly: 2.5, sx: 0, sy: 0 }, 0, true); go({ a: 0.15, d: 10, y: 2.4, ly: 2.2 }, 3.5);
       keep(pillar(S, V(), 1.6, 20, { pal: PAL.gold, life: 2.4, glow: 0.8 }));
       keep(sigil(S, V(), 3, PAL.gold, 5, 0.8, { glow: 0.3, op: 0.35 }));
-      keep(shaft(S, V(), 12, 2.4, PAL.gold[1], 4, 0.5));
       for (let i = 0; i < 4; i++) keep(S.after(0.4 + i * 0.5, () => firework(V((i % 2 ? 1 : -1) * rand(3, 8), rand(6, 8.5), -12), i % 2 ? PAL.cute : PAL.gold)));
       confetti(90, 8);
     },
@@ -213,9 +212,9 @@ export function openHall(G, team) {
       const long = e.len > e.w * 3;
       o.rotation.y = long ? -0.7 : -0.25;
       o.position.set(0, 0, 0).add(V(0, 0, -e.zc * 0.7).applyAxisAngle(V(0, 1, 0), o.rotation.y));
-      const w = Math.max(e.w * 2, e.len * (long ? 0.8 : 0.5), 1.2), h = Math.max(e.hi, 1.2), ly = Math.max(e.mid, h * 0.5);
+      const w = Math.max(e.w * 2.2, e.len * (long ? 0.8 : 0.5), 1.2), h = Math.max(e.hi, 1.2), ly = Math.max(e.mid, h * 0.5);
       const port = tall();
-      const d = clamp(distFor(w, h, port ? 0.78 : 0.4, port ? 0.38 : 0.58) + Math.min(e.front, 1.5) * 0.4, 4.5, 14);
+      const d = clamp(distFor(w, h, port ? 0.72 : 0.4, port ? 0.36 : 0.58) + Math.min(e.front, 1.5) * 0.4, 4.5, 14);
       const fr = { d, y: ly + 0.35, ly, sx: port ? 0 : 0.36, sy: port ? 0.3 : 0.04 };
       go({ ...fr, a: side * 0.7, d: Math.min(15, d * 1.35), y: ly + 1.2 }, 0, true); go({ ...fr, a: side * 0.2 }, 1.8);
       drift = -side * 0.05;
@@ -228,7 +227,7 @@ export function openHall(G, team) {
       keep(groundRing(S, V(), 7, { pal: PAL.gold, life: 0.9 }));
       keep(ring(S, c, 3 * K, { pal, face: 'cam', life: 0.6, w: 0.12, op: 0.6 }));
       keep(sigil(S, V(), 2.8, pal, 8, 0.8, { glow: 0.3, op: 0.3 }));
-      keep(glyph(S, GL.rays, c, { back: true, c: pal[1], life: 30, I: 0.5, fn: (it, k, dt) => { it.rot += dt * 0.15; it.size = Math.max(w, h) * 1.5 + 1; it.a = Math.min(1, it.t * 2); it.p.set(-Math.sin(R.a) * 1.5, ly, -Math.cos(R.a) * 1.5); } }));
+      keep(sunburst(S, c, Math.max(w, h) * 1.3 + 1.2, pal[1], 30, 0.7, (o) => o.set(-Math.sin(R.a) * 1.5, ly, -Math.cos(R.a) * 1.5)));
       sparks(S, c, 40, 10 * K, { pal: PAL.gold, g: 2, l: 1.6, s: 0.04 });
       keep(S.emit(20, 10, () => glints(S, c, Math.max(w, h) * 0.7, 1.2, { pal: rand() < 0.5 ? PAL.gold : pal, s: 0.16, rise: 0.5 })));
       S.post({ flash: 0.2, col: 0xfff0d0 });
@@ -237,14 +236,14 @@ export function openHall(G, team) {
     /** The whole team with their trainer. */
     group(celebrate = true) {
       mode = 'team'; hideAll(); clearFx(); want.copy(gold); E.x = 0.8; E.y = celebrate ? 1 : 0;
-      const list = cast.filter(Boolean), port = tall(), k = 0.75;
+      const list = cast.filter(Boolean), port = tall(), k = port ? 0.66 : 0.75, cap = port ? 1.05 : 1.5;
       // Size each member so giants don't swallow the line-up.
       const mem = list.map((s) => {
-        const w0 = Math.max(s.e.w, s.e.len * 0.32), q = k * Math.min(1, 1.5 / (w0 * k), 2.6 / (s.e.hi * k));
-        return { s, q, w: clamp(w0 * q, 0.55, 1.5), h: s.e.hi * q };
-      }).sort((a, b) => b.h - a.h);
+        const w0 = Math.max(s.e.w, s.e.len * 0.32), q = k * Math.min(1, cap / (w0 * k), (port ? 2.3 : 2.6) / (s.e.hi * k));
+        return { s, q, w: clamp(w0 * q, 0.5, cap), h: s.e.hi * q };
+      }).sort((a, b) => b.h + b.w - (a.h + a.w));
       // Tall members stand behind and between the short ones; the trainer takes the middle of the front row.
-      const nBack = mem.length > 3 ? (port ? Math.ceil(mem.length / 2) : mem.length - 2) : port && mem.length > 1 ? Math.ceil(mem.length / 2) : 0;
+      const nBack = mem.length > 3 ? mem.length - 2 : 0;
       const back = mem.slice(0, nBack), front = mem.slice(nBack);
       const spread = (row) => { const out = []; row.forEach((m, i) => (i % 2 ? out.push(m) : out.unshift(m))); return out; };
       let half = 1.5, top = 2.3;
@@ -260,14 +259,23 @@ export function openHall(G, team) {
           }
         }
       };
-      lay(spread(back), -2.2, back.length % 2 ? -back[0].w * 0.6 : 0.3);
-      lay(spread(front), 0.9, 0.75);
+      if (port) {
+        // Pairs stepping back on either side of the trainer.
+        const pairs = [...mem].reverse();
+        for (let i = 0; i < pairs.length; i += 2) lay(pairs.slice(i, i + 2), 1.4 - i * 1.7, [0.6, 0.1, 0.9][i / 2]);
+      } else {
+        lay(spread(back), -2.2, back.length % 2 ? -back[0].w * 0.6 : 0.3);
+        lay(spread(front), 0.9, 0.75);
+      }
       if (trainer) { trainer.obj.visible = true; trainer.obj.position.set(0, 0, 1.9); trainer.obj.rotation.y = 0; trainer.obj.scale.setScalar(1.2); trainer.update(0); act(trainer, 'cheer', { dur: 2 }); }
-      const d = clamp(distFor(half * 2, top + 1, 0.84, port ? 0.36 : 0.5), 7, 17);
-      const fr = { d, y: top * 0.75 + 1.4, ly: top * 0.4, sx: 0, sy: port ? 0.12 : 0.24 };
-      go({ ...fr, a: -0.2, d: Math.min(18, d * 1.15) }, 0, !celebrate); go({ ...fr, a: 0.08 }, celebrate ? 2.2 : 0.01, !celebrate);
+      let fov = 38, d = distFor(half * 2, top + 1, port ? 0.95 : 0.86, port ? 0.4 : 0.56) + (port ? 1.2 : 0);
+      // Stay inside the colonnade by widening the lens.
+      if (d > 14) { fov = Math.min(70, (Math.atan((Math.tan((19 * Math.PI) / 180) * d) / 14) * 360) / Math.PI); d = 14; }
+      d = Math.max(7, d);
+      const fr = { d, fov, y: top * 0.75 + (port ? 3.4 : 1.4), ly: top * 0.4, sx: 0, sy: port ? 0.1 : 0.24 };
+      go({ ...fr, a: -0.2, d: Math.min(15, d * 1.15) }, 0, !celebrate); go({ ...fr, a: 0.08 }, celebrate ? 2.2 : 0.01, !celebrate);
       drift = 0.02;
-      keep(rays(S, V(0, top * 0.6, -5), half * 1.4 + 3, PAL.gold[1], 6, 0.4));
+      keep(sunburst(S, V(0, top * 0.6, -5), half * 1.4 + 3, PAL.gold[1], 8, 0.6));
       if (celebrate) {
         snd('badge'); S.post({ flash: 0.3, col: 0xfff0c8 });
         confetti(160, half + 3);

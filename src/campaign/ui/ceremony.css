@@ -8,15 +8,16 @@
 .bcer.leader .cseats + .team { margin-top: 1em; }
 .versus .cseats, .bcer.award .cseats { justify-content: center; margin: 0.8em 0 0.3em; animation: none; }
 
+@media (min-aspect-ratio: 6/5) { html:not(.mobile) .bcer.award:is(.c-elite, .c-champion) { bottom: 6vh; } }
 @media (min-aspect-ratio: 6/5) { html:not(.mobile) .bcer.leader.c-long h1 { font-size: 5em; } }
 @media (min-aspect-ratio: 6/5) { html:not(.mobile) .bcer.clash.c-long b { font-size: 4.6em; } }
 
 /* Elite Four */
-#ui .versus.boss.c-elite { background: linear-gradient(90deg, transparent, rgba(52, 30, 120, 0.92) 22%, rgba(24, 20, 70, 0.92) 78%, transparent); }
+#ui .versus.versus.boss.c-elite { background: linear-gradient(90deg, transparent, rgba(52, 30, 120, 0.92) 22%, rgba(24, 20, 70, 0.92) 78%, transparent); }
 .bcer.leader.c-elite::before, .bcer.leader.c-champion::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 0.4em; background: linear-gradient(transparent, var(--gold) 25%, var(--gold) 75%, transparent); }
 
 /* Champion */
-#ui .versus.boss.c-champion { background: linear-gradient(90deg, transparent, rgba(120, 70, 10, 0.94) 20%, rgba(150, 30, 30, 0.94) 80%, transparent); }
+#ui .versus.versus.boss.c-champion { background: linear-gradient(90deg, transparent, rgba(120, 70, 10, 0.94) 20%, rgba(150, 30, 30, 0.94) 80%, transparent); }
 #ui .versus.c-champion .vsn { color: #ffe08a; text-shadow: 0 0.05em 0 #5a2a06, 0 0 0.5em rgba(255, 190, 70, 0.7); }
 #ui .versus.c-champion small { color: #fff4d0; }
 .bcer.leader.c-champion h1 { background: linear-gradient(180deg, #fffbe6 25%, #ffd76a 60%, #e8a23a); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; filter: drop-shadow(0 2px 4px rgba(40, 20, 0, 0.8)); padding-right: 0.15em; }
@@ -25,7 +26,7 @@
 .bcer.clash.c-champion .clash-vs { scale: 1.15; }
 
 @media (max-aspect-ratio: 6/5) {
-  #ui .versus.boss.c-elite { background: linear-gradient(90deg, rgba(52, 30, 120, 0.7), rgba(52, 30, 120, 0.94) 15%, rgba(24, 20, 70, 0.94) 85%, rgba(24, 20, 70, 0.7)); }
-  #ui .versus.boss.c-champion { background: linear-gradient(90deg, rgba(120, 70, 10, 0.7), rgba(120, 70, 10, 0.95) 15%, rgba(150, 30, 30, 0.95) 85%, rgba(150, 30, 30, 0.7)); }
+  #ui .versus.versus.boss.c-elite { background: linear-gradient(90deg, rgba(52, 30, 120, 0.7), rgba(52, 30, 120, 0.94) 15%, rgba(24, 20, 70, 0.94) 85%, rgba(24, 20, 70, 0.7)); }
+  #ui .versus.versus.boss.c-champion { background: linear-gradient(90deg, rgba(120, 70, 10, 0.7), rgba(120, 70, 10, 0.95) 15%, rgba(150, 30, 30, 0.95) 85%, rgba(150, 30, 30, 0.7)); }
   .bcer.leader.c-elite::before, .bcer.leader.c-champion::before { display: none; }
 }

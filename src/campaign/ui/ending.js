@@ -37,7 +37,7 @@ export function recordTeam(S = G.S) {
 const playTime = (s) => { const m = Math.max(1, Math.floor((s || 0) / 60)); return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${m % 60}m`; };
 const metLine = (m) => (m.met ? `Met at ${esc(m.met)}` : 'Met somewhere in Kanto');
 const portrait = (m) => `<span class="por" style="--c:${typeColor(DEX[m.id].types[0])}">${icon(DEX[m.id].types[0])}${thumb(m.id, m.shiny)}</span>`;
-const hurried = () => !!(G.autoDialog || clock.skip);
+const hurried = () => !!(G.autoDialog || G.auto || clock.skip);
 
 let running = null;
 /** Plays the ending and resolves when the player is ready to go on. */

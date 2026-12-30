@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { V, TAU, cnt, seg, ease, rand, SH, PAL, GEO, typePal, helices, aura, bolt, sweep, sigil, camRight, camUp } from '../../hd/battle/fx.js';
 import { snd, ring, groundRing, glowAt, sparks, glints, dust, mist, embers, flames, smoke, leaves, gather, cracks, groundPatch, pillar, slash, fireBloom } from '../../hd/vfx/kit.js';
-import { GL, glyph, rays, solids } from '../../hd/battle/glyphs.js';
+import { solids } from '../../hd/battle/glyphs.js';
+import { sunburst, wisp } from './sprites.js';
 import { RAINBOW } from './art.js';
 
 // Signature entrances for the later leaders and the League. `p` is on the floor, `yaw` faces the camera side.
@@ -53,10 +54,8 @@ const FX = {
       bolt(S, q.clone().setY(5), q.clone().add(V(rand(-2, 2), 2, rand(-2, 2))), { pal, n: 4, r: 0.05, life: 0.22 });
       sparks(S, q.clone().setY(0.2), 16, 8, { pal, up: 3 }); groundRing(S, q, 1.6, { pal, life: 0.4 });
       if (i % 3 === 0) S.post({ flash: 0.1, col: 0xfff0a0 });
-      glyph(S, GL.bolt, q.clone().setY(rand(0.6, 1.6)), { c: pal[1], s: 0.32, life: 0.7, v: V(0, 1, 0), rot: rand(-0.4, 0.4) });
     });
     S.emit(2, 14, () => { const a = yaw + Math.PI + rand(-1.6, 1.6), q = around(p, a, 0.8 * K + 0.3, rand(0.2, 1.8)); bolt(S, q, around(p, a + 0.8, 1 * K + 0.3, rand(0.2, 1.8)), { pal, n: 5, r: 0.04, life: 0.16 }); });
-    for (const sd of [-1, 1]) for (let j = 0; j < 2; j++) { const q = around(p, yaw + Math.PI + sd * (1.2 - j * 0.5), 1.1 * K + 0.4, 1.7 - j * 0.9); glyph(S, GL.bolt, q, { c: pal[1], s: 0.4, life: 2.2, delay: j * 0.2, rot: sd * 0.3, I: 1.2, v: V(0, 0.15, 0) }); }
     glowAt(S, p, 3.5, { pal, ground: true, glow: 0.6, life: 2 });
   },
   rainbow(S, p, K, yaw, pal) {
@@ -69,8 +68,8 @@ const FX = {
       S.band('energy', { a, b, c1: a.clone().setY(r * 1.3), c2: b.clone().setY(r * 1.3), pal: band, life: 2.6, r: 0.11 * Z, round: 0, glow: 0.6, mask: [1, 0.06, 0.06, 0.15], ext: [0, 0.9, 0, 0], flow: [0.5, 0.1, 0, -0.5],
         fn: (f, k) => { f.win(0, ease.out(seg(f.t, i * 0.04, 0.8 + i * 0.04))); f.ero = seg(k, 0.7, 1); } });
     });
-    orbiters(S, p, 70, SH.leaf, [...SPECTRUM, 0xffc0dc, 0xffffff], { r: 1.3 * K + 0.3, y: 1.2, life: 2.4, s: 0.1, w: 2.6, rise: 0.6 });
-    leaves(S, p.clone().setY(0.6), 30, 5, { cols: [pal[1], pal[2], 0xffb0d0], s: 0.14, r: 0.8 });
+    orbiters(S, p, 50, SH.leaf, [...SPECTRUM, 0xffc0dc, 0xffffff], { r: 1.3 * K + 0.3, y: 1.2, life: 2.4, s: 0.08, w: 2.6, rise: 0.6 });
+    leaves(S, around(p, yaw + Math.PI, 1, 0.8), 24, 4, { cols: [pal[1], pal[2], 0xffb0d0], s: 0.1, r: 0.8 });
     glints(S, p.clone().setY(1.2), 14, 1.6, { pal: PAL.cute, over: 1.6, s: 0.14 });
   },
   venom(S, p, K, yaw, pal) {
@@ -89,7 +88,7 @@ const FX = {
     halo(S, c, 1.0 * K + 0.3, pal, 2.4, 0.2, 2); halo(S, c, 1.25 * K + 0.3, pal, 2.4, -0.25, -1.6);
     floaters(S, p, 8, 1.3 * K + 0.3, 1.4, 0.14, [0xff8ad0, 0xc8a0ff], { kind: 'spike', glow: 0.8, w: 0.9 });
     gather(S, c, 30, 2.5, { pal, over: 1.2, life: 0.6 });
-    glyph(S, GL.swirl, around(p, yaw + Math.PI, 1.2, 1.3), { back: true, c: pal[1], s: 1.8, life: 2.4, I: 0.6, fn: (it, k, dt) => { it.rot -= dt * 2; it.size = 1.8 * pop(k); it.a = 0.4 * Math.sin(k * Math.PI); } });
+    sunburst(S, around(p, yaw + Math.PI, 1.2, 1.3), 2.6, pal[1], 2.4, 0.8);
   },
   blaze(S, p, K, yaw, pal) {
     snd('fire');
@@ -130,8 +129,8 @@ const FX = {
     // Will-o'-wisps circle and trail.
     for (let i = 0; i < 6; i++) {
       const a0 = (i / 6) * TAU, at = (t) => around(p, a0 + t * 1.8, 1.1 * K + 0.4, 0.8 + 0.35 * Math.sin(t * 3 + i * 2) + (i % 2) * 0.6);
-      glyph(S, GL.orb, at(0), { c: i % 2 ? 0x70e0ff : pal[2], s: 0.2, life: 2.5, I: 1.2, fn: (it, k) => { it.p.copy(at(it.t)); it.size = 0.42 * pop(k); } });
-      S.emit(2.4, 24, (k, t) => S.P.add(SH.glow, at(t), V(0, 0.5, 0), { c: i % 2 ? 0x60c8ff : pal[2], c2: pal[0], s: 0.3, s1: 0.04, life: 0.5, I: 1.6 }));
+      wisp(S, (t, o) => o.copy(at(t)), 0.45, i % 2 ? 0x70e0ff : pal[2], 2.5, 1.3);
+      S.emit(2.4, 24, (k, t) => S.P.add(SH.glow, at(t), V(0, 0.5, 0), { c: i % 2 ? 0x60c8ff : pal[2], c2: pal[0], s: 0.22, s1: 0.03, life: 0.5, I: 1.3 }));
     }
     for (let i = 0; i < 12; i++) S.P.add(SH.puff, around(p, (i / 12) * TAU, 1.6, 0.3), V(0, 0.6, 0), { c: 0x3a2860, s: 0.7, s1: 1.5, grow: 1, life: 2, a: 0.5, spin: 0.5 });
     helices(S, p, 1.2 * K + 0.3, 3.2, 2.2, pal, 3, 0.08, { spin: -3 });
@@ -154,11 +153,11 @@ const FX = {
     for (let i = 0; i < 6; i++) S.after(i * 0.08, () => pillar(S, around(p, behind(yaw, i, 6, 2.6), 2.2), 0.3, 9, { pal: i % 2 ? red : pal, life: 1.6 }));
     pillar(S, p, 1.4, 12, { pal, life: 1.4, glow: 0.7 });
     helices(S, p, 1.3, 4, 2.2, pal, 3, 0.1, { spin: 4, turns: 1.6 }); helices(S, p, 1.6, 3.6, 2.2, red, 2, 0.08, { spin: -3, turns: 1.3 });
-    rays(S, around(p, yaw + Math.PI, 0.8, 1.4), 4.5, pal[1], 2.6, 0.8);
+    sunburst(S, around(p, yaw + Math.PI, 0.8, 1.4), 4.5, pal[1], 2.8, 0.9);
     halo(S, p.clone().setY(2.15), 0.45, pal, 2.6, 0.1, 2);
     S.after(0.6, () => {
       const c = p.clone().setY(1.3); groundRing(S, p, 6, { pal, life: 0.7 }); S.post({ flash: 0.25, col: 0xfff0c0, shock: 0.6, at: c }); S.shake(0.5);
-      for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; glyph(S, GL.star, c, { c: i % 2 ? 0xffd040 : 0xff7060, s: 0.16, v: camRight(S).multiplyScalar(Math.cos(a) * 6).addScaledVector(camUp(S), Math.sin(a) * 6), drag: 3, life: 1.2, spin: 5 }); }
+      for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; S.P.add(SH.glint, c, camRight(S).multiplyScalar(Math.cos(a) * 6).addScaledVector(camUp(S), Math.sin(a) * 6), { c: i % 2 ? 0xffd040 : 0xff7060, s: 0.3, drag: 3, life: 1.1, I: 1.6 }); }
       sparks(S, c, 50, 12, { pal, g: 2, l: 1.6 });
     });
     sweep(S, p, 1.2, 0.1, 3, pal, 0.9); sweep(S, p, 1.2, 0.1, 3, red, 1.2, { delay: 0.3 });
