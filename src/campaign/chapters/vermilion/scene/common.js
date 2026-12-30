@@ -25,25 +25,4 @@ export const prepare = {
     if (D.id === 'verm_gym') for (const [x, z] of CANS) A.circ(x, z, CAN_R);
     if (D.id === 'fanclub') A.rect(TABLE.x, TABLE.z, TABLE.hw, TABLE.hd);
   },
-  after({ A, D }) {
-    if (!D.blocks.length) return;
-    // Navigation bakes colliders once and would keep an opened obstacle shut. Obstacle colliders
-    // therefore stay out of its sight and only take effect while something moves.
-    const cols = [], sync = () => {
-      for (const c of A.cols) if ('off' in c && !cols.includes(c) && D.blocks.some((b) => b.x === c.x && b.z === c.z)) cols.push(c);
-      for (const c of cols) { c.shut = !c.off; c.off = true; }
-    };
-    const key = A.navKey, move = A.move.bind(A);
-    let ready = false;
-    const init = () => {
-      if (ready) return; ready = true;
-      const inner = A.syncBlocks; A.syncBlocks = () => { inner(); sync(); }; sync();
-    };
-    A.navKey = () => { init(); return key(); };
-    A.move = (p, dx, dz, r) => {
-      init();
-      for (const c of cols) c.off = !c.shut;
-      try { return move(p, dx, dz, r); } finally { for (const c of cols) c.off = true; }
-    };
-  },
 };

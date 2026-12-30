@@ -10,7 +10,7 @@ const wrap = (s) => ({
   ...s,
   reserve(ctx) { prepare.reserve(ctx); s.reserve?.(ctx); },
   build(ctx) { prepare.build(ctx); s.build?.(ctx); },
-  after(ctx) { s.after?.(ctx); prepare.after(ctx); },
+  after(ctx) { s.after?.(ctx); },
 });
 
 export default { k_route5: wrap(route5), k_vermilion: wrap(vermilion), ssanne: wrap(ssanne), verm_gym: wrap(gym), fanclub: wrap(fanclub), diglett: wrap(diglett) };
