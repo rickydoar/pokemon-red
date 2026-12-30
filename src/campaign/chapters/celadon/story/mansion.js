@@ -47,7 +47,7 @@ export default function story(api) {
     const n = Object.values(api.G.S.dex).filter((v) => v === 2).length;
     await say('Director', n >= 60 ? `${n} species caught! You have seen more of this world than most of my staff.` : `${n} species in your Pokédex so far. Keep at it. We hid surprises in every corner of Kanto.`);
   } });
-  api.spot(A, 'cel_diploma', 'Read the frame', AT.diploma, () => say('', 'A framed sketch of the whole region hangs above the desks. Someone has pencilled in the margin: "Make it bigger."'));
+  api.spot(A, 'cel_diploma', 'Read diploma', AT.diploma, () => say('', 'A gilded diploma hangs above the desks: "Awarded for completing the Pokédex." The line for a name is still blank.'));
 
   api.mon(A, 'cel_m_meowth', 'meowth', AT.meowth, { label: 'Pet Meowth', talk: async () => { api.cry(api.DEX.meowth.no); await say('', 'Meowth purrs and bats at a loose thread on the rug.'); } });
   api.mon(A, 'cel_m_clefairy', 'clefairy', AT.clefairy, { label: 'Greet Clefairy', talk: async () => { api.cry(api.DEX.clefairy.no); await say('', 'Clefairy waves its stubby arms and does a little twirl.'); } });
