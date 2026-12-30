@@ -388,7 +388,7 @@ export class MapView {
   constructor(cv, { travel = [], onHover, onPick } = {}) {
     this.cv = cv; this.g = cv.getContext('2d'); this.travel = travel; this.focus = null; this.hover = null; this.sel = null;
     this.zoom = this.tz = 1; this.cx = this.tcx = VIEW.x0 + VIEW.w / 2; this.cz = this.tcz = VIEW.z0 + VIEW.h / 2;
-    mapBase();
+    mapBase(); Object.assign(this, { onHover, onPick, labels: LABELS }); cv.view = this;
     let drag = null, moved = 0;
     cv.addEventListener('pointerdown', (e) => { drag = [e.clientX, e.clientY]; moved = 0; cv.setPointerCapture(e.pointerId); });
     cv.addEventListener('pointermove', (e) => {
@@ -423,7 +423,7 @@ export class MapView {
     const W = Math.max(64, Math.round(cv.clientWidth * dpr)), H = Math.max(64, Math.round(cv.clientHeight * dpr));
     if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; this.clampView(); }
     const e = 1 - Math.exp(-10 * dt); this.zoom += (this.tz - this.zoom) * e; this.cx += (this.tcx - this.cx) * e; this.cz += (this.tcz - this.cz) * e;
-    const s = this.scale, u = (Math.min(W, H) / 600) * 1.0 + 0.15 * dpr, t = clock.t;
+    const s = this.scale, u = Math.max((Math.min(W, H) / 600) * 1.0 + 0.15 * dpr, (this.minU || 0) * dpr), t = clock.t;
     const tx = (x) => W / 2 + (x - this.cx) * s, ty = (z) => H / 2 + (z - this.cz) * s;
     g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#2c5a48'; g.fillRect(0, 0, W, H);
     g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';

@@ -105,7 +105,7 @@ function create() {
   const clear = () => { if (V.c) { V.c.dispose(); V.c = null; } holder.clear(); };
 
   V = {
-    cv, key: '', c: null, host: null,
+    cv, st, key: '', c: null, host: null,
     show(host, id, { shiny, dark } = {}) {
       if (!host) return;
       V.host = host; if (cv.parentNode !== host) host.prepend(cv);

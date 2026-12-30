@@ -1,0 +1,437 @@
+/* Touch layout for menus. Every selector starts with html.mobile. */
+
+/* ---------- any overlay and modal ---------- */
+html.mobile #ui .overlay { padding: var(--top) var(--right) var(--bottom) var(--left); grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+html.mobile #ui .modal { max-width: 100%; max-height: 100%; min-width: 0; min-height: 0; }
+html.mobile #ui .modal > header { flex: none; gap: 0.8em; min-width: 0; }
+html.mobile #ui .modal .mttl { min-width: 0; flex: 0 1 auto; }
+html.mobile #ui .modal h2 { overflow-wrap: anywhere; }
+html.mobile #ui .modal > header > .close { flex: none; width: var(--tap); height: var(--tap); margin-left: auto; display: grid; place-items: center; }
+html.mobile #ui .modal > header > .close .ico { width: 20px; height: 20px; }
+html.mobile #ui .modal > .body { min-height: 0; overflow-x: hidden; overflow-y: auto; touch-action: pan-x pan-y; overscroll-behavior: contain; }
+html.mobile #ui .modal > footer { flex: none; }
+html.mobile #ui .modal > footer.m-keys { display: none; }
+html.mobile #ui .modal .scroll { touch-action: pan-x pan-y; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+html.mobile #ui .modal.m-generic .scroll { overscroll-behavior: auto; }
+html.mobile #ui .modal input:is([type=range], [type=checkbox], [type=radio]) { touch-action: auto; }
+html.mobile #ui .modal input[type=range] { touch-action: pan-y; min-height: 36px; }
+html.mobile #ui .modal :is(select, textarea) { font-size: max(16px, 1em); }
+
+/* Modals from elsewhere, such as settings. */
+html.mobile #ui .modal:not(.screen) > header { padding: 0.5em 0.6em 0.5em 1.2em; }
+html.mobile #ui .modal.m-generic > .body > * { flex-shrink: 0; }
+html.mobile #ui .modal.m-generic > .body > :is(.cols, .scroll) { flex-shrink: 1; }
+html.mobile #ui .modal.m-generic .body button { min-height: 40px; min-width: 40px; }
+html.mobile #ui .modal.screen.m-generic { max-width: 100%; max-height: 100%; }
+html.mobile #ui .modal.screen.m-generic > .body { padding: 0.8em 0.4em 0.6em; }
+
+/* ---------- shared screen chrome ---------- */
+html.mobile #ui .modal.screen { max-width: 100%; max-height: 100%; }
+html.mobile #ui .screen.m-known > header { gap: 0.8em; padding: 0 0.2em 0.5em; }
+html.mobile #ui .screen.m-known > .body { padding: 0.8em 0.3em 0.3em; gap: 0.7em; }
+html.mobile #ui .screen.m-known :is(.scroll) { overflow-x: hidden; overflow-y: auto; }
+html.mobile #ui .screen.m-known :is(.pcols, .icols, .dcols, .mcols, .pccols) > * { min-width: 0; }
+html.mobile #ui .screen .mkick, html.mobile #ui .screen .no { font-size: max(10px, 0.7em); }
+html.mobile #ui .screen h4 { font-size: max(10.5px, 0.74em); }
+html.mobile #ui .screen :is(.type, .st) { font-size: max(9.5px, 0.66em); }
+html.mobile #ui .screen .lead { font-size: max(9px, 0.58em); }
+
+/* Buttons: resting look regardless of sticky hover, with pressed feedback. */
+html.mobile #ui .modal .close, html.mobile #ui .modal .close:hover { background: rgba(255, 255, 255, 0.07); color: inherit; }
+html.mobile #ui .modal .close:active { background: var(--ivory); color: var(--ink); }
+html.mobile #ui .modal .act, html.mobile #ui .modal .act:hover, html.mobile #ui .modal .act.focus { min-height: var(--tap); min-width: min(12em, 100%); max-width: 100%; padding: 0.5em 1.6em; display: inline-flex; align-items: center; justify-content: center; gap: 0.5em; line-height: 1.2; background: linear-gradient(90deg, #f9dc8e, #efb85a); color: var(--ink); box-shadow: 0 0.4em 1.4em rgba(240, 180, 80, 0.25); transform: none; }
+html.mobile #ui .modal .act.quiet, html.mobile #ui .modal .act.quiet:hover, html.mobile #ui .modal .act.quiet.focus { background: rgba(255, 255, 255, 0.08); color: var(--mute); box-shadow: inset 0 0 0 1px var(--line); }
+html.mobile #ui .modal button.act:active, html.mobile #ui .modal button.act.quiet:active { background: var(--ivory); color: var(--ink); transform: scale(0.97); }
+html.mobile #ui .modal .ptab { min-height: var(--tap); padding: 0.3em 1.1em; white-space: nowrap; }
+html.mobile #ui .modal .ptab:not(.on):hover { background: rgba(255, 255, 255, 0.06); }
+html.mobile #ui .modal .ptab:not(.on):active { background: rgba(255, 255, 255, 0.16); }
+html.mobile #ui .modal .mzoom button, html.mobile #ui .modal .mzoom button:hover { width: var(--tap); height: var(--tap); background: rgba(14, 22, 44, 0.82); color: inherit; }
+html.mobile #ui .modal .mzoom button:active { background: var(--ivory); color: var(--ink); }
+html.mobile #ui .modal .mzoom .ico { width: 20px; height: 20px; }
+html.mobile #ui .modal :is(.mcmd, .pcard, .itile, .drow):active { filter: brightness(1.15); }
+html.mobile #ui .modal .mcmd { min-height: var(--tap); }
+html.mobile #ui .modal .drow { min-height: var(--tap); }
+html.mobile #ui .screen .empty { padding: 1.5em 1em; }
+
+/* 3D viewer */
+html.mobile #ui .screen .stage { touch-action: none; min-width: 0; }
+html.mobile #ui .screen .stage canvas { touch-action: none; inset: 0 0 1.6em 0; height: calc(100% - 1.6em); }
+html.mobile #ui .screen .stage canvas.sil { inset: 0; height: 100%; }
+html.mobile #ui .screen .stage .tip { display: flex; bottom: 0; font-size: max(10.5px, 0.72em); line-height: 1.25; color: rgba(236, 240, 250, 0.78); padding: 0 0.3em; }
+html.mobile #ui .screen .stage .tip .ico { flex: none; }
+html.mobile #ui .screen .stage .tip i { font-style: normal; white-space: nowrap; }
+html.mobile #ui .screen .stage :is(.wm, .spin) { pointer-events: none; }
+
+/* ---------- main menu ---------- */
+html.mobile #ui .modal.screen.mainmenu { width: min(25em, 100%); margin-right: 0; }
+html.mobile #ui .screen.mainmenu > .body { padding: 0.8em 0.8em 0.8em 1.2em; overflow-y: auto; }
+html.mobile #ui .mainmenu > .body > * { flex: none; }
+html.mobile #ui .mainmenu .mcmd { min-height: 48px; }
+html.mobile #ui .mainmenu .mcmd.minor { min-height: var(--tap); font-size: 1em; }
+html.mobile #ui .mainmenu .mcmd.focus { transform: translateX(-0.3em); }
+
+/* ---------- party ---------- */
+html.mobile #ui .partym .pcols { grid-template-rows: minmax(0, 1fr) auto; row-gap: 0.6em; }
+html.mobile #ui .partym .plist { grid-row: 1 / span 2; grid-column: 1; }
+html.mobile #ui .partym .pdetail { grid-row: 1; grid-column: 2; }
+html.mobile #ui .partym.m-pick .pdetail { grid-row: 1 / span 2; }
+html.mobile #ui .m-pact { grid-row: 2; grid-column: 2; display: flex; justify-content: center; }
+html.mobile #ui .m-pact .act { min-width: min(16em, 100%); }
+html.mobile #ui .m-leading .ico { color: var(--gold); }
+html.mobile #ui .partym .pcard.focus { transform: none; }
+html.mobile #ui .pdetail > * { flex-shrink: 0; }
+html.mobile #ui .pdetail .pid { min-width: 0; }
+html.mobile #ui .pdetail .pid h3 { overflow-wrap: anywhere; }
+html.mobile #ui .screen .pmv { min-width: 0; grid-template-columns: auto minmax(0, 1fr) auto; }
+html.mobile #ui .screen .pmv .mvi { display: inline-block; }
+
+/* ---------- bag and shop ---------- */
+html.mobile #ui .bagm > header .purse { padding: 0.4em 1em; }
+html.mobile #ui .bagm > header .purse + .close { margin-left: 0; }
+html.mobile #ui .bagm .tabs { flex: none; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; touch-action: pan-x; overscroll-behavior-x: contain; scrollbar-width: none; padding: 2px; }
+html.mobile #ui .bagm .tabs::-webkit-scrollbar { display: none; }
+html.mobile #ui .bagm .idetail { overflow: hidden; padding: 0; gap: 0; align-items: stretch; }
+html.mobile #ui .m-iscroll { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: 0.5em; padding: 1.2em 1.5em 0.6em; overflow-x: hidden; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+html.mobile #ui .m-iscroll > * { flex-shrink: 0; }
+html.mobile #ui .m-iscroll > .ishow { flex-shrink: 1; }
+html.mobile #ui .bagm .ifacts:empty { display: none; }
+html.mobile #ui .bagm .ifoot { margin-top: auto; padding: 0.6em 1.2em 1em; }
+
+/* ---------- Pokédex ---------- */
+html.mobile #ui .dexm .drow { padding-top: 0.2em; padding-bottom: 0.2em; }
+html.mobile #ui .dexm .drow.focus { transform: none; }
+html.mobile #ui .dexm .drow small { flex: none; }
+html.mobile #ui .dexm .drow b { min-width: 0; overflow-wrap: anywhere; line-height: 1.15; }
+html.mobile #ui .dexm .dico { flex: none; }
+html.mobile #ui .dexm .ddetail > * { min-width: 0; }
+html.mobile #ui .dexm .dname h3 { overflow-wrap: anywhere; }
+
+/* ---------- map ---------- */
+html.mobile #ui .mapm .mapbox { touch-action: none; }
+html.mobile #ui .mapm .mzoom { left: 0.7em; top: 0.7em; gap: 8px; }
+html.mobile #ui .mapm .mside { overflow-x: hidden; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 0 0.3em 0.4em; }
+html.mobile #ui .mapm .mside > * { flex-shrink: 0; }
+html.mobile #ui .mapm .minfo { min-height: 0; }
+html.mobile #ui .mapm .mtravel { flex: none; min-height: 0; overflow: visible; overscroll-behavior: auto; padding: 0.3em 0.5em 0.4em; }
+html.mobile #ui .mapm .m-go { display: flex; width: 100%; margin-top: 0.8em; padding: 0.5em 1em; }
+html.mobile #ui .mapm .mobj small { font-size: max(10px, 0.66em); }
+
+/* ---------- trainer card, help, ending, PC ---------- */
+html.mobile #ui :is(.cardm, .helpm, .endm).m-known > .body > * { flex-shrink: 0; }
+html.mobile #ui .cardm .tc-l h1 { overflow-wrap: anywhere; }
+html.mobile #ui .cardm .tc-rows b { text-align: right; }
+html.mobile #ui .cardm .bcase { flex-wrap: wrap; text-align: center; }
+html.mobile #ui .cardm .tc-team { display: grid; grid-template-columns: repeat(auto-fill, minmax(3.6em, 1fr)); gap: 0.8em 0.5em; }
+html.mobile #ui .endm h1 { overflow-wrap: anywhere; }
+html.mobile #ui .endm .body > * { max-width: 100%; }
+html.mobile #ui .helpm .m-ctls .ctl { display: block; }
+html.mobile #ui .m-ctl { display: grid; grid-template-columns: minmax(7.5em, 0.8fr) 1.4fr; gap: 1em; align-items: baseline; padding: 0.55em 0.4em; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
+html.mobile #ui .helpm .m-ctl :is(dt, dd) { padding: 0; border: 0; }
+html.mobile #ui .helpm .m-ctl dt { opacity: 1; font-weight: 750; color: var(--gold); }
+html.mobile #ui .helpm .m-ctl dd { text-align: left; font-weight: 550; line-height: 1.3; }
+html.mobile #ui .m-note { flex: none; padding: 0.6em 0.4em 0; color: var(--mute); font-size: 0.92em; }
+html.mobile #ui .pcm .plist { flex: 1; }
+
+/* ---------- name form ---------- */
+html.mobile #ui .modal.names { width: min(26em, 100%); }
+html.mobile #ui .names .body { padding: 1.1em 1.2em 1.2em; }
+html.mobile #ui .names .body > * { flex-shrink: 0; }
+html.mobile #ui .names label { min-width: 0; }
+html.mobile #ui .names input { width: 100%; min-width: 0; min-height: var(--tap); font-size: max(16px, 1.15em); -webkit-appearance: none; appearance: none; }
+html.mobile #ui .names .warn { margin: 0 0 0.4em; }
+html.mobile #ui .names .row { flex-wrap: nowrap; gap: 0.7em; }
+html.mobile #ui .names .row button { flex: 1; min-height: var(--tap); text-align: center; font-weight: 750; }
+html.mobile #ui .names .row button.focus { transform: none; }
+html.mobile #ui .overlay.m-kb { padding-top: 6px; padding-bottom: 6px; background: rgba(6, 10, 24, 0.8); box-shadow: 0 0 0 100vmax rgba(6, 10, 24, 0.8); }
+html.mobile #ui .overlay.m-kb .names { animation: none; }
+html.mobile #ui .m-kb .names > header { padding: 0.6em 1.2em; }
+html.mobile #ui .m-kb .names .body { padding: 0.7em 1em 0.8em; gap: 0.4em; }
+html.mobile #ui .m-kb .names label { margin-bottom: 0.2em; gap: 0.2em; }
+html.mobile #ui .m-kb-short .modal.names { width: min(52em, 100%); }
+html.mobile #ui .m-kb-short .names > header { display: none; }
+html.mobile #ui .m-kb-short .names .body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: end; gap: 0.4em 0.7em; padding: 0.6em 0.8em; }
+html.mobile #ui .m-kb-short .names label { margin: 0; }
+html.mobile #ui .m-kb-short .names .warn { grid-column: 1 / -1; grid-row: 2; margin: 0; font-size: 0.9em; }
+html.mobile #ui .m-kb-short .names .row button { padding: 0.4em 1.1em; }
+
+/* ---------- large landscape tablets: keep the desktop arrangement ---------- */
+@media (orientation: landscape) and (min-width: 901px) and (min-height: 561px) {
+  html.mobile #ui .partym .pcols { grid-template-columns: minmax(0, min(25em, 36%)) minmax(0, 1fr); gap: 0.7em 1.2em; }
+  html.mobile #ui .partym .ptop { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.2em; }
+  html.mobile #ui .partym .pmoves { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  html.mobile #ui .dexm .dcols { grid-template-columns: minmax(0, min(20em, 30%)) minmax(0, 1fr); }
+  html.mobile #ui .dexm .ddetail { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
+  html.mobile #ui .dexm .dname h3 { font-size: 2.2em; }
+  html.mobile #ui .bagm .icols { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
+  html.mobile #ui .bagm .ilist { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  html.mobile #ui .mapm .mcols { grid-template-columns: minmax(0, 1fr) minmax(0, min(21em, 34%)); }
+  html.mobile #ui .modal.screen.mapm { width: min(92em, 100%); height: min(52em, 100%); }
+  html.mobile #ui .modal.screen.m-known:is(.partym, .bagm, .dexm, .pcm) { width: min(84em, 100%); height: min(48em, 100%); }
+}
+
+/* ---------- phones and portrait tablets: compact chrome ---------- */
+@media (orientation: portrait), (max-height: 560px), (max-width: 900px) {
+  html.mobile #ui .modal.screen.m-known:is(.partym, .bagm, .dexm, .mapm, .pcm) { width: 100%; height: 100%; }
+  html.mobile #ui .screen.m-known > header { padding: 0 0 0.45em; gap: 0.7em; }
+  html.mobile #ui .screen.m-known h2 { font-size: 1.9em; }
+  html.mobile #ui .screen.m-known .mico { width: 2.6em; height: 2.6em; }
+  html.mobile #ui .screen.m-known > .body { padding: 0.6em 0 0; gap: 0.5em; }
+  html.mobile #ui .screen.m-known .scroll { padding: 0.35em 0.5em 0.5em; }
+  html.mobile #ui .screen.m-known h3 { font-size: 1.6em; }
+  html.mobile #ui .screen.m-known h4 { margin: 0.9em 0 0.5em; }
+  html.mobile #ui .screen.m-known :is(.pcols, .icols, .dcols, .mcols, .pccols) { gap: 0.6em; }
+
+  html.mobile #ui .screen.m-known .pcard { gap: 0.8em; padding: 0.5em 1.1em 0.5em 0.8em; }
+  html.mobile #ui .screen.m-known .pcard .por { width: 3.4em; height: 3.4em; }
+  html.mobile #ui .screen.m-known .pcard .ph { font-size: 1.08em; }
+  html.mobile #ui .screen.m-known .pinfo { gap: 0.25em; grid-template-columns: minmax(0, 1fr); }
+  html.mobile #ui .screen.m-known .pslot { display: none; }
+
+  html.mobile #ui .partym .pdetail { padding: 0.8em 0.9em; gap: 0.8em; }
+  html.mobile #ui .partym .ptop { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 0.4em 0.9em; flex: none; min-height: 0; align-items: center; }
+  html.mobile #ui .partym .ptop .stage { height: 100%; min-height: 12em; }
+  html.mobile #ui .partym .ptop .stage canvas { inset: 0 0 2.4em 0; height: calc(100% - 2.4em); }
+  html.mobile #ui .screen .stage .tip .ico { display: none; }
+  html.mobile #ui .partym .plv { margin-top: 0.6em; gap: 0 0.7em; }
+  html.mobile #ui .partym .plv .lv { font-size: 1.7em; }
+  html.mobile #ui .partym .php.big { margin-top: 0.5em; }
+  html.mobile #ui .partym .pstats { margin-top: 0.7em; gap: 0.25em 0.7em; }
+  html.mobile #ui .partym .pmoves { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5em 0.9em; padding: 0 0.3em; }
+
+  html.mobile #ui .bagm .itile { gap: 0.7em; padding: 0.4em 0.8em 0.4em 0.4em; min-height: 52px; }
+  html.mobile #ui .bagm .iart { width: 3em; height: 3em; padding: 0.35em; }
+  html.mobile #ui .bagm .ilist { gap: 0.45em; }
+  html.mobile #ui .bagm .iname b { line-height: 1.2; }
+  /* Compact item detail: art beside the name, the rest full width. */
+  html.mobile #ui .bagm .idetail { padding: 0; gap: 0; text-align: left; }
+  html.mobile #ui .m-iscroll { --art: 5em; display: grid; grid-template-columns: var(--art) minmax(0, 1fr); grid-auto-rows: max-content; align-content: start; align-items: center; justify-items: stretch; gap: 0.5em 0.8em; padding: 0.8em 0.9em 0.2em; }
+  html.mobile #ui .m-iscroll > * { grid-column: 1 / -1; min-width: 0; }
+  html.mobile #ui .bagm .m-iscroll > .ishow { grid-column: 1; grid-row: 1 / span 2; width: var(--art); height: var(--art); min-height: 0; padding: calc(var(--art) * 0.15); }
+  html.mobile #ui .bagm .ishow::after { inset: 0.3em; }
+  html.mobile #ui .m-iscroll > .no { grid-column: 2; grid-row: 1; align-self: end; }
+  html.mobile #ui .bagm .m-iscroll > h3 { grid-column: 2; grid-row: 2; align-self: start; margin: 0; font-size: 1.45em; }
+  html.mobile #ui .m-iscroll:has(.cwho) { grid-template-columns: minmax(0, 1fr); }
+  html.mobile #ui .bagm .m-iscroll:has(.cwho) > .ishow { display: none; }
+  html.mobile #ui .bagm .m-iscroll:has(.cwho) > * { grid-column: 1; grid-row: auto; }
+  html.mobile #ui .bagm .idetail p { max-width: none; }
+  html.mobile #ui .bagm .idetail .pmv { width: auto; margin: 0 0.3em; }
+  html.mobile #ui .bagm .ifacts { margin: 0; flex-wrap: wrap; gap: 0.5em; }
+  html.mobile #ui .bagm .ifacts span { display: flex; align-items: baseline; gap: 0.5em; padding: 0.3em 0.9em; font-size: 0.85em; }
+  html.mobile #ui .bagm .ifacts b { font-size: 1.15em; }
+  html.mobile #ui .bagm .ifoot { display: flex; align-items: center; gap: 0.8em; padding: 0.6em 0.9em 0.8em; }
+  html.mobile #ui .bagm .ifoot .have { flex: none; }
+  html.mobile #ui .bagm .ifoot .act { flex: 1; min-width: 0; padding: 0.4em 1em; }
+
+  html.mobile #ui .dexm .ddetail { touch-action: pan-y; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+  html.mobile #ui .dexm .bignum { font-size: 6em; }
+  html.mobile #ui .dexm .dname h3 { font-size: 1.8em; }
+  html.mobile #ui .dexm .entry { font-size: 1.3em; }
+
+  html.mobile #ui .mapm .mapbox { margin: 0.3em; }
+  html.mobile #ui .mapm .legend { display: flex; left: 0.6em; bottom: 0.6em; gap: 0.8em; padding: 0.3em 0.8em; font-size: max(10.5px, 0.75em); }
+  html.mobile #ui .mapm .minfo h3 { font-size: 1.9em; }
+  html.mobile #ui .mapm .minfo .sub { font-size: 1.2em; }
+  html.mobile #ui .mapm .mobj { margin-top: 0.7em; padding: 0.5em 0.8em; }
+  html.mobile #ui .mapm .mside > .act { display: none; }
+
+  html.mobile #ui .cardm .tc-l { padding: 1.2em 1.3em; }
+  html.mobile #ui .cardm .tc-l h1 { font-size: 2.8em; margin-bottom: 0.4em; }
+  html.mobile #ui .cardm .tc-rows div { padding: 0.45em 0; }
+  html.mobile #ui .cardm .tc-r { padding: 0.4em 1.3em 1.2em; }
+  html.mobile #ui .cardm .bcase .art96 { width: 4.4em; height: 4.4em; }
+  html.mobile #ui .endm h1 { font-size: 2.6em; }
+  html.mobile #ui :is(.cardm, .helpm, .endm).m-known > .body { gap: 1em; padding: 0.8em 0.2em 0.6em; }
+}
+
+/* ---------- portrait ---------- */
+@media (orientation: portrait), (max-width: 559px) {
+  html.mobile #ui .overlay:has(.screen.mainmenu) { place-items: end center; background: linear-gradient(0deg, rgba(8, 14, 32, 0.95), rgba(8, 14, 32, 0.82) 55%, rgba(8, 14, 32, 0.2)); }
+  html.mobile #ui .modal.screen.mainmenu { width: min(32em, 100%); }
+  html.mobile #ui .screen.mainmenu > .body { padding: 0.8em 0.7em 0.6em; }
+  html.mobile #ui .mainmenu .mcmds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6em 1em; }
+  html.mobile #ui .mainmenu .mcmd { translate: none; grid-column: 1 / -1; min-height: 50px; }
+  html.mobile #ui .mainmenu .mcmd.minor { grid-column: auto; min-height: 46px; gap: 0.6em; padding: 0.3em 0.6em 0.3em 0.7em; }
+  html.mobile #ui .mainmenu .mcmd.focus { transform: none; }
+  html.mobile #ui .mainmenu .mcmd.m-wide { grid-column: 1 / -1; }
+
+  html.mobile #ui .screen.m-known :where(.pcols, .icols, .dcols, .mcols, .pccols) { grid-template-columns: minmax(0, 1fr); }
+
+  /* party: two columns of compact cards above the details */
+  html.mobile #ui .partym .pcols { grid-template-rows: auto minmax(0, 1fr) auto; }
+  html.mobile #ui .partym .plist { grid-row: 1; grid-column: 1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.45em 0.7em; max-height: 42vh; align-content: start; }
+  html.mobile #ui .partym .pdetail { grid-row: 2; grid-column: 1; }
+  html.mobile #ui .partym.m-pick .pdetail { grid-row: 2 / span 2; }
+  html.mobile #ui .m-pact { grid-row: 3; grid-column: 1; }
+  html.mobile #ui .m-pact .act { flex: 1; }
+  html.mobile #ui .partym .ptop { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto auto auto 1fr auto; }
+  html.mobile #ui .partym .ptop .stage { grid-column: 1; grid-row: 1 / span 5; min-height: 13em; }
+  html.mobile #ui .partym .pid { display: contents; }
+  html.mobile #ui .partym .pid > * { grid-column: 2; min-width: 0; }
+  html.mobile #ui .partym .pid > .pstats { grid-column: 1 / -1; grid-row: 6; margin-top: 0.5em; }
+  html.mobile #ui .partym .pid > .php.big { align-self: start; }
+
+  /* bag */
+  html.mobile #ui .bagm .icols { grid-template-rows: minmax(0, 1fr) auto; }
+  html.mobile #ui .bagm .ilist { grid-template-columns: minmax(0, 1fr); }
+  html.mobile #ui .bagm .idetail { max-height: min(46vh, 26em); }
+  html.mobile #ui .bagm .idetail:empty { display: none; }
+
+  /* Pokédex: entry above, list under the thumb */
+  html.mobile #ui .dexm .dcols { grid-template-rows: minmax(0, 1.45fr) minmax(0, 1fr); }
+  html.mobile #ui .dexm .ddetail { grid-row: 1; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 0; overflow: hidden; }
+  html.mobile #ui .dexm .dside { grid-row: 2; gap: 0.3em; }
+  html.mobile #ui .dexm .dmeter { gap: 0.3em; padding: 0 0.5em; }
+  html.mobile #ui .dexm .dleft { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 0.8em; padding: 0.6em 0.9em 0.4em 0.5em; }
+  html.mobile #ui .dexm .dleft .stage { height: clamp(130px, 21vh, 280px); }
+  html.mobile #ui .dexm .dleft .stage canvas:not(.sil) { inset: 0 0 2.4em 0; height: calc(100% - 2.4em); }
+  html.mobile #ui .dexm .dname { margin: 0; min-width: 0; }
+  html.mobile #ui .dexm .dright { padding: 0.5em 1em 1em; border-top: 1px solid rgba(255, 255, 255, 0.08); }
+
+  /* map */
+  html.mobile #ui .mapm .mcols { grid-template-rows: minmax(0, 1.25fr) minmax(0, 1fr); }
+  html.mobile #ui .mapm .mside { padding: 0.2em 0.4em 0.6em; }
+  html.mobile #ui .mapm .mtravel { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5em 1em; padding: 0.3em 0.6em; }
+  html.mobile #ui .mapm .mtravel > p { grid-column: 1 / -1; }
+  html.mobile #ui .mapm .mtravel .mcmd { gap: 0.55em; padding: 0.3em 0.6em 0.3em 0.7em; line-height: 1.15; }
+
+  html.mobile #ui .cardm .tcard2, html.mobile #ui .helpm .ctls { grid-template-columns: minmax(0, 1fr); }
+  html.mobile #ui .modal.screen.m-known:is(.cardm, .helpm, .endm) { width: min(40em, 100%); }
+
+  html.mobile #ui .pcm .pccols { grid-template-rows: auto minmax(0, 1fr); }
+  html.mobile #ui .pcm .pccols > div:first-child .plist { max-height: 46vh; flex: 0 1 auto; }
+  html.mobile #ui .pcm .pccols h4 { margin-top: 0.3em; }
+}
+
+/* narrow phones */
+@media (max-width: 599px) {
+  html.mobile #ui .partym .pcard, html.mobile #ui .pcm .pcard { gap: 0.55em; padding: 0.45em 0.75em 0.45em 0.6em; }
+  html.mobile #ui :is(.partym, .pcm) .pcard .por { width: 2.6em; height: 2.6em; }
+  html.mobile #ui :is(.partym, .pcm) .pcard .ph { font-size: 1em; display: flex; flex-wrap: wrap; align-items: center; gap: 0.15em 0.4em; line-height: 1.2; }
+  html.mobile #ui :is(.partym, .pcm) .pcard .ph b { flex: 0 0 100%; }
+  html.mobile #ui :is(.partym, .pcm) .pcard .ph .lv { order: 1; margin: 0; font-size: 0.92em; }
+  html.mobile #ui :is(.partym, .pcm) .pcard .ph em { order: 2; margin-left: auto; }
+  html.mobile #ui :is(.partym, .pcm) .pcard .ptags { display: none; }
+  html.mobile #ui :is(.partym, .pcm) .pcard .ptags:has(.st) { display: flex; }
+  html.mobile #ui :is(.partym, .pcm) .pcard .ptags .type { display: none; }
+  html.mobile #ui :is(.partym, .pcm) .pcard .php { gap: 0.4em; font-size: 0.85em; }
+  html.mobile #ui :is(.partym, .pcm) .pcard .php .bar { min-width: 1.5em; }
+  html.mobile #ui .pcm .plist { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.45em 0.7em; align-content: start; }
+  html.mobile #ui .pcm .plist .empty { grid-column: 1 / -1; }
+  html.mobile #ui .bagm .ptab { padding: 0.3em 0.9em; font-size: 0.95em; }
+  html.mobile #ui .bagm .iname small { -webkit-line-clamp: 1; }
+  html.mobile #ui .dexm .dlist { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; gap: 0.3em; }
+  html.mobile #ui .dexm .drow { gap: 0.45em; padding: 0.2em 0.7em 0.2em 0.6em; }
+  html.mobile #ui .dexm .drow small { width: auto; font-size: 0.75em; }
+  html.mobile #ui .dexm .dico { width: 1.7em; height: 1.7em; }
+  html.mobile #ui .dexm .drow em { font-size: 0.62em; letter-spacing: 0.02em; }
+  html.mobile #ui .m-ctl { grid-template-columns: 8.2em minmax(0, 1fr); gap: 0.7em; }
+  html.mobile #ui .partym .pmoves { grid-template-columns: minmax(0, 1fr); }
+  html.mobile #ui .partym .pmv { padding: 0.4em 1em 0.4em 0.8em; }
+  html.mobile #ui .partym .pmv .mvi { width: 1.1em; height: 1.1em; padding: 0.4em; }
+}
+
+/* portrait tablets */
+@media (orientation: portrait) and (min-width: 600px) {
+  html.mobile #ui .partym .pcard .por { width: 3.4em; height: 3.4em; }
+  html.mobile #ui .partym .pdetail { padding: 1.2em 1.6em; gap: 1.2em; }
+  html.mobile #ui .partym .ptop { flex: 1 0 auto; grid-template-rows: 1fr auto auto auto 1fr auto; }
+  html.mobile #ui .partym .pid > .no { align-self: end; }
+  html.mobile #ui .partym .pid h3 { font-size: 2.2em; }
+  html.mobile #ui .partym .ptop .stage { min-height: 18em; }
+  html.mobile #ui .partym .pid > .pstats { gap: 0.5em 1em; font-size: 0.95em; }
+  html.mobile #ui .partym .ptop .stage canvas { inset: 0 0 1.6em 0; height: calc(100% - 1.6em); }
+  html.mobile #ui .bagm .ilist { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  html.mobile #ui .m-iscroll { --art: 6.5em; padding: 1em 1.3em 0.3em; }
+  html.mobile #ui .bagm .ifoot { padding: 0.7em 1.3em 1em; }
+  html.mobile #ui .dexm .dlist { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; gap: 0.3em 0.6em; }
+  html.mobile #ui .dexm .dleft .stage canvas:not(.sil) { inset: 0 0 1.6em 0; height: calc(100% - 1.6em); }
+  html.mobile #ui .dexm .dname h3 { font-size: 2.4em; }
+  html.mobile #ui .pcm .pccols { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); }
+  html.mobile #ui .pcm .pccols > div:first-child .plist { max-height: none; flex: 1; }
+}
+
+/* ---------- landscape phones ---------- */
+@media (orientation: landscape) and (min-width: 560px) and (max-height: 560px), (orientation: landscape) and (min-width: 560px) and (max-width: 900px) {
+  html.mobile #ui .screen.m-known > header { padding-bottom: 0.3em; }
+  html.mobile #ui .screen.m-known h2 { font-size: 1.6em; }
+  html.mobile #ui .screen.m-known .mico { width: 2.2em; height: 2.2em; }
+  html.mobile #ui .screen.m-known .mttl { display: flex; flex-direction: row-reverse; justify-content: flex-end; align-items: baseline; gap: 1em; overflow: hidden; }
+  html.mobile #ui .screen.m-known .mttl > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  html.mobile #ui .screen.m-known > .body { padding-top: 0.45em; gap: 0.4em; }
+
+  html.mobile #ui .overlay:has(.screen.mainmenu) { background: linear-gradient(270deg, rgba(8, 14, 32, 0.94), rgba(8, 14, 32, 0.85) 60%, rgba(8, 14, 32, 0.25)); }
+  html.mobile #ui .modal.screen.mainmenu { width: min(40em, 100%); }
+  html.mobile #ui .screen.mainmenu > .body { padding: 0.6em 0.7em 0.5em; }
+  html.mobile #ui .mainmenu .mbadges i { width: 1.8em; height: 1.8em; }
+  html.mobile #ui .mainmenu .mcmds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 1.1em; }
+  html.mobile #ui .mainmenu .mcmd, html.mobile #ui .mainmenu .mcmd.minor { translate: none; min-height: var(--tap); font-size: 1.05em; padding: 0.2em 0.9em 0.2em 0.8em; }
+  html.mobile #ui .mainmenu .mcmd.focus { transform: none; }
+
+  html.mobile #ui .screen.m-known :is(.icols, .dcols, .mcols, .pccols) { grid-template-rows: minmax(0, 1fr); }
+  html.mobile #ui .partym .pcols { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.5fr); grid-template-rows: minmax(0, 1fr) auto; gap: 0.4em 0.7em; }
+  html.mobile #ui .partym .pdetail { padding: 0.6em 0.8em; gap: 0.6em; }
+  html.mobile #ui .partym .ptop { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); align-items: start; }
+  html.mobile #ui .partym .ptop .stage { align-self: stretch; height: auto; min-height: 150px; }
+  html.mobile #ui .partym .pid h3 { font-size: 1.4em; margin: 0 0 0.2em; }
+  html.mobile #ui .partym .plv { margin-top: 0.4em; }
+  html.mobile #ui .partym .plv .lv { font-size: 1.5em; }
+  html.mobile #ui .partym .php.big { margin-top: 0.35em; font-size: 0.95em; }
+  html.mobile #ui .partym .pstats { margin-top: 0.5em; gap: 0.1em 0.7em; }
+  html.mobile #ui .m-pact .act { min-height: 40px; padding: 0.3em 1.4em; }
+  html.mobile #ui .partym:has(> header > .m-pact) .pcols { grid-template-rows: minmax(0, 1fr); }
+  html.mobile #ui .partym:has(> header > .m-pact) :is(.plist, .pdetail) { grid-row: 1; }
+  html.mobile #ui .partym > header > .m-pact { margin-left: auto; flex: none; }
+  html.mobile #ui .partym > header > .m-pact + .close { margin-left: 0.2em; }
+  html.mobile #ui .partym > header .m-pact .act { min-width: 0; min-height: var(--tap); padding: 0.3em 1.3em; white-space: nowrap; }
+
+  html.mobile #ui .bagm .ptab { min-height: 38px; font-size: 0.95em; padding: 0.2em 1em; }
+  html.mobile #ui .bagm .icols { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
+  html.mobile #ui .bagm .ilist { grid-template-columns: minmax(0, 1fr); }
+  html.mobile #ui .bagm .iname small { -webkit-line-clamp: 1; }
+  html.mobile #ui .m-iscroll { --art: 4em; gap: 0.4em 0.7em; padding: 0.6em 0.8em 0.1em; }
+  html.mobile #ui .bagm .m-iscroll > h3 { font-size: 1.3em; }
+  html.mobile #ui .bagm .ifoot { padding: 0.5em 0.8em 0.6em; }
+  html.mobile #ui .bagm .ifoot .act { min-height: 40px; }
+
+  html.mobile #ui .dexm .dcols { grid-template-columns: minmax(0, 0.75fr) minmax(0, 1.6fr); }
+  html.mobile #ui .dexm .dside { gap: 0.2em; }
+  html.mobile #ui .dexm .dmeter { gap: 0.25em; padding: 0 0.5em; font-size: 0.85em; }
+  html.mobile #ui .dexm .drow { min-height: 40px; gap: 0.55em; padding: 0.2em 0.8em 0.2em 0.7em; }
+  html.mobile #ui .dexm .drow small { width: 2.5em; }
+  html.mobile #ui .dexm .ddetail { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); grid-template-rows: minmax(0, 1fr); gap: 0.4em; overflow: hidden; }
+  html.mobile #ui .dexm .dleft { padding: 0.5em 0.3em 0.7em 0.9em; }
+  html.mobile #ui .dexm .dleft .stage { flex: 1; height: auto; min-height: 0; }
+  html.mobile #ui .dexm .dleft .stage canvas:not(.sil) { inset: 0 0 2.2em 0; height: calc(100% - 2.2em); }
+  html.mobile #ui .dexm .dname { margin-top: 0.3em; }
+  html.mobile #ui .dexm .dname h3 { font-size: 1.5em; margin: 0.05em 0 0.2em; }
+  html.mobile #ui .dexm .dright { padding: 0.8em 1em 0.8em 0.3em; }
+
+  html.mobile #ui .mapm .mcols { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
+  html.mobile #ui .mapm .mzoom { gap: 6px; left: 0.5em; top: 0.5em; }
+  html.mobile #ui .mapm .legend { display: none; }
+  html.mobile #ui .mapm .minfo h3 { font-size: 1.7em; }
+  html.mobile #ui .mapm .m-go { margin-top: 0.5em; }
+
+  html.mobile #ui .modal.screen.cardm.m-known { width: min(52em, 100%); }
+  html.mobile #ui .modal.screen.helpm.m-known { width: min(62em, 100%); }
+  html.mobile #ui .modal.screen.endm.m-known { width: min(44em, 100%); }
+  html.mobile #ui .cardm .tcard2, html.mobile #ui .helpm .ctls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  html.mobile #ui .helpm .ctls { gap: 0 1.6em; }
+  html.mobile #ui .cardm .tc-l { padding: 1em 1.2em; }
+  html.mobile #ui .cardm .tc-l h1 { font-size: 2.4em; }
+  html.mobile #ui .cardm .tc-rows div { padding: 0.35em 0; }
+  html.mobile #ui .cardm .bcase .art96 { width: 3.6em; height: 3.6em; }
+  html.mobile #ui .cardm .tc-team .por { width: 3em; height: 3em; }
+  html.mobile #ui .m-ctl { grid-template-columns: 8.5em minmax(0, 1fr); gap: 0.7em; padding: 0.32em 0.3em; }
+  html.mobile #ui :is(.cardm, .helpm, .endm).m-known > .body { gap: 0.7em; padding-top: 0.6em; }
+  html.mobile #ui .endm h1 { font-size: 2.2em; }
+  html.mobile #ui .endm .bcase { padding: 0; }
+  html.mobile #ui .endm .bcase .art96 { width: 3.4em; height: 3.4em; }
+  html.mobile #ui .endm .bcase div { gap: 0.3em; }
+  html.mobile #ui .pcm .pccols h4 { margin: 0.2em 0 0.3em; }
+  html.mobile #ui .m-note { padding-top: 0.4em; }
+
+  html.mobile #ui .overlay:not(.m-kb-short) .modal.names { width: min(36em, 100%); }
+  html.mobile #ui .overlay:not(.m-kb-short) .names .body { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5em 0.9em; }
+  html.mobile #ui .overlay:not(.m-kb-short) .names :is(.warn, .row) { grid-column: 1 / -1; margin: 0; }
+}

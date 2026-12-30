@@ -45,6 +45,10 @@ The whole chapter is rendered in a stylized look, with sculpted and rigged model
 
 Every menu also works with the mouse.
 
+### Touch
+
+Phones and tablets get touch controls automatically. Move with the stick on the left, drag elsewhere to orbit the camera and pinch to zoom. Buttons cover jumping, sprinting, interacting and the menus, and Unstick is in the main menu. Graphics default to `low` on phones and `medium` on tablets; `?q=` overrides that. `?touch` forces touch controls on and `?touch=0` forces them off.
+
 ## Playing
 
 - Follow the objective in the top-left corner and the gold marker in the world.
@@ -66,6 +70,7 @@ The code is plain JavaScript modules built with Vite and Three.js:
 - `src/battle.js`, `src/arena.js`, `src/movefx.js`, `src/fx.js`: battle rules and the hooks into arenas and effects
 - `src/data.js`, `src/models.js`, `src/audio.js`: game data, procedural models and sound
 - `src/ui.js`, `src/menus.js`, `src/state.js`: interface, menus and saves
+- `src/mobile/`: touch controls, phone layouts and mobile graphics defaults
 - `src/hd/`: the graphics and presentation.
   - `shared.js`, `light.js`, `field.js`, `post.js`: common shading, uniforms, lighting and post-processing
   - `layout.js`, `world/`: geography, regional scenery, building exteriors and lighting moods

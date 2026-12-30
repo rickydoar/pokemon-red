@@ -20,6 +20,8 @@ import { el, esc, root, nav, pushUI, popUI, tickUI, uiOpen, topUI, say, toast, l
 import { NPCS, PICKUPS, trigger, onEnter, objective, waypoint } from './story.js';
 import { runBattle } from './battle.js';
 import { openMenu, MENUS, drawMinimap, warmMap, openPC, openShop, badgeCase } from './menus.js';
+import { MOBILE, mobilePR, skipFrame } from './mobile/device.js';
+import { initMobile } from './mobile/index.js';
 import { findPath } from './nav.js';
 import { spotter } from './sight.js';
 import { createPlay, initNpc, initFollower } from './hd/play/index.js';
@@ -29,7 +31,7 @@ import { detour } from './hd/play/detour.js';
 // ================= renderer =================
 const params = new URLSearchParams(location.search), LOW = params.has('low');
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: params.has('debug') });
-let PR = +params.get('pr') || (LOW ? 0.6 : Math.min(devicePixelRatio, QUALITY.level === 'ultra' ? 2 : 1.5));
+let PR = +params.get('pr') || (LOW ? 0.6 : MOBILE ? mobilePR() : Math.min(devicePixelRatio, QUALITY.level === 'ultra' ? 2 : 1.5));
 installFog(); hdCtx.renderer = renderer; G.renderer = renderer;
 const pipe = (G.pipe = createPipeline(renderer)); pipe.setSize(innerWidth, innerHeight, PR);
 document.getElementById('app').append(renderer.domElement); setRenderer(renderer); initInput(renderer.domElement);
@@ -66,6 +68,7 @@ G.npcs = []; G.wilds = [];
 const chase = new FollowCam(C);
 const play = createPlay({ camera, C, P, hud, chase, follower: () => fol });
 G.onLine = play.line; G.onFade = play.fade; G.ownsFlash = play.ownsFlash; G.celebrate = play.reward;
+if (MOBILE) initMobile({ canvas: renderer.domElement, hud, chase, C, P, play, script, interact, labelOf: (t) => labelOf(t) });
 
 function script(fn) {
   if (G.busy) return Promise.resolve();
@@ -260,7 +263,7 @@ function updateWorld(dt) {
     C.dist = clamp(C.dist + input.wheel * 0.01, 3.5, A.cam?.maxDist ?? (A.indoor ? 16 : 13));
     const ax = G.steer || axis(); let fx = -Math.sin(C.yaw), fz = -Math.cos(C.yaw), mx = 0, mz = 0;
     if (G.steer) { mx = ax.x; mz = ax.z; } else if (follow) { const s = chase.steer(ax, dt); if (s) { mx = s.x; mz = s.z; } } else if (ax.x || ax.y) { const l = Math.hypot(ax.x, ax.y); mx = (fx * ax.y - fz * ax.x) / l; mz = (fz * ax.y + fx * ax.x) / l; }
-    const run = held('ShiftLeft', 'ShiftRight') || G.steer, sp = (A.indoor && !A.cave ? (run ? 6 : 4.2) : run ? 11 : 6);
+    const run = held('ShiftLeft', 'ShiftRight') || G.steer, sp = (A.indoor && !A.cave ? (run ? 6 : 4.2) : run ? 11 : 6) * (ax.mag ?? 1);
     play.jump.input(hit('Space'), held('Space'), Math.hypot(P.vx, P.vz));
     // in the air, steering is gentler and momentum carries on
     const air = play.jump.airborne, acc = air ? (mx || mz ? 3.5 : 0.8) : mx || mz ? 9 : 14;
@@ -392,6 +395,7 @@ function draw() {
 let last = performance.now(), slow = 0, frames = 0;
 function frame(now) {
   requestAnimationFrame(frame);
+  if (skipFrame(now, last)) return;
   const raw = (now - last) / 1000; last = now; const dt = clamp(raw, 0, 0.05);
   if (G.manual) return;
   for (let i = 0; i < Math.max(1, Math.round(clock.scale)); i++) step(dt);

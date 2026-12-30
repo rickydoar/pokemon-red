@@ -1,0 +1,370 @@
+/* Touch layout for battles. Every selector starts with html.mobile. */
+
+html.mobile #ui .bhud, html.mobile #ui .evo {
+  --bin: max(var(--edge), 1.4vw); /* breathing room beyond the safe area */
+  --bl: calc(var(--sal) + var(--bin)); --br: calc(var(--sar) + var(--bin));
+  --bt: calc(var(--sat) + var(--bin)); --bb: calc(var(--sab) + var(--bin));
+  --skew: -12deg; --sk: 0.6em; /* room for the overhang of skewed panels */
+  --mute: 44px;
+}
+
+/* ---------- HP cards ---------- */
+html.mobile #ui .bcard { top: var(--bt); width: 22em; max-width: calc(50% - var(--mute) / 2 - var(--bl) - var(--sk) - 0.8em); }
+html.mobile #ui .bcard::before { transform: skewX(var(--skew)); }
+html.mobile #ui .bcard.me { left: calc(var(--bl) + var(--sk)); }
+html.mobile #ui .bcard.foe { right: calc(var(--br) + var(--sk)); }
+html.mobile #ui .bcard .bar, html.mobile #ui .bcard .xp { transform: skewX(var(--skew)); }
+html.mobile #ui .bcard .bh b { min-width: 0; }
+html.mobile #ui .bcard .type, html.mobile #ui .bcard .st, html.mobile #ui .bcard .stg { font-size: max(0.7em, 9.5px); }
+html.mobile body.cine #ui .bcard.on { transform: translateY(max(0px, calc(4.5vh + 6px - var(--bt)))) scale(0.94); }
+
+/* ---------- mute ---------- */
+html.mobile #ui .bmute { position: absolute; z-index: 12; top: var(--bt); left: 50%; margin-left: calc(var(--mute) / -2); width: var(--mute); height: var(--mute); padding: 0; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; color: #fff; pointer-events: auto; isolation: isolate; opacity: 0.92; }
+html.mobile #ui .bmute::before { content: ''; position: absolute; inset: 5px; z-index: -1; border-radius: 50%; background: rgba(14, 22, 44, 0.66); border: 1px solid rgba(255, 255, 255, 0.24); box-shadow: 0 0.3em 1em rgba(6, 12, 30, 0.3); }
+html.mobile #ui .bmute .ico { width: 18px; height: 18px; }
+html.mobile #ui .bmute.muted { color: #ff9a8a; }
+html.mobile #ui .bmute:active { transform: scale(0.92); }
+html.mobile body.cine #ui .bmute { opacity: 0.6; }
+/* Step out of the way of title cards that claim the same spot. */
+html.mobile #ui .bhud:has(> .gotcha:not(.out)) .bmute { left: var(--bl); margin-left: 0; }
+
+/* The mute toggle announces itself with a toast; keep it off the cards. */
+html.mobile body.battle #ui #toasts { top: calc(var(--bcards, 8em) + 10px); }
+
+/* ---------- messages ---------- */
+html.mobile #ui .bmsg { bottom: max(6vh, calc(var(--bb) + 0.6em)); width: max-content; min-width: min(24em, 80vw); max-width: calc(100% - var(--sal) - var(--sar)); padding: 0.7em min(4em, 8vw); font-size: 1.2em; line-height: 1.4; text-wrap: balance; overflow-wrap: anywhere; }
+html.mobile #ui .bhud:has(.bmenu:not(:empty)) .bmsg { top: auto; bottom: calc(var(--menu-h, 40%) + 0.6em); }
+
+/* ---------- menu shell ---------- */
+html.mobile #ui .bmenu, html.mobile #ui .bmenu[data-page] { left: auto; right: calc(var(--br) + var(--sk)); bottom: calc(var(--bb) + 0.2em); width: 19em; max-width: calc(100% - var(--bl) - var(--br) - var(--sk) * 2); gap: 0.55em; }
+html.mobile #ui .bmenu[data-page=fight] { width: 26em; }
+html.mobile #ui .bmenu:is([data-page=bag], [data-page=team], [data-page=target], [data-page=pick]) { width: 34em; }
+html.mobile #ui .bmenu button { -webkit-tap-highlight-color: transparent; }
+html.mobile #ui .bwho { flex: none; font-size: 1.1em; line-height: 1.3; margin-bottom: 0; padding-left: 0.2em; }
+html.mobile #ui .bmenu .row { flex: none; flex-wrap: nowrap; gap: 0.6em; }
+
+/* The keyboard cursor means nothing to a finger: drop it and answer presses instead. */
+html.mobile:not(.bkeys) #ui .bmenu button.focus { transform: none; }
+html.mobile:not(.bkeys) #ui .bmenu button.focus:is(.it, .tm) { background-color: rgba(255, 255, 255, 0.07); border-color: rgba(255, 255, 255, 0.1); box-shadow: none; }
+html.mobile:not(.bkeys) #ui .bmenu .bk.focus { background: var(--glass2); color: inherit; border-color: rgba(255, 255, 255, 0.18); box-shadow: none; }
+html.mobile:not(.bkeys) #ui .bmenu .surge.focus { outline: none; }
+html.mobile:not(.bkeys) #ui .bmenu .surge.focus:not(.ready) { border-color: rgba(255, 190, 110, 0.35); box-shadow: none; }
+html.mobile:not(.bkeys) #ui .bmenu .surge.ready.focus { border-color: #fff0c0; box-shadow: 0 0 1.4em rgba(255, 160, 40, 0.6); }
+
+/* ---------- commands ---------- */
+html.mobile #ui .cmds { display: flex; flex-direction: column; gap: 0.5em; }
+html.mobile #ui .cmd { height: max(var(--tap), 2.9em); justify-content: flex-start; padding: 0 1.1em 0 0.9em; gap: 0.8em; font-size: 1.15em; translate: calc((3 - var(--n)) * 0.4em) 0; white-space: nowrap; }
+html.mobile #ui .cmd::before, html.mobile #ui .mv::before { transform: skewX(var(--skew)); }
+html.mobile #ui .cmd span { display: grid; flex: none; }
+html.mobile:not(.bkeys) #ui .cmd.focus { color: inherit; }
+html.mobile:not(.bkeys) #ui .cmd.focus::before { background: linear-gradient(90deg, color-mix(in srgb, var(--c) 38%, rgba(14, 22, 44, 0.85)), rgba(14, 22, 44, 0.72) 70%); border-color: rgba(255, 255, 255, 0.16); box-shadow: inset 0.28em 0 0 var(--c), 0 0.3em 1em rgba(6, 12, 30, 0.3); }
+/* Fight keeps the bright primary look the cursor gave it on desktop. */
+html.mobile:not(.bkeys) #ui .cmd.c-fight, html.mobile #ui .cmd:active { color: var(--ink); }
+html.mobile:not(.bkeys) #ui .cmd.c-fight::before, html.mobile #ui .cmd:active::before { background: linear-gradient(90deg, var(--ivory) 60%, color-mix(in srgb, var(--c) 30%, var(--ivory))); border-color: #fff; box-shadow: inset 0.35em 0 0 var(--c), 0 0.4em 1.6em color-mix(in srgb, var(--c) 55%, transparent); }
+html.mobile #ui .cmd:active, html.mobile #ui .mv:active { transform: scale(0.97); }
+html.mobile #ui .cmd.off:active, html.mobile #ui .mv.off:active { color: inherit; transform: none; }
+html.mobile #ui .cmd.off:active::before { background: linear-gradient(90deg, color-mix(in srgb, var(--c) 38%, rgba(14, 22, 44, 0.85)), rgba(14, 22, 44, 0.72) 70%); border-color: rgba(255, 255, 255, 0.16); box-shadow: inset 0.28em 0 0 var(--c); }
+
+/* ---------- moves ---------- */
+html.mobile #ui .moves { display: flex; flex-direction: column; gap: 0.45em; }
+html.mobile #ui .mv { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: auto auto; align-content: center; column-gap: 0.75em; min-height: max(var(--tap), 3.3em); padding: 0.4em 1.1em 0.4em 0.95em; }
+html.mobile #ui .mvi { display: block; grid-column: 1; grid-row: 1 / span 2; width: 1.25em; height: 1.25em; padding: 0.45em; }
+html.mobile #ui .mv b { grid-column: 2; grid-row: 1; font-size: 1.08em; overflow: hidden; text-overflow: ellipsis; }
+html.mobile #ui .mv > span { grid-column: 2; grid-row: 2; font-size: max(0.82em, 11px); color: rgba(236, 240, 250, 0.8); line-height: 1.3; }
+html.mobile #ui .mv .pp { grid-column: 3; grid-row: 1; font-size: 1.1em; }
+html.mobile #ui .mv .pp small { font-size: max(0.68em, 10px); opacity: 0.85; }
+html.mobile #ui .mv em { grid-column: 3; grid-row: 2; justify-self: end; font-size: max(0.78em, 10.5px); line-height: 1.3; }
+html.mobile:not(.bkeys) #ui .mv.focus { color: inherit; }
+html.mobile:not(.bkeys) #ui .mv.focus::before { background: linear-gradient(90deg, color-mix(in srgb, var(--c) 45%, rgba(14, 22, 44, 0.88)), rgba(14, 22, 44, 0.78) 75%); border-color: rgba(255, 255, 255, 0.16); box-shadow: inset 0.28em 0 0 var(--c), 0 0.3em 1em rgba(6, 12, 30, 0.3); }
+html.mobile:not(.bkeys) #ui .mv.focus.hot::before { border-color: #ffb347; box-shadow: inset 0 0 1.2em rgba(255, 150, 40, 0.6), 0 0 1em rgba(255, 140, 30, 0.5); }
+html.mobile:not(.bkeys) #ui .mv.focus > span { color: rgba(236, 240, 250, 0.8); }
+html.mobile:not(.bkeys) #ui .mv.focus .e2 { color: #8ff0b4; }
+html.mobile:not(.bkeys) #ui .mv.focus .e1 { color: #ffb48a; }
+html.mobile:not(.bkeys) #ui .mv.focus .e0 { color: #ff7d7d; }
+html.mobile:not(.bkeys) #ui .mv:not(.off):active, html.mobile #ui .mv:not(.off):active { color: var(--ink); }
+html.mobile:not(.bkeys) #ui .mv:not(.off):active::before, html.mobile #ui .mv:not(.off):active::before { background: linear-gradient(90deg, color-mix(in srgb, var(--c) 28%, var(--ivory)), var(--ivory) 65%); border-color: #fff; box-shadow: inset 0.35em 0 0 var(--c), 0 0.4em 1.6em color-mix(in srgb, var(--c) 55%, transparent); }
+html.mobile:not(.bkeys) #ui .mv:not(.off):active > span { color: rgba(22, 32, 58, 0.7); }
+html.mobile:not(.bkeys) #ui .mv:not(.off):active .e2 { color: #138a4c; }
+html.mobile:not(.bkeys) #ui .mv:not(.off):active .e1 { color: #c2561c; }
+html.mobile:not(.bkeys) #ui .mv:not(.off):active .e0 { color: #c8202e; }
+html.mobile #ui .mv.off:active::before { background: linear-gradient(90deg, color-mix(in srgb, var(--c) 45%, rgba(14, 22, 44, 0.88)), rgba(14, 22, 44, 0.78) 75%); }
+
+/* ---------- back and Surge ---------- */
+html.mobile #ui .bmenu .bk { flex: none; min-height: var(--tap); min-width: 5.5em; justify-content: center; gap: 0.35em; padding: 0 1.2em 0 0.9em; font-size: 1em; font-weight: 700; border-color: rgba(255, 255, 255, 0.18); }
+html.mobile #ui .bmenu .bk:active, html.mobile:not(.bkeys) #ui .bmenu .bk:active { background: var(--ivory); color: var(--ink); transform: scale(0.96); }
+html.mobile #ui .bmenu .surge { min-height: var(--tap); margin-top: 0.1em; padding: 0 1.1em; font-size: max(0.92em, 12.5px); }
+html.mobile #ui .bmenu > .surge { flex: none; }
+html.mobile #ui .bmenu .row .surge { flex: 1 1 0; min-width: 0; margin-top: 0; }
+html.mobile #ui .surge span { overflow: hidden; text-overflow: ellipsis; }
+html.mobile #ui .surge.armed { letter-spacing: 0.02em; }
+html.mobile #ui .surge.armed span { white-space: normal; text-align: center; line-height: 1.15; text-wrap: balance; }
+html.mobile #ui .surge:active { transform: scale(0.98); }
+
+html.mobile #ui .btip { position: absolute; right: 0; bottom: calc(100% + 0.6em); width: min(100%, 26em); display: flex; gap: 0.6em; align-items: flex-start; padding: 0.75em 1em; border-radius: 0.9em; font-size: max(0.95em, 12.5px); line-height: 1.4; font-weight: 600; color: var(--text); background: rgba(24, 20, 30, 0.92); border: 1px solid rgba(255, 190, 110, 0.55); box-shadow: var(--shadow), 0 0 1.4em rgba(255, 150, 40, 0.25); pointer-events: none; animation: in 0.2s var(--ease); transition: opacity 0.3s; }
+html.mobile #ui .btip .ico { color: #ffd27a; margin-top: 0.1em; }
+html.mobile #ui .btip b { color: #ffd27a; }
+html.mobile #ui .btip.out { opacity: 0; }
+
+/* ---------- lists ---------- */
+html.mobile #ui .bmenu .list { flex: 0 1 auto; min-height: 0; max-height: min(52vh, 30em); padding: 0.5em; gap: 0.4em; overflow-x: hidden; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scroll-padding: 0.5em; }
+html.mobile #ui .bmenu .list > button { flex: none; min-height: max(var(--tap), 3.2em); padding: 0.5em 0.9em 0.5em 0.7em; touch-action: pan-y; }
+html.mobile #ui .bmenu .list > button:not(.off):active, html.mobile:not(.bkeys) #ui .bmenu .list > button:not(.off):active { background-color: rgba(255, 255, 255, 0.18); border-color: rgba(246, 207, 114, 0.9); box-shadow: 0 0 0 1px rgba(246, 207, 114, 0.5); transform: none; }
+html.mobile #ui .bmenu .list p { margin: 0.8em; }
+html.mobile #ui .bmenu .it { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: auto auto; column-gap: 0.8em; row-gap: 0.1em; align-content: center; }
+html.mobile #ui .bmenu .it > span:first-child { grid-row: 1 / span 2; }
+html.mobile #ui .bmenu .it b { grid-column: 2; grid-row: 1; min-width: 0; line-height: 1.25; }
+html.mobile #ui .bmenu .it small { display: block; grid-column: 2; grid-row: 2; font-size: max(0.85em, 11.5px); line-height: 1.3; opacity: 0.8; }
+html.mobile #ui .bmenu .it > span:last-child { grid-column: 3; grid-row: 1 / span 2; color: var(--gold); font-weight: 800; }
+
+html.mobile #ui .bmenu .tm { display: grid; grid-template-columns: auto auto auto minmax(0, 1fr) 4.4em; grid-template-rows: auto auto; column-gap: 0.6em; row-gap: 0.4em; align-content: center; align-items: center; padding-left: 0.9em; }
+html.mobile #ui .bmenu .tm > b { grid-column: 1; grid-row: 1; white-space: nowrap; line-height: 1.25; }
+html.mobile #ui .bmenu .tm > b + small { grid-column: 2; grid-row: 1; color: var(--gold); opacity: 1; font-weight: 700; white-space: nowrap; font-size: max(0.85em, 11.5px); }
+html.mobile #ui .bmenu .tm > .st { grid-column: 3; grid-row: 1; justify-self: start; font-size: max(0.7em, 9.5px); margin: 0; }
+html.mobile #ui .bmenu .tm > .bar { grid-column: 1 / 5; grid-row: 2; min-width: 0; height: 0.55em; }
+html.mobile #ui .bmenu .tm > .bar + small { grid-column: 5; grid-row: 2; justify-self: end; white-space: nowrap; line-height: 1; font-size: max(0.85em, 11.5px); opacity: 0.85; text-align: right; }
+html.mobile #ui .bmenu .tm > span:last-child { display: flex; grid-column: 4 / 6; grid-row: 1; justify-self: end; }
+html.mobile #ui .bmenu .tm .type { font-size: max(0.68em, 9.5px); }
+html.mobile #ui .bmenu .tm .type:last-child { margin-right: 0; }
+html.mobile #ui .bmenu[data-page=pick] .bwho { color: var(--gold); align-self: flex-start; padding: 0.35em 1em; border-radius: 2em; background: rgba(14, 22, 44, 0.82); border: 1px solid rgba(246, 207, 114, 0.4); }
+
+/* ---------- versus banner ---------- */
+html.mobile #ui .versus { padding: 0.9em calc(5% + max(var(--left), var(--right)) + 0.5em) 1.1em; }
+html.mobile #ui .versus small { letter-spacing: 0.4em; margin-right: -0.4em; max-width: 100%; }
+html.mobile #ui .vsn { white-space: nowrap; max-width: none; font-size: calc(min(5.4em, 16vh) * var(--fit, 1)); padding: 0 0.1em; }
+
+/* ---------- damage numbers ---------- */
+html.mobile #ui .float.num { font-size: min(4.2em, 11vmin); }
+html.mobile #ui .float.super { font-size: min(5.2em, 13.5vmin); }
+html.mobile #ui .float.crit { font-size: min(5.4em, 14vmin); }
+html.mobile #ui .float.weak { font-size: min(2.6em, 8vmin); }
+html.mobile #ui .float .fc { font-size: max(0.18em, 10px); letter-spacing: 0.12em; }
+html.mobile #ui .float.word { font-size: max(1.05em, 13px); padding: 0.3em 1em; }
+
+/* ---------- move learning during a battle ---------- */
+html.mobile body.battle #ui .choice { left: auto; right: var(--right); top: auto; bottom: var(--bchoice, 12em); translate: none; transform: none; margin: 0; padding: 0.3em; width: min(28em, calc(100% - var(--left) - var(--right))); min-width: 0; max-width: none; max-height: calc(100% - var(--bchoice, 12em) - var(--top)); overflow-x: hidden; overflow-y: auto; touch-action: pan-y; gap: 0.4em; }
+html.mobile body.battle #ui .choice button { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 0.2em 0.5em; min-height: var(--tap); padding: 0.55em 1.2em 0.55em 2.1em; border-radius: 1.4em; touch-action: pan-y; background: rgba(16, 26, 50, 0.9); }
+html.mobile body.battle #ui .choice button small { margin-left: auto; white-space: nowrap; font-size: max(0.85em, 11.5px); }
+html.mobile body.battle #ui .choice .type { font-size: max(0.7em, 9.5px); margin-right: 0; }
+html.mobile:not(.bkeys) body.battle #ui .choice button.focus { transform: none; background: rgba(16, 26, 50, 0.9); color: inherit; border-color: rgba(255, 255, 255, 0.16); box-shadow: none; }
+html.mobile:not(.bkeys) body.battle #ui .choice button.focus::before { background: none; border-color: var(--gold); }
+html.mobile:not(.bkeys) body.battle #ui .choice button:active { background: var(--ivory); color: var(--ink); border-color: var(--ivory); }
+html.mobile:not(.bkeys) body.battle #ui .choice button:active::before { background: var(--red); border-color: var(--red); }
+
+/* ---------- ceremonies ---------- */
+html.mobile #ui .bcer small, html.mobile #ui .evo-card small { letter-spacing: 0.3em; font-size: max(0.85em, 11px); line-height: 1.4; }
+html.mobile #ui .bcer h1, html.mobile #ui .clash b, html.mobile #ui .evo-card h1 { white-space: nowrap; }
+html.mobile #ui .bcer h1 { animation-name: bcerTitleM; }
+@keyframes bcerTitleM { from { opacity: 0; letter-spacing: 0.18em; filter: blur(8px); } }
+
+html.mobile #ui .bcer:is(.leader, .last) { width: 64%; }
+html.mobile #ui .bcer:is(.leader, .last) .bcer-in { padding-left: calc(var(--sal) + 5vw); max-width: 100%; --room: calc(64vw - var(--sal) - 8vw); }
+html.mobile #ui .bcer.leader h1 { font-size: calc(min(6em, 18vh) * var(--fit, 1)); }
+html.mobile #ui .bcer.last h1 { font-size: calc(min(6em, 18vh) * var(--fit, 1)); }
+html.mobile #ui .bcer.leader p { max-width: var(--room); }
+
+html.mobile #ui .clash-a { bottom: max(9%, var(--bb)); padding: 0.8em min(10em, 14vw) 0.8em calc(var(--sal) + 5vw); max-width: 100%; }
+html.mobile #ui .clash-b { top: max(14%, calc(var(--bt) + var(--mute))); padding: 0.8em calc(var(--sar) + 5vw) 0.8em min(10em, 14vw); max-width: 100%; text-align: right; }
+html.mobile #ui .clash b { font-size: calc(min(5.5em, 15vh) * var(--fit, 1)); padding-right: 0.1em; }
+html.mobile #ui .clash-vs { font-size: min(9em, 24vh); }
+
+html.mobile #ui .bcer:is(.award, .gotcha) { padding-left: calc(max(var(--bl), var(--br)) + 0.5em); padding-right: calc(max(var(--bl), var(--br)) + 0.5em); background: linear-gradient(90deg, transparent 4%, rgba(10, 14, 32, 0.85) 30%, rgba(10, 14, 32, 0.85) 70%, transparent 96%); }
+html.mobile #ui .bcer:is(.award, .gotcha) small { margin-right: -0.3em; }
+html.mobile #ui .bcer.award { bottom: max(4.5vh, var(--sab)); }
+html.mobile #ui .bcer.award h1 { font-size: calc(min(3.6em, 11vh) * var(--fit, 1)); }
+html.mobile #ui .bcer.gotcha { top: max(4.5vh, var(--sat)); }
+html.mobile #ui .bcer.gotcha h1 { font-size: calc(min(4.6em, 15vh) * var(--fit, 1)); animation-name: bcerSlam; }
+
+html.mobile #ui .bcer.surgecut { top: auto; bottom: max(12vh, calc(var(--bb) + 2em)); padding-left: calc(5% + max(var(--bl), var(--br)) + 1em); padding-right: calc(5% + max(var(--bl), var(--br)) + 1em); }
+html.mobile #ui .bcer.surgecut .bcer-in { text-align: center; }
+html.mobile #ui .bcer.surgecut small { margin-right: -0.3em; }
+html.mobile #ui .bcer.surgecut h1 { font-size: calc(min(3.4em, 12vh) * var(--fit, 1)); animation: none; }
+
+html.mobile #ui .bcer.lvl { right: calc(var(--br) + 3vw); left: auto; top: 52%; bottom: auto; translate: 0 -50%; width: 18em; font-size: 1em; }
+html.mobile #ui .lvl header { column-gap: 0.6em; grid-template-columns: minmax(0, 1fr) auto; }
+html.mobile #ui .lvl strong { overflow-wrap: anywhere; line-height: 1.2; }
+html.mobile #ui .lvl-n { white-space: nowrap; }
+
+/* ---------- evolution ---------- */
+html.mobile #ui .evo-msg { bottom: max(8vh, calc(var(--bb) + 1em)); }
+html.mobile #ui .evo-card { left: calc(var(--sal) + 6vw); right: auto; top: 44%; translate: 0 -50%; width: 42vw; padding: 0; align-items: flex-start; text-align: left; }
+html.mobile #ui .evo-card h1 { font-size: calc(min(4.6em, 15vh) * var(--fit, 1)); animation-name: bcerTitleM; }
+html.mobile #ui .evo-card p { display: block; }
+html.mobile #ui .evo-types { flex-wrap: wrap; }
+
+/* ================= portrait: phones and tablets ================= */
+@media (max-aspect-ratio: 6/5) {
+  html.mobile #ui .bcard { max-width: calc(50% - var(--bl) - var(--sk) - 0.7em); }
+  html.mobile #ui .bmute { left: auto; right: calc(var(--br) - 4px); margin-left: 0; top: calc(var(--foe-b, 7em) + 2px); }
+  html.mobile body.cine #ui .bmute { translate: 0 max(0px, calc(4.5vh + 6px - var(--bt))); }
+  html.mobile #ui .bhud.faceoff .bmute, html.mobile #ui .bhud:has(> .gotcha:not(.out)) .bmute { left: auto; top: max(var(--bt), 5vh); translate: none; }
+
+  html.mobile #ui .bmsg { bottom: calc(var(--bb) + 5vh); min-width: min(100%, 26em); max-width: 100%; padding: 0.75em calc(max(var(--left), var(--right)) + 1em); background: linear-gradient(90deg, rgba(12, 20, 42, 0.35), rgba(12, 20, 42, 0.8) 14%, rgba(12, 20, 42, 0.8) 86%, rgba(12, 20, 42, 0.35)); }
+  html.mobile #ui .bhud:has(.bmenu:not(:empty)) .bmsg { bottom: calc(var(--menu-h, 30%) + 0.6em); }
+
+  html.mobile #ui .bmenu, html.mobile #ui .bmenu[data-page] { left: 0; right: 0; margin: 0 auto; width: min(40em, calc(100% - var(--bl) - var(--br) - var(--sk) * 2)); }
+  html.mobile #ui .bmenu::before { inset: -6em -50vw calc(var(--bb) * -1 - 1em); background: linear-gradient(transparent, rgba(8, 14, 32, 0.5) 45%, rgba(8, 14, 32, 0.6)); }
+  html.mobile #ui .bwho { text-align: center; padding: 0; }
+  html.mobile #ui .bmenu[data-page=pick] .bwho { align-self: center; }
+  html.mobile #ui .cmds, html.mobile #ui .moves { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6em 1.1em; }
+  html.mobile #ui .cmd { translate: none; height: max(50px, 3.1em); }
+  html.mobile #ui .bmenu[data-page=fight] { width: min(50em, calc(100% - var(--bl) - var(--br) - var(--sk) * 2)); }
+  html.mobile #ui .mv { min-height: max(52px, 3.6em); }
+  html.mobile #ui .bmenu .row { justify-content: center; }
+  html.mobile #ui .bmenu .row .bk:only-child { min-width: 9em; }
+  html.mobile #ui .btip { left: 0; right: 0; margin: 0 auto; }
+  html.mobile #ui .bmenu .list { max-height: min(40vh, 26em); }
+
+  html.mobile #ui .versus { top: 58%; background: linear-gradient(90deg, rgba(12, 20, 44, 0.5), rgba(12, 20, 44, 0.85) 15%, rgba(12, 20, 44, 0.85) 85%, rgba(12, 20, 44, 0.5)); }
+  html.mobile #ui .versus.boss { background: linear-gradient(90deg, rgba(150, 22, 30, 0.6), rgba(150, 22, 30, 0.9) 15%, rgba(90, 14, 30, 0.9) 85%, rgba(90, 14, 30, 0.6)); }
+  html.mobile #ui .versus::before, html.mobile #ui .versus::after { left: 4%; right: 4%; }
+
+  html.mobile body.battle #ui .choice { left: 0; right: 0; margin: 0 auto; }
+
+  html.mobile #ui .bcer:is(.leader, .last) { inset: auto 0 0 0; width: auto; align-items: flex-end; padding: 9em calc(var(--br) + 1em) calc(var(--bb) + 6vh) calc(var(--bl) + 1em); background: linear-gradient(0deg, rgba(8, 12, 28, 0.9), color-mix(in srgb, var(--c) 22%, rgba(8, 12, 28, 0.7)) 60%, transparent); }
+  html.mobile #ui .bcer:is(.leader, .last) .bcer-in { padding-left: 0; --room: calc(100vw - var(--bl) - var(--br) - 2em); }
+  html.mobile #ui .bcer.leader h1, html.mobile #ui .bcer.last h1 { font-size: calc(min(6em, 17vw) * var(--fit, 1)); }
+
+  html.mobile #ui .bcer.clash { background: linear-gradient(180deg, rgba(8, 12, 28, 0.45), transparent 35%, transparent 60%, rgba(8, 12, 28, 0.6)); }
+  html.mobile #ui .clash-b { top: calc(max(var(--bt), 5vh) + var(--mute)); padding: 0.8em calc(var(--br) + 1em) 0.8em 18vw; min-width: 70%; }
+  html.mobile #ui .clash-a { bottom: calc(var(--bb) + 7vh); padding: 0.8em 18vw 0.8em calc(var(--bl) + 1em); min-width: 70%; }
+  html.mobile #ui .clash b { font-size: calc(min(5.5em, 15vw) * var(--fit, 1)); }
+  html.mobile #ui .clash-vs { left: auto; right: calc(var(--br) + 5vw); top: 56%; font-size: min(9em, 24vw); }
+
+  html.mobile #ui .bcer:is(.award, .gotcha) { background: linear-gradient(90deg, rgba(10, 14, 32, 0.45), rgba(10, 14, 32, 0.85) 18%, rgba(10, 14, 32, 0.85) 82%, rgba(10, 14, 32, 0.45)); }
+  html.mobile #ui .bcer.award { bottom: calc(var(--bb) + 6vh); font-size: 1em; padding-top: 1.6em; padding-bottom: 1.6em; }
+  html.mobile #ui .bcer.award h1 { font-size: calc(min(3.6em, 11vw) * var(--fit, 1)); }
+  html.mobile #ui .bcer.gotcha { top: calc(max(var(--bt), 5vh) + var(--mute) + 1vh); padding-top: 1.8em; padding-bottom: 1.8em; }
+  html.mobile #ui .bcer.gotcha h1 { font-size: calc(min(5em, 17vw) * var(--fit, 1)); }
+
+  html.mobile #ui .bcer.surgecut { bottom: calc(var(--bb) + 16vh); padding-top: 1em; padding-bottom: 1em; background: linear-gradient(90deg, color-mix(in srgb, var(--c) 40%, rgba(10, 12, 30, 0.6)), color-mix(in srgb, var(--c) 55%, rgba(10, 12, 30, 0.9)) 18%, color-mix(in srgb, var(--c) 30%, rgba(10, 12, 30, 0.9)) 82%, color-mix(in srgb, var(--c) 30%, rgba(10, 12, 30, 0.6))); }
+  html.mobile #ui .bcer.surgecut h1 { font-size: calc(min(3.4em, 10vw) * var(--fit, 1)); }
+
+  html.mobile #ui .bcer.lvl { left: 0; right: 0; margin: 0 auto; top: auto; bottom: calc(var(--bb) + 5vh + 5.5em); translate: none; width: min(24em, calc(100% - var(--bl) - var(--br) - 1em)); }
+  html.mobile #ui .lvl ul { grid-template-columns: 1fr 1fr; column-gap: 1.4em; }
+  html.mobile #ui .lvl li { grid-template-columns: 1fr auto 2.2em; column-gap: 0.3em; }
+
+  html.mobile #ui .evo-msg { bottom: calc(var(--bb) + 7vh); }
+  html.mobile #ui .evo-card { left: 0; right: 0; top: calc(max(var(--bt), 5vh) + 3vh); translate: none; width: auto; padding: 0 calc(max(var(--bl), var(--br)) + 1em); align-items: center; text-align: center; }
+  html.mobile #ui .evo-card small { margin-right: -0.3em; }
+  html.mobile #ui .evo-card h1 { font-size: calc(min(4.6em, 14vw) * var(--fit, 1)); }
+  html.mobile #ui .evo-card .bcrest { margin-left: 0; }
+  html.mobile #ui .evo-types { justify-content: center; }
+}
+
+/* ================= phones held upright ================= */
+@media (max-aspect-ratio: 6/5) and (max-width: 600px) {
+  html.mobile #ui .bhud { --skew: -8deg; --sk: 5px; }
+  html.mobile #ui .bcard { font-size: 0.92em; padding: 0.6em 0.8em 0.7em 0.95em; max-width: calc(50% - var(--bl) - var(--sk) - 6px); }
+  html.mobile #ui .bcard.foe { padding: 0.6em 0.95em 0.7em 0.8em; }
+  html.mobile #ui .bcard .bh { font-size: 1.18em; gap: 0.3em; }
+  html.mobile #ui .bcard .lv { font-size: 0.9em; }
+  html.mobile #ui .bcard .btags { margin-top: 0.3em; }
+  html.mobile #ui .bcard .type, html.mobile #ui .bcard .st, html.mobile #ui .bcard .stg { letter-spacing: 0.03em; padding-right: 0.55em; margin-right: 0.3em; gap: 0.25em; }
+  html.mobile #ui .bcard .bar { height: 0.7em; margin: 0.55em 0 0 1.9em; }
+  html.mobile #ui .bcard .bar::before { left: -2.6em; font-size: 0.75em; }
+  /* Six team balls and the HP count share one short row. */
+  html.mobile #ui .bcard.me { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; }
+  html.mobile #ui .bcard.me > * { grid-column: 1 / -1; }
+  html.mobile #ui .bcard.me > .team { grid-column: 1; grid-row: 4; margin: 0.4em 0 0.35em; height: auto; gap: 1.5px; }
+  html.mobile #ui .bcard.me > .hpn { grid-column: 2; grid-row: 4; margin: 0.3em 0 0.3em 0.4em; white-space: nowrap; font-size: 0.85em; }
+  html.mobile #ui .bcard.me > .xp { grid-row: 5; }
+  html.mobile #ui .bcard .hpn b { font-size: 1.25em; }
+  html.mobile #ui .bcard .team { gap: 2px; margin-top: 0.45em; }
+  html.mobile #ui .bcard .team i { width: 9px; height: 9px; }
+
+  html.mobile #ui .cmds { gap: 8px 12px; }
+  html.mobile #ui .cmd { font-size: 1.15em; gap: 0.6em; padding: 0 0.6em 0 0.8em; }
+  html.mobile #ui .cmd span { width: 1.9em; height: 1.9em; margin-left: 0; }
+  html.mobile #ui .moves { display: flex; gap: 6px; }
+  html.mobile #ui .mv { min-height: 50px; padding: 5px 12px 5px 11px; column-gap: 9px; }
+  html.mobile #ui .bmenu .list { max-height: 38vh; }
+  html.mobile #ui .bmenu .tm { column-gap: 0.45em; }
+  html.mobile #ui .bmenu .tm .type { letter-spacing: 0.03em; padding: 0.1em 0.5em 0.1em 0.4em; gap: 0.25em; margin-right: 0.3em; }
+
+  html.mobile #ui .bcer small, html.mobile #ui .evo-card small { letter-spacing: 0.22em; }
+  html.mobile #ui .bcer:is(.award, .gotcha, .surgecut) small, html.mobile #ui .evo-card small { margin-right: -0.22em; }
+  html.mobile #ui .versus small { letter-spacing: 0.3em; margin-right: -0.3em; }
+  html.mobile #ui .bcer p { font-size: 1.45em; }
+  html.mobile #ui .bcer.leader .team { margin-top: 0.9em; font-size: 1.25em; }
+  html.mobile #ui .lvl ul { column-gap: 1em; }
+  html.mobile #ui .evo-card p { font-size: 1.35em; max-width: 20em; }
+  html.mobile #ui .evo-types .type { font-size: max(0.7em, 10px); }
+}
+@media (max-aspect-ratio: 6/5) and (max-width: 360px) {
+  html.mobile #ui .bcard .bh { font-size: 1.05em; }
+  html.mobile #ui .bcard.me > .team { grid-column: 1 / -1; grid-row: 6; }
+  html.mobile #ui .mvi { display: none; }
+  html.mobile #ui .mv { grid-template-columns: 0 minmax(0, 1fr) auto; column-gap: 0; }
+  html.mobile #ui .mv > :is(.pp, em) { margin-left: 8px; }
+  html.mobile #ui .bmenu .tm .type .ico { display: none; }
+}
+
+/* ================= short landscape: phones on their side ================= */
+@media (min-aspect-ratio: 6/5) and (max-height: 560px) {
+  html.mobile #ui .bhud { --bin: var(--edge); --skew: -10deg; --sk: 6px; }
+  /* Compact cards: tags, count and team share as few rows as they can. */
+  html.mobile #ui .bcard { width: 21em; max-width: min(34vw, calc(50% - var(--bl) - 40px)); font-size: 0.88em; padding: 0.5em 1em 0.6em 1.1em; }
+  html.mobile #ui .bcard.foe { padding: 0.5em 1.1em 0.6em 1em; }
+  html.mobile #ui .bcard .bh { font-size: 1.2em; }
+  html.mobile #ui .bcard .btags { margin-top: 0.2em; }
+  html.mobile #ui .bcard .bar { height: 0.65em; margin-top: 0.45em; }
+  html.mobile #ui .bcard .hpn { margin: 0.2em 0 0.25em; }
+  html.mobile #ui .bcard .hpn b { font-size: 1.2em; }
+  html.mobile #ui .bcard .team { margin-top: 0.4em; gap: 0.25em; }
+  html.mobile #ui .bcard.me .team { margin-top: -1.55em; margin-bottom: 0.6em; }
+  html.mobile #ui .bcard .team i { width: 0.95em; height: 0.95em; }
+  html.mobile #ui .bmute { top: calc(var(--bt) - 4px); }
+
+  html.mobile #ui .bmsg { bottom: max(5vh, var(--bb)); padding: 0.5em 3em; font-size: 1.12em; max-width: min(calc(100% - var(--sal) - var(--sar)), 44em); }
+  html.mobile #ui .bhud:has(.bmenu:not(:empty)) .bmsg { top: calc(max(var(--cards-b, 90px), var(--bt) + 44px) + 10px); bottom: auto; left: calc((100% - var(--menu-w, 45%)) / 2); max-width: calc(100% - var(--menu-w, 45%) - var(--bl)); min-width: 0; padding: 0.5em 1.5em; }
+
+  html.mobile #ui .bmenu, html.mobile #ui .bmenu[data-page] { bottom: var(--bb); width: min(21em, 42vw); gap: 6px; max-height: calc(100% - var(--bt) - var(--bb)); }
+  html.mobile #ui .bmenu[data-page=fight] { width: min(25em, 46vw, calc(50% - var(--br) - var(--sk) - var(--mute) / 2 - 4px)); }
+  /* Stay clear of the mute button in the middle. */
+  html.mobile #ui .bmenu:is([data-page=bag], [data-page=team], [data-page=target], [data-page=pick]) { width: min(28em, calc(50% - var(--br) - var(--sk) - var(--mute) / 2 - 4px)); }
+  html.mobile #ui .bmenu::before { inset: -4em -4em -3em -6em; }
+  html.mobile #ui .bwho { font-size: 1.02em; }
+  html.mobile #ui .cmds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px 12px; }
+  html.mobile #ui .cmd { translate: none; height: 48px; font-size: 1.08em; gap: 0.5em; padding: 0 0.5em 0 0.75em; }
+  html.mobile #ui .cmd span { width: 1.85em; height: 1.85em; margin-left: 0; }
+  html.mobile #ui .moves { gap: 5px; min-height: 0; }
+  html.mobile #ui .mv { min-height: var(--tap); padding: 3px 11px 3px 10px; column-gap: 8px; }
+  html.mobile #ui .mvi { width: 15px; height: 15px; padding: 5px; }
+  html.mobile #ui .mv b { font-size: 1.04em; line-height: 1.2; }
+  html.mobile #ui .bmenu .surge { margin-top: 0; }
+  html.mobile #ui .bmenu .list { max-height: none; padding: 6px; gap: 5px; }
+  html.mobile #ui .bmenu .list > button { min-height: var(--tap); padding-top: 5px; padding-bottom: 5px; }
+  html.mobile #ui .bmenu .it > span:first-child { width: 2em; height: 2em; }
+  html.mobile #ui .bmenu .tm { row-gap: 4px; }
+  /* Lists may rise over the foe's card; step it aside. */
+  html.mobile #ui .bhud.tall .bcard.foe.on { opacity: 0; }
+  html.mobile #ui .btip { right: calc(100% + 12px); bottom: 0; width: min(22em, calc(100vw - var(--menu-w, 45%) - var(--bl) - 16px)); }
+
+  html.mobile #ui .versus { top: 50%; padding-top: 0.6em; padding-bottom: 0.7em; }
+  html.mobile body.battle #ui .choice { width: min(27em, 60vw); gap: 5px; }
+  html.mobile body.battle #ui .choice button { padding-top: 0.4em; padding-bottom: 0.4em; }
+
+  html.mobile #ui .bcer:is(.leader, .last) .bcer-in { padding-left: calc(var(--sal) + 4vw); }
+  html.mobile #ui .bcer.leader .team { margin-top: 0.8em; font-size: 1.2em; }
+  html.mobile #ui .clash-a { bottom: max(6%, var(--bb)); padding-top: 0.5em; padding-bottom: 0.5em; }
+  html.mobile #ui .clash-b { top: max(8%, calc(var(--bt) + 30px)); padding-top: 0.5em; padding-bottom: 0.5em; }
+  html.mobile #ui .clash-vs { top: 40%; }
+  html.mobile #ui .clash .team { margin-top: 0.3em; font-size: 1em; }
+  html.mobile #ui .bcer.award { bottom: max(3.5vh, calc(var(--sab) - 6px)); padding-top: 0.9em; padding-bottom: 1em; font-size: 0.9em; }
+  html.mobile #ui .bcer.award h1 { font-size: calc(min(3.2em, 10vh) * var(--fit, 1)); }
+  html.mobile #ui .bcer.gotcha { top: max(3.5vh, var(--sat)); padding-top: 1em; padding-bottom: 1em; }
+  html.mobile #ui .bcer:is(.award, .gotcha) .bcrest { height: 1.1em; }
+  html.mobile #ui .bcer.surgecut { bottom: max(9vh, calc(var(--bb) + 1em)); padding-top: 0.5em; padding-bottom: 0.5em; }
+  html.mobile #ui .bcer.lvl { right: calc(var(--br) + 1vw); top: auto; bottom: calc(max(5vh, var(--bb)) + 3.6em); translate: none; padding: 0.6em 1em 0.7em; font-size: 0.92em; width: 18em; }
+  html.mobile #ui .lvl header { padding-bottom: 0.35em; margin-bottom: 0.35em; }
+  html.mobile #ui .lvl-n { font-size: 2.5em; }
+  html.mobile #ui .lvl ul { gap: 0; line-height: 1.35; }
+
+  html.mobile #ui .evo-msg { bottom: max(7vh, var(--bb)); }
+  html.mobile #ui .evo-card { left: calc(var(--sal) + 5vw); top: 42%; }
+  html.mobile #ui .evo-card p { font-size: 1.3em; }
+}
+@media (min-aspect-ratio: 6/5) and (max-height: 340px) {
+  html.mobile #ui .bmenu[data-page=fight] .bwho, html.mobile #ui .bmenu[data-page=root] .bwho { display: none; }
+  html.mobile #ui .moves { gap: 3px; overflow-y: auto; overflow-x: hidden; touch-action: pan-y; padding: 0 6px; margin: 0 -6px; }
+}
