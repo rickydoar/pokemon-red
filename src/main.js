@@ -136,7 +136,7 @@ G.fight = async ({ team, foes, trainer, biome, noWhiteout, ...more }) => {
     G.S.party.forEach(healMon); await G.warp(G.S.respawn); toast('Your team was healed.'); saveGame();
   }
   G.dirty = true;
-  G.refreshHud(); return r === 'win' || r;
+  G.refreshHud(); return r === 'win' || (r !== 'lose' && r);
 };
 
 // ================= entities =================
