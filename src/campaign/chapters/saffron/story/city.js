@@ -55,7 +55,7 @@ export default function cityStory(api) {
     if (freed() && !has(F.freed)) return async () => {
       mark(F.freed); api.event('freed'); api.sfx('level');
       api.banner('Saffron City', 'Free again');
-      await over('Word travels fast. Shutters fly open, music spills into the streets, and all of Saffron comes out to celebrate.');
+      await say('', 'Word travels fast. Shutters fly open, music spills into the streets, and all of Saffron comes out to celebrate.');
     };
   });
 
