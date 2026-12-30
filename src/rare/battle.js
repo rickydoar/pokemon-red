@@ -20,7 +20,7 @@ export const rareTag = (id) => (isRare(id) ? `<span class="type raretag ${id ===
 export function rareStart(B) {
   if (!isRareFoe(B)) return;
   B.rareWipe = 'rare';
-  Object.assign(B.pace, { intro: 1.3, introFrom: 0.55, faceOff: 'short', msg: 1, fx: 1, cam: 1, showThrow: true });
+  Object.assign(B.pace, { intro: 1.0, introFrom: 0.65, faceOff: 'none', msg: 1, fx: 1, cam: 1, showThrow: true });
   music('rare');
   // A little glinting around the foe for the rest of the fight.
   if (!clock.skip && B.scene) {
@@ -170,9 +170,9 @@ export async function rareEntrance(B, s) {
 
   const S = stageOf(B), D = B.director, o = s.c.obj, pal = L.pal, K = size(s), R = rad(s), e = extents(s), grand = m.id === 'mew';
   const style = STYLES[L.enter]({ S, s, o, pal, K, R, e });
-  const OMEN = grand ? 1.3 : 0.9, SHOW = grand ? 2.0 : 1.7, total = OMEN + style.dur + SHOW;
+  const OMEN = grand ? 1.1 : 0.8, SHOW = grand ? 1.8 : 1.6, total = OMEN + style.dur + SHOW;
   const c = mid(s), aspect = B.camera.aspect || 1.78, tall = aspect < 1.2;
-  const fov = D.fit ? Math.min(D.fit(38), 60) : 38, tv = Math.tan((fov * Math.PI) / 360);
+  const raw = tall ? 30 : 38, fov = D.fit(raw), tv = Math.tan((fov * Math.PI) / 360);
   const body = Math.max(e.hi, 1.4), wide = Math.max(e.w, e.len * 0.4, 0.7) * 2;
   const dist = Math.max(body / (tall ? 0.36 : 0.52), wide / ((tall ? 0.7 : 0.42) * aspect)) / (2 * tv) + Math.min(e.front, 2) * 0.5;
   const at = V(s.home.x, Math.max(e.mid, body * 0.5), s.home.z);
@@ -222,11 +222,14 @@ export async function rareEntrance(B, s) {
     settle(); S.setDim(0, 3); S.setVig(S.vig0); document.body.classList.remove('cine');
     if (card) { card.classList.add('out'); const x = card; uiAfter(0.4, () => x.remove()); }
   }
-  if (D.beat) D.beat(s, other, { fill: 0.46, ang: 0.3, cut: false, life: 2.5, push: 0.05 }); else B.shot('face', s, other);
+  if (tall) {
+    const p = V(at.x + Math.sin(0.3) * dist, clamp(at.y * 1.05, 0.8, 2.6), at.z + Math.cos(0.3) * dist);
+    D.hold(p, at, { fov: raw, cut: false, focus: at, life: 2.5, move: at.clone().sub(p).multiplyScalar(0.05) });
+  } else if (D.beat) D.beat(s, other, { fill: 0.46, ang: 0.3, cut: false, life: 2.5, push: 0.05 }); else B.shot('face', s, other);
   glints(S, c, 16, R + 1, { pal, over: 1.8, rise: 0.6 });
   if (m.shiny) await B.piece('shiny', s);
   B.card(s, true); mark(B);
-  await B.msg(line, 2.4);
+  await B.msg(line, 2.0);
 }
 
 function mark(B) {
