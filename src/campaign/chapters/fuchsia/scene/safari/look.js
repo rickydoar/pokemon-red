@@ -1,8 +1,10 @@
 import { fbm, noise, smooth, lerp } from '../../../../../core.js';
 import { shapeSet, bakeGrid } from '../../../../geo.js';
+import { THEMES } from '../../../../build/land/themes.js';
 
-// Terrain, light and hand-placed sites of the Safari Zone. Pure data and math, usable in Node:
+// Terrain and hand-placed sites of the Safari Zone. Pure data and math, usable in Node:
 // layout/safari.js spreads LOOK into the area definition and the scene reads the same sites.
+// Light, water and horizon come from the savanna theme.
 
 export const WATER = -0.9;
 const hyp = (a, b) => Math.sqrt(a * a + b * b);
@@ -46,7 +48,8 @@ export const northK = (x, z, w = warp(x, z)) => smooth(-38, -56, z + w * 0.6) * 
 export const groveK = (x, z) => smooth(34, 14, hyp(x - GROVE[0], z - GROVE[1] - 4)) * smooth(-90, -100, z);
 export const secretK = (x, z) => smooth(26, 12, hyp(x - SECRET[0], z - SECRET[1]));
 
-const ovalD = (x, z, [cx, cz, rx, rz]) => {
+const ovalD = (x, z, o) => {
+  const cx = o[0], cz = o[1], rx = o[2], rz = o[3];
   const u = (x - cx) / rx, v = (z - cz) / rz, k = hyp(u, v);
   return k < 1e-6 ? -Math.min(rx, rz) : ((k - 1) * hyp(x - cx, z - cz)) / k;
 };
@@ -93,33 +96,40 @@ export function shoreD(x, z, e) {
 }
 
 const OUTCROPS = [[-6, 44, 4, 1.1], [80, 12, 4, 0.8], [22, -60, 4, 1.3], [-70, 4, 3.5, 0.7]];
-const PADS = [[SECRET[0], SECRET[1], 8], [28, -88, 7], [94, 28, 7], ...TOWERS.map(([x, z]) => [x, z, 3.5]), [JEEP[0], JEEP[1], 4], [0, 104, 12], [ELDER[0], ELDER[1], 6]];
+const PADS = [[SECRET[0], SECRET[1], 12], [28, -88, 7], [94, 28, 7], ...TOWERS.map(([x, z]) => [x, z, 3.5]), [JEEP[0], JEEP[1], 4], [0, 108, 20], [ELDER[0], ELDER[1], 8]];
+
+/** How green the ground is: the marsh, the grove and a fringe along the water. */
+export function lushK(x, z, e, w = warp(x, z)) {
+  const E = eastK(x, z, w), k = Math.max(westK(x, z, w), groveK(x, z));
+  if (k >= 1 || E >= 1) return k;
+  return Math.max(k, Math.max(smooth(12, 4, shoreD(x, z, e)) * 0.55, smooth(9, 3, holeD(x, z)) * 0.5) * (1 - E));
+}
+
+// level ground under sites and mesas: [x, z, inner, outer, height, keep off walkable ground]
+const LEVEL = [...PADS.map(([x, z, r]) => [x, z, r, r + 8, base(x, z), 0]), ...MESAS.map(([x, z, r]) => [x, z, r, r * 2.2, base(x, z) + 1, 1])];
 
 function shape(x, z, h, e) {
-  // the builder's hills are replaced by an open, rolling plain
   let y = h;
   if (e > 0) {
     const w = warp(x, z), E = eastK(x, z, w), W = westK(x, z, w), G = groveK(x, z);
-    const flat = base(x, z) + rollG(x, z), n = hillG(x, z);
-    let rise = smooth(0.5, 10, e) * 0.7 + smooth(8, 60, e) * (3 + 9 * n) * (1 - 0.6 * W);
-    // terraced red rock benches in the east
-    if (E > 0) {
-      const t = smooth(3, 40, e) * (6 + 12 * n), st = 3.2, q = t / st, f = q - Math.floor(q);
-      rise = lerp(rise, (Math.floor(q) + smooth(0.55, 0.85, f)) * st + smooth(1, 6, e) * 0.6, E);
-    }
-    rise += G * smooth(1, 12, e) * 3;
+    const b = base(x, z), flat = b + rollG(x, z), n = hillG(x, z);
+    // open rolling plain, with the builder's buttes kept full height around the eastern range
+    let rise = smooth(0.5, 10, e) * 0.7 + smooth(8, 60, e) * (3 + 9 * n) * (1 - 0.6 * W) + G * smooth(1, 12, e) * 3;
+    const up = Math.max(0, h - b);
+    rise = lerp(rise, Math.max(rise, up * 0.8), Math.max(E, 0.35 * (1 - W) * (1 - G)));
     y = lerp(h, flat + rise, smooth(0, 3, e));
-    for (const [px, pz, r] of PADS) {
-      const d = hyp(x - px, z - pz);
-      if (d < r + 8) y = lerp(base(px, pz), y, smooth(r, r + 8, d));
+    for (let i = 0; i < LEVEL.length; i++) {
+      const L = LEVEL[i], dx = x - L[0], dz = z - L[1];
+      if (dx > L[3] || dx < -L[3] || dz > L[3] || dz < -L[3]) continue;
+      y = lerp(y, L[4], smooth(L[3], L[2], hyp(dx, dz)) * (L[5] ? smooth(1, 6, e) : 1));
     }
     // flanks of Sunbaked Ridge fall away
     const rd = hyp(x - RIDGE[0], z - RIDGE[1]);
-    if (rd < 30) y -= smooth(1, 9, e) * 3.5 * smooth(30, 14, rd) * smooth(-8, -20, z);
+    if (rd < 30) y = lerp(y, Math.min(y, b + 1) - smooth(1, 9, e) * 3.5 * smooth(-8, -20, z), smooth(30, 14, rd));
   }
-  for (const [ox, oz, r, k] of OUTCROPS) {
-    const d = hyp(x - ox, z - oz);
-    if (d < r) y += k * smooth(r, r * 0.3, d);
+  for (let i = 0; i < OUTCROPS.length; i++) {
+    const O = OUTCROPS[i], d = hyp(x - O[0], z - O[1]);
+    if (d < O[2]) y += O[3] * smooth(O[2], O[2] * 0.3, d);
   }
   // watering holes
   for (const hl of HOLES) {
@@ -150,9 +160,10 @@ function paint(x, z, o, e) {
   const f = noise(x * 0.3, z * 0.3) - 0.5;
   const wd = shoreD(x, z, e), hd = holeD(x, z);
   const clear = 1 - smooth(0.05, 0.3, o.tall);
-  // shared biome weights only steer ambient life: fireflies and light shafts in the grove and marsh
-  o.autumn = 0; o.rocky = 0; o.pave = 0;
-  o.forest = Math.max(G, W * 0.55, secretK(x, z) * 0.8);
+  // forest greens the palette and brings fireflies and light shafts; rocky bares the east
+  o.forest = lushK(x, z, e, w) * (0.7 + 0.3 * G);
+  o.rocky = E * 0.35;
+  o.bare = Math.max(o.bare * (1 - N * 0.8) * (1 - W), E * 0.3) * (1 - G);
 
   // shore: sand on the lake, mud in the marsh
   const marsh = x < -70 ? 1 : 0;
@@ -160,11 +171,10 @@ function paint(x, z, o, e) {
   let dirt = o.path;
   if (marsh) dirt = Math.max(dirt, smooth(2.4, 1.0, wd + f * 2) * clear);
   dirt = Math.max(dirt, smooth(3.4, 1.8, hd + f * 1.5));
-  // dusty clearings on the plains, broad red earth in the east
-  const dry = (1 - W) * (1 - N * 0.7) * (1 - G), dust = dry > 0.4 ? smooth(0.66, 0.7, fbm(x * 0.12 + 40, z * 0.12, 3)) * dry : 0;
-  const red = E > 0.3 ? E * smooth(0.5, 0.56, fbm(x * 0.09 + 7, z * 0.09 + 3, 3)) : 0;
+  // broad red earth in the east, muddy hollows in the marsh
+  const red = E > 0.3 ? E * smooth(0.56, 0.62, fbm(x * 0.09 + 7, z * 0.09 + 3, 3)) : 0;
   const bog = W > 0.4 ? (1 - secretK(x, z)) * W * smooth(0.64, 0.68, fbm(x * 0.14 + 70, z * 0.14, 3)) : 0;
-  dirt = Math.max(dirt, Math.max(dust, red, bog) * clear);
+  dirt = Math.max(dirt, Math.max(red, bog) * clear);
   // trampled ground at the gate, around troughs and on the ridge
   dirt = Math.max(dirt, smooth(1.1, 0.8, hyp(x / 7.5, (z - 87) / 6) + f * 0.25));
   dirt = Math.max(dirt, smooth(1, 0.7, hyp((x - JEEP[0]) / 4, (z - JEEP[1]) / 4) + f * 0.3));
@@ -174,33 +184,30 @@ function paint(x, z, o, e) {
   if (rd < 14) dirt = Math.max(dirt, smooth(-0.5, -2.5, e + f * 2));
   o.path = dirt;
 
-  // bare rock on steep benches and scattered slabs in the east
+  // bare rock on steep faces and scattered slabs in the east
   if (E > 0.3 && e > 1) o.rock = Math.max(o.rock, E * smooth(0.62, 0.68, fbm(x * 0.12 + 90, z * 0.12, 2)) * clear);
   if (rd < 20) o.rock = e < 0 ? 0 : Math.max(o.rock, smooth(0.5, 2, e + f * 3) * smooth(20, 14, rd));
   if (wd < 4) o.rock = 0;
   o.rock *= clear;
-  const s = Math.max(o.path, o.sand, o.rock);
-  o.grass = (1 - smooth(0.15, 0.6, s)) * (o.h > WATER + 0.25 && hd > 0.5 ? 1 : 0);
-  o.ao = 1 - smooth(0, 12, e) * (0.1 + 0.2 * Math.max(W, G));
+  o.grass = (1 - smooth(0.15, 0.6, Math.max(o.path, o.sand, o.rock))) * (o.h > WATER + 0.25 && hd > 0.5 ? 1 : 0) * smooth(64, 44, e);
+  o.ao = Math.min(o.ao, 1 - smooth(0, 12, e) * (0.1 + 0.2 * Math.max(W, G)));
   for (const [ox, oz, r] of OUTCROPS) { const d = hyp(x - ox, z - oz); if (d < r + 3) o.ao = Math.min(o.ao, lerp(0.6, 1, smooth(r * 0.5, r + 3, d))); }
 }
 
-export const ENV = {
-  sunDir: [0.74, 0.5, 0.44], sunColor: 0xffdcae, sunPower: 2.75,
-  ambSky: [0.45, 0.44, 0.6], ambGround: [0.42, 0.34, 0.27],
-  zenith: 0x2f72c8, horizon: 0xf6dcb4, fog: 0xecd2ae, fogDensity: 0.0021,
-  cloudShadow: 0.25, wind: 1.15, bloom: 1.1, shafts: 1.3, vignette: 0.04,
-};
-
 export const LOOK = {
-  look: { hills: 8, woods: 0, trees: ['tree'], bush: 'bush', rocks: 0, biome: { forest: 0 } },
-  env: ENV,
-  horizon: { autumn: 0.85, snow: 0.35, height: 150, apron: false },
-  waterLook: { palette: { clear: 0x8ad8c0, shallow: 0x4cbaa8, mid: 0x2a94a4, deep: 0x1c6c94, abyss: 0x164c78 }, waves: 0.55, extent: 300, sea: false },
-  ambient: { density: 0.8, shafts: 0.7, spores: 0.6 },
-  scatter: false,
+  look: {
+    // green encounter grass stays readable against the golden turf
+    ground: { preset: 'savanna', tall: [0x2a4a26, 0x557a30, 0xb8c04e], tallH: 1.1, grassH: 1.3, open: 0.22 },
+    biome: {}, // no autumn weight, so no falling autumn leaves
+    hills: 14,
+    relief: { cliff: 0.5 },
+  },
+  waterLook: { waves: 0.55 },
+  // follows the painted weights, unlike the theme's fixed meadow mood
+  ambient: { density: THEMES.savanna.ambient.density, shafts: 0.7, spores: 0.6 },
+  scatter: false, // the scene dresses each range with its own mix of the theme's plants
   terrain: {
-    roll: 0.8, margin: 64, base, shape, paint,
+    roll: 0.8, margin: 64, sea: false, base, shape, paint,
     flats: [[RIDGE[0], RIDGE[1], 7], [GROVE[0], GROVE[1], 7], [0, 88, 8], [0, 100, 7]],
   },
 };

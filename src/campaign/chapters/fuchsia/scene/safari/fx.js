@@ -4,7 +4,7 @@ import { shader, QUALITY } from '../../../../../hd/shared.js';
 import { FIELD_GLSL } from '../../../../../hd/field.js';
 import { makeEnv, mixEnv } from '../../../../../hd/light.js';
 import { createShafts } from '../../../../../hd/world/env/shafts.js';
-import { ENV, eastK, westK, northK, groveK, secretK, HOLES, holeY, holeD } from './look.js';
+import { eastK, westK, northK, groveK, secretK, HOLES, holeY, holeD } from './look.js';
 
 // Ambient life of the reserve: soaring birds, drifting seeds and dust, watering holes, glints and moods.
 
@@ -192,7 +192,7 @@ function pools() {
 
 // ---------------- glows ----------------
 /** list: [[x,y,z,size,[r,g,b],kind]] kind 0 soft halo, 1 twinkling star, 2 rising mote. */
-export function glows(list) {
+function glows(list) {
   const n = list.length, A = new Float32Array(n * 4), B = new Float32Array(n * 4), R = rng(5);
   list.forEach(([x, y, z, s, c, k = 0], i) => { A.set([x, y, z, s], i * 4); B.set([c[0], c[1], c[2], k + R() * 0.99], i * 4); });
   return fxMesh(quads(n, { aA: [A, 4], aB: [B, 4] }), shader({
@@ -216,22 +216,23 @@ export function glows(list) {
 }
 
 // ---------------- moods ----------------
-const MOODS = {
+// The plains keep the theme's light; the other ranges shift it.
+const moods = (ENV) => ({
   base: makeEnv(ENV),
   east: makeEnv({ ...ENV, sunColor: 0xffd0a0, ambGround: [0.48, 0.32, 0.25], horizon: 0xf8d0a8, fog: 0xeec0a0, fogDensity: 0.0022 }),
   north: makeEnv({ ...ENV, sunColor: 0xffd49a, horizon: 0xfad6a0, fog: 0xeed0a4, wind: 1.45 }),
   west: makeEnv({ ...ENV, sunColor: 0xfff0c8, sunPower: 2.6, ambSky: [0.38, 0.48, 0.52], ambGround: [0.3, 0.34, 0.26], zenith: 0x2a70b8, horizon: 0xcfe4d4, fog: 0xb4d0c0, fogDensity: 0.0042, wind: 0.8 }),
   secret: makeEnv({ ...ENV, sunColor: 0xffe8b8, sunPower: 2.4, ambSky: [0.32, 0.42, 0.46], ambGround: [0.26, 0.3, 0.22], zenith: 0x2a6a98, horizon: 0xb8d4c0, fog: 0x8ab0a0, fogDensity: 0.006, wind: 0.6, charFill: [0.08, 0.1, 0.1] }),
   grove: makeEnv({ ...ENV, sunColor: 0xffe6a8, sunPower: 2.4, ambSky: [0.26, 0.38, 0.38], ambGround: [0.2, 0.26, 0.18], zenith: 0x2a6a80, horizon: 0xa8c8a0, fog: 0x5a8a70, fogDensity: 0.009, wind: 0.5, bloom: 1.3, shafts: 1.6, vignette: 0.14, charFill: [0.14, 0.17, 0.15] }),
-};
+});
 
-export function createLife(A, F, { flocks, glow, shafts, teeth }) {
+export function createLife(A, F, ENV, { flocks, glow, shafts, teeth }) {
   const root = new THREE.Group(); root.name = 'safari-life';
   const D = drift(F);
   root.add(birds(flocks), D.seeds, D.dust, pools(), glows(glow));
   const tg = glows(teeth.list); root.add(tg);
   const sh = createShafts(shafts, { color: [0.16, 0.14, 0.07], length: 24 }); sh.set(1); root.add(sh.object);
-  const env = A.light.env, target = makeEnv(ENV), fwd = new THREE.Vector3();
+  const MOODS = moods(ENV), env = A.light.env, target = makeEnv(ENV), fwd = new THREE.Vector3();
   let first = true, lx = 0, lz = 0;
   return {
     object: root,
