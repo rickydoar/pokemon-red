@@ -2,7 +2,7 @@ import { noise, smooth, lerp } from '../../../../../core.js';
 import { bush, flower, FLOWERS } from '../../../../../hd/town/parts.js';
 import { balustrade, slab, column, dome, rock } from '../../../../../hd/world/civic/common.js';
 import { ROUTE23, SCENERY } from '../../layout/route23.js';
-import { L, LOW, seg, count, mul, mix, gold, stone, masonry, prism, HP, TAU, wedges, finial, lampHead, inlay, standard, fireBowl } from './kit.js';
+import { L, LOW, seg, count, mix, gold, stone, masonry, prism, HP, TAU, wedges, finial, lampHead, inlay, standard, fireBowl } from './kit.js';
 import { pedestal, guardian } from './statues.js';
 
 // The stone bridge over the lake and the islet east of it.

@@ -3,11 +3,11 @@ import { stoneLantern, stoneBench } from '../../../../../hd/world/regions/pewter
 import { serpentStatue, guardianStatue, wingStatue } from '../../../../../hd/world/regions/pewter/statues.js';
 import { longBed, BEDS, bloomMound } from '../../../../../hd/world/regions/viridian/props.js';
 import { ROUTE23, SCENERY } from '../../layout/route23.js';
-import { L, LOW, mul, gold, stone, masonry, standard, lampPost, brazier, pennants, face, TAU } from './kit.js';
+import { L, mul, gold, stone, masonry, standard, lampPost, brazier, pennants, face, TAU } from './kit.js';
 import { pedestal, guardian, raptor, monument, obelisk } from './statues.js';
 import { badgeInfo, badgeShape } from './badges.js';
 
-// Banners, lanterns, statues and kerbs along the road.
+// Banners, lanterns, statues and parapets along the road.
 
 const ROAD = curve(ROUTE23.road, 2.4);
 let LEN = 0; for (let i = 1; i < ROAD.length; i++) LEN += Math.hypot(ROAD[i][0] - ROAD[i - 1][0], ROAD[i][1] - ROAD[i - 1][1]);
@@ -15,6 +15,7 @@ const onRoad = (d, off = 0) => along(ROAD, d / LEN, off);
 const nearCheck = (z, m) => ROUTE23.checks.some((c) => Math.abs(z - c.at[1]) < m);
 const nextCheck = (z) => ROUTE23.checks.find((c) => c.at[1] < z) || ROUTE23.checks.at(-1);
 const onTrail = (B, x, z, m) => B.D.trailSet.d(x, z, 8) < m;
+const byHollow = (B, x, z) => B.D.trailSet.shapes.some((t) => t.src.trail.kind === 'hidden' && t.d(x, z, 8) < 6);
 
 export function statue(B, x, z, ry, kind, s = 1, o = {}) {
   const r = { guardian: 1.2, raptor: 1.1, monument: 1.4, obelisk: 1.0, serpent: 2.2, geodude: 1.3, wing: 1.9 }[kind] * s;
@@ -113,27 +114,11 @@ export function buildRoad(B) {
     }
   });
 
-  // ---- kerbs and parapets ----
-  for (let d = 0; d < LEN; d += 2) {
-    const p = onRoad(d);
-    if (p.z > bridge.z0 - 3 || p.z < cave.z + 28 || nearCheck(p.z, 16.5)) continue;
-    const up = SCENERY.up(p.z), w = SCENERY.paveW(p.z), off = 2.4 + w + 0.25;
-    if (w < -2) continue;
-    B.world(p.x, p.z, ({ K }) => {
-      for (const s of [-1, 1]) {
-        const a = onRoad(d, s * off), b = onRoad(d + 2, s * off);
-        if (onTrail(B, a.x, a.z, 0.5) || B.inGrass(a.x, a.z, 0.5)) continue;
-        stone(K, up > 0.5 ? 0xb8b0b0 : 0xb4a48e);
-        K.beam([a.x, B.h(a.x, a.z) - 0.04, a.z], [b.x, B.h(b.x, b.z) - 0.04, b.z], 0.45, 0.24, { b: LOW ? 0 : 0.04, ext: 0.05 });
-        if (up > 0.6) { gold(K); K.beam([a.x, B.h(a.x, a.z) + 0.085, a.z], [b.x, B.h(b.x, b.z) + 0.085, b.z], 0.1, 0.02, { b: 0 }); }
-      }
-    });
-  }
   // low parapet walls along the upper canyon
   for (const s of [-1, 1]) for (let d = 0; d < LEN; d += 3) {
     const p = onRoad(d); if (p.z > ROUTE23.checks[1].at[1] || p.z < cave.z + 30 || nearCheck(p.z, 17)) continue;
     const a = onRoad(d, s * 8.3), b = onRoad(d + 3, s * 8.3);
-    if ([a, b].some((q) => onTrail(B, q.x, q.z, 1.5) || !B.free(q.x, q.z, 0.5) || B.edge(q.x, q.z) < -1)) continue;
+    if ([a, b].some((q) => onTrail(B, q.x, q.z, 1.5) || byHollow(B, q.x, q.z) || !B.free(q.x, q.z, 0.5) || B.edge(q.x, q.z) < -1)) continue;
     B.world(a.x, a.z, ({ K }) => {
       const ya = B.h(a.x, a.z), yb = B.h(b.x, b.z);
       masonry(K, 0xb4aca4, 0.9); K.beam([a.x, ya, a.z], [b.x, yb, b.z], 0.6, 1.8, { b: 0, ext: 0.15 });
@@ -146,7 +131,7 @@ export function buildRoad(B) {
   const cz = cave.z + 18;
   for (let i = 0; i < 10; i++) {
     const a = (i / 10) * TAU + 0.31, x = cave.x + Math.cos(a) * 12.3, z = cz + Math.sin(a) * 12.3;
-    if (Math.abs(x - cave.x) < 8 || z > cz + 6 || !B.clear(x, z, 0.5)) continue;
+    if (Math.abs(x - cave.x) < 8 || z > cz + 6 || !B.clear(x, z, 4)) continue;
     if (i % 2) B.prop(x, z, 0, 0.8, (C, K) => brazier(B, K, 1.6, 1.5, L.pale), { r: 0.9, reach: 1.5 });
     else B.prop(x, z, face(x, z, cave.x, cz), 0.7, (C) => standard(C, 8, i % 4 ? L.red : L.roof, 1, { w: 1.5, stone: L.pale }), { r: 0.7, reach: 1.5 });
   }

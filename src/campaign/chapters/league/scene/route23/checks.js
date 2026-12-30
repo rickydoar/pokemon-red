@@ -5,7 +5,7 @@ import { coneRoof, archWindow, bush, FLOWERS } from '../../../../../hd/town/part
 import { hipRoof, dome, ivy, ashlarWall, column, balustrade } from '../../../../../hd/world/civic/common.js';
 import { civicMat } from '../../../../../hd/world/civic/mat.js';
 import { ROUTE23 } from '../../layout/route23.js';
-import { L, PLAQUE, CFX, LOW, seg, mul, mix, gold, iron, stone, masonry, disc, prism, HP, TAU, archWall, archivolt, wedges, quoins, merlons, pillar, cornice, finial, wings, crest, sunburst, plaque, banner, flagPole, fireBowl, brazier, inlay } from './kit.js';
+import { L, PLAQUE, CFX, LOW, seg, mul, mix, gold, iron, stone, masonry, disc, HP, TAU, archWall, archivolt, wedges, quoins, merlons, pillar, cornice, finial, crest, sunburst, plaque, banner, flagPole, fireBowl, brazier, inlay } from './kit.js';
 import { badge, medallion, badgeInfo, badgeShape } from './badges.js';
 import { guardian, raptor } from './statues.js';
 

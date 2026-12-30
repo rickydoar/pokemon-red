@@ -30,7 +30,7 @@ function around(q, t) {
 function buildCamp(B) {
   const q = SCENERY.camp, t = trail(B, 'lg_r23camp'), at = around(q, t);
   // the fire burns off to one side, clear of the camper and of the way in
-  const [fx, fz] = B.find(...at(1.75, 5.8), 1.4, 4, loose) || at(2.2, 6);
+  const [fx, fz] = B.find(...at(1.25, 6.4), 0.6, 4, loose) || at(2.2, 6);
   const toF = (x, z) => face(x, z, fx, fz), toC = (x, z) => face(x, z, q.x, q.z);
   const put = (a, d, m, fn, o = {}) => { const [x, z] = at(a, d); return B.prop(x, z, o.ry ?? toF, m, fn, { r: 0, reach: 2.5, space: m + 0.2, ...loose, ...o }); };
   const fa = Math.atan2(fz - q.z, fx - q.x) - Math.atan2(t.raw.at(-2)[1] - q.z, t.raw.at(-2)[0] - q.x), side = Math.sin(fa) > 0 ? 1 : -1;
@@ -40,17 +40,17 @@ function buildCamp(B) {
   const P2 = (a, d, m, fn, o) => put(a * side, d, m, fn, o);
   P2(Math.PI, 9.6, 2.3, (C) => CAMP.bellTent(C, 0xf2e2c0, 0xc8402e, 2.5), { ry: toC });
   P2(2.45, 9.4, 1.6, (C) => CAMP.ridgeTent(C, 0x4f8f74, 0xf0d890, 3.2, 3.6, 2.7));
-  P2(1.8, 10.6, 1.5, (C) => CAMP.ridgeTent(C, 0xe0a83a, 0x8a4a30, 2.8, 3.2, 2.4));
+  P2(1.75, 10.8, 1.5, (C) => CAMP.ridgeTent(C, 0xe0a83a, 0x8a4a30, 2.8, 3.2, 2.4));
   P2(-2.45, 9.4, 1.6, (C) => CAMP.ridgeTent(C, 0x4a6cb0, 0xf4ead8, 3.2, 3.6, 2.7), { ry: toC });
   P2(-1.8, 8.8, 1.5, (C) => CAMP.ridgeTent(C, 0xc85a3a, 0xf4e0b0, 2.8, 3.2, 2.4), { ry: toC });
   P2(-1.15, 6.0, 1.1, (C, K) => { picnicTable(K); C.rect(0, 0, 1, 0.9); }, { ry: toC });
   P2(-1.9, 5.6, 0.9, (C) => CAMP.table(C), { ry: toC });
   P2(-2.8, 7.4, 1.1, (C, K) => CAMP.supplies(K, C), { ry: toC });
   P2(2.8, 8.0, 1.0, (C, K) => CAMP.gearRack(K, C));
-  P2(1.25, 7.4, 0.9, (C, K) => P.woodpile(K, 2), { r: 0.8 });
-  P2(0.85, 7.2, 1.0, (C, K) => gearRack(K), { r: 0.8, ry: toC });
+  P2(2.1, 11.8, 0.9, (C, K) => P.woodpile(K, 2), { r: 0.8 });
+  P2(-1.5, 11.5, 1.0, (C, K) => gearRack(K), { r: 0.8, ry: toC });
   P2(-0.8, 7.6, 0.6, (C, K) => sacks(K), { r: 0.6 });
-  P2(1.15, 5.6, 0.4, (C, K) => CAMP.pack(K, 0xc8503a), { r: 0.3 });
+  P2(1.9, 5.2, 0.4, (C, K) => CAMP.pack(K, 0xc8503a), { r: 0.3 });
   P2(2.7, 4.6, 0.4, (C, K) => CAMP.pack(K, 0x4a78b8), { r: 0.3 });
   P2(-2.4, 4.8, 0.5, (C, K) => { stump(K, 0.4); K.mat(0xc09060, 'wood'); K.rod([0, 0.5, 0], [0.3, 1.1, 0.1], 0.03, 0.03, 5); }, { r: 0.4 });
   P2(-0.75, 5.6, 0.5, (C, K) => { P.barrel(K, 0.9); K.push(0.8, 0, 0.2, 0.4); P.crate(K, 0.6); K.pop(); }, { r: 0.6 });
@@ -65,8 +65,8 @@ function buildCamp(B) {
     const { K } = C;
     K.mat(L.wood, 'wood'); K.cyl(mast[0], my - 7.5, mast[1], 0.16, 0.1, 7.9, 8);
     flagPole(C, mast[0], my, mast[1], 2.5, 2.2, L.red);
-    for (const a of [0.55, -0.55, 1.5, -1.5]) {
-      const [x, z] = at(a, Math.abs(a) < 1 ? 8.5 : 10.5), y = B.h(x, z);
+    for (const a of [0.6, -0.6, 2.15, -2.15]) {
+      const [x, z] = at(a, Math.abs(a) < 1 ? 9.5 : 12), y = B.h(x, z);
       K.mat(L.wood, 'wood'); K.cyl(x, y - 0.4, z, 0.12, 0.09, 5.2, 7);
       gold(K); K.ball(x, y + 4.85, z, 0.13, 0.13, 0.13, 8, 5);
       const A = [mast[0], my, mast[1]], E = [x, y + 4.6, z];
@@ -278,8 +278,8 @@ function buildBend(B) {
 
 // ---------------- medic's post ----------------
 function buildMedic(B) {
-  const [x, z, yaw] = ROUTE23.spots.medic, bx = x - Math.sin(yaw) * 5.2, bz = z - Math.cos(yaw) * 5.2;
-  B.prop(bx, bz, yaw, 1.8, (C, K) => {
+  const [x, z, yaw] = ROUTE23.spots.medic, bx = x - Math.sin(yaw) * 4.6, bz = z - Math.cos(yaw) * 4.6;
+  B.prop(bx, bz, yaw, 1.3, (C, K) => {
     K.mat(0xf6f0e6, 'wood'); for (const a of [-1, 1]) for (const b of [-1, 1]) K.cyl(a * 1.8, -0.5, b * 1.1, 0.08, 0.08, b < 0 ? 3.6 : 3.0, 8);
     K.mat(0xf6f0e6, 'cloth'); K.box(0, 1.4, -1.1, 3.6, 3.2, 0.06, { b: 0 });
     for (const s of [-1, 1]) K.box(s * 1.8, 1.2, -0.3, 0.06, 2.8, 1.6, { b: 0 });
@@ -291,5 +291,6 @@ function buildMedic(B) {
     for (let i = 0; i < 4; i++) { K.mat([0xa66be0, 0xf08a3c, 0xe8b830, 0x5aa86a][i], 'plain', FX.gloss); K.lathe(0.5 + i * 0.22, 1.07, 0.5, [[0.07, 0], [0.08, 0.18], [0.04, 0.25], [0.04, 0.3], [0, 0.3]], 8); }
     lantern(K, 0, 2.3, 0.2, 1.3); B.glow(K, 0, 2.3, 0.4, 1.6);
     C.rect(0, 0, 1.9, 1.2, 0, 3);
-  }, { r: 0, reach: 2, space: 2.6, sink: true });
+  }, { r: 0, reach: 4, road: 0, space: 1.4, sink: true });
+  B.take(bx, bz, 3);
 }

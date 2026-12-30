@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { rng, smooth, anim, ease, wait, clamp } from '../../../../../core.js';
+import { rng, smooth, anim, ease, wait } from '../../../../../core.js';
 import { G } from '../../../../../state.js';
 import { shader, U, POST } from '../../../../../hd/shared.js';
 import { makeEnv, mixEnv } from '../../../../../hd/light.js';
@@ -50,10 +50,10 @@ function createBurst() {
         float ang = aS.x*6.2832, el = aS.y*2.-1.;
         vec3 d = vec3(cos(ang)*sqrt(1.-el*el), el, sin(ang)*sqrt(1.-el*el));
         vec3 c = mix(uA, uB, side);
-        if (uMode < .5) { c += d*(1.+e*(2.+aS.z*3.)); c.y += t*1.5 - t*t*1.2; }
+        if (uMode < .5) { d = normalize(vec3(cos(ang), sin(ang), el*.4+.3)); c += d*(1.2+e*(1.+aS.z*2.2)); c.y += t*.8; }
         else { float r = 1.+e*(5.+aS.y*5.); float w = ang + e*2.5; c += vec3(cos(w)*r, .2+aS.y*1.5+sin(t*3.14)*1.2, sin(w)*r); }
-        vec4 mv = viewMatrix*vec4(c,1.); mv.xy += position.xy*(.09+aS.y*.12)*(1.-t*.6);
-        vQ = position.xy; vC = mix(uCa, uCb, side)*(1.-t)*step(.001,t)*2.5;
+        vec4 mv = viewMatrix*vec4(c,1.); mv.xy += position.xy*(.1+fract(aS.w*7.3)*.12)*(1.-t*.6);
+        vQ = position.xy; vC = (mix(uCa, uCb, side)*1.5+.35)*(1.-t*t)*step(.001,t)*2.;
         gl_Position = projectionMatrix*mv;
       }`,
     fragmentShader: 'varying vec2 vQ; varying vec3 vC; void main(){ float a = max(1.-length(vQ),0.); gl_FragColor = vec4(vC*a*a, 1.); }',
@@ -61,7 +61,7 @@ function createBurst() {
   const ring = new THREE.Mesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), shader({
     uniforms: u, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: 'varying vec2 vQ; void main(){ vQ = position.xz; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-    fragmentShader: 'uniform float uT; uniform vec3 uCa, uCb; varying vec2 vQ; void main(){ float r = length(vQ), e = 1.-(1.-uT)*(1.-uT); float a = exp(-pow((r-e)*12.,2.))*(1.-uT); gl_FragColor = vec4(mix(uCa,uCb,.5)*a*1.5, 1.); }',
+    fragmentShader: 'uniform float uT; uniform vec3 uCa, uCb; varying vec2 vQ; void main(){ float r = length(vQ), e = 1.-(1.-uT)*(1.-uT); float q = (r-e)*12., a = exp(-q*q)*(1.-uT); gl_FragColor = vec4(mix(uCa,uCb,.5)*a*1.5, 1.); }',
   }));
   const object = new THREE.Group(); object.add(motes, ring); object.visible = false;
   for (const m of [motes, ring]) { m.frustumCulled = false; m.renderOrder = 7; m.userData.noReflect = true; }
@@ -124,54 +124,62 @@ export function installEvents(B) {
   let live = false; // false while state is being restored on arrival
 
   const checks = ROUTE23.checks.map((c) => {
-    const b = D.blocks.find((q) => q.id === c.id), view = b && A.blockViews?.get(b), socks = sockets(c);
+    const b = D.blocks.find((q) => q.id === c.id), socks = sockets(c);
     const lights = makeLights(c);
-    const glow = makeGlows(socks.map((q) => ({ x: c.at[0] + q.x, y: c.y + q.y, z: c.at[1] + q.z + 0.8, r: q.r * 2.6, c: badgeGlow(q.id, 0.35), motes: 8 })));
+    const glow = makeGlows(socks.map((q) => ({ x: c.at[0] + q.x, y: c.y + q.y, z: c.at[1] + q.z + 0.8, r: q.r * 2.6, c: badgeGlow(q.id, 0.45), motes: 8 })));
     A.scene.add(lights, glow);
-    const s = { c, b, view, socks, lit: false, held: false, opening: null };
-    const isOpen = () => has(c.flag) || (b && has(b.key));
-    s.isOpen = isOpen;
+    const s = { c, b, socks, lit: false, held: false, opening: null, grace: 0, view: null };
+    const isOpen = (s.isOpen = () => !!(has(c.flag) || (b && has(b.key))));
     s.show = (on) => { s.lit = on; lights.visible = glow.visible = on; };
-    if (view) {
+    // Obstacle views are created after the scenery, so they are taken over on first use.
+    s.bind = () => {
+      const view = s.view || !b ? null : A.blockViews?.get(b);
+      if (!view?.obj.userData.swing) return s;
       const reset = view.reset, swing = view.obj.userData.swing;
+      s.view = view;
+      s.set = (open) => { s.opening = null; swing(0); reset(open); };
       s.swing = (dur = 1.1) => {
         if (s.opening) return s.opening;
         reset(false);
-        s.opening = anim(dur, swing, ease.io).then(() => {
-          if (isOpen() || s.held) { reset(true); swing(0); }
+        const run = (s.opening = anim(dur, (k) => { if (s.opening === run) swing(k); }, ease.io).then(() => {
+          if (s.opening !== run) return;
           s.opening = null;
-        });
-        return s.opening;
+          if (isOpen() || s.held) s.set(true);
+        }));
+        return run;
       };
       // The story may open the block without playing `clear`; swing the leaves either way.
       view.reset = (open) => {
         if (s.opening) return;
         if (open && live && view.obj.visible && !quick() && G.area === A) { s.show(true); s.swing(); return; }
-        if (open && s.held) return;
-        if (!open) swing(0);
-        reset(open);
+        s.set(open || s.grace > 0);
       };
       view.clear = async () => { s.held = true; await s.swing(); s.held = false; };
-    }
+      return s;
+    };
     return s;
   });
 
-  const sync = () => { live = false; for (const s of checks) { s.held = false; s.grace = 0; s.show(!!s.isOpen()); if (s.view) s.view.reset(!!s.isOpen()); } live = true; };
+  const sync = () => {
+    live = false;
+    for (const s of checks) { s.bind(); s.held = s.busy = false; s.grace = 0; s.show(s.isOpen()); s.set?.(s.isOpen()); }
+    live = true;
+  };
   sync();
   A.arrive = sync;
   let tick = 0;
   A.updaters.push((dt) => {
     if ((tick -= dt) > 0) return; tick = 0.25;
     for (const s of checks) {
-      const on = !!s.isOpen();
+      const on = s.isOpen();
       if (s.busy) continue;
+      // stay open while the story finishes talking and records the flag
       if (s.grace > 0) { s.grace = on ? 0 : s.grace - 0.25; if (s.grace > 0) continue; }
-      if (on !== s.lit) { s.show(on); if (s.view) s.view.reset(on); }
+      if (on !== s.lit) { s.show(on); s.bind().view?.reset(on); }
     }
   });
 
   const find = (arg) => {
-    if (typeof arg === 'number') return checks[arg] || checks[clamp(arg - 1, 0, checks.length - 1)];
     const key = arg && typeof arg === 'object' ? arg.i ?? arg.check ?? arg.id ?? arg.flag : arg;
     return typeof key === 'number' ? checks[key] : checks.find((s) => s.c.id === key || s.c.flag === key);
   };
@@ -181,29 +189,24 @@ export function installEvents(B) {
     async ambush(arg) {
       if (quick()) return;
       const p = Array.isArray(arg) ? arg : arg?.at || (arg?.x !== undefined ? [arg.x, arg.z] : ROUTE23.spots.rival);
-      const y = A.ground(p[0], p[1]), at = [p[0], y, p[1]];
-      POST.radialBlur = 0.35; POST.flash = 0.15; POST.flashColor.setRGB(1, 0.9, 0.8);
-      const wind = A.light.env.wind;
-      anim(1.2, (k) => { U.uWind.value.z = wind + 2.5 * Math.sin(k * Math.PI); }, ease.lin);
+      const at = [p[0], A.ground(p[0], p[1]), p[1]];
+      POST.radialBlur = 0.2; POST.flash = 0.12; POST.flashColor.setRGB(1, 0.9, 0.8);
       burst.play(at, at, [1, 0.75, 0.45], [0.6, 0.9, 0.5], { mode: 1, dur: 1.3, radius: 9 });
       await wait(0.6);
     },
     /** Both badges flare and the barrier swings open. */
     async check(arg) {
       const s = find(arg) || checks.find((q) => !q.isOpen());
-      if (!s) return;
-      if (quick()) return;
-      s.busy = true;
-      const { c } = s, [p, q] = s.socks.map((k) => [c.at[0] + k.x, c.y + k.y, c.at[1] + k.z + 0.8]);
+      if (!s || quick()) return;
+      s.bind(); s.busy = true;
+      const { c } = s, [p, q] = s.socks.map((k) => [c.at[0] + k.x, c.y + k.y, c.at[1] + k.z + 1.2]);
       s.show(true);
-      POST.flash = 0.2; POST.flashColor.setRGB(...rgb(0xffe8b0));
-      burst.play(p, q, badgeGlow(c.badges[0], 1.2), badgeGlow(c.badges[1], 1.2), { at: [c.at[0], c.y, c.at[1] + 4], radius: 10, dur: 1.6 });
+      POST.flash = 0.15; POST.flashColor.setRGB(...rgb(0xffe8b0));
+      burst.play(p, q, badgeGlow(c.badges[0], 1.2), badgeGlow(c.badges[1], 1.2), { at: [c.at[0], c.y, c.at[1] + 4], radius: 10, dur: 1.8 });
       await wait(0.35);
       if (s.view && (s.view.obj.visible || s.opening)) { s.held = true; await s.swing(1.2); s.held = false; }
       else await wait(0.6);
-      s.busy = false;
-      // stay open while the story finishes talking and records the flag
-      s.grace = 20;
+      s.busy = false; s.grace = 20;
     },
   };
   A.onEvent = (name, arg) => handlers[name]?.(arg);

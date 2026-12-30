@@ -39,11 +39,11 @@ function depths() {
         float t = vD.x, u = vD.y;
         float n = texture2D(uNoise, vec2(u*1.5, t)).r;
         float rib = smoothstep(.2, 1., sin(t*22.));
-        vec3 glow = vec3(.55,.30,.10)*(.9+.1*sin(uTime*1.7));
+        vec3 glow = vec3(.42,.20,.07)*(.9+.1*sin(uTime*1.7));
         vec3 c = vec3(.012,.012,.02) + vec3(.05,.05,.08)*(1.-smoothstep(0.,.4,t))*(.5+n);
-        c += glow*smoothstep(.2,1.,t)*(.2+.8*rib)*(.5+n);
-        if (t > 1.05) c = glow*1.6;
-        c += glow*smoothstep(.75,1.,t)*.8;
+        c += glow*smoothstep(.4,1.,t)*(.15+.6*rib)*(.4+n)*.8;
+        if (t > 1.05) c = glow*.9;
+        c += glow*smoothstep(.8,1.,t)*.4;
         gl_FragColor = vec4(hdDim(hdFog(c, vW)), 1.);
       }`,
   }));
@@ -78,6 +78,8 @@ export function buildCave(B) {
     for (let i = 0; i < 6; i++) { const bx = s * R.rnd(12, 22), bz = R.rnd(4, 22), r = R.rnd(0.8, 2.2); if (B.edge(x + bx, z + bz) > r) R.chunk(bx, gy(bx, bz) + r * 0.3, bz, r * 1.3, r, r, { col: ROCK, turf: 0.2, g: gy(bx, bz) }); }
   }
   C(0, 14, -10, 8, 26, { sx: 1.4, sz: 0.8, ry: 0, beds: 3, taper: 0.7, lean: [0, -4], g: 12 });
+  // a heavy brow of rock overhanging the portal
+  for (let i = -3; i <= 3; i++) R.block(i * 5.5, 22 + Math.abs(i) * 2.5 + R.rnd(-1, 1), -7 + Math.abs(i) * 1.5, 4, 4, 4, { col: i % 2 ? ROCK : ROCK3, turf: 0.2, g: 20, aoH: 6, az: -i * 0.12 });
   C(-5, 20, -18, 9, 40, { beds: 3, taper: 0.6, col: ROCK3, lean: [-2, -5], g: 18 });
   C(7, 22, -20, 9, 46, { beds: 3, taper: 0.6, lean: [2, -5], g: 20 });
   B.rocks.add(rockMesh(R, { name: 'r23-cave' }));

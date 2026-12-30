@@ -161,9 +161,8 @@ function shape(x, z, h, e) {
 function paint(x, z, o, e) {
   const { gate, cave, camp, hollow, up: upAt, shore } = SCENERY;
   const up = upAt(z), n = noise(x * 0.25, z * 0.25) - 0.5;
-  o.autumn = 0;
   o.rocky = clamp(0.1 + up * 0.75, 0, 0.85);
-  o.forest = 0.35 * smooth(0.15, 0.5, up) * smooth(1, 0.7, up);
+  o.forest = 0;
   const wd = Math.abs(z - L.z) < 40 ? shore(x, z) : 40;
   o.sand = smooth(3.2, 0.8, wd + n * 2);
   if (e <= 0) o.rock *= 0.3 * up;
@@ -181,7 +180,7 @@ function paint(x, z, o, e) {
   } else if (z < B.z0 + 2 && e < 2) {
     // the road turns to flagstones as it climbs
     const rd = mainRoad.d(x, z, 8), w = SCENERY.paveW(z);
-    if (w > -2) pave = Math.max(pave, smooth(w + 0.4, w - 0.4, rd + n * 0.8));
+    if (w > -2) pave = Math.max(pave, smooth(w + 0.5, w - 0.5, rd));
     pave = Math.max(pave, smooth(11.4, 10.6, Math.hypot(x - cave.x, z - (cave.z + 18))), z < cave.z + 18 ? smooth(5, 4, Math.abs(x - cave.x)) : 0);
   }
   // bare earth at camp
@@ -190,7 +189,7 @@ function paint(x, z, o, e) {
   // the hollow stays green
   if (x > 8 && Math.abs(z - hollow.z) < 40) {
     const g = smooth(22, 8, hollowWay.d(x, z, 30)) * smooth(hollow.x - 32, hollow.x - 20, x);
-    o.rocky *= 1 - g; o.autumn *= 1 - g; o.forest = lerp(o.forest, 0.3, g);
+    o.rocky *= 1 - g; o.forest = 0.3 * g;
     if (e < 6) o.rock *= 1 - g;
     if (g > 0.5 && e < 0) o.path = 0;
   }
@@ -247,7 +246,7 @@ export default {
   blocks: CHECKS.map((c) => block({
     id: c.id, kind: 'gate', look: 'checkgate', at: c.at, r: 2.6, box: [c.hw + 2, 0.6], until: c.flag, bump: true, label: 'Show badges', check: c.i,
   })),
-  look: { hills: 30, woods: 0.5, trees: ['pine', 'pine', 'tree'], bush: 'bush', rocks: 2, biome: { rocky: 0.4, forest: 0.2 } },
+  look: { hills: 30, woods: 0.5, trees: ['pine', 'pine', 'tree'], bush: 'bush', rocks: 2, biome: { rocky: 0.4 } },
   scatter: false,
   env: { sunDir: [0.62, 0.66, 0.42], sunColor: 0xfff0d8, sunPower: 2.8, ambSky: [0.42, 0.49, 0.66], ambGround: [0.35, 0.34, 0.33], zenith: 0x1a6ad4, horizon: 0xc6e6f6, fog: 0xb0d6ee, fogDensity: 0.0015, cloudShadow: 0.3 },
   horizon: { height: 300, snow: 1, autumn: 0 },
