@@ -66,10 +66,11 @@ for (const [id, [from, list]] of Object.entries(TABLE)) {
   POOL[id] = new Set([...(POOL[from] || []), ...list.split(' ').filter(Boolean)]);
 }
 
-addLaterCompat(POOL); export const COMPAT_SPECIES = Object.keys(POOL);
+export const COMPAT_SPECIES = Object.keys(POOL);
 export const canLearn = (species, move) => !!POOL[species]?.has(move);
 export const learnableMoves = (species) => [...(POOL[species] || [])];
 export const learnersOf = (move) => COMPAT_SPECIES.filter((id) => POOL[id].has(move));
+addLaterCompat(POOL);
 
 // 'learned' wins over 'unable', so a move kept from an older save still reads as known.
 export function teachState(m, move) {

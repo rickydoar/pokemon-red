@@ -18,7 +18,7 @@ export const TYPES = {
   dark: ['#8a7488', { fighting: 0.5, psychic: 2, dark: 0.5, fairy: 0.5 }],
   steel: ['#a7b8cc', { fire: 0.5, water: 0.5, electric: 0.5, rock: 2, steel: 0.5, fairy: 2 }],
   fairy: ['#ff9ee0', { fire: 0.5, fighting: 2, poison: 0.5, dark: 2, steel: 0.5 }],
-}; addRareTypes(TYPES);
+};
 export const typeColor = (t) => TYPES[t][0];
 export const effectiveness = (atk, defs) => defs.reduce((m, d) => m * (TYPES[atk][1][d] ?? 1), 1);
 
@@ -92,7 +92,7 @@ mv('bite', 'Bite', 'dark', 'p', 60, 100, 25, 'bite', { flinch: 0.3 });
 mv('metalclaw', 'Metal Claw', 'steel', 'p', 60, 95, 35, 'slash');
 mv('fairywind', 'Fairy Wind', 'fairy', 's', 45, 100, 30, 'wind');
 mv('moonblast', 'Moonblast', 'fairy', 's', 95, 100, 15, 'bolt');
-addRareMoves(MOVES, mv);
+addRareTypes(TYPES); addRareMoves(MOVES, mv);
 
 // species: id, dex, name, types, [hp atk def spa spd spe], catch, exp, learnset "lvl:move", evo [lvl,'id'] or ['stone','id'], dex text
 export const DEX = {};

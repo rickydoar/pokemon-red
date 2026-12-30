@@ -1,4 +1,3 @@
-import * as rare from '../../rare/vfx.js';
 import * as THREE from 'three';
 import { stageOf, Stage } from './stage.js';
 import { Ctx } from './kit.js';
@@ -11,13 +10,13 @@ import * as brawl from './ext/brawl.js';
 
 // Extension packs export MOVES and optionally prewarm(S, ids), which spawns one sample of each
 // material those moves use on a scratch stage. Materials must return to a pool, never be disposed.
-const PACKS = [nature, earth, mind, brawl, rare];
+const PACKS = [nature, earth, mind, brawl];
 const MOVES = Object.assign({ ...WATER_MOVES, ...OTHER_MOVES }, ...PACKS.map((p) => p.MOVES));
 export const hasMove = (id) => Object.prototype.hasOwnProperty.call(MOVES, id);
 
 // Follow-up beats an effect already shows in full, so the battle need not repeat them.
 const SHOWS = {
-  stat: 'withdraw tailwhip sandattack growl harden focusenergy stringshot rocktomb bulldoze',
+  stat: 'swordsdance withdraw tailwhip sandattack growl harden focusenergy stringshot rocktomb bulldoze',
   status: 'sleeppowder stunspore thunderwave sing supersonic confusion',
   heal: 'recover',
   drain: 'absorb megadrain leechlife',
@@ -25,7 +24,7 @@ const SHOWS = {
 // Effects that stage the change but leave its chevrons to the battle.
 const LIGHT = new Set('agility nastyplot leer screech'.split(' '));
 const shown = {};
-for (const [beat, ids] of Object.entries(SHOWS)) for (const id of ids.split(' ')) shown[id] = beat; shown.swordsdance = 'stat';
+for (const [beat, ids] of Object.entries(SHOWS)) for (const id of ids.split(' ')) shown[id] = beat;
 
 /**
  * outcome (optional): { missed, immune, failed } known before the effect plays.
