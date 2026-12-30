@@ -1,3 +1,4 @@
+import { classCast } from './cast-classes.js';
 import { K, hsl } from './geo.js';
 import { heroCast } from './cast-heroes.js';
 
@@ -137,6 +138,7 @@ const CLASSES = {
     () => camper(SK.light, 'blond', 'blue', 0x4a78a8, 0xe85a40, { hatStyle: null, hairStyle: 'quiff', fringe: 0.1, pack: 0xc86a3a, pack2: 0x9a4a30, flap: 0xb05a34, face: { brow: 0.15, asym: 0.003 } }, { wrist: 0xe85a40, balls: 2 }),
   ],
 };
+Object.assign(CLASSES, classCast({ make, SK, WHITE, denim }));
 
 // ---------- named townsfolk ----------
 const FOLK = {

@@ -10,6 +10,7 @@ const radial = (t, p) => norm([p[0] * 0.6, (p[1] - 1.05) * 1.2, p[2]]);
 
 // Garment details and carried gear for the wider cast.
 export function buildKit(b, body, L) {
+  if (L.dress) { buildKit(b, body, { ...L, dress: null, prop: L.classProp ? null : L.prop }); return L.dress(b, body, L); }
   const O = L.outfit;
   const outer = O.coat ? 0.02 : O.vest ? (O.vestPuff ?? 0.016) + 0.012 : 0.01;
   const thAt = (y, x, off) => { const [rx] = body.dims(y); return Math.asin(Math.pow(clamp(Math.abs(x) / (rx + off), 0, 0.97), 1 / 0.86)) * Math.sign(x || 1); };
