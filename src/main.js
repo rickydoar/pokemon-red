@@ -22,7 +22,7 @@ import { DEX, healMon } from './data.js';
 import { el, esc, root, nav, pushUI, popUI, tickUI, uiOpen, topUI, say, toast, layer, banner, fade, flashScreen, fmt, hpBar, monName, statusTag } from './ui.js';
 import { NPCS, PICKUPS, trigger, onEnter, objective, waypoint } from './story.js';
 import { runBattle } from './battle.js';
-import { openMenu, MENUS, drawMinimap, warmMap, openPC, openShop } from './menus.js';
+import { openMenu, MENUS, drawMinimap, warmMap, openPC, openShop, badgeCase } from './menus.js';
 import { MOBILE, mobilePR, skipFrame } from './mobile/device.js';
 import { initMobile } from './mobile/index.js';
 import { findPath } from './nav.js';
