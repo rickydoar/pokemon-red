@@ -7,6 +7,7 @@ import { shapeSet } from '../geo.js';
 import { AREAS } from '../registry.js';
 import { held } from '../route.js';
 import { refusal } from '../story.js';
+import { THEMES, themeOf } from '../build/land/themes.js';
 import { PAL, hex, rgb, mixc, shade, toRGB, ink, fnoise, grid, stampShapes, fieldOf, stampLine, canvas, seedOf, tree, building, wave, trace } from './kit.js';
 
 // Top-down paintings of single areas, generated from their definitions. Hidden trails stay off the
@@ -83,29 +84,37 @@ const LOOKS = {
   autumn: { trees: ['autumn', 'autumn', 'pine'], woods: 1, hills: 16, autumn: 0.9 },
   rocky: { trees: ['pine', 'pine', 'green'], woods: 0.5, hills: 30, rocky: 0.7 },
   dusk: { trees: ['dusk', 'forest', 'dusk', 'pine'], woods: 0.9, hills: 14, dusk: 0.7 },
-  coast: { trees: ['green', 'pine', 'green'], woods: 0.7, hills: 10 },
+  coast: { trees: ['palm', 'green', 'palm', 'pine', 'green'], woods: 0.7, hills: 10 },
   savanna: { trees: ['savanna'], woods: 0.4, hills: 12, savanna: 0.85 },
   city: { trees: ['green', 'green', 'green', 'blossom', 'green'], woods: 0.6, hills: 8 },
-  island: { trees: ['palm', 'green', 'pine'], woods: 0.45, hills: 6, rocky: 0.4 },
+  island: { trees: ['palm', 'palm', 'green'], woods: 0.45, hills: 6 },
   volcano: { trees: ['palm', 'palm', 'green'], woods: 0.3, hills: 16, rocky: 0.5, ash: 0.8 },
   ice: { trees: ['snow'], woods: 0.6, hills: 16, ice: 0.85 },
 };
 const GUESS = { k_route9: 'rocky', k_lavender: 'dusk', k_route12: 'coast', k_vermilion: 'coast', k_safari: 'savanna', k_saffron: 'city', k_celadon: 'city', k_cinnabar: 'island', k_sea: 'island', k_route23: 'rocky', k_indigo: 'rocky' };
 const ALIAS = { mountain: 'rocky', rock: 'rocky', earth: 'rocky', sea: 'coast', water: 'coast', beach: 'coast', safari: 'savanna', snow: 'ice', town: 'city', garden: 'city', lavender: 'dusk', swamp: 'dusk' };
+const GROUND_LOOK = { savanna: 'savanna', volcanic: 'volcano', dusk: 'dusk', tropical: 'island' };
+const treeKind = (k) => (/dusk|gnarled/.test(k) ? 'dusk' : /acacia|baobab/.test(k) ? 'savanna' : /pine|fir|cedar|cypress/.test(k) ? 'pine' : /blossom|cherry|sakura/.test(k) ? 'blossom' : /autumn|maple|ginkgo/.test(k) ? 'autumn' : /palm/.test(k) ? 'palm' : /canopy|great|ancient|willow/.test(k) ? 'forest' : 'green');
 function lookOf(D) {
   const pick = (k) => (LOOKS[k] ? k : ALIAS[k]);
-  let name = pick(D.theme) || (!D.theme && (pick(D.habitat) || pick(D.biome) || GUESS[D.id])) || pick(D.habitat) || pick(D.biome) || 'meadow';
+  const T = THEMES[D.theme] ? themeOf(D) : null;
+  let name = T?.name || (!D.theme && (pick(D.habitat) || pick(D.biome) || GUESS[D.id])) || pick(D.theme) || pick(D.habitat) || pick(D.biome) || 'meadow';
   const strong = [D.habitat, D.biome].map(pick).find((k) => k === 'volcano' || k === 'ice');
   if (strong) name = strong;
-  const L = { name, ...LOOKS[name] }, B = D.look?.biome;
+  const ground = T ? T.ground : D.look?.ground, preset = GROUND_LOOK[typeof ground === 'string' ? ground : ground?.preset];
+  if (preset && !(preset === 'island' && name !== 'volcano')) name = preset;
+  else if (T && !ground && (name === 'savanna' || name === 'dusk')) name = 'meadow';
+  const L = { name, ...LOOKS[name] }, B = T ? T.biome : D.look?.biome;
   if (B) { L.forest = B.forest || 0; L.autumn = L.savanna ? 0 : B.autumn || 0; L.rocky = B.rocky || 0; }
-  if (Array.isArray(D.look?.trees) && D.look.trees.length && !['dusk', 'savanna', 'volcano', 'ice'].includes(name)) {
-    const t = D.look.trees.map((k) => (/pine|fir|cedar/.test(k) ? 'pine' : /blossom|cherry|sakura/.test(k) ? 'blossom' : /autumn|maple|ginkgo/.test(k) ? 'autumn' : /palm/.test(k) ? 'palm' : /canopy|great|ancient|willow/.test(k) ? 'forest' : 'green'));
+  L.ref = B?.forest || 0;
+  const list = T ? T.trees : D.look?.trees;
+  if (Array.isArray(list) && list.length && name !== 'ice' && (T || !['dusk', 'savanna', 'volcano'].includes(name))) {
+    const t = list.map(treeKind);
     // keep blossoms an accent
     L.trees = [...t, ...t.filter((k) => k !== 'blossom')];
   }
-  if (D.look?.woods !== undefined) L.woods = D.look.woods;
-  const hills = D.terrain?.hills ?? D.look?.hills; if (hills !== undefined) L.hills = hills;
+  const woods = T ? T.woods : D.look?.woods; if (woods !== undefined) L.woods = woods;
+  const hills = D.terrain?.hills ?? T?.hills ?? D.look?.hills; if (hills !== undefined) L.hills = hills;
   if (D.scatter === false) L.woods *= 0.35; else if (typeof D.scatter === 'number') L.woods *= clamp(D.scatter, 0.3, 1.5);
   return L;
 }
@@ -231,10 +240,11 @@ function paintLand(A, D) {
   const budget = QUALITY.low ? 36000 : 64000, st = Math.max(0.6, Math.sqrt((w * h) / budget));
   const HG = grid(x0, z0, w, h, st), mk = (f = 0) => grid(x0, z0, w, h, st, f), reach = 30;
   const E = fieldOf(HG, [...shapesFor(D), ...D.deckSet.shapes.filter((s) => !s.cut)], reach);
-  const hasWater = !D.waterSet.empty || !D.surfSet.empty;
+  const hasWater = !D.waterSet.empty || !D.surfSet.empty || !!D.terrain?.sea;
   const WD = fieldOf(HG, D.waterSet.shapes, 30);
   const SF = D.surfSet.empty ? null : fieldOf(HG, D.surfSet.shapes, 30);
-  if (SF) for (let i = 0; i < WD.D.length; i++) if (SF.D[i] < WD.D[i]) WD.D[i] = SF.D[i];
+  // surf shapes overlap the shore, so drawn water decides the coastline
+  if (SF && D.waterSet.empty) WD.D.set(SF.D);
   const hidden = S.list.filter((q) => !shown(q));
   const HD = hidden.length ? fieldOf(HG, hidden.flatMap((q) => q.shapes), 30) : null;
   const roads = D.roadSet.shapes.filter((s) => !s.cut && s.src.map !== false && !(hidden.length && (s.pts ? s.pts.filter((p) => concealed(A, p[0], p[1])).length > s.pts.length / 2 : concealed(A, (s.box[0] + s.box[2]) / 2, (s.box[1] + s.box[3]) / 2))));
@@ -287,7 +297,7 @@ function paintLand(A, D) {
   const H = (i, j) => HG.D[(j < 0 ? 0 : j >= nz ? nz - 1 : j) * nx + (i < 0 ? 0 : i >= nx ? nx - 1 : i)];
   let open = false;
   if (SF) { let n = 0; for (let k = 0; k < N; k += 7) if (wet(k)) n++; open = n * 7 > N * 0.6; }
-  const ash = hex(0x8a7068), ice = hex(0xdcecf4), tallS = hex(0xa89a40), tallD = hex(0x5e5a90);
+  const ash = hex(0x8a7068), ashSand = hex(0xb4a090), savRock = hex(0xc8a47c), savRock2 = hex(0xa88468), ice = hex(0xdcecf4), tallS = hex(0xa89a40), tallD = hex(0x5e5a90);
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
     const k = j * nx + i, x = x0 + i * st, z = z0 + j * st, hh = HG.D[k], n = fnoise(x * 0.06 + ox, z * 0.06 + 3);
     if (hasWater && hh < WY) {
@@ -296,11 +306,11 @@ function paintLand(A, D) {
       c.put(P, k * 4); continue;
     }
     const e = E.D[k], wild = smooth(-1, 8, e), nv = smooth(0.4, 0.6, n), rel = (hh - base) * (1 - climb * 0.6);
-    let path = smooth(0.8, -0.4, RD.D[k]), tall = smooth(1, -0.8, TD.D[k] + (n - 0.5) * 5), sand = hasWater ? smooth(5, 1.5, WD.D[k] + (n - 0.5) * 4) : 0, rock = 0;
+    let path = smooth(0.8, -0.4, RD.D[k]), tall = smooth(1, -0.8, TD.D[k] + (n - 0.5) * 5), sand = hasWater && !M ? smooth(5, 1.5, WD.D[k] + (n - 0.5) * 4) : 0, rock = 0;
     let fo = L.forest || 0, au = L.autumn || 0, ro = L.rocky || 0, pave = PD ? smooth(1, -1, PD.D[k]) : 0;
     if (M) {
       const q = k * 7;
-      path = Math.max(path, M[q]); sand = hasWater ? Math.max(sand * 0.6, M[q + 1]) : M[q + 1] * 0.4; rock = M[q + 2]; tall = Math.max(tall * 0.9, M[q + 3]);
+      path = Math.max(path, M[q]); sand = hasWater ? M[q + 1] : M[q + 1] * 0.4; rock = M[q + 2]; tall = Math.max(tall * 0.9, M[q + 3]);
       fo = Math.max(fo, M[q + 4]); ro = Math.max(ro * 0.8, M[q + 6]); if (!PD) pave = PV[k];
       if (!L.savanna && !L.dusk) au = Math.max(au, M[q + 5]);
       if (L.dusk) fo *= 0.4;
@@ -310,15 +320,15 @@ function paintLand(A, D) {
     c.mix(PAL.high, smooth(8, 30, rel) * 0.5);
     if (fo > 0) c.mix(PAL.forest, fo * (0.5 + wild * 0.5)).mix(PAL.forest2, fo * wild * (0.4 + nv * 0.6));
     if (au > 0) c.mix(PAL.autumn, au * 0.85).mix(PAL.autumn2, au * nv * 0.7).mix(PAL.autumnW, au * wild * 0.7);
-    if (L.savanna) c.mix(SAV[0], L.savanna).mix(SAV[1], L.savanna * nv * 0.7).mix(SAV[2], L.savanna * wild * 0.7);
+    if (L.savanna) { const sv = L.savanna * (M ? 1 - smooth(0.1, 0.6, M[k * 7 + 4] - L.ref) : 1); c.mix(SAV[0], sv).mix(SAV[1], sv * nv * 0.7).mix(SAV[2], sv * wild * 0.7); }
     if (L.dusk) c.mix(DUSK[0], L.dusk * 0.8).mix(DUSK[1], L.dusk * nv * 0.7).mix(DUSK[2], L.dusk * wild * 0.7);
     const dx = (H(i + o, j) - H(i - o, j)) / (2 * o * st), dz = (H(i, j + o) - H(i, j - o)) / (2 * o * st), sl = Math.sqrt(dx * dx + dz * dz);
     const rk = Math.max(rock * 0.8, smooth(0.9, 2, sl) * 0.8, smooth(30, 50, rel), ro * (0.15 + wild * 0.5) * (0.6 + nv * 0.6));
-    if (rk > 0) c.mix(PAL.rock, rk).mix(PAL.rock2, rk * smooth(15, 40, rel));
-    if (L.ash) c.mix(ash, L.ash * (0.25 + wild * 0.6) * (0.5 + 0.5 * smooth(2, 14, rel)));
+    if (rk > 0) c.mix(L.savanna ? savRock : PAL.rock, rk).mix(L.savanna ? savRock2 : PAL.rock2, rk * smooth(15, 40, rel));
+    if (L.ash) c.mix(ash, L.ash * (0.2 + wild * 0.7) * (0.6 + 0.4 * smooth(2, 14, rel)));
     if (L.ice) c.mix(ice, L.ice);
     if (!L.ash) c.mix(PAL.snow, smooth(64, 80, rel + (n - 0.5) * 16) * smooth(3, 1.2, sl));
-    c.mix(PAL.sand, smooth(0.25, 0.6, sand));
+    c.mix(L.ash ? ashSand : PAL.sand, smooth(0.25, 0.6, sand));
     if (pave > 0.02) c.mix(PAL.pave, pave * 0.92);
     if (path > 0.02) c.mix(PAL.pathE, smooth(0.15, 0.45, path) * 0.6).mix(PAL.path, smooth(0.45, 0.75, path));
     if (tall > 0.05) c.mix(L.savanna ? tallS : L.dusk ? tallD : au > 0.5 ? PAL.tallA : PAL.tall, smooth(0.15, 0.45, tall));
@@ -391,7 +401,7 @@ function paintLand(A, D) {
     if (D.buildings.some((q) => Math.abs(q.x - tx) < q.w / 2 + 4 && Math.abs(q.z - tz) < q.d / 2 + 4)) continue;
     if (clear.some((p) => Math.abs(p.x - tx) < 6 && Math.abs(p.z - tz) < 6)) continue;
     let kind = L.trees[Math.floor(pick * L.trees.length)];
-    if (M && kind === 'green' && !D.look?.trees) kind = M[k * 7 + 5] > 0.5 ? 'autumn' : M[k * 7 + 4] > 0.5 ? 'forest' : kind;
+    if (M && kind === 'green' && !D.look?.trees && !L.savanna) kind = M[k * 7 + 5] > 0.5 ? 'autumn' : M[k * 7 + 4] > 0.5 ? 'forest' : kind;
     trees.push([tx, tz, s, kind, (roll * 100) | 0]);
   }
   trees.sort((p, q) => p[1] - q[1]);
