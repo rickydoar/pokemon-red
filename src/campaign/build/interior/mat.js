@@ -10,11 +10,11 @@ import { PATTERNS } from './patterns.js';
 
 // 0..17 follow the town and cozy kits so their props can be reused.
 export const F = { matte: 0, gloss: 1, glass: 2, glow: 3, cloth: 4, leaf: 5, lamp: 6, metal: 7, floor: 8, paper: 10, pulse: 11, flame: 12, liquid: 13, tile: 14, brick: 15, flow: 16, velvet: 17,
-  wall: 20, wains: 21, cap: 22, marble: 23, soft: 24, screen: 25, portal: 26, pit: 27, outer: 28, ghost: 29, hazard: 30, wisp: 31, grate: 32 };
+  wall: 20, wains: 21, cap: 22, marble: 23, soft: 24, screen: 25, portal: 26, pit: 27, outer: 28, hazard: 30, wisp: 31 };
 
 /**
- * aC: anchor x, z on the wall line; base height; mode (0 untouched, 1 clamped, 2 hidden when cut).
- * aN: inward normal x, z; top of the object; share of the cut (0..1).
+ * aC: anchor x, z on the wall line; base height; mode (0 untouched, 1 clamped, 2 hidden, 3 squashed when cut).
+ * aN: inward normal x, z; top of a hidden object or squash factor; share of the cut (0..1).
  */
 export const CUT_GLSL = /* glsl */`
 uniform vec4 uInCut;   // target xyz, strength
@@ -40,12 +40,11 @@ float inCut(vec2 p, vec2 n){
 }
 `;
 
-const CUT_VERT_HEAD = CUT_GLSL + 'attribute vec4 aC; attribute vec4 aN; varying float vInH; varying float vInCut;';
+const CUT_VERT_HEAD = CUT_GLSL + 'attribute vec4 aC; attribute vec4 aN; varying float vInH;';
 const CUT_VERT = /* glsl */`
-  vInH = position.y - aC.z; vInCut = 0.;
+  vInH = position.y - aC.z;
   if (aC.w > .5) {
     float k = inCut(aC.xy, aN.xy) * aN.w;
-    vInCut = k;
     if (k > 0.) {
       float lim = mix(uInCutP.y + .6, uInCutP.x, k);
       if (aC.w > 2.5) {
@@ -152,7 +151,7 @@ vec3 inShade(vec3 lit, vec3 alb, vec3 p, vec3 n, float h, float gloss, vec3 V){
 
 const NOISE = /* glsl */`
 uniform vec3 uInA; uniform vec3 uInB; uniform vec3 uInC; uniform vec3 uInD;
-float inGlow = 0.; float inGloss = 0.; vec3 inGlowC = vec3(0.); vec2 inTilt = vec2(0.);
+float inGlow = 0.; float inGloss = 0.; vec3 inGlowC = vec3(0.);
 float inAA(float d, float w){ float a = fwidth(d) + 1e-4; return 1. - smoothstep(w - a, w + a, d); }
 float inLine(float d, float w){ return inAA(abs(d), w); }
 float inN(vec2 p){ return texture2D(uNoise, p).r; }
@@ -160,14 +159,14 @@ float inN2(vec2 p){ return texture2D(uNoise, p).g; }
 `;
 
 /** Main surface. `kind` picks the wall pattern. */
-export function shellMat(u, kind, { cut = true } = {}) {
+export function shellMat(u, kind) {
   const P = PATTERNS[kind] || { wall: '' };
   return toon({
-    vertexColors: true, key: 'in-shell-' + kind + (cut ? 'c' : ''), soft: 0.2, ramp: 0.0, amb: 1.08, rim: 0.1, shade: 0xf0ecff,
+    vertexColors: true, key: 'in-shell-' + kind, soft: 0.2, ramp: 0.0, amb: 1.08, rim: 0.1, shade: 0xf0ecff,
     uniforms: { ...u, uSurf: { value: surfaceArray() } },
-    vhead: 'attribute vec4 aS; varying vec4 vS; varying vec2 vT; varying vec2 vInT;' + (cut ? CUT_VERT_HEAD : 'attribute vec4 aC; attribute vec4 aN; varying float vInH; varying float vInCut;'),
-    vert: `vS = aS; vT = uv; vInT = aN.xy;\n${SWAY}\n${cut ? CUT_VERT : 'vInH = position.y - aC.z; vInCut = 0.;'}`,
-    fhead: `uniform highp sampler2DArray uSurf; varying vec4 vS; varying vec2 vT; varying vec2 vInT; varying float vInH; varying float vInCut;\n${LIGHT_GLSL}${SHADE}${NOISE}
+    vhead: 'attribute vec4 aS; varying vec4 vS; varying vec2 vT; varying vec2 vInT;' + CUT_VERT_HEAD,
+    vert: `vS = aS; vT = uv; vInT = aN.xy;\n${SWAY}\n${CUT_VERT}`,
+    fhead: `uniform highp sampler2DArray uSurf; varying vec4 vS; varying vec2 vT; varying vec2 vInT; varying float vInH;\n${LIGHT_GLSL}${SHADE}${NOISE}
       vec3 inTexW(vec2 p){ return texture(uSurf, vec3(p, 4.)).rgb * 1.25; }
       vec3 inTexG(vec2 p){ return texture(uSurf, vec3(p, 1.)).rgb * 1.25; }
       vec3 inWall(vec3 c, vec2 q, float H){ ${P.wall} return c; }
@@ -176,7 +175,7 @@ export function shellMat(u, kind, { cut = true } = {}) {
       float fx = floor(vS.z + .5);
       vec3 tx = texture(uSurf, vec3(vT, floor(vS.x + .5))).rgb * 1.25;
       float macro = texture2D(uNoise, vHdW.xz * .07 + vHdW.y * .05).r;
-      bool emit = fx == 3. || fx == 6. || fx == 11. || fx == 12. || fx == 13. || fx == 16. || (fx > 23.5 && fx < 27.5) || fx == 29. || fx == 31.;
+      bool emit = fx == 3. || fx == 6. || fx == 11. || fx == 12. || fx == 13. || fx == 16. || (fx > 23.5 && fx < 27.5) || fx == 31.;
       if (!emit) diffuseColor.rgb *= tx * (.95 + macro * .1);
       float wu = vHdW.x + vHdW.z;
       vec2 wq = vec2(dot(vHdW.xz, vec2(vInT.y, -vInT.x)), vInH);
@@ -199,9 +198,6 @@ export function shellMat(u, kind, { cut = true } = {}) {
       } else if (fx == 30.) {
         float s = step(.5, fract((wu + vHdW.y) * 2.2));
         diffuseColor.rgb = mix(vec3(.03, .03, .04), diffuseColor.rgb, s);
-      } else if (fx == 32.) {
-        vec2 g = abs(fract(vT * vec2(8., 3.)) - .5);
-        diffuseColor.rgb *= mix(.25, 1., step(.28, max(g.x, g.y * .9)));
       }
     `,
     outc: /* glsl */`
@@ -232,9 +228,6 @@ export function shellMat(u, kind, { cut = true } = {}) {
         vec2 q = vT * 2. - 1.; float r = length(q);
         float n = texture2D(uNoise, vT * .5 + vec2(0., -uTime * .04)).g;
         outgoingLight = alb * mix(.5, .04, smoothstep(0., 1., vT.y)) * (.7 + .6 * n) + alb * .05 * (1. - r);
-      } else if (fx == 29.) {
-        float n = texture2D(uNoise, vec2(wu * .4, vHdW.y * .3 - uTime * .12)).r;
-        outgoingLight = alb * (.5 + 1.3 * smoothstep(.3, .9, fr) + .5 * n) * (.85 + .15 * sin(uTime * 1.7 + vHdW.x));
       } else if (fx == 31.) {
         float n = texture2D(uNoise, vec2(wu * 1.2, vHdW.y - uTime * 1.1)).r;
         outgoingLight = mix(alb * 1.3, alb * 2. + vec3(.6, .6, .8), smoothstep(.35, .85, n * .6 + nv * .55));
@@ -266,8 +259,7 @@ export function floorMat(u, kind, overlay, obox, clip) {
   return toon({
     key: 'in-floor-' + kind + (clip ? 'c' : ''), soft: 0.3, amb: 1.05, shade: 0xf0ecff,
     uniforms: { ...u, uInOver: { value: overlay }, uInOverB: { value: obox }, uSurf: { value: surfaceArray() } },
-    vhead: 'attribute float aH; varying float vInH;', vert: 'vInH = aH;',
-    fhead: `uniform sampler2D uInOver; uniform vec4 uInOverB; uniform highp sampler2DArray uSurf; uniform vec4 uInHoles[4]; uniform vec2 uInHoleR[4]; varying float vInH;
+    fhead: `uniform sampler2D uInOver; uniform vec4 uInOverB; uniform highp sampler2DArray uSurf; uniform vec4 uInHoles[4]; uniform vec2 uInHoleR[4];
       ${LIGHT_GLSL}${SHADE}${NOISE}
       vec3 inTex(vec2 p, float l){ return texture(uSurf, vec3(p, l)).rgb * 1.25; }
       vec3 inFloor(vec3 c, vec2 p, float e){ ${P.floor} return c; }`,
@@ -316,7 +308,7 @@ export function decalMat(u, map) {
     uniforms: { ...u },
     vhead: 'attribute vec4 aS; varying vec4 vS;' + CUT_VERT_HEAD,
     vert: `vS = aS;\n${SWAY}\n${CUT_VERT}`,
-    fhead: `varying vec4 vS; varying float vInH; varying float vInCut; ${LIGHT_GLSL}${SHADE}`,
+    fhead: `varying vec4 vS; varying float vInH; ${LIGHT_GLSL}${SHADE}`,
     outc: /* glsl */`
       inSh = hdShadow; vec3 Vw = normalize(cameraPosition - vHdW);
       vec3 Nw = transformDirectionByInverseViewMatrix(normal, viewMatrix);
@@ -340,7 +332,7 @@ export function glowMat(u) {
       void main(){
         float k = aC.w > .5 ? inCut(aC.xy, aN.xy) * aN.w : 0.;
         vC = color * (1. - smoothstep(.1, .5, k)) * (.94 + .06 * sin(uTime * 1.7 + position.x * .7 + position.z));
-        vU = uv; vK = aS.z; vW = position; vInH = 0.; vInCut = k;
+        vU = uv; vK = aS.z; vW = position; vInH = 0.;
         gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.);
       }`,
     fragmentShader: /* glsl */`

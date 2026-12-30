@@ -191,8 +191,6 @@ export const doormat = (a, b) => (g, w, h) => {
   weave(g, w, h, 0.12);
 };
 
-export const hazard = (g, w, h) => { P.fill(g, w, h, '#222'); for (let x = -h; x < w + h; x += h * 0.5) poly(g, [[x, h], [x + h * 0.25, h], [x + h * 1.25, 0], [x + h, 0]], '#f0b030'); };
-
 export const tapestry = (a, b) => (g, w, h, R) => {
   P.fill(g, w, h, tone(a, 0.8));
   g.strokeStyle = css(b); g.lineWidth = 8; g.strokeRect(12, 12, w - 24, h - 24); g.lineWidth = 3; g.strokeRect(26, 26, w - 52, h - 52);

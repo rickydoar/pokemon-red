@@ -14,7 +14,7 @@ const LOOK = {
   office: { shape: 'rect', frame: () => 0x8a94a8, leaf: () => 0xb8c4d4, tex: 'plain', fx: F.metal, step: () => 0xc8ccd4, stepTex: 'stone', rail: () => 0xb8c0cc, metal: 1, slide: 1, glass: 1, mat: (S) => [S.trim, 0xffffff] },
   mansion: { shape: 'arch', frame: (S) => S.trim, leaf: (S) => S.wains, tex: 'wood', step: (S) => S.floor, stepTex: 'wood', rail: (S) => S.trim, mat: (S) => [S.accent, S.accent2], wide: 2.6 },
 };
-export const doorLook = (S) => LOOK[S.kind] || LOOK.room;
+const doorLook = (S) => LOOK[S.kind] || LOOK.room;
 
 function outline(shape, w, h) {
   if (shape === 'arch') return archPts(w, h, Math.min(w / 2, h * 0.4), 12);

@@ -3,7 +3,7 @@
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
 /** Sampled signed distance to the edge of the floor (negative inside). */
-export class Field {
+class Field {
   constructor(box, margin, step, fn) {
     const w = box[2] - box[0] + margin * 2, d = box[3] - box[1] + margin * 2;
     this.step = Math.max(step, Math.sqrt((w * d) / 90000));
@@ -96,7 +96,7 @@ function simplify(pts, tol) {
   return pts.filter((_, i) => keep[i]);
 }
 
-function freePlan(F, fn) {
+function freePlan(F) {
   const { W, H, a, step, x0, z0 } = F, segs = [];
   const val = (i, j) => (i <= 0 || j <= 0 || i >= W - 1 || j >= H - 1 ? 1 : a[j * W + i]);
   const pt = (i0, j0, i1, j1) => {
@@ -147,7 +147,7 @@ export function makePlan(set, box, margin = 8) {
   const fn = (x, z) => set.d(x, z, margin + 4);
   const F = new Field(box, margin, 0.4, fn);
   const exact = set.shapes.every((s) => s.src.rect && !s.src.rect[4] && !s.src.rect[5]);
-  const { loops, cells } = exact ? rectPlan(set.shapes, fn) : freePlan(F, fn);
+  const { loops, cells } = exact ? rectPlan(set.shapes, fn) : freePlan(F);
   const edges = []; let total = 0, area = 0;
   loops.forEach((l, li) => {
     area += area2(l);
@@ -163,7 +163,7 @@ export function makePlan(set, box, margin = 8) {
     for (const e of L) e.turnB = e.next.turnA;
     edges.push(...L);
   });
-  return { F, loops, edges, cells, exact, total, area, fn };
+  return { F, loops, edges, cells, exact, total, area };
 }
 
 /** Nearest wall edge to a point: { e, t, d }. */

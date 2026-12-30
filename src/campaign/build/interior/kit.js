@@ -33,7 +33,7 @@ export class IKit extends CKit {
 
 const atlases = new Map();
 /** One shared atlas per style and palette. */
-export function sharedAtlas(key) {
+function sharedAtlas(key) {
   let a = atlases.get(key);
   if (!a) { a = new Atlas(2048, 2048); a.count = 0; atlases.set(key, a); }
   return a;
@@ -42,7 +42,7 @@ export function sharedAtlas(key) {
 /** Collects everything one interior is made of. */
 export class Builder {
   constructor(seed, atlasKey) {
-    this.seed = seed; this.R = rng(seed);
+    this.R = rng(seed);
     this.W = new IKit(seed + 1); // walls, no shadows
     this.K = new IKit(seed + 2); // trim and dressing
     this.T = new IKit(seed + 3); // decals
@@ -53,8 +53,6 @@ export class Builder {
     this.K.flora = new Flora(this.K, seed + 7);
     this.atlas = sharedAtlas(atlasKey);
     this.lights = []; this.halos = []; this.motes = []; this.mists = []; this.beams = [];
-    this.movers = []; this.ups = []; this.extra = [];
-    this.base = 0;
   }
   r(a = 0, b = 1) { return a + (b - a) * this.R(); }
   pick(l) { return l[Math.floor(this.R() * l.length)]; }
@@ -62,10 +60,10 @@ export class Builder {
   // ---- cutaway tagging
   tagAll(t) { for (const k of this.kits) k.tag = t; }
   /** Long pieces along edge e. */
-  onEdge(e, base, share = 1) { this.base = base; this.tagAll([e.ax, e.az, base, share ? 1 : 0, e.nx, e.nz, 0, share]); }
+  onEdge(e, base, share = 1) { this.tagAll([e.ax, e.az, base, share ? 1 : 0, e.nx, e.nz, 0, share]); }
   /** A rigid piece anchored at (x, z). mode 1 clamps, 2 hides. */
-  anchor(x, z, base, nx = 0, nz = 0, mode = 2, top = 3, share = 1) { this.base = base; this.tagAll([x, z, base, share ? mode : 0, nx, nz, top, share]); }
-  free(base = 0) { this.base = base; this.tagAll([0, 0, base, 0, 0, 0, 0, 0]); }
+  anchor(x, z, base, nx = 0, nz = 0, mode = 2, top = 3, share = 1) { this.tagAll([x, z, base, share ? mode : 0, nx, nz, top, share]); }
+  free(base = 0) { this.tagAll([0, 0, base, 0, 0, 0, 0, 0]); }
 
   at(x, y, z, ry, fn, s = 1) { for (const k of this.kits) k.push(x, y, z, ry, 0, 0, s); fn(); for (const k of this.kits) k.pop(); }
   world(x, y, z) { return this.K.world(x, y, z); }
@@ -81,7 +79,6 @@ export class Builder {
     const uv = [[0, 0], [1, 0], [1, 1], [0, 1]];
     G.quad(...pts.map((p, i) => G.rawUV(G.v(p[0], p[1], p[2], 0, 1, 0), uv[i][0], uv[i][1])));
   }
-  pool(x, y, z, rx, rz, col, k = 0.3, kind = 0) { this.card([[x - rx, y, z - rz], [x + rx, y, z - rz], [x + rx, y, z + rz], [x - rx, y, z + rz]], col, kind, k); }
   wash(x, y, z, rx, ry, col, k = 0.3) { this.card([[x - rx, y - ry, z], [x + rx, y - ry, z], [x + rx, y + ry, z], [x - rx, y + ry, z]], col, 0, k); }
   /** Daylight through a window in the local XY plane. */
   sun(x, y0, w, h, col = 0xffe0a8, k = 0.16, { dx = 0.8, len = 3.4, round = false } = {}) {

@@ -42,6 +42,7 @@ export function roomEnv(D, S) {
 
 export function buildRoom(ctx, { doors: withDoors = true, defer = false, bare = false } = {}) {
   const { A, D } = ctx;
+  if (D.walk.empty) return null;
   const S = resolveStyle(ctx.S.kind || 'room', ctx.S, D), M = moodOf(S, D.env), DR = DRESS[S.kind];
   const big = D.kind === 'dungeon' || !!A.dungeon;
   // a camera held to the south sees over statically lowered front walls
@@ -536,19 +537,19 @@ export function buildRoom(ctx, { doors: withDoors = true, defer = false, bare = 
 
   // ---------------------------------------------------------------- floor
   function floorGeo() {
-    const P = [], N = [], Hh = [], I = [];
+    const P = [], N = [], I = [];
     const st = hilly ? Math.max(0.5, Math.sqrt(plan.area / 20000)) : 1e9;
     for (const [x0, z0, x1, z1] of plan.cells) {
       const nx = Math.max(1, Math.ceil((x1 - x0) / st)), nz = Math.max(1, Math.ceil((z1 - z0) / st)), b = P.length / 3;
       for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
         const x = x0 + ((x1 - x0) * i) / nx, z = z0 + ((z1 - z0) * j) / nz, y = hilly ? ground(x, z) : 0;
-        P.push(x, y, z); Hh.push(0);
+        P.push(x, y, z);
         if (hilly) { const dx = ground(x + 0.3, z) - ground(x - 0.3, z), dz = ground(x, z + 0.3) - ground(x, z - 0.3), l = Math.hypot(dx, 0.6, dz); N.push(-dx / l, 0.6 / l, -dz / l); } else N.push(0, 1, 0);
       }
       for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = b + j * (nx + 1) + i; I.push(a, a + nx + 1, a + 1, a + 1, a + nx + 1, a + nx + 2); }
     }
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('aH', new THREE.Float32BufferAttribute(Hh, 1));
+    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
     g.setIndex(I); g.computeBoundingSphere(); g.computeBoundingBox();
     return g;
   }
