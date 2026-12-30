@@ -106,7 +106,7 @@ export default {
   buildings: [
     { id: 'saff_silph', kind: 'silph', style: 'silph', to: 'silph1', name: 'Silph Co.', x: 0, z: -16, w: 24, d: 20, roof: 0xd8b040 },
     { id: 'saff_gymx', kind: 'gym', style: 'saffgym', to: 'saff_gym', name: 'Saffron Gym', x: 32, z: -66, w: 20, d: 14, roof: 0xc050a0, label: 'SAFFRON GYM' },
-    { id: 'saff_dojox', kind: 'dojo', style: 'dojo', to: 'dojo', name: 'Fighting Dojo', x: -32, z: -63, w: 16, d: 12, roof: 0x8a3a2a },
+    { id: 'saff_dojox', kind: 'dojo', style: 'dojo', to: 'dojo', name: 'Fighting Dojo', x: -32, z: -63, w: 16, d: 12, roof: 0x4a5670 },
     { id: 'saff_centerx', kind: 'center', to: 'saff_center', x: -38, z: 1 },
     { id: 'saff_martx', kind: 'mart', to: 'saff_mart', x: 38, z: 1.5 },
   ],
