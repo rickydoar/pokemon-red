@@ -8,7 +8,7 @@ export function furnish(B, r) {
     const k = S(o); w *= k; d *= k;
     const b = r.foot(w, d, x, z, ry);
     if (!o.force && !r.fits(b, o)) return null;
-    const it = r.claim(b, { x, z, ry, w, d, h: 0, tag: o.tag }), K0 = B.base.K, n0 = K0.n;
+    const it = r.claim(b, { x, z, ry, w, d, h: 0 }), K0 = B.base.K, n0 = K0.n;
     B.at(x, 0, z, ry, () => {
       fn(B.K, it);
       for (let i = n0; i < K0.n; i++) it.h = Math.max(it.h, K0.P[i * 3 + 1]);

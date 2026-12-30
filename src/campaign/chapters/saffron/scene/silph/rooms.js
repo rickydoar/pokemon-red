@@ -139,7 +139,7 @@ export const ROOMS = {
   hall(f) {
     const { B, r } = f, ax = r.w >= r.d, len = ax ? r.w : r.d;
     f.paint((P) => {
-      if (ax) { P.rug(r.cx, r.cz, r.w - 2, 2.6, '#3d6299', '#e0b860', { r: 0.05, inner: true }); for (let x = r.x0 + 7; x < r.x1 - 4; x += 14) P.logo(x, r.cz, 1.5); }
+      if (ax) { P.rug(r.cx, r.cz, r.w - 2, 2.6, '#3d6299', '#e0b860', { r: 0.05, inner: true }); for (let x = r.x0 + 14; x < r.x1 - 8; x += 28) P.logo(x, r.cz, 1.5); }
       else P.rug(r.cx, r.cz, 2.6, r.d - 2, '#3d6299', '#e0b860', { r: 0.05, inner: true });
     });
     // name the rooms behind each northern door
@@ -284,7 +284,7 @@ export const ROOMS = {
     f.wall('nwe', 1.8, 0.9, () => p.fumeHood(B), { at: 0.4 });
     const isl = (u, w) => f.isle(u, 0.55, w, 2.6, () => B.at(0, 0, -0.4, 0, () => p.labBench(B, w, { island: true, v: v + (u * 10 | 0) })), { aisle: 1.3, gap: 1.3, col: [w, 1.5, -0.4], blob: [w, 1.5, -0.4], s: 1.15 });
     const a = isl(0.35, 3.6) || isl(0.4, 2.6);
-    if (a) f.paint((P) => P.frame([a.b[0] - 0.6, a.b[1] - 0.6, a.b[2] + 0.6, a.b[3] + 0.6], 0, 0.1, '#e8b030'));
+    if (a) f.paint((P) => P.inlay(a.x, a.z, a.b[2] - a.b[0] + 1, a.b[3] - a.b[1] + 1, '#c4e2e6', 0.4));
     if (v % 2) { const m = f.isle(0.7, 0.7, 2.3, 2.3, () => p.robotArm(B), { round: true, aisle: 1.6, gap: 1.5 }); if (m) f.paint((P) => P.ring(m.x, m.z, 1.6, 0.2, '#e8b030')); }
     else isl(0.72, 3.0) || isl(0.7, 2.4);
     f.fill(3, [[1.6, 1.6, (K, i) => p.tank(B, cols[(i + 1) % 3], 0.6, 1.3, (i + 2) % 3), { round: true, col: [1.5, 1.5], s: 1.05 }], v % 2 ? [2.4, 2.4, () => B.at(0, 0, -0.4, 0, () => p.labBench(B, 2.4, { island: true, v: 3 })), { col: [2.4, 1.5, -0.4], blob: [2.4, 1.5, -0.4], s: 1.1 }] : [2.3, 2.3, () => p.robotArm(B), { round: true, s: 1.1 }]], { aisle: 1.4, gap: 1.4 });
@@ -452,20 +452,22 @@ export const ROOMS = {
 
   exec(f) {
     const { B, r } = f, v = r.nth, rugc = v % 2 ? '#2f5a50' : '#7a2e3a', lea = v % 2 ? 0x3a5a50 : 0x6a3a2a;
-    f.onWall(f.feature(3, v % 2 ? r.x1 - 4 : r.cx), (K, ft) => {
+    const pic = f.onWall(f.feature(3, v % 2 ? r.x1 - 4 : r.cx), (K, ft) => {
       K.wd(C.walnut); K.b(0, 0, 0.04, ft.w, ft.h - 0.05, 0.08, 0.02);
-      const h = Math.min(1.6, ft.h - 1.3); p.painting(B, 0, 1.0 + h / 2 + 0.1, v % 2 ? h * 1.4 : h * 0.8, h, v % 2 ? 'art2' : 'portrait');
+      const h = Math.min(2.2, ft.h - 1.6); p.painting(B, 0, Math.max(1.1 + h / 2, ft.h * 0.56), v % 2 ? h * 1.4 : h * 0.8, h, v % 2 ? 'art2' : 'portrait');
     });
+    const clearOfPic = (c) => !(pic && c.side === 'n' && Math.abs(c.x - pic.x) < pic.w / 2 + 1.2);
     let d = null;
     for (const [u, w] of v % 2 ? [[0.62, 0.3], [0.75, 0.35], [0.4, 0.3]] : [[0.5, 0.28], [0.3, 0.3], [0.7, 0.3]]) {
       d = f.near(f.X(u), f.Z(w), 3.2, 3.6, () => { B.at(0, 0, -0.3, 0, () => p.execDesk(B, 2.8)); for (const s of [-1, 1]) p.chair(B, s * 0.75, 1.25, PI + s * 0.25, lea, { tip: s > 0 }); }, { rad: 4, gap: 1.0, col: [2.8, 1.15, -0.3], blob: [2.8, 1.2, -0.3], s: 1.15 });
       if (d) break;
     }
+    d ||= f.near(r.cx, r.cz, 2.8, 2.6, () => B.at(0, 0, 0.6, 0, () => p.execDesk(B, 2.6)), { rad: 9, st: 0.75, gap: 0.8, col: [2.6, 1.15, 0.6], blob: [2.6, 1.2, 0.6], s: 1.05, rys: [0, HP, -HP] });
     f.rug(d, 0.9, 0.7, rugc, '#e0b860', { inner: true, pat: 'rgba(255,230,180,.12)' });
-    f.walls(5, 'nwe', 2.2, 0.5, () => p.shelfUnit(B, 2.2, 2.2, { fill: 'books', col: C.walnut, wood: true }), { gap: 0.1, spread: [0.1, 0.9, 0.25] });
+    f.walls(4, 'nwe', 2.2, 0.5, () => p.shelfUnit(B, 2.2, 2.2, { fill: 'books', col: C.walnut, wood: true }), { gap: 0.1, spread: [0.1, 0.9, 0.25, 0.7], where: (c) => clearOfPic(c) && !(c.side === 'n' && r.wallAt(c.x)?.ext && c.a > r.x0 + 3.5 && c.a < r.x1 - 3.5) });
     loungeSet(f, v % 2 ? 0.25 : 0.3, 0.75, lea, { w: 2.2, chairs: 0xc8a878, rug: '#c8b090', edge: rugc, place: { aisle: 1.6, gap: 1.4 } })
       || seat(f, 'wes', 2.2, lea, { at: 0.75 });
-    f.wall('ewn', 2.6, 0.75, () => (v % 2 ? p.aquarium(B, 2.6) : p.credenza(B, 2.6)), { at: 0.75 });
+    f.wall('ewn', 2.6, 0.75, () => (v % 2 ? p.aquarium(B, 2.6) : p.credenza(B, 2.6)), { at: 0.75, where: clearOfPic });
     f.wall('wens', 0.9, 0.9, (K) => p.globe(K), { at: 0.6, round: true, off: 0.3 });
     f.wall('swe', 1.3, 1.0, () => p.vitrine(B, 1.3, 1.0, p.exhibit(4), { col: C.walnut, gh: 0.85 }), { at: 0.8 });
     f.fill(2, [v % 2 ? [3, 3, () => p.roundTable(B, 0.9, 4, 0xe8e0d0, lea), { round: true, col: [1.8, 1.8], blob: [2, 2], s: 1.05 }] : nook(B, 0x8a4a3a), [1.3, 1.3, () => p.sculpture(B, 1)]], { aisle: 1.4, gap: 1.4 });
@@ -605,7 +607,7 @@ export function dressPanels(B, r) {
     // skip panels hidden behind tall furniture
     if (r.items.some((it) => it.b[1] < pn.z + 0.6 && it.b[0] < pn.x + 0.6 && it.b[2] > pn.x - 0.6 && it.h > 1.3)) continue;
     const y = 1.1 + avail / 2, w = Math.min(pn.w - 0.4, 2.6, avail * 1.7), h = Math.min(avail - 0.1, w * 0.62);
-    i++; pn.used = true;
+    i++;
     B.at(pn.x, 0, pn.z, 0, () => {
       const m = i % 4;
       if (k === 'vault') { B.K.mt(0x707c90); B.K.box(0, y, 0.06, w + 0.1, h + 0.1, 0.08); B.decal(art('deposit'), 0, y, 0.105, w, h); }

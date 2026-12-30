@@ -20,7 +20,6 @@ function beacon(B, x, y, z, big = 1) {
   const K = B.K;
   K.m(0x2a2c38, FX.metal); K.cyl(x, y, z, 0.2 * big, 0.18 * big, 0.12, 10);
   K.br(RED, 2.6, (x * 0.13) % 1); K.lathe(x, y + 0.12, z, [[0.15 * big, 0], [0.15 * big, 0.14 * big], [0.1 * big, 0.24 * big], [0, 0.27 * big]], 10);
-  B.beacons.push([x, y, z]);
 }
 function supply(B, s = 1) {
   const K = B.K, box = (x, y, z, w, ry) => B.at(x, y, z, ry, () => {
@@ -59,18 +58,18 @@ function flowers(K) {
 }
 
 export function dressOccupation(B, L, F) {
-  const R = rng(F.seed + 31);
+  const R = rng(F.seed + 31), RC = rng(F.seed + 32); // RC places colliders, so it must not depend on quality
   for (const r of L.rooms) {
     const f = r.f, area = r.w * r.d, tech = ['servers', 'vault', 'padroom'].includes(r.kind);
 
     // shared footprints: Rocket supplies before, flowers after
-    const caches = r.kind === 'gallery' || r.kind === 'care' ? 0 : area > 300 ? 2 : 1;
+    const caches = ['gallery', 'care', 'board'].includes(r.kind) ? 0 : area > 300 ? 2 : 1;
     for (let i = 0; i < caches; i++) {
       const bar = (r.i + i) % 3 === 2;
       f.wall(i ? 'esw' : 'wse', 2.3, 1.0, () => {
         B.on(B.rocket, () => (bar ? barricade(B, 2.2) : supply(B, 0.95)));
         B.on(B.calm, (K) => flowers(K));
-      }, { at: 0.2 + R() * 0.6, off: 0.25, gap: 0.5 });
+      }, { at: 0.2 + RC() * 0.6, off: 0.25, gap: 0.5 });
     }
 
     B.on(B.rocket, (K) => {

@@ -1,6 +1,6 @@
 import { planter, vase, ball, sofa as civicSofa, coffeeTable } from '../../../../../hd/rooms/civic/props.js';
 import { gem } from '../../../../../hd/rooms/civic/exhibits.js';
-import { C, FX, PI, HP, TAU, seg, HI, mul, mix, part, sag, circlePts } from './kit.js';
+import { C, FX, PI, HP, TAU, seg, HI, mul, mix, part, circlePts } from './kit.js';
 import { art, plate } from './art.js';
 
 // Furniture of Silph Co. Every piece stands on y = 0 around the origin with its front toward +Z.
@@ -492,12 +492,6 @@ export function sculpture(B, s = 1) {
   K.push(0, 0.85, 0, 1.2, 0.3); K.mt(0xd8e0ea); K.torus(0, 0, 0, 0.42, 0.05, seg(24, 14), 6); K.pop();
   K.gl(C.blue); K.ball(0, 0.85, 0, 0.2, 0.2, 0.2, 14, 10); K.au(); K.cyl(0, 0, 0, 0.12, 0.05, 0.28, 10);
   K.pop();
-}
-export function stanchions(K, pts, col = 0x2a4a8a) {
-  pts.forEach(([x, z], i) => {
-    K.au(); K.lathe(x, 0, z, [[0.16, 0], [0.15, 0.04], [0.04, 0.1], [0.03, 0.9], [0.06, 0.95], [0, 1.0]], 8);
-    if (i < pts.length - 1) { K.cl(col); K.tube(sag([x, 0.88, z], [pts[i + 1][0], 0.88, pts[i + 1][1]], 0.2, 8), 0.035, 5); }
-  });
 }
 
 // ---------------------------------------------------------------- vault

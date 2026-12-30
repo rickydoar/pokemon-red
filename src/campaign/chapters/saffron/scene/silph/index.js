@@ -50,7 +50,8 @@ export function buildFloorScene(ctx, { level, AT, order }) {
 
   // ---- materials and meshes
   const u = uniforms([F.calm]);
-  const mat = surfaceMat(u), dec = decalMat(u, B.A.texture()), fx = fxMat();
+  const tex = B.A.texture(); tex.needsUpdate = true; // floors built later add signs to the shared atlas
+  const mat = surfaceMat(u), dec = decalMat(u, tex), fx = fxMat();
   const add = (parent, K, m, name, cast = false, recv = true, order_ = 0) => {
     const geo = K.isBufferGeometry ? K : K.n ? K.geometry() : null;
     if (!K.isBufferGeometry) K.release();

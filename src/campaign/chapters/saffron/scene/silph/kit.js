@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { CKit, Atlas, rgb, mul, mix, PI, TAU, seg, Q, roundRect, circlePts, curve, sag, cached } from '../../../../../hd/rooms/civic/kit.js';
+import { CKit, Atlas, rgb, mul, mix, PI, TAU, seg, Q, circlePts, cached } from '../../../../../hd/rooms/civic/kit.js';
 import { Flora } from '../../../../../hd/rooms/civic/flora.js';
 import { FX } from './mats.js';
 
-export { CKit, rgb, mul, mix, PI, TAU, seg, Q, roundRect, circlePts, curve, sag, FX };
+export { rgb, mul, mix, PI, TAU, seg, Q, circlePts, FX };
 export const HP = PI / 2;
 export const HI = Q > 0.6;
 
@@ -62,7 +62,7 @@ export class Builder {
     this.base.K.flora = new Flora(this.base.K, seed + 7);
     this.kits = [...this.base.all, ...this.rocket.all, ...this.calm.all, this.D, this.W, this.Wa];
     this.use(this.base);
-    this.cols = []; this.lights = []; this.anims = []; this.extra = []; this.beacons = [];
+    this.cols = []; this.lights = [];
   }
   use(l) { this.layer = l; this.K = l.K; this.T = l.T; this.L = l.L; this.X = l.X; this.G = l.G; }
   /** Draw into another layer for the duration of fn. */

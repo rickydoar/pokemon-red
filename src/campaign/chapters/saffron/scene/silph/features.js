@@ -125,8 +125,8 @@ function stairsUp(B, w, F) {
   // header
   K.gl(C.navy); K.box(0, H - 0.55, 0.05, hw * 2 + 0.7, 1.1, 0.72, { b: 0.05 });
   K.au(); K.q(0, H - 1.14, 0.05, hw * 2 + 0.72, 0.07, 0.74);
-  B.decal(plate('STAIRS UP', { arrow: '▲' }), 0.45, H - 0.55, 0.42, 3.0, 0.68, 1, 1.15);
-  B.decal(floorNo(F.nos[w.to] || ''), -1.65, H - 0.55, 0.42, 0.8, 0.8, 1, 1.15);
+  B.decal(plate('STAIRS UP', { arrow: '▲' }), 0.5, H - 0.55, 0.42, 3.2, 0.72, 1, 1.15);
+  B.decal(floorNo(F.nos[w.to] || ''), -1.75, H - 0.55, 0.42, 0.84, 0.84, 1, 1.15);
   B.card([[-1.6, top + 2, end - 1.1], [1.6, top + 2, end - 1.1], [1.8, 0.1, 0.5], [-1.8, 0.1, 0.5]], 0xfff0d0, 1, 0.12);
   chevrons(B, 1.3, 0xffd070);
 }
@@ -134,15 +134,17 @@ function stairsUp(B, w, F) {
 function stairsDown(B, w, F) {
   const K = B.K, hw = w.hw, n = 12, run = 0.36, sw = hw * 2 - 0.5, len = n * run + 1.0;
   for (let i = 0; i < n; i++) {
-    const y = -(i + 1) * 0.22, z = -(i + 0.5) * run, k = 1 - i * 0.055;
-    K.m(mul(0xd8dee6, k), FX.marble); K.box(0, y - 0.3, z, sw, 0.6, run, { b: 0.015, skip: 'y' });
-    K.m(mul(C.gold, k), FX.metal); K.top(0, y + 0.004, z - run / 2 + 0.05, sw, 0.06);
+    const y = -(i + 1) * 0.22, z = -(i + 0.5) * run, k = Math.max(0.12, 1 - i * 0.085);
+    K.m(mul(0xc8d0dc, k)); K.face([[-sw / 2, y, z + run / 2], [sw / 2, y, z + run / 2], [sw / 2, y, z - run / 2], [-sw / 2, y, z - run / 2]], [0, 1, 0], [0.55, 0.55, 1, 1]);
+    K.fr(0, y + 0.11, z + run / 2, sw, 0.22, 0.5);
+    K.m(mul(C.gold, k), FX.metal); K.top(0, y + 0.004, z - run / 2 + 0.04, sw, 0.06);
+    if (i % 3 === 1) { K.acc(1.3); for (const s of [-1, 1]) K.box(s * (sw / 2 - 0.03), y + 0.5, z, 0.04, 0.08, 0.3, { b: 0 }); }
   }
-  K.m(0x4a5468); K.top(0, -n * 0.22, -len + 0.5, sw, 1.1);
+  K.m(0x1a2030); K.top(0, -n * 0.22 - 0.02, -len / 2, sw, len);
   K.m(0x8a94a8); K.box(0, -18, -len / 2, hw * 2, 30, len + 0.4, { b: 0, skip: 'y' });
   K.e(0x80b8ff, 0.5, FX.soft); K.top(0, -n * 0.22 + 0.01, -len + 0.4, 2, 0.5);
   for (const s of [-1, 1]) {
-    K.m(C.mist); K.box(s * (hw - 0.12), -1.3, -len / 2, 0.26, 3.8, len, { b: 0, ao: 0.6 });
+    K.m(0x9aa6b8); K.box(s * (hw - 0.12), -1.3, -len / 2, 0.26, 3.8, len, { b: 0, ao: 0.85 });
     K.gl(C.white); K.box(s * (hw - 0.12), LOW + 0.08, -len / 2, 0.4, 0.1, len, { b: 0.02 });
     B.glass([[s * (hw - 0.12), LOW + 0.1, 0], [s * (hw - 0.12), LOW + 0.1, -len], [s * (hw - 0.12), 1.15, -len], [s * (hw - 0.12), 1.15, 0]]);
     K.au(); K.box(s * (hw - 0.12), 1.15, -len / 2, 0.08, 0.07, len, { b: 0.01 });

@@ -241,9 +241,9 @@ function planner(r) {
     }
     if (o.aisle) for (const g of [b[0] - r.x0, r.x1 - b[2], b[1] - r.z0, r.z1 - b[3]]) if (g > 0.6 && g < o.aisle) return false;
     scratch.set(clear); stamp(scratch, b);
-    return joined(scratch, o.route ?? r.route);
+    return joined(scratch, r.route);
   };
-  r.claim = (b, o = {}) => { const it = { b, ...o }; r.items.push(it); if (!o.ghost) stamp(clear, b); return it; };
+  r.claim = (b, o = {}) => { const it = { b, ...o }; r.items.push(it); stamp(clear, b); return it; };
   r.free = (x, z, rad = 0.3) => {
     if (x < r.x0 + rad || x > r.x1 - rad || z < r.z0 + rad || z > r.z1 - rad) return false;
     return !r.items.some((it) => boxDist(it.b, x, z) < rad);

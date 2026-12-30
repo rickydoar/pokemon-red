@@ -258,13 +258,11 @@ function dressCore(B, L, F, mass) {
     S.m(mul(F.coreTop, 1.25));
     const ins = 0.75;
     if (m > 2.4) for (const [px, pz, pw, pd] of [[x, z0 + ins, w - ins * 2, 0.06], [x, z1 - ins, w - ins * 2, 0.06], [x0 + ins, z, 0.06, d - ins * 2], [x1 - ins, z, 0.06, d - ins * 2]]) S.top(px, y + 0.006, pz, pw, pd);
-    const alongX = w >= d, long = Math.max(w, d);
-    // keep clear behind tall interior walls
-    const n = Math.max(1, Math.floor((long - 1) / 5.5));
-    for (let i = 0; i < n; i++) {
-      const t = (i + 0.5) / n, px = alongX ? x0 + w * t : x, pz = alongX ? z : z0 + d * t;
-      if (L.busy.some((q) => px > q[0] - 1.5 && px < q[2] + 1.5 && pz > q[1] - 1.5 && pz < q[3] + 1.5)) continue;
-      const cw = Math.min((alongX ? w / n : w) - 1.8, 4.5), cd = Math.min((alongX ? d : d / n) - 1.8, 4.5);
+    const nx = Math.max(1, Math.round((w - 1) / 6)), nz = Math.max(1, Math.round((d - 1) / 6)), sw = (w - 1.0) / nx, sd = (d - 1.0) / nz;
+    for (let i = 0; i < nx * nz; i++) {
+      const px = x0 + 0.5 + ((i % nx) + 0.5) * sw, pz = z0 + 0.5 + (((i / nx) | 0) + 0.5) * sd;
+      const cw = Math.min(sw - 0.8, 4.8), cd = Math.min(sd - 0.8, 4.8);
+      if (L.busy.some((q) => px + cw / 2 > q[0] && px - cw / 2 < q[2] && pz + cd / 2 > q[1] && pz - cd / 2 < q[3])) continue;
       if (cw < 0.8 || cd < 0.8) continue;
       const kind = F.coreKinds[(R() * F.coreKinds.length) | 0];
       corePiece(B, kind, px, y, pz, cw, cd, R, F);
