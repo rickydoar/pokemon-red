@@ -5,11 +5,17 @@ import { biomeGround } from './biome.js';
 import { biomeTexture } from './biome-tex.js';
 import * as BG from './biome-glsl.js';
 import * as MG from './massif-glsl.js';
+import { KNOBS, onKnobs } from '../gfx/knobs.js';
+
+// The ground's fade toward distant canopy follows the live grass range.
+const fadeK = { value: 1 };
+const tuneFade = () => { fadeK.value = 1 / Math.min(1.3, Math.max(0.25, KNOBS.dist)); };
+tuneFade(); onKnobs(tuneFade);
 
 export const GROUND_LIGHT = { ramp: 0.0, soft: 0.3, shade: 0xf4f0ff };
 
 const HEAD = GROUND_GLSL + /* glsl */`
-uniform sampler2D uPaint; uniform sampler2D uRock;
+uniform sampler2D uPaint; uniform sampler2D uRock; uniform float uFadeK;
 varying vec3 vTN;
 vec3 tN; float tGloss; float tCaust;
 
@@ -90,7 +96,7 @@ const FRAG = /* glsl */`
   // ---- meadow
   if (max(w.x,max(w.y,w.z)) < 1.) {
     vec3 base = groundColor(xz, B.g);
-    float fade = groundFade(dist);
+    float fade = groundFade(dist*uFadeK);
     float grassy = D.b;
     vec3 can = groundCanopy(base, B.g);
     col = mix(base, can, mix(.4, 1., fade)*grassy);
@@ -302,7 +308,7 @@ export function massifMaterial(G, M) {
   f = ins(f, 'mm*.7)), w.z));', 'mm*.7)), w.z));\n    tN = normalize(mix(tN, mN, mK*w.z));');
   return toon({
     ...GROUND_LIGHT, key: 'env-terrain-massif',
-    uniforms: { ...G.uniforms, ...M.uniforms, uPaint: { value: T.paint }, uRock: { value: T.rock }, uLitter: { value: biomeTexture() }, gFar: { value: G.far ? 1 : 0 } },
+    uniforms: { ...G.uniforms, uFadeK: fadeK, ...M.uniforms, uPaint: { value: T.paint }, uRock: { value: T.rock }, uLitter: { value: biomeTexture() }, gFar: { value: G.far ? 1 : 0 } },
     vhead: 'varying vec3 vTN;', vert: 'vTN = normalize(mat3(modelMatrix)*objectNormal);',
     fhead: S.head + MG.MASSIF_HEAD, frag: f,
     fnorm: 'normal = normalize((viewMatrix*vec4(tN,0.)).xyz);',
@@ -317,7 +323,7 @@ export function terrainMaterial(G) {
     return toon({
       ...GROUND_LIGHT,
       key: 'env-terrain-biome' + (G.lod ? '-lod' : ''),
-      uniforms: { ...G.uniforms, uPaint: { value: T.paint }, uRock: { value: T.rock }, uLitter: { value: biomeTexture() }, gFar: { value: G.far ? 1 : 0 } },
+      uniforms: { ...G.uniforms, uFadeK: fadeK, uPaint: { value: T.paint }, uRock: { value: T.rock }, uLitter: { value: biomeTexture() }, gFar: { value: G.far ? 1 : 0 } },
       vhead: 'varying vec3 vTN;',
       vert: 'vTN = normalize(mat3(modelMatrix)*objectNormal);',
       fhead: S.head,
@@ -330,7 +336,7 @@ export function terrainMaterial(G) {
   return toon({
     ...GROUND_LIGHT,
     key: 'terrain-v1',
-    uniforms: { ...G.uniforms, uPaint: { value: T.paint }, uRock: { value: T.rock } },
+    uniforms: { ...G.uniforms, uFadeK: fadeK, uPaint: { value: T.paint }, uRock: { value: T.rock } },
     vhead: 'varying vec3 vTN;',
     vert: 'vTN = normalize(mat3(modelMatrix)*objectNormal);',
     fhead: HEAD,

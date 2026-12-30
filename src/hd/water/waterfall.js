@@ -5,6 +5,7 @@ import { rng, clamp, smooth, lerp, noise } from '../../core.js';
 import { fallsShape } from './falls-shape.js';
 import { strokeTex, foamTex } from './textures.js';
 import { waterMaterial, col } from './material.js';
+import { KNOBS } from '../gfx/knobs.js';
 
 // Local frame: +Z is downstream, +X runs across the lip, Y is world height.
 
@@ -153,6 +154,26 @@ function instanced(base, n, fill) {
 let quad;
 const getQuad = () => (quad ||= new THREE.PlaneGeometry(2, 2));
 
+// Distance limits are applied from the scene's render hook, since some callers stop updating
+// a waterfall once the viewer is far away.
+const FAR = 320; // the reach the overworld gives its own cascades
+const watchers = new WeakMap();
+function watch(group, cull) {
+  let s = group; while (s.parent) s = s.parent;
+  if (!s.isScene) return false;
+  let list = watchers.get(s);
+  if (!list) {
+    watchers.set(s, (list = []));
+    const prev = s.onBeforeRender;
+    s.onBeforeRender = function (r, sc, camera, ...rest) {
+      if (camera?.isPerspectiveCamera && !camera.userData.waterReflection) for (const f of list) f(camera.position);
+      prev.call(this, r, sc, camera, ...rest);
+    };
+  }
+  list.push(cull);
+  return true;
+}
+
 export function createFalls(spec, opts) {
   const group = new THREE.Group(); group.name = 'waterfall';
   if (!spec || !Number.isFinite(spec.x) || !Number.isFinite(spec.z)) return { object: group, update() {} };
@@ -224,8 +245,8 @@ export function createFalls(spec, opts) {
   bodyMat.forceSinglePass = true;
 
   // a closed-ish volume: rear face plus the body whose edges wrap back to meet it
-  add(merge([sheet({ half: hw * 0.86, back: 0.6 * sc, kind: 2, seed: 0.3, curl: 0, bow: 0 })]), veilMat, 1);
-  add(merge([sheet({ withFeed: true, curl: 0.55 })]), bodyMat, 2);
+  const rear = sheet({ half: hw * 0.86, back: 0.6 * sc, kind: 2, seed: 0.3, curl: 0, bow: 0 });
+  const body = merge([sheet({ withFeed: true, curl: 0.55 })]);
   const front = [sheet({ half: hw * 0.92, off: 0.25 * sc, kind: 0, seed: 0.6, curl: 0.4 })];
   const nStr = Math.round(clamp(W * 0.9, 4, 12) * clamp(QUALITY.k, 0.5, 1.2));
   for (let i = 0; i < nStr; i++) {
@@ -233,7 +254,6 @@ export function createFalls(spec, opts) {
     front.push({ off: (0.35 + R() * 0.6) * sc, c, half: (0.5 + R() * 0.7) * sc, kind: 1, seed: R(), curl: 0.25, bow: 0.15, spread: 0.08 });
   }
   const strands = front.slice(1).sort((a, b) => a.off - b.off).map(sheet);
-  add(merge([front[0], ...strands]), veilMat, 3);
 
   const land = path(drop);
   // splash skirts in front of and behind the plunge line
@@ -243,8 +263,10 @@ export function createFalls(spec, opts) {
     o.x = x * (1 + v * 0.06); o.y = bottom - 0.3 + v * hgt * env; o.z = z0 + lean * v * v - 0.8 * sc * s * s;
     o.u = x; o.v = v; o.a = s; o.b = v; o.c = seed; o.d = 3;
   });
-  add(merge([skirt(land - 0.3, -0.4 * sc, 3.6 * sc, 0.2, hw * 1.15)]), veilMat, 1.5);
-  add(merge([skirt(land + 0.5 * sc, 0.9 * sc, 3.0 * sc, 0.5, hw * 1.2), skirt(land + 1.3 * sc, 1.2 * sc, 1.8 * sc, 0.8, hw * 1.25)]), veilMat, 4);
+  // Veil layers on each side of the body share one mesh; triangle order keeps their layering.
+  add(merge([rear, skirt(land - 0.3, -0.4 * sc, 3.6 * sc, 0.2, hw * 1.15)]), veilMat, 1);
+  add(body, bodyMat, 2);
+  add(merge([front[0], ...strands, skirt(land + 0.5 * sc, 0.9 * sc, 3.0 * sc, 0.5, hw * 1.2), skirt(land + 1.3 * sc, 1.2 * sc, 1.8 * sc, 0.8, hw * 1.25)]), veilMat, 3);
   const bounds = new THREE.Sphere(new THREE.Vector3(0, bottom + drop * 0.4, land), Math.max(W, drop) * 1.2);
 
   // ---------- billowing foam puffs ----------
@@ -398,15 +420,28 @@ export function createFalls(spec, opts) {
       gl_FragColor = vec4(hdDim(c*.16*m*fade*fog*smoothstep(4.,12.,d)), 1.);
     }`,
   });
-  const bow = add(getQuad(), bowMat, 8, false);
-  bow.frustumCulled = false; bow.userData.noReflect = true;
+  // the bow turns about its center to face the viewer
+  const q = getQuad(), bowGeo = new THREE.BufferGeometry();
+  bowGeo.index = q.index; bowGeo.setAttribute('position', q.attributes.position);
+  bowGeo.boundingSphere = new THREE.Sphere(new THREE.Vector3(hw * 0.25, bottom + 0.5 + rr / 2, land + 4 * sc), rr * 1.2);
+  const bow = add(bowGeo, bowMat, 8, false);
+  bow.userData.noReflect = true;
 
   const center = new THREE.Vector3(S.x, bottom + drop / 2, S.z);
+  const cull = (p) => {
+    const d = p.distanceTo(center), near = Math.hypot(p.x - S.x, p.z - S.z) < FAR * Math.max(1, KNOBS.dist);
+    for (const m of group.children) m.visible = near;
+    bow.visible = d < 200; blobs.visible = d < 300; drops.visible = d < 120;
+  };
+  let watched = false;
+  const hook = () => { if (!watched) watched = watch(group, cull); };
+  group.addEventListener('added', hook);
   return {
     object: group,
     update(dt = 0, t, camera) {
       uT.value = Number.isFinite(t) ? t : uT.value + (dt > 0 ? dt : 0);
-      if (camera?.position) { const d = camera.position.distanceTo(center); bow.visible = d < 200; blobs.visible = d < 300; drops.visible = d < 120; }
+      hook();
+      if (camera?.position) cull(camera.position);
     },
   };
 }

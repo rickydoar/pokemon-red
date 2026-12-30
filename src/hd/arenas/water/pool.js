@@ -29,7 +29,7 @@ export function bakeField(x0, z0, w, d, n, fn) {
  */
 export function createPool(o) {
   const y = o.y, sc = o.scale ?? 1;
-  const refl = QUALITY.k >= 1 && o.reflections !== false ? createReflection(y, () => true) : null;
+  const refl = o.reflections !== false ? createReflection(y, () => true, QUALITY.k >= 1) : null;
   const rip = Array.from({ length: MAXR }, () => new THREE.Vector4());
   const u = {
     uT: { value: U.uTime.value }, uField: { value: o.field.tex }, uRect: { value: o.field.rect },

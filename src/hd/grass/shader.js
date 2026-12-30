@@ -7,7 +7,18 @@ import { biomeGround } from '../terrain/biome.js';
 const VHEAD = GROUND_GLSL + /* glsl */`
 attribute vec4 aRoot;   // xy local root, z rank, w seed
 attribute vec4 aClump;  // xy clump center (local), z outward angle, w clump seed
+#ifdef USE_BATCHING
+// one sub-draw per tile (see compact.js)
+#if ! defined( GL_ANGLE_multi_draw )
+#define gl_DrawID _gl_DrawID
+uniform int _gl_DrawID;
+#endif
+uniform highp sampler2D batchingTexture;
+vec4 aTile;
+#else
 attribute vec4 aTile; // xy origin, z reference height, w quarter turns
+#endif
+uniform vec2 uGKnob;    // x density, y inverse range scale
 uniform vec3 uGCam; uniform float uGTile;
 uniform vec4 uGLod;     // x full-density radius, y falloff power, z range, w max widening
 uniform vec4 uGMorph;   // x morph start, y morph end, z target segments (0 none)
@@ -42,7 +53,7 @@ const body = (tall) => /* glsl */`
   float side = position.x, t = position.y;
   vec2 rel = root - uFieldRect.xy;
   float dist = length(vec3(root.x, aTile.z, root.y) - uGCam);
-  float keep = min(1., pow(uGLod.x/max(dist,uGLod.x), uGLod.y));
+  float keep = min(1., pow(uGLod.x/max(dist,uGLod.x), uGLod.y))*uGKnob.x;
   float vis = clamp((keep*1.25 - aRoot.z)/(.25*keep), 0., 1.);
   vis *= 1.-smoothstep(uGLod.z*.8, uGLod.z, dist);
   if (vis > 0. && rel.x > 0. && rel.y > 0. && rel.x < uFieldRect.z && rel.y < uFieldRect.w) {
@@ -168,7 +179,7 @@ const body = (tall) => /* glsl */`
       objectNormal = normalize(mix(gn, bn, ${tall ? '.35' : '.18'}*t));
 
       vec3 base = groundColor(root, B.g);
-      float fade = groundFade(dist);
+      float fade = groundFade(dist*uGKnob.y);
       vec3 col; float sheen;
       ${tall ? `
       vec3 mid = G_TALL_MID*(.85+.3*hc.w);
@@ -259,7 +270,10 @@ export function grassMaterial(G, uniforms, tall) {
   const prev = m.onBeforeCompile;
   m.onBeforeCompile = (s, r) => {
     prev(s, r);
-    s.vertexShader = s.vertexShader.replace('#include <fog_vertex>', '#include <fog_vertex>\nif (gOn < .5) gl_Position = vec4(2.,2.,2.,1.);');
+    s.vertexShader = s.vertexShader
+      .replace('#include <batching_pars_vertex>', '#ifdef USE_BATCHING\n#define G_TILED\n#undef USE_BATCHING\n#endif')
+      .replace(/void main\(\)\s*\{/, 'void main(){\n#ifdef G_TILED\naTile = texelFetch(batchingTexture, ivec2(gl_DrawID % 64, gl_DrawID / 64), 0);\n#endif')
+      .replace('#include <fog_vertex>', '#include <fog_vertex>\nif (gOn < .5) gl_Position = vec4(2.,2.,2.,1.);');
   };
   return m;
 }

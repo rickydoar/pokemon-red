@@ -1,5 +1,8 @@
 import * as THREE from 'three';
 import { QUALITY } from '../shared.js';
+import { KNOBS } from '../gfx/knobs.js';
+import { createBatch } from './batch.js';
+import { mirrorReach } from '../water/reflect.js';
 
 // Chunked terrain with distance LOD for large fields. Each chunk owns one vertex buffer and
 // swaps index buffers; skirts hide cracks between neighbours of different detail.
@@ -28,7 +31,8 @@ export function buildLodChunks(F, G, material, { size = 64, cut = null, alt = nu
     const mx = x0 + ((i0 + i1) / 2) * step, mz = z0 + ((j0 + j1) / 2) * step;
     if (cut && mx > cut[0] && mx < cut[2] && mz > cut[1] && mz < cut[3]) continue;
     const w = i1 - i0 + 1, h = j1 - j0 + 1, rim = 2 * (w + h), nv = w * h + rim;
-    const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3);
+    const pa = new THREE.BufferAttribute(new Float32Array(nv * 3), 3), na = new THREE.BufferAttribute(new Float32Array(nv * 3), 3);
+    const pos = pa.array, nor = na.array;
     let lo = 1e9, hi = -1e9;
     for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
       const k = (j0 + j) * nx + i0 + i, o = (j * w + i) * 3, y = H[k];
@@ -60,13 +64,12 @@ export function buildLodChunks(F, G, material, { size = 64, cut = null, alt = nu
       }
       return Math.max(m * 0.35, (sum / c) * 2);
     });
-    const pa = new THREE.BufferAttribute(pos, 3), na = new THREE.BufferAttribute(nor, 3);
     const box = new THREE.Box3(new THREE.Vector3(x0 + i0 * step, lo - 4, z0 + j0 * step), new THREE.Vector3(x0 + i1 * step, hi, z0 + j1 * step));
     const sphere = box.getBoundingSphere(new THREE.Sphere());
     const geos = [];
     const build = (l) => {
       if (geos[l]) return geos[l];
-      const s = LEVELS[l], U = axis(0, w - 1, s), V = axis(0, h - 1, s);
+      const s = LEVELS[l], U = axis(0, w - 1, s), V = axis(0, h - 1, s), pos = pa.array;
       const idx = new (nv > 65535 ? Uint32Array : Uint16Array)(((U.length - 1) * (V.length - 1) + 2 * (U.length + V.length)) * 6);
       let q = 0;
       for (let j = 0; j < V.length - 1; j++) for (let i = 0; i < U.length - 1; i++) {
@@ -92,55 +95,60 @@ export function buildLodChunks(F, G, material, { size = 64, cut = null, alt = nu
     const mesh = new THREE.Mesh(build(2), inAlt ? alt.material : material);
     mesh.receiveShadow = true; mesh.matrixAutoUpdate = false;
     group.add(mesh);
-    chunks.push({ mesh, box, err, build, l: 2, k: inAlt ? 0.6 : 1, ci, cj, merged: false });
+    chunks.push({ mesh, box, err, build, l: 2, k: inAlt ? 0.6 : 1, ci, cj, merged: false, far: 2, sphere, pa, na, cells: (w - 1) * (h - 1) });
   }
 
-  // Distant chunks of the same material are drawn together in blocks of 3 x 3.
+  const tol = 0.006 / Math.sqrt(QUALITY.k), near = 30 * Math.sqrt(QUALITY.k);
+
+  // Distant chunks of the same material settle on a coarse level together, in blocks of 3 x 3.
   const blocks = new Map();
   for (const c of chunks) {
     const key = `${Math.floor(c.ci / 3)},${Math.floor(c.cj / 3)},${c.k}`;
-    if (!blocks.has(key)) blocks.set(key, { list: [], box: new THREE.Box3(), mesh: null, on: false });
+    if (!blocks.has(key)) blocks.set(key, { list: [], box: new THREE.Box3(), on: false });
     const b = blocks.get(key); b.list.push(c); b.box.union(c.box);
+    c.far = c.err[3] <= 190 * tol * c.k ? 3 : 2;
   }
-  const merge = (b) => {
-    const gs = b.list.map((c) => c.build(c.err[3] <= 190 * tol * c.k ? 3 : 2)); let ni = 0;
-    for (const g of gs) ni += g.index.count;
-    const pos = new Float32Array(ni * 3), nor = new Float32Array(ni * 3), idx = new Uint32Array(ni); let v = 0, q = 0;
-    for (const g of gs) {
-      const P = g.attributes.position.array, N = g.attributes.normal.array, map = new Int32Array(P.length / 3).fill(-1);
-      for (const i of g.index.array) {
-        if (map[i] < 0) { map[i] = v++; for (let k = 0; k < 3; k++) { pos[map[i] * 3 + k] = P[i * 3 + k]; nor[map[i] * 3 + k] = N[i * 3 + k]; } }
-        idx[q++] = map[i];
-      }
-    }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(pos.slice(0, v * 3), 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor.slice(0, v * 3), 3)); g.setIndex(new THREE.BufferAttribute(idx, 1));
-    g.boundingBox = b.box; g.boundingSphere = b.box.getBoundingSphere(new THREE.Sphere());
-    const m = new THREE.Mesh(g, b.list[0].mesh.material); m.receiveShadow = true; m.matrixAutoUpdate = false; group.add(m);
-    return m;
-  };
 
-  const tol = 0.006 / Math.sqrt(QUALITY.k), near = 30 * Math.sqrt(QUALITY.k);
+  // Every chunk of one material is drawn in a single call.
+  const show = (c, l) => { c.mesh.geometry = c.build(l); c.part.key = l; };
+  for (const mat of new Set(chunks.map((c) => c.mesh.material))) {
+    const list = chunks.filter((c) => c.mesh.material === mat);
+    let nv = 0, cells = 0;
+    for (const c of list) { nv += c.pa.count; cells += c.cells; }
+    const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3);
+    // room for the coarser levels of every chunk and the finest level of those nearby
+    const B = createBatch(group, mat, pos, nor, Math.ceil(cells * 6 * 0.45) + 400000);
+    let v = 0;
+    for (const c of list) {
+      const n = c.pa.count * 3;
+      pos.set(c.pa.array, v * 3); nor.set(c.na.array, v * 3);
+      c.pa.array = pos.subarray(v * 3, v * 3 + n); c.na.array = nor.subarray(v * 3, v * 3 + n);
+      const p = (c.part = B.add({ mesh: c.mesh, box: c.box, sphere: c.sphere, base: v, key: c.l, source: () => c.build(p.key).index.array }));
+      v += c.pa.count;
+    }
+  }
+
   const cam = new THREE.Vector3(), last = new THREE.Vector3(1e9, 0, 0);
+  let reach = 1;
   function update(p) {
-    if (p.distanceToSquared(last) < 4) return;
-    last.copy(p);
+    if (p.distanceToSquared(last) < 4 && reach === KNOBS.dist) return;
+    last.copy(p); reach = KNOBS.dist;
     for (const b of blocks.values()) {
       if (b.list.length < 3) continue;
       const on = b.box.distanceToPoint(p) > (b.on ? 170 : 190) * (b.list[0].k < 1 ? 1.6 : 1);
       if (on === b.on) continue;
-      b.on = on; (b.mesh ||= merge(b)).visible = on;
-      for (const c of b.list) { c.merged = on; c.mesh.visible = !on; }
+      b.on = on;
+      for (const c of b.list) { c.merged = on; show(c, on ? c.far : c.l); }
     }
     for (const c of chunks) {
       if (c.merged) continue;
-      const d = c.box.distanceToPoint(p);
+      const d = c.box.distanceToPoint(p) / reach;
       let l = 0;
       // allow a fixed screen-space error; never coarsen the ground right around the viewer
       const budget = (d * tol + (d > near ? 0.05 : 0.012)) * c.k;
       while (l < LEVELS.length - 1 && c.err[l + 1] <= budget * (l < c.l ? 1.15 : 0.9)) l++;
       if (d > 450) l = Math.max(l, 2);
-      if (l !== c.l) { c.l = l; c.mesh.geometry = c.build(l); }
+      if (l !== c.l) { c.l = l; show(c, l); }
     }
   }
   let hooked = null;
@@ -155,19 +163,22 @@ export function buildLodChunks(F, G, material, { size = 64, cut = null, alt = nu
   }
   group.addEventListener('added', hook);
   // The parent may not be in a scene yet when we are added, so also check from the first draw.
-  for (const c of chunks) c.mesh.onBeforeRender = (r, sc, camera) => {
-    if (hooked || camera.userData.waterReflection) return;
-    hook(); update(cam.setFromMatrixPosition(camera.matrixWorld));
-  };
+  for (const m of group.children) if (m.isBatchedMesh) {
+    const draw = m.onBeforeRender;
+    m.onBeforeRender = (r, sc, camera, ...rest) => {
+      if (!hooked && !camera.userData.waterReflection) { hook(); update(cam.setFromMatrixPosition(camera.matrixWorld)); }
+      draw(r, sc, camera, ...rest);
+    };
+  }
   group.userData.update = (camera) => { if (camera) update(camera.position); };
   // The mirror pass uses coarser chunks and none far away.
   group.userData.mirror = (on, p) => {
+    const k = mirrorReach();
     for (const c of chunks) {
-      if (c.merged) continue;
-      if (on) { c.mesh.visible = c.box.distanceToPoint(p) < (c.k < 1 ? 300 : 160); c.mesh.geometry = c.build(Math.min(3, c.l + 1)); }
-      else { c.mesh.visible = true; c.mesh.geometry = c.build(c.l); }
+      if (c.merged) { c.mesh.visible = !on || c.k < 1; continue; }
+      if (on) { c.mesh.visible = c.box.distanceToPoint(p) < (c.k < 1 ? 300 : 160) * k; show(c, Math.min(3, c.l + (k < 1 ? 2 : 1))); }
+      else { c.mesh.visible = true; show(c, c.l); }
     }
-    for (const b of blocks.values()) if (b.on) b.mesh.visible = !on || b.list[0].k < 1;
   };
   return group;
 }
