@@ -73,7 +73,7 @@ export function tunnelStory(api) {
     api.setFlag('lav_tourist'); await api.item('revive', 2); api.mark('lav_tourist');
   } });
 
-  api.mon(A, 'lav_onix', 'onix', P.onix, { r: 5, scale: 1.1, solid: 1.4, when: () => !has('lav_onix'), talk: async () => {
+  api.mon(A, 'lav_onix', 'onix', P.onix, { r: 5, scale: 1.4, solid: 1.5, when: () => !has('lav_onix'), talk: async () => {
     api.cry(api.DEX.onix.no); api.sfx('rock');
     if (!await api.ask('', 'The cavern wall shifts. A huge Onix uncoils from its den! Stand your ground?')) return;
     const r = await api.wild('onix', 28, { biome: 'cave', mon: { iv: 28 } });

@@ -37,7 +37,6 @@ export const PLANT = {
 };
 
 const [x0, z0, x1, z1] = PLANT.yard;
-export const inPlant = (x, z) => x > 74 && z > -66 && z < 26;
 export const inYard = (x, z) => x > x0 + 1 && x < x1 && z > z0 && z < z1;
 
 export const plantGround = [

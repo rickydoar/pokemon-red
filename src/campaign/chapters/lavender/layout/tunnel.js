@@ -1,4 +1,4 @@
-import { at, beside, N, S } from './util.js';
+import { at, beside, N } from './util.js';
 
 // Rock Tunnel. Entered at the south end (from Route 10) and left at the north end (to Lavender Town).
 // The main passage winds through four chambers.

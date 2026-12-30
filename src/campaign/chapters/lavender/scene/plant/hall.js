@@ -1,5 +1,5 @@
 import { wall, hole } from '../../../../../hd/town/parts.js';
-import { C, PX, PI, HP, TAU, seg, cnt, conc, paint, steel, glow, plain, bx, strut, ring, disc, quadZ, boltPts, insulator, hanger, pipe, girder, ivy, vine, clump, shrub, sapling, rubble, rebar, mul } from './kit.js';
+import { C, PX, PI, HP, TAU, seg, cnt, conc, steel, glow, plain, bx, strut, ring, disc, quadZ, boltPts, insulator, hanger, pipe, ivy, vine, clump, shrub, sapling, rubble, rebar, mul } from './kit.js';
 
 // The derelict turbine hall: a brick power station with a stepped central tower, tall stacks and a caved-in wing.
 

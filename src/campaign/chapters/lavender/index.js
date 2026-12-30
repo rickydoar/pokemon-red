@@ -24,7 +24,6 @@ export default {
     tower3: dress(tower3, towerLook.tower3),
     '@rt_center': { name: 'Rock Tunnel Center', guest: ['Weary Hiker', 'hiker2', 'I walked into Rock Tunnel without a light and spent an hour apologizing to a stalagmite.'] },
     '@lav_center': { guest: ['Mourner', 'granny', 'I come every spring to visit my old Growlithe. This year the tower feels colder than I remember.'] },
-    '@lav_mart': {},
   },
   goals, story,
 };
