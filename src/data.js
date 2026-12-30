@@ -1,4 +1,5 @@
 import { clamp, rand, randi, pick } from './core.js';
+import { canLearn } from './compat.js';
 
 export const TYPES = {
   normal: ['#b8b09a', { rock: 0.5, steel: 0.5 }],
@@ -184,7 +185,7 @@ export function addExp(m, amt) {
   }
   return ups;
 }
-export const learnable = (m, lv) => DEX[m.id].learn.filter(([l, id]) => l === lv && !m.moves.some((x) => x.id === id)).map(([, id]) => id);
+export const learnable = (m, lv) => DEX[m.id].learn.filter(([l, id]) => l === lv && canLearn(m.id, id) && !m.moves.some((x) => x.id === id)).map(([, id]) => id);
 export const nameOf = (m) => m.nick || DEX[m.id].name;
 export function calcStats(m) {
   const b = DEX[m.id].base, L = m.lv;
@@ -193,7 +194,7 @@ export function calcStats(m) {
 }
 export function movesAt(id, lv) {
   const list = [];
-  for (const [l, mid] of DEX[id].learn) if (l <= lv && !list.includes(mid)) list.push(mid);
+  for (const [l, mid] of DEX[id].learn) if (l <= lv && canLearn(id, mid) && !list.includes(mid)) list.push(mid);
   // keep recent moves, but ensure at least one damaging move
   let out = list.slice(-4);
   if (!out.some((x) => MOVES[x].pow)) out[0] = list.filter((x) => MOVES[x].pow).pop();

@@ -2,6 +2,7 @@ import { anim, wait, ease, rand, randi, clamp, lerp, damp, clock, hit, patch } f
 import { FX, V3 } from './fx.js';
 import { G, give, count, see, addMon, lead } from './state.js';
 import { DEX, MOVES, ITEMS, STATUS, STATNAMES, typeColor, effectiveness, nameOf, mkMove, setSpecies, evoFor, useItem, battler, speedOf, stageMul, calcDamage, aiChoose, catchChance, expGain, expFor, addExp } from './data.js';
+import { canLearn, refusal } from './compat.js';
 import { makeCreature, makeHuman, loadCreatures } from './models.js';
 import { sfx, cry, music } from './audio.js';
 import { getArena } from './arena.js';
@@ -22,6 +23,7 @@ export const moveLine = (id) => { const m = MOVES[id]; return `${types([m.type])
 export async function learnMove(m, id, tell) {
   if (m.moves.some((x) => x.id === id)) return false;
   const nm = MOVES[id].name;
+  if (!canLearn(m.id, id)) { await tell?.(refusal(m, id, nameOf(m), nm)); return false; }
   if (m.moves.length < 4) { m.moves.push(mkMove(id)); sfx('item'); await tell(`${nameOf(m)} learned ${nm}!`); return true; }
   let idx;
   if (G.autoBattle || G.battle?.scripted) { const sc = (i) => MOVES[i].pow * (DEX[m.id].types.includes(MOVES[i].type) ? 1.5 : 1); let w = 0; m.moves.forEach((x, i) => { if (sc(x.id) < sc(m.moves[w].id)) w = i; }); idx = sc(id) > sc(m.moves[w].id) ? w : -1; }
@@ -56,7 +58,7 @@ export async function evolve(m, to) {
   await fade(0);
   for (const id of evoMoves(m, from)) await learnMove(m, id, G.tell);
 }
-const evoMoves = (m, from) => DEX[m.id].learn.filter(([l, id]) => l <= m.lv && !DEX[from].learn.some((e) => e[1] === id) && !m.moves.some((x) => x.id === id)).slice(0, 3).map((e) => e[1]);
+const evoMoves = (m, from) => DEX[m.id].learn.filter(([l, id]) => l <= m.lv && canLearn(m.id, id) && !DEX[from].learn.some((e) => e[1] === id) && !m.moves.some((x) => x.id === id)).slice(0, 3).map((e) => e[1]);
 
 // ======================= battle =======================
 export function runBattle(opts) { return new Battle(opts).run(); }
