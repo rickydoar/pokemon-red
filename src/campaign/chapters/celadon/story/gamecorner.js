@@ -27,7 +27,6 @@ export default function story(api) {
     { id: 'mon2', mon: api.or('scyther', 'mrmime'), lv: 26, cost: 300 },
     { id: 'mon3', mon: 'jynx', lv: 25, cost: 250 },
     { id: 'candy', item: 'rarecandy', n: 2, cost: 120, again: true },
-    { id: 'balls', item: 'ultraball', n: 5, cost: 100, again: true },
   ];
   const label = (p) => (p.mon ? `${api.DEX[p.mon].name} (Lv ${p.lv})` : `${p.n > 1 ? p.n + '× ' : ''}${api.ITEMS[p.item].name}`);
   api.npc(A, 'cel_prize', 'Prize Clerk', 'clerk2', AT.prize, { r: 3.8, talk: async () => {
