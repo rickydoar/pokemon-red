@@ -5,7 +5,7 @@ import { cry, music } from '../audio.js';
 import { el, esc, icon, uiAfter } from '../ui.js';
 import { stageOf } from '../hd/vfx/stage.js';
 import { V, TAU, cnt, seg, rdir, ease, clamp, lerp, rand, SH, PAL, GEO, play, mid, size, rad, sigil, helices, sweep, implode, camRight, camUp, orbit } from '../hd/battle/fx.js';
-import { snd, ring, groundRing, flare, glowAt, cracks, sparks, glints, dust, drops, leaves, gather, crown, splash, slash, streak, pillar } from '../hd/vfx/kit.js';
+import { snd, ring, groundRing, flare, glowAt, cracks, sparks, glints, dust, drops, leaves, gather, crown, slash, streak, pillar } from '../hd/vfx/kit.js';
 import { sprite, mote, rays, shaft } from './vfx-props.js';
 import { contain, extents } from '../hd/battle/framing.js';
 import { CREST } from '../hd/battle/ceremony.js';
@@ -70,15 +70,15 @@ const STYLES = {
   // Serpents rise out of a whirl of water and light.
   rise({ S, s, o, pal, K, R }) {
     return { dur: 1.2, start() {
-      snd('water'); crown(S, s.home, R + 1.6, 1.6 * K, { pal, life: 1.1, glow: 0.6 });
-      helices(S, s.home, R + 0.7, s.h + 1.5, 1.3, pal, 4, 0.16 * K, { turns: 1.4 });
-      S.emit(0.9, 60, () => drops(S, V(s.home.x, 0.3, s.home.z), 1.5, 5, { up: 6, jit: R }));
+      snd('water'); crown(S, s.home, R + 0.8, 0.8 * K, { pal, life: 1.0, glow: 0.5 });
+      helices(S, s.home, R + 0.5, s.h + 1, 1.3, pal, 3, 0.08 * K, { turns: 1.4 });
+      S.emit(0.9, 40, () => drops(S, V(s.home.x, 0.3, s.home.z), 1.5, 5, { up: 6, jit: R }));
       S.ripple(s.home, 1.5);
     }, step(t) {
       const k = ease.out(seg(t, 0, 0.8));
       o.position.y = -s.h * (1 - k); o.rotation.y = (1 - k) * TAU * 0.75;
-      s.c.flash(pal[2], 2.2 * (1 - seg(t, 0.3, 0.9)));
-    }, end() { splash(S, V(s.home.x, 0.4, s.home.z), 0.8 * K, { pal }); } };
+      s.c.flash(pal[2], 1.2 * (1 - seg(t, 0.2, 0.8)));
+    }, end() { drops(S, V(s.home.x, 0.4, s.home.z), 30, 5, { up: 5, jit: R }); groundRing(S, s.home, R + 3, { pal, life: 0.7 }); } };
   },
   // Dragonite lands from the sky.
   drop({ S, s, o, pal, K, R }) {
@@ -87,7 +87,7 @@ const STYLES = {
       snd('whoosh');
       for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU, q = V(s.home.x + Math.cos(a) * R, 0, s.home.z + Math.sin(a) * R); streak(S, q.clone().setY(14), q.clone().setY(1), { pal, r: 0.12, life: 0.7, len: 0.5, ease: ease.in }); }
     }, step(t) {
-      o.position.y = 12 * (1 - ease.in(seg(t, 0, 0.55)));
+      o.position.y = 7 * (1 - ease.in(seg(t, 0, 0.55)));
       if (t >= 0.55 && !hit) {
         hit = true; snd('bighit'); S.shake(1.1); S.grassWave(s.home, 14, 1);
         S.post({ ab: 0.4, blur: 0.4, shock: 0.8, at: mid(s) });
@@ -105,7 +105,7 @@ const STYLES = {
     }, step(t) {
       o.scale.setScalar(Math.max(0.01, s.s * ease.back(seg(t, 0.1, 0.6))));
       o.position.y = Math.abs(Math.sin(seg(t, 0.4, 1) * Math.PI * 2)) * 0.35 * (1 - t * 0.5);
-      s.c.flash(pal[2], 2.5 * (1 - seg(t, 0.3, 0.8)));
+      s.c.flash(pal[2], 1.4 * (1 - seg(t, 0.2, 0.7)));
     } };
   },
   // Scyther cuts across the field in a zigzag.
@@ -203,7 +203,7 @@ export async function rareEntrance(B, s) {
 
     await D.path('rare', total, (k, p, l, u = k) => {
       const t = u * total;
-      if (t >= OMEN && !started) { core.dead = true; pillar(S, s.home, R + 0.9, 14, { pal, life: 0.9, glow: 0.7 }); flare(S, c, 1.6 * K, { pal, life: 0.3, sx: 1.8, glow: 0.8 }); begin(); }
+      if (t >= OMEN && !started) { core.dead = true; if (L.enter !== 'dash' && L.enter !== 'charge') pillar(S, s.home, R + 0.9, 14, { pal, life: 0.8, glow: 0.6 }); flare(S, c, 1.6 * K, { pal, life: 0.3, sx: 1.8, glow: 0.8 }); begin(); }
       if (started && !shown) style.step(seg(t, OMEN, OMEN + style.dur));
       if (t >= OMEN + style.dur) reveal();
       const q = ease.out(seg(t, 0, OMEN + style.dur + 0.6)), slide = ease.io(seg(t, OMEN + style.dur - 0.1, OMEN + style.dur + 0.6));
@@ -213,7 +213,7 @@ export async function rareEntrance(B, s) {
       const F = contain(B.arena, p, l, fov, 0.5), T = Math.tan((F * Math.PI) / 360), len = p.distanceTo(l);
       // Make room for the title: beside the subject on wide screens, below it on tall ones.
       f.subVectors(l, p).normalize(); right.crossVectors(f, V(0, 1, 0)).normalize(); up.crossVectors(right, f);
-      if (tall) l.addScaledVector(up, -0.3 * slide * T * len); else l.addScaledVector(right, -0.36 * slide * T * aspect * len);
+      if (tall) l.addScaledVector(up, -0.3 * slide * T * len); else l.addScaledVector(right, -0.42 * slide * T * aspect * len);
       return F;
     }, { e: ease.lin, skip: true, focus: at, hand: 0.4 });
     reveal();
