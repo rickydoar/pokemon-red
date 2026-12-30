@@ -37,7 +37,7 @@ const at = {
 
 const trails = [
   // behind the Cut tree: the hidden cottage
-  { id: 'fuch_cottage', kind: 'spur', w: 2, pts: [[60, -106], [60, -119], [60, -128], [60, -136, 4], [60, -145, 10]], name: 'Featherlight Cottage', sub: 'A quiet house above Route 16', path: 0.8 },
+  { id: 'fuch_cottage', kind: 'spur', w: 2, pts: [[60, -106], [60, -119], [60, -140]], goal: [60, -143], goalR: 9, name: 'Featherlight Cottage', sub: 'A quiet house above Route 16', path: 0.8 },
   // scenic loop on the east side of the descent
   { id: 'fuch_overlook', kind: 'loop', w: 3.2, pts: [[-30, -24], [-8, -16], [10, 8, 8], [0, 30], [-30, 32]], name: 'Seabreeze Overlook', sub: 'A rest stop for tired legs', goal: [10, 8] },
   // dead end west
@@ -66,6 +66,7 @@ export default {
     { disc: [-28, 100, 11] },
     { path: R18, w: 8 },
     { disc: [44, 102, 11] },
+    { disc: [60, -145, 10] },
   ],
   trails,
   roads: [
