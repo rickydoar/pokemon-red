@@ -47,10 +47,12 @@ export function buildArea(D, standard) {
   A.blockViews = new Map();
   const cols = D.blocks.map((b) => {
     const c = b.box ? { x: b.x, z: b.z, hw: b.box[0], hd: b.box[1], ry: b.yaw || 0, c: Math.cos(b.yaw || 0), s: Math.sin(b.yaw || 0), tall: 0 } : { x: b.x, z: b.z, r: b.r, tall: 0 };
-    A.addCol(c);
+    c.nav = true; A.addCol(c);
     const v = G.noRender ? null : makeBlock(A, b); if (v) A.blockViews.set(b, v);
     return [b, c];
   });
+  // navigation routes through obstacles, open or not
+  if (cols.length) A.navBlocked = (x, z, r) => { const was = cols.map(([, c]) => c.off); for (const [, c] of cols) c.off = true; const hit = A.blocked(x, z, r); cols.forEach(([, c], i) => (c.off = was[i])); return hit; };
   A.syncBlocks = () => { for (const [b, c] of cols) { c.off = isOpen(b); A.blockViews.get(b)?.reset(c.off); } };
   A.syncBlocks();
   if (D.tick) A.updaters.push((dt) => { if (G.area === A && G.mode === 'play') D.tick(G.campaign.api, dt, A); });
