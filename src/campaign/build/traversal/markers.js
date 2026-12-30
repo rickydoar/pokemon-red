@@ -51,7 +51,7 @@ function decal(A, p, R) {
   for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) {
     const u = (i / n) * 2 - 1, v = (j / n) * 2 - 1, lx = u * R, lz = v * R;
     const x = p.x + lx * c + lz * s, z = p.z - lx * s + lz * c;
-    const y = wet ? (A.field?.waterY ?? -0.9) + 0.12 : Math.max(A.ground(x, z), A.ground(p.x, p.z) - 1.5) + (A.indoor ? 0.1 : 0.12);
+    const y = wet ? (A.field?.waterY ?? -0.9) + 0.3 : Math.max(A.ground(x, z), A.ground(p.x, p.z) - 1.5) + (A.indoor ? 0.1 : 0.12);
     pos.push(x, y, z); uv.push(u, v);
     if (i && j) { const b = j * (n + 1) + i; idx.push(b - n - 2, b - n - 1, b, b - n - 2, b, b - 1); }
   }
@@ -76,7 +76,7 @@ export function createMarkers({ P }) {
     if (G.showcase || G.noRender) return;
     const room = A.indoor && !A.cave;
     list = (A.travMarks ||= Object.values(portalsOf(A.id)).filter((p) => p.mark !== false).map((p) => {
-      const small = !!p.door || room || p.r < 1.6, R = p.markR ?? (small ? 1.0 : clamp(p.r * 0.85, 1.2, 2.2));
+      const small = !!p.door || room || p.r < 1.6, R = p.markR ?? (small ? 1.0 : A.onWater?.(p.x, p.z) ? clamp(p.r, 2.5, 4) : clamp(p.r * 0.85, 1.2, 2.2));
       const d = decal(A, p, R); A.scene.add(d);
       const y = A.onWater?.(p.x, p.z) ? A.field?.waterY ?? -0.9 : A.ground(p.x, p.z);
       return { p, decal: d, y, R, wet: !!A.onWater?.(p.x, p.z), h: p.tagY ?? (room ? 1.8 : A.indoor ? 2.6 : p.door ? 3.6 : 3.0), range: room ? 9 : A.indoor ? 22 : p.door ? 16 : 34, vis: 0, hot: 0, shut: false, tag: null, key: '' };

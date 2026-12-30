@@ -8,7 +8,7 @@ import { fxOf, splash, PREMULT } from './fx.js';
 
 // The surf mount: a gentle, long-necked sea creature with a knobbed shell, and the wake it leaves.
 
-const BLUE = 0x5aa8e8, BLUE2 = 0x4a92dc, CREAM = 0xf8e8bc, CREAM2 = 0xe6cc9c, SHELL = 0xc8c4cc, SHELL2 = 0xaaa6b4, KNOB = 0xd0ccd6;
+const BLUE = 0x5aa8e8, BLUE2 = 0x4a92dc, CREAM = 0xf8e8bc, CREAM2 = 0xe6cc9c, SHELL = 0xa8a4b4, SHELL2 = 0x8c889c, KNOB = 0xb8b4c2;
 /** Waterline sits this far above the mount's origin. */
 export const WATERLINE = 0.15;
 /** Where the rider sits. */

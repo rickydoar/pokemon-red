@@ -4,7 +4,7 @@ import { G } from '../../../state.js';
 import { lantern } from '../../../hd/town/parts.js';
 import { barrel, crate } from '../../../hd/town/props.js';
 import { FX, CFX, TAU, HP, mul, mix, boulder, limb, crystals, seg, count, geo, skinMesh } from './kit.js';
-import { plaque, board, fingerpost, tunnel, seal, archAt, flagstones } from './sitekit.js';
+import { plaque, fingerpost, tunnel, seal, archAt, flagstones } from './sitekit.js';
 
 // Entrances to Diglett's Cave and Cerulean Cave.
 
@@ -204,8 +204,14 @@ export function ceruleanCave(S) {
       const f = (t) => [lerp(-2, 2, t), 1.0 - Math.sin(t * Math.PI) * 0.3, z0 + 1.6];
       k.mat(i % 2 ? 0x2a2a30 : 0xf0c030, 'plain'); k.beam(f(i / 10), f((i + 1) / 10), 0.03, 0.14, { ext: 0.02, b: 0 });
     }
+    // warning triangle hung from the tape
+    k.push(0, 0.72, z0 + 1.66);
+    const tri = (r) => [[-r, -r * 0.6], [r, -r * 0.6], [0, r * 1.1]];
+    k.mat(0x2a2a30, 'plain'); k.extrude(tri(0.5), -0.03, 0.03, { b: 0.01 });
+    k.mat(0xf0c030, 'plain'); k.extrude(tri(0.4), 0.03, 0.05, { b: 0 });
+    k.mat(0x2a2a30, 'plain'); k.box(0, 0.06, 0.06, 0.07, 0.24, 0.02, { b: 0 }); k.box(0, -0.14, 0.06, 0.07, 0.07, 0.02, { b: 0 });
+    k.pop();
   }));
   S.when(false, shut);
-  board(S, 3.7, 0.9, -0.35, 'DANGER', { w: 1.9, h: 0.7, y: 1.6, bg: '#e8b830', fg: '#2a2030', edge: '#2a2030', shadow: 'rgba(255,255,255,0.3)', post: 0x5a4a44, roof: false });
   S.motes = { x: S.wx(0, z0 + 0.5), y: S.y, z: S.wz(0, z0 + 0.5), col: 0xb080ff };
 }

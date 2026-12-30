@@ -9,3 +9,4 @@ body:not(.play) #tmarks, #ui.wiping #tmarks, #ui:has(.overlay) #tmarks, #ui:has(
 .tmark i { width: 0; height: 0; margin-top: -1px; border: 0.4em solid transparent; border-top-color: color-mix(in srgb, var(--c) 70%, transparent); border-bottom: 0; }
 .tmark.shut span { opacity: 0.85; }
 html.mobile .tmark span { font-size: 13px; padding: 5px 12px 5px 9px; }
+body[data-surfing] .t-jump { visibility: hidden; }
