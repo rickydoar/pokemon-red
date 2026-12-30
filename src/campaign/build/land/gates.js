@@ -231,20 +231,17 @@ function safari(C, w, text, o) {
 
 // ---------- cave mouth ----------
 function cave(C, w, text, o) {
-  const { K } = C, col = o.stone || 0xa89c8c, r = Math.min(w, 2.6), y = 2.2;
+  const { K } = C, col = o.stone || 0x9c9284, r = Math.min(w, 2.6), y = 2.2;
   // dark throat
   K.mat(0x14121a, 'plain'); K.extrude(archPts(r * 2, y + r), -2.6, -2.5, { b: 0 });
   K.mat(mul(col, 0.5), 'stone');
   K.grid(12, 4, (u, v) => { const a = u * Math.PI, px = Math.cos(a) * (r + 0.1), py = y + Math.sin(a) * (r + 0.1); return [px, u === 0 || u === 1 ? -0.5 : py, -v * 2.6, 1 - v * 0.85]; }, { two: true, su: 8, sv: 3 });
   for (const s of [-1, 1]) K.grid(1, 4, (u, v) => [s * (r + 0.1), -0.5 + u * (y + 0.5), -v * 2.6, 1 - v * 0.85], { two: true, su: 3, sv: 3 });
-  // rough boulders framing the opening
-  const rock = (x, yy, z, s, sy = 1) => { K.mat(K.vary(col, 0.1), 'stone'); K.push(x, yy, z, K.rnd(0, 6), K.rnd(-0.2, 0.2), K.rnd(-0.2, 0.2), [1.1, sy, 0.9]); K.lathe(0, -s, 0, [[s * 0.8, 0, 0.7], [s, s * 0.5, 0.85], [s * 0.92, s * 1.1, 1], [s * 0.98, s * 1.2, 0.9], [s * 0.75, s * 1.8, 1.05], [s * 0.4, s * 2, 1.1], [0, s * 2.05, 1.1]], 6, { crease: 0.95 }); K.pop(); };
-  for (let i = 0; i <= 10; i++) { const a = (i / 10) * Math.PI; rock(Math.cos(a) * (r + 0.9), y + Math.sin(a) * (r + 0.8), -0.3 - K.rnd(0, 0.5), 1.2 + K.rnd(0, 0.5)); }
-  for (const s of [-1, 1]) {
-    rock(s * (r + 0.9), 0.8, -0.2, 1.3, 1.3); rock(s * (r + 2.6), 1.5, -1.4, 2.2, 1.3); rock(s * (r + 4.2), 0.8, -2.2, 2.0); rock(s * (r + 1.8), 4.2, -1.8, 2.0);
-    rock(s * (r + 1.6), 0.2, 1.0, 0.6);
-  }
-  rock(0, y + r + 2.2, -2.2, 2.6, 0.8); rock(0, 2.5, -4.6, 3.4);
+  // a core of rock behind the opening; crags from the nature set cover it
+  const rock = (x, yy, z, s, sy = 1) => { K.mat(K.vary(col, 0.1), 'stone'); K.push(x, yy, z, K.rnd(0, 6), K.rnd(-0.25, 0.25), K.rnd(-0.25, 0.25)); K.ball(0, 0, 0, s * 1.15, s * sy, s, 7, 5, { wob: 0.25, ao: 0.4 }); K.pop(); };
+  for (let i = 0; i <= 8; i++) { const a = (i / 8) * Math.PI; rock(Math.cos(a) * (r + 0.8), y + Math.sin(a) * (r + 0.7), -0.9, 1.1, 0.85); }
+  for (const s of [-1, 1]) { rock(s * (r + 0.9), 0.8, -0.8, 1.2, 1.3); rock(s * (r + 2.4), 1.2, -2.6, 2.2, 1.2); }
+  rock(0, 2.5, -5.0, 3.4);
   // timber shoring
   K.mat(0x7a5a40, 'wood');
   for (const s of [-1, 1]) { K.box(s * (r - 0.25), 1.6, 0.2, 0.36, 3.8, 0.36, { b: 0.05, ao: 0.2 }); K.beam([s * (r - 0.25), 2.6, 0.2], [s * (r - 1.1), 3.4, 0.2], 0.2, 0.2); }
@@ -298,7 +295,7 @@ const STYLES = { timber, stone: stoneGate, civic, shrine, safari, cave, buoy: se
 /**
  * Builds the default gateway of portal `g` (see terrain.js). Returns the half width used.
  */
-export function buildGate(ctx, g, T) {
+export function buildGate(ctx, g, T, items) {
   const { A, site } = ctx, p = g.p;
   const style = STYLES[g.kind] ? g.kind : STYLES[T.gate] ? T.gate : 'timber';
   const w = clampW(p.w ?? (style === 'landing' ? g.half || 3 : Math.max(3.2, Math.min(4.2, (p.r || 2.2) + 1.2))));
@@ -313,7 +310,17 @@ export function buildGate(ctx, g, T) {
     C.K.shade = null;
   }, 260);
   ctx.take(x, z, w + 3);
-  if (style === 'cave') ctx.take(x - g.fx * 4, z - g.fz * 4, 6);
+  if (style === 'cave') {
+    ctx.take(x - g.fx * 4, z - g.fz * 4, 7);
+    const c = Math.cos(p.yaw), sn = Math.sin(p.yaw), r = Math.min(w, 2.6);
+    const put = (kind, lx, ly, lz, s, turn, variant) => items.push({ kind: (T.stone || '') + kind, x: x + lx * c + lz * sn, y: y + ly, z: z - lx * sn + lz * c, s, r: p.yaw + turn, variant });
+    put('cliff', 0, -0.5, -6.5, 1.5, 0, 1); put('boulder', 0, 4.6, -2.6, 1.3, 0.3, 1);
+    put('cliff', -(r + 4.2), -0.6, -2.6, 1.1, 0.35, 0);
+    put('cliff', r + 4.2, -0.6, -2.6, 1.1, -0.35, 2);
+    put('boulder', -(r + 1.6), -0.3, -0.6, 1.0, 0.4, 0);
+    put('boulder', r + 1.6, -0.3, -0.6, 1.1, 2.0, 2);
+    put('rock', -(r + 2.4), 0, 0.9, 1.1, 1, 1); put('rock', r + 2.2, 0, 1.0, 0.9, 2, 3);
+  }
   return w;
 }
 const clampB = (b) => (b > 8 ? 2 : Math.max(1.5, b));

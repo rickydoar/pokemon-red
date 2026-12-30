@@ -5,9 +5,6 @@ import { noise, rng } from '../../../core.js';
 export const sm = (a, b, v) => { let t = (v - a) / (b - a); t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); };
 export const mix = (a, b, t) => a + (b - a) * t;
 export const sat = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
-/** Smooth minimum. */
-export const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25; };
-export const smax = (a, b, k) => -smin(-a, -b, k);
 
 /** A regular grid of samples. */
 export function grid(x0, z0, nx, nz, step, fill = 0) {

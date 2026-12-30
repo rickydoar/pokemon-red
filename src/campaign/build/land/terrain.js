@@ -60,10 +60,17 @@ export function buildGround(D, T, seed, scene = {}) {
   if (hasWater) {
     if (!D.waterSet.empty) distance(W, D.waterSet, 40);
     if (!D.surfSet.empty) {
-      const S = distance(like(G0), D.surfSet, 40);
-      // Surf reaches a few meters onto the shore. Where the area also draws water, that overlap stays dry.
-      const dry = !D.waterSet.empty && !D.walk.empty;
-      for (let k = 0; k < gn; k++) W.A[k] = Math.min(W.A[k], dry ? Math.max(S.A[k], -E.A[k]) : S.A[k]);
+      // Surf areas overlap the shore, so drawn water decides the coastline. Surf only carves
+      // where an area draws no water, or where a surf shape lies wholly apart from it.
+      const apart = D.waterSet.empty ? D.surfSet.shapes : D.surfSet.shapes.filter((q) => {
+        if (q.cut) return false;
+        for (let j = 0; j <= 8; j++) for (let i = 0; i <= 8; i++) { const x = mix(q.box[0], q.box[2], i / 8), z = mix(q.box[1], q.box[3], j / 8); if (q.d(x, z) < 0 && D.waterSet.d(x, z, 1) < 0) return false; }
+        return true;
+      });
+      if (apart.length) {
+        const S = distance(like(G0), D.waterSet.empty ? D.surfSet : shapeSet(apart.map((q) => q.src)), 40);
+        for (let k = 0; k < gn; k++) W.A[k] = Math.min(W.A[k], S.A[k]);
+      }
     }
     // open sea on chosen sides
     const sides = forced === true || forced === 'all' ? ['n', 's', 'e', 'w'] : typeof forced === 'string' ? [...(SIDES[forced] ? [forced] : forced)] : Array.isArray(forced) ? forced : [];
@@ -263,7 +270,7 @@ export function buildGround(D, T, seed, scene = {}) {
     const sea = anySea ? SEA(x, z) : 0, wd = wd0 + wobble(x, z, e) * sm(12, 4, Math.abs(wd0));
     // hills fall back from the water; along the sea some stretches end in cliffs
     let sc = 0;
-    if (sea > 0.01) sc = sea * sm(0.5, 0.62, N(0, x - 200, z + 900, 50)) * sm(4, 14, e) * Math.min(1, cliffK * 1.6);
+    if (sea > 0.01) sc = sea * sm(0.68 - cliffK * 0.2, 0.78 - cliffK * 0.2, N(0, x - 200, z + 900, 50)) * sm(6, 16, e);
     const fall = mix(mix(16, 26, sea) / bank, 5, sc);
     up *= sm(mix(1.5, 8, sea * (1 - sc)), fall + Math.max(0, up) * 0.4 * (1 - sc), wd);
     if (sc > 0) up = Math.max(up, sc * sm(0.5, 4, wd) * (5 + 5 * N(1, x, z, 30)) * sm(4, 14, e));
@@ -423,7 +430,7 @@ export function buildGround(D, T, seed, scene = {}) {
   }
 
   return {
-    F, box, x0, z0, w, d, step, M, hasWater, anySea, allSea, gates, corridors, flows, BARE, hills, N, base, holes, inHole,
+    F, box, x0, z0, w, d, step, M, hasWater, anySea, gates, corridors, flows, BARE, hills, N, holes, inHole,
     edge: (x, z) => Math.min(80, E(x, z)),
     water: hasWater ? (x, z) => Math.min(40, W(x, z)) : () => 40,
     out: E, main: EM, shore: shore || (() => 1e4), sea: anySea ? SEA : () => 0,

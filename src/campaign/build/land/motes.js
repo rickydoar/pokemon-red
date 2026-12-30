@@ -6,7 +6,7 @@ import { FIELD_GLSL } from '../../../hd/field.js';
 // Drifting lights around the camera: will-o'-wisps, embers and sunlit dust. One draw call.
 
 const KINDS = {
-  wisp: { n: 46, a: [0.75, 0.55, 1.6], b: [0.45, 1.1, 1.5], size: 0.22, rise: 0.6, speed: 0.5, high: 2.6, blink: 1 },
+  wisp: { n: 46, a: [0.6, 0.45, 1.2], b: [0.4, 0.85, 1.1], size: 0.16, rise: 0.6, speed: 0.5, high: 2.6, blink: 1 },
   embers: { n: 90, a: [2.2, 0.7, 0.15], b: [2.0, 1.2, 0.3], size: 0.06, rise: 6, speed: 1.6, high: 1, blink: 0.3 },
   dust: { n: 70, a: [0.5, 0.4, 0.22], b: [0.6, 0.5, 0.3], size: 0.05, rise: 0.8, speed: 1.4, high: 3, blink: 0.4 },
 };

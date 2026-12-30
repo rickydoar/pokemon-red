@@ -110,7 +110,7 @@ export function themeOf(D) {
   T.dress = { ...base.dress, ...look.dress };
   // Authors who list their own trees get those. In the themes that gained species of their own,
   // a list made only of the old stand-ins is blended with the new species unless `pure` is set.
-  const sig = !look.pure && base.ground && SIGNATURE[name] && !(name === 'island' && !T.volcanic) && SIGNATURE[name];
+  const sig = !look.pure && SIGNATURE[name];
   if (look.trees?.length) {
     if (sig && look.trees.every((t) => sig.old.includes(t))) T.trees = [...sig.trees, ...look.trees.filter((t) => sig.keep.includes(t))];
     else for (const f of ['shore', 'hero']) if (look.dress?.[f] === undefined) T.dress[f] = null;

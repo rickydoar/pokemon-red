@@ -214,7 +214,7 @@ export function setOverworldGround(fn) { overworldGround = fn; }
 // Optional per-direction land cover for campaign areas: `mask` holds 0..1 around the compass.
 const maskAt = (mask, u) => { const n = mask.length, f = (((u % 1) + 1) % 1) * n, i = Math.floor(f) % n; return lerp(mask[i], mask[(i + 1) % n], f - Math.floor(f)); };
 
-function build({ x, z, radius, height, openSouth, gap, mask, seed, isles, volcano, mesa }) {
+function build({ x, z, radius, height, openSouth, gap, mask, seed, isles, mesa }) {
   const R = rng(seed || (openSouth ? 4242 : 977));
   const world = openSouth && x === 130 && z === -80;
   const arena = !openSouth && x === 0 && z === 0 && radius === 420;
@@ -231,7 +231,6 @@ function build({ x, z, radius, height, openSouth, gap, mask, seed, isles, volcan
   ];
   if (openSouth) layers.splice(2, 0, { r: 2.2, h: 0.12, kind: 2, haze: 0.6, islands: true, floor: 0 });
   if (mask && isles) layers.splice(2, 0, { r: 2.0, h: 0.13, kind: 2, haze: 0.55, islands: true, floor: 0 });
-  if (volcano) layers.splice(1, 0, { r: 2.8, h: 0.62, kind: 3, haze: 0.4, cone: true, floor: 0 });
   if (mesa) for (const L of layers) if (L.kind === 1) { L.kind = 4; L.h *= 0.6; L.floor = 0.12; }
   if (QUALITY.low) layers.splice(layers.length - 2, 1);
 
@@ -240,9 +239,7 @@ function build({ x, z, radius, height, openSouth, gap, mask, seed, isles, volcan
   layers.forEach((L, li) => {
     const r = radius * L.r, H = r * L.h * A, asp = (TAU * r) / H;
     const list = [];
-    if (L.cone) {
-      list.push([volcano[0], 0.95, 1.9, R()], [volcano[0] + 1.1 / asp, 0.5, 1.0, R()], [volcano[0] - 1.0 / asp, 0.42, 0.9, R()]);
-    } else if (L.islands && mask) {
+    if (L.islands && mask) {
       for (let i = 0; i < 9; i++) {
         const u = (i + R() * 0.7) / 9, h = 0.45 + R() * 0.5;
         if (maskAt(mask, u) > 0.2 || R() < 0.35) continue;
@@ -295,8 +292,7 @@ function build({ x, z, radius, height, openSouth, gap, mask, seed, isles, volcan
     for (let s = 0; s < seg; s++) {
       if (L.islands && !maxH[s]) continue;
       if (c1 > 0 && Math.abs((s + 0.5) / seg - 0.5) < c0 - 0.04) continue;
-      if (L.cone && !maxH[s]) continue;
-      if (mask && !L.islands && !L.cone && maskAt(mask, s / seg) + maskAt(mask, (s + 1) / seg) + maskAt(mask, (s - 6) / seg) + maskAt(mask, (s + 7) / seg) <= 0) continue;
+      if (mask && !L.islands && maskAt(mask, s / seg) + maskAt(mask, (s + 1) / seg) + maskAt(mask, (s - 6) / seg) + maskAt(mask, (s + 7) / seg) <= 0) continue;
       const k = o + s * 2; IDX.push(k, k + 2, k + 1, k + 1, k + 2, k + 3);
     }
   });
@@ -342,7 +338,7 @@ export function buildHorizon(scene, atmos, opts) {
   return grp;
 }
 
-// Variant of the horizon shader with a land mask, a tint, volcano cones and mesas.
+// Variant of the horizon shader with a land mask, a tint and mesas.
 let MASKED;
 function masked(mask, tint) {
   const n = mask ? mask.length : 1, data = new Uint8Array(n * 4);
@@ -351,14 +347,12 @@ function masked(mask, tint) {
   if (!MASKED) {
     const sw = (s, a, b) => { if (!s.includes(a)) throw new Error('horizon: ' + a); return s.replace(a, b); };
     let f = sw(FRAG, 'uniform vec4 uCfg[8];', 'uniform vec4 uCfg[8]; uniform sampler2D tMask; uniform vec3 uHTint;');
-    f = sw(f, 'float hillProf(float t){', `float coneProf(float t){ if (t >= 1.) return -1.; float k = 1.-max(t,.13); return pow(k/.87, 1.7) - (1.-smoothstep(0.,.13,t))*.04; }
-float mesaProf(float t, float seed){ if (t >= 1.) return -1.; float e = .45+.25*fract(seed*5.1); return t < e ? 1.-.04*t : mix(.25*(1.-t)/(1.-e), 1., 1.-smoothstep(e, e+.14, t)); }
+    f = sw(f, 'float hillProf(float t){', `float mesaProf(float t, float seed){ if (t >= 1.) return -1.; float e = .45+.25*fract(seed*5.1); return t < e ? 1.-.04*t : mix(.25*(1.-t)/(1.-e), 1., 1.-smoothstep(e, e+.14, t)); }
 float hillProf(float t){`);
     f = sw(f, 'if (land <= .001) discard;', `if (kind < 1.5 || kind > 3.5) { float mk = textureLod(tMask, vec2(x, .5), 0.).r; land *= smoothstep(.1, .9, mk + (nz(vec2(x*6.,cfg.w))-.5)*.4*mk*(1.-mk)*4.); }
   if (land <= .001) discard;`);
-    f = sw(f, 'if (kind > 1.5 && pr >= 0.) pr = mix(pr, hillProf(t), .65);', 'if (kind > 3.5) pr = mesaProf(t, p.w); else if (kind > 2.5) pr = coneProf(t); else if (kind > 1.5 && pr >= 0.) pr = mix(pr, hillProf(t), .65);');
+    f = sw(f, 'if (kind > 1.5 && pr >= 0.) pr = mix(pr, hillProf(t), .65);', 'if (kind > 3.5) pr = mesaProf(t, p.w); else if (kind > 1.5 && pr >= 0.) pr = mix(pr, hillProf(t), .65);');
     f = sw(f, 'if (kind > 1.5) c = mix(wood, rock, rk*.6);', `if (kind > 3.5) c = mix(vec3(.30,.16,.14), vec3(.85,.52,.30), lit)*(.9+.15*step(.5,fract(y*9.+tex*.4)));
-    else if (kind > 2.5) { c = mix(vec3(.10,.08,.12), vec3(.36,.27,.28), lit); c = mix(c, wood*.7, (1.-smoothstep(.1,.3,y+(tex-.5)*.2))*.7); c += vec3(1.4,.4,.08)*(1.-smoothstep(.0,.12,abs(odx)/max(P.y,.1)))*smoothstep(.7,.93,y)*step(.9,P.y); }
     else if (kind > 1.5) c = mix(wood, rock, rk*.6);`);
     f = sw(f, 'if (uSkyK.y > 0.) c *= mix(', 'if (kind < 2.5) c *= uHTint;\n  if (uSkyK.y > 0.) c *= mix(');
     MASKED = f;

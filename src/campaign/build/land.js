@@ -79,7 +79,7 @@ export function buildLand(A, D, scene) {
   for (const g of S.gates) {
     const p = g.p;
     if (scene.gate) ctx.put(g.x, g.z, p.yaw, (K, C) => scene.gate(K, C, p), { y: A.ground(p.x, p.z), space: 5 });
-    else buildGate(ctx, g, T);
+    else buildGate(ctx, g, T, items);
   }
   buildDecks(ctx, T);
   const mine = site.object.children.slice();
@@ -162,7 +162,7 @@ function waterOpts(D, T, S, V, outer) {
   if (look.sea === undefined && !look.fresh) o.sea = S.anySea ? (x, z) => S.sea(x, z) : false;
   if (V.share > 0 || V.wet.some(Boolean)) {
     o.extent = 4000;
-    if (outer) { o.outer = outerWater(S, V); o.bounds = [V.cx - 2400, V.cz - 2400, V.cx + 2400, V.cz + 2400]; }
+    if (outer && !(V.share >= 1 && !V.cone)) { o.outer = outerWater(S, V); o.bounds = [V.cx - 2400, V.cz - 2400, V.cx + 2400, V.cz + 2400]; }
   } else o.extent = Math.max(S.w, S.d); // enclosed water stays inside the field
   return { ...o, ...look };
 }

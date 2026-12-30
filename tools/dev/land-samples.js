@@ -49,7 +49,7 @@ export const SAMPLES = {
     water: [{ oval: [44, 34, 10, 8] }],
     decks: [{ rect: [38, 30, 4, 2], y: 0.2 }],
     exits: { saffron_n: { at: [0, -94], yaw: 0 }, saffron_w: { at: [-94, 0], yaw: PI / 2 } },
-    views: { main: [0, 14, 0, -40, 8, 0.2], gate: [0, -80, 0, -96, 6, 0.15], bridge: [28, 22, 40, 32, 7, 0.25], high: [0, 40, 0, -30, 80, 0.45] },
+    views: { main: [0, 14, 0, -40, 8, 0.2], gate: [0, -80, 0, -96, 6, 0.15], bridge: [40, 18, 40, 34, 7, 0.3], high: [0, 40, 0, -30, 80, 0.45] },
   }],
   coast: ['k_vermilion', {
     theme: 'coast',

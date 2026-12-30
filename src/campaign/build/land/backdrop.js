@@ -91,7 +91,7 @@ export function planBackdrop(S, T, D, seed) {
     if (T.relief.mesa) land = mix(land, floorY + sm(0.55, 0.62, n) * amp * 2.5 + (m - 0.5) * 4, 0.8);
     land = mix(land, floorY + (land - floorY) * 0.4, sm(radius * 0.8, radius * 1.1, r));
     if (S.hasWater) land = Math.max(land, W + 2.5);
-    let tgt = c > 0 ? mix(W + 0.5, land, sm(5, 90, c)) : W - Math.min(12, 0.5 - c * 0.15);
+    let tgt = c > 0 ? mix(W + 0.5, land, sm(5, 90, c)) : W - Math.min(9, 0.5 - c * 0.15);
     if (cone) {
       const q = Math.hypot(x - cone.x, z - cone.z) / cone.r;
       if (q < 1.2) {
