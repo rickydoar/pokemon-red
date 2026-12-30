@@ -42,30 +42,29 @@ export function rareThrown(m, ok) { if (!ok) rareEscaped(m); }
 
 // ---------- reveal styles. Each returns { dur, start(), step(t) } with t in 0..1. ----------
 const STYLES = {
-  // Mew drifts down inside a shimmering bubble.
-  bubble({ S, s, o, pal, K, R, e }) {
-    const br = Math.max(e.body * 0.5, Math.min(e.w, 1.6), 0.8) * 1.25 + 0.2, lift = 2.6;
+  // Mew drifts down inside a shimmering bubble. Its own intro clip bursts out of one.
+  bubble({ S, s, o, pal, e }) {
+    const br = Math.max(e.body * 0.55, 0.8) + 0.25, lift = 2.6;
     let b;
-    return { dur: 1.5, start() {
+    return { dur: 1.3, start() {
       b = S.shape('bubble', GEO.sphere(), { pal, life: 3, glow: 0.8, order: 16 });
       S.emit(1.2, 18, () => S.P.add(SH.bubble, V(s.home.x + rand(-3, 3), rand(0.2, 2), s.home.z + rand(-2, 1)), V(0, rand(1, 2.5), 0), { c: pal[2], s: rand(0.06, 0.14), s1: 0.16, life: 1.2, wob: 3, I: 0.6 }));
+      S.emit(1.1, 24, () => glints(S, o.position.clone().setY(o.position.y + e.mid), 1.5, br * 1.2, { pal, rise: -0.5 }));
     }, step(t) {
-      const k = ease.out(seg(t, 0, 0.75)), g = ease.back(seg(t, 0, 0.3));
-      o.position.set(s.home.x + Math.sin(t * 5) * 0.5 * (1 - k), lift * (1 - k), s.home.z);
+      const k = ease.io(t), g = ease.back(seg(t, 0, 0.35));
+      o.position.set(s.home.x + Math.sin(t * 5) * 0.6 * (1 - k), lift * (1 - k), s.home.z);
       o.rotation.y = (1 - k) * TAU; o.scale.setScalar(Math.max(0.01, s.s * g));
-      s.c.flash(pal[2], 2.5 * (1 - seg(t, 0.05, 0.5)));
+      s.c.flash(pal[2], 1.6 * (1 - seg(t, 0.05, 0.6)));
       if (b && !b.dead) {
         b.mesh.position.copy(o.position).setY(o.position.y + e.mid);
-        const w = Math.sin(t * 30) * 0.04 * seg(t, 0.5, 0.8);
+        const w = Math.sin(t * 18) * 0.03;
         b.mesh.scale.set(br * g * (1 + w) + 0.01, br * g * (1 - w) + 0.01, br * g + 0.01);
-        if (t >= 0.78) {
-          const c = b.mesh.position.clone(); b.kill(); snd('pop');
-          ring(S, c, br * 2.4, { pal, face: 'cam', life: 0.5, w: 0.12 }); flare(S, c, 1.6 * K, { pal, life: 0.3, sx: 1.6, glow: 0.8 });
-          sparks(S, c, 40, 9, { pal, g: 0, l: 1.5 }); glints(S, c, 24, br * 1.6, { pal, over: 0.6 });
-          S.post({ ab: 0.3, shock: 0.5, at: c });
-        }
+        b.op = 0.85 * (s.c.hd ? 1 - seg(t, 0.85, 1) : 1);
       }
-    }, end() { b?.kill(); } };
+    }, end() {
+      if (!b || b.dead) return; const c = b.mesh.position.clone(); b.kill();
+      S.after(s.c.hd ? 0.4 : 0, () => { snd('pop'); ring(S, c, br * 2.4, { pal, face: 'cam', life: 0.5, w: 0.12 }); sparks(S, c, 30, 8, { pal, g: 0, l: 1.4 }); S.post({ ab: 0.25, shock: 0.4, at: c }); });
+    } };
   },
   // Serpents rise out of a whirl of water and light.
   rise({ S, s, o, pal, K, R }) {
@@ -148,7 +147,7 @@ const STYLES = {
 function burst(S, s, pal, K, R, grand) {
   const c = mid(s), Rt = camRight(S), U = camUp(S), n = grand ? 16 : 10;
   rays(S, c, 4.5 * K, pal[1], 2.6, 0.7);
-  flare(S, c, 2.0 * K, { pal, life: 0.35, sx: 2.2, glow: 0.7 });
+  if (!grand) flare(S, c, 2.0 * K, { pal, life: 0.35, sx: 2.2, glow: 0.7 });
   ring(S, c, 3.4 * K, { pal, face: 'cam', life: 0.6, w: 0.14 });
   S.after(0.12, () => ring(S, c, 4.2 * K, { pal: PAL.gold, face: 'cam', life: 0.7, w: 0.1 }));
   groundRing(S, s.home, 7 * K, { pal: PAL.gold, life: 0.9 });
@@ -184,7 +183,7 @@ export async function rareEntrance(B, s) {
   const reveal = () => {
     if (shown) return; shown = true; begin(); style.step(1); style.end?.(); settle();
     snd('rarechime'); cry(DEX[m.id].no); burst(S, s, pal, K, R, grand); S.setDim(0.2, 3);
-    if (!play(s, 'intro', { dur: 1.5 })) play(s, 'taunt');
+    if (!play(s, 'intro')) play(s, 'taunt');
     card = el(`<div class="bcer-in"><small>${esc(L.kicker || 'Rare encounter')}</small><h1>${esc(nameOf(m))}</h1>${CREST}<p>${icon(DEX[m.id].types[0])}<span>${esc(L.title)}</span></p></div>`, 'bcer leader rarecer', B.hud);
     card.style.setProperty('--c', L.css);
   };
