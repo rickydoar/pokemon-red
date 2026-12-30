@@ -211,8 +211,11 @@ void main(){
 let overworldGround = () => 0;
 export function setOverworldGround(fn) { overworldGround = fn; }
 
-function build({ x, z, radius, height, openSouth, gap }) {
-  const R = rng(openSouth ? 4242 : 977);
+// Optional per-direction land cover for campaign areas: `mask` holds 0..1 around the compass.
+const maskAt = (mask, u) => { const n = mask.length, f = (((u % 1) + 1) % 1) * n, i = Math.floor(f) % n; return lerp(mask[i], mask[(i + 1) % n], f - Math.floor(f)); };
+
+function build({ x, z, radius, height, openSouth, gap, mask, seed, isles, mesa }) {
+  const R = rng(seed || (openSouth ? 4242 : 977));
   const world = openSouth && x === 130 && z === -80;
   const arena = !openSouth && x === 0 && z === 0 && radius === 420;
   // `height`/`radius` sets the angular scale; layers use a fraction so the sky stays open.
@@ -227,6 +230,8 @@ function build({ x, z, radius, height, openSouth, gap }) {
     { r: 1.0, h: 0.17, kind: -1, haze: 0.22, floor: 0.3 },
   ];
   if (openSouth) layers.splice(2, 0, { r: 2.2, h: 0.12, kind: 2, haze: 0.6, islands: true, floor: 0 });
+  if (mask && isles) layers.splice(2, 0, { r: 2.0, h: 0.13, kind: 2, haze: 0.55, islands: true, floor: 0 });
+  if (mesa) for (const L of layers) if (L.kind === 1) { L.kind = 4; L.h *= 0.6; L.floor = 0.12; }
   if (QUALITY.low) layers.splice(layers.length - 2, 1);
 
   const table = new Float32Array(BINS * K * layers.length * 4), cfg = Array.from({ length: 8 }, () => new THREE.Vector4());
@@ -234,7 +239,14 @@ function build({ x, z, radius, height, openSouth, gap }) {
   layers.forEach((L, li) => {
     const r = radius * L.r, H = r * L.h * A, asp = (TAU * r) / H;
     const list = [];
-    if (L.islands) {
+    if (L.islands && mask) {
+      for (let i = 0; i < 9; i++) {
+        const u = (i + R() * 0.7) / 9, h = 0.45 + R() * 0.5;
+        if (maskAt(mask, u) > 0.2 || R() < 0.35) continue;
+        list.push([u, h, h * 2.6, R()], [u + (h * 1.6) / asp, h * 0.55, h * 1.6, R()]);
+      }
+      list.sort((p, q) => q[1] - p[1]);
+    } else if (L.islands) {
       for (const [u, h, w] of [[0.475, 0.95, 2.6], [0.545, 0.8, 2.8], [0.481, 0.5, 2.8], [0.539, 0.42, 2.8], [0.508, 0.45, 2.6]]) list.push([u, h, h * w, R()]);
       if (gap) for (const [u, h, w] of [[-0.03, 0.8, 2.6], [-0.024, 0.45, 2.8], [0.035, 0.6, 2.8]]) list.push([gap[0] + u, h, h * w, R()]);
     } else {
@@ -245,6 +257,7 @@ function build({ x, z, radius, height, openSouth, gap }) {
         const u = (k + R() * 0.8) / n, a = u * TAU;
         const env = smooth(0.32, 0.68, fbm(Math.cos(a) * 2 + li * 7, Math.sin(a) * 2, 2));
         const h = mtn ? lerp(0.28, 0.8, env * 0.75 + R() * 0.25) : lerp(0.35, 0.85, env * 0.6 + R() * 0.4);
+        if (L.kind === 4) { if (R() < 0.5) list.push([u, h, h * (1.6 + R() * 1.8), R()]); continue; }
         list.push([u, h, h * (mtn ? 1.3 + R() * 1.1 : 2.4 + R() * 1.8), R()]);
       }
       list.sort((p, q) => q[1] - p[1]); // tallest stand behind
@@ -279,6 +292,7 @@ function build({ x, z, radius, height, openSouth, gap }) {
     for (let s = 0; s < seg; s++) {
       if (L.islands && !maxH[s]) continue;
       if (c1 > 0 && Math.abs((s + 0.5) / seg - 0.5) < c0 - 0.04) continue;
+      if (mask && !L.islands && maskAt(mask, s / seg) + maskAt(mask, (s + 1) / seg) + maskAt(mask, (s - 6) / seg) + maskAt(mask, (s + 7) / seg) <= 0) continue;
       const k = o + s * 2; IDX.push(k, k + 2, k + 1, k + 1, k + 2, k + 3);
     }
   });
@@ -288,7 +302,7 @@ function build({ x, z, radius, height, openSouth, gap }) {
   g.setIndex(IDX);
 
   let apron = null;
-  if (!openSouth) {
+  if (!openSouth && !mask) {
     const ap = [], ak = [], ai = [], S = 192, Rn = 8, B = ARENA.bounds;
     for (let s = 0; s <= S; s++) {
       const a = ((s % S) / S) * TAU, dx = Math.sin(a), dz = -Math.cos(a);
@@ -306,19 +320,42 @@ function build({ x, z, radius, height, openSouth, gap }) {
 }
 
 export function buildHorizon(scene, atmos, opts) {
-  const { autumn = 0, snow = 1, apron = true, ...shape } = opts;
+  const { autumn = 0, snow = 1, apron = true, tint, ...shape } = opts;
   const key = JSON.stringify(shape);
   let b = cache.get(key); if (!b) cache.set(key, (b = build(shape)));
   const uA = { value: autumn };
   const grp = new THREE.Group(); grp.name = 'horizon'; grp.position.set(opts.x, 0, opts.z);
   if (b.apron && apron) { const m = new THREE.Mesh(b.apron, shader({ uniforms: { ...atmos, uAutumn: uA }, vertexShader: APRON_V, fragmentShader: APRON_F, side: THREE.DoubleSide })); m.name = 'horizon-ground'; grp.add(m); }
   // Blended far to near inside the opaque pass after the sky, so water and effects draw over it.
+  const own = shape.mask || tint ? masked(shape.mask, tint) : null;
   const m = new THREE.Mesh(b.g, shader({
-    uniforms: { ...atmos, tP: { value: b.tex }, uCfg: { value: b.cfg }, uSnow: { value: snow }, uAutumn: uA, uGap: { value: new THREE.Vector3(...(opts.gap || [0, 0, 0])) } }, vertexShader: VERT, fragmentShader: FRAG,
+    uniforms: { ...atmos, tP: { value: b.tex }, uCfg: { value: b.cfg }, uSnow: { value: snow }, uAutumn: uA, uGap: { value: new THREE.Vector3(...(opts.gap || [0, 0, 0])) }, ...own?.uniforms }, vertexShader: VERT, fragmentShader: own ? own.frag : FRAG,
     side: THREE.DoubleSide, depthWrite: false, blending: THREE.CustomBlending,
     blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
   }));
   m.name = 'horizon-layers'; m.renderOrder = 950; m.frustumCulled = false;
   grp.add(m); scene.add(grp);
   return grp;
+}
+
+// Variant of the horizon shader with a land mask, a tint and mesas.
+let MASKED;
+function masked(mask, tint) {
+  const n = mask ? mask.length : 1, data = new Uint8Array(n * 4);
+  for (let i = 0; i < n; i++) data[i * 4] = Math.round(clamp(mask ? mask[i] : 1, 0, 1) * 255);
+  const t = new THREE.DataTexture(data, n, 1); t.wrapS = THREE.RepeatWrapping; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true;
+  if (!MASKED) {
+    const sw = (s, a, b) => { if (!s.includes(a)) throw new Error('horizon: ' + a); return s.replace(a, b); };
+    let f = sw(FRAG, 'uniform vec4 uCfg[8];', 'uniform vec4 uCfg[8]; uniform sampler2D tMask; uniform vec3 uHTint;');
+    f = sw(f, 'float hillProf(float t){', `float mesaProf(float t, float seed){ if (t >= 1.) return -1.; float e = .45+.25*fract(seed*5.1); return t < e ? 1.-.04*t : mix(.25*(1.-t)/(1.-e), 1., 1.-smoothstep(e, e+.14, t)); }
+float hillProf(float t){`);
+    f = sw(f, 'if (land <= .001) discard;', `if (kind < 1.5 || kind > 3.5) { float mk = textureLod(tMask, vec2(x, .5), 0.).r; land *= smoothstep(.1, .9, mk + (nz(vec2(x*6.,cfg.w))-.5)*.4*mk*(1.-mk)*4.); }
+  if (land <= .001) discard;`);
+    f = sw(f, 'if (kind > 1.5 && pr >= 0.) pr = mix(pr, hillProf(t), .65);', 'if (kind > 3.5) pr = mesaProf(t, p.w); else if (kind > 1.5 && pr >= 0.) pr = mix(pr, hillProf(t), .65);');
+    f = sw(f, 'if (kind > 1.5) c = mix(wood, rock, rk*.6);', `if (kind > 3.5) c = mix(vec3(.30,.16,.14), vec3(.85,.52,.30), lit)*(.9+.15*step(.5,fract(y*9.+tex*.4)));
+    else if (kind > 1.5) c = mix(wood, rock, rk*.6);`);
+    f = sw(f, 'if (uSkyK.y > 0.) c *= mix(', 'if (kind < 2.5) c *= uHTint;\n  if (uSkyK.y > 0.) c *= mix(');
+    MASKED = f;
+  }
+  return { frag: MASKED, uniforms: { tMask: { value: t }, uHTint: { value: new THREE.Vector3(...(tint || [1, 1, 1])) } } };
 }
