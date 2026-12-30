@@ -31,7 +31,7 @@ export function define(id, raw) {
   D.waterSet = shapeSet(D.water || [], 40);
   D.surfSet = shapeSet(D.surf || [], 20);
   D.deckSet = shapeSet(D.decks || [], 6);
-  D.roadSet = shapeSet((D.roads || []).map((r) => (Array.isArray(r) ? { path: r, w: 2 } : r.path ? { w: 2, ...r } : r)).concat(D.trails.filter((t) => t.path).map((t) => ({ path: t.pts, w: t.path, sharp: true }))), 10);
+  D.roadSet = shapeSet((D.roads || []).map((r) => (Array.isArray(r) ? { path: r, w: 2 } : r.path ? { w: 2, ...r } : r)).concat(D.trails.filter((t) => t.path).map((t) => ({ path: t.pts.map(([x, z]) => [x, z]), w: t.path, sharp: true }))), 10);
   const b = [...D.walk.box];
   if (!D.surfSet.empty) { const s = D.surfSet.box; b[0] = Math.min(b[0], s[0]); b[1] = Math.min(b[1], s[1]); b[2] = Math.max(b[2], s[2]); b[3] = Math.max(b[3], s[3]); }
   D.box = b;
