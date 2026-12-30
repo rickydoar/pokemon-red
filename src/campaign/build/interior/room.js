@@ -161,11 +161,14 @@ export function buildRoom(ctx, { doors: withDoors = true, defer = false, bare = 
       Object.assign(s, { e, t, x: e.ax + e.tx * t, z: e.az + e.tz * t, ry: e.ry, reach: Math.max(0, (p.x - e.ax) * e.nx + (p.z - e.az) * e.nz) });
       if (!plan.exact && e.len < w) { s.x = p.x - fx_ * back; s.z = p.z - fz_ * back; s.ry = p.yaw; s.reach = back; s.curved = true; }
       e.taken.push([t - half - 0.3, t + half + 0.3]);
-      if (e.low && !dir) e.holes.push([t - 1.4, t + 1.4]);
+      if (e.low && (p.look ? p.look === 'exit' : !dir)) e.holes.push([t - 1.4, t + 1.4]);
       if (s.curved) for (const q of plan.edges) if (Math.hypot((q.ax + q.bx) / 2 - s.x, (q.az + q.bz) / 2 - s.z) < half + 0.5) q.taken.push([0, q.len]);
     }
     s.y = ground(p.x, p.z);
-    s.kind = p.look || (dir > 0 ? 'up' : dir < 0 ? 'down' : !hit ? 'gate' : hit.e.low ? 'exit' : 'door');
+    s.kind = ['door', 'exit', 'gate', 'up', 'down'].includes(p.look) ? p.look : dir > 0 ? 'up' : dir < 0 ? 'down' : !hit ? 'gate' : hit.e.low ? 'exit' : 'door';
+    if (!hit && (s.kind === 'door' || s.kind === 'exit')) s.kind = 'gate';
+    // a custom shell keeps its own floor, so nothing can sink into it
+    if (bare && s.kind === 'down') s.kind = hit ? 'door' : 'gate';
     if (s.kind === 'up' || s.kind === 'down') {
       const r = Math.min(p.r || 2, 2.2);
       if (hit) { s.z1 = s.kind === 'down' ? 0.35 : 0.05; s.z0 = clamp(Math.max(s.reach + r * 0.5, s.z1 + 2.6), 2.6, 4.5); }
@@ -182,6 +185,7 @@ export function buildRoom(ctx, { doors: withDoors = true, defer = false, bare = 
   for (const s of spots) if (s.kind === 'down') {
     if (holes >= 4) { s.kind = s.e ? 'door' : 'gate'; continue; }
     const c = Math.cos(s.ry), n = Math.sin(s.ry), m = (s.z0 + s.z1) / 2;
+    s.hole = holes; s.holeW = s.w / 2;
     u.uInHoles.value[holes].set(s.x + m * n, s.z + m * c, s.w / 2, (s.z0 - s.z1) / 2); u.uInHoleR.value[holes].set(c, -n); holes++;
   }
 
@@ -298,7 +302,7 @@ export function buildRoom(ctx, { doors: withDoors = true, defer = false, bare = 
       else doors.doorway(B, S, o);
     });
     if (own) { B.K = main; B.T = mainT; B.kits = [B.W, B.K, B.T, B.G]; }
-    if (lock || own) live.push({ p, lock, own });
+    if (lock || own) live.push({ p, lock, own, s });
     clear.add(s.x + nx * 1.5, s.z + nz * 1.5, 2.2);
   }
   B.free(0);
@@ -310,7 +314,7 @@ export function buildRoom(ctx, { doors: withDoors = true, defer = false, bare = 
     clear(x, z, r = 2) { clear.add(x, z, r); },
     finish,
   };
-  for (const l of S.lights || []) api.light(...l);
+  if (Array.isArray(S.lights)) for (const l of S.lights) { if (Array.isArray(l) && l.length >= 6) api.light(...l); else if (Array.isArray(l)) api.light(l[0], ground(l[0], l[1]) + 3, l[1], l[2], l[3], l[4]); else if (l) api.light(l.x, l.y ?? 3, l.z, l.col, l.power, l.r); }
 
   let done = false;
   function finish(site) {
@@ -327,7 +331,7 @@ export function buildRoom(ctx, { doors: withDoors = true, defer = false, bare = 
     const hugged = (x, z) => hug.size > 0 && (hug.has(key(x, z)) || hug.has(key(x + 0.6, z)) || hug.has(key(x - 0.6, z)) || hug.has(key(x, z + 0.6)) || hug.has(key(x, z - 0.6)));
 
     if (!bare) {
-      const dens = S.decor === false ? 0 : S.decor ?? 1;
+      const dens = S.decor === false ? 0 : +S.decor || (S.decor === 0 ? 0 : 1);
       if (dens > 0) dress(dens, blocked, hugged);
       fillLight();
       surround();
@@ -377,7 +381,7 @@ export function buildRoom(ctx, { doors: withDoors = true, defer = false, bare = 
     if (M.follow && !bare) u.uInFollowC.value.setRGB(...M.follow);
 
     let poll = 0;
-    const sync = () => { for (const l of live) { const hid = portalHidden(l.p); for (const m of l.ownM) m.visible = !hid; if (l.lockM) l.lockM.visible = !hid && portalLocked(l.p); } };
+    const sync = () => { for (const l of live) { const hid = portalHidden(l.p); for (const m of l.ownM) m.visible = !hid; if (l.s.hole !== undefined) u.uInHoles.value[l.s.hole].z = hid ? 0 : l.s.holeW; if (l.lockM) l.lockM.visible = !hid && portalLocked(l.p); } };
     sync();
     const start = D.start || { x: 0, z: 0 };
     u.uInAt.value.set(start.x, ground(start.x, start.z), start.z);
@@ -522,7 +526,7 @@ export function buildRoom(ctx, { doors: withDoors = true, defer = false, bare = 
       if (d > -1.2) { let best = d; for (let k = 0; k < 8; k++) { const qx = x + (R() - 0.5) * sp, qz = z + (R() - 0.5) * sp, q = edgeD(qx, qz); if (q < best) { best = q; px = qx; pz = qz; } } d = best; }
       if (d > -1) continue;
       const y = ground(px, pz);
-      B.lights.push({ x: px, y: y + Math.min(3.5, H - 0.5), z: pz, col: S.lamp, power: M.fill, r: sp * 1.1 });
+      if (S.lights !== false) B.lights.push({ x: px, y: y + Math.min(3.5, H - 0.5), z: pz, col: S.lamp, power: M.fill, r: sp * 1.1 });
       if (M.mist && S.mist !== false && n < 40) B.mists.push({ x: px, y: y + 0.5, z: pz, r: 4 + R() * 2, col: M.mist[0], k: M.mist[1] });
       if (S.kind === 'gym' && d < -4 && S.shafts !== false && n % 2 === 0 && B.beams.length < 5) {
         B.beams.push({ a: [px + 1.5, y + 11, pz - 1], b: [px, y, pz], r0: 0.8, r1: 2.4, col: S.lamp, k: 0.07, fade: 0.4 });
@@ -621,7 +625,7 @@ export function buildRoom(ctx, { doors: withDoors = true, defer = false, bare = 
     const w = box[2] - box[0] + 2, d = box[3] - box[1] + 2, ppm = Math.min(48, 2048 / Math.max(w, d));
     const c = document.createElement('canvas'); c.width = Math.max(4, Math.ceil(w * ppm)); c.height = Math.max(4, Math.ceil(d * ppm));
     const g = c.getContext('2d'); g.setTransform(ppm, 0, 0, ppm, -(box[0] - 1) * ppm, -(box[1] - 1) * ppm);
-    if (S.marks !== false && S.decor !== false) paintFloor(g);
+    if (S.marks !== false && S.decor !== false && S.decor !== 0) paintFloor(g);
     S.paint?.(g, api);
     const t = canvasTexture(c); t.flipY = false; t.anisotropy = 4;
     return [t, new THREE.Vector4(box[0] - 1, box[1] - 1, ppm / c.width, ppm / c.height)];

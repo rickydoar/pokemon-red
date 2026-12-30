@@ -93,7 +93,7 @@ export function doorway(B, S, { H, out, reach, lock, label }) {
   }
   // threshold
   K.m(L.step(S), 0, L.stepTex); K.box(0, 0.03, 0.25, w + 0.3, 0.06, 0.5, { b: 0.02 });
-  if (S.kind === 'office' && out && h + 0.9 < H) { K.m(0x30343c); K.box(0, h + 0.55, 0.08, 1.0, 0.42, 0.14); B.decal(B.art('exit', 192, 80, art.exitSign), 0, h + 0.55, 0.155, 0.92, 0.36, 1, 1.3); }
+  if (!label && S.kind === 'office' && out && h + 0.9 < H) { K.m(0x30343c); K.box(0, h + 0.55, 0.08, 1.0, 0.42, 0.14); B.decal(B.art('exit', 192, 80, art.exitSign), 0, h + 0.55, 0.155, 0.92, 0.36, 1, 1.3); }
   else if (label && h + 1.0 < H) { K.m(L.frame(S), L.fx || 0, L.tex); K.box(0, h + 0.68, 0.08, 2.6, 0.5, 0.14); B.decal(B.art('dl' + label, 512, 96, art.plaque(label.toUpperCase())), 0, h + 0.68, 0.155, 2.5, 0.42, 1, 0.9); }
   mat(B, S, L, Math.max(1.2, reach));
   B.card([[-w / 2, 0.05, 0.3], [w / 2, 0.05, 0.3], [w / 2 + 0.8, 0.05, 3.6], [-w / 2 - 0.8, 0.05, 3.6]], col, 1, out ? 0.22 : 0.14);

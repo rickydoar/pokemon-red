@@ -35,7 +35,7 @@ const atlases = new Map();
 /** One shared atlas per style and palette. */
 function sharedAtlas(key) {
   let a = atlases.get(key);
-  if (!a) { a = new Atlas(2048, 2048); a.count = 0; atlases.set(key, a); }
+  if (!a) { a = new Atlas(2048, 2048); atlases.set(key, a); }
   return a;
 }
 
@@ -59,9 +59,9 @@ export class Builder {
 
   // ---- cutaway tagging
   tagAll(t) { for (const k of this.kits) k.tag = t; }
-  /** Long pieces along edge e. */
+  /** Pieces along edge e. */
   onEdge(e, base, share = 1) { this.tagAll([e.ax, e.az, base, share ? 1 : 0, e.nx, e.nz, 0, share]); }
-  /** A rigid piece anchored at (x, z). mode 1 clamps, 2 hides. */
+  /** A rigid piece anchored at (x, z). mode 1 clamps, 2 hides, 3 squashes. */
   anchor(x, z, base, nx = 0, nz = 0, mode = 2, top = 3, share = 1) { this.tagAll([x, z, base, share ? mode : 0, nx, nz, top, share]); }
   free(base = 0) { this.tagAll([0, 0, base, 0, 0, 0, 0, 0]); }
 
