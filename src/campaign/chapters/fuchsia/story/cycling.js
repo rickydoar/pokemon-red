@@ -1,10 +1,12 @@
 import D from '../layout/cycling.js';
+import { shapeSet } from '../../../geo.js';
 import { F, flag, has } from '../common.js';
 
 const A = 'k_cycling', at = D.at;
 
+const ROAD = shapeSet([{ path: D.plan.ROAD, w: 9 }], 4);
 /** True on the downhill stretch of Cycling Road. */
-export const riding = (x, z) => (x < -20 && z > -92 && z < 96) || (x < 30 && z > -80 && z < 88);
+export const riding = (x, z) => z > -92 && z < 96 && ROAD.d(x, z) < 0;
 
 let was = false;
 D.tick = (api, dt, area) => {

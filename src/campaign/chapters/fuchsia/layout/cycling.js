@@ -47,7 +47,7 @@ const trails = [
 export default {
   name: 'Cycling Road', sub: 'All downhill to Fuchsia', biome: 'meadow', music: 'route', habitat: 'meadow', theme: 'coast', style: 'viridian',
   look: { hills: 12, woods: 0.8, trees: ['tree', 'pine', 'tree', 'birch'], roadside: false },
-  speed: 1.5,
+  speed: 1.5, pockets: true,
   // afternoon sun from the south-west lights the sea cliffs
   env: { sunDir: [-0.62, 0.62, 0.48], sunColor: 0xfff2dc, sunPower: 2.85, ambSky: [0.42, 0.52, 0.7], ambGround: [0.36, 0.35, 0.34], zenith: 0x1278de, horizon: 0xc6eefa, fog: 0xaee0f4, fogDensity: 0.0011, cloudShadow: 0.25, exposure: 1.03, wind: 1.3 },
   horizon: { height: 170 },
