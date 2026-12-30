@@ -46,7 +46,7 @@ export const TOWN = {
 const R = TOWN.roads;
 export default {
   name: 'Lavender Town', sub: 'Where old friends are remembered', theme: 'dusk', biome: 'autumn', habitat: 'meadow', music: 'lavender',
-  style: 'pewter', spotLook: 'forest',
+  style: 'pewter', spotLook: 'forest', spawn: [mouth[0] + Math.sin(mouthYaw) * 5, mouth[1] + Math.cos(mouthYaw) * 5, mouthYaw],
   zones: [{ id: 'lavender', name: 'Lavender Town', sub: 'Where old friends are remembered', town: true, at: [0, 0], r: 90 }],
   ground: [
     { oval: [0, 10, 36, 30] },

@@ -91,6 +91,9 @@ export const T3 = {
     altar: [0, -36.5],
   },
 };
+// The story fills in what happens when the ghost is approached.
+export const ghostHook = { use: null };
+
 export const tower3 = {
   ...common, sub: 'Upper floors',
   zones: [{ id: 'lav_tower3', name: 'Pokémon Tower', sub: 'Upper floors · A cold wind on the stairs' }],
@@ -98,6 +101,6 @@ export const tower3 = {
   enc: [['gastly', 23, 25, 45], ['haunter', 25, 28, 35], ['cubone', 22, 25, 20]],
   wild: (x, z) => z > 11 && z < 20, wildRate: 0.35,
   exits: { tower_up2: { at: T3.down, yaw: N, back: 3.5, r: 1.6, label: 'Go downstairs' } },
-  blocks: [{ id: 'lav_ghost', kind: 'none', at: T3.ghost, r: 2.4, box: [3, 1], until: 'lav_marowak', name: 'Ghost', label: 'Approach the ghost', bump: true }],
+  blocks: [{ id: 'lav_ghost', kind: 'none', at: T3.ghost, r: 2.4, box: [3, 1], until: 'lav_marowak', name: 'Ghost', label: 'Approach the ghost', bump: true, use: (api, b) => ghostHook.use?.(api, b) }],
   finds: [{ id: 'lav_t3_item', at: [-10, -16], item: 'hyperpotion', n: 3 }],
 };

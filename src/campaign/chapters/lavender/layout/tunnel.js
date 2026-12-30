@@ -54,6 +54,5 @@ export default {
     { id: 'lav_rt_nook_item', at: [-48, 4], item: 'moonstone', hide: 'crystal' },
     { id: 'lav_rt_grotto_item', at: [50, -13], item: 'ether', n: 2, hide: 'mushroom' },
     { id: 'lav_rt_den', at: [-40, -47], item: 'rarecandy', hide: 'mound' },
-    { id: 'lav_rt_deep', at: [-18, -3], item: 'repel', n: 3 },
   ],
 };

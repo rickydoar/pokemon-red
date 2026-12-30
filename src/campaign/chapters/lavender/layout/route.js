@@ -52,7 +52,7 @@ const ENC10 = [['voltorb', 21, 24, 24], ['magnemite', 21, 24, 22], ['machop', 21
 
 export default {
   name: 'Route 9', sub: 'A canyon road through the eastern crags', theme: 'rocky', habitat: 'mountain', music: 'route', style: 'pewter',
-  spotLook: 'autumn',
+  spotLook: 'autumn', spawn: [-123, -18, E],
   ground: [
     { path: [[-132, -18], ...ROAD9.slice(1)], w: 8 },
     { oval: [-88, -14, 15, 15] },
@@ -105,7 +105,6 @@ export default {
     { id: 'lav_r9_hollow', at: [-96, -57], item: 'firestone', hide: 'stump' },
     { id: 'lav_r9_camp', at: [-76, 26], item: 'superpotion', n: 3, hide: 'barrel' },
     { id: 'lav_r9_grass', at: [-38, -39], item: 'greatball', n: 5, hide: 'grass' },
-    { id: 'lav_r10_shore', at: [38, 28], item: 'revive', n: 2 },
     ...plantFinds,
   ],
   folk: [
