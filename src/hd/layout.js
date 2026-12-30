@@ -1,6 +1,6 @@
 import { clamp, lerp, smooth, fbm, noise } from '../core.js';
 import { makeField } from './field.js';
-import { TRAILS, TRAIL_GRASS, TRAIL_SPOTS, trailDist, trailPathDist, trailSlope } from '../explore/trails.js';
+import { TRAILS, TRAIL_GRASS, TRAIL_SPOTS, trailDist as liveDist, trailPathDist as livePath, trailSlope as liveSlope } from '../explore/trails.js';
 
 // Authored geography for the upgraded Pallet Town / Route 1 slice and its battle arena.
 // North is -Z, east is +X, one unit is one meter.
@@ -27,8 +27,16 @@ export const START = { x: -2.5, z: 167, yaw: 0 }; // showcase spawn, camera yaw 
 export const KEEP_CLEAR = [[3, 132], [-6, 143], [7, 138], [12.8, 100.7], [-9.2, 81.6], [-21, 155], [7, 128], [-1, 170], [-2.5, 167], [-4.5, 75]];
 
 export const KEEP_SPOTS = TRAIL_SPOTS.filter((s) => s[1] > 50);
-export const TRAIL_KEY = JSON.stringify(TRAILS.filter((t) => t.pts.some((p) => p[1] > 0)).map((t) => [t.w, t.pts, t.path, t.grass]));
+export const TRAIL_KEY = JSON.stringify(TRAILS.filter((t) => t.pts.some((p) => p[1] > 0)).map((t) => [t.w, t.pts, t.path, t.grass, t.terrace]));
+// Level shelves [x, z, r, y] cut into the western hillside, which side trails otherwise climb as it is.
+const TERRACES = TRAILS.flatMap((t) => t.terrace || []);
 const TRAIL_TALL = TRAIL_GRASS.filter((g) => g.z >= 60).map((g) => [g.x, g.z, g.r]);
+// The geography as it was before side trails, for scattering the original scenery unchanged.
+let bare = false;
+export function withoutTrails(fn, on = true) { const was = bare; bare = on; try { return fn(); } finally { bare = was; } }
+const trailDist = (x, z) => (bare ? 1e9 : liveDist(x, z));
+const trailPathDist = (x, z) => (bare ? 1e9 : livePath(x, z));
+const trailSlope = (x, z) => (bare ? 1e9 : liveSlope(x, z));
 
 const PATHS = [
   { w: 2.3, pts: [[0, 45], [-6, 72], [2, 88], [8, 100], [0, 125], [0, 138], [-1, 150], [-2, 162], [-4, 174]] },
@@ -40,7 +48,8 @@ const PATHS = [
 
 export function segDist(x, z, a, b) { const dx = b[0] - a[0], dz = b[1] - a[1], l = dx * dx + dz * dz; const t = l ? clamp(((x - a[0]) * dx + (z - a[1]) * dz) / l, 0, 1) : 0; return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t); }
 export function lineDist(x, z, pts) { let d = 1e9; for (let i = 0; i < pts.length - 1; i++) d = Math.min(d, segDist(x, z, pts[i], pts[i + 1])); return d; }
-export const pathDist = (x, z) => { let d = trailPathDist(x, z); for (const p of PATHS) d = Math.min(d, lineDist(x, z, p.pts) - p.w); return d; };
+const roadPathDist = (x, z) => { let d = 1e9; for (const p of PATHS) d = Math.min(d, lineDist(x, z, p.pts) - p.w); return d; };
+export const pathDist = (x, z) => Math.min(trailPathDist(x, z), roadPathDist(x, z));
 
 // Signed distance to fresh water (negative inside).
 export function freshDist(x, z) {
@@ -76,11 +85,11 @@ export function walkable(x, z) {
   return z < shoreZ(x) + 1.5;
 }
 
-export function tallAt(x, z) { let v = 0; for (const [gx, gz, r] of GRASS) v = Math.max(v, smooth(r + 0.8, r - 1.2, Math.hypot(x - gx, z - gz) + (noise(x * 0.3, z * 0.3) - 0.5) * 3)); for (const [gx, gz, r] of TRAIL_TALL) v = Math.max(v, smooth(r + 0.8, r - 1.2, Math.hypot(x - gx, z - gz) + (noise(x * 0.3, z * 0.3) - 0.5) * 3)); return v; }
+export function tallAt(x, z) { let v = 0; for (const [gx, gz, r] of GRASS) v = Math.max(v, smooth(r + 0.8, r - 1.2, Math.hypot(x - gx, z - gz) + (noise(x * 0.3, z * 0.3) - 0.5) * 3)); if (!bare) for (const [gx, gz, r] of TRAIL_TALL) v = Math.max(v, smooth(r + 0.8, r - 1.2, Math.hypot(x - gx, z - gz) + (noise(x * 0.3, z * 0.3) - 0.5) * 3)); return v; }
 
 // Raw terrain height inside the slice.
 export function sliceHeight(x, z) {
-  const e = Math.min(roadDist(x, z), trailSlope(x, z)), pd = pathDist(x, z), fd = freshDist(x, z);
+  const west = x < 0 && z > 100, e = Math.min(roadDist(x, z), west ? 1e9 : trailSlope(x, z)), pd = west ? roadPathDist(x, z) : pathDist(x, z), fd = freshDist(x, z);
   const townK = smooth(34, 24, Math.hypot(x, z - TOWN.z));
   let h = ((fbm(x * 0.045 + 7, z * 0.045) - 0.45) * 2.4) * (1 - townK) * smooth(0, 7, pd) * smooth(0, 8, fd);
   h = Math.max(h, -0.2) + 0.15 * (1 - townK) * smooth(-2, 6, fd) * smooth(0, 5, pd);
@@ -88,11 +97,15 @@ export function sliceHeight(x, z) {
   const out = Math.max(0, e);
   const n = fbm(x * 0.03 + 11, z * 0.03 + 3);
   let hill = smooth(0, 40, out) * (3 + n * 14) + smooth(30, 90, out) * 16 * n;
+  // hills close back in behind side trails, so the skyline around town stays as it was
+  const td = west ? 1e9 : trailDist(x, z);
+  if (td < 1e8) { const o0 = Math.max(0, roadDist(x, z)); hill = lerp(hill, smooth(0, 40, o0) * (3 + n * 14) + smooth(30, 90, o0) * 16 * n, smooth(1, 24, td)); }
   // keep the eastern lakeside open
   hill *= lerp(1, 0.2, smooth(45, 20, Math.hypot(x - LAKE.x, (z - LAKE.z) * 1.2)));
   const knoll = Math.hypot(x - GREAT_TREE.x, z - GREAT_TREE.z); hill = Math.max(hill, smooth(18, 5, knoll) * 3.5);
   const mk = Math.hypot(x - WINDMILL.x, z - WINDMILL.z); hill = lerp(hill, 7, smooth(22, 6, mk));
   h += hill * smooth(1, 14, fd);
+  if (west && !bare) for (const [tx, tz, r, y] of TERRACES) h = lerp(h, y, smooth(r + 8, r, Math.hypot(x - tx, z - tz)));
   // fresh water basins
   if (fd < 4) {
     const depth = 1.3 + smooth(0, -10, fd) * 2.5;
@@ -129,7 +142,7 @@ export function sampleSlice(x, z, o, legacy) {
   const e = 0.8, sl = Math.hypot(sliceHeight(x + e, z) - sliceHeight(x - e, z), sliceHeight(x, z + e) - sliceHeight(x, z - e)) / (2 * e);
   const fd = freshDist(x, z), s = z - shoreZ(x), pd = pathDist(x, z) + (noise(x * 0.5, z * 0.5) - 0.5) * 0.7;
   o.rock = smooth(0.75, 1.3, sl);
-  o.sand = Math.max(smooth(-11, -6, s + (noise(x * 0.2, 9) - 0.5) * 4) * Math.max(1 - smooth(30, 45, Math.abs(x)), smooth(14, 2, trailDist(x, z))), smooth(2.2, 0.3, fd) * 0.85 * (h < 2 ? 1 : 0));
+  o.sand = Math.max(smooth(-11, -6, s + (noise(x * 0.2, 9) - 0.5) * 4 + (s > -30 && Math.abs(x) > 45 ? 7 * smooth(4, -3, trailDist(x, z)) : 0)) * Math.max(1 - smooth(30, 45, Math.abs(x)), smooth(14, 2, trailDist(x, z))), smooth(2.2, 0.3, fd) * 0.85 * (h < 2 ? 1 : 0));
   o.path = smooth(0.6, -0.5, pd) * (1 - o.sand * 0.8);
   const hd = houseDist(x, z);
   o.ao = 0.55 + 0.45 * smooth(-0.5, 3, hd);
