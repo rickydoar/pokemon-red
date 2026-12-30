@@ -4,6 +4,7 @@ import * as WG from '../world/geo.js';
 import * as SL from '../layout.js';
 import { QUALITY } from '../shared.js';
 import { TRAILS, trailDist, mappedDist } from '../../explore/trails.js';
+import { drawSecretPaths, drawSecretMarks } from '../explore/maplayer.js';
 
 // Illustrated map of Kanto painted from the baked terrain fields.
 
@@ -357,6 +358,7 @@ export function drawMinimap(cv) {
     if (warmMap(G.manual ? 999 : 1)) g.drawImage(base, tx(MAP.x0), ty(MAP.z0), MAP.w * k, MAP.h * k);
     else { g.fillStyle = '#4a8a4e'; g.fillRect(0, 0, W, W); }
   } else if (A.cave && A.caveD) g.drawImage(caveBase(A), tx(CV.x0), ty(CV.z0), CV.w * k, CV.h * k);
+  drawSecretPaths(g, A.id, tx, ty, k, u, { x: P.x, z: P.z, r: 45 }); drawSecretMarks(g, A.id, tx, ty, 4.5 * u, u, 0, { x: P.x, z: P.z, r: 45 });
   if (G.wp) trail(g, G.path, tx, ty, 2.6 * u);
   const vis = (x, z) => Math.abs(x - P.x) < 45 && Math.abs(z - P.z) < 45;
   for (const w of G.wilds || []) if (vis(w.x, w.z)) dot(g, tx(w.x), ty(w.z), 2.6 * u, '#ff9a5a');
@@ -440,11 +442,13 @@ export class MapView {
       else { g.strokeStyle = 'rgba(255,240,190,.22)'; g.lineWidth = Math.max(hz.w, 6) * 2 * s; g.stroke(); }
       g.restore();
     }
+    drawSecretPaths(g, 'world', tx, ty, s, u);
     if (G.area.id === 'world' && G.wp) trail(g, G.path, tx, ty, 3.2 * u);
 
     // vignette
     const vg = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.75); vg.addColorStop(0, 'rgba(10,16,36,0)'); vg.addColorStop(1, 'rgba(10,16,36,.5)'); g.fillStyle = vg; g.fillRect(0, 0, W, H);
 
+    drawSecretMarks(g, 'world', tx, ty, 6 * u, u, (this.zoom - 1.5) * 3);
     // travel points
     for (const b of this.travel) {
       const x = tx(b.x), y = ty(b.z), on = this.focus === b.to, r = (on ? 11 : 8) * u;
