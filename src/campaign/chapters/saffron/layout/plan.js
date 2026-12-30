@@ -68,10 +68,10 @@ export function plan(rooms, halls = []) {
     return [+(p.at[0] + (dx / l) * 2.6).toFixed(2), +(p.at[1] + (dz / l) * 2.6).toFixed(2)];
   };
   const P = (v) => (Array.isArray(v) ? { at: v, room: roomAt(v[0], v[1]).id } : { room: roomAt(v.at[0], v.at[1]).id, ...v });
-  /** One-way pad. */
+  /** One-way pad. Landing yaw -PI keeps the camera behind the player at yaw 0. */
   const one = (a, b, o = {}) => {
     const A = P(a), B = P(b), [x, z] = land(B);
-    const p = { at: A.at, to: [x, z, PI], r: 1.1, from: A.room, dest: B.room, ...o };
+    const p = { at: A.at, to: [x, z, -PI], r: 1.1, from: A.room, dest: B.room, ...o };
     pads.push(p); return p;
   };
   /** Two-way pair of pads. */
