@@ -77,15 +77,15 @@ function buildCamp(B) {
   B.take(mast[0], mast[1], 1);
 
   // entrance arch and lanterns along the spur
-  const e = along(t.pts, 0.5);
+  const e = along(t.pts, 0.66);
   B.at(e.x, B.h(e.x, e.z), e.z, e.back, (C) => { campArch(C, 3.6, 'LAST CAMP'); for (const s of [-1, 1]) { C.circ(s * 3.6, 0, 0.3); C.block(s * 3.6, 0, 1); } });
-  for (const [u, s] of [[0.3, 1], [0.4, -1], [0.68, 1], [0.72, -1]]) {
+  for (const [u, s] of [[0.3, 1], [0.4, -1], [0.5, 1], [0.76, -1]]) {
     const p = along(t.pts, u, s * 3.9);
     B.prop(p.x, p.z, p.yaw - HP, 0.3, (C, K) => { P.routeLantern(K); B.glow(K, 0.7, 1.85, 0, 1.1); }, { r: 0.25, road: 0.3 });
   }
   const j = along(t.pts, 0.22, 4.6);
   B.prop(j.x, j.z, 0, 0.3, (C) => P.signpost(C, [['LAST CAMP', Math.PI], ['LEAGUE', HP]]), { r: 0.25, reach: 3 });
-  const n = along(t.pts, 0.6, -4.8);
+  const n = along(t.pts, 0.55, -4.8);
   B.prop(n.x, n.z, n.yaw, 1.1, (C) => noticeBoard(C, 'CHALLENGERS'), { r: 0.6 });
   B.take(q.x, q.z, q.r + 4);
 }
@@ -158,7 +158,7 @@ function foxglove(K, h, col) {
   K.mat(0x4f8a34); K.rod([0, 0, 0], [0, h, 0], 0.025, 0.015, 4);
   for (let i = 0; i < 3; i++) leaf(K, 0, 0.05, 0, i * 2.1, 0.5, 0.25, 0.6, 0.5, 0x4f9a3c);
   K.mat(col, 'plain', FX.leaf); K.sway = 0.04;
-  for (let i = 0; i < 9; i++) { const t = i / 9, a = i * 2.4, s = 0.1 - t * 0.05; K.col(mix(col, 0xffffff, t * 0.4)); K.ball(Math.cos(a) * 0.08, h * (0.45 + t * 0.55), Math.sin(a) * 0.08, s, s * 1.2, s, 5, 3); }
+  for (let i = 0; i < 10; i++) { const t = i / 10, a = i * 2.4, s = 0.075 - t * 0.04; K.col(mix(col, 0xffffff, t * 0.4)); K.ball(Math.cos(a) * 0.06, h * (0.45 + t * 0.55), Math.sin(a) * 0.06, s, s * 1.2, s, 6, 4); }
   K.sway = 0;
 }
 
@@ -183,7 +183,7 @@ function buildHollow(B) {
   for (const [a, d] of [[0.45, 6.5], [-0.45, 6.8], [2.75, 7.4], [-2.95, 7.6]]) put(a, d, 0.45, (C, K) => { stoneLantern(K, 1.3); B.glow(K, 0, 1.65, 0, 1.2); }, { r: 0.4 });
 
   // flowering arch where the path opens into the garden
-  const e = along(t.pts, 0.74);
+  const e = along(t.pts, 0.8);
   B.at(e.x, B.h(e.x, e.z), e.z, e.fwd, (C) => { arbor(C, 2.7, FLOWERS[2]); for (const s of [-1, 1]) C.block(s * 2.7, 0, 1); });
 
   B.world(q.x, q.z, ({ K }) => {
@@ -195,7 +195,7 @@ function buildHollow(B) {
       if (!B.clear(x, z, 0.3) || !B.free(x, z, 0.5)) continue;
       const y = B.h(x, z), pal = BEDS[(i >> 1) % BEDS.length];
       bloomMound(K, x, y + 0.2, z, 0.9, 0.5, 0.9, pal, 16);
-      for (let k = 0; k < count(3); k++) { K.push(x + K.rnd(-0.8, 0.8), y, z + K.rnd(-0.8, 0.8), K.R() * 6); if (i % 4 === 0) P.sunflower(K, K.rnd(1.5, 2.1)); else foxglove(K, K.rnd(1.0, 1.6), K.pick([0xe86aa8, 0xb48cff, 0x6aa8ff, 0xfff0f0])); K.pop(); }
+      for (let k = 0; k < count(3); k++) { K.push(x + K.rnd(-0.8, 0.8), y, z + K.rnd(-0.8, 0.8), K.R() * 6); if (i % 4 === 0) P.sunflower(K, K.rnd(1.3, 1.8)); else foxglove(K, K.rnd(0.8, 1.2), K.pick([0xe86aa8, 0xb48cff, 0x6aa8ff, 0xfff0f0])); K.pop(); }
       B.take(x, z, 0.8);
     }
     // broad-leaved plants and mushrooms
@@ -219,7 +219,7 @@ function buildHollow(B) {
   B.add('ancient', ...at(Math.PI - 0.2, 19), 1.0, { space: 5 });
   for (let i = 0; i < 12; i++) {
     const a = 0.55 + (i / 11) * (TAU - 1.1), [x, z] = at(a, 15 + (i % 2) * 3);
-    if (B.free(x, z, 2)) B.add(Math.min(a, TAU - a) < 1.2 ? 'tree' : ['blossom', 'tree', 'blossom', 'willow', 'canopy', 'blossom'][i % 6], x, z, i % 6 === 4 ? 0.8 : 1.1, { space: 2.5 });
+    if (B.free(x, z, 2)) B.add(Math.min(a, TAU - a) < 1.7 ? 'pine' : ['blossom', 'tree', 'blossom', 'willow', 'canopy', 'blossom'][i % 6], x, z, i % 6 === 4 ? 0.8 : 1.1, { space: 2.5 });
   }
   const R = B.Rn;
   for (let i = 0; i < count(260); i++) {
@@ -232,19 +232,32 @@ function buildHollow(B) {
   for (let i = 0; i < count(140); i++) {
     const u = 0.2 + R() * 0.6, s = R() < 0.5 ? -1 : 1, p = along(t.pts, u, s * (2.3 + R() * 4)), k = R();
     if (B.D.main.d(p.x, p.z, 6) < 1 || !B.free(p.x, p.z, 0.4)) continue;
-    const kind = u < 0.4 ? (k < 0.5 ? 'bush' : k < 0.8 ? 'fern' : 'rock') : k < 0.45 ? 'fern' : k < 0.7 ? 'bush' : k < 0.85 ? 'glowshroom' : 'flowers';
+    const kind = u < 0.6 ? (k < 0.5 ? 'bush' : k < 0.8 ? 'fern' : 'rock') : k < 0.45 ? 'fern' : k < 0.7 ? 'bush' : k < 0.85 ? 'glowshroom' : 'flowers';
     B.add(kind, p.x, p.z, 0.8 + R() * 0.6, { space: 0.6, tint: kind === 'flowers' ? 4 : undefined });
   }
-  for (let i = 0; i < 12; i++) {
-    const u = 0.22 + i * 0.048, s = i % 2 ? 1 : -1, p = along(t.pts, u, s * (5.5 + R() * 3));
-    if (B.edge(p.x, p.z) > 2.5 && B.free(p.x, p.z, 2)) B.add(u < 0.45 ? 'pine' : i % 3 ? 'tree' : 'canopy', p.x, p.z, 0.9 + R() * 0.3, { space: 2.5 });
+  // crags and a stand of pines screen the garden from the road
+  const screen = B.rock(q.x - 24, q.z, 'screen');
+  for (const [u, off, r, h] of [[0.36, 6, 2.6, 7], [0.42, -6.2, 2.8, 8], [0.5, 6.5, 3, 10], [0.56, -6.5, 3, 9], [0.62, 6.2, 2.8, 9], [0.66, -6.2, 2.8, 9], [0.45, 11, 3.2, 11], [0.48, -11, 3.2, 11]]) {
+    const p = along(t.pts, u, off);
+    if (B.edge(p.x, p.z) < r + 0.4 || !B.free(p.x, p.z, r * 0.6)) continue;
+    const g = B.low(p.x, p.z, r);
+    screen.crag(p.x, g - 1.5, p.z, r, h + 1.5 + B.h(p.x, p.z) - g, { col: 0xa6a09c, turf: 0.5, beds: 2, taper: 0.65, crown: 0.5, g });
+    B.take(p.x, p.z, r + 0.5);
+  }
+  for (let i = 0; i < 40; i++) {
+    const u = 0.2 + (i / 40) * 0.5, s = i % 2 ? 1 : -1, p = along(t.pts, u, s * (4.8 + ((i >> 1) % 3) * 3 + R()));
+    if (B.edge(p.x, p.z) > 1.8 && B.free(p.x, p.z, 1.6)) B.add('pine', p.x, p.z, 1.1 + R() * 0.4, { space: 1.8 });
+  }
+  for (let i = 0; i < 16; i++) {
+    const p = along(t.pts, 0.2 + i * 0.022, (i % 2 ? 1 : -1) * 3.4);
+    if (B.edge(p.x, p.z) > 0.4 && B.free(p.x, p.z, 0.5)) B.add(i % 5 === 2 ? 'boulder' : 'bush', p.x, p.z, i % 5 === 2 ? 0.8 : 1.5 + R() * 0.4, { space: 0.8 });
   }
   // a fallen trunk over the way hints that something lies beyond
-  const m = along(t.pts, 0.55);
+  const m = along(t.pts, 0.66);
   B.at(m.x, B.h(m.x, m.z), m.z, m.fwd, ({ K }) => {
     K.mat(0x7e5c44, 'wood');
-    const arch = curve([[-4.2, -0.5, 0], [-3.6, 2.6, 0.3], [0, 4.4, 0], [3.6, 2.6, -0.3], [4.2, -0.5, 0]], 16);
-    K.tube(arch, (u) => 0.35 + Math.abs(u - 0.5) * 0.6, 9);
+    const arch = curve([[-5, -0.5, 0], [-4.4, 3.2, 0.3], [0, 5.2, 0], [4.4, 3.2, -0.3], [5, -0.5, 0]], 16);
+    K.tube(arch, (u) => 0.28 + Math.abs(u - 0.5) * 0.5, 9);
     B.fol.wrap(arch.slice(2, 15).map((p) => K.world(...p).toArray()), 0.5, { bloom: [0xff8ac0, 0xfff4f0, 0xb48cff], nb: 0.2 });
     for (const i of [5, 8, 11]) { const p = K.world(...arch[i]); B.fol.vine(p.x, p.y - 0.2, p.z, Math.sin(m.fwd), Math.cos(m.fwd), 1.0, 1.2); }
   });

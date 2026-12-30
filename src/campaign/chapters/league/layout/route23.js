@@ -59,22 +59,10 @@ const L = ROUTE23.lake, B = ROUTE23.bridge;
 const ENC_LOW = [['fearow', 42, 45, 4], ['primeape', 42, 45, 4], ['arbok', 42, 45, 3], ['sandslash', 42, 45, 3], ['nidorina', 42, 44, 2]];
 const ENC_HIGH = [['primeape', 44, 47, 4], ['sandslash', 44, 47, 3], ['fearow', 44, 47, 3], ['rapidash', 44, 47, 2], ['nidoking', 45, 47, 1], ['nidoqueen', 45, 47, 1]];
 
-const TRAILS = [
-  // a loop beside the first climb, between the first two checkpoints
-  { id: 'lg_r23loop', kind: 'loop', w: 3.6, pts: [[-8, 22], [-24, 22], [-38, 12], [-34, 0], [-16, -2], [10, 2]], name: 'Juniper Bend', sub: 'An old shepherds\' trail' },
-  { id: 'lg_r23camp', kind: 'spur', w: 3.4, pts: [[-12, -50], [-26, -52], [-36, -50], [-46, -50, 8]], name: 'Last Camp', sub: 'Where challengers rest their boots' },
-  { id: 'lg_r23hermit', kind: 'hidden', w: 2.6, pts: [[2, -90], [16, -84], [28, -92], [36, -90], [46, -88, 7]], name: 'Hermit\'s Hollow', sub: 'A garden nobody was meant to find' },
-];
-const EXITS = { south: [0, 133], north: [0, -165] };
-
 // ---- Look of the land. Shared with the scenery so that buildings sit on ground shaped for them. ----
 const WATER_Y = -0.9;
-const campAt = TRAILS[1].pts.at(-1), hollowAt = TRAILS[2].pts.at(-1);
+let mainRoad, hollowWay;
 export const SCENERY = {
-  gate: { x: EXITS.south[0], z: EXITS.south[1] + 1.5 },
-  cave: { x: EXITS.north[0], z: EXITS.north[1] + 1 },
-  camp: { x: campAt[0], z: campAt[1], r: campAt[2], y: climb(campAt[1]) },
-  hollow: { x: hollowAt[0], z: hollowAt[1], r: hollowAt[2], y: climb(hollowAt[1]) },
   falls: { x: L.x - L.rx - 4, z: L.z, top: 15, bottom: WATER_Y, width: 9, dx: 1, dz: 0 },
   /** Extra half width of the paved road beyond the 2.4 m track; below -2 it is bare earth. */
   paveW: (z) => (z > B.z1 - 2 ? 1.2 : z > CHECKS[0].at[1] ? 0.6 : z > CHECKS[1].at[1] ? -3 : lerp(-0.4, 1.6, clamp((CHECKS[1].at[1] - z) / 130, 0, 1))),
@@ -82,8 +70,6 @@ export const SCENERY = {
   up: (z) => clamp((70 - z) / 220, 0, 1),
   shore: (x, z) => { const u = (x - L.x) / L.rx, v = (z - L.z) / L.rz, k = Math.hypot(u, v); return k < 1e-6 ? -L.rz : ((k - 1) * Math.hypot(x - L.x, z - L.z)) / k; },
 };
-const mainRoad = shapeSet([{ path: ROAD, w: 2.4 }], 12);
-const hollowWay = shapeSet([{ path: curve(TRAILS[2].pts, TRAILS[2].w), w: TRAILS[2].w, sharp: true }], 30);
 
 function shape(x, z, h, e) {
   const { gate, cave, camp, hollow, falls: F, up: upAt, shore } = SCENERY;
@@ -110,6 +96,9 @@ function shape(x, z, h, e) {
     hill = lerp(hill, terr, 0.65 * smooth(0, 0.3, up));
     let out = base + hill * (1 - flat);
     for (const q2 of [camp, hollow]) { const d = Math.hypot(x - q2.x, z - q2.z); if (d < q2.r + 20) out = lerp(q2.y, out, smooth(q2.r + 5, q2.r + 16, d)); }
+    // a shoulder of rock hides the garden from the road
+    const hx = hollow.x - x, hz = Math.abs(z - hollow.z);
+    if (hx > 14 && hx < 40 && hz < 18) out += smooth(40, 32, hx) * smooth(14, 22, hx) * smooth(18, 10, hz) * smooth(1.5, 7, e) * (7 + n * 6);
     // ground for the League gate and its walls
     if (z > gate.z - 14) out = lerp(out, base + smooth(gate.z + 30, gate.z + 70, z) * 8 * (0.6 + n) * smooth(4, 20, Math.abs(x - gate.x)), smooth(60, 44, Math.abs(x - gate.x)));
     // the mountain that holds Victory Road
@@ -129,7 +118,7 @@ function shape(x, z, h, e) {
   // the lake: its shore follows the water the player cannot walk on
   if (Math.abs(z - L.z) < 50) {
     let wd = shore(x, z);
-    const plunge = Math.hypot((x - F.x - 7) / 9, (z - F.z) / 8) ;
+    const plunge = Math.hypot((x - F.x - 7) / 9, (z - F.z) / 8);
     wd = Math.min(wd, (plunge - 1) * 8);
     if (wd < 18) {
       const [ix, iz, ir] = ROUTE23.isle, di = Math.hypot(x - ix, z - iz) - ir;
@@ -161,11 +150,11 @@ function shape(x, z, h, e) {
 function paint(x, z, o, e) {
   const { gate, cave, camp, hollow, up: upAt, shore } = SCENERY;
   const up = upAt(z), n = noise(x * 0.25, z * 0.25) - 0.5;
-  o.rocky = clamp(0.1 + up * 0.75, 0, 0.85);
+  o.rocky = clamp(0.1 + up * 0.75, 0, 0.85) * lerp(0.45, 1, smooth(0, 8, e));
   o.forest = 0;
   const wd = Math.abs(z - L.z) < 40 ? shore(x, z) : 40;
   o.sand = smooth(3.2, 0.8, wd + n * 2);
-  if (e <= 0) o.rock *= 0.3 * up;
+  if (e <= 0) o.rock = 0;
   let pave = 0;
   // paved courts before each checkpoint
   for (const c of CHECKS) {
@@ -188,10 +177,9 @@ function paint(x, z, o, e) {
   if (dc < camp.r + 6) o.path = Math.max(smooth(camp.r - 1, camp.r - 5, dc + n * 5 + (fbm(x * 0.2, z * 0.2, 2) - 0.5) * 6) * 0.8, smooth(2.5, 1, Math.abs(z - camp.z) + n) * (x > camp.x ? 1 : 0));
   // the hollow stays green
   if (x > 8 && Math.abs(z - hollow.z) < 40) {
-    const g = smooth(22, 8, hollowWay.d(x, z, 30)) * smooth(hollow.x - 32, hollow.x - 20, x);
+    const g = smooth(22, 8, hollowWay.d(x, z, 30)) * smooth(hollow.x - 24, hollow.x - 12, x);
     o.rocky *= 1 - g; o.forest = 0.3 * g;
     if (e < 6) o.rock *= 1 - g;
-    if (g > 0.5 && e < 0) o.path = 0;
   }
   if (Math.abs(x - cave.x) < 8 && z < cave.z) o.ao = lerp(1, 0.3, smooth(cave.z, cave.z - 8, z));
   o.pave = pave;
@@ -200,9 +188,15 @@ function paint(x, z, o, e) {
   o.grass = (1 - smooth(0.15, 0.6, Math.max(o.path, o.sand, o.rock, o.pave))) * (o.h > WATER_Y + 0.25 ? 1 : 0);
 }
 
-export default {
+const LAND = {
   name: 'Route 23', sub: 'The long climb to the League', biome: 'rock', music: 'route', habitat: 'mountain',
   theme: 'rocky', center: 'v_center',
+  look: { hills: 30, woods: 0.5, trees: ['pine', 'pine', 'tree'], bush: 'bush', rocks: 2, biome: { rocky: 0.4 } },
+  scatter: false,
+  env: { sunDir: [0.62, 0.66, 0.42], sunColor: 0xfff0d8, sunPower: 2.8, ambSky: [0.42, 0.49, 0.66], ambGround: [0.35, 0.34, 0.33], zenith: 0x1a6ad4, horizon: 0xc6e6f6, fog: 0xb0d6ee, fogDensity: 0.0015, cloudShadow: 0.3 },
+  horizon: { height: 300, snow: 1, autumn: 0 },
+  waterLook: { extent: 400, sea: false, palette: 'alpine', falls: [SCENERY.falls], flows: [{ pts: [[SCENERY.falls.x + 3, L.z], [L.x - 20, L.z], [L.x, L.z]], width: 8, strength: 0.35, basin: true }] },
+  ambient: { shafts: 0.5, fireflies: 0.6, spores: 0.4 },
   ground: [
     { oval: [0, 118, 14, 17] },
     leg([[0, 130], [0, 112], [2, 100]], 7),
@@ -231,10 +225,15 @@ export default {
     { id: 'lg_r23climb', name: 'Route 23', sub: 'The badge checkpoints', ground: [{ rect: [0, -60, 80, 110] }], enc: ENC_HIGH, biome: 'rock', grass: [[0, 8, 4.5], [7, -42, 4.5], [2, -86, 4]] },
   ],
   exits: {
-    league: { at: EXITS.south, yaw: N, back: 4, r: 2.4, label: 'Return to Route 22' },
-    victory_s: { at: EXITS.north, yaw: S, back: 4, r: 2.4, label: 'Enter Victory Road' },
+    league: { at: [0, 133], yaw: N, back: 4, r: 2.4, label: 'Return to Route 22' },
+    victory_s: { at: [0, -165], yaw: S, back: 4, r: 2.4, label: 'Enter Victory Road' },
   },
-  trails: TRAILS,
+  trails: [
+  // a loop beside the first climb, between the first two checkpoints
+  { id: 'lg_r23loop', kind: 'loop', w: 3.6, pts: [[-8, 22], [-24, 22], [-38, 12], [-34, 0], [-16, -2], [10, 2]], name: 'Juniper Bend', sub: 'An old shepherds\' trail' },
+  { id: 'lg_r23camp', kind: 'spur', w: 3.4, pts: [[-12, -50], [-26, -52], [-36, -50], [-46, -50, 8]], name: 'Last Camp', sub: 'Where challengers rest their boots' },
+  { id: 'lg_r23hermit', kind: 'hidden', w: 2.6, pts: [[2, -90], [16, -84], [28, -92], [36, -90], [46, -88, 7]], name: 'Hermit\'s Hollow', sub: 'A garden nobody was meant to find' },
+  ],
   finds: [
     { id: 'lg_f_isle', at: [31, 83], item: 'tm_icebeam' },
     { id: 'lg_f_bend', at: [-39, 11], item: 'maxpotion', hide: 'stump' },
@@ -246,12 +245,6 @@ export default {
   blocks: CHECKS.map((c) => block({
     id: c.id, kind: 'gate', look: 'checkgate', at: c.at, r: 2.6, box: [c.hw + 2, 0.6], until: c.flag, bump: true, label: 'Show badges', check: c.i,
   })),
-  look: { hills: 30, woods: 0.5, trees: ['pine', 'pine', 'tree'], bush: 'bush', rocks: 2, biome: { rocky: 0.4 } },
-  scatter: false,
-  env: { sunDir: [0.62, 0.66, 0.42], sunColor: 0xfff0d8, sunPower: 2.8, ambSky: [0.42, 0.49, 0.66], ambGround: [0.35, 0.34, 0.33], zenith: 0x1a6ad4, horizon: 0xc6e6f6, fog: 0xb0d6ee, fogDensity: 0.0015, cloudShadow: 0.3 },
-  horizon: { height: 300, snow: 1, autumn: 0 },
-  waterLook: { extent: 400, sea: false, palette: 'alpine', falls: [SCENERY.falls], flows: [{ pts: [[SCENERY.falls.x + 3, L.z], [L.x - 20, L.z], [L.x, L.z]], width: 8, strength: 0.35, basin: true }] },
-  ambient: { shafts: 0.5, fireflies: 0.6, spores: 0.4 },
   terrain: {
     base: (x, z) => climb(z),
     roll: 0.5,
@@ -259,3 +252,16 @@ export default {
     shape, paint,
   },
 };
+
+const trail = (id) => LAND.trails.find((t) => t.id === id), way = trail('lg_r23hermit');
+const clearing = (id) => { const [x, z, r] = trail(id).pts.at(-1); return { x, z, r, y: climb(z) }; };
+Object.assign(SCENERY, {
+  gate: { x: LAND.exits.league.at[0], z: LAND.exits.league.at[1] + 1.5 },
+  cave: { x: LAND.exits.victory_s.at[0], z: LAND.exits.victory_s.at[1] + 1 },
+  camp: clearing('lg_r23camp'),
+  hollow: clearing('lg_r23hermit'),
+});
+mainRoad = shapeSet([{ path: ROAD, w: 2.4 }], 12);
+hollowWay = shapeSet([{ path: curve(way.pts, way.w), w: way.w, sharp: true }], 30);
+
+export default LAND;

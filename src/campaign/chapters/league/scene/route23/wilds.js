@@ -39,12 +39,13 @@ export function buildWilds(B) {
   for (const [x, y, z, r] of [[-60, 95, cv.z - 50, 18], [70, 105, cv.z - 55, 20], [0, 130, cv.z - 60, 16], [-120, 80, -120, 16], [125, 85, -110, 16]]) B.mist.push({ x, y, z, r, a: 0.35 });
 
   // ---- crags along the canyon ----
+  const beforeCheck = (x, z) => ROUTE23.checks.some((c) => Math.abs(x - c.at[0]) < 34 && z - c.at[1] > -2 && z - c.at[1] < 22);
   for (let i = 0; i < 260; i++) {
     const x = rnd(-100, 100), z = rnd(cv.z - 10, 60), e = edge(x, z), up = SCENERY.up(z);
     if (e < 12 || e > 50 || R() > 0.3 + up * 0.5 || !B.free(x, z, 6)) continue;
     if (Math.hypot(x - SCENERY.hollow.x, z - SCENERY.hollow.z) < 26) continue;
     const r = rnd(2.5, 4.5) + up * 2, g = B.low(x, z, r), h = rnd(8, 16) * (0.7 + up * 0.9) + (F.height(x, z) - g);
-    if (e < r + 2) continue;
+    if (e < r + 2 || beforeCheck(x, z)) continue;
     const top = B.rock(x, z).crag(x, g - 2, z, r, h, { col: STONE[i % 3], turf: lerp(0.6, 0.2, up), beds: 3, taper: 0.6, crown: 0.5, g, lod: e > 25 ? 1 : 0 });
     if (e < 25) B.rock(x, z).crag(x + r, g - 2, z + r * 0.6, r * 0.6, h * 0.55, { col: STONE[(i + 1) % 3], turf: lerp(0.6, 0.2, up), beds: 2, taper: 0.7, g });
     else if (R() < 0.3) B.add('pine', top[0], top[2], 0.9, { y: top[1] - 1.5 });
@@ -55,7 +56,7 @@ export function buildWilds(B) {
     const x = rnd(-90, 90), z = rnd(cv.z, 70), e = edge(x, z), up = SCENERY.up(z);
     if (e < 7 || e > 30 || R() > 0.3 + up * 0.6 || shore(x, z) < 8 || !B.free(x, z, 4)) continue;
     const s = rnd(0.8, 1.3) + up * 0.5;
-    if (e < 4 * s) continue;
+    if (e < 4 * s || beforeCheck(x, z)) continue;
     if (R() < 0.3 + up * 0.2) B.add('spire', x, z, s, { space: 3 * s });
     else B.add('cliff', x, z, s, { space: 4 * s, r: down(x, z) + rnd(-0.3, 0.3) });
   }
@@ -112,7 +113,7 @@ export function buildWilds(B) {
       else if (k < 0.95 && up < 0.6) B.add('log', x, z, 1, { space: 2.2 });
       continue;
     }
-    if (F.mask('grass', x, z) < 0.7 || F.mask('tall', x, z) > 0.02 || !B.free(x, z, 0.5) || D.roadSet.d(x, z, 4) < 1.5) continue;
+    if (F.mask('grass', x, z) < 0.9 || [[1.2, 0], [-1.2, 0], [0, 1.2], [0, -1.2]].some(([a, b]) => F.mask('grass', x + a, z + b) < 0.6) || F.mask('tall', x, z) > 0.02 || !B.free(x, z, 0.5) || D.roadSet.d(x, z, 4) < 1.5) continue;
     if (fbm(x * 0.12 + 40, z * 0.12, 3) > 0.52 + up * 0.08) {
       const pal = up < 0.2 ? [0, 1, 2, 3, 7] : up < 0.55 ? [1, 5, 6, 0] : [3, 4, 0, 6];
       B.add('flowers', x, z, rnd(0.8, 1.3), { tint: pal[Math.floor(noise(x * 0.07, z * 0.07) * 9) % pal.length] });

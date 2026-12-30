@@ -15,7 +15,7 @@ const onRoad = (d, off = 0) => along(ROAD, d / LEN, off);
 const nearCheck = (z, m) => ROUTE23.checks.some((c) => Math.abs(z - c.at[1]) < m);
 const nextCheck = (z) => ROUTE23.checks.find((c) => c.at[1] < z) || ROUTE23.checks.at(-1);
 const onTrail = (B, x, z, m) => B.D.trailSet.d(x, z, 8) < m;
-const byHollow = (B, x, z) => B.D.trailSet.shapes.some((t) => t.src.trail.kind === 'hidden' && t.d(x, z, 8) < 6);
+const byHollow = (B, x, z) => B.D.trailSet.shapes.some((t) => t.src.trail.kind === 'hidden' && t.d(x, z, 8) < 2.5);
 
 export function statue(B, x, z, ry, kind, s = 1, o = {}) {
   const r = { guardian: 1.2, raptor: 1.1, monument: 1.4, obelisk: 1.0, serpent: 2.2, geodude: 1.3, wing: 1.9 }[kind] * s;
@@ -63,12 +63,12 @@ export function buildRoad(B) {
   let k = 0;
   for (let d = 0; d < LEN; d += 9) {
     const p = onRoad(d);
-    if (p.z > bridge.z0 - 14 || p.z < cave.z + 28 || nearCheck(p.z, 16)) continue;
+    if (p.z > bridge.z0 - 14 || p.z < cave.z + 28 || nearCheck(p.z, 16) || ROUTE23.checks.some((c) => p.z > c.at[1] && p.z - c.at[1] < 22)) continue;
     const up = SCENERY.up(p.z), c = nextCheck(p.z), high = p.z < ROUTE23.checks[1].at[1];
     k++;
     const tops = [];
     for (const s of [-1, 1]) {
-      const q = onRoad(d, s * (6.2 + up * 0.8)); // +off lies to the right of travel
+      const q = onRoad(d, s * (6.8 + up * 0.4)); // +off lies to the right of travel
       if (onTrail(B, q.x, q.z, 1.5)) continue;
       const id = c.badges[s > 0 ? 1 : 0], col = badgeInfo(id).col;
       if (k % 2) {
