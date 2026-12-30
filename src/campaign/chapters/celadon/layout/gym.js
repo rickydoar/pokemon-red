@@ -56,7 +56,6 @@ export default {
   speed: 1.15, wide: true, spotLook: 'forest',
   blocks: [{ id: 'cel_cut', kind: 'cut', at: AT.cut, r: 1.9, box: [2.1, 0.6], scale: 1.2, bump: true, text: 'A slender tree fills the only gap in the hedge. Cut would clear the way.' }],
   finds: [
-    { id: 'cel_f_gym1', at: cell(0, 3), item: 'fullheal', n: 3, hide: 'flowers' },
     { id: 'cel_f_gym2', at: cell(4, 0), item: 'leafstone', hide: 'bush', text: 'Tucked into the hedge at the far end of the maze…' },
   ],
   solids: [
