@@ -3,6 +3,7 @@ import { G, flag } from '../../state.js';
 import * as WG from '../world/geo.js';
 import * as SL from '../layout.js';
 import { QUALITY } from '../shared.js';
+import { TRAILS, trailDist, mappedDist } from '../../explore/trails.js';
 
 // Illustrated map of Kanto painted from the baked terrain fields.
 
@@ -60,7 +61,7 @@ function* buildGrid() {
   for (let j = 0; j < eh; j++) {
     for (let i = 0; i < ew; i++) {
       const x = MAP.x0 + i * E, z = MAP.z0 + j * E, b = SL.blend(x, z), k = j * ew + i;
-      EG[k] = b >= 1 ? SL.edgeDist(x, z) : b <= 0 ? WG.edgeDist(x, z) : lerp(WG.edgeDist(x, z), SL.edgeDist(x, z), b);
+      EG[k] = Math.min(mappedDist(x, z), b >= 1 ? SL.roadDist(x, z) : b <= 0 ? WG.roadDist(x, z) : lerp(WG.roadDist(x, z), SL.roadDist(x, z), b));
       NG[k] = fbm(x * 0.015, z * 0.015, 3); FG[k] = fbm(x * 0.01 + 5, z * 0.01, 2);
     }
     if (j % 24 === 23) yield;
@@ -203,7 +204,7 @@ function* decorate(g) {
   const R = rng(7);
   // crisp center line over the painted paths
   g.strokeStyle = 'rgba(248,234,204,.85)';
-  for (const p of WG.PATHS) { g.lineWidth = p.w * 1.5; g.beginPath(); p.pts.forEach((q, i) => (i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]))); g.stroke(); }
+  for (const p of [...WG.PATHS, ...TRAILS.filter((t) => t.path && t.kind !== 'hidden' && t.map !== false).map((t) => ({ w: t.path + 0.3, pts: t.pts }))]) { g.lineWidth = p.w * 1.5; g.beginPath(); p.pts.forEach((q, i) => (i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]))); g.stroke(); }
   // wave marks on open water
   g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 0.7;
   for (let i = 0; i < 1400; i++) {
@@ -381,7 +382,7 @@ const LABELS = {
   pallet: [62, 160], route1: [34, 122], viridian: [86, 18], route22: [-70, 40], route2: [34, -36], forest: [-4, -90],
   pewter: [-10, -238], route3: [86, -228], moonfoot: [118, -170], route4: [240, -190], cerulean: [318, -168], route24: [352, -272], route25: [300, -336],
 };
-const VIEW = { x0: -150, z0: -358, w: 560, h: 580 };
+const VIEW = { x0: -155, z0: -385, w: 570, h: 610 };
 
 export class MapView {
   constructor(cv, { travel = [], onHover, onPick } = {}) {
@@ -404,7 +405,7 @@ export class MapView {
   toWorld(e) { const r = this.cv.getBoundingClientRect(), px = ((e.clientX - r.left) / r.width) * this.cv.width, py = ((e.clientY - r.top) / r.height) * this.cv.height; return [this.cx + (px - this.cv.width / 2) / this.scale, this.cz + (py - this.cv.height / 2) / this.scale]; }
   zoneAt(x, z) {
     if (Math.hypot((x - WG.MOON.x) / 1, (z - WG.MOON.z) / 1.6) < 22) return WG.ZONE.cave;
-    const zn = WG.zoneAt(x, z); return WG.zoneDist(zn, x, z) < zn.w + 10 ? zn : null;
+    const zn = WG.zoneAt(x, z); return WG.zoneDist(zn, x, z) < zn.w + 10 || trailDist(x, z) < 6 ? zn : null;
   }
   zoomBy(f, x = this.tcx, z = this.tcz) {
     const nz = clamp(this.tz * f, 1, 4), k = 1 - this.tz / nz;

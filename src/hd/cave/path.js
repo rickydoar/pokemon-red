@@ -16,3 +16,6 @@ export function caveD(x, z) {
   for (const [nx, nz, r] of CAVE_NOOKS) best = Math.min(best, Math.hypot(x - nx, z - nz) - r);
   return best;
 }
+
+// Box [x0, z0, x1, z1] around the walkable cave.
+export const CAVE_BOX = [-26, -56, 26, 48];

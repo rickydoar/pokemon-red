@@ -4,6 +4,7 @@ import { say, ask, choose, toast } from './ui.js';
 import { sfx, music } from './audio.js';
 import { ZONE, BUILDING, CAVES, RESERVED } from './world.js';
 import { wait } from './core.js';
+import { addExploration } from './explore/story.js';
 
 const healed = () => { G.S.party.forEach(healMon); G.refreshHud(); };
 const gotBadge = async (id, name) => { if (await G.celebrate?.('badge', id)) return; sfx('badge'); await say('', `You earned the ${name} Badge!`); };
@@ -194,6 +195,8 @@ export const PICKUPS = [['i1', 'world', ...xz(along('route1', 0.55), -8), 'potio
 for (const [id, area, x, z, it, n] of PICKUPS) npc(area, id, 'Item', null, x, z, { prop: 'item', r: 2.4, when: () => !flag(id), talk: async () => { setFlag(id); G.refreshNpcs(); await gotItem(it, n); } });
 for (const [id, x, z, yaw, t, txt] of [['s1', 7, 128, 0, 'ROUTE 1', 'North to Viridian City.'], ['s2', 7, 42, 0, 'VIRIDIAN CITY', 'Viridian City. Green in every season.'], ['s3', -28, 18, 0.8, 'ROUTE 22', 'West to the Pokémon League gate.'], ['s4', 8, -162, 0, 'PEWTER CITY', 'Pewter City, carved from the mountain.'], ['s5', 270, -203, -1.4, 'CERULEAN CITY', 'Cerulean City, where blossoms meet the water.'], ['s6', 154, -206, -1.2, 'MT. MOON', 'Mt. Moon tunnel. Exit on the far side leads to Cerulean.']]) npc('world', id, 'Sign', null, x, z, { prop: 'sign', text: t, yaw, talk: () => say('', txt) });
 
+addExploration({ npc, trainer, gotItem });
+
 // ---------------- triggers ----------------
 // Returns a handler if stepping here should fire a story event.
 export function trigger(area, p) {
@@ -205,7 +208,7 @@ export function trigger(area, p) {
     if (!flag('brock') && p.x > 36 && p.z < -150 && p.x < 170) return async () => { await say('Guide', 'Hey! Brock has been hoping for a challenger. His Gym is on the west side of town. Come back with a badge!'); G.nudge(-4, 0); };
     if (!flag('misty') && p.z < -248 && p.x > 270) return async () => { await say('Bridge Warden', 'Cascade Badge holders only, sorry!'); G.nudge(0, 4); };
     if (flag('misty')) for (let i = 0; i < 5; i++) if (!flag('t_nb' + i) && p.z < -253 - i * 9 && p.x > 285) return () => G.engage('nb' + i);
-    if (!flag('t_nbr') && p.z < -305 && p.x > 280 && cleared()) return () => G.engage('nbr');
+    if (!flag('t_nbr') && (p.z < -305 ? p.x > 200 : p.z < -285 && p.x > 200 && p.x < 284) && cleared()) return () => G.engage('nbr');
   }
   if (area === 'cave') {
     if (!flag('t_c2') && p.z < -8) return () => G.engage('c2');

@@ -24,6 +24,7 @@ import { findPath } from './nav.js';
 import { createPlay, initNpc, initFollower } from './hd/play/index.js';
 import { FollowCam, canFollow } from './hd/play/controls.js';
 import { detour } from './hd/play/detour.js';
+import { createExplore, TRAIL_ENC, trailEnc } from './hd/explore/index.js';
 
 // ================= renderer =================
 const params = new URLSearchParams(location.search), LOW = params.has('low');
@@ -64,6 +65,7 @@ let fol = null, safe = [], grassD = 0, navT = 0, graceT = 0, path = [], doorLock
 G.npcs = []; G.wilds = [];
 const chase = new FollowCam(C);
 const play = createPlay({ camera, C, P, hud, chase, follower: () => fol });
+G.explore = createExplore({ play, P, camera, hud, follower: () => fol });
 G.onLine = play.line; G.onFade = play.fade; G.ownsFlash = play.ownsFlash; G.celebrate = play.reward;
 
 function script(fn) {
@@ -77,7 +79,7 @@ function needs(id, x, z) {
   const out = G.S.party.map((m) => m.id);
   for (const n of NPCS) if (n.area === id && n.mon) out.push(n.mon);
   if (id === 'cave') out.push(...ZONE.cave.enc.map((e) => e[0]));
-  else if (id === 'world') for (const q of Object.values(ZONE)) if (q.grass?.some((g) => Math.hypot(g[0] - x, g[1] - z) < 90)) out.push(...q.enc.map((e) => e[0]));
+  else if (id === 'world') for (const q of [...Object.values(ZONE), ...TRAIL_ENC]) if (q.grass?.some((g) => Math.hypot(g[0] - x, g[1] - z) < 90)) out.push(...q.enc.map((e) => e[0]));
   return out;
 }
 function getArea(id) { return (G.areas[id] ||= buildInterior(id)); }
@@ -127,7 +129,7 @@ G.fight = async ({ team, foes, trainer, biome, noWhiteout }) => {
 const PICKUP_ITEM = Object.fromEntries(PICKUPS.map((p) => [p[0], p[4]]));
 const pending = new Map();
 function clearEnts() { for (const n of G.npcs) dropEnt(n); G.npcs = []; for (const w of G.wilds) w.c.dispose(); G.wilds = []; fol?.c.dispose(); fol = null; pending.clear(); }
-function dropEnt(n, taken) { n.gone = true; if (n.h) { n.h.lookAt = null; n.h.talking = false; n.h.speed = 0; } if (!play.dropProp(n, taken)) n.obj?.removeFromParent(); n.c?.dispose(); }
+function dropEnt(n, taken) { n.gone = true; if (n.h) { n.h.lookAt = null; n.h.talking = false; n.h.speed = 0; } if (n.prop === 'find') G.explore.drop(n); else if (!play.dropProp(n, taken)) n.obj?.removeFromParent(); n.c?.dispose(); }
 const live = (n) => n.area === G.area.id && (!n.when || n.when());
 G.refreshNpcs = () => {
   if (!G.area || G.mode !== 'play') return; const A = G.area;
@@ -137,9 +139,10 @@ G.refreshNpcs = () => {
     if (d.mon && !creatureReady(d.mon)) { loadCreatures([d.mon]).then(() => creatureReady(d.mon) && G.refreshNpcs()); continue; }
     const n = { ...d, d, name: fmt(d.name) }; n.home = { x: d.x, z: d.z };
     if (d.prop === 'starter') { n.obj = makeBall('pokeball', 0.14); n.obj.position.set(d.x + 0.4, 1.14, d.z + 0.4); n.c = makeCreature(d.mon); n.c.obj.scale.multiplyScalar(Math.min(1.1, 0.95 / n.c.height, 0.55 / n.c.radius)); n.c.obj.position.set(d.x - 0.05, 1, d.z - 0.1); A.scene.add(n.c.obj); }
-    else if (d.prop === 'item') { Object.assign(n, freeSpot(A, d.x, d.z, 0.8)); play.prop(n, A, PICKUP_ITEM[d.id]); }
+    else if (d.prop === 'item') { Object.assign(n, freeSpot(A, d.x, d.z, 0.8)); play.prop(n, A, d.item || PICKUP_ITEM[d.id]); }
+    else if (d.prop === 'find') G.explore.make(n, A);
     else if (d.prop === 'fossil') play.prop(n, A);
-    else if (d.prop === 'mon') { n.c = makeCreature(d.mon); n.obj = n.c.obj; n.obj.scale.multiplyScalar(1.4); n.obj.position.set(d.x, 0, d.z); n.obj.rotation.y = d.yaw; n.solid = 0.6; }
+    else if (d.prop === 'mon') { n.c = makeCreature(d.mon); n.obj = n.c.obj; n.obj.scale.multiplyScalar(d.ground ? Math.min(1.25, 2.2 / n.c.height) : 1.4); n.obj.position.set(d.x, d.ground ? A.ground(d.x, d.z) : 0, d.z); n.obj.rotation.y = d.yaw; n.solid = 0.6; }
     else if (!d.prop) { n.h = pending.get(d) || makeHuman(d.look); pending.set(d, n.h); n.obj = n.h.obj; if (A.id === 'world') Object.assign(n, freeSpot(A, d.x, d.z)); n.home = { x: n.x, z: n.z }; n.obj.position.set(n.x, A.ground(n.x, n.z), n.z); n.obj.rotation.y = d.yaw; n.solid = 0.45; n.h.speed = 0; initNpc(n); }
     if (n.obj) A.scene.add(n.obj);
     G.npcs.push(n);
@@ -170,7 +173,7 @@ function updWilds(dt) {
   if ((spawnT -= dt) < 0 && G.wilds.length < 4 && G.S.party.length) {
     spawnT = 1.5; let x, z, zn;
     if (A.cave) { const q = pick(CAVE_PATH.slice(1, 6)); x = q[0] + rand(-3, 3); z = q[1] + rand(-3, 3); zn = ZONE.cave; }
-    else if (A.id === 'world') { const cands = Object.values(ZONE).filter((q) => q.grass).flatMap((q) => q.grass.map((g) => [q, g])).filter(([, g]) => Math.hypot(g[0] - P.x, g[1] - P.z) < 60); if (cands.length) { const [q, g] = pick(cands); zn = q; const a = rand(0, 6.28), r = rand(0, g[2]); x = g[0] + Math.cos(a) * r; z = g[1] + Math.sin(a) * r; } }
+    else if (A.id === 'world') { const cands = [...Object.values(ZONE), ...TRAIL_ENC].filter((q) => q.grass).flatMap((q) => q.grass.map((g) => [q, g])).filter(([, g]) => Math.hypot(g[0] - P.x, g[1] - P.z) < 60); if (cands.length) { const [q, g] = pick(cands); zn = q; const a = rand(0, 6.28), r = rand(0, g[2]); x = g[0] + Math.cos(a) * r; z = g[1] + Math.sin(a) * r; } }
     if (zn) { const d = Math.hypot(x - P.x, z - P.z); if (d > 14 && !A.blocked(x, z, 0.8) && A.inside(x, z) && (A.id !== 'world' || zn.id !== 'route1' || flag('rival1'))) { const m = rollWild(zn); if (!creatureReady(m.id)) loadCreatures([m.id]); else { const c = makeCreature(m.id, m.shiny); c.obj.scale.multiplyScalar(1.25); A.scene.add(c.obj); const w = { m, c, x, z, hx: x, hz: z, yaw: rand(0, 6), t: 0 }; pose(w); G.wilds.push(w); } } }
   }
   for (const w of G.wilds) {
@@ -211,7 +214,7 @@ function leave(k) {
 function findTarget() {
   const A = G.area; let best = null, bs = 1e9;
   const consider = (t, p, r, bias = 0) => { const d = dTo(p); if (d > r) return; const a = Math.abs(angDiff(P.yaw, Math.atan2(p.x - P.x, p.z - P.z))); const s = d + a * 0.8 + bias; if (s < bs) { bs = s; best = t; } };
-  for (const n of G.npcs) consider(n, n, n.r);
+  for (const n of G.npcs) if (!n.off) consider(n, n, n.r);
   if (A.id === 'world') { for (const b of BUILDINGS) consider(b.t ||= { door: b, label: (b.to ? 'Enter ' : 'Knock · ') + bname(b) }, b.door, 2.6); for (const k in CAVES) consider(CAVES[k].t ||= { cave: k, label: 'Enter Mt. Moon' }, CAVES[k].door, 3.5); }
   else if (A.exit) consider(A.t ||= { exit: 1, label: 'Go outside' }, A.exit, 1.1);
   if (A.cave) for (const k in A.ends) consider(A.ends[k].t ||= { exit: k, label: 'Leave Mt. Moon' }, A.ends[k], 3.5);
@@ -273,7 +276,7 @@ function updateWorld(dt) {
     const grass = A.id === 'world' && inGrass(P.x, P.z);
     if (moving > 0.5) {
       const last = safe[safe.length - 1]; if (!last || dTo(last) > 4) { safe.push({ x: P.x, z: P.z }); if (safe.length > 8) safe.shift(); }
-      if ((grass || (A.cave && P.z < 32)) && !G.noEnc && !(G.S.repel > 0) && flag('rival1')) { grassD += moving * dt * (grass ? 1 : 0.5); if (grassD > 14 && rand() < moving * dt * 0.06) { grassD = -8; const zn = A.cave ? ZONE.cave : G.zone.enc ? G.zone : Object.values(ZONE).find((q) => q.grass?.some((g) => Math.hypot(g[0] - P.x, g[1] - P.z) < g[2] + 3)); if (zn) wildFight(rollWild(zn)); } }
+      if ((grass || (A.cave && P.z < 32)) && !G.noEnc && !(G.S.repel > 0) && flag('rival1')) { grassD += moving * dt * (grass ? 1 : 0.5); if (grassD > 14 && rand() < moving * dt * 0.06) { grassD = -8; const zn = A.cave ? ZONE.cave : trailEnc(P.x, P.z) || (G.zone.enc ? G.zone : Object.values(ZONE).find((q) => q.grass?.some((g) => Math.hypot(g[0] - P.x, g[1] - P.z) < g[2] + 3))); if (zn) wildFight(rollWild(zn)); } }
     }
     if (!G.busy) autoDoor(mx, mz);
     if (!G.busy) { const t = trigger(A.id, P); if (t) script(t); }
@@ -298,9 +301,10 @@ function updateWorld(dt) {
       }
     }
     play.npc(n, dt, d);
+    if (n.prop === 'find') G.explore.update(n, dt, d);
     n.c?.update(dt);
   }
-  updFollower(dt); updWilds(dt); updateZone();
+  updFollower(dt); updWilds(dt); updateZone(); G.explore.tick(dt);
   setPusher(0, P.x, P.h.obj.position.y - play.jump.y, P.z, play.pushRadius());
   if (fol) setPusher(1, fol.x, fol.c.obj.position.y, fol.z, 0.6 + fol.r); else setPusher(1, 0, 0, 0, 0);
   for (let i = 0; i < 2; i++) { const w = G.wilds[i]; if (w) setPusher(2 + i, w.x, w.c.obj.position.y, w.z, 0.9); else setPusher(2 + i, 0, 0, 0, 0); }
@@ -438,7 +442,7 @@ if (params.has('debug')) {
         if (G.wpArea !== G.area) updateObjective(0); if (!pth.length || k % 20 === 0) { const o = objective(), w = D.goal || waypoint(o, G.area, P); pth = findPath(G.area, P, w); pth.push(w); D.cur = w; }
         k++; const w = D.cur;
         if (D.goal ? dTo(w) < (w.r || 1.8) : w === G.objective || (w.area === G.area.id && dTo(w) < 1.8)) {
-          const cand = G.npcs.filter((n) => n.talk && n.prop !== 'sign').sort((a, b) => dTo(a, w) - dTo(b, w))[0];
+          const cand = G.npcs.filter((n) => n.talk && n.prop !== 'sign' && n.prop !== 'find').sort((a, b) => dTo(a, w) - dTo(b, w))[0];
           if (!G.area.exit || dTo(G.area.exit) > 0.5) if (cand && dTo(cand, w) < 2) { G.steer = null; await 0; interact(cand); break; }
         }
         if (w.area === G.area.id && !D.goal && dTo(w) < 3.6) { const cand = G.npcs.find((n) => dTo(n, w) < 0.6); if (cand && dTo(cand) < cand.r - 0.2) { G.steer = null; interact(cand); break; } }

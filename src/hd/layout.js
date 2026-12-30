@@ -1,5 +1,6 @@
 import { clamp, lerp, smooth, fbm, noise } from '../core.js';
 import { makeField } from './field.js';
+import { TRAILS, TRAIL_GRASS, TRAIL_SPOTS, trailDist, trailPathDist, trailSlope } from '../explore/trails.js';
 
 // Authored geography for the upgraded Pallet Town / Route 1 slice and its battle arena.
 // North is -Z, east is +X, one unit is one meter.
@@ -25,6 +26,10 @@ export const WINDMILL = { x: 40, z: 62 };
 export const START = { x: -2.5, z: 167, yaw: 0 }; // showcase spawn, camera yaw 0 looks north
 export const KEEP_CLEAR = [[3, 132], [-6, 143], [7, 138], [12.8, 100.7], [-9.2, 81.6], [-21, 155], [7, 128], [-1, 170], [-2.5, 167], [-4.5, 75]];
 
+export const KEEP_SPOTS = TRAIL_SPOTS.filter((s) => s[1] > 50);
+export const TRAIL_KEY = JSON.stringify(TRAILS.filter((t) => t.pts.some((p) => p[1] > 0)).map((t) => [t.w, t.pts, t.path, t.grass]));
+const TRAIL_TALL = TRAIL_GRASS.filter((g) => g.z >= 60).map((g) => [g.x, g.z, g.r]);
+
 const PATHS = [
   { w: 2.3, pts: [[0, 45], [-6, 72], [2, 88], [8, 100], [0, 125], [0, 138], [-1, 150], [-2, 162], [-4, 174]] },
   { w: 1.4, pts: [[-13, 150.5], [-12, 155], [-6, 157], [-1.5, 156]] },
@@ -35,7 +40,7 @@ const PATHS = [
 
 export function segDist(x, z, a, b) { const dx = b[0] - a[0], dz = b[1] - a[1], l = dx * dx + dz * dz; const t = l ? clamp(((x - a[0]) * dx + (z - a[1]) * dz) / l, 0, 1) : 0; return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t); }
 export function lineDist(x, z, pts) { let d = 1e9; for (let i = 0; i < pts.length - 1; i++) d = Math.min(d, segDist(x, z, pts[i], pts[i + 1])); return d; }
-export const pathDist = (x, z) => { let d = 1e9; for (const p of PATHS) d = Math.min(d, lineDist(x, z, p.pts) - p.w); return d; };
+export const pathDist = (x, z) => { let d = trailPathDist(x, z); for (const p of PATHS) d = Math.min(d, lineDist(x, z, p.pts) - p.w); return d; };
 
 // Signed distance to fresh water (negative inside).
 export function freshDist(x, z) {
@@ -50,7 +55,8 @@ export function freshDist(x, z) {
 export const shoreZ = (x) => 179 + Math.sin(x * 0.07 + 1) * 1.5 + 34 * Math.sin(clamp((Math.abs(x) - 22) / 75, 0, 1) * Math.PI) ** 0.8;
 
 // Distance outside the walkable region (<= 0 inside).
-export function edgeDist(x, z) {
+export const edgeDist = (x, z) => Math.min(roadDist(x, z), trailDist(x, z));
+export function roadDist(x, z) {
   const town = Math.hypot(x, (z - TOWN.z) * 1.05) - TOWN.w;
   const route = lineDist(x, z, ROUTE.pts) - ROUTE.w;
   const glade = Math.hypot(x + 16, z - 96) - 10;
@@ -70,11 +76,11 @@ export function walkable(x, z) {
   return z < shoreZ(x) + 1.5;
 }
 
-export function tallAt(x, z) { let v = 0; for (const [gx, gz, r] of GRASS) v = Math.max(v, smooth(r + 0.8, r - 1.2, Math.hypot(x - gx, z - gz) + (noise(x * 0.3, z * 0.3) - 0.5) * 3)); return v; }
+export function tallAt(x, z) { let v = 0; for (const [gx, gz, r] of GRASS) v = Math.max(v, smooth(r + 0.8, r - 1.2, Math.hypot(x - gx, z - gz) + (noise(x * 0.3, z * 0.3) - 0.5) * 3)); for (const [gx, gz, r] of TRAIL_TALL) v = Math.max(v, smooth(r + 0.8, r - 1.2, Math.hypot(x - gx, z - gz) + (noise(x * 0.3, z * 0.3) - 0.5) * 3)); return v; }
 
 // Raw terrain height inside the slice.
 export function sliceHeight(x, z) {
-  const e = edgeDist(x, z), pd = pathDist(x, z), fd = freshDist(x, z);
+  const e = Math.min(roadDist(x, z), trailSlope(x, z)), pd = pathDist(x, z), fd = freshDist(x, z);
   const townK = smooth(34, 24, Math.hypot(x, z - TOWN.z));
   let h = ((fbm(x * 0.045 + 7, z * 0.045) - 0.45) * 2.4) * (1 - townK) * smooth(0, 7, pd) * smooth(0, 8, fd);
   h = Math.max(h, -0.2) + 0.15 * (1 - townK) * smooth(-2, 6, fd) * smooth(0, 5, pd);
@@ -103,7 +109,7 @@ export function sliceHeight(x, z) {
   }
   // coast
   const s = z - shoreZ(x);
-  const head = smooth(30, 50, Math.abs(x)) * smooth(92, 75, Math.abs(x));
+  const head = smooth(30, 50, Math.abs(x)) * smooth(92, 75, Math.abs(x)) * smooth(2, 16, trailDist(x, z));
   if (s > -14) {
     const beach = lerp(h, -0.9 + -s * 0.09, smooth(-14, -6, s) * (1 - head));
     const sea = WATER_Y - Math.min(9, Math.max(0, s) * (0.16 + head * 0.6));
@@ -123,7 +129,7 @@ export function sampleSlice(x, z, o, legacy) {
   const e = 0.8, sl = Math.hypot(sliceHeight(x + e, z) - sliceHeight(x - e, z), sliceHeight(x, z + e) - sliceHeight(x, z - e)) / (2 * e);
   const fd = freshDist(x, z), s = z - shoreZ(x), pd = pathDist(x, z) + (noise(x * 0.5, z * 0.5) - 0.5) * 0.7;
   o.rock = smooth(0.75, 1.3, sl);
-  o.sand = Math.max(smooth(-11, -6, s + (noise(x * 0.2, 9) - 0.5) * 4) * (1 - smooth(30, 45, Math.abs(x))), smooth(2.2, 0.3, fd) * 0.85 * (h < 2 ? 1 : 0));
+  o.sand = Math.max(smooth(-11, -6, s + (noise(x * 0.2, 9) - 0.5) * 4) * Math.max(1 - smooth(30, 45, Math.abs(x)), smooth(14, 2, trailDist(x, z))), smooth(2.2, 0.3, fd) * 0.85 * (h < 2 ? 1 : 0));
   o.path = smooth(0.6, -0.5, pd) * (1 - o.sand * 0.8);
   const hd = houseDist(x, z);
   o.ao = 0.55 + 0.45 * smooth(-0.5, 3, hd);

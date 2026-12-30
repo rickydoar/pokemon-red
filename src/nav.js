@@ -1,13 +1,15 @@
 import { G } from './state.js';
 import { CAVES } from './map.js';
+import { WORLD_BOX } from './explore/trails.js';
+import { CAVE_BOX } from './hd/cave/path.js';
 
 // A* over an Area, used for the objective arrow and for automated playtests.
 const cache = new WeakMap();
 const RADIUS = 0.45;
 
 function bounds(area) {
-  if (area.id === 'world') return [-115, -330, 375, 200, 1];
-  if (area.cave) return [-26, -56, 26, 48, 0.5];
+  if (area.id === 'world') return [...WORLD_BOX, 1];
+  if (area.cave) return [...CAVE_BOX, 0.5];
   return [-area.hw, -area.hd, area.hw, area.hd, 0.25];
 }
 

@@ -13,6 +13,7 @@ import { worldWaterOpts, splitWater, shareMirror } from './env/water.js';
 import { createCulling } from './cull/index.js';
 import { waterSight } from './cull/water.js';
 import { MOON_MASSIF } from './env/moon.js';
+import { trailScenery, reserveSpots, blocksTrail } from './trails/index.js';
 import * as viridian from './regions/viridian.js';
 import * as forest from './regions/forest.js';
 import * as pewter from './regions/pewter.js';
@@ -64,6 +65,7 @@ export function buildWorld(area) {
   root.add(civic.object); groups.push({ id: 'civic', parts: [civic], box: null });
   for (const b of civic.blocked || []) occ.add(b.x, b.z, b.r);
   stage('civic');
+  reserveSpots(occ.add);
 
   let seed = 40;
   for (const [id, mod] of Object.entries(MODS)) {
@@ -94,7 +96,10 @@ export function buildWorld(area) {
         });
       },
     };
+    const trails = trailScenery(id, ctx);
+    trails.reserve();
     mod.build(ctx);
+    trails.dress();
     const built = site.finish(); for (const b of built.blocked) occ.add(b.x, b.z, b.r);
     parts.push(built);
     for (const p of parts) { p.object.userData.region = id; root.add(p.object); }
@@ -157,8 +162,8 @@ function dropIntruders(area, items, owner, spans) {
   const who = new Map(); for (let i = 0; i < of.length; i++) if (of[i]) who.set(area.cols[i], of[i]);
   let n = 0;
   for (let i = 0; i < items.length; i++) {
-    const it = items[i]; let hit = false;
-    for (const c of area.near(it.x, it.z)) { const w = who.get(c); if (w && w !== owner[i] && area.hitTest(c, it.x, it.z, 0.3)) { hit = true; break; } }
+    const it = items[i]; let hit = blocksTrail(it, G.roadDist);
+    if (!hit) for (const c of area.near(it.x, it.z)) { const w = who.get(c); if (w && w !== owner[i] && area.hitTest(c, it.x, it.z, 0.3)) { hit = true; break; } }
     if (!hit) { items[n] = it; owner[n++] = owner[i]; }
   }
   items.length = owner.length = n;
