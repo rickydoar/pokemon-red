@@ -40,7 +40,7 @@ let inv;
 export default bird({
   id: 'pidgeot', size: 1.9, height: 1.0, radius: 0.42, center: 0.52, tris: 3800, mouthAt: add(BEAK, [0, -0.01, 0.11]), fluff: [0.62, 0.74],
   pal: { brown: 0xb0713c, brownD: 0x7f4a2a, brownL: 0xd39758, cream: 0xf8e9b8, creamD: 0xdcc092, beak: 0xeaa6b4, beakD: 0xc27a90, foot: 0xe8a2b0, footD: 0xbf7890, mask: 0x2a2030, red: 0xe8453f, redD: 0xb02a36, redL: 0xff8a5c, gold: 0xf8c848, goldD: 0xdc942c, goldL: 0xffe58a },
-  shinyPal: { brown: 0xa8a040, brownD: 0x76722c, brownL: 0xccc462, cream: 0xf4f0c4, creamD: 0xd2cc98, beak: 0xe6cc78, beakD: 0xbca050, foot: 0xe2c878, footD: 0xb49c50, mask: 0x2c2a22, red: 0xee8418, redD: 0xb85a12, redL: 0xffb040, gold: 0xfceba0, goldD: 0xe0c070, goldL: 0xffffe8 },
+  shinyPal: { brown: 0xd8a820, brownD: 0xa07414, brownL: 0xf2cc50, cream: 0xdfeaf2, creamD: 0xaebfd4, beak: 0xf0a060, beakD: 0xc87840, foot: 0xf0a060, footD: 0xc87840, mask: 0x2c2a30, red: 0x3aa0e8, redD: 0x2068b8, redL: 0x80d0ff, gold: 0xf6f0c8, goldD: 0xcfc690, goldL: 0xfffff0 },
   build(S) {
     S.bone('hips', 'root', [0, 0.42, -0.03]);
     S.ball([0, 0.45, -0.05], [0.195, 0.195, 0.27], { rot: [-0.65, 0, 0], group: 'torso' });

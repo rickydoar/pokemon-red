@@ -9,7 +9,8 @@ import { stageOf, dropStage } from '../vfx/stage.js';
 import { V, TAU, cnt, seg, rdir, anim, wait, ease, clamp, lerp, rand, SH, play, typePal, helices, implode } from './fx.js';
 import { snd, ring, groundRing, flare, sparks, glints, gather, streak, pillar, leaves, drops, embers } from '../vfx/kit.js';
 import { GL, glyph, rays, shaft } from './glyphs.js';
-import { extents } from './framing.js';
+import { extents, standIn } from './framing.js';
+import { posedShape, clipHull } from '../creatures/shape.js';
 import { CREST } from './ceremony.js';
 
 // The evolution showpiece: a starlit sanctuary where the old form dissolves into light and the new one steps out.
@@ -159,6 +160,27 @@ export async function playEvolution({ G, A, Bm, to, old, commit }) {
 
   // camera rig
   const fa = seat(ea), fb = seat(eb, 0.54);
+  // Extents come from the battle stance. The reveal shows the resting and cheering poses, so long bodies are
+  // judged by those and the camera leaves room for raised arms and hops between the caption and the frame's edge.
+  const rest = posedShape(Bm.c, to), rw = rest ? (rest.box.max.x - rest.box.min.x) * Bm.s : eb.w * 2, rl = rest ? (rest.box.max.z - rest.box.min.z) * Bm.s : eb.len;
+  const flank = eb.len > eb.w * 3 || rl > rw * 2.4;
+  let slide = 0.44;
+  if (rest && (cam.aspect || 1.78) > 1.3) {
+    const tv = Math.tan((19 * Math.PI) / 180), th = tv * (cam.aspect || 1.78), yaw = (flank ? -0.6 : 0) - 0.1, cs = Math.cos(yaw), sn = Math.sin(yaw);
+    const pts = [...rest.hull, ...clipHull(() => standIn(to), to, 'happy', 1.5)].map((p) => V((p.x * cs + p.z * sn) * Bm.s, p.y * Bm.s, (p.z * cs - p.x * sn) * Bm.s + ob.position.z));
+    const d0 = fb.d;
+    for (let i = 0; i < 4; i++) {
+      let l = 9, r = -9, top = -9;
+      for (const p of pts) { const far = Math.max(0.5, fb.d - p.z); l = Math.min(l, p.x / far / th); r = Math.max(r, p.x / far / th); top = Math.max(top, (p.y - fb.ly) / far / tv); }
+      // In NDC the caption ends near -0.06 and the letterbox starts at 0.9.
+      const k = Math.max((r - l) / 1.0, top / 0.9);
+      if (k <= 1.01) break;
+      const d = Math.min(fb.d * k, d0 * 1.25); fb.ly -= (d - fb.d) * tv * 0.14; fb.d = d;
+    }
+    let l = 9, r = -9;
+    for (const p of pts) { const far = Math.max(0.5, fb.d - p.z); l = Math.min(l, p.x / far / th); r = Math.max(r, p.x / far / th); }
+    slide = clamp(0.92 - r, Math.min(0.44, Math.max(0.3, -0.1 - l)), 0.44);
+  }
   const R = { a: -0.7, d: fa.d * 1.25, y: A.cy + 0.2, ly: fa.ly, fov: 38, roll: 0, ox: 0, lift: 0, spin: 0 };
   const look = V();
   let t = 0;
@@ -252,7 +274,7 @@ export async function playEvolution({ G, A, Bm, to, old, commit }) {
     S.P.clear();
     doCommit();
     snd('bighit');
-    E.x = 0.15; E.y = 1; E.w = 1; R.roll = 0; R.lift = 0; ob.rotation.y = eb.len > eb.w * 3 ? -0.6 : 0; ob.scale.setScalar(Bm.s);
+    E.x = 0.15; E.y = 1; E.w = 1; R.roll = 0; R.lift = 0; ob.rotation.y = flank ? -0.6 : 0; ob.scale.setScalar(Bm.s);
     Object.assign(R, { a: 0.75, d: fb.d * 1.3, y: 0.5 + sb * 0.25, ly: fb.ly, fov: 42 });
     view.update(0);
     const cb = V(0, Bm.cy, 0);
@@ -282,7 +304,7 @@ export async function playEvolution({ G, A, Bm, to, old, commit }) {
     card.classList.add('on');
     say(`Congratulations! ${old} evolved into ${DEX[to].name}!`);
     card.style.setProperty('--len', Math.max(7, DEX[to].name.length));
-    move(1.4, { ox: -fb.d * 0.344 * (cam.aspect || 1.78) * 0.44, a: 0.15 }, ease.io).then(() => { R.spin = -0.05; });
+    move(1.4, { ox: -fb.d * 0.344 * (cam.aspect || 1.78) * slide, a: 0.15 }, ease.io).then(() => { R.spin = -0.05; });
     S.after(1.2, () => play(Bm, 'happy', { dur: 1.5 }));
     await hold(3.6);
     await fade(1, '#000', 450);

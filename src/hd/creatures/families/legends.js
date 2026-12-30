@@ -1105,6 +1105,22 @@ export function fire(ctx, { tongues = [], sheets = [] }, pal) {
   const track = names.map((n) => { const i = ctx.bones.indexOf(ctx.B[n]); return { i, inv: ctx.mesh.skeleton.boneInverses[i], prev: new THREE.Vector3(), vel: new THREE.Vector3(), bv: new THREE.Vector3(), have: false }; });
   const all = ctx.bones.map(() => new THREE.Matrix4()), par = ctx.bones.map((b) => ctx.bones.indexOf(b.parent));
   const w = new THREE.Vector3(), d = new THREE.Vector3(), tg = new THREE.Vector3();
+  // Where the flames reach in the current pose, for measuring the outline (see ../shape.js).
+  const flame = (T, rise, len) => { const [i, j, k] = bw(T.bone); return { at: new THREE.Vector3(...T.at), dir: new THREE.Vector3(...T.dir), i, j, k, rise, len, w: T.w || 0 }; };
+  const tips = [...sheets.flatMap((s, si) => cols[si].map((T) => flame(T, s.rise ?? 0.15, 1.15))), ...tongues.map((T) => flame(T, T.rise ?? 0.2, 1.12))];
+  const tip = new THREE.Vector3(), tip2 = new THREE.Vector3(), ax = new THREE.Vector3(), ax2 = new THREE.Vector3(), bend = new THREE.Vector3(), side = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+  mesh.userData.reach = (add) => {
+    const size = u.uF.value.y * (1 + u.uF.value.z * 0.3);
+    for (const T of tips) {
+      tip.copy(T.at).applyMatrix4(mats[T.i]).lerp(tip2.copy(T.at).applyMatrix4(mats[T.j]), T.k);
+      ax.copy(T.dir).transformDirection(mats[T.i]).lerp(ax2.copy(T.dir).transformDirection(mats[T.j]), T.k).normalize().lerp(UP, T.rise).normalize();
+      const L = T.dir.length() * size, k = Math.min(1, T.len);
+      tip.addScaledVector(ax, L * T.len).addScaledVector(bend.copy(bends[T.i]).lerp(bends[T.j], T.k), L * k * k * 1.1);
+      tip.y += L * k * k * T.rise * 0.85;
+      add(tip);
+      if (T.w) { side.crossVectors(ax, UP).normalize().multiplyScalar(T.w * 0.6 + L * 0.15); add(tip.addScaledVector(ax, -L * 0.3).add(side)); add(tip.addScaledVector(side, -2)); }
+    }
+  };
   return {
     mesh, u, all,
     update(dt, t, size, flare) {

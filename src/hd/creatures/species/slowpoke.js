@@ -17,7 +17,7 @@ const def = {
   res: 0.006, tris: 10000, floor: 0, blend: 0.06, skinSoft: 0.04, aoReach: 0.14,
   base: { c: 0xffa3bb, c2: 0xf690ad, lo: 0.0, hi: 0.6 },
   colors: { cream: { c: 0xfff0b4, c2: 0xf6dc98, lo: 0.15, hi: 0.45 }, limb: 0xffa3bb },
-  shiny: { base: { c: 0xd59cf0, c2: 0xc084e6 }, cream: { c: 0xfff6dc, c2: 0xf0e4c4 } },
+  shiny: { base: { c: 0xc694f4, c2: 0xae7cea }, cream: { c: 0xfff6dc, c2: 0xf0e4c4 } },
   line: 0x6a2a40, ao: 0xd8a0b8, shinyAO: 0xb8a0d8, shinyLine: 0x4a2a6a, glow: 0xe090ff,
   mouthBone: 'skull', mouthAt: H.mouthAt,
   build(S) {

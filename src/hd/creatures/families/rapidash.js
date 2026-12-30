@@ -517,7 +517,8 @@ export function horseRig(ctx, G) {
   const earS = new Spring(160, 10, 0.6), neckS = new Spring(120, 11, 0.4);
   const tgt = new THREE.Vector3(), air = new THREE.Vector3(), hip = B.hips.userData.bind, back = V(G.pivot || [0, hip.y, hip.z - 0.1]);
   const k = G.k || 1, legLen = G.leg, mid = new THREE.Vector3(0, hip.y * 0.8, 0);
-  let wag = 0, flick = 0, flickT = 2, flickS = 1;
+  let wag = 0, flick = 0, flickT = 2, flickS = 1, side = 0;
+  ctx.mesh.userData.mirrored = true;
   return {
     pose({ o, t, dt, mv, bat, gait, vel, pivot }) {
       const dn = clamp(o.down, 0, 1), live = 1 - dn;
@@ -525,7 +526,10 @@ export function horseRig(ctx, G) {
       // fainting: the knees buckle, then the body topples onto its side
       const buckle = smooth(0, 0.4, dn) * (1 - smooth(0.5, 1, dn) * 0.6), topple = smooth(0.25, 1, dn);
       pivot.position.set(o.x + Math.sin(t * 71) * o.shake * 0.004 - topple * 0.12, Math.max(0, o.y) * k + Math.abs(co) * 0.018 * mv * k, o.z * k);
-      pivot.rotation.set(o.tilt, o.spin, o.roll + topple * 1.42);
+      // Battle cameras stay on the +X side, so each fighter angles away from it to show its flank.
+      if (!side && ctx.c?.battle) side = Math.cos(ctx.c.obj.rotation.y) < 0 ? 1 : -1;
+      const stance = (G.turn ?? 0.4) * side * bat * (1 - mv) * (1 - smooth(0.04, 0.14, o.hz) * 0.6);
+      pivot.rotation.set(o.tilt, o.spin + stance, o.roll + topple * 1.42);
       const sq = clamp(o.sq, -0.2, 0.25) * 0.35; pivot.scale.set(1 + sq * 0.5, 1 - sq, 1 + sq * 0.5);
       if (topple > 0) pivotAbout(ctx, mid);
 
@@ -542,7 +546,7 @@ export function horseRig(ctx, G) {
       neckS.v -= (vel.y + vel.z * 0.5) * dt * 6; const ns = neckS.step(0, dt);
       const nod = Math.sin(gait * 2 + 0.5) * 0.05 * mv;
       const nl = o.lean * 0.9 + rear * 0.3 + dn * 0.45 + mv * 0.12 + nod;
-      const yaw = clamp(o.hyaw, -1, 1) * 0.8 * live + topple * 0.3;
+      const yaw = clamp(o.hyaw, -1, 1) * 0.8 * live + topple * 0.3 - stance * 0.6 * live;
       rot(B.neck0, nl * 0.5 + o.hp * 0.2 + ns * 0.5, yaw * 0.35 + o.twist * 0.2, o.hr * 0.2);
       rot(B.neck1, nl * 0.4 + o.hp * 0.25 + ns * 0.5, yaw * 0.35, o.hr * 0.3);
       rot(B.head, o.hp * 0.7 - nl * 0.55 + rear * 0.05, yaw * 0.4, o.hr * 0.6 + dn * 0.2);
@@ -658,7 +662,7 @@ export function horseAnim(G, o = {}) {
     clip(2.8, [[0, {}], [0.25, { lean: 0.7, hp: 0.3, hy: -0.02, wag: 0.6 }], [0.45, { lean: 0.72, hp: 0.4, hyaw: 0.2, hy: -0.02, wag: 0.6 }], [0.7, { lean: 0.7, hp: 0.3, hyaw: -0.2, hy: -0.02, wag: 0.6 }], [1, {}]]),
   ];
   return {
-    plan: 'custom', fall: 'none', cadence: G.cadence || 11, energy: 0.6, stride: 0, lift: 0, turn: G.turn ?? 0.35,
+    plan: 'custom', fall: 'none', cadence: G.cadence || 11, energy: 0.6, stride: 0, lift: 0,
     battle: stance({ hy: -0.012, lean: 0.06, hp: 0.02, angry: 0.35, fzL: 0.04, fzR: -0.03, wag: 0.3, ...(o.battle || {}) }),
     windup: stance(wind), strike: stance(strike),
     clips, fast: { attack: atk.fast, shoot: sht.fast }, fidgets,

@@ -53,7 +53,7 @@ const def = {
     shell: { c: 0xb6acb6, c2: 0x9c92a2, lo: 0.15, hi: 0.5 },
     rim: 0xccc4cc,
   },
-  shiny: { base: { c: 0xb48cf0, c2: 0xa07ae4 }, spot: 0x7a58c0, shell: { c: 0xbcc0cc, c2: 0xa2a6b6 }, rim: 0xd0d4de },
+  shiny: { base: { c: 0xc884ec, c2: 0xb068dc }, spot: 0x9448b8, shell: { c: 0xa0c8c8, c2: 0x80acb0 }, rim: 0xbcdcde },
   shinyEyes: { color: 0x5a3a6a, color2: 0x9a70b0, color3: 0x24142e },
   line: 0x1e3458, ao: 0x98a8d8, shinyAO: 0xb0a0d8, shinyLine: 0x3a2458, glow: 0x90e8ff,
   mouthBone: 'skull', mouthAt: H(0, -0.06, 0.19),

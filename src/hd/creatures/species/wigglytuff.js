@@ -196,7 +196,7 @@ export default evolved({
   res: 0.005, tris: 9500, blend: 0.04, skinSoft: 0.025,
   base: { c: 0xffc8d8, c2: 0xf8aec6, lo: 0.1, hi: 0.8 },
   colors: { white: { c: 0xfffafc, c2: 0xf2e6f0, lo: 0.05, hi: 0.5 }, dark: 0x3a2a3c, blush: 0xff7fa6, mask: 0xffc8d8 },
-  shiny: { base: { c: 0xdcc4f4, c2: 0xc4a4ea }, white: { c: 0xfbf8ff, c2: 0xe8e0f6 }, dark: 0x34284a, blush: 0xe88ad0, mask: 0xdcc4f4 },
+  shiny: { base: { c: 0xc4a8f8, c2: 0xa88cf0 }, white: { c: 0xf6f2ff, c2: 0xe0d8f8 }, dark: 0x34284a, blush: 0xd878e8, mask: 0xc4a8f8 },
   shinyLook: { line: 0x3e2458, ao: 0xb8a0d8, glow: 0xd8b0ff },
   face: { iris: [0x1a9ab8, 0x70e4e4, 0x104878], shinyIris: [0x2fae5a, 0xa8f08a, 0x145a3a], white: 0xfffaff },
   line: 0x5a2038, outline: 0x8a3a5c, outlineShiny: 0x5a3a8a, ao: 0xd8a0c8, glow: 0xffb0d8,

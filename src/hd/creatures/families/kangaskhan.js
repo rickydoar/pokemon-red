@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { ranges, diffuse } from './diffuse.js';
 import { NEUTRAL } from '../kit/clips.js';
 import { evalPrim } from '../kit/sculpt.js';
 import { add, sub, mul, mix, norm, cross, dot, len, clamp, lerp, smooth, v3, clip, make, Spring } from './sandshrew.js';
@@ -270,14 +271,8 @@ class Skin {
     for (let i = 0; i < n; i++) deg[i + 1] += deg[i];
     const fill = deg.slice(0, n), adj = new Int32Array(deg[n]);
     for (let i = 0; i < I.length; i += 3) for (let k = 0; k < 3; k++) adj[fill[I[i + k]]++] = I[i + ((k + 1) % 3)];
-    for (let it = 0; it < iters; it++) {
-      for (let i = 0; i < n; i++) {
-        const o = i * K, s = deg[i], e = deg[i + 1], d = e - s, self = d ? 0.4 : 1, inv = d ? 0.6 / d : 0;
-        for (let b = 0; b < K; b++) T[o + b] = W[o + b] * self;
-        for (let j = s; j < e; j++) { const q = adj[j] * K; for (let b = 0; b < K; b++) T[o + b] += W[q + b] * inv; }
-      }
-      [W, T] = [T, W];
-    }
+    let R = ranges(W, n, K), Q = new Int32Array(n * 2);
+    for (let it = 0; it < iters; it++) { diffuse(W, T, R, Q, n, K, deg, adj, 0.4, 0.6); [W, T] = [T, W]; [R, Q] = [Q, R]; }
     for (let i = 0; i < n; i++) { const w = new Map(); for (let b = 0; b < K; b++) if (W[i * K + b] > 0.01) w.set(used[b], W[i * K + b]); this.w[i] = w; }
   }
   /** Keeps each vertex on one bone chain: where sibling branches overlap, both give way to their shared parent. */

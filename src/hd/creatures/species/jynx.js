@@ -301,12 +301,7 @@ export default dojo({
     lip: { c: 0xf4a8bc, c2: 0xd8809a },
     skin: 0x8e4cb0,
   },
-  shiny: {
-    base: { c: 0xa878c8, c2: 0x9464b4 },
-    gown: { c: 0xd8509c, c2: 0xb83c84 },
-    hair: { c: 0xf4f0e4, c2: 0xd8d0c4 },
-    lip: { c: 0xf8c0d4, c2: 0xe09cb8 },
-  },
+  shiny: { base: { c: 0xb878d8, c2: 0xa060c4 }, gown: { c: 0xe058b0, c2: 0xc04098 }, hair: { c: 0xeef0fa, c2: 0xc8cce4 }, lip: { c: 0xf8c0d4, c2: 0xe09cb8 } },
   line: 0x2a1030, lineCol: [0x4a1c3a, 0x4a1c40], ao: 0xd0b0d0, glow: 0x90e0ff,
   glsl, build, parts, anim: A, rig,
 });

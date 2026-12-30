@@ -1,6 +1,7 @@
 // Shared helpers for Gastly, Haunter and Gengar: slanted ghost eyes, wide grins, spikes,
 // a retractable tongue, spectral wisps and a small rig toolkit with ground contact.
 import * as THREE from 'three';
+import { ranges, diffuse } from './diffuse.js';
 import { creature, clip as kitClip } from '../kit/index.js';
 import { BATTLE, WINDUP, STRIKE } from '../kit/clips.js';
 import { shader, QUALITY } from '../../shared.js';
@@ -261,12 +262,18 @@ class Skin {
     this.nb = nb.map((s) => [...s]);
   }
   blur(iters = 4, mask = null) {
-    for (let it = 0; it < iters; it++) this.w = this.w.map((m, i) => {
-      if (mask && !mask(i)) return m; const o = new Map(), nb = this.nb[i];
-      for (const [b, x] of m) o.set(b, x * 0.4);
-      for (const j of nb) for (const [b, x] of this.w[j]) o.set(b, (o.get(b) || 0) + (x * 0.6) / nb.length);
-      return o;
-    });
+    const n = this.n, K = this.S.bones.length, deg = new Int32Array(n + 1), on = new Uint8Array(n);
+    let W = new Float32Array(n * K), T = new Float32Array(n * K);
+    for (let i = 0; i < n; i++) { on[i] = !mask || mask(i) ? 1 : 0; deg[i + 1] = deg[i] + (on[i] ? this.nb[i].length : 0); for (const [b, x] of this.w[i]) W[i * K + b] = x; }
+    const adj = new Int32Array(deg[n]); for (let i = 0; i < n; i++) if (on[i]) adj.set(this.nb[i], deg[i]);
+    let R = ranges(W, n, K), Q = new Int32Array(n * 2);
+    for (let it = 0; it < iters; it++) { diffuse(W, T, R, Q, n, K, deg, adj, 0.4, 0.6); [W, T] = [T, W]; [R, Q] = [Q, R]; }
+    for (let i = 0; i < n; i++) {
+      if (!on[i]) continue;
+      const o = new Map(); for (const b of this.w[i].keys()) o.set(b, W[i * K + b]);
+      for (let b = R[i * 2]; b < R[i * 2 + 1]; b++) if (W[i * K + b] > 0 && !o.has(b)) o.set(b, W[i * K + b]);
+      this.w[i] = o;
+    }
   }
   /** Keep each vertex on one lineage so sibling bones never share weight. */
   lineage() {
@@ -568,6 +575,7 @@ export function ghost(def) {
     }
     ctx.probes = geo.userData.probes;
     ctx.mesh.boundingBox.copy(geo.boundingBox); def.bounds?.(ctx.mesh.boundingBox);
+    if (def.bounds) ctx.mesh.userData.aura = (ctx.mesh.boundingBox.max.x - ctx.mesh.boundingBox.min.x) * 0.62;
     ctx.mesh.boundingBox.getBoundingSphere(ctx.mesh.boundingSphere); ctx.mesh.boundingSphere.radius *= 1.8;
     const P = { ...def.pal, ...(ctx.shiny ? def.palShiny : null) }, u = ctx.u, C = (h) => ({ value: new THREE.Color(h) });
     u.uFx = { value: new THREE.Vector4() }; u.uInk = C(P.ink ?? P.line ?? def.line); u.uAura = C(P.aura ?? def.glow);

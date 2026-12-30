@@ -314,7 +314,7 @@ export default fossil({
   mouthAt: [0, MY - 0.08, 0.42], mouthBone: 'head',
   //        skin      skin low   wing      wing dark mouth     mouth dark tongue   iris      ink
   pal: [0xb4aac8, 0x948aa8, 0xa77cc8, 0x7a54a0, 0xc8485a, 0x7a1e30, 0xf08a8c, 0x3cb860, 0x2a2236],
-  shinyPal: [0xe6b4d4, 0xc890b8, 0x3a78c0, 0x24488a],
+  shinyPal: [0xfa88b8, 0xe464a0, 0x28a8d8, 0x1c70a8],
   lines: [0x4a4060, 0x4a3060, 0x5a2030], shinyLines: [0x6a3a5a, 0x20305a, 0x5a2030],
   ao: 0xa898c0, glow: 0xe0c8ff,
   shade: { rim: 0.4, soft: 0.18, ramp: -0.06, amb: 1.3 },

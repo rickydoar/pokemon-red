@@ -97,7 +97,7 @@ export default evo({
   id: 'flareon', size: 1.5, height: 0.95, radius: 0.45, center: 0.47, tris: 6000,
   base: { c: 0xf07a3a, c2: 0xdc5e2c, lo: 0.0, hi: 0.7 },
   colors: { fluff: { c: 0xfbeaa8, c2: 0xf0d088, lo: 0.2, hi: 0.7 }, ear: { c: 0x2a3a52, c2: 0x141824 } },
-  shiny: { base: { c: 0xc8403c, c2: 0xa02c34 }, fluff: { c: 0xfff4dc, c2: 0xf2d8bc }, ear: { c: 0x4a2a40, c2: 0x241424 } },
+  shiny: { base: { c: 0xb82c48, c2: 0x941c40 }, fluff: { c: 0xe8eef8, c2: 0xc4d0e8 }, ear: { c: 0x4a2a40, c2: 0x241424 } },
   shinyEyes: { color: 0x5a2440, color2: 0xc06080, color3: 0x1c0c18 },
   line: 0x4a1c10, lineCol: [0x7a3018, 0x5a1424], ao: 0xe0a898, glow: 0xffa040,
   glsl: skin({

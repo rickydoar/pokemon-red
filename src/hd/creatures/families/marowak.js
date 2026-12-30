@@ -388,7 +388,7 @@ export function burrower(cfg) {
     res: cfg.res || 0.007, tris: cfg.tris || 6000, floor: 0, aoReach: 0.1, blend: 0.04,
     base: { c: 0xb98a6c, c2: 0x9c6c52 },
     colors: { nose: { c: 0xf0a8c4, c2: 0xc8749a }, dirt: { c: 0x8a837e, c2: 0x6c6562, lo: 0, hi: M.h }, stone: { c: 0xb0aaa4, c2: 0x9a948e, lo: 0, hi: M.h }, grit: 0x625a56 },
-    shiny: { base: { c: 0xe8b060, c2: 0xc8843c }, nose: { c: 0x8fb4ff, c2: 0x5470e0 } },
+    shiny: { base: { c: 0xf8cc40, c2: 0xe4a428 }, nose: { c: 0x8fb4ff, c2: 0x5470e0 } },
     shinyTint: { uAO: 0xd8a890, uGlowC: 0x90b8ff },
     lines: [0x3e2618, 0x4a2a10],
     ao: 0xc8a0a0, glow: 0xffc890, line: 0x2a1810,

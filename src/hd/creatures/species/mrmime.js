@@ -293,7 +293,7 @@ export default mon({
   res: 0.005, tris: 1600, skinSoft: 0.012, aoReach: 0.08, faceGroups: ['head'],
   base: { c: 0xf8ccc4, c2: 0xf0b4b0, lo: 0, hi: 0.9 },
   colors: { white: { c: 0xf4f2f4, c2: 0xdcdce6, lo: 0.2, hi: 0.7 }, pink: { c: 0xf0607a, c2: 0xe04a6a, lo: 0.2, hi: 0.8 }, blue: { c: 0x2c5c9c, c2: 0x24487e, lo: 0, hi: 1 } },
-  shiny: { pink: { c: 0x8cd870, c2: 0x6cc060 } },
+  shiny: { base: { c: 0xcce8c0, c2: 0xb0d4a8 }, white: { c: 0xe8f4ec, c2: 0xc4dcd0 }, pink: { c: 0x58c060, c2: 0x3ca050 }, blue: { c: 0x6a3ca0, c2: 0x522c84 } },
   line: 0x4a2428, outline: 0x5a3438, ao: 0xd0a8b8, glow: 0xff80d0,
   mouthAt: [0, 0.6, 0.3], mouthBone: 'chest',
   build, rig, refine, glslHead: LIB, get glsl() { return glsl(); }, get glslFace() { return face(); },

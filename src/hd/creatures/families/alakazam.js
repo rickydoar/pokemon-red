@@ -2,6 +2,7 @@
 // The kit bakes the sculpted body. Spoons, claws, whiskers, bills and webbing are parametric
 // surfaces merged into the same skinned mesh, and a target-driven biped rig poses everything.
 import * as THREE from 'three';
+import { ranges, diffuse } from './diffuse.js';
 import { clamp, damp, lerp, smooth, ease, rng } from '../../../core.js';
 import { shader, QUALITY } from '../../shared.js';
 import { creature, clip } from '../kit/index.js';
@@ -183,16 +184,8 @@ export function softenSkin(geo, S, o = {}) {
   for (let i = 0; i < n; i++) deg[i + 1] += deg[i];
   const fill = deg.slice(0, n), adj = new Int32Array(I.length);
   for (let i = 0; i < I.length; i += 3) for (let k = 0; k < 3; k++) adj[fill[I[i + k]]++] = I[i + (k + 1) % 3];
-  for (let it = 0; it < (o.iters ?? 10); it++) {
-    for (let i = 0; i < n; i++) {
-      const s = deg[i], e = deg[i + 1], d = e - s, q = i * K_;
-      if (!d) { for (let j = 0; j < K_; j++) Y[q + j] = X[q + j]; continue; }
-      for (let j = 0; j < K_; j++) Y[q + j] = X[q + j] * 0.5;
-      const f_ = 0.5 / d;
-      for (let m = s; m < e; m++) { const r = adj[m] * K_; for (let j = 0; j < K_; j++) Y[q + j] += X[r + j] * f_; }
-    }
-    [X, Y] = [Y, X];
-  }
+  let R = ranges(X, n, K_), Q = new Int32Array(n * 2);
+  for (let it = 0; it < (o.iters ?? 10); it++) { diffuse(X, Y, R, Q, n, K_, deg, adj, 0.5, 0.5); [X, Y] = [Y, X]; [R, Q] = [Q, R]; }
   if (o.after) {
     for (let i = 0; i < n; i++) for (let j = 0; j < K_; j++) W[i * nb + used[j]] = X[i * K_ + j];
     apply(o.after);

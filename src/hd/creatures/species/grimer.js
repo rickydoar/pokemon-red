@@ -88,7 +88,7 @@ function skin(sk) {
 }
 
 export default mon({
-  id: 'grimer', size: 1.15, height: 0.98, radius: 0.5, center: 0.48,
+  id: 'grimer', size: 1.15, height: 0.98, radius: 0.58, center: 0.48,
   res: 0.006, tris: 14000, floor: 0, aoReach: 0.14, blend: 0.05,
   ...SLUDGE_LOOK,
   mouthAt: [0, 0.6, 0.32], mouthBone: 'top',

@@ -194,6 +194,13 @@ function makeGas({ c, r, clouds, puffs = 3, bursts = 6, pal, asp = [1, 1], seed 
   const mat = shader({ uniforms: u, vertexShader: GAS_VS, fragmentShader: GAS_FS, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true,
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor });
   const mesh = new THREE.Mesh(g, mat); mesh.frustumCulled = false; mesh.raycast = () => {}; mesh.renderOrder = 6;
+  // Room the lingering clouds take from any side, for measuring the outline (see ../shape.js).
+  const rim = [], at = new THREE.Vector3();
+  for (const [deg, reach, size] of clouds) {
+    const a = (deg * Math.PI) / 180, x = Math.abs(Math.cos(a)) * asp[0] * reach + size * 0.8, y = Math.sin(a) * asp[1] * reach;
+    for (let i = 0; i < 8; i++) for (const e of [-0.8, 0.8]) rim.push([Math.cos(i * 0.785) * x, y + e * size, Math.sin(i * 0.785) * x]);
+  }
+  mesh.userData.reach = (add) => { const O = u.uO.value; for (const [x, y, z] of rim) add(at.set(O.x + x * O.w, Math.max(-floor, O.y + y * O.w), O.z + z * O.w)); };
   const col = new THREE.Color();
   return {
     mesh, u,

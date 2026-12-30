@@ -155,7 +155,7 @@ export default psychic({
   res: 0.005, tris: 1000, skinSoft: 0.015, aoReach: 0.1, faceGroups: ['head'],
   base: { c: 0xf8c43a, c2: 0xeaa62a, lo: 0.05, hi: 0.8 },
   colors: { armor: { c: 0x9a7468, c2: 0x7c5a54, lo: 0.2, hi: 0.65 } },
-  shiny: { base: { c: 0xf6f0b0, c2: 0xe6d890 }, armor: { c: 0x8a5a48, c2: 0x6c4236 } },
+  shiny: { base: { c: 0xfaf4c8, c2: 0xeee4ac }, armor: { c: 0x9a4a50, c2: 0x7a3640 } },
   pal: { c: [0xfffaf0, 0xd8dce6, 0xfff0b8, 0xe8503c, 0xb07a28], iris: 0x2a1c14, iris2: 0x3a2818, iris3: 0x1a100c, outline: 0x5a3a14 },
   palShiny: { c: [0xfffaf0, 0xd8dce6, 0xfffbe6, 0xe86a80, 0xc8b070] },
   line: 0x3a2410, ao: 0xd8b0a0, glow: 0xff70d0, shade: { spec: 0 },

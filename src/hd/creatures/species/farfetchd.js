@@ -356,7 +356,7 @@ export default mon({
   },
   line: 0x3a2824, lineCol: [0x4a342c, 0x5a3030], ao: 0xc8b0b0,
   build, parts, glsl, rig, refine: (m) => m.relax(6), mouthAt: [0, BY, BZ1],
-  shiny: { base: { c: 0xe8a090, c2: 0xd08078 }, belly: { c: 0xfbf0e4, c2: 0xeedccc } },
+  shiny: { base: { c: 0xf070a8, c2: 0xd85894 }, belly: { c: 0xd4e4fa, c2: 0xb0c8ec }, bill: { c: 0xf8a838, c2: 0xe88028 }, foot: { c: 0xf8a040, c2: 0xe08030 } },
   shinyU: { uLine: 0x4a2424, uAO: 0xd8a8b0 },
   anim,
 });
