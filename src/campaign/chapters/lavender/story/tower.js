@@ -176,7 +176,7 @@ function topFloor(api) {
     'Okay! Okay! I\'m reconsidering my career!', { ...o, look: 'rocket2', must: 8 });
   api.grunt(A, GRUNTS[2], P.g3, [['arbok', 29], ['koffing', 29], ['golbat', 30]],
     'Nobody talks to the old geezer until he agrees to work for Team Rocket. That includes you!',
-    'The boss is gonna hear about this! …Actually, let\'s not tell the boss.', { ...o, name: 'Rocket Captain', look: 'rocket3', smart: 0.6, heal: 1, must: 6 });
+    'The boss is gonna hear about this! …Actually, let\'s not tell the boss.', { ...o, name: 'Rocket Captain', look: 'recruiter', smart: 0.6, heal: 1, must: 6 });
 
   // Nobody slips past the landing untouched.
   api.trigger(A, (p) => {

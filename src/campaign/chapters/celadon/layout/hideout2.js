@@ -69,7 +69,7 @@ export default {
   exits: {
     hideout_down: { at: [0, 33], yaw: N, back: 3, r: 1.6, reach: 2.6, label: 'Ride the lift up' },
   },
-  slides: MAZE.slides,
+  slides: MAZE.slides, via: MAZE.via(regionOf),
   blocks: [{ id: 'cel_bossdoor', kind: 'gate', at: [0, -28], r: 1.8, box: [2.2, 0.5], until: F.door, bump: true, label: 'Inspect security door', text: 'A heavy security door. The two guards in this room must carry the release switch.' }],
   places: [
     { id: 'cel_office', at: [0, -38], r: 7, name: 'The Boss\'s Office', sub: 'Red carpet, cold welcome' },

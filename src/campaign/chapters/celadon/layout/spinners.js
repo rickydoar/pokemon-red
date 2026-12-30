@@ -66,5 +66,11 @@ export function spinnerMaze(area, hall, islands, rides) {
     const s = next(here, there);
     return s ? { area, x: s.at[0], z: s.at[1], r: 0.8, t: g.t, side: 'Ride the arrow tiles across the floor' } : g;
   }
-  return { hall, islands, slides, rails, where, next, steer };
+  /** The same for any waypoint, so goals in other chapters lead out through the maze too. */
+  const via = (regionOf) => (w, p) => {
+    if (!powered()) return null;
+    const s = next(where(p.x, p.z) || regionOf(p.x, p.z), where(w.x, w.z) || regionOf(w.x, w.z));
+    return s && (s.wp ||= { area, x: s.at[0], z: s.at[1], r: 0.8 });
+  };
+  return { hall, islands, slides, rails, where, next, steer, via };
 }

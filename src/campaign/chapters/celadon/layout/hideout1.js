@@ -69,7 +69,7 @@ export default {
     hideout_in: { at: [0, 31], yaw: N, back: 3, r: 1.6, stairs: true, label: 'Back up to the Game Corner' },
     hideout_down: { at: [0, -29], yaw: S, back: 3, r: 1.6, reach: 2.8, label: 'Ride the lift down', open: () => has('liftkey') || has('scope'), locked: 'The lift panel is dark. A slot beside it is marked "LIFT KEY".' },
   },
-  slides: MAZE.slides,
+  slides: MAZE.slides, via: MAZE.via(regionOf),
   places: [
     { id: 'cel_spinhall', at: [0, 13], r: 5, name: 'Spinner Hall', sub: 'Mind your step' },
     { id: 'cel_vault', at: [28, 8], r: 4.5, name: 'Confiscation Vault', sub: 'Property of… someone else' },

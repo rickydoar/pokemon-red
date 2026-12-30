@@ -1,6 +1,6 @@
 import { G } from '../state.js';
 import { BUILDINGS, CAVES } from '../map.js';
-import { LINKS, LINK } from './world.js';
+import { LINKS, LINK, sevenBadges } from './world.js';
 import { AREAS } from './registry.js';
 import { ANCHORS } from './anchors.js';
 
@@ -13,6 +13,8 @@ export const WORLD_PORTALS = Object.fromEntries(Object.entries(ANCHORS).map(([li
   const L = LINK[link], back = p.back ?? 3;
   return [link, { link, area: 'world', to: L.b, r: 2.2, reach: 3.2, ...p, x: p.at[0], z: p.at[1], spawn: { x: p.at[0] + Math.sin(p.yaw) * back, z: p.at[1] + Math.cos(p.yaw) * back } }];
 }));
+// Blaine can fall before the other leaders; the last Gym waits for all seven badges.
+WORLD_PORTALS.vir_gym.open = () => sevenBadges(G.S?.flags) || held('giovanni');
 export const portalsOf = (id) => (id === 'world' ? WORLD_PORTALS : AREAS[id]?.portals || {});
 
 export function portalOpen(p) {
@@ -45,6 +47,8 @@ function edges() {
 // Rough cost of crossing an area, so the long way round through Mt. Moon loses to the direct road.
 const cost = (n) => (n === 'cave' || n === 'diglett' ? 6 : n.startsWith('world') ? 3 : AREAS[n]?.land ? 2 : 1);
 
+const cutOff = (L) => !held(L.via) || (!!L.clear && !held(L.clear) && held(L.alt));
+
 function search(from, to, strict) {
   const E = edges(), prev = new Map([[from, null]]), dist = new Map([[from, 0]]), done = new Set();
   for (;;) {
@@ -54,7 +58,7 @@ function search(from, to, strict) {
     if (n === to) { let e = prev.get(n); while (e && e.from !== from) e = prev.get(e.from); return e; }
     done.add(n);
     for (const e of E[n] || []) {
-      if (done.has(e.to) || (strict && e.p && (!portalOpen(e.p) || !held(LINK[e.p.link].via)))) continue;
+      if (done.has(e.to) || (strict && e.p && (!portalOpen(e.p) || cutOff(LINK[e.p.link])))) continue;
       const d = best + cost(e.to);
       if (d < (dist.get(e.to) ?? Infinity)) { dist.set(e.to, d); prev.set(e.to, { ...e, from: n }); }
     }

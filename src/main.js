@@ -124,7 +124,7 @@ G.afterBattle = () => { play.jump.reset(); align(P.h.obj); C.look.set(P.x, G.are
 
 G.fight = async ({ team, foes, trainer, biome, noWhiteout, ...more }) => {
   foes ||= team.map(([id, lv, moves]) => makeMon(id, lv, { iv: 8, shiny: false, moves }));
-  biome ||= G.area.biome || G.zone?.biome || ZONE[G.zone?.entry]?.biome || 'meadow';
+  biome ||= (G.area.camp && G.zone?.biome) || G.area.biome || G.zone?.biome || ZONE[G.zone?.entry]?.biome || 'meadow';
   play.beforeBattle(trainer);
   const r = await runBattle({ ...more, foes, trainer, biome, where: G.area.id === 'cave' ? 'Mt. Moon' : G.zone?.name || G.area.name });
   play.afterBattle(r === 'win');
@@ -247,7 +247,7 @@ function autoDoor(mx, mz) {
     for (const k in CAVES) { const c = CAVES[k]; if (dTo(c.door) < 3.5) { near = true; if (-(mx * Math.sin(c.ry) + mz * Math.cos(c.ry)) > 0.5 && dTo(c.door) < 2) hitFn = () => enterCave(k); } }
   } else if (A.cave) { for (const k in A.ends) { const e = A.ends[k]; if (dTo(e) < 3) { near = true; if ((k === 'west' ? mz : -mz) > 0.4) hitFn = () => leave(k); } } }
   else if (Math.abs(P.x) < A.exit.w && P.z > A.exit.z - 0.8) { near = true; if (mz > 0.5) hitFn = () => leave(); }
-  if (doorLock) { if (!near) doorLock = false; return; }
+  if (doorLock) { if (!near || ca.free) doorLock = false; return; }
   if (hitFn) script(hitFn);
 }
 
@@ -391,6 +391,7 @@ async function start(S) {
   await loadCreatures(needs(S.area, p.x, p.z));
   place(S.area, p.x, p.z, Math.PI); if (!A.indoor && S.pos) { C.yaw = S.yaw; P.yaw = S.yaw + Math.PI; } G.refreshHud(); updateCam(1, true); await fade(0, '#000', 500);
   if (!S.pos) script(() => say('', 'Morning light spills over Pallet Town. Today is the day your journey begins.'));
+  else if (A.camp && G.area === A) { const f = await onEnter(A); if (f) script(f); }
 }
 // ================= loop =================
 function step(dt) {

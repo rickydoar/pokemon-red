@@ -40,10 +40,12 @@ Shapes are described in `geo.js`: `{ path, w }`, `{ disc }`, `{ oval }`, `{ rect
 | `trails` | Side paths `{ id, kind: 'spur'\|'loop'\|'hidden', w, pts, name, sub, goal, grass, enc, biome, path }`. Hidden trails count as secrets on reaching `goal` or the widest point |
 | `places` | `[{ id, at, r, name, sub, kind }]` named or hidden (`kind: 'hidden'`) spots without a trail |
 | `finds`, `folk` | Same format as `src/explore/trails.js`. Prefix ids with your chapter |
-| `blocks` | Obstacles `[{ id, kind: 'cut'\|'strength'\|'gate'\|'none', at, r, box: [hw, hd], yaw, needs, until, text, label, use(api, b), then(api, b), push, model(A, b), bump }]`. `until` opens it when that flag or item is held; `use` returns true to open. Navigation always routes through blocks, so the player bumps into them |
+| `blocks` | Obstacles `[{ id, kind: 'cut'\|'strength'\|'gate'\|'none', at, r, box: [hw, hd], yaw, needs, until, text, label, use(api, b), then(api, b), push, model(A, b), bump }]`. `until` opens it when that flag or item is held; `use` returns true to open. Navigation routes through blocks, so the player bumps into them, unless the area sets `navDoors` |
 | `pads` | `[{ at, to: [x, z, yaw], r }]` warp pads. Set `pockets: true` when pads join separate islands |
 | `slides` | `[{ at, path: [[x, z], ...], r }]` arrow tiles |
 | `tick(api, dt, A)` | Per-frame logic |
+| `via(w, p)` | Redirects the waypoint `w` for a player at `p`, for example to the next warp pad or switch. Return null to keep `w` |
+| `navDoors` | Navigation goes around closed blocks, for doors that a switch elsewhere opens |
 | `water`, `surf`, `surfEnc`, `decks` | Land only. `water` shapes carve lakes and sea; `surf` shapes are where Surf works (overlap the shore by a few metres); `decks` are walkable shapes with `y` |
 | `theme`, `look`, `terrain`, `env`, `horizon`, `waterLook`, `ambient`, `scatter`, `style` | Land look. See `THEMES` in `build/land.js`. `terrain: { base(x,z), hills, roll, flats: [[x,z,r,y]], shape(x,z,h,e), paint(x,z,o,e,wd), margin, depth }`. `env` takes `makeEnv` options. `style` picks civic building styling (`viridian`, `pewter`, `cerulean`) |
 | `cave`, `style`, `shell`, `cam`, `floorY`, `wide` | Interiors. See `STYLES` in `build/interior.js` and the optional `shell` fields in `build/interior/README.md`. `shell: { decor: false }` drops the automatic dressing. Exits take `stairs: true`, `'up'` or `'down'` |

@@ -43,7 +43,7 @@ export default function gymStory(api) {
     before: async () => { api.event('awaken'); api.sfx('psychic'); },
     intro: ['I have watched this moment many times. In some visions you win. In most, you do not.', 'Since childhood I have bent spoons, moved stones and heard thoughts before they were spoken. I dislike fighting. But I will not hold back.', 'Show me which future is yours.'],
     win: ['So this is the future that was hidden from me.', 'Your bond with your Pokémon is something no vision can measure. Take the Marsh Badge.'],
-    after: ['The sea to the south is restless. I see fire on an island, and an old man with many questions.', 'Go well, {name}. For once, I look forward to being surprised.'],
+    get after() { return [has('blaine') ? 'The fire on the southern island has already bowed to you. Your road leads on.' : 'The sea to the south is restless. I see fire on an island, and an old man with many questions.', 'Go well, {name}. For once, I look forward to being surprised.']; },
     then: async () => {
       act(api, 'sabrina', 'nod'); api.event('calm');
       await say('Sabrina', 'That TM holds Psychic, the purest form of my power.', 'I have opened a tile on the west side of this sanctum. It will carry you back to the entrance.');

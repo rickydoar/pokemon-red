@@ -47,7 +47,8 @@ export function buildArea(D, standard) {
   A.blockViews = new Map();
   const cols = D.blocks.map((b) => {
     const c = b.box ? { x: b.x, z: b.z, hw: b.box[0], hd: b.box[1], ry: b.yaw || 0, c: Math.cos(b.yaw || 0), s: Math.sin(b.yaw || 0), tall: 0 } : { x: b.x, z: b.z, r: b.r, tall: 0 };
-    c.passable = true; // routes lead through obstacles, so the walker meets them
+    // routes lead through obstacles, so the walker meets them; `navDoors` areas route around shut ones
+    c.passable = !D.navDoors;
     A.addCol(c);
     const v = G.noRender ? null : makeBlock(A, b); if (v) A.blockViews.set(b, v);
     return [b, c];

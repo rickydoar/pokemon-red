@@ -1,9 +1,10 @@
 import { GYM } from '../layout/gym.js';
-import { goal, has, here, hooks } from '../util.js';
+import { goal, has, here, hooks, lastGymOpen } from '../util.js';
 
 // Cinnabar Gym: answer a quiz machine to open its door, or beat the trainer who guards it.
 
 const A = 'cin_gym';
+const EARLY = 'The last Gym is back in Viridian City, but its leader only faces challengers with seven badges. Go win the rest!';
 
 const QUESTIONS = [
   { q: 'Does a Fire Stone evolve Growlithe into Arcanine?', yes: true, why: 'Growlithe becomes Arcanine with a Fire Stone.' },
@@ -39,7 +40,7 @@ export function story(api) {
   };
 
   api.talker(A, 'cin_guide', 'Gym Guide', 'guide', GYM.guide, () => (flag('blaine')
-    ? 'Seven badges! You cooled off the hottest head in Kanto. Only the Viridian Gym is left.'
+    ? lastGymOpen() ? 'Seven badges! You cooled off the hottest head in Kanto. Only the Viridian Gym is left.' : 'You cooled off the hottest head in Kanto! The Viridian Gym opens once you hold seven badges.'
     : ['Hey, champ in the making! Blaine tests brains before brawn.', 'Answer each quiz machine correctly and its door swings open. Get one wrong and the trainer on duty comes at you. Beat them and the door opens anyway.', 'Bring Water, Ground or Rock moves. And maybe a towel.']));
 
   GYM.quiz.forEach((q) => {
@@ -75,7 +76,7 @@ export function story(api) {
     before: async () => { api.event('blaine'); api.sfx('fire'); },
     intro: ['Hah! So somebody finally dug my spare key out of that ruin. I was starting to enjoy the peace and quiet.', 'I\'m Blaine, the red-hot quiz master of Cinnabar! One last question, and this one has no multiple choice.', 'Can your team stand the heat? Let\'s find out!'],
     win: ['Fwoosh… and out I go. You doused me fair and square!', 'That was a battle with real fire in it. Take the Volcano Badge. You\'ve earned every spark.'],
-    after: ['Fire Blast burns hotter than anything else I know. Teach it to a partner with some spirit.', 'The eighth Gym is back in Viridian City. Its leader finally came home. Surf north from this island and you\'ll land right by Pallet Town.'],
-    then: () => say('Blaine', 'Seven badges now! Word is the Viridian Gym has opened its doors again. Take the pier on the north shore toward Pallet Town.'),
+    get after() { return ['Fire Blast burns hotter than anything else I know. Teach it to a partner with some spirit.', lastGymOpen() ? 'The eighth Gym is back in Viridian City. Its leader finally came home. Surf north from this island and you\'ll land right by Pallet Town.' : EARLY]; },
+    then: () => say('Blaine', lastGymOpen() ? 'Seven badges now! Word is the Viridian Gym has opened its doors again. Take the pier on the north shore toward Pallet Town.' : EARLY),
   });
 }

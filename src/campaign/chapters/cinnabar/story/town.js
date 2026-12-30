@@ -1,6 +1,6 @@
 import { G } from '../../../../state.js';
 import { TOWN } from '../layout/town.js';
-import { has, here, S, E } from '../util.js';
+import { has, here, S, E, lastGymOpen } from '../util.js';
 
 // Cinnabar Island: townsfolk, the Old Amber and Collector Nils's survey.
 
@@ -36,7 +36,7 @@ export function story(api) {
   api.sign(A, 'cin_sign_n', TOWN.northSign, 'ROUTE 21', 'Route 21. North across the water to Pallet Town.', S);
 
   api.talker(A, 'cin_greeter', 'Harbormaster Odo', 'sailor', TOWN.greeter, () => (flag('blaine')
-    ? 'Heard the roar from the Gym clear down here. Heading for Viridian? The north pier points straight at Pallet Town.'
+    ? lastGymOpen() ? 'Heard the roar from the Gym clear down here. Heading for Viridian? The north pier points straight at Pallet Town.' : 'Heard the roar from the Gym clear down here. Heading back to the mainland? The north pier points straight at Pallet Town.'
     : flag('secretkey') ? 'Is that Blaine\'s key? The Gym sits right under the volcano, west of the plaza.'
       : ['Welcome ashore! First visitor in a week who didn\'t arrive by accident.', 'Here for Blaine? Bad news. He locked himself in the Gym and lost the spare key poking around the old Pokémon Mansion, out on the west side.']));
 

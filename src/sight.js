@@ -28,7 +28,7 @@ const WATCH = {
   // Viridian Forest: Pip watches the trail and the shortcut on the inside of the bend in turn
   f1: { turn: [-1.51, 0.8], turnEvery: 2.6 },
   f2: { turn: [0.2, -0.8, 0.2, 1.3], turnEvery: 2.8 },
-  f3: { yaw: -0.5 },
+  f3: { yaw: -1.0 },
   g1: { yaw: -Q },
   // Route 3
   r31: { turn: [-2.86, -1.6], turnEvery: 3 },

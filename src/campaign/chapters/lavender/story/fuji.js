@@ -26,7 +26,7 @@ export function fujiStory(api) {
     if (hasScope()) return 'Is that a Silph Scope? Then you can reach Mr. Fuji! Please hurry. He\'s at the very top of the tower.';
     return ['This is the Lavender Volunteer Pokémon House. We look after Pokémon with nowhere else to go.', 'That little Cubone lost its mother. She was protecting it from Team Rocket.', 'Mr. Fuji went to the tower to pray for her, and he hasn\'t come back.'];
   });
-  talker(A, 'lav_vol2', 'Volunteer Ken', 'nerd3', P.helper, () => (has(F.flute)
+  talker(A, 'lav_vol2', 'Volunteer Ken', 'nerd2', P.helper, () => (has(F.flute)
     ? 'Mr. Fuji says the best way to honor the departed is to take good care of the living. So I\'m on sweeping duty.'
     : 'I tried to follow Mr. Fuji up the tower, but a ghost blocked the stairs. I couldn\'t even tell what it was.'));
 
