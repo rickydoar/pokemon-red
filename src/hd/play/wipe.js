@@ -1,5 +1,6 @@
 import { anim, ease, clamp, smooth } from '../../core.js';
 import { addRareWipe } from '../../rare/wipe.js';
+export { isRareWipe } from '../../rare/wipe.js';
 
 // Screen transitions drawn on a 2D canvas and driven by the game clock.
 

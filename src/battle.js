@@ -203,11 +203,11 @@ class Battle {
   async run() {
     G.battle = this; const prev = G.view; this.prev = prev; this.scripted = Array.isArray(G.battleScript) && G.battleScript.length > 0;
     this.pace = paceFor(this, G, this.leader); const F = this.pace.fade;
-    music(this.trainer?.boss || this.leader ? 'boss' : 'battle'); sfx('whoosh'); rareStart(this);
+    music(this.trainer?.boss || this.leader ? 'boss' : 'battle'); sfx('whoosh');
     const need = [...G.S.party, ...this.foes].map((m) => m.id); loadCreatures(need);
     document.body.classList.add('wipe'); flashScreen('#fff', 0.8 * F); await fade(1, '#000', 450 * F); await loadCreatures(need);
     setBody('battle'); this.buildHud(); this.clickH = (e) => { if (!e.target.closest('button')) this.clicked = true; }; addEventListener('pointerdown', this.clickH);
-    G.view = this; POST.reset();
+    G.view = this; POST.reset(); rareStart(this);
     if (!clock.skip) {
       const known = [...G.S.party, ...this.foes].flatMap((m) => m.moves.map((x) => x.id));
       if (this.scripted) for (const sc of G.battleScript) for (const x of [sc?.p, sc?.e]) if (x) known.push(x.id || x);

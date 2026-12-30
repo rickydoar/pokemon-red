@@ -1,4 +1,7 @@
 // Star-iris transition into a rare encounter. Registered by src/hd/play/wipe.js.
+import { isRare } from './data.js';
+
+export const isRareWipe = (B) => !B.trainer && isRare(B.foes?.[0]?.id);
 
 const TAU = Math.PI * 2;
 const ease = (k) => k * k * (3 - 2 * k);

@@ -16,10 +16,9 @@ import './rare.css';
 export const isRareFoe = (B, m = B?.foes?.[0]) => !!m && !B.trainer && isRare(m.id);
 export const rareTag = (id) => (isRare(id) ? `<span class="type raretag ${id === 'mew' ? 'myth' : ''}">${icon('star')}${rarityOf(id)}</span>` : '');
 
-/** Called as a battle starts. */
+/** Called once a battle's models are loaded. */
 export function rareStart(B) {
   if (!isRareFoe(B)) return;
-  B.rareWipe = 'rare';
   Object.assign(B.pace, { intro: 1.0, introFrom: 0.65, faceOff: 'none', msg: 1, fx: 1, cam: 1, showThrow: true });
   music('rare');
   // A little glinting around the foe for the rest of the fight.

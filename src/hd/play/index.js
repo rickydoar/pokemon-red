@@ -10,7 +10,7 @@ import { PlayFX } from './fx.js';
 import { Emotes, makePickup, makeFossil, makeBeacon } from './props.js';
 import { CameraRig } from './camera.js';
 import { initNpc, updateNpc, speak, doGesture, pat, applyPat, headY, initFollower, updateFollower, cheer } from './actors.js';
-import { wipeIn, wipeOut, clearWipe } from './wipe.js';
+import { wipeIn, wipeOut, clearWipe, isRareWipe } from './wipe.js';
 import { describe, showReward, hideReward } from './celebrate.js';
 import { Jump, JUMP } from './controls.js';
 
@@ -276,7 +276,7 @@ export function createPlay({ camera, C, P, hud, chase, follower }) {
       if (quiet()) { if (pending.stage === 1 || pending.stage === 3) clearWipe(); pending = null; rig.push = rig.pushT = 0; rig.roll = 0; return null; }
       if (pending.stage === 0 && to === 1 && G.battle) {
         pending.stage = 1; rig.pushT = 1;
-        const lead = G.battle.leader; if (lead) { pending.style = 'boss'; pending.badge = lead.badge; } else if (G.battle.rareWipe) pending.style = G.battle.rareWipe;
+        const lead = G.battle.leader; if (lead) { pending.style = 'boss'; pending.badge = lead.badge; } else if (isRareWipe(G.battle)) pending.style = 'rare';
         pending.pace = G.battle.pace?.fade || 1; rig.roll = pending.style === 'wild' ? 0.25 : 0;
         const n = ctx.partner, [x, y] = n ? screen(n.x, G.area.ground(n.x, n.z) + 1.2, n.z) : here();
         POST.flashColor.set(1, 1, 1); POST.flash = 0.35; POST.shockwave(0.8, x, 1 - y);

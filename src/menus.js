@@ -11,7 +11,7 @@ import { mapTally, mapLegend, zoneTally } from './hd/explore/ui.js';
 import { MapView, worldPos } from './hd/play/map.js';
 import { badgeArt, itemArt, ITEM_TINT } from './hd/play/art.js';
 import { canTeach, teachTag, teachList, refuseTeach, partyCompat, dexCompat } from './compat-ui.js';
-import { rareHabitats, rareRow, rareDexTag, rareUnknown, rareNote, rareZoneInfo } from './rare/menu.js';
+import { withRareDex, rareZoneInfo } from './rare/menu.js';
 
 export { drawMinimap, warmMap } from './hd/play/map.js';
 onUITick(tickViewer);
@@ -134,7 +134,7 @@ async function dex() {
   if (!flag('dex')) return toast('You need a Pokédex first.');
   const D = G.S.dex, seen = Object.keys(D).length, got = caught(), first = DEXLIST.find((d) => D[d.id] === 2)?.id;
   const meter = `<div class="dmeter"><span><b>${seen}</b> seen</span><span><i class="own"></i><b>${got}</b> / ${DEXLIST.length} caught</span><div class="xp"><i style="width:${(got / DEXLIST.length) * 100}%"></i></div></div>`;
-  await modal('Pokédex', 'screen dexm', () => `<div class="dcols"><div class="dside">${meter}<div class="dlist scroll">${DEXLIST.map((d) => `<button data-i="${d.id}" class="drow ${D[d.id] ? '' : 'unk'} ${d.id === first ? 'start' : ''}${rareRow(d.id)}" style="--c:${D[d.id] ? tint(d.id) : '#56607a'}"><small>${dexNo(d.id)}</small><span class="dico">${D[d.id] ? icon(d.types[0]) : '?'}</span><b>${D[d.id] ? d.name : '???'}</b>${D[d.id] === 2 ? '<i class="own"></i>' : D[d.id] ? '<em>Seen</em>' : ''}</button>`).join('')}</div></div><div class="ddetail"></div></div>`, (i) => { if (D[i]) viewer().poke(); }, {
+  await modal('Pokédex', 'screen dexm', () => `<div class="dcols"><div class="dside">${meter}<div class="dlist scroll">${DEXLIST.map((d) => `<button data-i="${d.id}" class="drow ${D[d.id] ? '' : 'unk'} ${d.id === first ? 'start' : ''}" style="--c:${D[d.id] ? tint(d.id) : '#56607a'}"><small>${dexNo(d.id)}</small><span class="dico">${D[d.id] ? icon(d.types[0]) : '?'}</span><b>${D[d.id] ? d.name : '???'}</b>${D[d.id] === 2 ? '<i class="own"></i>' : D[d.id] ? '<em>Seen</em>' : ''}</button>`).join('')}</div></div><div class="ddetail"></div></div>`, (i) => { if (D[i]) viewer().poke(); }, {
     ico: 'dex', kicker: "Professor Oak's encyclopedia", foot: [['E', 'Cry'], BACK],
     onFocus: (id, a) => {
       const d = DEX[id], s = D[id], h = a.body.querySelector('.ddetail'), full = s === 2;
@@ -142,9 +142,9 @@ async function dex() {
       const line = evoLine(id);
       const evo = line.length > 1 ? `<h4>Evolution</h4><div class="devol">${line.map((e, i) => { const how = i ? DEX[line[i - 1]].evo[0] : null; return `${i ? `<span class="how">${typeof how === 'number' ? 'Lv ' + how : ITEMS[how]?.name || ''}</span>` : ''}<span class="ev ${e === id ? 'cur' : ''}" style="--c:${D[e] ? tint(e) : '#56607a'}">${D[e] ? DEX[e].name : '???'}</span>`; }).join('')}</div>` : '';
       const weak = full ? Object.keys(TYPES).filter((t) => effectiveness(t, d.types) > 1) : [];
-      h.innerHTML = `<div class="dleft"><span class="bignum">${String(d.no).padStart(3, '0')}</span>${stage(s ? id : null, 'big')}<div class="dname"><span class="no">${dexNo(id)}${full ? ' · <i class="own"></i> Caught' : s ? ' · Seen' : ''}</span><h3>${s ? d.name : '???'}</h3><div class="ptags">${s ? types(d.types) + rareDexTag(id) : ''}</div></div></div>
-      <div class="dright scroll">${full ? `<p class="entry">${d.dex}</p><h4>Base stats <small>${d.base.reduce((x, y) => x + y, 0)}</small></h4>${stats(d.base, 150)}${weak.length ? `<h4>Weak to</h4><div class="ptags">${types(weak)}</div>` : ''}${dexCompat(id)}` : `<p class="entry dim">${s ? 'Catch this Pokémon to record its full entry.' : (rareUnknown(id) || 'Not yet encountered. Keep exploring Kanto.')}</p>`}
-      ${s ? `${evo}<h4>Habitat</h4>${rareNote(id)}<div class="hab">${rareHabitats(id, HABITAT[id]).map((n) => `<span>${icon('pin')}${n}</span>`).join('') || '<span class="dim">Not found in the wild</span>'}</div>` : ''}</div>`;
+      h.innerHTML = `<div class="dleft"><span class="bignum">${String(d.no).padStart(3, '0')}</span>${stage(s ? id : null, 'big')}<div class="dname"><span class="no">${dexNo(id)}${full ? ' · <i class="own"></i> Caught' : s ? ' · Seen' : ''}</span><h3>${s ? d.name : '???'}</h3><div class="ptags">${s ? types(d.types) : ''}</div></div></div>
+      <div class="dright scroll">${full ? `<p class="entry">${d.dex}</p><h4>Base stats <small>${d.base.reduce((x, y) => x + y, 0)}</small></h4>${stats(d.base, 150)}${weak.length ? `<h4>Weak to</h4><div class="ptags">${types(weak)}</div>` : ''}${dexCompat(id)}` : `<p class="entry dim">${s ? 'Catch this Pokémon to record its full entry.' : 'Not yet encountered. Keep exploring Kanto.'}</p>`}
+      ${s ? `${evo}<h4>Habitat</h4><div class="hab">${(HABITAT[id] || []).map((n) => `<span>${icon('pin')}${n}</span>`).join('') || '<span class="dim">Not found in the wild</span>'}</div>` : ''}</div>`;
       viewer().show(h.querySelector('.stage'), id, { dark: !s });
     },
   });
@@ -220,4 +220,4 @@ export async function openShop() {
 }
 const price = (k, mode) => (mode === 'buy' || ITEMS[k].sellOnly ? ITEMS[k].price : ITEMS[k].price / 2);
 
-export const MENUS = { team: () => party(), bag, dex, map, card, help, gfx: openGraphics };
+export const MENUS = { team: () => party(), bag, dex: withRareDex(dex, HABITAT), map, card, help, gfx: openGraphics };

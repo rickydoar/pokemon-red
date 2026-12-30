@@ -2,8 +2,8 @@
 import { G } from '../state.js';
 import { DEX, typeColor } from '../data.js';
 import { ZONE } from '../map.js';
-import { esc, icon } from '../ui.js';
-import { isRare } from './data.js';
+import { esc, icon, topUI } from '../ui.js';
+import { isRare, RARE_IDS } from './data.js';
 import { ODDS, oddsOf, speciesIn, sourcesIn, laterSources, levelsOf } from './encounters.js';
 import { rareTag } from './battle.js';
 import './rare.css';
@@ -26,15 +26,39 @@ export function rareHabitats(id, list = []) {
   return out.length > MAX_PLACES ? [...out.slice(0, MAX_PLACES), `and ${out.length - MAX_PLACES} more`] : out;
 }
 
-export const rareRow = (id) => (isRare(id) ? ' rarerow' : '');
-export const rareDexTag = rareTag;
-export const rareUnknown = (id) => (isRare(id) ? `A ${id === 'mew' ? 'mythical' : 'very rare'} Pokémon. Few trainers have ever seen one.` : '');
-export function rareNote(id) {
-  if (!isRare(id)) return '';
+const unknown = (id) => `A ${id === 'mew' ? 'mythical' : 'very rare'} Pokémon. Few trainers have ever seen one.`;
+function note(id) {
   const pre = Object.values(DEX).find((d) => d.evo?.[1] === id);
   const how = pre ? `Evolves from ${DEX[pre.id].name} at Lv ${pre.evo[0]}. ` : '';
   return `<p class="rarenote">${icon('star')}<span>${how}${id === 'mew' ? `Appears in about ${odds(ODDS.mew)} wild encounters.` : `Rare Pokémon appear in about ${odds(ODDS.rare)} wild encounters where they live.`}</span></p>`;
 }
+
+/** Adds the rare marks to whatever entry the Pokédex is showing. */
+function dressDex(body, habitats) {
+  for (const id of RARE_IDS) body.querySelector(`.drow[data-i="${id}"]`)?.classList.add('rarerow');
+  const h = body.querySelector('.ddetail'), page = h?.firstElementChild;
+  if (!page || page.dataset.rare) return;
+  page.dataset.rare = '1';
+  const no = parseInt(h.querySelector('.bignum')?.textContent, 10), id = RARE_IDS.find((r) => DEX[r]?.no === no);
+  if (!id) return;
+  const right = h.querySelector('.dright');
+  if (!G.S.dex[id]) { const p = right?.querySelector('.entry'); if (p) p.textContent = unknown(id); return; }
+  h.querySelector('.dname .ptags')?.insertAdjacentHTML('beforeend', rareTag(id));
+  const hab = right && [...right.querySelectorAll('.hab')].pop(); if (!hab) return;
+  hab.insertAdjacentHTML('beforebegin', note(id));
+  const list = rareHabitats(id, habitats[id]);
+  if (list.length) hab.innerHTML = list.map((n) => `<span>${icon('pin')}${esc(n)}</span>`).join('');
+}
+
+/** Wraps the Pokédex screen so rare entries are decorated each time it redraws. */
+export const withRareDex = (open, habitats) => async (...args) => {
+  const done = open(...args), body = topUI()?.api?.body;
+  if (!body?.querySelector('.ddetail')) return done;
+  dressDex(body, habitats);
+  const watch = new MutationObserver(() => dressDex(body, habitats));
+  watch.observe(body, { childList: true, subtree: true });
+  try { return await done; } finally { watch.disconnect(); }
+};
 
 /** Extra section for a zone on the map. */
 export function rareZoneInfo(zn) {

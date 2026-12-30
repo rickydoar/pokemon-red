@@ -59,7 +59,7 @@ export default async (api) => {
     for (const id of DBG.rare.ids) {
       h.i = rows.findIndex((b) => b.dataset.i === id); ok(h.i >= 0, id + ' missing from the Pokédex'); h.refresh(); await DBG.adv(0.05);
       const txt = document.querySelector('.ddetail').textContent;
-      if (G.S.dex[id]) ok(txt.includes('wild encounters') || txt.includes('Evolves from'), id + ' has no rarity note');
+      if (G.S.dex[id]) ok(document.querySelector('.ddetail .raretag'), id + ' has no rare tag'); if (G.S.dex[id]) ok(txt.includes('wild encounters') || txt.includes('Evolves from'), id + ' has no rarity note');
       if (id === 'chansey' || id === 'mew') ok(!txt.includes('Not found in the wild'), id + ' has no habitat');
     }
     h.api.close(); await DBG.adv(0.1);
