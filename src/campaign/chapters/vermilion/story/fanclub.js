@@ -1,4 +1,4 @@
-import { AT, PORTRAIT } from '../layout/fanclub.js';
+import { AT } from '../layout/fanclub.js';
 import { act, pet } from './util.js';
 
 const A = 'fanclub', C = 'Chairman';
@@ -47,6 +47,5 @@ export default function story(api) {
     : 'Those two have been arguing since spring. The chairman has been talking since winter.');
   pet(api, A, 'verm_fanmon1', 'pikachu', AT.mon1, 'Pikachu strikes a pose. "Pika-pi!" It knows exactly how cute it is.');
   pet(api, A, 'verm_fanmon2', 'seel', AT.mon2, 'Seel balances an invisible ball on its nose and claps for itself.');
-  api.spot(A, 'verm_portrait', 'Admire portrait', [PORTRAIT[0] + 3.5, PORTRAIT[1] + 0.6], () => say('', 'A plaque beneath the great portrait reads: "Our Rapidash. Painted from life. The frame has been replaced six times due to fire."'));
   api.spot(A, 'verm_board', 'Read notice board', AT.board, () => say('', 'Club rules: 1. Compliment every Pokémon. 2. No battling over whose is cutest. 3. Let the chairman finish.'));
 }
