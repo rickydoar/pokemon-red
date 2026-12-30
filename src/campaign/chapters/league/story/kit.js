@@ -47,6 +47,8 @@ export function stage(api) {
       try { r = api.event(name, arg); } catch (e) { console.warn('league event', name, e); }
       if (r && typeof r.then === 'function' && !api.clock.skip) await Promise.race([r.catch(() => {}), api.wait(max)]);
     },
+    /** Cuts from a conversation close-up back to the room's own camera. */
+    wide() { const p = P(); if (!api.clock.skip && !G.noRender) { G.cam.yaw = 0; G.campaign.place(p.x, p.z); } },
     act(id, clip, o) { const n = typeof id === 'string' ? api.live(id) : id; n?.h?.play?.(clip, o); },
     face(id, to = P()) { const n = api.live(id); if (n) { n.yaw = toward(n, to); if (n.ai) n.ai.rest = n.yaw; } },
     look(id) { const n = api.live(id); if (n) P().yaw = toward(P(), n); },

@@ -44,7 +44,7 @@ export function install(api) {
     const n = guard(api.boss({
       area: R.area, id, name: F.name, title: 'Elite Four ' + F.name, look: id, at: R.boss, team: F.team(api), biome: R.biome,
       intro: F.intro, win: F.win, after: F.after, heal: F.heal, tr,
-      then: async () => { await K.fx('defeat', null, 2.5); api.sfx('door'); api.toast(F.heal ? 'Your team was patched up. The way ahead is open.' : 'The way ahead is open.'); },
+      then: async () => { K.wide(); await K.fx('defeat', null, 2.5); api.sfx('door'); api.toast(F.heal ? 'Your team was patched up. The way ahead is open.' : 'The way ahead is open.'); },
     }), { lost: () => { greeted.delete(id); lost(); } });
     const fight = n.talk;
     n.talk = async () => {
@@ -62,6 +62,7 @@ export function install(api) {
   let oakHere = false;
 
   async function finale() {
+    K.wide();
     await K.fx('defeat', null, 2.5);
     K.act('lg_champ', 'defeat');
     await say('{rival}', 'No way. No way! I had an answer for everything you could throw at me!', 'I held the title for one morning. One! What do you have that I don\'t?');
@@ -69,12 +70,12 @@ export function install(api) {
 
     // Professor Oak hurries in
     const p = G.player, c = api.live('lg_champ');
+    K.wide();
     oakHere = true; G.refreshNpcs();
-    const ox = Math.min(p.x + 2.4, 6), oz = p.z - 0.6;
-    K.put('lg_oak', R.oakFrom[0], Math.min(R.oakFrom[1], p.z + 12), Math.PI);
+    K.put('lg_oak', R.oakFrom[0], Math.min(R.oakFrom[1], p.z + 10), Math.PI);
     api.event('oak');
-    await say('Professor Oak', '{name}!');
-    await K.walk('lg_oak', [[ox, oz]], 6);
+    p.yaw = 0.3;
+    await K.walk('lg_oak', [[R.oak[0] * 0.6, p.z + 4], [R.oak[0], R.oak[1]]], 6);
     K.face('lg_oak'); K.look('lg_oak'); if (c) K.face('lg_champ', api.live('lg_oak') || p);
     K.act('lg_oak', 'clap');
     await say('Professor Oak', 'I caught the final exchange from the doorway. Splendid, {name}! Kanto has a new Champion!',
@@ -88,6 +89,10 @@ export function install(api) {
     await say('Professor Oak', 'Now then, {name}. The Hall of Fame is waiting to meet you and the friends who brought you here.');
 
     K.act('lg_champ', 'stop');
+    K.wide();
+    p.yaw = 0; K.face('lg_oak', { x: R.oak[0], z: R.oak[1] + 5 }); K.face('lg_champ', { x: R.boss[0], z: 0 });
+    p.h.play?.('cheer', { dur: 2.6 }); K.act('lg_oak', 'clap');
+    api.sfx('badge');
     await K.fx('crown', null, 5);
     await api.ending();
     api.setFlag('lg_crowning', 0); api.setFlag('lg_crowned');
@@ -124,8 +129,8 @@ export function install(api) {
   api.trigger(C, (q) => ((!flag('champion') && dist(q, R.boss) < 7) || flag('lg_crowning')) && duel);
   api.onEnter(C, () => { oakHere = false; });
   const record = () => { const l = G.S.hallOfFame; return Array.isArray(l) ? l.at(-1) : null; };
-  api.spot(C, 'lg_fame', 'View Hall of Fame', R.fame, () => {
+  api.spot(C, 'lg_fame', 'View Hall of Fame', [R.fame[0], R.fame[1] + 1.5], () => {
     const r = record();
     return say('', `Hall of Fame, victory No. ${r.n}: Champion ${r.name}.`, r.team.map((m) => `${m.name || DEX[m.id]?.name || m.id} (Lv ${m.lv})`).join(', ') + '.');
-  }, { r: 4, when: () => !!record()?.team });
+  }, { r: 3, when: () => !!record()?.team });
 }
