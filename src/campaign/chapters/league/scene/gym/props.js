@@ -1,5 +1,5 @@
 import { boulder, crystals } from '../../../../../hd/arenas/rock/geo.js';
-import { bookshelf, bookStack, bookRow, paperStack, scroll, chest } from '../../../../../hd/rooms/cozy/furn.js';
+import { bookshelf, bookStack, paperStack, scroll } from '../../../../../hd/rooms/cozy/furn.js';
 import { filing } from '../../../../../hd/rooms/cozy/science.js';
 import { rocketCrate } from '../../../../../hd/cave/props.js';
 import { ammonite } from '../../../../../hd/rooms/civic/exhibits.js';
@@ -168,13 +168,6 @@ export function urn(K, x, y, z, s = 1, col = P.sienna) {
   K.pop();
 }
 
-/** Stone bench along X. */
-export function bench(K, w = 2.4) {
-  stone(K, P.basaltD); for (const s of [-1, 1]) blk(K, s * (w / 2 - 0.3), 0, 0, 0.35, 0.42, 0.6);
-  stone(K, P.ochreL); blk(K, 0, 0.42, 0, w, 0.14, 0.75);
-  plain(K, P.crimson); blk(K, 0, 0.56, 0, w - 0.3, 0.08, 0.55, { b: 0.03 });
-}
-
 // ---------------------------------------------------------------- vault
 
 export function ledgerStand(K) {
@@ -231,9 +224,8 @@ export function crates(K, n = 3) {
 export function cabinets(K, n = 3) {
   borrow(K, (T) => { for (let i = 0; i < n; i++) T.at((i - (n - 1) / 2) * 0.66, 0, 0, 0, () => { const h = filing(T, 0x5a5e70, 4); if (i % 2) bookStack(T, 0, h, 0, 3, BOOKS); else scroll(T, 0, h, 0, 0.45, 0.4); }); });
 }
-export function closedChest(K) { borrow(K, (T) => chest(T, 1.1, 0.8, 0.7, P.woodL)); }
 
-/** Round vault door swung open, or a safe. */
+/** A heavy safe. */
 export function safe(K, w = 1.6, h = 2.2) {
   metal(K, 0x4a4c5c); blk(K, 0, 0, 0, w, h, 1.0, { b: 0.08, ao: 0.2 });
   metal(K, 0x6a6e84); K.box(0, h / 2, 0.52, w - 0.25, h - 0.3, 0.08, { b: 0.03 });
@@ -269,8 +261,4 @@ export function terminal(K) {
     K.pop();
   }
   for (let i = 0; i < 8; i++) { glow(K, [P.redGlow, 0xffc030, 0x40ff80][i % 3], 0.6); K.box(-0.8 + i * 0.22, 0.97, 0.2, 0.1, 0.04, 0.1, { b: 0 }); }
-}
-
-export function recordShelf(K, w, h) {
-  borrow(K, (T) => bookshelf(T, w, h, 0.5, 0x3e3a48, { pal: [0x8a2028, 0x2a2a34, 0x6a6a78, 0xa08040], clutter: 0, fill: (T2, x0, x1, y, rh, r) => { if (r % 2) return false; bookRow(T2, x0, x1, y, 0.03, rh - 0.1, 0.34, [0x8a2028, 0x7a1c24]); return true; } }));
 }

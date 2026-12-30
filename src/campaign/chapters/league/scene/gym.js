@@ -24,7 +24,7 @@ const ENV = {
   sunDir: SUN.toArray(), sunColor: 0xffdcb0, sunPower: 2.3, ambSky: [0.44, 0.42, 0.56], ambGround: [0.40, 0.31, 0.27],
   fog: 0x1c1418, fogDensity: 0.006, cloudShadow: 0, wind: 0.3, shafts: 0, charFill: [0.16, 0.14, 0.15], bloom: 1.15, vignette: 0.14, grade: 0.8,
 };
-const CAM = { pitch: 0.72, dist: 14, minPitch: 0.55, maxYaw: 0.35, maxDist: 19 };
+const CAM = { pitch: 0.72, dist: 14, minPitch: 0.48, maxYaw: 0.35, maxDist: 19 };
 const gateOf = (b) => GYM.gates.find((g) => g.id === b.id) || { hw: (b.box?.[0] ?? 2.5) - 0.5, flag: b.until, at: [b.x, b.z] };
 const gateGeo = new Map();
 
@@ -45,7 +45,6 @@ function build(ctx) {
   for (const [x, z, r] of D.keep || []) ctx.take(x, z, r);
   for (const [x, z, a, b] of colliders()) b === undefined ? A.circ(x, z, a) : A.rect(x, z, a, b);
   if (G.noRender) return;
-  const t0 = performance.now();
 
   A.cam = { ...CAM };
   const envA = makeEnv(ENV), envB = makeEnv({ ...ENV, sunColor: 0xffb8a0, ambSky: [0.46, 0.36, 0.46], vignette: 0.22 });
@@ -183,7 +182,7 @@ function build(ctx) {
     const g = st.gates.find((g) => g.def.flag === s.flag);
     if (g) g.forced = true;
     if (quiet()) { q.on = q.run = 1; floor.switches[i].set(1, 1); if (g) { g.k = 1; pose(g); } return; }
-    return wait(1.1);
+    return wait(0.9);
   }
 
   async function reveal() {
@@ -245,7 +244,7 @@ function build(ctx) {
     const next = now ? want : damp(framed, want, 2, dt), dk = next - framed;
     framed = next;
     if (Math.abs(dk) < 1e-5) return;
-    C.pitch = clamp(C.pitch - dk * 0.17, CAM.minPitch, 1.2); C.dist = clamp(C.dist + dk * 1.0, 3.5, CAM.maxDist);
+    C.pitch = clamp(C.pitch - dk * 0.22, CAM.minPitch, 1.2); C.dist = clamp(C.dist + dk * 2.5, 3.5, CAM.maxDist);
   }
   A.gym.snap = snap;
   A.arrive = () => { framed = 0; frame(0, true); snap(); };
@@ -284,7 +283,7 @@ function build(ctx) {
       const [s, d] = along(R.r, pl.x, pl.z, R.s);
       if (d < 2.5 && s > R.s + 0.01) { if (s > 0.5) R.moved = true; R.s = Math.max(R.s, s); R.idle = 0; } else R.idle = (R.idle || 0) + dt;
       if (!R.moved && R.t > 0.4) R.s = Math.min(R.r.len, R.s + dt * 14);
-      if (!R.done && (R.s > R.r.len - 0.4 || (R.moved && R.idle > 1.5) || R.t > 12)) {
+      if (!R.done && (R.s > R.r.len - 0.4 || (R.moved && R.idle > 2.5) || R.t > 12)) {
         R.done = 0.001; const [x, z] = at(R.r, R.s); fx()?.dust(V(x, 0, z), 10, 0xb89870, 1, 0.8);
       }
       if (R.done) { R.done += dt; trail.u.z = Math.max(0, 1 - R.done / 0.8); }
@@ -301,7 +300,7 @@ function build(ctx) {
       const q = st.sw[i], o = opened(s);
       if (o && !q.forced && q.run === 0) press(s.flag);
       if (!o && q.on === 1 && q.run === 1 && (!q.forced || (q.t += dt) > 20)) { q.forced = false; q.on = q.run = 0; }
-      if (q.forced || o) { q.on = Math.min(1, q.on + dt * 5); q.run = Math.min(1, q.run + dt * 1.6); }
+      if (q.forced || o) { q.on = Math.min(1, q.on + dt * 5); q.run = Math.min(1, q.run + dt * 2.2); }
       floor.switches[i].set(q.on, q.run);
     });
 
@@ -309,9 +308,11 @@ function build(ctx) {
       const i = floor.sw.findIndex((s) => s.flag === g.def.flag), q = st.sw[i];
       if (g.forced && !g.open && q && !q.forced) g.forced = false;
       const want = g.open || g.forced ? 1 : 0;
-      if (want && g.k < 1 && (!q || q.run > 0.85 || g.k > 0)) {
+      // a rider who does not pause at the switch finds the gate already dropping
+      const rush = want && g.k < 1 && Math.hypot(pl.x - g.b.x, pl.z - g.b.z) < 4;
+      if (want && g.k < 1 && (!q || q.run > 0.85 || g.k > 0 || rush)) {
         if (g.k === 0) { st.excite = Math.max(st.excite, 0.5); }
-        g.k = Math.min(1, g.k + dt / 0.9);
+        g.k = Math.min(1, g.k + dt / (rush ? 0.25 : 0.7));
         if (Math.random() < 0.5) fx()?.dust(V(g.b.x + rand(-1.8, 1.8) * Math.cos(g.b.yaw || 0), 0, g.b.z - rand(-1.8, 1.8) * Math.sin(g.b.yaw || 0)), 2, 0xa88a68, 1, 0.9);
         pose(g);
       } else if (!want && g.k > 0) { g.k = 0; pose(g); }
@@ -320,9 +321,9 @@ function build(ctx) {
     const vo = vaultOpen() ? 1 : 0;
     st.lid = vo ? Math.min(1, st.lid + dt * 0.8) : 0;
 
-    // The leader's flag is set before the closing lines. Give the story a moment to call
-    // `disband` itself, then fall anyway.
-    if (has('giovanni') && !st.fallT) { st.hold += dt; if (!G.busy || st.hold > 25 || quiet()) disband(); }
+    // The leader's flag is set before the closing lines. Wait for the story to call
+    // `disband` itself; fall anyway once it lets go.
+    if (has('giovanni') && !st.fallT && (!G.busy || quiet())) disband();
     else if (!has('giovanni') && st.fallT && st.fall >= 1 && (st.hold += dt) > 20) { st.fall = st.fallT = 0; st.hold = 0; }
     // Without a `reveal` from the story, the hall wakes once the challenger stands before its master.
     if (!st.revealT && !st.fallT && !has('giovanni')) {
@@ -337,7 +338,6 @@ function build(ctx) {
 
   A.gym.st = st;
   ctx.part({ object: root, update });
-  A.gym.ms = performance.now() - t0;
 }
 
 /** Take over the gates' motion so that a flag set mid-visit sinks them instead of hiding them. */
@@ -367,7 +367,7 @@ function makeCrest({ x, y, z, r }, F, U) {
   for (let i = 0; i < 16; i++) { const a = (i / 16) * TAU; Kf.rbox(Math.cos(a) * r * 0.91, Math.sin(a) * r * 0.91, 0.22, 0.14, 0.14, 0.06, 0, 0, a + PI / 4, { b: 0 }); }
   earthBadge(Kf, 0, 0.1, 0.2, r * 0.68);
   addMesh(spin, Kf, mat, false, false);
-  // back: the R, in shards that can break away
+  // back: the R
   const Kb = new Kit(4);
   Kb.push(0, 0, 0, PI);
   stone(Kb, P.ink); disc(Kb, 0, 0, 0, r, 0.2, 32);

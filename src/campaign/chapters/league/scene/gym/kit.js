@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { clamp } from '../../../../../core.js';
 import { curve, mix, mul, roundRect } from '../../../../../hd/town/kit.js';
-import { Kit, KIND, Q, seg, surf, rgb, archPts, loft, ngon, boulder, column } from '../../../../../hd/arenas/rock/geo.js';
+import { Kit, KIND, Q, seg, surf, rgb, archPts, loft, ngon, column } from '../../../../../hd/arenas/rock/geo.js';
 import { stoneMat } from '../../../../../hd/arenas/rock/stone.js';
 import { chunk } from '../../../../../hd/cave/geo.js';
 import { CKit } from '../../../../../hd/rooms/civic/kit.js';
@@ -283,9 +283,6 @@ export function outcrop(K, x, y, z, r, h, n = 3) {
     const a = K.R() * TAU, d = r * K.rnd(0.8, 1.2), rr = r * K.rnd(0.45, 0.7);
     column(K, x + Math.cos(a) * d, y - 0.3, z + Math.sin(a) * d, rr, h * K.rnd(0.35, 0.7) + 0.3, K.pick(ROCKS), { detail: 0.8 });
   }
-}
-export function rubble(K, x, y, z, r, n = 5) {
-  for (let i = 0; i < count(n); i++) { const a = K.R() * TAU, d = r * Math.sqrt(K.R()), s = K.rnd(0.1, 0.3); boulder(K, x + Math.cos(a) * d, y, z + Math.sin(a) * d, s, s * 1.1, K.pick(ROCKS)); }
 }
 
 // ---------------------------------------------------------------- guardian statue

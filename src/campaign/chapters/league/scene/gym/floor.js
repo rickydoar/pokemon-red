@@ -316,6 +316,7 @@ vec3 medallion(vec2 o, float R, float aa, inout float g, vec3 base){
     // vault sigil
     if (st == 4) {
       vec2 mo = p-${v2([vx + 0.8, vz + 0.6])}; float mr = length(mo);
+      c = mix(c, INK*.8, fill(mr-1.9, aa)*.8);
       c = mix(c, vec3(.35,.03,.04), band(mr-1.9,.12,aa)+band(mr-1.6,.03,aa));
       g += vec3(.8,.05,.04)*band(mr-1.9,.05,aa)*.5;
     }

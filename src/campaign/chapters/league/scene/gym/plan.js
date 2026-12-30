@@ -7,7 +7,6 @@ export const LIST = Object.entries(ROOMS);
 export const mid = (r) => [(r[0] + r[2]) / 2, (r[1] + r[3]) / 2];
 export const inRoom = (r, x, z, m = 0) => x > r[0] - m && x < r[2] + m && z > r[1] - m && z < r[3] + m;
 export const inside = (x, z) => LIST.some(([, r]) => inRoom(r, x, z));
-export const roomAt = (x, z) => LIST.find(([, r]) => inRoom(r, x, z))?.[0];
 
 /** Distance from (x,z) to the nearest floor. */
 export function floorD(x, z) {
@@ -59,12 +58,6 @@ export const segD = (x, z, a, b) => {
   return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t);
 };
 export const ridePath = (a) => [a.at, ...a.path];
-export function rideD(x, z) {
-  let d = 1e9;
-  for (const a of GYM.arrows) { const p = ridePath(a); for (let i = 0; i < p.length - 1; i++) d = Math.min(d, segD(x, z, p[i], p[i + 1])); }
-  return d;
-}
-export const keepD = (x, z) => Math.min(...Object.values(GYM.spots).map((s) => Math.hypot(s[0] - x, s[1] - z)));
 
 /** One switch per gate: where it lies and the groove that leads to its gate. */
 export const SWITCHES = GYM.gates.map((g) => {

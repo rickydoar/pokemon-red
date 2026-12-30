@@ -20,7 +20,7 @@ export function colliders() {
   out.push([S.ledger[0], S.ledger[1], 0.5]);
   for (const [x, z] of throneFires()) out.push([x, z, 0.6]);
   for (const s of [-1, 1]) out.push([mid(T)[0] + s * ((T[2] - T[0]) / 2 - 1.2), T[1] + 1.2, 1.7]);
-  out.push([V[0] + 0.7, V[1] + 0.7, 0.8], [V[2] - 0.7, V[1] + 0.6, 0.7], [mid(V)[0], V[1] + 0.35, 2.3, 0.4]);
+  out.push([V[0] + 0.7, V[1] + 0.7, 0.8], [V[2] - 0.7, V[1] + 0.6, 0.7], [mid(V)[0], V[1] + 0.35, 2.3, 0.4], [V[2] - 0.8, V[3] - 0.8, 0.7]);
   return out;
 }
 export function throneFires() {
@@ -92,15 +92,25 @@ export function buildHalls() {
         if (g.side) {
           // keep the southern jamb low for the camera
           const tall = -Math.sin(g.yaw || 0) * s < 0;
-          for (let i = 0; i < 3; i++) column(W, x + s * 0.1, -0.3, -0.9 + i * 0.9, 0.75, tall ? 2.8 + (i % 2) * 0.8 : 1.0 + (i % 2) * 0.3, ROCKS[(i + 1) % 4], { detail: 0.9 });
+          if (!tall) {
+            // a low steel plinth with a warning lamp
+            stone(W, 0x3c3c4a); blk(W, x - s * 0.3, 0, 0, 0.8, 0.7, 2.6);
+            metal(W, 0x5a5e70); blk(W, x - s * 0.3, 0.7, 0, 0.9, 0.12, 2.7);
+            glow(W, P.redGlow, 0.5); W.box(x - s * 0.3, 0.83, 0, 0.14, 0.03, 2.2, { b: 0 });
+            continue;
+          }
+          for (let i = 0; i < 3; i++) column(W, x + s * 0.1, -0.3, -0.9 + i * 0.9, 0.75, 2.8 + (i % 2) * 0.8, ROCKS[(i + 1) % 4], { detail: 0.9 });
           continue;
         }
-        pier(W, x, 0, 0, 1.2, 3.1, { trim: P.ochreL });
+        // the posts before the throne hall stay low so they do not crowd the view of it
+        const fore = g.at[1] - ROOMS.throne[3] < 6, ph = fore ? 2.5 : 3.1;
+        pier(W, x, 0, 0, 1.2, ph, { trim: P.ochreL, finial: fore });
         stone(W, P.basaltD); blk(W, x, 0, 0, 1.6, 0.5, 1.8);
-        const f = fireBowl(K, x, 3.1, 0, 0.7, 0.35); H.flames.push(f);
+        glow(W, P.amber, 0.5); W.rbox(x, 1.7, 0.6, 0.3, 0.3, 0.06, 0, 0, PI / 4, { b: 0 });
+        if (fore) continue;
+        const f = fireBowl(K, x, ph, 0, 0.7, 0.35); H.flames.push(f);
         H.fires.push({ x: f.x, y: f.y, z: f.z, r: 6, i: 0.7 });
         H.halos.push({ x: f.x, y: f.y + 0.6, z: f.z, r: 2, c: [0.4, 0.16, 0.04], push: 0.8 });
-        glow(W, P.amber, 0.5); W.rbox(x, 1.7, 0.6, 0.3, 0.3, 0.06, 0, 0, PI / 4, { b: 0 });
       }
     });
   }
@@ -353,7 +363,7 @@ function throneHall(H, { fire, both, take }) {
   plain(W, P.crimson); blk(W, cx, dy + 0.15, tz - 0.3, 3.6, 0.03, 2.8, { b: 0 });
   metal(W, P.gold); W.box(cx, dy + 0.15, tz + 1.2, 5.4, 0.06, 0.08, { b: 0 });
   for (let i = 0; i < 2; i++) { stone(W, P.basaltL); blk(W, cx, 0, z0 + 0.35 - i * 0.3, 5.0 - i * 0.2, 0.3 + i * 0.3, 0.6); }
-  both(cx, dy + 0.15, tz - 0.4, 0, () => { K.push(0, 0, 0, 0, 0, 0, [0.95, 0.72, 0.9]); F.throne(K); K.pop(); });
+  both(cx, dy + 0.15, tz - 0.4, 0, () => { K.push(0, 0, 0, 0, 0, 0, [0.95, 0.66, 0.9]); F.throne(K); K.pop(); });
 
   // back wall
   brick(W, P.basaltD); blk(W, cx, 0, back - 1, hw * 2 + 14, top + 6, 2, { ao: 0.4, b: 0 });
@@ -361,7 +371,7 @@ function throneHall(H, { fire, both, take }) {
   metal(W, P.gold); W.box(cx, top - 2.2, back + 0.1, hw * 2 + 10, 0.12, 0.3, { b: 0 });
 
   // great apse
-  const EY = 5.7, ER = 1.9;
+  const EY = 5.3, ER = 1.75;
   W.push(cx, 0, back);
   stone(W, P.ochreD); W.extrude(ogive(10.5, 12.5, 10), -0.2, 0.5, { b: 0.12, back: false });
   metal(W, P.gold); W.extrude(ogive(9.3, 11.6, 10), 0.3, 0.58, { b: 0.04, back: false });
@@ -428,6 +438,9 @@ function vault(H, { both, take }) {
   both(x0 + 0.75, 0, z0 + 0.7, 0.3, () => F.crates(K, 1));
   both(x0 + 0.8, 1.1, z0 + 0.7, -0.2, () => F.crates(K, 1));
   both(x1 - 0.8, 0, z0 + 0.65, -0.2, () => F.treasureChest(K));
+  // the R laid into the floor sigil, and a stash in the corner
+  W.push(cx + 0.8, 0.01, cz + 0.6, 0, -HP, 0, [1, 1, 0.15]); rocketR(W, 0, 0, 0, 1.7, 0x8a1a20, KIND.glow, 0.25); W.pop();
+  both(x1 - 0.8, 0, z1 - 0.8, -0.4, () => F.crates(K, 1));
   for (const s of [-1, 1]) {
     both(cx + s * 2.5, 2.0, z0 + 0.12, 0, () => { K.push(0, 0, 0, 0, 0, 0, 0.75); F.ballRack(K, 2.2); K.pop(); });
     both(cx + s * 1.6, 0, z0 + 0.4, 0, () => F.cabinets(K, 2));
