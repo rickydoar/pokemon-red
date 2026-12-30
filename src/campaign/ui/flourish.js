@@ -126,11 +126,12 @@ const FX = {
   },
   haunt(S, p, K, yaw, pal) {
     snd('psychic'); S.setDim(0.25, 4); S.after(2.2, () => S.setDim(0, 3));
-    // Will-o'-wisps circle and trail.
+    // Will-o'-wisps hover on either side.
     for (let i = 0; i < 6; i++) {
-      const a0 = (i / 6) * TAU, at = (t) => around(p, a0 + t * 1.5, 0.8 * K + 0.35, 0.7 + 0.3 * Math.sin(t * 3 + i * 2) + (i % 2) * 0.6);
-      wisp(S, (t, o) => o.copy(at(t)), 0.55, i % 2 ? 0x60d0ff : 0xb080ff, 2.5, 1.8);
-      S.emit(2.4, 24, (k, t) => S.P.add(SH.glow, at(t), V(0, 0.5, 0), { c: i % 2 ? 0x60c8ff : pal[2], c2: pal[0], s: 0.16, s1: 0.03, life: 0.45, I: 0.8 }));
+      const a0 = behind(yaw, i, 6, 3.6), col = i % 2 ? 0x50c8ff : 0xa070ff;
+      const at = (t) => around(p, a0 + 0.25 * Math.sin(t * 1.6 + i), 1.0 * K + 0.4, (i % 2 ? 1.5 : 0.7) + 0.2 * Math.sin(t * 3 + i * 2));
+      wisp(S, (t, o) => o.copy(at(t)), 0.4, col, 2.5, 2.2);
+      S.emit(2.4, 22, (k, t) => S.P.add(SH.glow, at(t), V(rand(-0.2, 0.2), 0.9, rand(-0.2, 0.2)), { c: col, c2: pal[0], s: 0.13, s1: 0.02, life: 0.45, I: 0.9 }));
     }
     for (let i = 0; i < 12; i++) S.P.add(SH.puff, around(p, (i / 12) * TAU, 1.6, 0.3), V(0, 0.6, 0), { c: 0x3a2860, s: 0.7, s1: 1.5, grow: 1, life: 2, a: 0.5, spin: 0.5 });
     helices(S, p, 1.2 * K + 0.3, 3.2, 2.2, pal, 3, 0.08, { spin: -3 });
