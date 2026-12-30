@@ -162,5 +162,7 @@ export function campaignObjective() {
 /** undefined when the first chapter's own routing applies. */
 export function campaignWaypoint(o, area, p) {
   if (!AREAS[o.area] && !AREAS[area.id]) return undefined;
-  return route(o, area, p);
+  const w = route(o, area, p);
+  // areas split into islands may point at the warp pad that leads on
+  return (w && area.camp?.via?.(w, p)) || w;
 }
