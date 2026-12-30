@@ -83,8 +83,8 @@ const glsl = /* glsl */`
   gSoft = 1.; gSheen = .25;
   if (part > 1.5 && part < 2.5) { // tufts
     float t = dA.x;
-    float edge = .6 + .04*dB.y + .025*sin(dB.x*7.+dA.y*7.);
-    col = mix(skin, fPal(2, p.y), smoothstep(edge-.05, edge+.05, t));
+    float edge = .64 + .04*dB.y + .025*sin(dB.x*7.+dA.y*7.);
+    col = mix(skin, fPal(2, p.y), smoothstep(edge-.09, edge+.09, t));
     col *= mix(.93, 1., smoothstep(-.6,.4,dB.y));
   } else if (part > 3.5 && part < 4.5) { // egg
     vec3 l = dB.xyz;
@@ -93,7 +93,7 @@ const glsl = /* glsl */`
     float gl = uFx.x;
     col = mix(col, vec3(1.,.86,.7), gl*.35);
     gAdd += vec3(1.,.7,.5)*gl*(.1+.06*sin(uFace.w*9.))*(.7+.3*l.y);
-  } else if (part < 5.5) { // pouch
+  } else if (part > 4.5 && part < 5.5) { // pouch
     col = fPal(1, p.y);
     col = mix(col, uPal2[1]*.62, smoothstep(.3,.8,dA.y));
     col = mix(col, uPal[1]*1.08, dA.z*.6);
@@ -241,9 +241,9 @@ const { clip, gen, full } = K;
 const both = (v) => ({ freeL: v, freeR: v });
 
 const crouch = { sq: 0.12, lean: 0.15, ear: -0.5, hug: 0.5 };
-const wind = { hz: -0.06, sq: 0.1, twist: -0.55, hyaw: 0.35, lean: -0.12, freeR: 1, upR: 0.9, fwR: -0.5, angry: 1, mouth: 0.3, ear: -0.4 };
-const strike = { hz: 0.1, y: 0.05, sq: -0.08, twist: 0.6, hyaw: -0.35, lean: 0.32, freeR: 1, upR: 0.35, fwR: 1.2, angry: 1, mouth: 1, ear: -0.5, fzL: 0.06, fyL: 0.04 };
-const follow = { ...strike, y: 0, sq: 0.07, fyL: 0, upR: 0.0, mouth: 0.6 };
+const wind = { hz: -0.06, sq: 0.1, twist: 0.45, hyaw: -0.3, lean: -0.12, freeL: 1, upL: 0.8, fwL: -0.3, angry: 1, mouth: 0.3, ear: -0.4 };
+const strike = { hz: 0.1, y: 0.05, sq: -0.08, twist: -0.3, hyaw: 0.2, lean: 0.32, freeL: 1, upL: 0.45, fwL: 0.4, angry: 1, mouth: 1, ear: -0.5, fzR: 0.06, fyR: 0.04 };
+const follow = { ...strike, y: 0, sq: 0.07, fyR: 0, upL: 0.15, mouth: 0.6 };
 const inhale = { hz: -0.04, sq: -0.05, lean: -0.28, hp: -0.15, hug: 0.6, angry: 0.7, ear: 0.5, glow: 0.35, shine: 1, hearts: 0.6 };
 const blow = { hz: 0.06, sq: 0.03, lean: 0.25, hp: -0.2, ...both(1), up: 0.45, fw: 0.5, angry: 1, mouth: 1.15, ear: -0.6, shake: 0.35, glow: 0.4, shine: 0.8, hearts: 0.5 };
 const hit = { z: -0.07, sq: 0.12, lean: -0.35, hr: 0.2, hug: 1, hurt: 1, mouth: 0.8, ear: -1, jostle: 1, fyL: 0.05, fzL: 0.05 };
@@ -380,12 +380,12 @@ function rig(r, ctx) {
         const A = 0.3 + az * 0.85, Ee = clamp(el, -0.6, 1.1) * 0.8 - 0.15;
         _w.set(Math.cos(Ee) * Math.cos(A) * sg, Math.sin(Ee), Math.cos(Ee) * Math.sin(A));
         // shoulder slides around the body toward the reach
-        const sa = lerp(SH_AZ, 1.1 - sat(az) * 0.45, free), sy = SH.y + 0.02 * free * sat(el) + 0.03 * up - 0.02 * out;
+        const sa = lerp(SH_AZ, 1.15 - sat(az) * 0.35, free), sy = SH.y + 0.02 * free * sat(el) + 0.03 * up - 0.02 * out;
         const sr = bodyR(sy) - lerp(0.05, 0.035, free) + 0.035 * out;
         _s.set(Math.sin(sa) * sr * sg, sy, Math.cos(sa) * sr * ZK);
         const shoulder = r.at(H, _s, _v);
         r.setP(arm.up, shoulder);
-        _w.multiplyScalar(ARM_LEN * 1.12).applyQuaternion(H.userData.wq).add(shoulder);
+        _w.multiplyScalar(ARM_LEN * 1.25).applyQuaternion(H.userData.wq).add(shoulder);
         arm.t.lerpVectors(_t, _w, free);
         const d = arm.t.distanceTo(shoulder), stretch = clamp(d / (ARM_LEN * 0.97), 1, 1.45);
         arm.solve(H.userData.wq, stretch);
@@ -437,10 +437,10 @@ function rig(r, ctx) {
 
 export default mon({
   id: 'chansey', size: 1.25, height: 1.0, radius: 0.48, center: 0.5, mouthBone: 'head',
-  base: { c: 0xffc6d4, c2: 0xf7a6be, lo: 0.1, hi: 0.85 },
+  base: { c: 0xffbccf, c2: 0xf59cb6, lo: 0.1, hi: 0.85 },
   colors: {
     pouch: { c: 0xec8aa4, c2: 0xd8708e, lo: 0.15, hi: 0.38 },
-    tip: { c: 0xf59ab2, c2: 0xee8aa6, lo: 0.5, hi: 0.85 },
+    tip: { c: 0xf6a0b8, c2: 0xf094ae, lo: 0.5, hi: 0.85 },
     foot: { c: 0xee8ea8, c2: 0xdc7896, lo: 0, hi: 0.12 },
     egg: { c: 0xfffdf8, c2: 0xf1e6e4 },
     blush: 0xff7f9e,
@@ -461,8 +461,8 @@ export default mon({
   anim: {
     energy: 0.8, breath: 2.4,
     battle: full({ lean: 0.08, hug: 0.35, angry: 0.45, ear: 0.2, fzL: 0.03, fzR: -0.03 }),
-    windup: full({ ...wind, freeR: 0.8, angry: 0.8 }),
-    strike: full({ ...strike, y: 0, fyL: 0, twist: 0.4 }),
+    windup: full({ ...wind, freeL: 0.8, angry: 0.8 }),
+    strike: full({ ...strike, y: 0, fyR: 0, twist: -0.25 }),
     clips, fast, fidgets,
   },
 });
