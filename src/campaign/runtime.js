@@ -33,7 +33,7 @@ export function createCampaign({ play, P, C, script, snapCam }) {
     api, AREAS, drawMap: drawAreaMap, concealed,
     build: (id, standard) => buildArea(AREAS[id], standard),
     get surfing() { return surfing; },
-    place(x, z, yaw) { P.x = x; P.z = z; P.vx = P.vz = 0; if (yaw !== undefined) { P.yaw = yaw; C.yaw = yaw + Math.PI; } snapCam(); },
+    place(x, z, yaw) { P.x = x; P.z = z; P.vx = P.vz = 0; if (yaw !== undefined) { P.yaw = yaw; C.yaw = Math.atan2(Math.sin(yaw + Math.PI), Math.cos(yaw + Math.PI)); } snapCam(); },
     /** Refreshes obstacles after story progress. */
     sync() { const A = G.area; if (A?.camp) A.syncBlocks?.(); },
 
