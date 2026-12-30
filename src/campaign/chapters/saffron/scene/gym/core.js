@@ -61,7 +61,7 @@ uniform vec4 uMood; uniform vec4 uPulseW; uniform vec4 uLand; uniform vec4 uEye;
 float gWave(vec2 p){
   if (uPulseW.w <= 0.) return 0.;
   float d = length(p - uPulseW.xy) - uPulseW.z;
-  float a = exp(-d*d*.06) + .6*exp(-(d+7.)*(d+7.)*.12) + .35*exp(-(d+13.)*(d+13.)*.2);
+  float a = exp(-d*d*.05) + .7*exp(-(d+8.)*(d+8.)*.1) + .45*exp(-(d+15.)*(d+15.)*.15);
   return a*uPulseW.w;
 }
 float gLand(vec2 p){
@@ -69,6 +69,8 @@ float gLand(vec2 p){
   float d = length(p - uLand.xy) - uLand.z;
   return exp(-d*d*1.2)*uLand.w;
 }
+// Pieces hovering just south of the sanctum sink away while the player stands there.
+float gSink(){ return smoothstep(uSanct.y + uSanct.z + 8., uSanct.y + uSanct.z + 2., uEye.z); }
 float gSanct(vec2 p){ return 1. - smoothstep(uSanct.z+4., uSanct.z+14., length(p-uSanct.xy)); }
 // Scenery between the camera and the player dissolves.
 float gCut(vec3 w){
@@ -117,14 +119,14 @@ export class GKit extends CKit {
   /**
    * Animate everything built in fn around `p` (local coords).
    * o: axis, spin (rad/s), swing (rad, oscillates instead), bob, phase, lift (rise when awakened),
-   *    sanct (follows the sanctum clock), look (turns toward the player), drift (slow wander)
+   *    sanct (follows the sanctum clock), look (turns toward the player), drift (slow wander), sink (drops out of the sanctum's sightline)
    */
   move(p, o, fn) {
     const v0 = this.n;
     const w = this.world(p[0], p[1], p[2]);
     const ax = V(...(o.axis || [0, 1, 0])).transformDirection(this.M);
     const mode = o.look ? 3 : o.swing ? 1 : 0;
-    const rec = { v0, v1: 0, a: [w.x, w.y, w.z, o.spin ?? 0.3], b: [ax.x, ax.y, ax.z, o.bob ?? 0], c: [o.phase ?? this.R() * TAU, mode + (o.sanct ? 8 : 0), o.lift ?? 0, o.swing ?? o.drift ?? 0] };
+    const rec = { v0, v1: 0, a: [w.x, w.y, w.z, o.spin ?? 0.3], b: [ax.x, ax.y, ax.z, o.bob ?? 0], c: [o.phase ?? this.R() * TAU, mode + (o.sanct ? 8 : 0) + (o.sink ? 16 : 0), o.lift ?? 0, o.swing ?? o.drift ?? 0] };
     this.moves.push(rec); fn(); rec.v1 = this.n;
     return this;
   }
@@ -216,7 +218,7 @@ export function gymMat(u, { moving = false, cut = true } = {}) {
       ${moving ? `attribute vec4 aPiv; attribute vec4 aAx; attribute vec4 aMo; uniform vec4 uMood; uniform vec4 uEye;
       vec3 gRot(vec3 v, vec3 k, float a){ float c = cos(a), s = sin(a); return v*c + cross(k, v)*s + k*dot(k, v)*(1.-c); }
       float gAng(){
-        float mode = mod(aMo.y, 8.); float clk = aMo.y > 7. ? uMood.w : uTime;
+        float mode = mod(aMo.y, 8.); float clk = mod(aMo.y, 16.) > 7. ? uMood.w : uTime;
         if (mode > 2.5) { vec2 d = uEye.xz - aPiv.xz; return clamp(atan(d.x, d.y), -aPiv.w, aPiv.w); }
         if (mode > .5) return sin(clk*aPiv.w + aMo.x)*aMo.w;
         return clk*aPiv.w;
@@ -226,6 +228,7 @@ export function gymMat(u, { moving = false, cut = true } = {}) {
       if (aS.z == 4. && aS.y > 0.) { float ph = aS.w*6.283 + position.x*.8; transformed.z += aS.y*sin(uTime*1.6 + ph + position.y*1.4); transformed.x += aS.y*.5*sin(uTime*1.1 + ph*1.3); }
       ${moving ? `transformed = aPiv.xyz + gRot(transformed - aPiv.xyz, aAx.xyz, gAng());
         transformed.y += aAx.w*sin(uTime*.9 + aMo.x*1.7) + aMo.z*uMood.x;
+        if (aMo.y > 15.) { float sk = smoothstep(${(GYM.rooms.sanctum.z + GYM.rooms.sanctum.rad + 8).toFixed(1)}, ${(GYM.rooms.sanctum.z + GYM.rooms.sanctum.rad + 2).toFixed(1)}, uEye.z); transformed = aPiv.xyz + (transformed - aPiv.xyz)*(1. - sk*.6) - vec3(0., sk*12., 0.); }
         if (mod(aMo.y, 8.) < .5 && aMo.w > 0.) { transformed.x += aMo.w*sin(uTime*.13 + aMo.x*3.1); transformed.z += aMo.w*cos(uTime*.11 + aMo.x*2.3); }` : ''}`,
     fhead: `uniform highp sampler2DArray uSurf; varying vec4 vS; varying vec2 vT; ${STATE_GLSL}`,
     frag: /* glsl */`
@@ -252,8 +255,8 @@ export function gymMat(u, { moving = false, cut = true } = {}) {
       // light from the void below and a coloured edge
       float under = smoothstep(.2, -.8, Nw.y);
       outgoingLight += alb*(${glc(0x8a50ff)}*under*.45 + psy*smoothstep(.6, .95, fr)*.22);
-      outgoingLight += (alb + .08)*${glc(C.pink)}*wave*.9;
-      float boost = 1. + wake*1.1 + wave*1.6;
+      outgoingLight += (alb + .06)*${glc(C.pink)}*wave*.7;
+      float boost = 1. + wake*.4 + wave*1.2;
       if (fx == 1.) {
         vec3 H = normalize(Vw + uSunDir);
         outgoingLight += (alb*.5 + .5)*smoothstep(.35, .6, pow(max(dot(Nw, H), 0.), 40.))*.25*hdShadow + (alb*.5 + .3)*fr*fr*.25;
@@ -284,7 +287,7 @@ export function gymMat(u, { moving = false, cut = true } = {}) {
         c += mix(alb, vec3(1.), .5)*smoothstep(0., .02, gl)*(1. - smoothstep(.1, .13, gl))*.35*step(.5, f)*(1. - bev);
         c = mix(c, mix(mid, hot, .3 + .4*h), max(bev*.6, smoothstep(.88, 1., abs(uu))*.45));
         c += mid*smoothstep(.8, 1., sin(h*4. - uTime*1.2 + seed*6.283)*.5 + .5)*.35;
-        outgoingLight = c*(.9 + .1*sin(uTime*1.4 + seed*6.283))*(1. + wake*.8 + wave*1.2);
+        outgoingLight = c*(.9 + .1*sin(uTime*1.4 + seed*6.283))*(1. + wake*.35 + wave*1.);
       } else if (fx == 6.) {
         float v = texture2D(uNoise, vHdW.xy*.11 + vHdW.z*.09).g;
         float vein = (1. - smoothstep(0., .025, abs(v - .5)))*smoothstep(-1., -4., vHdW.y)*smoothstep(.4, .6, n1);
@@ -317,7 +320,7 @@ export function gymMat(u, { moving = false, cut = true } = {}) {
       }
       if (uMood.y > 0. && (fx == 3. || fx == 7. || fx == 11. || fx == 5.)) {
         float lum = dot(outgoingLight, vec3(.3, .5, .2));
-        outgoingLight = mix(outgoingLight, lum*vec3(.75, 1.05, 1.5), uMood.y*sn*.45);
+        outgoingLight = mix(outgoingLight, lum*vec3(.6, 1.15, 1.6), uMood.y*sn*.7);
       }
       outgoingLight = gHaze(outgoingLight, vHdW);
     `,
@@ -335,7 +338,7 @@ export class Glow {
   constructor(seed = 5) { this.list = []; this.R = rng(seed); this.rib = new Mesh3(4096); this.ribT = []; }
   /** kind 0 halo, 1 mote, 2 sparkle, 3 mist, 4 bubble, 5 orbiting mote, 6 floor pool, 7 rising swirl */
   add(kind, x, y, z, r, col, k, e = [0, 0, 0], f = [0, 0, 0, 0]) { this.list.push({ p: [x, y, z], c: mul(col, k), d: [r, kind], e: [...e, this.R()], f }); }
-  halo(x, y, z, r, col, k = 0.4, o = {}) { this.add(0, x, y, z, r, col, k, [o.bob || 0, o.phase || 0, o.pull ?? 0.4], [o.sanct ? 1 : 0, o.lift || 0, o.wake || 0, o.gate || 0]); }
+  halo(x, y, z, r, col, k = 0.4, o = {}) { this.add(0, x, y, z, r, col, k, [o.bob || 0, o.phase || 0, o.pull ?? 0.4], [o.sanct ? 1 : 0, o.lift || 0, o.wake || 0, o.sink ? 2 : o.gate || 0]); }
   pool(x, y, z, r, col, k = 0.3, o = {}) { this.add(6, x, y, z, r, col, k, [0, 0, 0], [o.sanct ? 1 : 0, 0, o.wake || 0, o.gate || 0]); }
   mote(x, y, z, r, col, k = 2, o = {}) { this.add(o.star ? 2 : 1, x, y, z, r, col, k, [o.rise ?? 1.5, o.drift ?? 0.5, o.speed ?? 1], [o.sanct ? 1 : 0, 0, o.wake || 0, o.gate || 0]); }
   mist(x, y, z, r, col, k = 0.1, o = {}) { this.add(3, x, y, z, r, col, k, [o.flat ?? 0.4, 0, 0], [o.sanct ? 1 : 0, 0, 0, 0]); }
@@ -404,9 +407,9 @@ export class Glow {
             a = smoothstep(0., .15, life)*(1. - smoothstep(.6, 1., life));
           }
           float wave = gWave(p.xz);
-          a *= 1. + wave*1.8 + aF.x*uMood.x*.9;
+          a *= 1. + wave*1.5 + aF.x*uMood.x*.4;
           a *= mix(1., uMood.x, aF.z);
-          if (aF.w > .5) a *= uGate;
+          if (aF.w > 1.5) a *= 1. - gSink(); else if (aF.w > .5) a *= uGate;
           vec4 mv = viewMatrix*vec4(p, 1.); float d = max(-mv.z, .1);
           if (kind > 5.5 && kind < 6.5) mv = viewMatrix*vec4(p + vec3(aD.x, 0., -aD.y)*r, 1.);
           else {
@@ -447,7 +450,7 @@ export class Glow {
             if (aT.x < .5) p.y += sin(aD.z*.15 + uTime*.5 + aT.y*6.)*.5*min(aD.w, 1.5);
             if (aD.w > 0.) { vec3 sd = normalize(cross(normal, cameraPosition - p) + 1e-5); p += sd*aD.x*aD.w; }
             float d = length(p - cameraPosition);
-            float a = smoothstep(3., 12., d)*(1. + gWave(p.xz)*2. + sanct*uMood.x*1.2)*mix(1., uMood.x, wake);
+            float a = smoothstep(3., 12., d)*(1. + gWave(p.xz)*2. + sanct*uMood.x*.5)*mix(1., uMood.x, wake);
             if (gate > .5) a *= uGate;
             vC = color*a; vD = aD; vT = aT; vW = p;
             gl_Position = projectionMatrix*viewMatrix*vec4(p, 1.);

@@ -128,7 +128,7 @@ export function buildBurst(u) {
   const m = new THREE.Mesh(g, shader({
     uniforms: U, ...ADD, side: THREE.DoubleSide,
     vertexShader: /* glsl */`
-      uniform vec4 uB; uniform vec3 uBC; uniform vec3 uBC2; varying vec2 vQ; varying vec3 vC; varying float vK;
+      attribute vec4 aD; uniform vec4 uB; uniform vec3 uBC; uniform vec3 uBC2; varying vec2 vQ; varying vec3 vC; varying float vK;
       void main(){
         float k = aD.z, s = aD.w, T = uB.w, sc = uB.z; vec3 o = vec3(uB.x, 0., uB.y);
         vec4 mv; float a = 1.; vec3 c = mix(uBC, uBC2, fract(s*3.7));
@@ -138,7 +138,7 @@ export function buildBurst(u) {
           float y = i < .5 ? .08 : .3 + i*.45 + e*(.6 + i*.35);
           if (i > 3.5) { r = 6.*e*sc + .2; y = .1; }
           mv = viewMatrix*vec4(o + vec3(aD.x*r, y*mix(1., sc, .5), aD.y*r), 1.);
-          a = (1. - t)*step(.001, t)*1.6; c = mod(i, 2.) < .5 ? uBC : uBC2;
+          a = (1. - t*t)*step(.001, t)*2.2; c = mod(i, 2.) < .5 ? uBC : uBC2;
         } else if (k < 1.5) {
           float t = clamp(T/.8, 0., 1.);
           vec3 right = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
@@ -149,7 +149,7 @@ export function buildBurst(u) {
           float t = clamp(T/(1. + position.z*.8), 0., 1.), e = 1. - pow(1. - t, 2.5);
           float an = position.x*6.283 + e*2.5, rr = (.3 + e*(1.2 + position.y*2.8))*sc;
           vec3 p = o + vec3(cos(an)*rr, .2 + e*(.5 + s*3.5)*sc - t*t*.8, sin(an)*rr);
-          mv = viewMatrix*vec4(p, 1.); mv.xy += aD.xy*(.08 + position.z*.14)*(1. - t*.6)*sc;
+          mv = viewMatrix*vec4(p, 1.); mv.xy += aD.xy*(.12 + position.z*.18)*(1. - t*.6)*sc;
           a = (1. - t)*2.5;
         } else {
           float t = clamp(T/.5, 0., 1.);
@@ -182,4 +182,25 @@ export function buildBurst(u) {
       if (t > 2) { m.visible = false; u.uLand.value.w = 0; }
     },
   };
+}
+
+/** Rings of the telepathic pulse sweeping through the void. */
+export function buildPulse(u) {
+  const g = new THREE.RingGeometry(0.001, 1, 96, 1).rotateX(-Math.PI / 2);
+  const m = new THREE.Mesh(g, shader({
+    uniforms: u, ...ADD, side: THREE.DoubleSide,
+    vertexShader: STATE_GLSL + `varying vec2 vP; void main(){ float R = uPulseW.z + 6.; vP = uPulseW.xy + position.xz*R; gl_Position = projectionMatrix*viewMatrix*vec4(vP.x, -1.2, vP.y, 1.); }`,
+    fragmentShader: STATE_GLSL + /* glsl */`
+      varying vec2 vP;
+      void main(){
+        float d = length(vP - uPulseW.xy) - uPulseW.z;
+        float a = 0.;
+        for (int i = 0; i < 3; i++) { float e = d + float(i)*7.5; a += (exp(-e*e*2.)*1.1 + exp(min(e, 0.)*.6)*step(e, 0.)*.18)*(1. - float(i)*.28); }
+        float n = texture2D(uNoise, vP*.03 + uTime*.05).r;
+        vec3 c = mix(${glc(C.magenta)}, ${glc(C.cyan)}, n*.6);
+        gl_FragColor = vec4(c*a*uPulseW.w*(.6 + n*.8), 1.);
+      }`,
+  }));
+  m.frustumCulled = false; m.renderOrder = 10; m.visible = false;
+  return m;
 }

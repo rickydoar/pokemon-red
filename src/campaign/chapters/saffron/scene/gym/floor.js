@@ -323,13 +323,14 @@ function paint(P, o) {
 }
 
 export function buildFloors(u) {
-  const cell = QUALITY.low ? 512 : QUALITY.k < 0.8 ? 640 : 896, N = 4, W = cell * N;
-  const mk = (w) => { const c = document.createElement('canvas'); c.width = c.height = w; return c; };
-  const cc = mk(W), mc = mk(W / 2), g = cc.getContext('2d'), m = mc.getContext('2d');
+  const cell = QUALITY.low ? 512 : QUALITY.k < 0.8 ? 640 : 896, N = 4, ROWS = 3, W = cell * N, H = cell * ROWS;
+  const mk = (f) => { const c = document.createElement('canvas'); c.width = W * f; c.height = H * f; return c; };
+  // thousands of small strokes rasterize faster on a CPU-backed canvas
+  const cc = mk(1), mc = mk(0.5), g = cc.getContext('2d', { willReadFrequently: true }), m = mc.getContext('2d', { willReadFrequently: true });
   m.fillStyle = '#000'; m.fillRect(0, 0, W, W); g.fillStyle = '#2a2466'; g.fillRect(0, 0, W, W);
 
   // the sanctum takes a 2x2 block in the corner
-  const slots = []; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) if (i > 1 || j > 1) slots.push([i, j, 1]);
+  const slots = []; for (let j = 0; j < ROWS; j++) for (let i = 0; i < N; i++) if (i > 1 || j > 1) slots.push([i, j, 1]);
   const pos = [], nor = [], uv = [], loc = [], c1 = [], c2 = [], idx = [];
   const col = new THREE.Color();
   GYM.list.forEach((o, oi) => {
@@ -340,7 +341,7 @@ export function buildFloors(u) {
     g.restore(); m.restore();
     const T = themeOf(o), a = col.set(T.glow).toArray(), b = col.set(T.glow2).toArray();
     const base = pos.length / 3, n = 72;
-    const vert = (x, z) => { pos.push(o.x + x, 0, o.z + z); nor.push(0, 1, 0); uv.push((cx + x * k) / W, 1 - (cy + z * k) / W); loc.push(x, z, o.rad, o.sigil === 'sun' ? 1 : 0); c1.push(...a); c2.push(...b); };
+    const vert = (x, z) => { pos.push(o.x + x, 0, o.z + z); nor.push(0, 1, 0); uv.push((cx + x * k) / W, 1 - (cy + z * k) / H); loc.push(x, z, o.rad, o.sigil === 'sun' ? 1 : 0); c1.push(...a); c2.push(...b); };
     vert(0, 0);
     for (let i = 0; i <= n; i++) { const t = (i / n) * TAU; vert(Math.cos(t) * R, Math.sin(t) * R); if (i) idx.push(base, base + i + 1, base + i); }
   });
@@ -377,16 +378,16 @@ export function buildFloors(u) {
       // energy travels through the channels
       float flow = .5 + .5*sin(r*1.4 - clk*1.8);
       float sweep = smoothstep(.7, 1., sin(an*2. - clk*.9)*.5 + .5);
-      float e = .35 + .4*flow + .5*sweep + wake*(1.2 + flow) + wave*2.5 + land*2.;
-      vec3 g1 = mix(vC1, ${glc(0x60d0ff)}, uMood.y*sun*.6), g2 = mix(vC2, ${glc(0xffc860)}, uMood.y*sun*.5);
+      float e = .35 + .4*flow + .5*sweep + wake*(.7 + flow*.8) + wave*2. + land*2.;
+      vec3 g1 = mix(vC1, ${glc(0x50c8ff)}, uMood.y*sun*.85), g2 = mix(vC2, ${glc(0xffc860)}, uMood.y*sun*.8);
       outgoingLight = mix(outgoingLight, g1*(.55 + e), min(1., mk.g*1.1)*.9);
       outgoingLight = mix(outgoingLight, g2*(.55 + e), min(1., mk.b*1.1)*.9);
-      outgoingLight += ${glc(C.pink)}*wave*(.25 + mk.r*.8) + ${glc(0xc080ff)}*land*(.3 + mk.r);
+      outgoingLight += ${glc(C.pink)}*wave*(.15 + mk.r*.8) + ${glc(0xc080ff)}*land*(.18 + mk.r);
       // awakened sanctum: rings of force roll outward
       if (wake > .01) {
         float ring = smoothstep(.85, 1., sin(length(q - vec2(0., -4.))*1.6 - uMood.w*5.)*.5 + .5);
         float rays = smoothstep(.6, 1., sin(atan(q.y + 4., q.x)*16. + uMood.w)*.5 + .5)*smoothstep(2., 6., length(q - vec2(0., -4.)));
-        outgoingLight += ${glc(C.magenta)}*wake*(ring*.5 + rays*.12 + mk.r*.6);
+        outgoingLight += ${glc(C.magenta)}*wake*(ring*.35 + rays*.06 + mk.r*.35);
       }
       outgoingLight = gHaze(outgoingLight, vHdW);
     `,

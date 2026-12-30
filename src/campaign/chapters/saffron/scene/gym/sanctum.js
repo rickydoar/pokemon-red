@@ -100,7 +100,7 @@ export function sanctum(B, o) {
     for (let i = 0; i < 6; i++) { M.push(0, 0, 0, 0, 0, (i / 6) * TAU); M.torus(0, 0, 0, 2.05, 0.07, 10, 5, 0.7); M.glow(C.cyan, 2.2); M.ball(2.05, 0, 0, 0.13, 0.13, 0.13, 8, 6); M.gold(C.goldL); M.pop(); }
     M.pop();
   });
-  halo(0, hy, hz - 0.3, 7, C.magenta, 0.4, { pull: 0 });
+  halo(0, hy, hz - 0.3, 7, C.magenta, 0.35, { pull: 0 });
   // dark disc inside the halo so the throne and Sabrina stand out
   K.push(0, hy, hz - 0.35, 0, PI / 2); K.m(0x2a1a60, S.marble); K.lathe(0, 0, 0, [[0, -0.05], [3.3, -0.05], [3.3, 0.05], [0, 0.05]], 48); K.pop();
 
@@ -181,7 +181,7 @@ export function sanctum(B, o) {
     for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU; M.gem([cx + Math.cos(a) * 1.5, cy + (i % 2 ? 0.8 : -0.8), cz + Math.sin(a) * 1.5], [Math.cos(a), i % 2 ? 0.6 : -0.6, Math.sin(a)], 1.3, 0.3, C.pink); }
   });
   G.halo(WX, WY, WZ, 6, 0xff90e0, 0.5, { pull: 0.6, sanct: true }); G.halo(WX, WY, WZ - 1, 16, C.magenta, 0.32, { pull: 0, sanct: true }); G.halo(WX, WY, WZ - 5, 34, C.purple, 0.25, { pull: 0, sanct: true });
-  G.halo(WX, WY, WZ, 20, C.magenta, 0.6, { pull: 0.2, wake: 1, sanct: true });
+  G.halo(WX, WY, WZ - 2, 20, C.magenta, 0.2, { pull: 0, wake: 1, sanct: true });
 
   // gimbal rings
   const gimbal = [[3.0, [1, 0.2, 0.3], 0.6, C.cyan], [3.8, [0.3, 1, 0.4], -0.45, C.goldL], [4.6, [-0.6, 0.6, 0.5], 0.32, C.magenta], [5.5, [0.5, -0.3, 1], -0.22, C.cyan]];
@@ -274,14 +274,15 @@ export function sanctum(B, o) {
   }
   // curtain of light around the northern rim
   G.ribbon(arc(X, 1.5, Z, o.rad + 1.1, PI * 1.05, PI * 1.95, 48), 1.5, C.magenta, 0.35, { kind: 2, side: [0, 1, 0], sanct: true });
-  G.ribbon(arc(X, 3, Z, o.rad + 1.2, 0, TAU, 96), 3, C.magenta, 0.7, { kind: 2, side: [0, 1, 0], sanct: true, wake: true, loop: true, speed: 2.5 });
-  G.ribbon(arc(X, 2.5, Z + sz, 2.4, 0, TAU, 40), 2.5, C.pink, 0.45, { kind: 2, side: [0, 1, 0], sanct: true, wake: true, loop: true, speed: 3 });
-  for (let i = 0; i < count(60, 25); i++) G.swirl(X, 0, Z + sz, 3 + M.R() * 8, 9, 0.1, i % 2 ? C.magenta : C.cyan, 2.6, { speed: 0.25, sanct: true, wake: 1 });
+  G.ribbon(arc(X, 3, Z, o.rad + 1.2, PI * 0.9, PI * 2.1, 64), 3, C.magenta, 0.4, { kind: 2, side: [0, 1, 0], sanct: true, wake: true, speed: 2.5 });
+  // an aura rising behind Sabrina, leaving her silhouette clear
+  G.ribbon(arc(X, 2.2, Z + sz, 1.5, PI * 1.05, PI * 1.95, 24), 2.2, C.magenta, 0.4, { kind: 2, side: [0, 1, 0], sanct: true, wake: true, speed: 3 });
+  for (let i = 0; i < count(60, 25); i++) G.swirl(X, 0, Z + sz - 4, 5 + M.R() * 7, 9, 0.08, i % 2 ? C.magenta : C.cyan, 2.6, { speed: 0.25, sanct: true, wake: 1 });
   for (let i = 0; i < count(30, 12); i++) G.swirl(X, top, Z + dz, 3, 6, 0.07, i % 2 ? C.goldL : C.pink, 2.2, { speed: 0.12, sanct: true });
   G.pool(X, 0.03, Z + sz, 4.5, 0xffd0f0, 0.2, { sanct: true });
-  G.pool(X, 0.04, Z + sz, 9, C.magenta, 0.5, { sanct: true, wake: 1 });
+  G.pool(X, 0.04, Z + sz, 9, C.magenta, 0.15, { sanct: true, wake: 1 });
   // expanding shock rings while awakened
-  for (let i = 0; i < 3; i++) G.ribbon(arc(X + cx, cy, Z + cz, 6 + i * 3, 0, TAU, 80, (t, a) => [WX + Math.cos(a) * (9 + i * 4.5), WY + Math.sin(a) * (9 + i * 4.5), WZ + 1 - i]), 0.9, i % 2 ? C.cyan : C.magenta, 1.4, { loop: true, sanct: true, wake: true, speed: 3 });
+  for (let i = 0; i < 3; i++) G.ribbon(arc(X + cx, cy, Z + cz, 6 + i * 3, 0, TAU, 80, (t, a) => [WX + Math.cos(a) * (9 + i * 4.5), WY + Math.sin(a) * (9 + i * 4.5), WZ + 1 - i]), 0.8, i % 2 ? C.cyan : C.magenta, 0.7, { loop: true, sanct: true, wake: true, speed: 3 });
 
   K.pop(); M.pop();
   return corona(B.u, WX, WY, WZ + (bz - 0.8) * OS);
@@ -302,11 +303,11 @@ function corona(u, x, y, z) {
         float fall = exp(-max(r - 6., 0.)*.22)*smoothstep(22., 14., r);
         float inner = smoothstep(7.5, 0., r);
         float swirl = texture2D(uNoise, vec2(a*.32 + r*.05 - t*.02, r*.04)).g;
-        vec3 c1 = mix(${glc(C.magenta)}, ${glc(0x50b8ff)}, uMood.y*.7), c2 = ${glc(0xffb850)};
+        vec3 c1 = mix(${glc(C.magenta)}, ${glc(0x50b8ff)}, uMood.y*.9), c2 = ${glc(0xffb850)};
         vec3 c = c1*(inner*.35 + swirl*inner*.5) + mix(c2, c1, smoothstep(8., 16., r))*rays*fall*step(7., r)*.55;
         c += c2*exp(-abs(r - 8.)*.8)*.35;
         float ring = smoothstep(.8, 1., sin(r*.9 - t*4.)*.5 + .5)*fall*uMood.x;
-        c = c*(1. + uMood.x*1.3 + uMood.z*1.5) + c1*ring*.8;
+        c = c*(1. + uMood.x*.5 + uMood.z*1.2) + c1*ring*.4;
         gl_FragColor = vec4(hdDim(c), 1.);
       }`,
   }));

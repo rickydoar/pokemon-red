@@ -1,5 +1,5 @@
 import { GYM } from '../../layout/gym.js';
-import { C, S, seg, count, curve, mix, mul, arc, rim, inward, themeOf, lipOf, PI, TAU } from './core.js';
+import { C, S, seg, count, curve, mix, arc, rim, inward, themeOf, lipOf, PI, TAU } from './core.js';
 import { underside, column, brazier, obelisk, monolith, crescent, rail, banner, cloud, islet, lotus } from './props.js';
 
 // The floating islands and the dressing that gives each its character.
@@ -45,7 +45,7 @@ export function platform(B, o) {
   K.gem([x, -1.2 * big - depth * 0.7, z], [0, -1, 0], depth * 0.75, o.rad * 0.16, T.glow);
   G.halo(x, -depth - 1.5, z, o.rad * 1.3, T.glow, 0.22, { pull: 0 });
   // a slow ring of light circling beneath
-  if (o.sigil !== 'sun') G.ribbon(arc(x, -3 * big, z, R + 0.8, 0, TAU, 64), 0.25, T.glow, 0.3, { loop: true, col2: T.glow, speed: 1.2, sanct: o.sigil === 'sun' });
+  if (o.sigil !== 'sun') G.ribbon(arc(x, -3 * big, z, R + 0.8, 0, TAU, 64), 0.25, T.glow, 0.3, { loop: true, speed: 1.2 });
   for (let i = 0; i < count(6, 3); i++) G.orbit(x, -1 - K.R() * 3, z, R + 1 + K.R() * 1.5, 0.07, i % 2 ? T.glow : T.glow2, 2.2, { speed: 0.12, h: 1.2 });
   for (let i = 0; i < count(10, 5); i++) { const a = K.R() * TAU, d = Math.sqrt(K.R()) * o.rad; G.mote(x + Math.cos(a) * d, 1.2 + K.R() * 2.5, z + Math.sin(a) * d, 0.05, i % 3 ? T.glow2 : C.goldL, 1.8, { star: i % 4 === 0, rise: 1.2 }); }
 }
@@ -201,7 +201,7 @@ const DRESS = {
     const lid = (sg, w, h, n = 24) => Array.from({ length: n + 1 }, (_, i) => { const t = (i / n) * 2 - 1; return [t * w, sg * h * (1 - t * t), 0]; });
     const W = 3.6, H = 1.6;
     M.push(ex, ey, ez);
-    M.move([0, 0, 0], { spin: 0, bob: 0.2, phase: 0.5 }, () => {
+    M.move([0, 0, 0], { spin: 0, bob: 0.2, phase: 0.5, sink: true }, () => {
       M.gold(); for (const sg of [1, -1]) M.tube(lid(sg, W, H), (t) => 0.08 + 0.16 * Math.sin(t * PI), 8);
       M.m(0xf0e0ff, S.cloud);
       M.grid(seg(20, 10), 8, (u, v) => { const t = u * 2 - 1, hh = H * (1 - t * t); return [t * W, (v * 2 - 1) * hh, 0.5 * (1 - t * t) * Math.sin(v * PI) - 0.1]; }, { two: true });
@@ -214,7 +214,7 @@ const DRESS = {
       M.rune(T.glow, 1.8); M.tube(lid(1, W * 1.15, H * 1.5).map(([a, b]) => [a, b + 0.1, -0.3]), 0.05, 5);
     });
     // iris follows the player
-    M.move([0, 0, -1.6], { look: true, spin: 0.45, bob: 0.2, phase: 0.5 }, () => {
+    M.move([0, 0, -1.6], { look: true, spin: 0.45, bob: 0.2, phase: 0.5, sink: true }, () => {
       M.push(0, 0, 0.42, 0, PI / 2, 0, [1.2, 1, 1.2]);
       M.m(T.glow, S.orb); M.lathe(0, 0, 0, [[1.15, -0.1], [1.1, 0.05], [0.7, 0.2], [0, 0.26]], 32);
       M.gold(); M.ring(0, 0.04, 0, 1.13, 0.07, 32, 6);
@@ -224,8 +224,8 @@ const DRESS = {
       M.pop();
     });
     M.pop();
-    G.halo(ex, ey, ez - 0.5, 6.5, T.glow, 0.4, { bob: 0.2, phase: 0.5, pull: 0 });
-    G.halo(ex, ey, ez + 0.8, 2.2, T.glow, 0.35, { bob: 0.2, phase: 0.5 });
+    G.halo(ex, ey, ez - 0.5, 6.5, T.glow, 0.4, { bob: 0.2, phase: 0.5, pull: 0, sink: true });
+    G.halo(ex, ey, ez + 0.8, 2.2, T.glow, 0.35, { bob: 0.2, phase: 0.5, sink: true });
     // lesser eyes on either flank
     for (const s of [-1, 1]) {
       I.hover(s * 88, 3.5, 2.6, { bob: 0.3, swing: 0.2, spin: 0.6 }, (M) => {
@@ -401,7 +401,7 @@ const DRESS = {
   },
 };
 
-/** The way out: a short bridge running south into a doorway of daylight. */
+/** The way out: a short bridge running south to a landing bathed in daylight. */
 function exit(I) {
   const { K, G, o, D } = I;
   const p = Object.values(D.portals)[0]; if (!p) return;
@@ -415,29 +415,30 @@ function exit(I) {
     K.glow(warm, 1.3 + i * 0.25);
     for (const s of [-1, 1]) K.slab([[x, z + 0.35], [x + s * 0.75, z - 0.15], [x + s * 0.75, z + 0.1], [x, z + 0.6]], 0.04, 0.06, { b: 0 });
   }
-  // a level bridge running south to a doorway of daylight
-  const zb = z0 + 1.0, len = 5.5, zEnd = zb + len;
+  const zb = z0 + 1.0, len = 2.2, zEnd = zb + len;
   K.marble(0xb8a8e8); K.box(x, -0.3, zb + len / 2, 3.4, 0.6, len, { b: 0.05 });
   K.cloth(0x7a2c80); K.box(x, 0.01, zb + len / 2, 2.4, 0.03, len, { b: 0 });
   K.marble(C.indigo); K.box(x, -0.8, zb + len / 2, 2.6, 0.5, len, { b: 0.1 });
   for (const s of [-1, 1]) {
     K.gold(); K.box(x + s * 1.7, -0.02, zb + len / 2, 0.16, 0.2, len, { b: 0.04 }); K.box(x + s * 1.22, 0.02, zb + len / 2, 0.08, 0.05, len, { b: 0 });
-    K.gold(); K.rod([x + s * 1.7, 0.75, zb + 0.4], [x + s * 1.7, 0.75, zEnd], 0.05);
-    K.marble(C.lilac); for (let k = 1; k < 9; k++) K.lathe(x + s * 1.7, 0.05, zb + k * 0.6, [[0.07, 0], [0.09, 0.25], [0.05, 0.55], [0.07, 0.7]], 6);
+    K.gold(); K.rod([x + s * 1.7, 0.75, zb + 0.2], [x + s * 1.7, 0.75, zEnd - 0.3], 0.05);
+    K.marble(C.lilac); for (let k = 1; k < 4; k++) K.lathe(x + s * 1.7, 0.05, zb + k * 0.5, [[0.07, 0], [0.09, 0.25], [0.05, 0.55], [0.07, 0.7]], 6);
   }
-  for (let i = 0; i < 3; i++) {
-    const z = zb + 1.2 + i * 1.3; K.glow(warm, 1.3);
-    for (const s of [-1, 1]) K.slab([[x, z + 0.3], [x + s * 0.6, z - 0.12], [x + s * 0.6, z + 0.08], [x, z + 0.5]], 0.02, 0.04, { b: 0 });
+  K.glow(warm, 1.5);
+  for (const s of [-1, 1]) { const z = zb + 0.8; K.slab([[x, z + 0.3], [x + s * 0.6, z - 0.12], [x + s * 0.6, z + 0.08], [x, z + 0.5]], 0.02, 0.04, { b: 0 }); }
+  // landing with a well of daylight, ringed by low posts so it never hides the player
+  const lz = zEnd + 1.1;
+  islet(K, x, 0, lz, 2.2, C.lilac);
+  K.m(C.ink, S.marble); K.lathe(x, 0.04, lz, [[1.95, 0.01], [0, 0.01]], 32);
+  K.gold(); K.ring(x, 0.08, lz, 1.6, 0.08, 32, 6); K.ring(x, 0.08, lz, 0.75, 0.05, 24, 5);
+  K.glow(warm, 1.1); K.lathe(x, 0.06, lz, [[0.7, 0, 0.8], [0, 0, 1.3]], 24);
+  K.glow(warm, 1.2); for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; K.push(x + Math.cos(a) * 1.17, 0.07, lz + Math.sin(a) * 1.17, -a); K.box(0, 0, 0, i % 2 ? 0.35 : 0.6, 0.03, 0.1, { b: 0 }); K.pop(); }
+  for (let i = 0; i < 7; i++) {
+    const a = PI * (-0.1 + i * 0.2), px = x + Math.cos(a) * 1.95, pz = lz + Math.sin(a) * 1.95, h = 0.6 + Math.sin((i / 6) * PI) * 0.7;
+    K.marble(C.pearl); K.cyl(px, 0, pz, 0.2, 0.16, h, 8);
+    K.gold(); K.cyl(px, h, pz, 0.24, 0.24, 0.1, 8);
+    K.glow(warm, 2); K.ball(px, h + 0.3, pz, 0.16, 0.2, 0.16, 8, 6);
   }
-  // landing and doorway
-  islet(K, x, 0, zEnd + 1.6, 3.0, C.lilac);
-  K.glow(warm, 1.2); K.lathe(x, 0.01, zEnd + 1.6, [[2.2, 0.01], [0, 0.01]], 32);
-  for (const s of [-1, 1]) {
-    column(K, x + s * 2.0, 0, zEnd + 2.6, 3.2, 0.3, C.pearl);
-    K.gold(); K.spindle(x + s * 2.0, 3.6, zEnd + 2.6, 0.25, 0.6, 0.3, 4);
-  }
-  K.gold(); K.tube(Array.from({ length: 17 }, (_, i) => { const a = (i / 16) * PI; return [x + Math.cos(a) * 2.0, 3.2 + Math.sin(a) * 1.4, zEnd + 2.6]; }), 0.18, 8);
-  K.glow(0xffd8a0, 1.5); K.push(x, 0, zEnd + 2.6); K.extrude([[-1.75, 0], [1.75, 0], ...Array.from({ length: 13 }, (_, i) => { const a = (i / 12) * PI; return [Math.cos(a) * 1.75, 3.2 + Math.sin(a) * 1.25]; })], -0.05, 0.05, { b: 0 }); K.pop();
   // gateposts with warm lanterns flank the threshold
   for (const s of [-1, 1]) {
     const px = x + s * 2.1, pz = z0 + 0.8;
@@ -449,9 +450,12 @@ function exit(I) {
     K.gold(); K.lathe(px, 2.12, pz, [[0.3, 0], [0.1, 0.2], [0, 0.45]], 10);
     G.halo(px, 1.85, pz, 1.6, warm, 0.4);
   }
-  G.halo(x, 2, zEnd + 2.2, 5, warm, 0.45, { pull: 0.3 });
-  G.pool(x, 0.08, p.z - 0.3, 2.8, warm, 0.3);
+  G.halo(x, 0.8, lz, 3, warm, 0.35, { pull: 0.3 });
+  G.ribbon(arc(x, 1.2, lz, 1.55, 0, TAU, 32), 1.2, warm, 0.4, { kind: 2, side: [0, 1, 0], loop: true });
+  G.pool(x, 0.08, p.z - 0.3, 3, warm, 0.35);
+  G.pool(x, 0.08, zb + 1.3, 2.4, warm, 0.3);
   for (let i = 0; i < 10; i++) G.swirl(x, 0.1, p.z, 1.2, 1.8, 0.05, warm, 2.2, { speed: 0.35 });
+  for (let i = 0; i < 10; i++) G.swirl(x, 0.1, lz, 1.6, 2.2, 0.06, warm, 2.2, { speed: 0.3 });
 }
 
 export function dress(B, o) {

@@ -87,7 +87,7 @@ function dome(u) {
         if (uPulseW.w > 0.) {
           vec2 hp = cameraPosition.xz + d.xz*((cameraPosition.y + 8.)/max(down, .03));
           float w = gWave(hp)*smoothstep(.02, .12, down);
-          c += mix(${glc(C.magenta)}, ${glc(C.cyan)}, .3)*w*.6;
+          c += mix(${glc(C.magenta)}, ${glc(C.cyan)}, .35)*w*.6;
         }
         c += ${glc(0x6020a0)}*uMood.z*.2;
         gl_FragColor = vec4(hdDim(c), 1.);
