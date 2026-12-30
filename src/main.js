@@ -156,7 +156,7 @@ G.refreshNpcs = () => {
     else if (d.prop === 'item') { Object.assign(n, freeSpot(A, d.x, d.z, 0.8)); play.prop(n, A, d.item || PICKUP_ITEM[d.id]); }
     else if (d.prop === 'find') G.explore.make(n, A);
     else if (d.prop === 'fossil') play.prop(n, A);
-    else if (d.prop === 'mon') { n.c = makeCreature(d.mon); n.obj = n.c.obj; n.obj.scale.multiplyScalar(d.scale ?? (d.ground ? Math.min(1.25, 2.2 / n.c.height) : 1.4)); n.obj.position.set(d.x, (d.ground ? A.ground(d.x, d.z) : 0) + (d.lift || 0), d.z); n.obj.rotation.y = d.yaw; n.solid = d.solid ?? 0.6; if (d.clip) n.c.play?.(d.clip, { loop: true }); }
+    else if (d.prop === 'mon') { n.c = makeCreature(d.mon); n.obj = n.c.obj; n.obj.scale.multiplyScalar(d.scale ?? (d.ground ? Math.min(1.25, 2.2 / n.c.height) : 1.4)); n.obj.position.set(d.x, (d.ground ? A.ground(d.x, d.z) : 0) + (d.lift || 0), d.z); n.obj.rotation.y = d.yaw; n.solid = d.solid ?? 0.6; if (d.clip) n.c.play?.(d.clip, { loop: true, snap: true }); }
     else if (!d.prop) { n.h = pending.get(d) || makeHuman(d.look); pending.set(d, n.h); n.obj = n.h.obj; if (A.id === 'world' || A.camp) Object.assign(n, freeSpot(A, d.x, d.z)); n.home = { x: n.x, z: n.z }; n.obj.position.set(n.x, A.ground(n.x, n.z), n.z); n.obj.rotation.y = d.yaw; n.solid = 0.45; n.h.speed = 0; initNpc(n); }
     if (n.obj) A.scene.add(n.obj);
     G.npcs.push(n);
