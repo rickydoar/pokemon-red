@@ -244,9 +244,9 @@ export function runner(g, x0, z0, x1, z1, w, a, b, c = 0xf0e0c0) {
 export function court(g, x, z, w, d, a, b, kind) {
   g.save(); g.translate(x, z);
   if (w > d) { g.rotate(Math.PI / 2); [w, d] = [d, w]; }
-  rect(g, -w / 2 - 0.6, -d / 2 - 0.6, w + 1.2, d + 1.2, tone(a, 0.55, 0.55));
+  rect(g, -w / 2 - 0.6, -d / 2 - 0.6, w + 1.2, d + 1.2, tone(a, 0.55, 0.4));
   rect(g, -w / 2, -d / 2, w, d, 'rgba(235,230,222,.4)');
-  rect(g, -w / 2, -d / 2, w, d / 2, tone(a, 1, 0.3)); rect(g, -w / 2, 0, w, d / 2, tone(a, 1, 0.16));
+  rect(g, -w / 2, -d / 2, w, d / 2, tone(a, 1, 0.22)); rect(g, -w / 2, 0, w, d / 2, tone(a, 1, 0.12));
   for (const s of [-1, 1]) { g.fillStyle = tone(a, 0.9, 0.35); g.beginPath(); g.moveTo(-w / 2, s * d / 2); g.lineTo(w / 2, s * d / 2); g.lineTo(w / 2, s * d * 0.3); g.quadraticCurveTo(0, s * d * 0.16, -w / 2, s * d * 0.3); g.fill(); }
   g.strokeStyle = 'rgba(255,252,240,.95)'; g.lineWidth = 0.16; g.strokeRect(-w / 2, -d / 2, w, d);
   g.strokeStyle = css(b); g.lineWidth = 0.07; g.strokeRect(-w / 2 - 0.3, -d / 2 - 0.3, w + 0.6, d + 0.6);

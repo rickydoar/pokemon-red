@@ -181,12 +181,13 @@ export function stairsUp(B, S, { H, z0, z1, wall, lock, w = 2.6, squat = false, 
     const dh = Math.max(1.4, Math.min(2.6, H - top - 0.25));
     K.push(0, top, z1); frame(K, S, L, w - 0.4, dh, 0.2, 0.2); K.e(c, 0.6, F.portal); B.pane(outline(L.shape, w - 0.4, dh), 0.13); K.pop();
   } else {
+    K.m(mul(col, 0.7), 0, L.stepTex); K.box(0, top / 2, z1 - 0.06, w + 0.3, top, 0.1);
     upper?.();
     K.m(L.frame(S), L.fx || 0, L.tex);
     for (const s of [-1, 1]) K.box(s * (w / 2 + 0.08), top + 1.2, z1 + 0.1, 0.24, 2.4, 0.24);
     K.box(0, top + 2.5, z1 + 0.1, w + 0.6, 0.3, 0.34);
     K.e(c, 0.5, F.portal); K.quadUV([0, 0, 1, 1], 0, top + 1.18, z1 + 0.05, w, 2.35);
-    K.m(mul(col, 0.7), 0, L.stepTex); K.box(0, (top + 2.4) / 2, z1 - 0.06, w + 0.3, top + 2.4, 0.1);
+    K.m(mul(col, 0.7), 0, L.stepTex); K.box(0, top + 1.2, z1 - 0.06, w + 0.3, 2.4, 0.1);
   }
   B.light(0, top + 1.2, z1 + 1, c, 0.7 * Math.max(0.7, B.lampK), 6); if (!squat) B.halo(0, top + 1, z1 + 0.4, 1.6, c, 0.15);
   if (lock) barrier(lock, w, z0 + 0.1);
