@@ -186,7 +186,7 @@ export function nav(container, onPick, { onBack, onFocus, start = 0, keys, horiz
 // ---------- dialogue ----------
 let dlg, dlgName, dlgText;
 function ensureDlg() { if (dlg) return; dlg = el(`<div class="who"></div><div class="txt"></div><div class="more">${icon('down')}</div>`, 'dialog panel hidden'); dlgName = dlg.querySelector('.who'); dlgText = dlg.querySelector('.txt'); dlg.onclick = () => topUI()?.advance?.(); }
-export function fmt(s) { return G.S ? s.replaceAll('{name}', G.S.name).replaceAll('{rival}', G.S.rival) : s; }
+export function fmt(s) { if (G.retext) s = G.retext(s); return G.S ? s.replaceAll('{name}', G.S.name).replaceAll('{rival}', G.S.rival) : s; }
 function setDlg(who, text) { ensureDlg(); dlg.classList.remove('hidden'); dlgName.textContent = fmt(who || ''); dlgName.style.display = who ? '' : 'none'; dlgText.textContent = text; }
 export function hideDlg() { dlg?.classList.add('hidden'); }
 

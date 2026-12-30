@@ -11,3 +11,4 @@ node tools/dev/shot.mjs '?debug' /tmp/out script.mjs --w 960 --h 540
 - A script exports `default async ({ eval, step, shot, page, out }) => {}`.
 - Against `?debug`, `enter(api, { area, x, z, party })` from `game.mjs` drops into a mid-game state. Pass `x` and `z`.
 - `spots.md` lists fixed NPC, pickup and sign positions.
+- `node tools/dev/touch.mjs '?debug' /tmp/out tools/dev/touch-play.mjs [--w 844 --h 390]` runs a script in an emulated phone with real touch events. The other scripts are `touch-flow.mjs` (New Game through the first battle), `touch-menus.mjs` and `touch-battle.mjs`.

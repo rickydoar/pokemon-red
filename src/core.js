@@ -211,5 +211,5 @@ export const hit = (...c) => { for (const k of c) if (input.pressed.has(k)) { in
 export function axis() {
   const x = (held('KeyD', 'ArrowRight') ? 1 : 0) - (held('KeyA', 'ArrowLeft') ? 1 : 0);
   const y = (held('KeyW', 'ArrowUp') ? 1 : 0) - (held('KeyS', 'ArrowDown') ? 1 : 0);
-  return { x, y };
+  return !x && !y && input.stick ? input.stick : { x, y };
 }
