@@ -4,6 +4,7 @@ import { coneRoof, lantern } from '../../../town/parts.js';
 import { barrel, crate, bench } from '../../../town/props.js';
 import { C, BLOOM, TAU, HP, lamp, bannerPole, pennants, urn, finial, balustrade, trough, drop } from './common.js';
 import { footbridge } from './canals.js';
+import { HARBOR_R } from '../../../../explore/areas/cerulean.js';
 
 const CX = 292, CZ = -210, D = Math.PI / 180;
 export const pol = (a, r) => [CX + Math.cos(a * D) * r, CZ + Math.sin(a * D) * r];
@@ -29,17 +30,19 @@ const arcS = (a0, a1, r) => {
 };
 
 /** Open gazebo with a blue tiled roof. Openings face local ±Z. */
-export function gazebo(K, r = 2.6, h = 3.2, colr = C.blue, { floor = true } = {}) {
+export function gazebo(K, r = 2.6, h = 3.2, colr = C.blue, { floor = true, wide = 0 } = {}) {
   const y = floor ? 0.5 : 0;
   if (floor) {
     K.mat(C.stone, 'masonry'); K.lathe(0, -3, 0, [[r + 0.5, 0, 0.7], [r + 0.5, 3.36]], 8, { a0: Math.PI / 8 });
     K.mat(C.marble, 'stone'); K.lathe(0, 0.36, 0, [[r + 0.6, 0], [r + 0.6, 0.14], [0, 0.14]], 8, { a0: Math.PI / 8 });
   }
+  // `wide` spreads the columns beside the openings
+  const col = (i) => (i / 8) * TAU + Math.PI / 8 + [-0.4, -1, 1, 0.4][i % 4] * wide;
   for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * TAU + Math.PI / 8, x = Math.cos(a) * r, z = Math.sin(a) * r;
+    const a = col(i), x = Math.cos(a) * r, z = Math.sin(a) * r;
     K.mat(C.marble, 'plain'); K.lathe(x, y, z, [[0.22, 0], [0.2, 0.2], [0.14, 0.3], [0.12, h - 0.3], [0.2, h - 0.15], [0.22, h]], 8);
     K.mat(C.gold, 'plain', FX.gloss); K.lathe(x, y + h - 0.45, z, [[0.15, 0], [0.15, 0.1]], 8);
-    const b = a + TAU / 8, x2 = Math.cos(b) * r, z2 = Math.sin(b) * r;
+    const b = col(i + 1), x2 = Math.cos(b) * r, z2 = Math.sin(b) * r;
     // scalloped valance
     K.mat(C.marble, 'plain');
     K.tube(Array.from({ length: 7 }, (_, k) => { const t = k / 6; return [lerp(x, x2, t), y + h - 0.7 + Math.sin(t * Math.PI) * 0.6, lerp(z, z2, t)]; }), 0.06, 5);
@@ -110,7 +113,7 @@ function pier(K, x, z, ry, len, y, hw = 1.3) {
 }
 
 /** Striped parasol over a café table. */
-function parasol(K, colr) {
+export function parasol(K, colr) {
   K.mat(C.navy, 'plain', FX.gloss); K.cyl(0, 0, 0, 0.25, 0.05, 0.1, 8); K.cyl(0, 0, 0, 0.04, 0.04, 2.6, 6);
   K.mat(C.white, 'plain'); K.cyl(0, 0.72, 0, 0.6, 0.6, 0.05, 14, { bottom: true });
   K.mat(colr, 'cloth');
@@ -137,13 +140,15 @@ export function buildHarbor(X) {
     raw.push(r);
   }
   const tab = raw.map((_, i) => { let m = 0; for (let k = -8; k <= 8; k++) { let lo = 99; for (let j = -6; j <= 6; j++) lo = Math.min(lo, raw[Math.max(0, Math.min(raw.length - 1, i + k + j))]); m += lo; } return m / 17; });
+  const bridges = [[-7, 'stone'], [80, 'red']];
   const outer = (a) => {
     const f = Math.max(0, Math.min(tab.length - 1.001, a - A0 + 10)), i = Math.floor(f);
     const r = lerp(lerp(tab[i], tab[i + 1], f - i), 46.3, smooth(35, 45, a) * smooth(64, 54, a));
     const e = Math.min(1, Math.max(0, Math.min(a - A0, A1 - a)) / 6); // rounded ends
-    return R0 + (r - R0) * (0.25 + 0.75 * Math.sqrt(1 - (1 - e) ** 2));
+    // fixed at the bridges, where the side trails cross
+    const pin = Math.max(...bridges.map(([b]) => smooth(16, 6, Math.abs(a - b))));
+    return R0 + (lerp(r, HARBOR_R, pin) - R0) * (0.25 + 0.75 * Math.sqrt(1 - (1 - e) ** 2));
   };
-  const bridges = [[-7, 'stone'], [80, 'red']];
   const nearB = (a, m) => bridges.some(([b]) => Math.abs(a - b) < m);
   const entries = [-7, 31, 93];
   const nearE = (a, m) => entries.some((e) => Math.abs(a - e) < m);
@@ -228,12 +233,39 @@ export function buildHarbor(X) {
       K.mat(C.stone, 'masonry'); K.lathe(lx, LY - 4, lz, [[LR, 0, 0.7], [LR, 3.9]], 24);
       K.mat(C.marble, 'stone'); K.lathe(lx, LY - 0.12, lz, [[LR + 0.1, 0], [LR + 0.1, 0.12], [0, 0.12]], 24);
       K.mat(0x5a90c4, 'stone'); K.lathe(lx, LY + 0.01, lz, [[2.3, 0], [2.0, 0]], 24);
-      const back = Math.atan2(CZ - lz, CX - lx), ring = [];
-      for (let i = 0; i <= 20; i++) { const t = back + 0.55 + (i / 20) * (TAU - 1.1); ring.push({ x: lx + Math.cos(t) * (LR - 0.2), z: lz + Math.sin(t) * (LR - 0.2), tx: -Math.sin(t), tz: Math.cos(t), s: i * 0.85 }); }
-      balustrade(K, ring, LY, { every: 4 });
-      K.push(lx, LY, lz, ry); gazebo(K, 2.9, 3.3, C.blue, { floor: false }); K.pop();
-      X.deck({ cx: lx, cz: lz, r: LR - 0.5, y: LY, open: true });
-      X.take(lx, lz, LR + 2.5);
+      // open on both sides: the side trails pass through
+      const back = Math.atan2(CZ - lz, CX - lx);
+      for (const side of [0, Math.PI]) {
+        const ring = [];
+        for (let i = 0; i <= 8; i++) { const t = back + side + 0.55 + (i / 8) * (Math.PI - 1.1); ring.push({ x: lx + Math.cos(t) * (LR - 0.2), z: lz + Math.sin(t) * (LR - 0.2), tx: -Math.sin(t), tz: Math.cos(t), s: i * 0.82 }); }
+        balustrade(K, ring, LY, { every: 3.3 });
+        for (let i = 0; i < 8; i++) {
+          const p = ring[i], q = ring[i + 1];
+          X.area.rect((p.x + q.x) / 2, (p.z + q.z) / 2, 0.18, Math.hypot(q.x - p.x, q.z - p.z) / 2 + 0.1, Math.atan2(q.x - p.x, q.z - p.z));
+        }
+      }
+      K.push(lx, LY, lz, ry); gazebo(K, 2.9, 3.3, C.blue, { floor: false, wide: 0.16 }); K.pop();
+      X.deck({ cx: lx, cz: lz, r: LR - 0.3, y: LY, open: true });
+      // steps down to the trail
+      const s0 = 2.6, s1 = 5.6, g = X.h(...pol(a, r1 + LR - 0.6 + s1)), N = 4, run = (s1 - 3.1) / N;
+      K.push(lx, 0, lz, ry);
+      for (let i = 0; i < N; i++) {
+        const top = lerp(LY, g, (i + 1) / (N + 1)), b = 3.1 + (i + 0.5) * run;
+        K.mat(i % 2 ? C.marble2 : C.stone, 'stone'); K.box(0, top - 1, b, 3.0, 2, run + 0.02, { b: 0.03, ao: 0.2 });
+      }
+      K.mat(C.marble, 'stone'); K.box(0, LY - 0.06, 2.9, 3.0, 0.12, 0.5, { b: 0 });
+      for (const sx of [-1, 1]) {
+        K.mat(C.stone, 'masonry'); K.beam([sx * 1.72, LY - 0.5, 2.7], [sx * 1.72, g - 0.6, s1], 0.44, 1.6, { b: 0.04 });
+        K.mat(C.marble2, 'stone'); K.box(sx * 1.8, g + 0.3, s1, 0.6, 1.6, 0.6, { b: 0.05, ao: 0.2 });
+        K.mat(C.marble, 'stone'); K.box(sx * 1.8, g + 1.15, s1, 0.72, 0.12, 0.72, { b: 0.03 });
+        urn(K, sx * 1.8, g + 1.21, s1, 0.8, BLOOM[sx > 0 ? 0 : 1]);
+      }
+      K.pop();
+      const c = Math.cos(ry), sn = Math.sin(ry), W = (u, v) => [lx + u * c + v * sn, lz - u * sn + v * c];
+      for (const sx of [-1, 1]) X.area.rect(...W(sx * 1.8, 4.2), 0.25, 1.7, ry);
+      const [mx, mz] = W(0, (s0 + s1) / 2);
+      X.deck({ x: mx, z: mz, c, s: sn, hw: 1.6, half: (s1 - s0) / 2, open: true, Y: (b) => lerp(LY, g, Math.max(0, Math.min(1, (b + (s0 + s1) / 2 - 3.0) / (s1 - 3.0)))) });
+      X.take(lx, lz, LR + 2.5); X.take(...W(0, 5), 3); Cc.mow(...W(0, 4.3), 2.2, 1.8, ry);
     }
 
     // far-bank balustrade
@@ -298,6 +330,7 @@ export function buildHarbor(X) {
     const [ax, az] = p1(9, -2.6); F.add('row', ax, wy, az, outYaw(33) + 0.1, C.aqua);
     const [bx, bz] = p1(8, 2.7); F.add('gondola', bx, wy, bz, outYaw(33) + Math.PI, C.rose);
     const p2 = shore(305, -158, 1, 0, 12);
+    X.area.rect(...p2(1, 0), 1.5, 2.3, HP);
     const [cx, cz] = p2(8, 2.6); F.add('swan', cx, wy, cz, HP);
     const [ex, ez] = p2(9, -2.6); F.add('row', ex, wy, ez, -HP, C.gold);
     const p3 = shore(...pol(68, 42), Math.cos(68 * D), Math.sin(68 * D), 10);

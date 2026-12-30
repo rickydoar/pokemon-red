@@ -17,7 +17,7 @@ const xz = (s, o) => rp(s, o).slice(0, 2);
 const STONES = [0xc2b8a8, 0xb4aca2, 0xccbfaa, 0xaaa6a4];
 
 /** Stone lantern of the mountain road. */
-function stoneLantern(K) {
+export function stoneLantern(K) {
   K.mat(0xb8b0a4, 'stone');
   K.lathe(0, -0.3, 0, [[0.4, 0, 0.8], [0.36, 0.5], [0.18, 0.6], [0.15, 1.3], [0.36, 1.42], [0.36, 1.52], [0, 1.52]], 6);
   for (let i = 0; i < 4; i++) { const a = i * HP + 0.78; K.box(Math.cos(a) * 0.22, 1.42, Math.sin(a) * 0.22, 0.08, 0.4, 0.08, { b: 0 }); }
@@ -272,7 +272,7 @@ export function buildRoute(X) {
     });
     const end = [A1[0] + ux * 1.1, A1[1] + uz * 1.1];
     Wt.splash(A1[0] + ux * 0.5, A1[1] + uz * 0.5, 1.4, 1);
-    canal(X, Cc, [end, xz(60, 12), [267.5, -196.5], [270.5, -190.5], [275, -185]], { w: 1.2, y: END, head: false, bridges: [[0.5, 'red']], speed: 1.0, petals: 0.6, koi: 3 });
+    canal(X, Cc, [end, xz(60, 12), [267.5, -196.5], [270.5, -190.5], [275, -185]], { w: 1.2, y: END, head: false, bridges: [[0.5, 'red', 1.45]], speed: 1.0, petals: 0.6, koi: 3 });
   }, 400);
 
   X.chunk((Cc) => {

@@ -53,7 +53,7 @@ function reserve(B, W, x, z, r, view = 26) {
   for (let d = 6; d <= view; d += 5) B.take(...W(0, d), 4 + d * 0.25);
 }
 /** Rail along a polyline of world points, skipping stretches that are not clear. */
-function rail(B, K, pts, style) {
+export function rail(B, K, pts, style) {
   pts.forEach(([px, pz], i) => {
     const y = B.h(px, pz);
     if (style === 'lacquer') {
@@ -82,7 +82,7 @@ function rail(B, K, pts, style) {
 const arcPts = (W, r, arc, n) => Array.from({ length: n + 1 }, (_, i) => { const a = -arc + (2 * arc * i) / n; return W(Math.sin(a) * r, Math.cos(a) * r); });
 
 /** Round paved terrace following the ground. */
-function terrace(B, K, x, z, r, rings) {
+export function terrace(B, K, x, z, r, rings) {
   const up = () => [0, 1, 0];
   const P2 = (a, rr, dy) => { const px = x + Math.cos(a) * rr, pz = z + Math.sin(a) * rr; return [px, B.h(px, pz) + dy, pz]; };
   K.mat(0x8a7c6c, 'stone'); K.grid(24, 3, (u, v) => P2(u * TAU, 0.01 + v * r, 0.04), { n: up });
@@ -328,7 +328,7 @@ export function buildWilds(B) {
   const feeder = (x, z) => x < 222 && Math.abs(z + 272) < 13;
 
   // hand-placed trees inside the corridor (deterministic colliders)
-  for (const [k, x, z, s] of [['blossom', 290, -312.5, 1.0], ['birch', 304, -293.5, 0.9], ['blossom', 325.5, -302.5, 0.85]]) {
+  for (const [k, x, z, s] of [['blossom', 285.5, -312, 1.0], ['birch', 304, -293.5, 0.9], ['blossom', 325.5, -302.5, 0.85]]) {
     if (B.ok(x, z, 0.8)) ctx.add(k, x, z, s, { solid: 0.5, space: 2.5, r: R() * 6.28 }); else B.skipped.push([x, z]);
   }
   // woodland on the hills; the cape itself stays open to the breeze
