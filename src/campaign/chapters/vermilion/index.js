@@ -11,7 +11,7 @@ import gymLook from './look/gym.js';
 import fanclubLook from './look/fanclub.js';
 import diglettLook from './look/diglett.js';
 import route5Story from './story/route5.js';
-import vermilionStory from './story/vermilion.js';
+import vermilionStory, { board } from './story/vermilion.js';
 import ssanneStory from './story/ssanne.js';
 import gymStory from './story/gym.js';
 import fanclubStory from './story/fanclub.js';
@@ -26,6 +26,9 @@ const merge = (a, b) => {
   return o;
 };
 
+let story = null;
+vermilion.exits.harbor.before = () => board(story);
+
 export default {
   areas: {
     k_route5: merge(route5, route5Look),
@@ -38,6 +41,7 @@ export default {
   },
   goals,
   story(api) {
+    story = api;
     for (const f of [route5Story, vermilionStory, ssanneStory, gymStory, fanclubStory, diglettStory]) f(api);
   },
 };
