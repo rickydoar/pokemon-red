@@ -187,7 +187,8 @@ export const exitSign = (g, w, h) => {
 export const doormat = (a, b) => (g, w, h) => {
   P.fill(g, w, h, tone(a, 0.9));
   g.strokeStyle = css(b); g.lineWidth = h * 0.06; g.beginPath(); g.roundRect(h * 0.1, h * 0.1, w - h * 0.2, h * 0.8, h * 0.12); g.stroke();
-  for (let i = -1; i <= 1; i++) { const x = w / 2 + i * w * 0.26, s = h * 0.2, y = h / 2; poly(g, [[x, y + s], [x + s, y], [x + s * 0.4, y], [x + s * 0.4, y - s], [x - s * 0.4, y - s], [x - s * 0.4, y], [x - s, y]], css(b)); }
+  // the top of the picture lies toward the doorway
+  for (let i = -1; i <= 1; i++) { const x = w / 2 + i * w * 0.26, s = h * 0.2, y = h / 2; poly(g, [[x, y - s], [x + s, y], [x + s * 0.4, y], [x + s * 0.4, y + s], [x - s * 0.4, y + s], [x - s * 0.4, y], [x - s, y]], css(b)); }
   weave(g, w, h, 0.12);
 };
 
