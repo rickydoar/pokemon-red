@@ -3,17 +3,18 @@ import { ELITE } from '../layout/elite.js';
 import { stage, guard, mon, dist } from './kit.js';
 import { rivalTeam } from './rival.js';
 
+// `soft` scales the damage a member deals (0.85 by default). The first two hit harder so the climb to Lance is even.
 const FOUR = {
   lorelei: {
-    name: 'Lorelei',
+    name: 'Lorelei', soft: 1,
     team: () => [mon('dewgong', 50, 'icebeam surf bodyslam aquajet'), mon('cloyster', 50, 'icebeam hydropump aurorabeam poisonjab'), mon('slowbro', 51, 'psychic surf icebeam amnesia'), mon('jynx', 51, 'icebeam psychic shadowball aurasphere'), mon('lapras', 52, 'icebeam hydropump thunderbolt bodyslam')],
     intro: ['Mind your footing. The floor in here has claimed more challengers than my team has.', 'I am Lorelei, first of the Elite Four. Ice rewards patience, and I have all winter.', 'Come. Let us see how long your resolve stays warm.'],
     win: ['A thaw, in my own hall. How unexpected.', 'Walk on, challenger. The cold was only the welcome.'],
     after: 'Keep that fire burning. Bruno is next, and he does not hold back.',
   },
   bruno: {
-    name: 'Bruno',
-    team: () => [mon('onix', 51, 'earthquake stoneedge ironhead crunch'), mon('hitmonchan', 52, 'crosschop firepunch icepunch thunderpunch'), mon('hitmonlee', 52, 'highjumpkick stoneedge earthquake poisonjab'), mon('machamp', 54, 'crosschop stoneedge earthquake icepunch')],
+    name: 'Bruno', soft: 1,
+    team: () => [mon('onix', 51, 'earthquake stoneedge ironhead crunch'), mon('primeape', 52, 'crosschop stoneedge earthquake icepunch'), mon('hitmonchan', 52, 'crosschop firepunch icepunch thunderpunch'), mon('hitmonlee', 52, 'highjumpkick stoneedge earthquake poisonjab'), mon('machamp', 54, 'crosschop stoneedge earthquake icepunch')],
     intro: ['Stop there. Breathe. Feel the stone under your feet.', 'I am Bruno. Every boulder in this hall, my partners and I carried up the mountain ourselves.', 'Now show me what you carried up here! Hah!'],
     win: ['Ha! Knocked flat on my own floor!', 'Strength met strength, and yours held. The next hall is yours to enter.'],
     after: 'I will return to the mountains and train twice as hard.',
@@ -40,7 +41,7 @@ export function install(api) {
   const greeted = new Set();
 
   for (const [id, F] of Object.entries(FOUR)) {
-    const R = ELITE[id], tr = { smart: 0.8, elite: id };
+    const R = ELITE[id], tr = { smart: 0.8, elite: id, ...(F.soft && { soft: F.soft }) };
     const n = guard(api.boss({
       area: R.area, id, name: F.name, title: 'Elite Four ' + F.name, look: id, at: R.boss, team: F.team(api), biome: R.biome,
       intro: F.intro, win: F.win, after: F.after, heal: F.heal, tr,

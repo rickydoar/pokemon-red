@@ -43,8 +43,9 @@ export const CERULEAN = {
   },
 };
 
-const ENC = [['golbat', 55, 60, 4], ['parasect', 55, 60, 3], ['magneton', 56, 61, 3], ['electrode', 56, 61, 3], ['rhydon', 57, 62, 3], ['venomoth', 55, 60, 2]];
-const ENC2 = [['alakazam', 58, 63, 2], ['hypno', 56, 61, 3], ['golem', 57, 62, 3], ['wigglytuff', 56, 60, 2], ['clefable', 58, 62, 1.5], ['raichu', 58, 62, 2], ['slowbro', 57, 62, 2], ['marowak', 57, 62, 2], ['kangaskhan', 58, 62, 1.5]];
+// The uncommon entries let one save fill the Pokédex despite the exclusive choices and one-off encounters.
+const ENC = [['golbat', 55, 60, 4], ['parasect', 55, 60, 3], ['magneton', 56, 61, 3], ['electrode', 56, 61, 3], ['rhydon', 57, 62, 3], ['venomoth', 55, 60, 2], ['hitmonlee', 55, 58, 1.5], ['hitmonchan', 55, 58, 1.5], ['eevee', 50, 55, 1.5], ['snorlax', 56, 60, 1]];
+const ENC2 = [['alakazam', 58, 63, 2], ['hypno', 56, 61, 3], ['golem', 57, 62, 3], ['wigglytuff', 56, 60, 2], ['clefable', 58, 62, 1.5], ['raichu', 58, 62, 2], ['slowbro', 57, 62, 2], ['marowak', 57, 62, 2], ['kangaskhan', 58, 62, 1.5], ['bulbasaur', 50, 55, 1.2], ['charmander', 50, 55, 1.2], ['squirtle', 50, 55, 1.2]];
 
 const jitter = (i, j) => { const [x, z] = at(i, j); return (i === 3 && (j === 0 || j === 6)) ? [x, z] : [x + Math.sin(i * 7.1 + j * 3.3) * 1.6, z + Math.cos(i * 2.9 + j * 5.7) * 1.6]; };
 

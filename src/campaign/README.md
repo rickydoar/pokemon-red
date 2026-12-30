@@ -67,6 +67,7 @@ Custom buildings use the civic kit (`src/hd/world/civic/`), door on local +Z.
 ## Tools
 
 - `node tools/dev/campaign-check.mjs [chapter]`
+- `node tools/dev/compat-check.mjs` also checks boss and trainer teams and that every species is obtainable. `node tools/dev/balance-sim.mjs [exp|money|boss|e4]` simulates levels, income and boss win rates.
 - `CH=<chapter> node tools/dev/shot.mjs '?debug' /tmp/cr tools/dev/campaign-reach.mjs --w 480 --h 270`
 - `FROM=<step> TO=<step> node tools/dev/shot.mjs '?debug' /tmp/ct tools/dev/campaign-test.mjs --w 480 --h 270`
 - In the page: `DBG.stage('<step>', { area, x, z, party, flags })`.

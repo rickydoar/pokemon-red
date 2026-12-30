@@ -19,9 +19,19 @@ export function addMoves(MOVES) {
 const merge = (base, more) => [...base.filter(([, m]) => !more.some(([, n]) => n === m)), ...more].sort((a, b) => a[0] - b[0]);
 
 export function addSpecies(DEX, MOVES) {
+  const old = new Set(Object.keys(DEX)), later = {};
   for (const [id, [evo, learn]] of Object.entries(OLDER)) {
     if (evo) DEX[id].evo = evo;
     DEX[id].learn = merge(DEX[id].learn, parse(learn));
+    later[id] = parse(learn);
+  }
+  // Later moves added to an older species pass down to its older evolutions, as their compatibility does.
+  for (const id of old) {
+    const to = DEX[id].evo?.[1];
+    if (!later[id]?.length || !old.has(to)) continue;
+    const more = later[id].filter(([, m]) => !DEX[to].learn.some(([, n]) => n === m));
+    DEX[to].learn = merge(DEX[to].learn, more);
+    later[to] = [...(later[to] || []), ...more];
   }
   for (const [id, no, name, types, base, cr, exp, from, learn, , evo, dex] of NEW_SPECIES) {
     const mine = own(learn);
