@@ -8,24 +8,7 @@ import { buildRoom, roomEnv } from './interior/room.js';
 
 // Interiors and dungeons of the campaign. Rooms keep the fixed high camera; dungeons are seen from above
 // and walls between the camera and the player drop out of the way, so any floor plan stays readable.
-//
-// `shell` on an area overrides any field of its style. Optional fields:
-//   height, low            wall height (4.5 by default, taller for gyms, towers and mansions) and cut height
-//   accent, accent2, wains, cap, lamp, sun   extra colors
-//   theme                  gym palette: electric garden dojo psychic volcano earth poison ice ghost dragon champion water rock
-//   emblem                 gym emblem: bolt leaf flame drop eye fist rock flake wisp claw crown ball
-//   mood                   'dim' or 'dark'
-//   view                   window view: meadow sea city night dusk
-//   outside                surroundings: garden plaza sea city gloom void, or false
-//   decor                  false, or a density multiplier for wall dressing
-//   furniture, windows, marks, motes, mist, shafts, wisps, hero   false turns that layer off
-//   title                  text on the showpiece wall
-//   clear                  [[x, z, r]] spots kept free of dressing
-//   lights                 [[x, y, z, color, power, reach]] extra baked lights
-//   paint(g, shell)        draws on the floor overlay in metres (x, z)
-//   cutaway, cutFront, cutProps, adopt   false disables lowering walls, the low front wall, fading props, relighting props
-//   thick, water           wall thickness, water color
-// Portals: `stairs` true, 'up' or 'down'; `look` forces 'door' | 'exit' | 'gate' | 'up' | 'down'; `sign` adds a plaque.
+// `shell` on an area overrides any field of its style. Optional fields are listed in interior/README.md.
 
 export const STYLES = { ...ROOM_STYLES, ...CAVE_STYLES };
 
