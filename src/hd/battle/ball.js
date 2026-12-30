@@ -3,7 +3,7 @@ import { toon } from '../shared.js';
 
 // A close-up quality Poké Ball: hinged lid, lit interior, glowing button. Built at radius 1 and scaled.
 
-const LOOKS = { pokeball: [0xe8322c, 0xe8322c, 0], greatball: [0x2a62d8, 0xe8322c, 1], ultraball: [0x2c2c34, 0xf2c230, 1], masterball: [0x7a3cc0, 0xf070b0, 1] };
+const LOOKS = { pokeball: [0xe8322c, 0xe8322c, 0], greatball: [0x2a62d8, 0xe8322c, 1], ultraball: [0x2c2c34, 0xf2c230, 2], masterball: [0x7a3cc0, 0xf070b0, 3] };
 let geo;
 function geos() {
   if (geo) return geo;
@@ -23,7 +23,17 @@ function shell(top, acc, stripe, lower) {
     fhead: 'uniform vec3 uTop; uniform vec3 uAcc; uniform vec4 uBall; uniform vec3 uGlowC;',
     frag: `vec3 bp = normalize(vHdL); float w = .012;
       vec3 bc = uBall.y > .5 ? vec3(.93,.93,.95) : uTop;
-      if (uBall.x > .5 && uBall.y < .5) { float st = abs(abs(bp.x)-.5)-.13; bc = mix(bc, uAcc, (1.-smoothstep(-w,w,st))*smoothstep(.2,.24,bp.y)); }
+      if (uBall.x > 2.5 && uBall.y < .5) {
+        // Master Ball: two pink domes and a white M
+        float dome = length(bp - normalize(vec3(sign(bp.x)*.62, .62, .3))) - .27;
+        bc = mix(bc, vec3(.03,.02,.06), 1.-smoothstep(-w,w,dome-.04)); bc = mix(bc, uAcc, 1.-smoothstep(-w,w,dome));
+        vec2 q = vec2(abs(bp.x), bp.y-.66); float leg = max(abs(q.x-.15)-.04, abs(q.y)-.15);
+        float vee = max(abs(q.y - (q.x*.9-.02))-.055, q.x-.15);
+        bc = mix(bc, vec3(1.), (1.-smoothstep(-w,w,min(leg,vee)))*step(0.,bp.z));
+      } else if (uBall.x > 1.5 && uBall.y < .5) {
+        // Ultra Ball: an H over the crown
+        float st = min(abs(abs(bp.x)-.46)-.13, max(abs(bp.z-.45)-.1, abs(bp.x)-.46)); bc = mix(bc, uAcc, (1.-smoothstep(-w,w,st))*smoothstep(.12,.16,bp.y));
+      } else if (uBall.x > .5 && uBall.y < .5) { float st = abs(abs(bp.x)-.5)-.13; bc = mix(bc, uAcc, (1.-smoothstep(-w,w,st))*smoothstep(.2,.24,bp.y)); }
       float band = 1.-smoothstep(.085-w,.085+w,bp.y);
       float ringd = length(bp.xy);
       band = max(band, (1.-smoothstep(.36-w,.36+w,ringd))*step(0.,bp.z));

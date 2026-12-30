@@ -8,7 +8,9 @@ import { extents } from './framing.js';
 
 // Throws, recalls and the full capture sequence.
 
-const BALLPAL = { pokeball: [0xc04030, 0xffb090, 0xffe8d8, 0xffffff], greatball: [0x2040c0, 0x6090ff, 0xc0d8ff, 0xffffff] };
+const BALLPAL = { pokeball: [0xc04030, 0xffb090, 0xffe8d8, 0xffffff], greatball: [0x2040c0, 0x6090ff, 0xc0d8ff, 0xffffff], ultraball: [0xb07800, 0xffc820, 0xfff0a0, 0xffffff], masterball: [0x5a20b0, 0xb060ff, 0xffa0e0, 0xffffff] };
+// The Master Ball draws its catch in with its own violet light.
+const MASTER = { pal: [0x6a18b0, 0xc050ff, 0xff90e8, 0xfff0ff], core: 0xd080ff, light: 0xb040ff, flash: 0xa030ff };
 const coachOf = (B, s) => B.humans?.[s.mine ? 0 : 1] || null;
 const handOf = (h, out = V()) => {
   if (h.hand) { try { h.hand(out); if (Number.isFinite(out.x + out.y + out.z)) return out; } catch (e) { /* fall back */ } }
@@ -124,8 +126,8 @@ export async function recall(B, s) {
 // o: { item, ok, n } . Resolves after the outcome has played. On success returns a cleanup function.
 export async function capture(B, E, { item = 'pokeball', ok, n }) {
   const S = stageOf(B), o = E.c.obj, K = size(E), R = rad(E), c = mid(E), e = extents(E), h = B.humans?.[0];
-  const pal = BALLPAL[item] || BALLPAL.pokeball, red = PAL.red, D = B.director;
-  const ball = takeBall(item, 0.24); S.root.add(ball.obj); ball.core(0xff8070, 3);
+  const own = item === 'masterball' ? MASTER : null, pal = BALLPAL[item] || BALLPAL.pokeball, red = own?.pal || PAL.red, D = B.director;
+  const ball = takeBall(item, 0.24); S.root.add(ball.obj); ball.core(own?.core ?? 0xff8070, 3);
   const reset = () => { o.scale.setScalar(E.s); o.position.copy(E.home); E.c.flash(); E.c.lunge = 0; };
   let keep = false;
   unpulse(E);
@@ -161,16 +163,16 @@ export async function capture(B, E, { item = 'pokeball', ok, n }) {
     const yaw = Math.atan2(c.x - top.x, c.z - top.z) + 0.5;
     await anim(0.35, (k, t) => { ball.obj.position.lerpVectors(hitAt, top, k); ball.obj.position.y += Math.sin(t * Math.PI) * 0.5; ball.obj.rotation.set(0.35 * k, yaw, 0); ball.open(seg(t, 0.5, 1)); }, ease.out);
     flare(S, top, 1.3, { pal: red, life: 0.3 });
-    S.light(c, 0xff4030, 120);
+    S.light(c, own?.light ?? 0xff4030, 120);
     const core = c.clone();
     beam(S, top, () => core, 0.08, 0.6 * K, red, 0.75, { rev: true, a: 0.5, glow: 0.8 });
     for (let i = 0; i < 3; i++) beam(S, top, () => core, 0.03, 0.07, red, 0.7, { rev: true, hel: [0.1, (R + 0.3), 2, (i / 3) * TAU] });
     gather(S, top, 40, 2.5 * K, { pal: red, over: 0.5 });
-    await anim(0.2, (k) => E.c.flash(0xff3020, k * 2.5));
+    await anim(0.2, (k) => E.c.flash(own?.flash ?? 0xff3020, k * 2.5));
     await anim(0.45, (k) => {
       core.lerpVectors(c, top, k); const sc = Math.max(0.01, 1 - k);
       o.scale.set(E.s * sc * (1 - k * 0.4), E.s * Math.max(0.01, sc * (1 + k * 0.8)), E.s * sc * (1 - k * 0.4));
-      o.position.copy(core); o.position.y -= E.cy * sc; E.c.flash(0xff4030, 2.5 + k);
+      o.position.copy(core); o.position.y -= E.cy * sc; E.c.flash(own?.light ?? 0xff4030, 2.5 + k);
     }, ease.in);
     o.visible = false; reset();
     await anim(0.08, (k) => ball.open(1 - k), ease.in);
@@ -203,7 +205,7 @@ export async function capture(B, E, { item = 'pokeball', ok, n }) {
       await anim(0.55, (k) => {
         const w = Math.sin(k * TAU * 1.5) * amp * (1 - k) ** 1.2;
         ball.body.rotation.z = w; ball.body.position.x = -w * 0.8; ball.body.position.y = Math.abs(Math.sin(k * TAU * 1.5)) * 0.25 * (1 - k);
-        const l = Math.sin(Math.PI * k); ball.light(0xff2010, l * 1.6); ball.glow(0xff3020, l * 0.35);
+        const l = Math.sin(Math.PI * k); ball.light(own?.light ?? 0xff2010, l * 1.6); ball.glow(own?.flash ?? 0xff3020, l * 0.35);
       }, ease.lin);
       ball.body.rotation.z = 0; ball.body.position.set(0, 0, 0); ball.light(0xffffff, 0.1); ball.glow(0, 0);
     }

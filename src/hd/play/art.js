@@ -1,5 +1,7 @@
 // Illustrated badges and items for menus and reward cards. 96x96 viewBox.
 import { ITEMS, MOVES, typeColor } from '../../data.js';
+import { badgeBody, itemBodies } from '../../campaign/ui/art.js';
+import { TINTS, fill } from '../../campaign/ui/icons.js';
 
 let uid = 0;
 const O = 'stroke="#1a2240" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"';
@@ -24,6 +26,7 @@ export function badgeArt(id) {
       `<path d="M48 24c8 14 22 25 22 37a22 20 0 0 1-44 0c0-12 14-23 22-37z" fill="#7cc8ff" opacity=".55" stroke="#e6f6ff" stroke-width="2"/>` +
       `<path d="M48 24v57M26 61h44" stroke="#e6f6ff" stroke-width="1.5" opacity=".6"/>` + shine('M30 50c-6 8-6 18 0 24 0-10 4-18 10-28z', 0.85));
   }
+  const more = badgeBody(id, u); if (more) return svg(more);
   return svg(`<circle cx="48" cy="48" r="36" fill="#f6cf72" ${O}/>`);
 }
 
@@ -55,6 +58,7 @@ const ART = {
   ticket: (u) => `<defs>${grad(u, '#fff4cc', '#f2d58a', '#d8a850')}</defs><g transform="rotate(-12 48 48)"><path d="M6 26h84v14a8 8 0 0 0 0 16v14H6V56a8 8 0 0 0 0-16z" fill="url(#${u})" ${O}/><path d="M66 30v36" stroke="#a8803a" stroke-width="3" stroke-dasharray="5 5"/><path d="M38 36v24M30 42h16M26 52a12 10 0 0 0 24 0" fill="none" stroke="#2a5aa8" stroke-width="4" stroke-linecap="round"/><circle cx="38" cy="35" r="3" fill="#2a5aa8"/><path d="M73 42h8M73 50h8" stroke="#a8803a" stroke-width="3" stroke-linecap="round"/></g>`,
   dex: (u) => `<defs>${grad(u, '#ff7a68', '#e03a34', '#a01c28')}</defs><path d="M22 8h40l14 14v60a6 6 0 0 1-6 6H22a6 6 0 0 1-6-6V14a6 6 0 0 1 6-6z" fill="url(#${u})" ${O}/><circle cx="32" cy="24" r="9" fill="#5ac8ff" stroke="#fff" stroke-width="3.5"/><circle cx="29" cy="21" r="3" fill="#fff"/><circle cx="50" cy="18" r="3.5" fill="#ffd040"/><circle cx="60" cy="18" r="3.5" fill="#70e080"/><rect x="26" y="42" width="40" height="26" rx="3" fill="#cfe8d8" ${O}/><path d="M32 50h20M32 58h28" stroke="#6a9a80" stroke-width="3.5" stroke-linecap="round"/><path d="M30 78h12M36 72v12" stroke="#1a2240" stroke-width="4" stroke-linecap="round"/>`,
 };
+fill(ART, itemBodies({ ball, spray }));
 
 export function itemArt(id) {
   const u = 'i' + ++uid, it = ITEMS[id];
@@ -62,3 +66,4 @@ export function itemArt(id) {
   return svg((ART[id] || ((v) => gem(v, '#fff', '#f6cf72', '#c89030')))(u));
 }
 export const ITEM_TINT = { pokeball: '#ef4b3f', greatball: '#3b7bea', potion: '#a66be0', superpotion: '#f08a3c', fullheal: '#e8b830', ether: '#4cc3d9', repel: '#5aa86a', revive: '#f2b632', waterstone: '#3d9bff', rarecandy: '#4a7cf0', parcel: '#d0a068', helix: '#dcc090', dome: '#c88a50', nugget: '#f0b92e', ticket: '#f2d58a', dex: '#e8483a', tm_bomb: '#c4a15a', tm_pulse: '#4aa8ff' };
+fill(ITEM_TINT, TINTS);
