@@ -108,6 +108,8 @@ const DOORS = {
 };
 for (const [a, list] of Object.entries(DOORS)) for (const b of list) LINKS.push({ id: b, a, b, door: true });
 export const LINK = Object.fromEntries(LINKS.map((l) => [l.id, l]));
+// Links whose far side is cut off by an obstacle until a step is done. Routing avoids them until then.
+for (const id of ['route15', 'route18']) LINK[id].via = 'snorlax';
 for (const l of LINKS) {
   const c = AREA_INFO[l.b], p = AREA_INFO[l.a];
   if (c && !c.parent && l.a !== 'world') c.parent = l.a;

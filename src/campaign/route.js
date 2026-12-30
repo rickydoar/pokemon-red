@@ -48,7 +48,7 @@ function search(from, to, strict) {
     const n = q.shift();
     if (n === to) { let e = prev.get(n); while (e && e.from !== from) e = prev.get(e.from); return e; }
     for (const e of E[n] || []) {
-      if (prev.has(e.to) || (strict && e.p && !portalOpen(e.p))) continue;
+      if (prev.has(e.to) || (strict && e.p && (!portalOpen(e.p) || !held(LINK[e.p.link].via)))) continue;
       prev.set(e.to, { ...e, from: n }); q.push(e.to);
     }
   }
