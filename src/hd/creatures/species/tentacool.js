@@ -1,5 +1,4 @@
-import * as THREE from 'three';
-import { mon, V, f, v2, v3, curve, ramp, gauss, clamp, lerp, smooth, TAU, frame, frameG, JP, bell, crystal, tentacle, tentacleBones, tentacleMesh, JELLY_GLSL, jellyAnim, jellyRig, spline, chainW, turn, AX } from '../families/tentacruel.js';
+import { mon, V, v2, curve, gauss, clamp, lerp, smooth, frame, frameG, JP, bell, crystal, tentacle, tentacleBones, tentacleMesh, JELLY_GLSL, jellyAnim, jellyRig } from '../families/tentacruel.js';
 
 // Tentacool: a tall blue bell set with three red crystals, a pointed brow over two peeking eyes,
 // a flared skirt and a pair of paddle-tipped tentacles.
@@ -75,7 +74,7 @@ function mesh(M) {
     az: (u) => { const x = u * 2 - 1; return Math.sign(x) * Math.PI * (0.7 * Math.abs(x) + 0.3 * x * x); },
     weight: (a, s) => { const k = smooth(0.6, 0.95, s) * smooth(1.0, 1.5, Math.abs(a)); return [['bell', 1 - k], ['skirt', k]]; } });
   M.both(() => crystal(M, onDome(BIG.a, BIG.th, -0.25), BIG.rx, BIG.ry, 0.045, { nu: 32, nv: 10, egg: 0.08 }));
-  crystal(M, onDome(SMALL.a, SMALL.th), SMALL.rx, SMALL.ry, 0.02, { nu: 20, nv: 7, small: true });
+  crystal(M, onDome(SMALL.a, SMALL.th), SMALL.rx, SMALL.ry, 0.02, { nu: 20, nv: 7 });
   M.blob(null, null, { nu: 40, nv: 20, shape: core, part: JP.body, w: 'body', at: (d) => ({ ao: lerp(1, 0.6, smooth(0.1, 0.6, d.y)) }) });
   bell(M, { nu: 36, nOut: 8, nIn: 4, surf: flap, a0: -FL, a1: FL, wrap: false, wall: (a, s) => lerp(0.03, 0.014, s), inner: 0.9, len: () => 0.12, part: JP.beak, weight: () => 'body' });
   M.both(() => tentacleMesh(M, ARM));
@@ -104,7 +103,7 @@ if (part == ${JP.bell} || part == ${JP.beak}) {
   jSkin(col, ins, edge);
   if (part == ${JP.bell}) col = mix(col, uPal[5], smoothstep(.3, .7, ins)*smoothstep(.1, -.05, p.z)*.7);
 } else if (part == ${JP.gem}) {
-  col = jGem(vP0.xy*2.-1., vP0.z, side);
+  col = jGem(vP0.xy*2.-1., side);
 } else if (part == ${JP.body}) {
   col = mix(uPal[1]*.95, uPal[5], smoothstep(.5, .45, p.y)*.7);
   col = mix(col, uPal[5], smoothstep(.0, -.12, p.z));
@@ -120,7 +119,7 @@ if (part == ${JP.bell} || part == ${JP.beak}) {
 `;
 
 export default mon({
-  id: 'tentacool', size: 1.08, height: 1.0, hover: 0.14, radius: 0.36, center: 0.55, replace: true,
+  id: 'tentacool', size: 1.0, height: 1.06, hover: 0.12, radius: 0.36, center: 0.6, replace: true,
   mouthAt: [0, 0.52, 0.26], mouthBone: 'body',
   pal: [0x8adcf8, 0x58b4e8, 0x2c4c80, 0xd8284a, 0xff8aa0, 0x1c2238, 0xb4aaa4, 0x7a706e, 0x2a6aa8],
   shinyPal: [0xc8b8ff, 0x9a84e8, 0x4a3a88, 0x2cb04a, 0xa8f0a0, 0x241c38, null, null, 0x6a54b8],
@@ -135,7 +134,7 @@ export default mon({
   },
   mesh, glslHead, glsl, anim: jellyAnim(1),
   rig: (ctx) => jellyRig(ctx, {
-    hover: 0.14, center: [0, 0.68, 0], body: ['bell', 'body', 'skirt'], drop: 0.42,
+    hover: 0.12, center: [0, 0.68, 0], body: ['bell', 'body', 'skirt'], drop: 0.42,
     arms: [{ T: ARM, side: 1 }, { T: ARM, side: -1 }],
     brims: [{ bone: 'skirt', out: [0, 0, -1], amp: 0.2, grow: 0.12 }],
   }),

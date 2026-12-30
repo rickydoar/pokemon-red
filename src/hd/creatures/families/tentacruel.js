@@ -3,16 +3,16 @@
 import * as THREE from 'three';
 import { creature, clip } from '../kit/index.js';
 import { NEUTRAL } from '../kit/clips.js';
-import { clamp, lerp, smooth, damp } from '../../../core.js';
+import { clamp, lerp, smooth } from '../../../core.js';
 
-export { clamp, lerp, smooth, damp, clip };
-export const TAU = Math.PI * 2;
+export { clamp, lerp, smooth };
+const TAU = Math.PI * 2;
 export const V = (x = 0, y = 0, z = 0) => (Array.isArray(x) ? new THREE.Vector3(x[0], x[1], x[2]) : x.isVector3 ? x.clone() : new THREE.Vector3(x, y, z));
 export const f = (v) => (v < 0 ? `(${(+v).toFixed(5)})` : (+v).toFixed(5));
 export const v2 = (a, b) => `vec2(${f(a)},${f(b)})`;
-export const v3 = (a) => { const v = V(a); return `vec3(${f(v.x)},${f(v.y)},${f(v.z)})`; };
+const v3 = (a) => { const v = V(a); return `vec3(${f(v.x)},${f(v.y)},${f(v.z)})`; };
 export const gauss = (x, w) => Math.exp(-(x / w) * (x / w));
-export const spline = (pts, closed = false) => new THREE.CatmullRomCurve3(pts.map((p) => V(p)), closed, 'centripetal');
+export const spline = (pts) => new THREE.CatmullRomCurve3(pts.map((p) => V(p)), false, 'centripetal');
 
 /** Smooth curve through [[x, y], ...] sorted by x. */
 export function curve(K) {
@@ -25,26 +25,20 @@ export function curve(K) {
     return (2 * t3 - 3 * t2 + 1) * a + (t3 - 2 * t2 + t) * h * m[i] + (-2 * t3 + 3 * t2) * b + (t3 - t2) * h * m[i + 1];
   };
 }
-/** Piecewise linear lookup, for crisp points and teeth. */
-export const ramp = (K) => (x) => {
-  if (x <= K[0][0]) return K[0][1];
-  for (let i = 0; i < K.length - 1; i++) if (x <= K[i + 1][0]) return lerp(K[i][1], K[i + 1][1], (x - K[i][0]) / (K[i + 1][0] - K[i][0]));
-  return K[K.length - 1][1];
-};
 
 // ---------------------------------------------------------------- surfaces
 /**
- * Collects parametric surfaces. Each vertex: { p, w, ao, ln, part, d }.
+ * Collects parametric surfaces. Each vertex: { p, w, ao, d }; o.part and o.ln (outline width) apply per surface.
  * `part` (1..7) lands in vAux.z and `d` (up to 8 values in 0..1) in vP0/vP1.
  */
-export class Mesh {
+class Mesh {
   constructor(S) { this.S = S; this.pos = []; this.nor = []; this.aux = []; this.dat = []; this.si = []; this.sw = []; this.idx = []; }
   get n() { return this.pos.length / 3; }
   push(r, o) {
     const p = r.p, u8 = (v) => Math.round(clamp(v, 0, 1) * 255);
     this.pos.push(p.x ?? p[0], p.y ?? p[1], p.z ?? p[2]); this.nor.push(0, 1, 0);
-    this.aux.push(u8(r.ao ?? o.ao ?? 1), 0, u8((r.part ?? o.part ?? 1) / 7), u8(r.ln ?? o.ln ?? 1));
-    const d = r.d || o.d || []; for (let k = 0; k < 8; k++) this.dat.push(u8(d[k] ?? 0));
+    this.aux.push(u8(r.ao ?? 1), 0, u8((o.part ?? 1) / 7), u8(o.ln ?? 1));
+    const d = r.d || []; for (let k = 0; k < 8; k++) this.dat.push(u8(d[k] ?? 0));
     let w = r.w ?? o.w ?? 'hips'; if (typeof w === 'string') w = [[w, 1]];
     w = w.filter((e) => e[1] > 0.004).sort((a, b) => b[1] - a[1]).slice(0, 4);
     const tot = w.reduce((s, e) => s + e[1], 0); let acc = 0;
@@ -93,14 +87,13 @@ export class Mesh {
   }
   /**
    * Closed tube along a curve. o.w(t) half width, o.h(t) half thickness, o.up initial normal.
-   * o.sec(cu, sv, t) reshapes the section; o.along(v) redistributes rings; o.at(t, cu, sv, p) adds data.
+   * o.sec(cu, sv, t) reshapes the section; o.at(t, cu, sv, p) adds data.
    */
   tube(c, o = {}) {
-    if (Array.isArray(c)) c = spline(c);
     const nv = o.nv || 16, nu = o.nu || 10, rows = [];
     let up = V(o.up || [0, 1, 0]).normalize();
     for (let j = 0; j <= nv; j++) {
-      const t = o.along ? o.along(j / nv) : j / nv, C = c.getPointAt(t), T = c.getTangentAt(clamp(t, 1e-4, 0.9999));
+      const t = j / nv, C = c.getPointAt(t), T = c.getTangentAt(clamp(t, 1e-4, 0.9999));
       const S = V().crossVectors(up, T); if (S.lengthSq() < 1e-8) S.set(1, 0, 0).cross(T); S.normalize();
       const N = V().crossVectors(T, S); up = N.clone();
       if (o.twist) { const a = o.twist(t); S.applyAxisAngle(T, a); N.applyAxisAngle(T, a); }
@@ -163,8 +156,6 @@ float gGloss = 0., gGlossP = 36., gSheen = 0., gFlat = 0.;
 vec3 gEmit = vec3(0.);
 float tPx;
 float tAA(float d){ return 1.-smoothstep(-tPx, tPx, d); }
-float tFill(float d){ float w = clamp(fwidth(d), 1e-5, .02)*.8; return 1.-smoothstep(-w, w, d); }
-float tSmax(float a, float b, float k){ return -cSmin(-a, -b, k); }
 float tG(float x, float w){ x /= w; return exp(-x*x); }
 int tPart(){ return int(vAux.z*7.+.5); }
 
@@ -286,11 +277,11 @@ export class Spring {
     return this.x;
   }
 }
-const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _pq = new THREE.Quaternion(), _e = new THREE.Euler();
+const _q = new THREE.Quaternion(), _pq = new THREE.Quaternion(), _e = new THREE.Euler();
 const _a = V(), _b = V(), _c = V(), _d = V(), _p = V();
-export const AX = V(1, 0, 0), AY = V(0, 1, 0), AZ = V(0, 0, 1);
+export const AY = V(0, 1, 0);
 export const euler = (q, x, y, z, order = 'YXZ') => q.setFromEuler(_e.set(x, y, z, order));
-export function turn(b, axis, a) { if (a) b.quaternion.premultiply(_q.setFromAxisAngle(axis, a)); }
+function turn(b, axis, a) { if (a) b.quaternion.premultiply(_q.setFromAxisAngle(axis, a)); }
 
 /** Position and rotation of a bone in model space (the pivot stays at rest). */
 export function modelXf(b, pos, q) {
@@ -373,7 +364,7 @@ export class Chain {
 
 // Two-bone IK in model space.
 const _H = V(), _K = V(), _A = V(), _X = V(), _Y = V(), _Z = V(), _m4 = new THREE.Matrix4(), _q1 = new THREE.Quaternion(), _q3 = new THREE.Quaternion(), _hq = new THREE.Quaternion();
-export function frameQ(out, dir, pole) { _Y.copy(dir).normalize(); _X.crossVectors(_Y, pole); if (_X.lengthSq() < 1e-8) _X.set(1, 0, 0); _X.normalize(); _Z.crossVectors(_X, _Y); return out.setFromRotationMatrix(_m4.makeBasis(_X, _Y, _Z)); }
+function frameQ(out, dir, pole) { _Y.copy(dir).normalize(); _X.crossVectors(_Y, pole); if (_X.lengthSq() < 1e-8) _X.set(1, 0, 0); _X.normalize(); _Z.crossVectors(_X, _Y); return out.setFromRotationMatrix(_m4.makeBasis(_X, _Y, _Z)); }
 export class Limb {
   constructor(up, lo, end, pole) {
     Object.assign(this, { up, lo, end });
@@ -447,7 +438,7 @@ export function mon(def) {
 }
 
 // ================================================================ jellyfish
-export const JP = { bell: 1, gem: 2, body: 3, arm: 4, beak: 5, skirt: 6 };
+export const JP = { bell: 1, gem: 2, body: 3, arm: 4, beak: 5 };
 
 /**
  * Hollow bell. surf(a, s) -> Vector3 for azimuth a (0 = front) and s 0 (apex) .. 1 (rim).
@@ -472,7 +463,6 @@ export function bell(M, o) {
     let p, s, ins = 0, edge = 0, ao = 1;
     if (j <= nOut) {
       s = o.sAt ? o.sAt(j / nOut) : j / nOut; p = surf(a, s); edge = (1 - s) * len;
-      if (o.ao) ao = o.ao(a, s, p);
     } else if (j <= nOut + nLip) {
       const b = ((j - nOut) / nLip) * Math.PI, w = o.wall(a, 1); s = 1;
       p = P.clone().addScaledVector(N, (-w / 2) * (1 - Math.cos(b))).addScaledVector(T, (Math.sin(b) * w) / 2);
@@ -481,9 +471,8 @@ export function bell(M, o) {
       const k = (j - nOut - nLip) / nIn; s = 1 - inner * k ** 1.3;
       p = surf(a, s).addScaledVector(nrm(a, s), -o.wall(a, s)); ins = 1; edge = (1 - s) * len; ao = lerp(0.7, 0.35, k);
     }
-    return { p, ao, w: o.weight ? o.weight(a, s) : 'bell', d: [ins, edge / 0.25, s] };
-  }, { wrap, flip: true, part: o.part || JP.bell, ln: o.ln });
-  return nrm;
+    return { p, ao, w: o.weight ? o.weight(a, s) : 'bell', d: [ins, edge / 0.25] };
+  }, { wrap, flip: true, part: o.part || JP.bell });
 }
 
 /**
@@ -498,8 +487,8 @@ export function crystal(M, on, rx, ry, h, o = {}) {
     if (o.egg) x *= 1 + o.egg * y;
     const { p, n } = on(x * rx, y * ry);
     const lift = sink ? -0.02 : h * Math.sqrt(Math.max(0, 1 - r * r)) ** 1.1 - 0.002;
-    return { p: p.addScaledVector(n, lift), d: [x * 0.5 + 0.5, y * 0.5 + 0.5, o.small ? 1 : 0] };
-  }, { wrap: true, flip: true, part: JP.gem, w: o.w || 'bell', ln: 0.8 });
+    return { p: p.addScaledVector(n, lift), d: [x * 0.5 + 0.5, y * 0.5 + 0.5] };
+  }, { wrap: true, flip: true, part: JP.gem, w: 'bell', ln: 0.8 });
 }
 
 /** Describe a tentacle: curve, joints and clearance. */
@@ -540,9 +529,9 @@ void jSkin(inout vec3 col, float ins, float edge){
   col = mix(col, uPal[2], k);
   gGloss = .35*(1.-k); gGlossP = 40.; gSheen = .8*(1.-k);
   gFlat = k*.35;
-  if (uFx.z > 0.) { float s = vHdL.y*.9 + vHdL.x*.4 + vHdL.z*.3, w = mix(1.3, .2, fract(uFx.w)); gEmit += uGlowC*(tG(s-w, .05)+.5*tG(s-w-.1, .02))*uFx.z*.7*(1.-k); }
+  if (uFx.z > 0.) { float s = vHdL.y*.9 + vHdL.x*.4 + vHdL.z*.3, w = mix(1.3, .2, fract(uFx.w)); gEmit += uGlowC*(tG(s-w, .05)+.5*tG(s-w-.1, .02))*uFx.z*.4*(1.-k); }
 }
-vec3 jGem(vec2 g, float small, float side){
+vec3 jGem(vec2 g, float side){
   float r = length(g);
   vec3 c = mix(uPal[3], uPal[3]*.55, smoothstep(.55, 1., r)*.8);
   c = mix(c, uPal[3]*.7, smoothstep(.0, .9, g.y)*.5);
@@ -574,7 +563,7 @@ vec3 jArm(float t, float cu, float sv, float groove){
 }
 `;
 
-export const JK = controls(['flare', 'reach', 'reachR', 'curl', 'wave', 'tuck', 'charge', 'dim', 'sheen', 'brim', 'beak', 'sway', 'limp', 'snap', 'droop']);
+const JK = controls(['flare', 'reach', 'reachR', 'curl', 'wave', 'tuck', 'charge', 'dim', 'sheen', 'brim', 'beak', 'limp', 'snap']);
 
 /** Clips shared by both jellyfish. k scales the body travel. */
 export function jellyAnim(k = 1, o = {}) {
@@ -626,7 +615,7 @@ export function jellyAnim(k = 1, o = {}) {
 
 /**
  * Jellyfish rig. cfg: { hover, center, body: [bone names kept above the floor], arms: [{ T, side }],
- * brims: [{ bone, axis }], extra(ctx, c, st) }.
+ * brims: [{ bone, out, amp, grow }], extra(ctx, c, st) }.
  */
 export function jellyRig(ctx, cfg) {
   const { B, o, u } = ctx, c = JK.view(o), H = B.hips, center = V(cfg.center);
@@ -636,9 +625,8 @@ export function jellyRig(ctx, cfg) {
     const tip = V(T.tip.x * side, T.tip.y, T.tip.z), out = V(T.out.x * side, 0, T.out.z);
     const rad = T.joints.map((t, j) => T.W(Math.min(0.93, T.joints[j + 1] ?? 0.93)) * 0.85 + 0.004);
     const ch = new Chain(T.bones.map((n) => B[nm(n)]), tip.toArray(), rad, out);
-    ch.side = tip.x >= 0 ? 1 : -1; ch.lead = lead; ch.ph = i * 2.4 + (side < 0 ? 1.3 : 0); ch.T = T; ch.i = i;
+    ch.side = tip.x >= 0 ? 1 : -1; ch.lead = lead; ch.ph = i * 2.4 + (side < 0 ? 1.3 : 0); 
     ch.out0 = out.clone(); ch.tan = V().crossVectors(AY, out).normalize();
-    ch.front = out.z;
     return ch;
   });
   const Q = new THREE.Quaternion(), root = V(), tgt = V(), prev = V(), vel = V(), lag = V(), tmp = V();
@@ -661,7 +649,7 @@ export function jellyRig(ctx, cfg) {
       const sh = o.shake * 0.006;
       const y = cfg.hover * (1 - down) - down * (cfg.drop ?? 0.5) + o.y * (1 - down * 0.3) + Math.sin(st.ph - 0.6) * 0.025 * alive + Math.sin(t * 83) * sh * 0.5;
       const x = o.x + Math.sin(t * 71) * sh + Math.sin(t * 0.9) * 0.012 * alive, z = o.z;
-      const pitch = o.tilt + o.lean * 0.5 + clamp(o.hp, -0.4, 0.4) * 0.3 * alive + mv * 0.32 + (cfg.pitch || 0) * alive;
+      const pitch = o.tilt + o.lean * 0.5 + clamp(o.hp, -0.4, 0.4) * 0.3 * alive + mv * 0.32;
       const yaw = o.spin + o.hyaw * 0.6 * alive + o.twist * 0.5;
       const roll = o.roll + Math.sin(t * 1.3) * 0.035 * alive;
       euler(H.quaternion, pitch, yaw, roll);
@@ -694,14 +682,14 @@ export function jellyRig(ctx, cfg) {
         for (let i = 0; i < A.n; i++) {
           const s = (i + 0.5) / A.n, D = A.dir[i].copy(A.rest[i]);
           // flare outward about the tangent axis
-          const fl = flare * (0.55 + 0.6 * s) + c.curl * s * s * 1.6 - tuck * (0.25 + 0.9 * s * s) - (cfg.hang || 0);
+          const fl = flare * (0.55 + 0.6 * s) + c.curl * s * s * 1.6 - tuck * (0.25 + 0.9 * s * s);
           D.applyAxisAngle(A.tan, -fl);
           const w1 = Math.sin(st.wph + A.ph - i * 0.9), w2 = Math.cos(st.wph * 0.8 + A.ph * 1.3 - i * 0.8);
-          D.addScaledVector(A.out0, w1 * amp * (0.3 + s)).addScaledVector(A.tan, (w2 * amp + c.sway * 0.5 * A.side) * (0.3 + s));
+          D.addScaledVector(A.out0, w1 * amp * (0.3 + s)).addScaledVector(A.tan, w2 * amp * (0.3 + s));
           D.normalize().applyQuaternion(Q);
           // lashes aim in the creature's heading, whatever the tilt of the bell
           if (fw > 0) {
-            tgt.set(A.out0.x * lerp(0.55, -0.3, s) * (cfg.converge ?? 1), lerp(-0.45, 0.6, smooth(0, 0.75, s)) + (cfg.aimY || 0) + c.curl * s * 0.5 + w1 * 0.08, lerp(0.7, 1, s)).normalize().applyAxisAngle(AY, yaw * 0.5);
+            tgt.set(A.out0.x * lerp(0.55, -0.3, s) * (cfg.converge ?? 1), lerp(-0.45, 0.6, smooth(0, 0.75, s)) + c.curl * s * 0.5 + w1 * 0.08, lerp(0.7, 1, s)).normalize().applyAxisAngle(AY, yaw * 0.5);
             D.lerp(tgt, clamp(fw * (0.7 + 0.6 * s), 0, 1));
           }
           if (back > 0) { tgt.set(A.out0.x * 0.6, lerp(-0.4, 0.6, s), -0.8).normalize(); D.lerp(tgt, clamp(back * (0.6 + s), 0, 1)); }
@@ -710,7 +698,7 @@ export function jellyRig(ctx, cfg) {
           D.x -= lag.x * 0.12 * s; D.z -= (lag.z * 0.12 * (1 - snap) + mv * 0.55 * (1 - fw)) * s; D.y -= lag.y * 0.08 * s;
           D.normalize();
         }
-        A.solve(root, Q, dt, lerp(cfg.stiff || 200, 1400, snap), 0.004, limp * 1.2);
+        A.solve(root, Q, dt, lerp(200, 1400, snap), 0.004, limp * 1.2);
       }
     },
     face() { u.uFx.value.set(Math.max(0, c.charge), clamp(c.dim, 0, 1), clamp(c.sheen, 0, 1), st.sheen); },
