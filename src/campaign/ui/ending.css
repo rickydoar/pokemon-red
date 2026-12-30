@@ -1,0 +1,153 @@
+/* The ending: Hall of Fame, credits and summary. */
+
+.hof { --c: #f6cf72; --pt: max(1.2em, env(safe-area-inset-top, 0px)); --pr: max(1.2em, env(safe-area-inset-right, 0px)); --pb: max(1.2em, env(safe-area-inset-bottom, 0px)); --pl: max(1.2em, env(safe-area-inset-left, 0px)); position: fixed; inset: 0; z-index: 46; overflow: hidden; color: var(--text); cursor: default; }
+.hof > div { position: absolute; inset: 0; }
+.hof-shade, .hof-cut, .hof-veil { pointer-events: none; }
+.hof-cut, .hof-veil { background: #05060f; }
+.hof-cut { opacity: 0; }
+.hof-shade { transition: background 0.6s; }
+.hof[data-phase='hall'] .hof-shade { background: linear-gradient(90deg, rgba(6, 8, 24, 0.78), rgba(6, 8, 24, 0.45) 32%, transparent 55%); }
+.hof[data-phase='hall']:has(.hof-title) .hof-shade { background: radial-gradient(ellipse at center, rgba(6, 8, 24, 0.7), transparent 65%); }
+.hof[data-phase='hall']:has(.hof-champ) .hof-shade { background: linear-gradient(0deg, rgba(6, 8, 24, 0.85), transparent 38%); }
+.hof[data-phase='credits'] .hof-shade { background: linear-gradient(90deg, rgba(6, 8, 24, 0.3), rgba(6, 8, 24, 0.8) 32%, rgba(6, 8, 24, 0.8) 68%, rgba(6, 8, 24, 0.3)); }
+.hof[data-phase='summary'] .hof-shade { background: radial-gradient(ellipse at center, rgba(6, 8, 24, 0.55), rgba(6, 8, 24, 0.85)); }
+
+.hof small { font-size: 0.85em; font-weight: 800; letter-spacing: 0.4em; text-transform: uppercase; color: var(--gold); opacity: 1; text-shadow: var(--tshadow); }
+.hof-crest { width: 20em; max-width: 100%; height: 1.5em; color: var(--gold); flex: none; filter: drop-shadow(0 1px 3px rgba(10, 16, 36, 0.6)); animation: banLine 1.1s 0.2s var(--ease) both; }
+.hof-title h1, .hof-champ h1, .hof-panel h1 { margin: 0.05em 0; padding: 0 0.2em; font: 700 5.6em/1.1 var(--serif); letter-spacing: 0.06em; background: linear-gradient(180deg, #fffbe6 25%, #ffd76a 60%, #e8a23a); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 3px 6px rgba(30, 14, 0, 0.8)); }
+.hof-title p, .hof-champ p { margin: 0.4em 0 0; font: italic 600 1.6em/1.25 var(--serif); color: #fff6e2; text-shadow: 0 1px 3px #000, 0 0 1em rgba(6, 8, 24, 0.8); }
+
+/* controls */
+.hof > .hof-bar { inset: auto var(--pr) var(--pb) auto; display: flex; align-items: center; gap: 1.2em; z-index: 3; }
+.hof-hint { font-size: 0.9em; color: rgba(255, 255, 255, 0.75); text-shadow: var(--tshadow); }
+.hof-skip { display: flex; align-items: center; gap: 0.5em; min-height: 44px; padding: 0.5em 1.3em; border-radius: 3em; background: rgba(10, 14, 32, 0.7); border: 1px solid rgba(246, 207, 114, 0.5); font-weight: 750; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.hof-skip:hover { background: var(--ivory); color: var(--ink); }
+.hof-skip kbd { margin: 0; }
+.hof[data-phase='summary'] .hof-bar, .hof[data-phase='load'] .hof-bar { display: none; }
+html.mobile .hof-hint { display: none; }
+
+/* opening title and champion */
+.hof-title, .hof-champ { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 0 1.5em; animation: hofIn 1.4s var(--ease) both; }
+.hof-champ { justify-content: flex-end; padding-bottom: max(9vh, 5em); }
+.hof-champ h1 { font-size: 4.4em; }
+@keyframes hofIn { from { opacity: 0; transform: scale(1.12); filter: blur(8px); } }
+@keyframes hofSide { from { opacity: 0; transform: translateX(-3em); } }
+
+/* one member */
+.hof-card { position: absolute; left: max(7vw, var(--pl)); top: 50%; translate: 0 -50%; width: min(32em, 42vw); display: flex; flex-direction: column; align-items: flex-start; animation: hofSide 0.7s 0.15s var(--ease) both; }
+.hof-card > * { animation: in 0.6s var(--ease) both; }
+.hof-card > :nth-child(2) { animation-delay: 0.25s; } .hof-card > :nth-child(3) { animation-delay: 0.3s; } .hof-card > :nth-child(5) { animation-delay: 0.45s; } .hof-card > :nth-child(6) { animation-delay: 0.55s; } .hof-card > :nth-child(7) { animation-delay: 0.7s; }
+.hof-card > .hof-crest { margin-left: -0.6em; animation: banLine 1s 0.35s var(--ease) both; }
+.hof-no { margin-top: 0.8em; font-weight: 800; letter-spacing: 0.15em; color: rgba(255, 255, 255, 0.7); }
+.hof-card h1 { margin: 0; font: 700 calc(4.8em * 8 / max(8, var(--len, 8)))/1.1 var(--serif); color: #fffaf0; white-space: nowrap; text-shadow: 0 2px 4px rgba(10, 16, 36, 0.6), 0 0 0.5em color-mix(in srgb, var(--c) 70%, transparent); }
+.hof-types { display: flex; margin: 0.6em 0 1.2em; font-size: 1.3em; }
+.hof-facts { display: flex; align-items: center; gap: 1.4em; }
+.hof-lv { display: grid; justify-items: center; padding-right: 1.4em; border-right: 1px solid rgba(246, 207, 114, 0.4); }
+.hof-lv small { font-size: 0.7em; letter-spacing: 0.3em; margin-right: -0.3em; }
+.hof-lv b { font: italic 800 3.6em/1 var(--punch); color: #ffe08a; text-shadow: 0 0.05em 0 #5a2a06; }
+.hof-met { display: flex; align-items: center; gap: 0.5em; font: italic 600 1.6em/1.2 var(--serif); color: #fff6e2; text-shadow: var(--tshadow); }
+.hof-met .ico { color: var(--gold); width: 0.9em; height: 0.9em; }
+.hof-moves { display: flex; flex-wrap: wrap; gap: 0.5em; margin-top: 1.4em; font-size: 0.9em; }
+.hof-moves span { display: inline-flex; align-items: center; gap: 0.4em; padding: 0.25em 0.8em; border-radius: 2em; background: rgba(10, 14, 32, 0.6); border: 1px solid color-mix(in srgb, var(--c) 60%, transparent); }
+.hof-moves .ico { color: var(--c); }
+.hof-dots { position: absolute; left: max(7vw, var(--pl)); bottom: max(6vh, calc(var(--pb) + 1em)); display: flex; gap: 0.9em; }
+.hof-dots i { width: 0.7em; height: 0.7em; transform: rotate(45deg); border: 1.5px solid var(--gold); }
+.hof-dots i.done { background: var(--gold); } .hof-dots i.now { background: #fff; box-shadow: 0 0 0.8em var(--gold); }
+
+/* credits */
+.hof[data-phase='credits'] .hof-stage { -webkit-mask-image: linear-gradient(transparent, #000 12%, #000 88%, transparent); mask-image: linear-gradient(transparent, #000 12%, #000 88%, transparent); touch-action: none; }
+.hof-roll { position: absolute; left: 0; right: 0; top: 0; margin: 0 auto; width: min(40em, 88vw); display: flex; flex-direction: column; align-items: center; gap: 5em; text-align: center; will-change: transform; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8), 0 0 1em rgba(0, 0, 0, 0.5); }
+.hof-logo { display: flex; flex-direction: column; align-items: center; }
+.hof-logo h1 { margin: 0.1em 0; font: 400 7em/1 var(--logo); color: #ffd447; -webkit-text-stroke: 0.09em #23408f; paint-order: stroke fill; text-shadow: 0 0.035em 0 #1b3278, 0 0.07em 0 #152660; transform: skewX(-6deg); }
+.hof-logo h2 { margin: 0.4em 0 0; padding: 0.3em 1.3em 0.3em 1.6em; font-size: 1.3em; font-weight: 800; letter-spacing: 0.45em; background: linear-gradient(90deg, #e8402f, #ff6a4d); clip-path: polygon(0.6em 0, 100% 0, calc(100% - 0.6em) 100%, 0 100%); }
+.hof-roll section { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 0.35em; }
+.hof-roll h3 { margin: 0 0 0.8em; font-size: 0.9em; font-weight: 800; letter-spacing: 0.35em; margin-right: -0.35em; text-transform: uppercase; color: var(--gold); }
+.hof-roll p { margin: 0; font: 600 1.6em/1.3 var(--serif); color: #fffaf0; }
+.hof-roll p.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2em; width: 100%; align-items: baseline; }
+.hof-roll p.pair span { text-align: right; } .hof-roll p.pair b { text-align: left; font-weight: 700; color: #ffe08a; }
+.hof-gyms { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.4em 1em; width: 100%; }
+.hof-gyms div { display: grid; justify-items: center; gap: 0.2em; }
+.hof-gyms .art96 { width: 3.6em; height: 3.6em; margin-bottom: 0.3em; }
+.hof-gyms span { font-size: 0.8em; color: var(--mute); }
+.hof-cast { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.4em 1em; width: 100%; font-size: 0.95em; }
+.hof-roll .legal p { font: 500 0.95em/1.5 var(--sans); color: var(--mute); }
+.hof-roll .thanks p.big { font-size: 3em; font-weight: 700; color: #ffe08a; }
+.hof-roll .thanks p.fin { font-style: italic; font-size: 2em; }
+.hof-roll .hof-crest { animation: none; }
+.hof > .hof-place { inset: auto auto var(--pb) var(--pl); font: italic 600 1.4em var(--serif); color: rgba(255, 246, 226, 0.85); text-shadow: var(--tshadow); pointer-events: none; }
+
+/* summary */
+.hof-sum { position: absolute; inset: 0; display: grid; place-items: center; padding: var(--pt) var(--pr) var(--pb) var(--pl); }
+.hof-panel { display: flex; flex-direction: column; width: min(62em, 100%); max-height: 100%; min-height: 0; padding: 1.4em 2em 1.5em; border-radius: 1.4em; text-align: center; background: linear-gradient(165deg, rgba(30, 34, 70, 0.9), rgba(10, 12, 30, 0.94)); border: 1px solid rgba(246, 207, 114, 0.6); box-shadow: 0 1em 3em rgba(0, 0, 0, 0.5), 0 0 3em rgba(246, 190, 80, 0.2); animation: in 0.7s var(--ease) both; }
+.hof-panel header { display: flex; flex-direction: column; align-items: center; flex: none; }
+.hof-panel h1 { font-size: 3.4em; overflow-wrap: anywhere; }
+.hof-scroll { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 1.3em; padding: 1em 0.4em; overflow-x: hidden; }
+.hof-scroll > * { flex: none; }
+.hof-badges { display: flex; justify-content: center; gap: 0.8em; }
+.hof-badges i { width: 3em; flex: 0 1 3em; aspect-ratio: 1; min-width: 0; }
+.hof-badges i.has { filter: drop-shadow(0 0 0.5em var(--c)); } .hof-badges i:not(.has) { filter: brightness(0) invert(0.5); opacity: 0.35; }
+.hof-team { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.8em; --cols: 6; --gap: 0.8em; }
+.hof-team > div { width: calc((100% - (var(--cols) - 1) * var(--gap)) / var(--cols) - 1px); }
+.hof-team > div { display: flex; flex-direction: column; align-items: center; gap: 0.15em; min-width: 0; padding: 0.9em 0.4em 0.7em; border-radius: 1em; background: rgba(255, 255, 255, 0.05); animation: in 0.5s calc(0.2s + var(--n) * 80ms) var(--ease) both; }
+.hof-team .por { width: 4.4em; height: 4.4em; margin-bottom: 0.5em; }
+.hof-team b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hof-team > div > span:not(.por) { color: var(--gold); font-weight: 800; font-size: 0.9em; }
+.hof .hof-team small { font-size: 0.75em; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--mute); text-shadow: none; line-height: 1.25; }
+.hof-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.6em; margin: 0; }
+.hof-stats div { display: flex; align-items: center; gap: 0.6em; padding: 0.6em 1em; border-radius: 0.8em; background: rgba(246, 207, 114, 0.08); border: 1px solid rgba(246, 207, 114, 0.2); animation: in 0.5s calc(0.5s + var(--n) * 60ms) var(--ease) both; }
+.hof-stats .ico { color: var(--gold); } .hof-stats dt { color: var(--mute); text-align: left; font-size: 0.9em; } .hof-stats dd { margin: 0 0 0 auto; font-weight: 800; white-space: nowrap; }
+.hof-panel footer { flex: none; display: flex; flex-direction: column; align-items: center; gap: 0.8em; padding-top: 0.6em; }
+.hof-panel footer p { margin: 0; font: italic 600 1.3em var(--serif); color: #fff6e2; }
+.hof-panel .act { min-height: 44px; }
+
+/* portrait */
+@media (max-aspect-ratio: 11/10) {
+  .hof[data-phase='hall'] .hof-shade { background: linear-gradient(0deg, rgba(6, 8, 24, 0.92), rgba(6, 8, 24, 0.7) 30%, transparent 48%); }
+  .hof[data-phase='hall']:has(.hof-champ) .hof-shade { background: linear-gradient(0deg, rgba(6, 8, 24, 0.9), transparent 45%); }
+  .hof[data-phase='credits'] .hof-shade { background: rgba(6, 8, 24, 0.62); }
+  .hof small { letter-spacing: 0.25em; }
+  .hof-title h1 { font-size: min(4.4em, 14vw); } .hof-champ h1 { font-size: min(4em, 13vw); }
+  .hof-title p, .hof-champ p { font-size: 1.35em; }
+  .hof-champ { padding-bottom: calc(var(--pb) + 5.5em); }
+  .hof-card { left: var(--pl); right: var(--pr); top: auto; bottom: calc(var(--pb) + 4.6em); translate: none; width: auto; align-items: center; text-align: center; animation-name: in; }
+  .hof-card > .hof-crest { margin-left: 0; }
+  .hof-card h1 { font-size: calc(min(3.6em, 12vw) * 9 / max(9, var(--len, 9))); }
+  .hof-no { margin-top: 0.4em; }
+  .hof-types { margin: 0.4em 0 0.7em; font-size: 1.2em; }
+  .hof-lv b { font-size: 2.8em; } .hof-met { font-size: 1.35em; text-align: left; }
+  .hof-moves { justify-content: center; margin-top: 0.8em; font-size: 0.85em; }
+  .hof-dots { left: var(--pl); bottom: calc(var(--pb) + 1.3em); gap: 0.7em; }
+  .hof > .hof-place { bottom: calc(var(--pb) + 0.7em); font-size: 1.15em; max-width: 55vw; }
+  .hof-roll { gap: 4em; } .hof-logo h1 { font-size: min(6em, 20vw); } .hof-roll p { font-size: 1.4em; }
+  .hof-cast { grid-template-columns: repeat(3, 1fr); font-size: 0.85em; gap: 0.4em; }
+  .hof-panel { padding: 1.2em 1em; }
+  .hof-panel h1 { font-size: min(2.8em, 10vw); }
+  .hof-badges { gap: 0.4em; }
+  .hof-team { --cols: 3; --gap: 0.5em; gap: 0.5em; }
+  .hof-team .por { width: 3.6em; height: 3.6em; }
+  .hof-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5em; }
+  .hof-stats div { flex-wrap: wrap; gap: 0.1em 0.5em; padding: 0.5em 0.8em; }
+  .hof-stats dd { flex-basis: 100%; margin: 0; text-align: left; font-size: 1.15em; }
+}
+/* short landscape */
+@media (min-aspect-ratio: 11/10) and (max-height: 520px) {
+  .hof small { font-size: 0.75em; letter-spacing: 0.3em; }
+  .hof-title h1 { font-size: 4em; } .hof-champ h1 { font-size: 3em; } .hof-champ { padding-bottom: calc(var(--pb) + 3.4em); }
+  .hof-title p, .hof-champ p { font-size: 1.25em; margin-top: 0.1em; }
+  .hof-card { left: max(5vw, var(--pl)); width: 44vw; }
+  .hof-card h1 { font-size: calc(3.2em * 8 / max(8, var(--len, 8))); }
+  .hof-no { margin-top: 0.3em; font-size: 0.9em; }
+  .hof-types { margin: 0.3em 0 0.6em; font-size: 1.15em; }
+  .hof-lv b { font-size: 2.6em; } .hof-met { font-size: 1.3em; }
+  .hof-moves { margin-top: 0.7em; font-size: 0.8em; gap: 0.35em; }
+  .hof-dots { left: max(5vw, var(--pl)); bottom: calc(var(--pb) + 0.4em); }
+  .hof-roll { gap: 3.5em; } .hof-logo h1 { font-size: 5em; }
+  .hof-panel { padding: 0.7em 1.2em 0.8em; width: min(60em, 100%); }
+  .hof-panel h1 { font-size: 2.2em; } .hof-panel .hof-crest { display: none; }
+  .hof-scroll { gap: 0.7em; padding: 0.6em 0.3em; }
+  .hof-badges i { flex-basis: 2.2em; }
+  .hof-team { --gap: 0.5em; gap: 0.5em; } .hof-team > div { padding: 0.6em 0.3em 0.4em; font-size: 0.9em; } .hof-team .por { width: 3.2em; height: 3.2em; margin-bottom: 0.3em; }
+  .hof-stats { gap: 0.4em; } .hof-stats div { padding: 0.35em 0.8em; font-size: 0.9em; }
+  .hof-panel footer { flex-direction: row; justify-content: center; gap: 1.5em; padding-top: 0.4em; }
+  .hof-panel footer p { font-size: 1.15em; }
+}
