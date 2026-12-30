@@ -104,7 +104,7 @@ export function install(api) {
     then: disband,
   });
   guard(leader, {
-    dress: (f) => ({ ...f, trainer: { ...f.trainer, leader: { name: 'Giovanni', gym: 'Viridian City Gym', title: 'The Self-Proclaimed Strongest Trainer', type: 'ground', greet: 'command', rally: 'angry', concede: 'shake' } } }),
+    dress: (f) => ({ ...f, trainer: { ...f.trainer, leader: { name: 'Giovanni', gym: 'Viridian City Gym', title: 'Master of the Unyielding Earth', type: 'ground', greet: 'command', rally: 'angry', concede: 'shake' } } }),
     lost: () => { revealed = false; },
   });
 

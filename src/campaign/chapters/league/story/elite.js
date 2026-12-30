@@ -7,29 +7,29 @@ const FOUR = {
   lorelei: {
     name: 'Lorelei',
     team: () => [mon('dewgong', 50, 'icebeam surf bodyslam aquajet'), mon('cloyster', 50, 'icebeam hydropump aurorabeam poisonjab'), mon('slowbro', 51, 'psychic surf icebeam amnesia'), mon('jynx', 51, 'icebeam psychic shadowball aurasphere'), mon('lapras', 52, 'icebeam hydropump thunderbolt bodyslam')],
-    intro: ['Welcome to the Pokémon League. I am Lorelei of the Elite Four.', 'No one commands the cold like I do. Your Pokémon will be frozen solid before they land a blow.', 'Shall we begin?'],
-    win: ['You melted right through my defenses. You are better than I expected.', 'Go on. You have only tasted the first chill of the League.'],
+    intro: ['Mind your footing. The floor in here has claimed more challengers than my team has.', 'I am Lorelei, first of the Elite Four. Ice rewards patience, and I have all winter.', 'Come. Let us see how long your resolve stays warm.'],
+    win: ['A thaw, in my own hall. How unexpected.', 'Walk on, challenger. The cold was only the welcome.'],
     after: 'Keep that fire burning. Bruno is next, and he does not hold back.',
   },
   bruno: {
     name: 'Bruno',
     team: () => [mon('onix', 51, 'earthquake stoneedge ironhead crunch'), mon('hitmonchan', 52, 'crosschop firepunch icepunch thunderpunch'), mon('hitmonlee', 52, 'highjumpkick stoneedge earthquake poisonjab'), mon('machamp', 54, 'crosschop stoneedge earthquake icepunch')],
-    intro: ['I am Bruno of the Elite Four!', 'Through rigorous training, people and Pokémon grow stronger without limit. We have lived that truth every day.', 'Hoo hah! Come and test yourself against our power!'],
-    win: ['Why? How could I lose?', 'My training was not in vain, but yours ran deeper. Go face your next opponent!'],
+    intro: ['Stop there. Breathe. Feel the stone under your feet.', 'I am Bruno. Every boulder in this hall, my partners and I carried up the mountain ourselves.', 'Now show me what you carried up here! Hah!'],
+    win: ['Ha! Knocked flat on my own floor!', 'Strength met strength, and yours held. The next hall is yours to enter.'],
     after: 'I will return to the mountains and train twice as hard.',
   },
   agatha: {
     name: 'Agatha', heal: 1,
     team: () => [mon('gengar', 54, 'shadowball sludgebomb hypnosis thunderbolt'), mon('golbat', 54, 'airslash poisonjab crunch confuseray'), mon('haunter', 54, 'shadowball sludgebomb darkpulse hypnosis'), mon('arbok', 55, 'poisonjab earthquake crunch ironhead'), mon('gengar', 56, 'shadowball sludgebomb psychic thunderbolt')],
-    intro: ['I am Agatha of the Elite Four. So you\'re the child Oak has pinned his hopes on.', 'That old duff was once tough and handsome. Now he just fiddles with his Pokédex. Pokémon are for battling!', 'Let me show you how a real trainer fights.'],
-    win: ['Oh ho! You win, child.', 'I see now what the old duff sees in you. Rest a moment, then run along.'],
+    intro: ['Hee hee. Don\'t jump at shadows, child. Jump at what casts them.', 'I am Agatha. Samuel Oak and I traded blows long before you were born, back when he cared more for winning than for notebooks.', 'Let\'s find out whether his favorite student has any bite.'],
+    win: ['Well, well. My ghosts are sulking.', 'Perhaps the old man hasn\'t lost his eye after all. Catch your breath, then off with you.'],
     after: 'Tell Oak an old rival says hello. Or don\'t. He\'ll know.',
   },
   lance: {
     name: 'Lance', heal: 1,
     team: (api) => [mon('gyarados', 55, 'waterfall crunch icebeam earthquake'), mon(api.or('dragonair', 'kingler'), 55, api.or('dragonair', '') ? 'dragonpulse thunderwave surf icebeam' : 'crabhammer xscissor rockslide icebeam'), mon('aerodactyl', 56, 'stoneedge crunch dragonclaw aerialace'), mon('charizard', 56, 'flamethrower dragonclaw airslash earthquake'), mon(api.or('dragonite', 'gyarados'), 58, api.or('dragonite', '') ? 'dragonclaw hurricane firepunch hyperbeam' : 'waterfall hurricane crunch hyperbeam')],
-    intro: ['I\'ve heard about you, {name}. I lead the Elite Four. You can call me Lance, the dragon trainer.', 'Dragons are mythical Pokémon. Hard to catch, harder to raise, and their power is unmatched.', 'Are you ready to lose? Your League challenge ends with me!'],
-    win: ['It\'s over… I can hardly believe my dragons lost to you.', 'But there is one more challenge. Another trainer swept through here before you, and now holds the title of Champion.', 'That trainer is {rival}.'],
+    intro: ['So you are {name}. Word of you crossed this chasm long before you did.', 'I am Lance, last of the Elite Four. My partners carry the blood and fury of dragons.', 'Three halls brought you here. This one decides whether you go any further!'],
+    win: ['Magnificent. Even my dragons bow their heads.', 'I would crown you here and now, but the throne was claimed only this morning by a trainer who swept past all four of us.', 'I believe you know the new Champion. It is {rival}.'],
     after: 'The Champion waits beyond that door. Give it everything.',
   },
 };
@@ -64,7 +64,7 @@ export function install(api) {
   async function finale() {
     await K.fx('defeat', null, 2.5);
     K.act('lg_champ', 'defeat');
-    await say('{rival}', 'No! This can\'t be happening! I picked the perfect team!', 'I\'m the Champion… I was the Champion. How did I lose to you?');
+    await say('{rival}', 'No way. No way! I had an answer for everything you could throw at me!', 'I held the title for one morning. One! What do you have that I don\'t?');
     K.act('lg_champ', 'stop');
 
     // Professor Oak hurries in
@@ -77,15 +77,15 @@ export function install(api) {
     await K.walk('lg_oak', [[ox, oz]], 6);
     K.face('lg_oak'); K.look('lg_oak'); if (c) K.face('lg_champ', api.live('lg_oak') || p);
     K.act('lg_oak', 'clap');
-    await say('Professor Oak', 'So you won! Congratulations, {name}. You are the new Champion of the Pokémon League!',
-      'You have grown so much since you left Pallet Town with ' + (DEX[G.S.starter]?.name || 'your first partner') + '.');
+    await say('Professor Oak', 'I caught the final exchange from the doorway. Splendid, {name}! Kanto has a new Champion!',
+      'It seems only yesterday you walked out of my lab with ' + (DEX[G.S.starter]?.name || 'your first partner') + ' at your heels.');
     const oak = api.live('lg_oak'); if (oak && c) K.face('lg_oak', c);
-    await say('Professor Oak', '{rival}. I came as soon as I heard you had beaten the Elite Four. By the time I got here, you had already lost.',
-      'Do you understand why? You forgot to treat your Pokémon with trust and care. Without them, you will never become a Champion again.');
+    await say('Professor Oak', '{rival}, chin up. Reaching this hall at all is remarkable.',
+      'But you raced ahead so fast that you stopped listening to your team. A partner follows further for trust than for orders.');
     K.act('lg_champ', 'sad');
     await say('{rival}', '…Yeah. Maybe you\'re right, Gramps.');
     K.face('lg_oak');
-    await say('Professor Oak', '{name}, you understand that this victory belongs to your Pokémon as much as to you. Come with me.');
+    await say('Professor Oak', 'Now then, {name}. The Hall of Fame is waiting to meet you and the friends who brought you here.');
 
     K.act('lg_champ', 'stop');
     await K.fx('crown', null, 5);
@@ -111,9 +111,9 @@ export function install(api) {
     await K.step(R.mark[0], R.mark[1], 4);
     K.look('lg_champ'); K.face('lg_champ');
     await K.fx('intro', null, 3);
-    await say('{rival}', 'Hey, {name}! I was hoping you\'d make it.', 'While you were busy with Team Rocket, I tore through the Elite Four. I\'m the Pokémon League Champion!');
+    await say('{rival}', 'Hey, {name}. Enjoying the view? It\'s mine now.', 'You took the scenic route through Team Rocket. I took the direct one, straight through the Elite Four.');
     K.act('lg_champ', 'laugh');
-    await say('{rival}', 'Do you know what that means? I\'ll tell you. I am the most powerful trainer in the world!');
+    await say('{rival}', 'Champion {rival}. Has a nice ring to it, right? Get used to hearing it!');
     K.act('lg_champ', 'point');
     if (await api.rival(rivalTeam(api, 60), { biome: 'champion', tr: { champion: true, music: 'champion', smart: 0.85, prize: 12000 } }) !== true) { lost(); return; }
     api.setFlag('lg_crowning'); mark('champion');

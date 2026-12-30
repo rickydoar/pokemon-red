@@ -15,7 +15,7 @@ export function install(api) {
   api.npc(A, 'lg_clerk', 'Clerk', 'clerk', P.clerk, { r: 3.6, label: 'Shop', talk: shop });
   api.npc('ind_center', 'lg_clerk2', 'Clerk', 'clerk', [-5.6, -3.4, 0.5], { r: 3.2, label: 'Shop', talk: shop });
 
-  api.sign(A, 'lg_indsign', P.sign, 'INDIGO PLATEAU', 'Indigo Plateau. The highest authority of all Pokémon trainers: the Pokémon League.', P.sign[2]);
+  api.sign(A, 'lg_indsign', P.sign, 'INDIGO PLATEAU', 'Indigo Plateau, home of the Pokémon League. Beyond these steps, only the best remain.', P.sign[2]);
 
   api.once(A, 'lg_summit', [0, 60], 9, async () => {
     await K.approach('lg_herald', 2.4, 6);
