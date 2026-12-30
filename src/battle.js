@@ -13,7 +13,7 @@ import { Director } from './hd/director.js';
 import { playEvolution } from './hd/battle/evolve.js';
 import { paceFor } from './hd/battle/pace.js';
 import { fitScale, extents, setShapeSource } from './hd/battle/framing.js';
-import { leaderOf, leaderIntro, lastStand, aceEntrance, badgeMoment, levelCard, surgeCard, catchCard } from './hd/battle/ceremony.js';
+import { leaderOf, leaderIntro, lastStand, aceEntrance, badgeMoment, levelCard, surgeCard, catchCard, versusCard, battleMusic } from './hd/battle/ceremony.js';
 import './hd/battle/battle.css';
 import { el, esc, types, statusTag, hpClass, hpBar, monName, nav, pushUI, popUI, choose, floatText, flashScreen, fade, icon, itemIcon, uiAnim, uiAfter } from './ui.js';
 
@@ -201,7 +201,7 @@ class Battle {
   async run() {
     G.battle = this; const prev = G.view; this.prev = prev; this.scripted = Array.isArray(G.battleScript) && G.battleScript.length > 0;
     this.pace = paceFor(this, G, this.leader); const F = this.pace.fade;
-    music(this.trainer?.boss || this.leader ? 'boss' : 'battle'); sfx('whoosh');
+    music(battleMusic(this)); sfx('whoosh');
     const need = [...G.S.party, ...this.foes].map((m) => m.id); loadCreatures(need);
     document.body.classList.add('wipe'); flashScreen('#fff', 0.8 * F); await fade(1, '#000', 450 * F); await loadCreatures(need);
     setBody('battle'); this.buildHud(); this.clickH = (e) => { if (!e.target.closest('button')) this.clicked = true; }; addEventListener('pointerdown', this.clickH);
@@ -229,7 +229,7 @@ class Battle {
   }
   introCard() {
     if (!this.trainer || clock.skip) return;
-    const b = el(`<small>${this.leader ? esc(this.leader.gym) : this.trainer.boss ? 'Showdown' : 'Challenger'}</small><span class="vsn">${esc(this.leader ? 'Gym Challenge' : this.trainer.name)}</span>`, 'versus ' + (this.trainer.boss ? 'boss' : ''), this.hud);
+    const b = versusCard(this) || el(`<small>${this.leader ? esc(this.leader.gym) : this.trainer.boss ? 'Showdown' : 'Challenger'}</small><span class="vsn">${esc(this.leader ? 'Gym Challenge' : this.trainer.name)}</span>`, 'versus ' + (this.trainer.boss ? 'boss' : ''), this.hud);
     const life = Math.min(2.8, this.pace.intro + 0.2); b.style.animationDuration = life + 's';
     uiAfter(life, () => b.remove());
   }

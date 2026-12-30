@@ -1,0 +1,100 @@
+/* Menus for the later campaign: eight badges, a full Pokédex and the new types.
+   Selectors carry extra weight because the touch stylesheet loads after this one. */
+
+.t-ice { color: #1c2236; text-shadow: none; }
+
+/* ---------- main menu badge strip ---------- */
+html #ui .mainmenu .mhead { flex-wrap: wrap; row-gap: 0.6em; }
+html #ui .mainmenu .mhead .mbadges { flex: 1 1 100%; justify-content: space-between; gap: 0.2em; margin: 0; padding: 0.35em 0.7em; border-radius: 2em; background: rgba(10, 16, 36, 0.55); box-shadow: inset 0 0 0 1px rgba(246, 207, 114, 0.3); }
+html #ui .mainmenu .mhead .mbadges i { flex: 0 1 2em; min-width: 0; width: auto; height: auto; aspect-ratio: 1; }
+html #ui .mainmenu .mhead .mbadges i:not(.has) { filter: brightness(0) invert(0.6); opacity: 0.4; }
+
+/* ---------- badge case ---------- */
+html #ui .modal .bcase.bcase8 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.7em 0.5em; padding: 0.9em 0.7em; border-radius: 1em; text-align: center; background: radial-gradient(ellipse at 50% 0, rgba(120, 60, 110, 0.35), transparent 70%), linear-gradient(160deg, #2a1c3c, #171428); box-shadow: inset 0 0 0 2px rgba(246, 207, 114, 0.55), inset 0 0 0 5px rgba(10, 8, 20, 0.6), inset 0 0 1.6em rgba(0, 0, 0, 0.6), 0 0.4em 1.2em rgba(0, 0, 0, 0.3); }
+html #ui .modal .bcase.bcase8 > div { display: flex; flex-direction: column; align-items: center; gap: 0.15em; min-width: 0; font-size: 0.85em; line-height: 1.2; }
+html #ui .modal .bcase.bcase8 .bsock { display: grid; place-items: center; width: min(100%, 5.6em); aspect-ratio: 1; padding: 0.6em; margin-bottom: 0.25em; border-radius: 50%; background: radial-gradient(circle, rgba(0, 0, 0, 0.45), rgba(0, 0, 0, 0.25)); box-shadow: inset 0 0.2em 0.5em rgba(0, 0, 0, 0.6), 0 1px 0 rgba(255, 255, 255, 0.12); }
+html #ui .modal .bcase.bcase8 .has .bsock { background: radial-gradient(circle, color-mix(in srgb, var(--c) 35%, transparent), rgba(0, 0, 0, 0.3) 75%); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--c) 60%, transparent), 0 0 1em color-mix(in srgb, var(--c) 30%, transparent); }
+html #ui .modal .bcase.bcase8 .bsock .art96 { width: 100%; height: 100%; }
+html #ui .modal .bcase.bcase8 .has .art96 { filter: drop-shadow(0 0.15em 0.3em rgba(0, 0, 0, 0.5)); }
+html #ui .modal .bcase.bcase8 > div:not(.has) { opacity: 0.5; }
+html #ui .modal .bcase.bcase8 span { font-weight: 750; max-width: 100%; overflow-wrap: anywhere; }
+html #ui .modal .bcase.bcase8 small { font-size: 0.82em; max-width: 100%; overflow-wrap: anywhere; }
+html #ui .modal .bcase.bcase8.only { width: 100%; grid-template-columns: repeat(auto-fit, minmax(5.5em, 7em)); justify-content: center; }
+html #ui .modal.endm .bcase.bcase8.only .bsock { width: min(100%, 4.4em); }
+
+/* ---------- trainer card ---------- */
+html #ui .modal.screen.cardm:has(.tcard8) { width: min(64em, 96vw); }
+html #ui .cardm .body > .tcard2.tcard8 { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); flex: none; }
+html #ui .tcard8 .tc-l { display: flex; flex-direction: column; justify-content: center; min-width: 0; }
+html #ui .tcard8 .tc-l h1 { overflow-wrap: anywhere; }
+html #ui .tcard8 .tc-r { min-width: 0; padding: 0.6em 1.5em 1.4em; }
+html #ui .tcard8 .tc-r h4 { margin-top: 1em; }
+html #ui .cardm .tcard8 .tc-team { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.5em; }
+html #ui .cardm .tcard8 .tc-team .por { width: min(100%, 3.6em); height: auto; aspect-ratio: 1; }
+html #ui .tcard8.champ { border-color: var(--gold); box-shadow: var(--shadow), 0 0 2em rgba(246, 190, 80, 0.35); }
+html #ui .tcard8.champ .tc-l { background: radial-gradient(circle at 100% 0, rgba(255, 230, 160, 0.3) 0 30%, transparent 30.5%), linear-gradient(150deg, #c8862a, #8a3a3a 55%, #3a1c50); }
+
+/* ---------- Pokédex ---------- */
+html #ui .dexm .dlist { position: relative; contain: layout paint style; overscroll-behavior: contain; }
+html #ui .dexm .dlist .drow { flex: none; contain: layout style; }
+html #ui .dexm .dlist .drow .dico { flex: none; }
+
+.etree { flex-wrap: nowrap; gap: 0; align-items: center; }
+.etree .ev { display: inline-flex; align-items: center; gap: 0.35em; padding: 0.3em 0.8em; border: 1px solid color-mix(in srgb, var(--c) 70%, transparent); border-radius: 2em; background: color-mix(in srgb, var(--c) 30%, transparent); white-space: nowrap; }
+.etree .ev:hover { border-color: #fff; }
+.etree .ev.cur { background: var(--ivory); color: var(--ink); cursor: default; }
+.etree .ev .ico { width: 1em; height: 1em; }
+.efork { position: relative; display: grid; gap: 0.5em; padding-left: 0.9em; }
+.efork::before { content: ''; position: absolute; left: 0; top: 50%; width: 0.9em; height: 2px; margin-top: -1px; background: rgba(246, 207, 114, 0.6); }
+.ebranch { position: relative; display: flex; align-items: center; gap: 0.4em; padding-left: 0.8em; }
+.ebranch::before { content: ''; position: absolute; left: 0; top: 50%; width: 0.6em; height: 2px; margin-top: -1px; background: rgba(246, 207, 114, 0.6); }
+.efork.many .ebranch::after { content: ''; position: absolute; left: 0; top: -0.25em; bottom: -0.25em; width: 2px; background: rgba(246, 207, 114, 0.6); }
+.efork.many .ebranch:first-child::after { top: 50%; }
+.efork.many .ebranch:last-child::after { bottom: 50%; }
+.etree .how { display: inline-flex; align-items: center; gap: 0.25em; white-space: nowrap; min-width: 8.6em; }
+.etree .how i { width: 1.7em; height: 1.7em; flex: none; }
+html.mobile #ui .etree .ev { min-height: 32px; }
+
+@media (max-width: 900px) {
+  html #ui .cardm .body > .tcard2.tcard8 { grid-template-columns: minmax(0, 1fr); }
+  html #ui .modal.screen.cardm:has(.tcard8) { width: min(40em, 96vw); }
+}
+@media (max-height: 560px) and (min-width: 560px) {
+  html #ui .cardm .body > .tcard2.tcard8 { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); }
+  html #ui .modal.screen.cardm:has(.tcard8) { width: min(60em, 96vw); }
+}
+
+/* touch */
+html.mobile #ui .modal.screen.cardm.m-known:has(.tcard8) { width: min(64em, 100%); }
+html.mobile #ui .mainmenu .mhead .mbadges i { flex-basis: 2.2em; }
+@media (orientation: portrait), (max-width: 559px) {
+  html.mobile #ui .modal.screen.cardm.m-known:has(.tcard8) { width: min(40em, 100%); }
+  html.mobile #ui .cardm.m-known .body > .tcard2.tcard8 { grid-template-columns: minmax(0, 1fr); }
+  html.mobile #ui .tcard8 .tc-l { padding: 1em 1.2em; }
+  html.mobile #ui .tcard8 .tc-l h1 { font-size: 2.4em; margin-bottom: 0.3em; }
+  html.mobile #ui .tcard8 .tc-rows { grid-template-columns: 1fr 1fr; column-gap: 1em; font-size: 0.9em; }
+  html.mobile #ui .tcard8 .tc-rows div { gap: 0.5em; flex-wrap: wrap; row-gap: 0; }
+  html.mobile #ui .tcard8 .tc-r { padding: 0.2em 0.9em 1em; }
+  html.mobile #ui .modal .bcase.bcase8 { gap: 0.6em 0.3em; padding: 0.8em 0.5em; }
+}
+@media (orientation: landscape) and (min-width: 560px) and (max-height: 560px), (orientation: landscape) and (min-width: 560px) and (max-width: 900px) {
+  html.mobile #ui .cardm.m-known .body > .tcard2.tcard8 { grid-template-columns: minmax(0, 0.75fr) minmax(0, 1.25fr); }
+  html.mobile #ui .tcard8 .tc-l { padding: 0.8em 1.1em; }
+  html.mobile #ui .tcard8 .tc-l h1 { font-size: 2.2em; margin-bottom: 0.3em; }
+  html.mobile #ui .tcard8 .tc-r { padding: 0.1em 1em 0.8em; }
+  html.mobile #ui .tcard8 .tc-r h4 { margin: 0.8em 0 0.5em; }
+  html.mobile #ui .modal .bcase.bcase8 { gap: 0.4em 0.3em; padding: 0.6em 0.5em; }
+  html.mobile #ui .modal .bcase.bcase8 .bsock { width: min(100%, 3.8em); padding: 0.4em; margin-bottom: 0.1em; }
+  html.mobile #ui .cardm .tcard8 .tc-team .por { width: min(100%, 3em); }
+  html.mobile #ui .mainmenu .mhead { flex-wrap: nowrap; }
+  html.mobile #ui .mainmenu .mhead .mbadges { flex: 1 1 auto; }
+  html.mobile #ui .mainmenu .mhead .mbadges i { flex-basis: 1.8em; }
+}
+/* Narrow detail panes stack the family tree. */
+@media (max-width: 599px), (orientation: landscape) and (max-height: 560px) {
+  html.mobile #ui .etree { flex-direction: column; align-items: flex-start; }
+  html.mobile #ui .efork { padding: 0.5em 0 0 1.2em; gap: 0.4em; }
+  html.mobile #ui .efork::before { left: 1.2em; top: 0; width: 2px; height: 0.5em; margin: 0; }
+  html.mobile #ui .efork.many .ebranch:first-child::after { top: 0; }
+  html.mobile #ui .etree .how { min-width: 0; }
+}

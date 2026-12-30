@@ -25,11 +25,18 @@ const PALETTES = [
   [0x2a6650, 0x4c8c44, 0x86b448, 0xc8dc6a], // 17 willow
   [0x2c6a50, 0x5a9440, 0x96bc44, 0xd4e070], // 18 birch
   [0x2a5c4c, 0x4c8450, 0x7aa45c, 0xb0c878], // 19 hanging moss
+  [0x1a5650, 0x2c8048, 0x58a03a, 0xa4c850], // 20 palm
+  [0x3a5a3c, 0x667a34, 0x9a9a38, 0xd0c45a], // 21 acacia
+  [0x5a5a38, 0x8a7a36, 0xb8a040, 0xe0cc6a], // 22 dry scrub
+  [0x34325e, 0x524e86, 0x7a70a8, 0xb0a0cc], // 23 dusk violet
+  [0x1c3a50, 0x2a5660, 0x427a72, 0x7aa898], // 24 dusk teal
+  [0x5a3a34, 0x8a4a30, 0xb86a34, 0xe0a048], // 25 ember bloom
 ];
 // Per-palette extras for the newer species: [accent color (texture B), warmth 0..1, shadow lift].
 const EXTRA = {
   9: [0xf0a82c, 1, 1.15], 10: [0xd85a28, 1, 1.15], 11: [0xee902c, 1, 1.2], 12: [0xe8642c, 1, 1.25], 13: [0xc02a3c, 1, 1.2],
   14: [0xe8901e, 1, 1.1], 15: [0x6a9a40, 0, 1.1], 16: [0x8aae44, 0, 1.08], 17: [0xb4c85a, 0, 1.05], 18: [0xc8c84a, 0, 1.05], 19: [0x9ab070, 0, 1.15],
+  20: [0xa8c848, 0, 1.1], 21: [0xc8b048, 0.3, 1.12], 22: [0x9aa040, 0.4, 1.12], 23: [0x9a80d0, 0.3, 1.25], 24: [0x6a90b0, 0, 1.2], 25: [0xffc040, 1, 1.2],
 };
 const acc = PALETTES.map((_, i) => { const e = EXTRA[i]; if (!e) return new THREE.Vector4(0, 0, 0, 0); const c = new THREE.Color(e[0]); return new THREE.Vector4(c.r, c.g, c.b, e[1]); });
 const lift = PALETTES.map((_, i) => (EXTRA[i] ? EXTRA[i][2] : 1));

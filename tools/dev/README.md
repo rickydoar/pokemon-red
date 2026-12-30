@@ -18,3 +18,4 @@ node tools/dev/shot.mjs '?debug' /tmp/out script.mjs --w 960 --h 540
 - `node tools/dev/shot.mjs '?debug' /tmp/out tools/dev/explore-test.mjs --w 480 --h 270` walks every trail and plays through the side content.
 - `spots.md` lists fixed NPC, pickup and sign positions.
 - `node tools/dev/compat-check.mjs` checks move compatibility (`src/compat.js`) against the game data. Run it after adding a species, move or TM.
+- `T=meadow V=main,gate node tools/dev/shot.mjs land /tmp/land tools/dev/land-shots.mjs` photographs sample areas of the campaign land builder (`AREA=id` for real ones). `tools/dev/land-check.mjs` builds unusual cases.

@@ -3,16 +3,17 @@ import { toon, shader } from '../shared.js';
 import { clamp, damp, rand, ease } from '../../core.js';
 import { Parts, tube, propMesh, glow, beam, seg, TAU } from './kit.js';
 import { makeHDBall } from './ball.js';
+import { RARE_ITEMS, pickupModel, itemMesh } from '../../campaign/ui/models.js';
 
 // Overworld props: pickups, fossils, the objective beacon and emote bubbles.
 
-const RARE = new Set(['rarecandy', 'nugget', 'revive', 'waterstone']);
+const RARE = new Set(['rarecandy', 'nugget', 'revive', 'waterstone', ...RARE_ITEMS]);
 
 // ---------- pickups ----------
 export function makePickup(item, x, y, z) {
-  const rare = RARE.has(item), col = rare ? 0xffc040 : 0x7fd8ff;
+  const own = pickupModel(item), rare = RARE.has(item), col = own ? own.col : rare ? 0xffc040 : 0x7fd8ff;
   const obj = new THREE.Group(), body = new THREE.Group(); obj.position.set(x, y, z); obj.add(body);
-  const ball = makeHDBall(rare ? 'treasure' : 'pokeball', 0.24); body.add(ball);
+  const ball = own ? own.obj : makeHDBall(rare ? 'treasure' : 'pokeball', 0.24); body.add(ball);
   ball.traverse((o) => { o.castShadow = false; o.userData.noReflect = true; }); // the blob shadow grounds it
   const halo = glow('halo', col, 0.95, { power: 1.3, a: 0.55 }); body.add(halo);
   const sigil = glow('sigil', col, 0.85, { flat: true, power: 1.2, a: 0.7 }); sigil.position.y = 0.06;
@@ -124,11 +125,12 @@ function domeGeo() {
   return B.build().translate(0, -0.1, 0.08);
 }
 export function makeFossil(id, x, y, z) {
-  const helix = id === 'helix', col = helix ? 0xffd070 : 0xffa060;
-  const geo = (fossilGeo[id] ||= helix ? helixGeo() : domeGeo());
+  const own = id !== 'helix' && id !== 'dome' && itemMesh(id), helix = id === 'helix', col = own ? 0xffb840 : helix ? 0xffd070 : 0xffa060;
+  const geo = (fossilGeo[id] ||= own ? own.geometry : helix ? helixGeo() : domeGeo());
   const obj = new THREE.Group(), body = new THREE.Group(); obj.position.set(x, y, z); obj.add(body);
   const m = propMesh(geo); body.add(m);
-  if (!helix) { m.rotation.order = 'YXZ'; m.rotation.x = 0.75; m.scale.setScalar(0.95); } else m.scale.setScalar(1.25);
+  if (own) m.scale.setScalar(2.2);
+  else if (!helix) { m.rotation.order = 'YXZ'; m.rotation.x = 0.75; m.scale.setScalar(0.95); } else m.scale.setScalar(1.25);
   const halo = glow('halo', col, 1.3, { power: 1.2, a: 0.5 }); body.add(halo);
   const glint = glow('glint', col, 0.35, { power: 2.5 }); glint.position.set(0.25, 0.3, 0.2); body.add(glint);
   const orbit = new THREE.Group(); body.add(orbit);
