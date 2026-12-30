@@ -6,9 +6,9 @@ import { sfx, audio } from './audio.js';
 import { ZONES, ZONE, zoneAt, BUILDINGS } from './world.js';
 import { hit } from './core.js';
 import { viewer, tickViewer, thumb } from './hd/play/viewer.js';
+import { mapTally, mapLegend, zoneTally } from './hd/explore/ui.js';
 import { MapView, worldPos } from './hd/play/map.js';
 import { badgeArt, itemArt, ITEM_TINT } from './hd/play/art.js';
-import { mapTally, mapLegend, zoneTally } from './hd/explore/ui.js';
 
 export { drawMinimap, warmMap } from './hd/play/map.js';
 onUITick(tickViewer);

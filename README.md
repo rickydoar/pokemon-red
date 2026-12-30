@@ -63,8 +63,8 @@ The code is plain JavaScript modules built with Vite and Three.js:
 - `src/main.js`: renderer, game loop, movement and camera
 - `src/world.js`, `src/interiors.js`, `src/env.js`: overworld and interior layout and collision
 - `src/story.js`, `src/nav.js`: dialogue, trainers, objectives and pathfinding
-- `src/explore/`, `src/hd/explore/`, `src/hd/world/trails/`: side paths, hidden items and side quests. After editing `src/explore/areas/`, run `node tools/dev/check-trails.mjs` and `sh tools/bake/trails.sh --full`.
 - `src/battle.js`, `src/arena.js`, `src/movefx.js`, `src/fx.js`: battle rules and the hooks into arenas and effects
+- `src/explore/`, `src/hd/explore/`, `src/hd/world/trails/`: side paths, hidden items and side quests. After editing `src/explore/areas/`, run `node tools/dev/check-trails.mjs` and `sh tools/bake/trails.sh --full`.
 - `src/data.js`, `src/models.js`, `src/audio.js`: game data, procedural models and sound
 - `src/ui.js`, `src/menus.js`, `src/state.js`: interface, menus and saves
 - `src/hd/`: the graphics and presentation.
