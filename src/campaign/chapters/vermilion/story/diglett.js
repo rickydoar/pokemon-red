@@ -21,7 +21,7 @@ export default function story(api) {
     act(api, 'verm_aide', 'wave');
     const seen = Object.values(G.S.dex).filter((v) => v >= 2).length;
     await say(K, `Oh! You must be {name}. I'm one of Professor Oak's aides.`, `He asked me to pass this along. ${seen} kinds of Pokémon caught so far? He'll be delighted.`);
-    api.event('flash'); G.warpFlash('#ffffff'); api.sfx('surge'); await api.wait(0.5);
+    api.sfx('surge'); api.event('flash'); await api.wait(1.4);
     await api.item('hm_flash');
     api.mark('verm_flash');
     await say(K, 'That\'s Flash. Keep it in your bag and your team can light up even the darkest cave.', 'You\'ll want it for Rock Tunnel on the way to Lavender Town.');
