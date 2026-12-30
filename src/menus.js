@@ -1,6 +1,8 @@
 import { G, count, give, flag } from './state.js';
 import { MAX_LEVEL } from './data.js';
 import { stoneEvo } from './campaign/data/index.js';
+import { dexBrowser, evoChart } from './campaign/ui/dex.js';
+import { badgeCase, badgeCount, cardRank, cardClass } from './campaign/ui/badges.js';
 import { DEX, ITEMS, MOVES, STATNAMES, BADGES, TYPES, expFor, useItem, nameOf, evoFor, healMon, typeColor, effectiveness } from './data.js';
 import { modal, choose, say, toast, esc, types, statusTag, hpBar, monName, dexNo, fmt, icon, onUITick, topUI } from './ui.js';
 import { canUse, grantExp, learnMove, evolve } from './battle.js';
@@ -93,7 +95,7 @@ const pocketOf = (it) => POCKETS.slice(1).find((p) => p[3](it))?.[1] || 'Items';
 const itemTile = (k, right, off, n, start) => `<button data-i="${k}" class="itile ${off ? 'off' : ''} ${start ? 'start' : ''}" style="--c:${ITEM_TINT[k] || '#f6cf72'};--n:${Math.min(n, 12)}"><span class="iart">${itemArt(k)}</span><span class="iname"><b>${ITEMS[k].name}</b><small>${ITEMS[k].desc}</small></span><span class="iq">${right}</span></button>`;
 const itemDetail = (k, foot) => {
   const it = ITEMS[k];
-  return `<div class="ishow" style="--c:${ITEM_TINT[k] || '#f6cf72'}">${itemArt(k)}</div><span class="no">${pocketOf(it)}</span><h3>${it.name}</h3><p>${it.desc}</p>${it.tm ? moveCard(it.tm) + teachList(it.tm) : ''}<div class="ifacts">${it.heal ? `<span>Restores<b>${it.heal} HP</b></span>` : it.ball ? `<span>Catch rate<b>×${it.ball}</b></span>` : ''}${it.price ? `<span>${it.sellOnly ? 'Sells for' : 'Value'}<b>₽${it.price}</b></span>` : ''}</div><div class="ifoot">${foot}</div>`;
+  return `<div class="ishow" style="--c:${ITEM_TINT[k] || '#f6cf72'}">${itemArt(k)}</div><span class="no">${pocketOf(it)}</span><h3>${it.name}</h3><p>${it.desc}</p>${it.tm ? moveCard(it.tm) + teachList(it.tm) : ''}<div class="ifacts">${it.heal ? `<span>Restores<b>${it.heal >= 999 ? 'All HP' : it.heal + ' HP'}</b></span>` : it.ball ? `<span>Catch rate<b>${it.ball >= 255 ? 'Certain' : '×' + it.ball}</b></span>` : ''}${it.price ? `<span>${it.sellOnly ? 'Sells for' : 'Value'}<b>₽${it.price}</b></span>` : ''}</div><div class="ifoot">${foot}</div>`;
 };
 const action = (it) => (it.ball ? 'Throw during a wild battle' : it.tm ? 'Teach' : it.key ? 'Carried for your journey' : it.sellOnly ? 'Sell at a Poké Mart' : 'Use');
 const passive = (it) => it.ball || (it.key && !it.tm) || it.sellOnly;
@@ -133,30 +135,30 @@ const evoLine = (id) => { let r = id; while (PRE[r]) r = PRE[r]; const out = [r]
 
 async function dex() {
   if (!flag('dex')) return toast('You need a Pokédex first.');
-  const D = G.S.dex, seen = Object.keys(D).length, got = caught(), first = DEXLIST.find((d) => D[d.id] === 2)?.id;
+  const D = G.S.dex, seen = Object.keys(D).length, got = caught(), nav = dexBrowser(DEXLIST, viewer), first = nav.start;
   const meter = `<div class="dmeter"><span><b>${seen}</b> seen</span><span><i class="own"></i><b>${got}</b> / ${DEXLIST.length} caught</span><div class="xp"><i style="width:${(got / DEXLIST.length) * 100}%"></i></div></div>`;
   await modal('Pokédex', 'screen dexm', () => `<div class="dcols"><div class="dside">${meter}<div class="dlist scroll">${DEXLIST.map((d) => `<button data-i="${d.id}" class="drow ${D[d.id] ? '' : 'unk'} ${d.id === first ? 'start' : ''}" style="--c:${D[d.id] ? tint(d.id) : '#56607a'}"><small>${dexNo(d.id)}</small><span class="dico">${D[d.id] ? icon(d.types[0]) : '?'}</span><b>${D[d.id] ? d.name : '???'}</b>${D[d.id] === 2 ? '<i class="own"></i>' : D[d.id] ? '<em>Seen</em>' : ''}</button>`).join('')}</div></div><div class="ddetail"></div></div>`, (i) => { if (D[i]) viewer().poke(); }, {
-    ico: 'dex', kicker: "Professor Oak's encyclopedia", foot: [['E', 'Cry'], BACK],
-    onFocus: (id, a) => {
+    ico: 'dex', kicker: "Professor Oak's encyclopedia", ...nav.opts,
+    onFocus: nav.focus((id, a) => {
       const d = DEX[id], s = D[id], h = a.body.querySelector('.ddetail'), full = s === 2;
       h.style.setProperty('--c', s ? tint(id) : '#7a88a8');
       const line = evoLine(id);
-      const evo = line.length > 1 ? `<h4>Evolution</h4><div class="devol">${line.map((e, i) => { const how = i ? DEX[line[i - 1]].evo[0] : null; return `${i ? `<span class="how">${typeof how === 'number' ? 'Lv ' + how : ITEMS[how]?.name || ''}</span>` : ''}<span class="ev ${e === id ? 'cur' : ''}" style="--c:${D[e] ? tint(e) : '#56607a'}">${D[e] ? DEX[e].name : '???'}</span>`; }).join('')}</div>` : '';
+      const evo = evoChart(id, line.length > 1 ? `<h4>Evolution</h4><div class="devol">${line.map((e, i) => { const how = i ? DEX[line[i - 1]].evo[0] : null; return `${i ? `<span class="how">${typeof how === 'number' ? 'Lv ' + how : ITEMS[how]?.name || ''}</span>` : ''}<span class="ev ${e === id ? 'cur' : ''}" style="--c:${D[e] ? tint(e) : '#56607a'}">${D[e] ? DEX[e].name : '???'}</span>`; }).join('')}</div>` : '');
       const weak = full ? Object.keys(TYPES).filter((t) => effectiveness(t, d.types) > 1) : [];
       h.innerHTML = `<div class="dleft"><span class="bignum">${String(d.no).padStart(3, '0')}</span>${stage(s ? id : null, 'big')}<div class="dname"><span class="no">${dexNo(id)}${full ? ' · <i class="own"></i> Caught' : s ? ' · Seen' : ''}</span><h3>${s ? d.name : '???'}</h3><div class="ptags">${s ? types(d.types) : ''}</div></div></div>
       <div class="dright scroll">${full ? `<p class="entry">${d.dex}</p><h4>Base stats <small>${d.base.reduce((x, y) => x + y, 0)}</small></h4>${stats(d.base, 150)}${weak.length ? `<h4>Weak to</h4><div class="ptags">${types(weak)}</div>` : ''}${dexCompat(id)}` : `<p class="entry dim">${s ? 'Catch this Pokémon to record its full entry.' : 'Not yet encountered. Keep exploring Kanto.'}</p>`}
       ${s ? `${evo}<h4>Habitat</h4><div class="hab">${(HABITAT[id] || []).map((n) => `<span>${icon('pin')}${n}</span>`).join('') || '<span class="dim">Not found in the wild</span>'}</div>` : ''}</div>`;
-      viewer().show(h.querySelector('.stage'), id, { dark: !s });
-    },
+      nav.show(h.querySelector('.stage'), id, { dark: !s });
+    }),
   });
 }
 
 // ---------- trainer card & help ----------
-export const badgeCase = (only) => `<div class="bcase">${BADGES.filter((b) => !only || G.S.badges.includes(b[0])).map(([k, n, c]) => { const has = G.S.badges.includes(k); return `<div class="${has ? 'has' : ''}" style="--c:${c}">${badgeArt(k)}<span>${has ? n : '???'}</span></div>`; }).join('')}</div>`;
+export { badgeCase };
 async function card() {
   const S = G.S, t = Math.floor(S.time / 60);
   const row = (ic, l, v) => `<div>${icon(ic)}<span>${l}</span><b>${v}</b></div>`;
-  await modal('Trainer Card', 'screen cardm', () => `<div class="tcard2"><div class="tc-l"><span class="no">Pokémon Trainer</span><h1>${esc(S.name)}</h1><div class="tc-rows">${row('coin', 'Money', '₽' + S.money.toLocaleString('en-US'))}${row('dex', 'Pokédex', caught() + ' caught')}${row('fight', 'Battles won', S.stats.wins)}${row('rotate', 'Play time', `${Math.floor(t / 60)}h ${t % 60}m`)}</div></div><div class="tc-r"><h4>Badges</h4>${badgeCase()}<h4>Team</h4><div class="tc-team">${S.party.map((m) => `<div>${portrait(m)}<small>Lv ${m.lv}</small></div>`).join('')}</div></div></div><button data-i="1" class="act">Close</button>`, (i, a) => a.close(), { ico: 'medal', kicker: 'Kanto League' });
+  await modal('Trainer Card', 'screen cardm', () => `<div class="tcard2${cardClass()}"><div class="tc-l"><span class="no">${cardRank()}</span><h1>${esc(S.name)}</h1><div class="tc-rows">${row('coin', 'Money', '₽' + S.money.toLocaleString('en-US'))}${row('dex', 'Pokédex', caught() + ' caught')}${row('fight', 'Battles won', S.stats.wins)}${row('rotate', 'Play time', `${Math.floor(t / 60)}h ${t % 60}m`)}</div></div><div class="tc-r"><h4>Badges <small>${badgeCount()}</small></h4>${badgeCase()}<h4>Team</h4><div class="tc-team">${S.party.map((m) => `<div>${portrait(m)}<small>Lv ${m.lv}</small></div>`).join('')}</div></div></div><button data-i="1" class="act">Close</button>`, (i, a) => a.close(), { ico: 'medal', kicker: 'Kanto League' });
 }
 export const CONTROLS = [['Move', 'WASD / Arrows'], ['Sprint', 'Shift'], ['Jump', 'Space'], ['Orbit camera', 'Drag / Q & R'], ['Zoom', 'Mouse wheel'], ['Interact', 'E / Enter'], ['Confirm', 'E / Enter / Space'], ['Back', 'Esc / X / Backspace'], ['Menu', 'Esc / Tab'], ['Party · Bag · Map', 'P · B · M'], ['Pokédex', 'X'], ['Unstick', 'U'], ['Mute', 'N'], ['Graphics', 'G'], ['Battle shortcuts', '1–6'], ['Surge', 'F']];
 const ctlList = (l) => `<dl class="ctl">${l.map(([a, b]) => `<dt>${a}</dt><dd><kbd>${b}</kbd></dd>`).join('')}</dl>`;
