@@ -13,9 +13,9 @@ import { field, sparks } from './fx.js';
 
 export const CH = { lamp1: 1, lamp2: 2, power: 3, line1: 4, line2: 5, pass: 6 };
 const CAN_H = 1.05;
-const LIT = 0x60f0a0, ZAP = 0xff5a30, FIELD_COL = 0xffc23a;
+const LIT = 0x60f0a0, ZAP = 0xff5a30, FIELD_COL = 0xffc23a, RED = new THREE.Color(ZAP);
 
-export const isOpen = () => !!(G.S?.flags?.b_verm_barrier || G.S?.flags?.surge);
+const isOpen = () => !!(G.S?.flags?.b_verm_barrier || G.S?.flags?.surge);
 
 function canBody() {
   const K = new GKit(3), N = seg(36, 18), ribs = 12, rows = [[0.36, 0.0, 0.6], [0.37, 0.06, 0.75], [0.375, 0.14], [0.4, 0.5], [0.425, 0.9], [0.43, 0.98]];
@@ -151,7 +151,7 @@ export function createPuzzle(A, D, u, root, lampAt) {
     u.uPow.value.set(S.excite, S.phase, S.alarm * (0.5 + 0.5 * Math.sin(t * 22)) * 0.6, S.open ? 0.25 : 0);
 
     fz.visible = S.k > 0.001; fz.material.uniforms.uK.value = S.k; fz.material.uniforms.uHit.value = S.hit;
-    fz.material.uniforms.uC.value.set(FIELD_COL).lerp(_red, S.alarm);
+    fz.material.uniforms.uC.value.set(FIELD_COL).lerp(RED, S.alarm);
     chan(u, CH.power, 0xffffff, S.k > 0.3 ? 1 : 0);
     chan(u, CH.pass, LIT, (1 - S.k) * 1.2);
     for (let j = 0; j < 2; j++) {
@@ -202,4 +202,3 @@ export function createPuzzle(A, D, u, root, lampAt) {
   snap();
   return { update, state: S };
 }
-const _red = new THREE.Color(ZAP);

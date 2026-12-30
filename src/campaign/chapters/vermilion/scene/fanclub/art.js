@@ -126,7 +126,7 @@ function blob(g, x, y, rx, ry, c, a = 0) { g.beginPath(); g.ellipse(x, y, rx, ry
 function poly(g, pts, c, lw) { g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.lineJoin = 'round'; g.strokeStyle = INK; g.lineWidth = lw; g.stroke(); g.fillStyle = c; g.fill(); }
 function smile(g, x, y, r) { g.strokeStyle = INK; g.lineWidth = r * 0.35; g.lineCap = 'round'; g.beginPath(); g.arc(x - r, y, r, 0.1, 3.0); g.stroke(); g.beginPath(); g.arc(x + r, y, r, 0.1, 3.0); g.stroke(); }
 
-export const FACES = 8;
+const FACES = 8;
 export function face(g, kind, x, y, r) {
   const lw = r * 0.1;
   switch (kind % FACES) {

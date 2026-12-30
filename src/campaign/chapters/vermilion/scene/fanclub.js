@@ -102,9 +102,7 @@ function shrine(R, fx) {
     const rim = arch(aw, top).slice(1).concat([[x - aw, 0]]);
     gilt(K); for (let i = 0; i < rim.length - 1; i++) K.beam([...rim[i], 0.2], [...rim[i + 1], 0.2], 0.14, 0.14, { up: [0, 0, 1], ext: 0.1 });
     for (let i = -4; i <= 4; i++) for (let j = 0; j < 2; j++) { K.mat(0x9a3a50, 'cloth'); K.rbox(x + i * 0.62, 0.5 + j * 0.7 + (i % 2 ? 0.3 : 0), 0.165, 0.16, 0.16, 0.01, 0, 0, PI / 4, { b: 0 }); }
-    R.at(0, 0, 0.16, 0, () => {
-      P.grandFrame(K, x, y, w, h);
-    });
+    R.at(0, 0, 0.16, 0, () => P.grandFrame(K, x, y, w, h));
     P.drapes(R, x, y + h / 2 + 0.75, w + 1.1, y + h / 2 + 0.75);
     // marquee bulbs chasing around the alcove
     let n = 0;
@@ -205,7 +203,7 @@ function teaTable(R) {
   // a pair of empty chairs at the free corners
   R.put(x - hw - 0.35, z - 1.75, HP + 0.15, 0.55, 0.55, () => f.chair(K, WOOD, ROSE));
   R.put(x + hw + 0.35, z + 1.75, -HP - 0.15, 0.55, 0.55, () => f.chair(K, WOOD, 0x6ab0a8));
-  R.put(x, z - hd - 0.0 - 0.38, 0, 0.55, 0.55, () => { f.chair(K, WOOD, MUSTARD); P.plush(K, 0, 0, 0.6, 0.02, 1.0); });
+  R.put(x, z - hd - 0.38, 0, 0.55, 0.55, () => { f.chair(K, WOOD, MUSTARD); P.plush(K, 0, 0, 0.6, 0.02, 1.0); });
 }
 
 // ---------------------------------------------------------------- back wall
@@ -274,7 +272,7 @@ function westWall(R) {
     f.sofa(K, 3.0, 0xd8705a, [MUSTARD, CREAM, TEAL], { d: 1.1 });
     P.plush(K, 2, 0.1, 0.62, 0.1, 1.5, 0.1); P.plush(K, 0, 0.75, 0.62, 0.2, 1.1, -0.2);
   });
-  R.round(-hw + 0.55, -0.55, 0.4, () => { f.roundTable(K, 0.42, 0.68, WOOD); f.tableLamp(R, -0.05, 0.68, -0.05, 0xffc878, ROSE); });
+  R.round(-hw + 0.55, -0.6, 0.4, () => { f.roundTable(K, 0.42, 0.68, WOOD); f.tableLamp(R, -0.05, 0.68, -0.05, 0xffc878, ROSE); });
   // plush mountain in the front corner
   R.round(-hw + 1.05, 5.6, 0.95, () => {
     P.plush(K, 5, 0, 0, 0, 2.9, 0.9);
@@ -344,7 +342,7 @@ function lounge(R) {
   // tea nook beside the sofa
   disc('ballrug', art.ballRug, 0xd89a48, -5.9, 1.7, 1.75);
   R.round(-6.3, 1.6, 0.55, () => P.sideTea(K));
-  R.put(-6.5, -0.45, -0.35, 1.15, 1.05, () => f.sofa(K, 1.2, 0x5a9a8a, [MUSTARD, CREAM]));
+  R.put(-6.9, -0.05, -0.3, 1.15, 1.05, () => f.sofa(K, 1.2, 0x5a9a8a, [MUSTARD, CREAM]));
   // reading corner
   const nx = -5.0, nz = 5.0;
   R.roundRug('read', ['#e8c088', '#d8705a', '#f0dcb8', '#6aa8a0'], nx, nz, 1.35);
@@ -354,7 +352,7 @@ function lounge(R) {
   // play corner for the members' Pokémon
   const [mx, mz] = AT.mon2;
   disc('pawrug', art.pawRug, 0x5a9a98, mx + 0.9, mz - 0.3, 1.7);
-  R.round(6.4, -3.3, 0.6, () => {
+  R.round(6.2, -3.2, 0.6, () => {
     K.mat(0xe8a848, 'cloth', F.velvet);
     K.grid(28, 10, (u, v) => { const a = u * TAU, b = v * TAU, rr = 0.17 * (1 + 0.25 * Math.max(0, -Math.sin(a))); return [Math.cos(a) * (0.5 + Math.cos(b) * 0.17), 0.17 + Math.sin(b) * rr, Math.sin(a) * (0.5 + Math.cos(b) * 0.17), 0.8 + 0.25 * Math.sin(b)]; });
     f.cushion(K, 0, 0.1, 0, 0.95, 0.18, 0.95, CREAM, 1.2);
@@ -365,8 +363,8 @@ function lounge(R) {
   // a runner along the east sideboard and a second play mat near the door
   R.rug('eastrun', ['#4a6aa8', '#f0e0c0', '#e8a848', '#34508a'], 7.3, 0.4, 1.2, 3.0);
   R.roundRug('east', ['#b8c8e0', '#5a88c0', '#ecdcc0', '#e8a848'], 5.6, 5.3, 1.15);
-  R.round(6.3, 6.2, 0.38, () => P.pouf(K, MUSTARD));
-  R.round(7.1, 6.3, 0.38, () => { P.pouf(K, 0xe07a6a); P.plush(K, 3, 0, 0.42, 0, 1.1, -0.4); });
+  R.round(5.4, 6.2, 0.38, () => P.pouf(K, MUSTARD));
+  R.round(6.4, 6.1, 0.38, () => { P.pouf(K, 0xe07a6a); P.plush(K, 3, 0, 0.42, 0, 1.1, -0.4); });
   // greenery by the door
   R.round(-2.6, hd - 0.6, 0.4, () => f.plant(K, FLOWERS[0], 1.0, CREAM, 2));
   R.round(2.6, hd - 0.6, 0.4, () => f.plant(K, FLOWERS[1], 1.0, CREAM, 2));

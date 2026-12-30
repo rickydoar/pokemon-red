@@ -13,7 +13,7 @@ const gilt = (K, c = GOLD) => K.mat(c, 'plain', F.metal);
 const soft = (K, c) => K.mat(c, 'cloth', F.velvet);
 const china = (K, c = 0xfffaf2) => K.mat(c, 'plain', F.gloss);
 
-export const starPts = (r, n = 5, k = 0.45, a0 = HP) => Array.from({ length: n * 2 }, (_, i) => { const a = a0 + (i / (n * 2)) * TAU, s = i % 2 ? r * k : r; return [Math.cos(a) * s, Math.sin(a) * s]; });
+const starPts = (r, n = 5, k = 0.45, a0 = HP) => Array.from({ length: n * 2 }, (_, i) => { const a = a0 + (i / (n * 2)) * TAU, s = i % 2 ? r * k : r; return [Math.cos(a) * s, Math.sin(a) * s]; });
 export function heartPts(r, n = 20) { return Array.from({ length: n }, (_, i) => { const t = (i / n) * TAU; return [(16 * Math.sin(t) ** 3 * r) / 16, ((13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) * r) / 16]; }); }
 export function shape(K, pts, x, y, z, d, b = d * 0.3) { K.extrude(pts.map(([a, c]) => [x + a, y + c]), z, z + d, { b, back: false }); }
 
@@ -143,7 +143,7 @@ export function fancyPot(K, x, y, z, col = 0xf08aa0, s = 1.3, ry = 0) {
   gilt(K); K.ball(0, 0.265, 0, 0.035, 0.035, 0.035, 8, 6); K.lathe(0, 0.195, 0, [[0.108, 0], [0.1, 0.015]], 14);
   K.pop();
 }
-function cupcake(K, x, y, z, c, s = 1) {
+export function cupcake(K, x, y, z, c, s = 1) {
   K.push(x, y, z, 0, 0, 0, s);
   K.mat(0x7ab8e0, 'cloth'); K.cyl(0, 0, 0, 0.04, 0.055, 0.06, 8, { b: 0 });
   K.mat(c, 'plain'); K.lathe(0, 0.055, 0, [[0.06, 0], [0.062, 0.02], [0.04, 0.035], [0.042, 0.05], [0.02, 0.07], [0, 0.09]], 8);
@@ -198,7 +198,6 @@ export function donuts(K, x, y, z) {
     K.pop();
   }
 }
-export { cupcake };
 
 // ---------------------------------------------------------------- furniture
 /** The chairman's overstuffed wingback armchair. */

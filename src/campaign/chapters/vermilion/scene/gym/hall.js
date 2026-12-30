@@ -1,4 +1,4 @@
-import { Atlas, PI, TAU, Q, seg, mul } from '../../../../../hd/rooms/civic/kit.js';
+import { Atlas, PI, TAU, Q, seg } from '../../../../../hd/rooms/civic/kit.js';
 import { Screens } from '../../../../../hd/rooms/cozy/fx.js';
 import { gem, polyPts } from '../../../../../hd/world/civic/common.js';
 import { BARRIER } from '../../layout/gym.js';
@@ -12,9 +12,9 @@ import { CH } from './puzzle.js';
 // so the heavy machinery fills the margin and only a few low pieces need colliders.
 
 const HP = PI / 2;
-export const WX = 14, NZ = -21.5, SZ = 20, H = 13;
+const WX = 14, NZ = -21.5, SZ = 20, H = 13;
 const EZ = NZ + 0.9, ES = 0.86;
-export const EMBLEM = [0, 4.55, EZ + 1.2];
+const EY = 4.55;
 const OLIVE_B = 0x5e7038, NAVY_B = 0x2c3c66, RED_B = 0xa83a2c;
 
 export function buildHall() {
@@ -226,7 +226,7 @@ export function buildHall() {
   // command dais backdrop
   at(0, 0, EZ, 0, () => {
     const oct = (r, y) => polyPts(r, 8, PI / 8).map(([a, b]) => [a, b + y]);
-    const ey = EMBLEM[1];
+    const ey = EY;
     K.s(0x3a4458, M.plate); K.extrude([[-6.0, 0], [6.0, 0], [6.0, 6.5], [3.4, 9.4], [-3.4, 9.4], [-6.0, 6.5]], -1, 0.6, { b: 0.15, back: false });
     K.s(C.oliveD, M.paint); K.extrude([[-5.3, 0], [5.3, 0], [5.3, 6.2], [3.0, 8.8], [-3.0, 8.8], [-5.3, 6.2]], 0.6, 0.8, { b: 0.08, back: false });
     for (const s of [-1, 1]) {
@@ -260,17 +260,17 @@ export function buildHall() {
     decal('sign', 1024, 170, Pt.gymSign, 0, 0.8, 2.47, 6.7, 1.11, 1, 1.25);
     for (const s of [-1, 1]) { K.push(s * 3.85, 0.8, 2.45); Pr.badge(K, 0.42, 0.1); K.pop(); }
   });
-  spinners.push({ p: [0, EMBLEM[1], EZ + 1.3 * ES], ry: 0, r: 2.7 * ES, big: true });
-  glows.add(0, EMBLEM[1], EZ + 2.4, 5.5, 0xffa020, 0.32, 0, 0, 1.0);
+  spinners.push({ p: [0, EY, EZ + 1.3 * ES], ry: 0, r: 2.7 * ES, big: true });
+  glows.add(0, EY, EZ + 2.4, 5.5, 0xffa020, 0.32, 0, 0, 1.0);
   glows.motes(0, 2.0, EZ + 2.4, 6, 5, 24, C.volt, 2.5, 0.06);
   lights.push([0, NZ + 4, 9, 0xffb840, 0.6], [0, Pt.ARENA.z, 8, 0xfff0d0, 0.35]);
 
   for (const s of [-1, 1]) {
     // flanking great coils
     const top = coil(s * 7.7, 0, NZ + 2.1, 5.4, 1.25, { glow: C.spark, body: 0x4a5a78 });
-    link(top, [s * 2.5, EMBLEM[1] + 1.0, EZ + 1.2], C.spark, { w: 0.22, amp: 0.6, duty: 0.6 });
-    arcs.add([s * 1.0, EMBLEM[1] + 2.0, EZ + 1.8], [s * 2.0, EMBLEM[1] + 1.5, EZ + 1.2], 0xffe080, { w: 0.12, amp: 0.3, duty: 0.4 });
-    arcs.add([s * 2.2, EMBLEM[1] - 0.9, EZ + 1.2], [s * 0.8, EMBLEM[1] - 0.3 + (s < 0 ? -1.0 : 0.7), EZ + 1.8], 0xffe080, { w: 0.12, amp: 0.3, duty: 0.4 });
+    link(top, [s * 2.5, EY + 1.0, EZ + 1.2], C.spark, { w: 0.22, amp: 0.6, duty: 0.6 });
+    arcs.add([s * 1.0, EY + 2.0, EZ + 1.8], [s * 2.0, EY + 1.5, EZ + 1.2], 0xffe080, { w: 0.12, amp: 0.3, duty: 0.4 });
+    arcs.add([s * 2.2, EY - 0.9, EZ + 1.2], [s * 0.8, EY - 0.3 + (s < 0 ? -1.0 : 0.7), EZ + 1.8], 0xffe080, { w: 0.12, amp: 0.3, duty: 0.4 });
     // tall regimental colours
     banner(s * 11.2, 9.6, NZ + 0.6, 0, 2.4, 5.4, s < 0 ? RED_B : NAVY_B, 0, 0.5);
     K.s(C.iron, M.metal); for (const d of [-1, 1]) K.rod([s * 11.2 + d, 9.65, NZ + 0.6], [s * 11.2 + d, 9.65, NZ], 0.05, 0.05, 5);

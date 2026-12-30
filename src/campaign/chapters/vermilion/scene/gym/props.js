@@ -11,7 +11,7 @@ export const n = (count, min = 1) => Math.max(min, Math.round(count * Math.min(1
 
 /** Lightning bolt outline, about 2 units tall, centred. */
 export const BOLT = [[0.12, 1], [0.62, 1], [0.22, 0.22], [0.62, 0.22], [-0.3, -1], [-0.06, -0.12], [-0.5, -0.12]];
-export const boltPts = (s, x = 0, y = 0, sx = 1) => BOLT.map(([a, b]) => [x + a * s * sx, y + b * s]);
+const boltPts = (s, x = 0, y = 0, sx = 1) => BOLT.map(([a, b]) => [x + a * s * sx, y + b * s]);
 export function bolt(K, x, y, z, s, d = 0.06, o = {}) { K.extrude(boltPts(s, x, y, o.sx || 1), z, z + d, { back: false, b: Math.min(d * 0.4, s * 0.05), ...o }); }
 export const starPts = (r, k = 8, inner = 0.6, a0 = 0) => Array.from({ length: k * 2 }, (_, i) => { const a = a0 + (i / (k * 2)) * TAU, q = i % 2 ? r * inner : r; return [Math.cos(a) * q, Math.sin(a) * q]; });
 
@@ -29,7 +29,7 @@ export function insulator(K, x, y, z, h, r = 0.12, col = 0xb8683c) {
   K.s(col, M.paint); K.lathe(x, y, z, pr, seg(10, 6), { crease: 0.2 });
 }
 
-export function gauge(K, x, y, z, r = 0.16, col = C.cream) {
+function gauge(K, x, y, z, r = 0.16, col = C.cream) {
   K.s(C.brass, M.metal); K.disc(x, y, z, r * 1.18, 0.06, 14);
   K.s(col, M.glow); K.k = 0.75; K.disc(x, y, z + 0.05, r, 0.02, 14, { b: 0 });
   K.s(C.red, M.matte); const a = K.rnd(-1.2, 1.2);
@@ -293,13 +293,6 @@ export function railing(K, a, b, h = 1.0, col = C.yellow) {
   K.rod([a[0], a[1] + h * 0.5, a[2]], [b[0], b[1] + h * 0.5, b[2]], 0.03, 0.03, 5);
   for (let i = 0; i <= cnt; i++) { const t = i / cnt, x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t, z = a[2] + (b[2] - a[2]) * t; K.cyl(x, y, z, 0.045, 0.045, h, 6, { b: 0 }); }
 }
-/** Pipe run with flanges. */
-export function pipe(K, pts, r = 0.18, col = C.copper) {
-  K.s(col, M.metal); K.tube(curve(pts, pts.length * 5), r, seg(10, 6));
-  K.s(C.steelD, M.metal);
-  for (let i = 1; i < pts.length - 1; i++) K.ball(...pts[i], r * 1.3, r * 1.3, r * 1.3, 8, 6);
-}
-
 /** Gym statue: the classic winged guardian on a plinth, crowned with a bolt. */
 export function statue(K) {
   const stone = 0xa4a8b4, gold = 0xd8a040, dark = 0x9a6a30;

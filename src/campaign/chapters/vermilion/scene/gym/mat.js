@@ -15,7 +15,7 @@ export const C = {
   volt: 0xffd23a, spark: 0x58c8ff, green: 0x50f08a, cream: 0xf0e6cc, rubber: 0x2a2c38, concrete: 0x7c8494,
 };
 
-export const FIELD = { x0: -18, z0: -26, w: 36, h: 52 };
+const FIELD = { x0: -18, z0: -26, w: 36, h: 52 };
 
 export class GKit extends CKit {
   s(c, fx = M.paint, layer = 'plain', ch = 0) { this.mat(c, layer, fx); this.phase = ch; return this; }

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { shader, QUALITY } from '../../../../../hd/shared.js';
 import { rng } from '../../../../../core.js';
 
-// The flourish for the chairman's favourite story: sunburst behind the portrait, a gleam across
+// The flourish for the chairman's favourite story: sunburst around the portrait, a gleam across
 // the canvas, and hearts and confetti bursting over his head.
 
 const ADD = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
