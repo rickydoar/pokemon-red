@@ -21,8 +21,10 @@ import cave from './areas/cave.js';
 //     enc    encounter table for those patches, same format as zones
 //     dress  false to skip the generic edge dressing
 //     biome  battle backdrop for wild encounters on this trail
+//     terrace [[x, z, r, y], ...] level shelves on the hillside west of Route 1
 //     clear  (on finds and folk) radius kept free of scenery, default 2.5
 //   finds: [{ id, at: [x, z], item, n?, hide?, yaw?, text?, area? }]
+//     biome, s  optional look and size of the hiding spot (see ./spots.js)
 //     hide   a key of SPOTS in ./spots.js: bush, tree, rock, flowers, stump, log, grass, crate, crystal, mushroom, shell, barrel, mound.
 //            Leave out for an ordinary visible pickup. `text` replaces the default discovery line.
 //   folk: [{ id, at: [x, z], yaw?, name, look?, mon?, area?, ... }]
@@ -100,7 +102,26 @@ export function trailPathDist(x, z) {
   return best;
 }
 /** Terrain influence: trails cut a narrower valley than the main road. */
-export const trailSlope = (x, z) => { const d = trailDist(x, z); return d < 1.5 ? d : 1.5 + (d - 1.5) * 1.8; };
+export const slopeOf = (d) => (d < 1.5 ? d : 1.5 + (d - 1.5) * 1.8);
+export const trailSlope = (x, z) => slopeOf(trailDist(x, z));
+/** trailDist ignoring the trails inside the Pallet slice, which shape their own ground. */
+export function outerTrailDist(x, z) {
+  const l = grid.get(key(Math.floor(x / CELL), Math.floor(z / CELL)));
+  let best = 1e9; if (!l) return best;
+  for (let i = 0; i < l.length; i++) {
+    const s = l[i]; if (s.t.set === 'pallet') continue;
+    const u = Math.max(0, Math.min(1, ((x - s.ax) * s.dx + (z - s.az) * s.dz) / s.l2));
+    const d = Math.hypot(x - s.ax - s.dx * u, z - s.az - s.dz * u) - (s.aw + s.dw * u);
+    if (d < best) best = d;
+  }
+  return best;
+}
+/** Blends trail influence `v` back into the original distance `e` before the distance field ends. */
+export function fadeTrail(e, v, d, a, b) {
+  if (v >= e || d <= a) return Math.min(e, v);
+  const k = Math.min(1, (d - a) / (b - a));
+  return v + (e - v) * k * k * (3 - 2 * k);
+}
 
 export const TRAIL_GRASS = TRAILS.flatMap((t) => (t.grass || []).map(([x, z, r]) => ({ x, z, r, t })));
 export function trailGrass(x, z, k = 1) {

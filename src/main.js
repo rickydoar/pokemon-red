@@ -174,13 +174,13 @@ function updWilds(dt) {
     spawnT = 1.5; let x, z, zn;
     if (A.cave) { const q = pick(CAVE_ROAM); x = q[0] + rand(-3, 3); z = q[1] + rand(-3, 3); zn = ZONE.cave; }
     else if (A.id === 'world') { const cands = [...Object.values(ZONE), ...TRAIL_ENC].filter((q) => q.grass).flatMap((q) => q.grass.map((g) => [q, g])).filter(([, g]) => Math.hypot(g[0] - P.x, g[1] - P.z) < 60); if (cands.length) { const [q, g] = pick(cands); zn = q; const a = rand(0, 6.28), r = rand(0, g[2]); x = g[0] + Math.cos(a) * r; z = g[1] + Math.sin(a) * r; } }
-    if (zn) { const d = Math.hypot(x - P.x, z - P.z); if (d > 14 && !A.blocked(x, z, 0.8) && A.inside(x, z) && (A.id !== 'world' || zn.id !== 'route1' || flag('rival1'))) { const m = rollWild(zn); if (!creatureReady(m.id)) loadCreatures([m.id]); else { const c = makeCreature(m.id, m.shiny); c.obj.scale.multiplyScalar(1.25); A.scene.add(c.obj); const w = { m, c, x, z, hx: x, hz: z, yaw: rand(0, 6), t: 0 }; pose(w); G.wilds.push(w); } } }
+    if (zn) { const d = Math.hypot(x - P.x, z - P.z); if (d > 14 && !A.blocked(x, z, 0.8) && A.inside(x, z) && (A.id !== 'world' || zn.id !== 'route1' || flag('rival1'))) { const m = rollWild(zn); if (!creatureReady(m.id)) loadCreatures([m.id]); else { const c = makeCreature(m.id, m.shiny); c.obj.scale.multiplyScalar(1.25); A.scene.add(c.obj); const w = { m, c, x, z, hx: x, hz: z, yaw: rand(0, 6), t: 0, biome: ZONE[zn.id] === zn ? undefined : zn.biome }; pose(w); G.wilds.push(w); } } }
   }
   for (const w of G.wilds) {
     w.t -= dt; if (w.t < 0) { w.t = rand(1.5, 4); w.go = rand() < 0.6 ? { x: w.hx + rand(-3.5, 3.5), z: w.hz + rand(-3.5, 3.5) } : null; }
     let mv = 0; if (w.go && dTo(w, w.go) > 0.3 && !G.busy) { const a = Math.atan2(w.go.x - w.x, w.go.z - w.z); w.yaw += angDiff(w.yaw, a) * Math.min(1, dt * 6); A.move(w, Math.sin(a) * 1.6 * dt, Math.cos(a) * 1.6 * dt, 0.4); mv = 1; }
     w.c.move = mv; w.c.update(dt); pose(w);
-    if (!G.busy && graceT <= 0 && dTo(w) < 1.4 && flag('rival1') && !G.noEnc) { G.wilds.splice(G.wilds.indexOf(w), 1); setTimeout(() => w.c.dispose(), 1500); wildFight(w.m); break; }
+    if (!G.busy && graceT <= 0 && dTo(w) < 1.4 && flag('rival1') && !G.noEnc) { G.wilds.splice(G.wilds.indexOf(w), 1); setTimeout(() => w.c.dispose(), 1500); wildFight(w.m, w.biome); break; }
   }
 }
 
@@ -276,7 +276,7 @@ function updateWorld(dt) {
     const grass = A.id === 'world' && inGrass(P.x, P.z);
     if (moving > 0.5) {
       const last = safe[safe.length - 1]; if (!last || dTo(last) > 4) { safe.push({ x: P.x, z: P.z }); if (safe.length > 8) safe.shift(); }
-      if ((grass || (A.cave && caveWild(P.x, P.z))) && !G.noEnc && !(G.S.repel > 0) && flag('rival1')) { grassD += moving * dt * (grass ? 1 : 0.5); if (grassD > 14 && rand() < moving * dt * 0.06) { grassD = -8; const zn = A.cave ? ZONE.cave : trailEnc(P.x, P.z) || (G.zone.enc ? G.zone : Object.values(ZONE).find((q) => q.grass?.some((g) => Math.hypot(g[0] - P.x, g[1] - P.z) < g[2] + 3))); if (zn) wildFight(rollWild(zn), zn.biome); } }
+      if ((grass || (A.cave && caveWild(P.x, P.z))) && !G.noEnc && !(G.S.repel > 0) && flag('rival1')) { grassD += moving * dt * (grass ? 1 : 0.5); if (grassD > 14 && rand() < moving * dt * 0.06) { grassD = -8; const zn = A.cave ? ZONE.cave : trailEnc(P.x, P.z) || (G.zone.enc ? G.zone : Object.values(ZONE).find((q) => q.grass?.some((g) => Math.hypot(g[0] - P.x, g[1] - P.z) < g[2] + 3))); if (zn) wildFight(rollWild(zn), ZONE[zn.id] === zn ? undefined : zn.biome); } }
     }
     if (!G.busy) autoDoor(mx, mz);
     if (!G.busy) { const t = trigger(A.id, P); if (t) script(t); }

@@ -2,7 +2,7 @@ import { clamp, lerp, smooth, fbm, noise } from '../../core.js';
 import { ZONES, ZONE, BUILDINGS, CAVES, RESERVED, zoneDist, zoneAt } from '../../map.js';
 import { makeField } from '../field.js';
 import * as SL from '../layout.js';
-import { TRAILS, TRAIL_GRASS, TRAIL_SPOTS, trailAt, trailDist, trailPathDist, trailSlope } from '../../explore/trails.js';
+import { TRAILS, TRAIL_GRASS, TRAIL_SPOTS, trailAt, trailDist, trailPathDist, slopeOf, outerTrailDist, fadeTrail } from '../../explore/trails.js';
 
 // Shared geography for the overworld north of Route 1. North is -Z, one unit is one meter.
 // The walkable corridors, buildings, caves and NPC spots match the original campaign map.
@@ -127,7 +127,7 @@ export function zoneInfo(x, z, o = info) {
     if (zn.town || zn.flat) o.town = Math.max(o.town, smooth(10, 0, e));
   }
   const tr = trailAt(x, z);
-  if (tr.t && tr.d < o.e) { o.e = tr.d; o.zn = ZONE[tr.t.zone]; }
+  if (tr.t && tr.d < o.e) { const zn = ZONE[tr.t.zone], d = tr.t.set === 'pallet' ? outerTrailDist(x, z) : tr.d; o.e = fadeTrail(o.e, d, d, 20, 40); o.zn = zn; }
   // broad, soft biome regions
   const wob = (fbm(x * 0.02 + 3, z * 0.02, 3) - 0.5) * 30;
   o.autumn = smooth(-150, -172, z + wob * 0.6) * smooth(200, 170, x + wob * 0.5);
@@ -154,7 +154,11 @@ function cliff(f, x, z, h, n) {
 export function height(x, z) {
   const I = zoneInfo(x, z), town = I.town, rocky = I.rocky, forest = I.forest;
   let e = I.e;
-  if (trailDist(x, z) < 1e8) { e = 1e9; for (const zn of ZONES) if (zn.id !== 'pallet') e = Math.min(e, zoneDist(zn, x, z) - zn.w); e = Math.min(e, trailSlope(x, z)); }
+  const td = outerTrailDist(x, z);
+  if (td < 40) {
+    e = 1e9; for (const zn of ZONES) if (zn.id !== 'pallet') e = Math.min(e, zoneDist(zn, x, z) - zn.w);
+    e = fadeTrail(e, slopeOf(td), td, 12, 40);
+  }
   const wd = waterDist(x, z), pd = e < 20 ? pathDist(x, z) : 20;
   const n = fbm(x * 0.025 + 11, z * 0.025 + 3);
   let h = ((fbm(x * 0.045 + 7, z * 0.045) - 0.45) * 2.6) * (1 - town) * smooth(0, 7, pd) * smooth(0, 8, wd);

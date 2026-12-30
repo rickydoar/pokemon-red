@@ -81,7 +81,7 @@ async function gardener(api, f) {
 }
 
 async function wateringCan(api) {
-  await api.say('', 'A brass watering can sits in the grass, with "Marigold" scratched on the handle.');
+  await api.say('', 'A brass watering can sits in the grass, with "Rosalind" scratched on the handle.');
   if (!api.flag(Q.asked)) await api.say('', 'Someone must be missing this. Maybe the gardener up by the fountain?');
   if (!await api.ask('', 'Pick up the watering can?')) return;
   api.sfx('item'); mark(api, Q.can);
@@ -108,7 +108,7 @@ export default {
       enc: [['caterpie', 10, 12, 3], ['weedle', 10, 12, 3], ['paras', 11, 13, 2], ['spearow', 11, 13, 2], ['beedrill', 13, 14, 1]],
     },
     {
-      id: 'c_shore', zone: 'cerulean', kind: 'spur', w: 3.2, sharp: true, name: 'Gullwatch Shore', sub: 'Salt wind off the eastern sea',
+      id: 'c_shore', zone: 'cerulean', biome: 'river', kind: 'spur', w: 3.2, sharp: true, name: 'Gullwatch Shore', sub: 'Salt wind off the eastern sea',
       pts: route(3.2, [...cross(-7), [347.5, -218.5, 3.4], [352, -223], disc(S, 7.5)]),
       grass: [[349.5, -220.5, 3.3]],
       enc: [['psyduck', 12, 14, 3], ['magikarp', 12, 14, 2], ['spearow', 12, 14, 3], ['staryu', 12, 14, 1]],
@@ -128,7 +128,7 @@ export default {
     { id: 'c_shell', at: around(P, 215, 5.3), item: 'rarecandy', hide: 'shell', text: 'The big shell is dusted with petals. Something sweet is hidden inside.' },
   ],
   folk: [
-    { id: 'c_gardener', ...stand(around(Gd, 215, 4.8), Gd), name: 'Gardener Marigold', look: 'gardener', clear: 1.6, script: gardener },
+    { id: 'c_gardener', ...stand(around(Gd, 215, 4.8), Gd), name: 'Gardener Rosalind', look: 'gardener', clear: 1.6, script: gardener },
     { id: 'c_can', at: SPOT.can, name: 'watering can', spot: true, label: 'Inspect watering can', r: 2.6, clear: 1.2, until: Q.can, script: wateringCan },
     { id: 'c_psyduck', ...stand(around(O, 172, 4.6), O), name: 'Psyduck', mon: 'psyduck', label: 'Check on Psyduck', clear: 1.4, r: 2.4, script: psyduck },
     {

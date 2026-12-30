@@ -16,7 +16,7 @@ export const CAVE_SPOTS = {
 };
 
 const ASKED = 'xq_cave_asked', FOUND = 'xq_cave_compass', DONE = 'xq_cave_done', RIDDLE = 'xq_cave_riddle';
-const DUNN = 'Prospector Dunn', HOLLIS = 'Researcher Hollis';
+const DUNN = 'Prospector Dunn', HOLLIS = 'Researcher Ives';
 const CLUE_LINE = 'If you want to find where those Clefairy hide, look for pink glowcaps on the north wall of Echo Basin. There\'s a crack in the rock right behind them.';
 
 async function dunn({ say, choose, flag, setFlag, gotItem, G, sfx }) {
