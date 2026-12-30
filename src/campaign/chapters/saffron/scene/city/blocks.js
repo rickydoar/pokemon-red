@@ -20,7 +20,7 @@ export const KEEP = {
   lane3: [66, 21, 88, 56],
   court: [80, 26, 112, 50],
   depot: [80, 50, 112, 84],
-  row: [-106, -42, -62, -1],
+  row: [-106, -42, -63, -2],
 };
 
 // [x0, z0, x1, z1, height, kind, extra]
@@ -49,6 +49,19 @@ const INNER = [
 const WINGS = [
   [-49.2, -4.5, -45, 4.5, 12, 'slab'], [-31, -4.5, -26.8, 4.5, 13, 'tokyo'],
   [26.8, -3.5, 32.2, 4.5, 12, 'tokyo'], [43.8, -3.5, 49.2, 4.5, 11, 'slab'],
+];
+
+// frontage along the outer avenues
+const OUTER = [
+  [-96, -1, -81, 5, 16, 'tokyo', { face: 0 }], [-80, -1, -64, 5, 18, 'slab', { face: 0 }],
+  [-96, 21, -81, 36, 26, 'deco', { face: 2 }], [-80, 21, -64, 37, 30, 'glass', { face: 2 }],
+  [-96, 38, -81, 54, 24, 'moderne'], [-80, 39, -64, 54, 22, 'bank'],
+  [64, -10, 79, 5, 30, 'deco', { face: 0 }], [80, -12, 96, 5, 26, 'stack', { face: 0 }],
+  [-16.5, -96, -8.5, -80, 30, 'tokyo', { face: 1 }], [8.5, -96, 16, -80, 34, 'deco', { face: 3 }],
+  [-16.5, -78, -8.5, -66, 36, 'glass', { face: 1 }], [8.5, -78, 14.5, -66, 28, 'tokyo', { face: 3 }],
+  [-16.5, -65, -8.5, -53.5, 32, 'bank', { face: 1 }], [8.5, -65, 14.5, -53.5, 38, 'glass', { face: 3 }],
+  [-63, -68, -48, -53.5, 30, 'moderne', { face: 0 }], [50, -68, 63, -53.5, 32, 'deco', { face: 0 }],
+  [-80, -58, -64, -43, 34, 'deco', { face: 1 }],
 ];
 
 const DIRS = [[0, 1], [1, 0], [0, -1], [-1, 0]];
@@ -91,6 +104,7 @@ export function buildBlocks(X) {
     if (cz > 50 || placed.some((t) => t.x > x0 && t.x < x1 && t.z > z0 && t.z < z1)) continue;
     put([x0, z0, x1, z1], h, 'deco');
   }
+  for (const [x0, z0, x1, z1, h, kind, o] of OUTER) put([x0, z0, x1, z1], h, kind, o);
   for (const [x0, z0, x1, z1, h, kind] of WINGS) put([x0, z0, x1, z1], h, kind, { face: 0, wing: true });
   return { put, exposure, R, r };
 }
@@ -111,7 +125,7 @@ export function fillOuter(X, { put, R, r }) {
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const x = X0 + (i + 0.5) * S, z = Z0 + (j + 0.5) * S, d = D.walk.d(x, z, 80);
     dist[j * N + i] = d;
-    if (d < 2.2) occ[j * N + i] = 1;
+    if (d < 1.8) occ[j * N + i] = 1;
     else if (!occ[j * N + i] && d < 52) cells.push(j * N + i);
   }
   cells.sort((a, b) => dist[a] - dist[b] || a - b);
@@ -128,8 +142,8 @@ export function fillOuter(X, { put, R, r }) {
     const w = Math.round(r(want[0], want[1])), h = Math.round(r(want[0], want[1]));
     let got = null;
     // grow from this cell in whichever direction fits best
-    for (let shrink = 0; shrink < 8 && !got; shrink++) {
-      const ww = Math.max(4, w - shrink), hh = Math.max(4, h - shrink);
+    for (let shrink = 0; shrink < 10 && !got; shrink++) {
+      const ww = Math.max(3, w - (shrink % 2 ? shrink : shrink >> 1)), hh = Math.max(3, h - (shrink % 2 ? shrink >> 1 : shrink));
       for (const [ox, oz] of [[0, 0], [1, 0], [0, 1], [1, 1], [0.5, 0], [0.5, 1], [0, 0.5], [1, 0.5]]) {
         const a = i - Math.round((ww - 1) * ox), b = j - Math.round((hh - 1) * oz);
         if (free(a, b, ww, hh)) { got = [a, b, ww, hh]; break; }
@@ -138,7 +152,7 @@ export function fillOuter(X, { put, R, r }) {
     if (!got) { occ[c] = 2; continue; }
     const [a, b, ww, hh] = got;
     const box = [X0 + a * S, Z0 + b * S, X0 + (a + ww) * S, Z0 + (b + hh) * S];
-    mark([box[0] - 2, box[1] - 2, box[2] + 2, box[3] + 2], 2);
+    if (near0(d)) mark(box, 2); else mark([box[0] - 2, box[1] - 2, box[2] + 2, box[3] + 2], 2);
     const cx = (box[0] + box[2]) / 2, cz = (box[1] + box[3]) / 2;
     let kind; do kind = KINDS[Math.floor(R() * KINDS.length)]; while (kind === last);
     last = kind;
@@ -169,4 +183,5 @@ export function fillOuter(X, { put, R, r }) {
   // close the view down each road out of town
   for (const [x, z, ry] of [[0, -250, 0], [-250, 13, HP], [250, 13, -HP]]) farTower(K, x, z, 16, 12, 50, R, ry);
 }
+const near0 = (d) => d < 8;
 const inKeep = (x, z, m) => Object.values(KEEP).some(([x0, z0, x1, z1]) => x > x0 - m && x < x1 + m && z > z0 - m && z < z1 + m);

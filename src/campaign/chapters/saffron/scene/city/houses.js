@@ -64,7 +64,7 @@ function hisashi(K, hw, y, dep, col) {
 }
 
 function lit(K, x0, y0, x1, y1, z, col = 0xffc880) {
-  K.mat(col, 'plain', CFX.room);
+  K.mat(mul(col, 0.72), 'plain', CFX.room);
   const ids = [[x0, y0, 0, 0], [x1, y0, 1, 0], [x1, y1, 1, 1], [x0, y1, 0, 1]].map(([x, y, u, v]) => K.rawUV(K.v(x, y, z, 0, 0, 1), u, v));
   K.quad(...ids);
 }
@@ -107,7 +107,11 @@ export function machiya(X, b, f, seed, o = {}) {
       if (!main) { lit(K, -hw * 0.5, 1.0, hw * 0.5, 2.3, 0.02, 0xe8b070); lattice(K, -hw * 0.5, hw * 0.5, 1.0, 2.3, 0.08, wood); return; }
       // entrance and shop window
       const dx = (R() < 0.5 ? -1 : 1) * (hw - 1.5), dw = 0.9;
-      lit(K, dx - dw, 0.3, dx + dw, 2.6, 0.02, 0xffb868);
+      lit(K, dx - dw, 0.3, dx + dw, 2.6, 0.02, 0xc88a50);
+      // sliding door half drawn
+      K.mat(0xe8d8b8, 'plain', CFX.room); { const ids = [[dx + 0.1, 0.9, 0, 0], [dx + dw, 0.9, 1, 0], [dx + dw, 2.6, 1, 1], [dx + 0.1, 2.6, 0, 1]].map(([a, b, u, v]) => K.rawUV(K.v(a, b, 0.04, 0, 0, 1), u, v)); K.quad(...ids); }
+      K.mat(wood, 'planks'); K.box(dx + (dw + 0.1) / 2, 0.6, 0.05, dw - 0.1, 0.6, 0.04, { b: 0, skip: 'z' });
+      lattice(K, dx + 0.1, dx + dw, 0.9, 2.6, 0.06, wood, 0.27);
       K.mat(wood, 'wood'); for (const s of [-1, 1]) blk(K, dx + s * dw, 0.2, 0.06, 0.14, 2.5, 0.14);
       K.box(dx, 2.65, 0.08, dw * 2 + 0.3, 0.16, 0.16, { b: 0 });
       K.mat(0x9a9488, 'stone'); blk(K, dx, 0, 0.3, dw * 2 + 0.2, 0.15, 0.6);
@@ -116,8 +120,9 @@ export function machiya(X, b, f, seed, o = {}) {
         lit(K, a, 0.9, c, 2.5, 0.02, 0xf0b870);
         lattice(K, a, c, 0.9, 2.5, 0.1, wood);
         // curved bamboo guard
-        K.mat(0xb89a60, 'wood');
-        K.grid(1, 4, (u, v) => [a + (c - a) * u, 0.85 * (1 - v), 0.05 + 0.45 * Math.sin(v * HP), 1 - v * 0.3], { flip: true, su: c - a, sv: 1 });
+        K.mat(0x8a7048, 'boards');
+        K.grid(1, 4, (u, v) => [a + (c - a) * u, 0.85 * (1 - v), 0.05 + 0.4 * Math.sin(v * HP), 1 - v * 0.3], { flip: true, su: c - a, sv: 1 });
+        if (HI) { K.mat(0x5a4630, 'wood'); for (let q = a; q <= c + 0.01; q += (c - a) / Math.max(2, Math.round((c - a) / 0.9))) K.tube([0, 0.33, 0.66, 1].map((v) => [q, 0.85 * (1 - v) + 0.02, 0.07 + 0.4 * Math.sin(v * HP)]), 0.03, 3); }
       }
       // hanging sign
       const name = SHOPS[seed % SHOPS.length];
@@ -187,13 +192,14 @@ export function pagoda(X, x, z, s = 1) {
       K.mat(C.gilt, 'plain', FX.gloss); const c = P(1, 1); K.ball(c[0] * 0.95, c[1] - 0.5, c[2] * 0.95, 0.15, 0.22, 0.15, 6, 4);
       K.pop();
     }
-    y += 0.6;
+    K.mat(red, 'wood'); blk(K, 0, y - 0.1, 0, w * 1.5, 1.6, w * 1.5);
+    y += 0.9;
   }
   K.mat(C.gilt, 'plain', FX.gloss);
   const pr = [[0.8, 0], [0.5, 0.8], [0.15, 1.2]];
   for (let i = 0; i < 7; i++) pr.push([0.12, 1.6 + i * 0.55], [0.45 - i * 0.03, 1.75 + i * 0.55], [0.12, 1.95 + i * 0.55]);
   pr.push([0.25, 6], [0, 7]);
-  K.lathe(0, y + 0.3, 0, pr, 8);
+  K.lathe(0, y + 0.2, 0, pr, 8);
   K.pop();
 }
 

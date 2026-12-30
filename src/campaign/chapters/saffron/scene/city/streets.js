@@ -2,6 +2,7 @@ import { rng } from '../../../../../core.js';
 import { sign } from '../../../../../hd/world/civic/common.js';
 import { FOUNTAIN } from '../../layout/city.js';
 import { ST } from './facade.js';
+import { FESTIVE_BANNERS } from './banners.js';
 import { C, FX, CFX, HP, PI, TAU, HI, blk, soft, face, BLOOMS, FESTIVE } from './util.js';
 import { streetLamp, bench, planter, planterFlowers, treeBed, grate, bollard, postBox, vending, awning, mast, cafeTable, litter, bunting, balloons, hangingBanner, blooms, rocketCrate, clockFace, shrub } from './props.js';
 
@@ -20,8 +21,8 @@ export function dresser(X) {
       const i = n++;
       X.anchors.lamps.push([x, z]);
       // pennants hang from every lamp in both states
-      F.at(x, z, ry + HP, (K, L) => { K.mat(C.brass, 'plain', FX.gloss); K.rod([0, 3.5, 0], [0, 3.5, 0.75], 0.025, 0.025, 4); K.push(0, 0, 0.42, HP); hangingBanner(L, 0, 3.5, 0, 0.6, 1.3, [0xd8503a, 0x2f8a88, 0xe0a020][i % 3], { both: true, amp: 0.06, trim: 0xfff0c8 }); K.pop(); });
-      if (i % 2 === 0) H.at(x, z, ry + HP, (K, L) => { K.mat(0x2a2a30); K.rod([0, 3.5, 0], [0, 3.5, 0.75], 0.025, 0.025, 4); K.push(0, 0, 0.42, HP); hangingBanner(L, 0, 3.5, 0, 0.6, 1.3, 0x1e1c24, { rocket: true, both: true, amp: 0.05 }); K.pop(); });
+      F.at(x, z, ry + HP, (K, L) => { K.mat(C.brass, 'plain', FX.gloss); K.rod([0, 3.5, 0], [0, 3.5, 0.75], 0.025, 0.025, 4); K.push(0, 0, 0.42, HP); hangingBanner(L, 0, 3.5, 0, 0.55, 1.4, FESTIVE_BANNERS[i % 4]); K.pop(); });
+      if (i % 2 === 0) H.at(x, z, ry + HP, (K, L) => { K.mat(0x2a2a30); K.rod([0, 3.5, 0], [0, 3.5, 0.75], 0.025, 0.025, 4); K.push(0, 0, 0.42, HP); hangingBanner(L, 0, 3.5, 0, 0.55, 1.4, 'rocket'); K.pop(); });
       return true;
     },
     tree(x, z, s = 0.72, o = {}) {
@@ -84,16 +85,17 @@ export function dressStreets(X, D) {
   // festival masts ringing the fountain
   const masts = [];
   for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * TAU + TAU / 16, r = 13.6, x = fx + Math.cos(a) * r, z = fz + Math.sin(a) * r;
+    // pairs stand wide of the four approaches
+    const a = (Math.floor(i / 2) * HP) + HP / 2 + (i % 2 ? 0.36 : -0.36), r = 14.2, x = fx + Math.cos(a) * r, z = fz + Math.sin(a) * r;
     if (!X.clear(x, z, 0.5)) continue;
     B.at(x, z, 0, (K) => mast(K, 7.5)); X.circ(x, z, 0.4); X.take(x, z, 1);
     masts.push([x, z, a]);
-    F.at(x, z, face(x, z, fx, fz), (K, L) => { hangingBanner(L, 0, 6.6, 0.25, 1.1, 3.0, [0xd8503a, 0x2f8a88, 0xe0a020, 0x5a6ac0][i % 4], { both: true, trim: 0xfff0c8, amp: 0.1 }); balloons(L, 0.3, 0.6, 0.3, 4, 2.6); });
-    H.at(x, z, face(x, z, fx, fz), (K, L) => hangingBanner(L, 0, 6.8, 0.25, 1.3, 3.6, 0x1e1c24, { rocket: true, both: true, amp: 0.08 }));
+    F.at(x, z, face(x, z, fx, fz), (K, L) => { hangingBanner(L, 0, 6.6, 0.25, 1.1, 3.0, FESTIVE_BANNERS[i % 4]); if (i % 2) balloons(L, 0.3, 0.6, 0.3, 4, 2.6); });
+    H.at(x, z, face(x, z, fx, fz), (K, L) => hangingBanner(L, 0, 6.8, 0.25, 1.3, 3.6, 'rocket'));
   }
   for (let i = 0; i < masts.length; i++) {
     const a = masts[i], b = masts[(i + 1) % masts.length];
-    if (Math.hypot(a[0] - b[0], a[1] - b[1]) > 12) continue;
+    if (Math.hypot(a[0] - b[0], a[1] - b[1]) > 14) continue;
     bunting(F, [a[0], 7.2, a[1]], [b[0], 7.2, b[1]], 1.0);
     H.K.mat(0x2a2a30); H.K.rod([a[0], 7.0, a[1]], [b[0], 7.0, b[1]], 0.02, 0.02, 3, { top: false });
     for (let k = 1; k < 5; k++) { H.K.mat(0xff3020, 'plain', CFX.pulse); H.K.phase = k * 0.2; H.K.ball(a[0] + ((b[0] - a[0]) * k) / 5, 6.85, a[1] + ((b[1] - a[1]) * k) / 5, 0.1, 0.12, 0.1, 6, 4); }
@@ -218,7 +220,7 @@ function boardArt([t, sub, bg, fg], i) {
 }
 
 function dressFronts(X) {
-  const R = rng(99), pick = (l) => l[Math.floor(R() * l.length)];
+  const R = rng(99);
   const { base: B, near: N, free: F, held: H } = X;
   let bi = 0;
   for (const f of X.anchors.fronts) {
@@ -234,20 +236,20 @@ function dressFronts(X) {
       continue;
     }
     for (let k = 0; k < f.n; k++) {
-      const x = -f.w + (k + 0.5) * f.bw, v = R(), [bg, col] = pick(SHOPCOLS), name = pick(SHOPNAMES);
+      const x = -f.w + (k + 0.5) * f.bw, v = R(), si = Math.floor(R() * SHOPNAMES.length), name = SHOPNAMES[si], [bg, col] = SHOPCOLS[si % SHOPCOLS.length];
       if (f.ground !== ST.shop) continue;
-      if (v < 0.55) N.at(f.x, f.z, f.ry, (K) => { K.push(0, 0, 0.05); awning(K, x, f.bw - 0.9, 3.55, 1.3, 0.55, col); K.pop(); });
-      if (v > 0.3 && v < 0.8) B.at(f.x, f.z, f.ry, (K, L) => sign(L, name, x, 4.0, 0.06, 3.2, 0.64, { bg, fg: '#fff2d8', style: 'serif', track: 0.06, frame: C.brass, f: 0.05, d: 0.08, px: 64 }));
+      if (v < 0.45) N.at(f.x, f.z, f.ry, (K) => { K.push(0, 0, 0.05); awning(K, x, f.bw - 0.9, 3.55, 1.3, 0.55, col); K.pop(); });
+      if (v > 0.2 && v < 0.85) B.at(f.x, f.z, f.ry, (K, L) => sign(L, name, x, 4.0, 0.06, 3.2, 0.64, { bg, fg: '#fff2d8', style: 'serif', track: 0.06, frame: C.brass, f: 0.05, d: 0.08, px: 64 }));
       // flower tubs by the door once free
       if (v > 0.6 && HI) F.at(f.x, f.z, f.ry, (K) => { for (const s of [-1, 1]) { const px = x + s * (f.bw / 2 - 0.6); K.mat(C.terra, 'clay'); K.lathe(px, 0, 0.45, [[0.2, 0], [0.28, 0.45]], 8); shrub(K, px, 0.6, 0.45, 0.3, C.leaf, { n: 5 }); blooms(K, px, 0.62, 0.45, 0.32, 0.26, 0.32, 5, BLOOMS[k % 4], 0.12); } });
     }
     // projecting blade signs, Tokyo style
-    if (f.w > 4 && (f.tower.kind === 'tokyo' || R() < 0.35)) {
-      const t = BLADES[bi++ % BLADES.length], [bg] = pick(SHOPCOLS), x = (R() < 0.5 ? -1 : 1) * (f.w - 1.2);
+    if (f.w > 4 && f.tower.h > 16 && (f.tower.kind === 'tokyo' || R() < 0.3)) {
+      const bi2 = bi++ % BLADES.length, t = BLADES[bi2], [bg] = SHOPCOLS[bi2 % SHOPCOLS.length], x = (R() < 0.5 ? -1 : 1) * (f.w - 1.2);
       B.at(f.x, f.z, f.ry, (K, L) => {
         K.mat(0x2e2a30, 'plain'); K.box(x, 10, 1.3, 0.3, 6.3, 1.5, { b: 0.03 });
         for (const y of [8, 12]) K.box(x, y, 0.4, 0.12, 0.12, 1.0, { b: 0 });
-        for (const s of [-1, 1]) { K.push(x + s * 0.16, 10, 1.3, s * HP); L.text(t, 0, 0, 0.01, 1.3, 6, { id: 'blade' + t, bg, art: bladeArt(t, bg, '#fff0c0') }, 384); K.pop(); }
+        for (const s of [-1, 1]) { K.push(x + s * 0.16, 10, 1.3, s * HP); L.text(t, 0, 0, 0.01, 1.3, 6, { id: 'blade' + t, bg, art: bladeArt(t, bg, '#fff0c0') }, 256); K.pop(); }
       });
     }
   }
@@ -265,7 +267,7 @@ function dressFronts(X) {
     if (used.some((u) => Math.hypot(u.x - b.x, u.z - b.z) < 16)) continue;
     used.push(b);
     const w = Math.min(4.2, b.w * 0.8), h = Math.min(b.h, w * 3), i = used.length;
-    H.at(b.x, b.z, b.ry, (K, L) => hangingBanner(L, 0, b.y, 0.9, w, h, 0x1c1a22, { rocket: true, amp: 0.18, at: 0.38 }));
-    F.at(b.x, b.z, b.ry, (K, L) => { for (const s of [-1, 1]) hangingBanner(L, s * w * 0.55, b.y, 0.9, w * 0.6, h * 0.85, [0xc8402e, 0x2a7a78, 0xd89a20, 0x4a5aa8][(i + (s > 0 ? 1 : 0)) % 4], { amp: 0.18, trim: 0xfff0c8 }); });
+    H.at(b.x, b.z, b.ry, (K, L) => hangingBanner(L, 0, b.y, 0.9, w, h, 'rocket'));
+    F.at(b.x, b.z, b.ry, (K, L) => { for (const s of [-1, 1]) hangingBanner(L, s * w * 0.55, b.y, 0.9, w * 0.6, h * 0.85, FESTIVE_BANNERS[(i + (s > 0 ? 1 : 0)) % 4]); });
   }
 }

@@ -43,7 +43,8 @@ vec3 sfShopCol(float h){
 `;
 
 const FRAG = /* glsl */`
-  float st = floor(vS.x + .5), acc = vS.z, seed = vS.w;
+  // snapped, since interpolation noise would scramble every hash
+  float st = floor(vS.x + .5), acc = floor(vS.z + .5), seed = floor(vS.w * 64. + .5) / 64.;
   vec3 alb = diffuseColor.rgb;
   vec2 q = vT, fw = fwidth(q), aa = clamp(fw * .75, vec2(.002), vec2(.25));
   float lod = smoothstep(.12, .45, max(fw.x, fw.y));
@@ -54,10 +55,10 @@ const FRAG = /* glsl */`
   vec3 ecol = vec3(0.);
   vec2 f = fract(q), id = floor(q), wf = f;
   vec3 c = alb;
-  float h1 = hdHash(id + seed * 17.3), h2 = hdHash(floor(id / vec2(3., 1.)) + seed * 5.1 + 3.), h3 = hdHash(vec2(id.y, seed * 9.7));
-  float litK = mix(.10, .30, uFree);
-  float on = step(h1 * .55 + h2 * .45, litK + (h3 - .5) * .25);
-  vec3 warm = mix(vec3(1.55, .92, .38), vec3(1.35, 1.12, .78), step(.7, fract(h1 * 7.3)));
+  float h1 = hdHash(mod(id, 97.) + floor(seed * 50.) * 1.37), h2 = hdHash(floor(id / vec2(3., 1.)) + floor(seed * 40.) + 3.), h3 = hdHash(vec2(id.y, floor(seed * 30.)));
+  float litK = mix(.08, .2, uFree);
+  float on = step(h1 * .4 + h2 * .6, litK + (h3 - .5) * .2);
+  vec3 warm = mix(vec3(1.35, .85, .40), vec3(1.2, 1.02, .72), step(.7, fract(h1 * 7.3)));
 
   if (st < .5) {
     // dressed stone courses
@@ -70,7 +71,7 @@ const FRAG = /* glsl */`
     float bay = sfBand(f.x, .2, .8, aa.x);
     win = sfBox(f, vec4(.24, .26, .76, .94), aa);
     float ch = abs(f.x - .5) * 1.2 + f.y;
-    vec3 sp = mix(A * .75, A * 1.25, sfBand(fract(ch * 6.), .3, .6, .1) * (1. - lod));
+    vec3 sp = mix(mix(A, alb, .25) * .8, mix(A, alb, .25) * 1.05, sfBand(fract(ch * 5.), .35, .6, .12) * (1. - lod));
     c = mix(alb, sp, bay);
     c *= 1. - .25 * sfBand(f.x, .2, .27, aa.x) - .2 * sfBand(f.y, .94, 1., aa.y) * bay;
     c *= mix(1., .9, sfBand(abs(f.x - .5), .42, .45, aa.x));
@@ -82,7 +83,7 @@ const FRAG = /* glsl */`
     c = mix(A * .8, alb * .7, .35);
     c = mix(c, alb, sfBand(f.x, .0, .05, aa.x) * .8);
     glassy = 1.; cover = .75; wf = f;
-    on = step(h2 * .7 + h1 * .3, litK * .8 + (h3 - .5) * .3);
+    on = step(h2 * .85 + h1 * .15, litK * .6 + (h3 - .5) * .2);
   } else if (st < 3.5) {
     // streamline ribbons
     win = sfBox(f, vec4(.03, .34, .97, .8), aa);
@@ -119,28 +120,45 @@ const FRAG = /* glsl */`
     wf = (f - vec2(.1, .12)) / vec2(.8, .72); cover = .42;
   } else if (st < 6.5) {
     // shopfronts: open and glowing once free, shuttered under occupation
-    float hs = hdHash(vec2(id.x, seed * 3.1));
+    float hs = hdHash(vec2(mod(id.x, 61.), seed * 64.));
     vec3 sc = sfShopCol(hs);
     float open = sfBox(f, vec4(.08, .0, .92, .74), aa);
     float fascia = sfBox(f, vec4(.05, .78, .95, .95), aa);
     c = alb * .95;
     c = mix(c, sc, fascia);
-    float txt = sfBox(f, vec4(.25, .84, .75, .89), aa) * step(.35, hdHash(vec2(floor(f.x * 22.), hs * 50.)));
-    c = mix(c, vec3(.95, .82, .55), txt * .85 * (1. - lod));
+    float txt = sfBox(f, vec4(.08, .805, .92, .925), aa) - sfBox(f, vec4(.09, .815, .91, .915), aa);
+    vec2 em = (f - vec2(.5, .865)) * vec2(4.4, 4.6);
+    txt = max(txt, 1. - smoothstep(.16, .2, abs(em.x) + abs(em.y)));
+    txt = max(txt, sfBox(f, vec4(.25, .86, .43, .87), aa) + sfBox(f, vec4(.57, .86, .75, .87), aa));
+    c = mix(c, vec3(.85, .66, .36), clamp(txt, 0., 1.) * .8 * (1. - lod));
     float pane = sfBox(f, vec4(.11, .12, .89, .7), aa);
     float door = sfBox(f, vec4(.62, .0, .86, .62), aa);
     float gl = max(pane, door) * (1. - sfBand(f.x, .595, .62, aa.x)) * (1. - sfBand(f.y, .58, .6, aa.y) * (1. - door));
     vec3 frameC = mix(sc * .6, vec3(.12, .08, .05), .4);
     // interior with shelves of goods
     vec2 g = (f - vec2(.11, .12)) / vec2(.78, .58);
-    vec3 inside = mix(vec3(1.25, .78, .38), vec3(1.6, 1.2, .7), smoothstep(.0, 1., g.y));
-    vec2 sh = vec2(g.x * 9., g.y * 3.2);
-    float gh = hdHash(floor(sh) + hs * 31.);
-    float goods = sfBox(fract(sh), vec4(.12, .08, .88, .35 + gh * .5), vec2(.05)) * step(g.y, .75);
-    inside = mix(inside, sfShopCol(fract(gh * 5.3)) * 1.5 + .12, goods * .75 * (1. - lod));
-    inside *= 1. - .5 * sfBand(fract(sh.y), .0, .07, .03) * step(g.y, .75);
-    inside = mix(inside, vec3(1.9, 1.5, .9), (1. - smoothstep(.03, .06, length((vec2(fract(g.x * 3.), g.y) - vec2(.5, .86)) * vec2(1., 1.4)))) * (1. - lod));
-    inside = mix(inside, inside * .75, door);
+    vec3 inside = mix(vec3(.62, .36, .18), vec3(1.15, .82, .48), smoothstep(.1, .9, g.y));
+    inside *= .8 + .3 * (1. - abs(g.x - .5) * 2.);
+    float kind = fract(hs * 7.7);
+    if (kind < .5) {
+      // shelves
+      vec2 sh = vec2(g.x * 7., g.y * 3.);
+      float gh = hdHash(floor(sh) + floor(hs * 60.));
+      float goods = sfBox(fract(sh), vec4(.2, .1, .8, .4 + gh * .35), vec2(.06)) * step(g.y, .67) * step(.2, gh);
+      inside = mix(inside, mix(sfShopCol(fract(gh * 5.3 + hs)), vec3(.8, .6, .4), .35) * 1.1, goods * .7 * (1. - lod));
+      inside *= 1. - .45 * sfBand(fract(sh.y), .0, .1, .03) * step(g.y, .67);
+    } else {
+      // a few display pieces on plinths
+      vec2 sh = vec2(g.x * 3., g.y);
+      float gh = hdHash(vec2(floor(sh.x), floor(hs * 60.)));
+      vec2 e = fract(sh) - vec2(.5, 0.);
+      float plinth = sfBox(e, vec4(-.28, -.1, .28, .18 + gh * .15), vec2(.02));
+      float piece = 1. - smoothstep(.13, .16, length((e - vec2(0., .34 + gh * .15)) * vec2(1., 1.6)));
+      inside = mix(inside, vec3(.95, .85, .7), plinth * .7);
+      inside = mix(inside, sfShopCol(fract(gh * 3.1 + hs)) * 1.3, piece * .85);
+    }
+    inside = mix(inside, vec3(1.8, 1.4, .85), (1. - smoothstep(.03, .06, length((vec2(fract(g.x * 3.), g.y) - vec2(.5, .86)) * vec2(1., 1.4)))) * (1. - lod));
+    inside = mix(inside, inside * .6, door);
     float shut = step(uFree, .15 + hs * .8);
     float slat = mix(.75 + .3 * smoothstep(.2, .8, fract(f.y * 26.)), .9, lod);
     vec3 shutter = mix(vec3(.30, .30, .33), vec3(.40, .37, .33), fract(hs * 3.)) * slat;
@@ -161,12 +179,12 @@ const FRAG = /* glsl */`
   } else if (st < 10.5) {
     // corrugated warehouse cladding with a clerestory
     float k = 1. - smoothstep(.05, .25, fw.x);
-    c *= mix(1., .86 + .2 * sin(q.x * 18.), k);
+    c *= mix(1., .92 + .1 * sin(q.x * 14.), k);
     c *= 1. - .2 * sfBand(fract(q.x / 6.), .0, .03, fw.x / 6.);
     vec2 g = vec2(q.x / 3., q.y / 6.);
-    win = sfBox(fract(g), vec4(.1, .62, .9, .82), aa / vec2(3., 6.)) * step(q.y, 12.);
+    win = sfBox(fract(g), vec4(.1, .62, .9, .82), aa / vec2(3., 6.)) * step(q.y, 6.);
     win *= 1. - sfBand(fract(g.x * 4.), .0, .08, .04) * k;
-    id = floor(g); on = step(hdHash(id + seed), .35); wf = fract(g); lod = 0.;
+    id = floor(g); h1 = hdHash(id + 3.); h2 = h1; on = step(h1, .3); wf = (fract(g) - vec2(.1, .62)) / vec2(.8, .2); lod = 0.;
   } else if (st < 11.5) {
     // back walls: sparse small windows and drainpipes
     win = sfBox(f, vec4(.35, .4, .65, .75), aa) * step(.35, h1);
@@ -196,7 +214,7 @@ const FRAG = /* glsl */`
     vec2 e = abs(fract(g) - .5);
     float m = max(e.x, e.y), w = clamp(max(fw.x, fw.y) * 1.2, .005, .3);
     win = 1. - smoothstep(.43 - w, .43 + w, m);
-    id = floor(g); on = step(hdHash(id + seed * 4.), litK * .8);
+    id = floor(g); on = step(hdHash(floor(id / 2.) + seed * 4.), litK * .5);
     c = alb * 1.05; glassy = 1.; cover = .7; wf = fract(g);
   } else if (st < 15.5) {
     c *= .75 + .5 * texture2D(uNoise, wp * .6 + vHdW.z * .3).a;
@@ -215,12 +233,12 @@ const FRAG = /* glsl */`
     c = mix(alb, alb * .6, sfBand(f.x, .3, .85, aa.x));
     c *= 1. + .15 * sfBand(f.x, .0, .12, aa.x);
     glassy = 1.; cover = .5; wf = f;
-    on = step(h2 * .7 + h1 * .3, litK * .8 + (h3 - .5) * .3);
+    on = step(h2 * .85 + h1 * .15, litK * .6 + (h3 - .5) * .2);
   }
   if (glassy < 1.5 && win > 0.) {
     lit = win * on;
     vec2 w = clamp(wf, 0., 1.);
-    float blind = step(1. - fract(h1 * 13.) * .6, w.y) * step(.5, fract(h1 * 3.1));
+    float blind = step(1. - fract(h2 * 13.) * .5, w.y) * step(.6, fract(h2 * 3.1));
     ecol = warm * (.65 + .5 * smoothstep(0., 1., w.y)) * (1. - blind * .45);
     ecol *= .8 + .4 * fract(h2 * 5.);
   }
@@ -231,7 +249,7 @@ const FRAG = /* glsl */`
     lit = mix(lit, cover * avgLit, lod);
     c = mix(c, alb * .9, lod * .7);
     if (glassy < 1.5) ecol = mix(ecol, vec3(1.4, .95, .45), lod);
-    else ecol = vec3(1.3, .9, .5);
+    else ecol = mix(ecol, vec3(.9, .62, .36), lod);
   }
   c *= .94 + .12 * nz.r;
   diffuseColor.rgb = c;
@@ -242,7 +260,7 @@ const OUT = /* glsl */`
   vec3 Nw = transformDirectionByInverseViewMatrix(normal, viewMatrix);
   float fr = 1. - max(dot(Nw, Vw), 0.);
   // warm bounce between the towers keeps shaded walls golden
-  outgoingLight += diffuseColor.rgb * vec3(.16, .11, .07) * (1. - hdLit) * (1. - abs(Nw.y) * .6) * mix(.6, 1., uFree);
+  outgoingLight += diffuseColor.rgb * vec3(.10, .075, .05) * (1. - hdLit) * (1. - abs(Nw.y) * .6) * mix(.5, 1., uFree);
   if (win > .001) {
     vec3 R = reflect(-Vw, Nw);
     float jit = (fract(h1 * 5.7) - .5) * .25 * (1. - lod);
@@ -259,7 +277,7 @@ const OUT = /* glsl */`
     g *= .85 + .3 * clamp(wf.y, 0., 1.);
     float s = pow(max(dot(R, uSunDir), 0.), 40.);
     g += uSunCol * smoothstep(.3, .7, s) * .6 * hdShadow * step(.5, glassy);
-    float lk = glassy > 1.5 ? .85 : mix(.95, .7, hdLit);
+    float lk = glassy > 1.5 ? .78 : mix(.9, .6, hdLit);
     vec3 w = mix(g, ecol, clamp(lit / max(win, .001), 0., 1.) * lk);
     outgoingLight = mix(outgoingLight, w, win);
   }
@@ -331,7 +349,7 @@ export function scalePlan(P, k, c = centre(P)) { const o = P.map(([x, z]) => [c[
 export class FKit extends Kit {
   constructor(seed = 3) { super(seed); this.detail = []; }
   /** Selects a surface. */
-  s(style, col, acc = 0, seed = this.seed ?? 0.5) { this.c = rgb(col); this.layer = style; this.sway = 0; this.fx = acc; this.phase = seed; this.us = 1; this.uo = this.vo = 0; this.k = 1; return this; }
+  s(style, col, acc = 0, seed = this.seed ?? 0.5) { this.c = rgb(col); this.layer = style; this.sway = 0; this.fx = acc; this.phase = Math.round(seed * 64) / 64; this.us = 1; this.uo = this.vo = 0; this.k = 1; return this; }
   /** Marks geometry built by fn as near-only detail. */
   fine(fn) { const a = this.ni; fn(); if (this.ni > a) this.detail.push(a, this.ni); }
 

@@ -4,7 +4,7 @@ import { smooth } from '../../../../core.js';
 import { AT } from '../layout/city.js';
 import { F, has, freed } from '../layout/plan.js';
 import { reserve } from './common.js';
-import { makeCity, LO } from './city/util.js';
+import { makeCity, LO, Q } from './city/util.js';
 import { uFree } from './city/facade.js';
 import { buildBlocks, fillOuter } from './city/blocks.js';
 import { buildGround } from './city/ground.js';
@@ -18,16 +18,16 @@ import { confetti, halos, parcels } from './city/fx.js';
 // Saffron City: golden towers around Silph Co., held by Team Rocket and then free again.
 
 // The sun stands high enough to reach between the towers.
-const SUN = [0.62, 0.95, 0.5];
+const SUN = [0.7, 0.85, 0.48];
 const HELD = makeEnv({
   sunDir: SUN, sunColor: 0xe4dcf0, sunPower: 1.9, ambSky: [0.40, 0.41, 0.56], ambGround: [0.34, 0.31, 0.34], charFill: [0.08, 0.08, 0.12],
-  zenith: 0x4a5a88, horizon: 0xb8b0c0, fog: 0xa8a4b8, fogDensity: 0.0034, cloudShadow: 0.45, wind: 1.3,
+  zenith: 0x4a5a88, horizon: 0xb8b0c0, fog: 0xa8a4b8, fogDensity: 0.003, cloudShadow: 0.45, wind: 1.3,
   exposure: 0.95, bloom: 0.9, shafts: 0.5, vignette: 0.14, tint: [0.97, 0.97, 1.04],
 });
 const FREE = makeEnv({
-  sunDir: SUN, sunColor: 0xffe0b0, sunPower: 2.9, ambSky: [0.50, 0.50, 0.64], ambGround: [0.48, 0.40, 0.33], charFill: [0.05, 0.04, 0.03],
-  zenith: 0x2c74d0, horizon: 0xffe2b4, fog: 0xf0d8b4, fogDensity: 0.0022, cloudShadow: 0.2, wind: 1.1,
-  exposure: 1.04, bloom: 1.2, shafts: 1.2, vignette: 0.03, tint: [1.03, 1.0, 0.96],
+  sunDir: SUN, sunColor: 0xffe4bc, sunPower: 2.85, ambSky: [0.46, 0.49, 0.64], ambGround: [0.44, 0.39, 0.35], charFill: [0.05, 0.04, 0.03],
+  zenith: 0x2a72d0, horizon: 0xf8e4c4, fog: 0xe6d8c4, fogDensity: 0.0017, cloudShadow: 0.2, wind: 1.1,
+  exposure: 1.02, bloom: 1.1, shafts: 1.1, vignette: 0.03, tint: [1.02, 1.0, 0.98],
 });
 
 const gates = [];
@@ -97,12 +97,20 @@ export default {
     },
     after(ctx) {
       const cull = ctx.A.world?.cull, G = ctx.city.groups;
-      if (!cull) return;
-      cull.add(G.city, { lod: true, near: 70 });
-      cull.add(G.base, { lod: true, near: 40, far: 260 });
-      cull.add(G.near, { lod: true, near: 30, far: 110 });
-      cull.add(G.held, { lod: true, near: 40, far: 220 });
-      cull.add(G.free, { lod: true, near: 40, far: 220 });
+      const sets = [[G.city, 70, 0], [G.base, 35, 200], [G.near, 30, 90], [G.held, 35, 180], [G.free, 35, 180]], own = [];
+      for (const [g, near, far] of sets) {
+        for (const m of g.children) if (m.userData.lod) own.push({ l: m.userData.lod, near: near * (0.6 + 0.4 * Q) });
+        cull?.add(g, far ? { lod: true, near, far } : { lod: true, near });
+      }
+      // coarse chunks stand in until the world culler has prepared its own levels
+      ctx.city.updates.push((dt, t, cam) => {
+        if (!cam) return;
+        for (const { l, near } of own) {
+          const g = l.m.geometry; if (g !== l.hi && g !== l.lo) continue;
+          const low = l.hi.boundingBox.distanceToPoint(cam.position) > near + (l.low ? -3 : 3);
+          if (low !== l.low) { l.low = low; l.m.geometry = low ? l.lo : l.hi; }
+        }
+      });
     },
   },
 };

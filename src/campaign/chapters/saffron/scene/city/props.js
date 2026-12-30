@@ -1,6 +1,6 @@
 import { curve, sag, circlePts } from '../../../../../hd/town/kit.js';
 import { tuft, flower } from '../../../../../hd/town/parts.js';
-import { clothGrid, sync, disc } from '../../../../../hd/world/civic/common.js';
+import { disc, sync } from '../../../../../hd/world/civic/common.js';
 import { C, FX, CFX, HI, LO, HP, PI, TAU, seg, count, mul, blk, soft, quad2, FESTIVE } from './util.js';
 
 // Street furniture of Saffron. Each prop stands at the origin of K and faces +Z.
@@ -178,41 +178,13 @@ export function rocketCrate(K, x, y, z, s = 1, ry = 0) {
   K.pop();
 }
 
-/**
- * Hanging cloth banner in K's frame, top centre at (x, y, z).
- * o.rocket paints the R; o.mark paints a ginkgo sun.
- */
-export function hangingBanner(L, x, y, z, w, h, col, o = {}) {
-  const { K, F2 } = L, trim = o.trim ?? (o.rocket ? C.red : C.gilt), amp = o.amp ?? Math.min(0.25, h * 0.025);
-  K.mat(o.rocket ? 0x2a2a30 : C.brass, 'plain', FX.gloss);
-  K.rod([x - w / 2 - 0.2, y, z], [x + w / 2 + 0.2, y, z], 0.05 + w * 0.01, 0.05 + w * 0.01, 5, { bottom: true });
-  if (z > 0.15) for (const s of [-1, 1]) K.rod([x + s * w * 0.4, y, 0], [x + s * w * 0.4, y, z], 0.05, 0.05, 4, { top: false });
-  sync(K, F2, (W) => {
-    W.mat(col, 'cloth'); W.phase = W.R();
-    const tail = w * 0.3;
-    const P = (u, v, e = 0) => [x + (u - 0.5) * w, y - v * h + (o.rocket ? (1 - Math.abs(u - 0.5) * 2) : Math.abs(u - 0.5) * 2) * tail * v * v, z + e];
-    const A = (u, v) => amp * v * v, D = (u, v) => v * h * 0.6;
-    const nv = LO ? 4 : 8;
-    clothGrid(W, 4, nv, (u, v) => P(u, v), A, D);
-    const sides = o.both ? [0.03, -0.03] : [0.03];
-    for (const e of sides) {
-      W.col(trim);
-      for (const [a, b] of [[0.05, 0.11], [0.89, 0.95]]) clothGrid(W, 1, nv, (u, v) => P(a + (b - a) * u, v, e), A, D);
-      clothGrid(W, 4, 1, (u, v) => P(u, 0.06 + v * 0.03, e), A, D);
-      const cv = o.at ?? 0.4, s = w * 0.62, flip = e < 0 ? -1 : 1;
-      const vert = (a, b) => { const u = 0.5 + (a * flip) / w, v = cv - b / h, q = P(u, v, e * 1.3); W.sway = A(u, v); W.fx = D(u, v); return W.v(q[0], q[1], q[2], 0, 0, 1); };
-      if (o.rocket) rocketR(W, 0, 0, 0, s, 0xf02a2a, 0, vert);
-      else {
-        // ginkgo leaf over a ring
-        W.col(o.markCol ?? trim);
-        const c = vert(0, -s * 0.35), n = 10, ids = [];
-        for (let i = 0; i <= n; i++) { const a = PI * (0.15 + (0.7 * i) / n), rr = s * (i === n / 2 ? 0.62 : 0.85); ids.push(vert(Math.cos(a) * rr, -s * 0.35 + Math.sin(a) * rr)); }
-        for (let i = 0; i < n; i++) W.otri(c, ids[i], ids[i + 1]);
-        W.quad(vert(-s * 0.04, -s * 0.35), vert(s * 0.04, -s * 0.35), vert(s * 0.04, -s * 0.65), vert(-s * 0.04, -s * 0.65));
-      }
-      W.sway = 0;
-    }
-  });
+/** Hanging cloth banner in K's frame, top centre at (x, y, z). design: a key of the banner designs. */
+export function hangingBanner(L, x, y, z, w, h, design = 'rocket', amp = Math.min(0.3, h * 0.035)) {
+  const { K } = L, r = 0.03 + w * 0.015;
+  K.mat(design === 'rocket' ? 0x2a2a30 : C.brass, 'plain', FX.gloss);
+  K.rod([x - w / 2 - 0.15, y, z], [x + w / 2 + 0.15, y, z], r, r, 5, { bottom: true });
+  if (z > 0.15) for (const s of [-1, 1]) K.rod([x + s * w * 0.4, y, 0], [x + s * w * 0.4, y, z], r * 0.8, r * 0.8, 4, { top: false });
+  L.banner(K, x, y, z, w, h, design, amp);
 }
 
 /** Pennant string. */
@@ -244,7 +216,7 @@ export function balloons(L, x, y, z, n = 5, h = 2.4, cols = FESTIVE) {
       const a = i * 2.4, d = i ? 0.38 : 0, bx = Math.cos(a) * d, bz = Math.sin(a) * d, by = h + (i ? -0.15 - (i % 3) * 0.22 : 0.25);
       R.mat(0xf4f0e8); R.rod([0, 0, 0], [bx, by - 0.35, bz], 0.008, 0.008, 3, { top: false });
       R.mat(cols[(i + Math.abs(Math.floor(x + z))) % cols.length], 'plain', FX.gloss);
-      R.lathe(bx, by - 0.38, bz, [[0.02, 0], [0.06, 0.04], [0.03, 0.07], [0.2, 0.2], [0.29, 0.42], [0.25, 0.62], [0.13, 0.73], [0, 0.76]], seg(10, 7), { crease: 0 });
+      R.lathe(bx, by - 0.36, bz, [[0, 0, 0.8], [0.05, 0.03, 0.8], [0.17, 0.13, 0.85], [0.26, 0.28, 0.95], [0.28, 0.42], [0.24, 0.56], [0.14, 0.66], [0, 0.7]], seg(12, 8), { crease: 0 });
     }
   }, 0.06);
 }
@@ -264,7 +236,7 @@ export function awning(K, x, w, y, dep, drop, c1, c2 = 0xfff4e0) {
 
 /** Tall festival pole. */
 export function mast(K, h = 7) {
-  K.mat(C.stone, 'stone'); K.lathe(0, -0.05, 0, [[0.45, 0, 0.7], [0.45, 0.5], [0.35, 0.6], [0, 0.6]], 8);
+  K.mat(C.stone, 'stone'); K.lathe(0, -0.05, 0, [[0.36, 0, 0.7], [0.36, 0.4], [0.28, 0.5], [0, 0.5]], 8);
   K.mat(C.ivory, 'plain', CFX.enamel); K.lathe(0, 0.5, 0, [[0.12, 0], [0.08, h - 0.5]], 8);
   K.mat(C.gilt, 'plain', FX.gloss); K.ball(0, h + 0.15, 0, 0.2, 0.2, 0.2, 8, 6);
   for (const y of [1.2, h - 1]) K.lathe(0, y, 0, [[0.14, 0], [0.14, 0.15]], 8);

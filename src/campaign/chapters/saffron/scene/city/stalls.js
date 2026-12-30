@@ -97,7 +97,7 @@ function stall(K, L, kind, name, col, i) {
   // canopy
   K.push(0, 0, -1.05); awning(K, 0, 4.1, 3.15, 2.3, 0.55, col); K.pop();
   const hex = '#' + col.toString(16).padStart(6, '0');
-  sign(L, name, 0, 3.5, -0.9, 3.0, 0.6, { bg: '#fff6e6', fg: hex, style: 'round', frame: C.woodDark, tex: 'wood', f: 0.07, px: 64 });
+  sign(L, name, 0, 3.5, -0.9, 3.0, 0.6, { bg: '#fff6e6', fg: hex, style: 'round', frame: C.woodDark, tex: 'wood', f: 0.07, d: 0.06, px: 64 });
   K.mat(C.woodDark, 'wood'); for (const s of [-1, 1]) blk(K, s * 1.2, 3.0, -0.88, 0.08, 0.3, 0.08);
   goods(K, kind, i);
   if (kind === 'noodles' || kind === 'dango') for (const s of [-1, 1]) chochin(K, s * 1.6, 2.2, 1.0, 0.7, 0xff5a30);
@@ -105,6 +105,14 @@ function stall(K, L, kind, name, col, i) {
   if (kind === 'balloons') { balloons(L, -1.85, 2.6, 0.85, 7, 2.2); balloons(L, 1.85, 2.6, 0.85, 6, 1.8); }
   else if (i % 2 === 0 || kind === 'flowers') balloons(L, i % 4 ? 1.85 : -1.85, 2.6, 0.85, 5, 1.9);
   if (kind === 'fruit' || kind === 'noodles') box(K, 1.3, 0, -0.4, 0.6);
+  // the back is dressed too, for the stalls that face away from the square
+  K.push(0, 0, -0.99, PI);
+  K.mat(col, 'cloth'); K.box(0, 1.3, 0.01, 3.3, 1.5, 0.02, { b: 0, skip: 'z' });
+  sign(L, name, 0, 1.6, 0.03, 3.0, 0.6, { bg: '#fff6e6', fg: hex, style: 'round', f: 0, px: 64 });
+  sign(L, name, 0, 3.5, -0.07, 3.0, 0.6, { bg: '#fff6e6', fg: hex, style: 'round', f: 0, px: 64 });
+  for (let k = 0; k < 5; k++) { shrub(K, -1.4 + k * 0.7, 0.75, 0.12, 0.25, C.leaf, { n: 4 }); blooms(K, -1.4 + k * 0.7, 0.77, 0.12, 0.27, 0.22, 0.27, 5, BLOOMS[(k + i) % 4], 0.12); }
+  K.mat(wood, 'planks'); K.box(0, 0.55, 0.12, 3.5, 0.25, 0.3, { b: 0 });
+  K.pop();
 }
 
 // ---------------- occupied ----------------
@@ -124,7 +132,7 @@ function beacon(K, x, y, z) {
 }
 function standard(K, L, x, z, h = 4.2) {
   K.mat(0x2a2a30, 'plain', FX.gloss); K.cyl(x, 0, z, 0.06, 0.05, h, 6); K.cyl(x, 0, z, 0.25, 0.2, 0.2, 8);
-  K.push(x, 0, z); hangingBanner(L, 0, h - 0.2, 0.1, 1.0, 1.9, 0x1e1c24, { rocket: true, both: true, amp: 0.08 }); K.pop();
+  K.push(x, 0, z); hangingBanner(L, 0, h - 0.2, 0.1, 0.85, 2.1, 'rocket'); K.pop();
 }
 function fence(K, w, z) {
   K.mat(0x3a3a44, 'plain', FX.gloss);

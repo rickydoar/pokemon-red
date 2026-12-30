@@ -7,7 +7,7 @@ import { PARK } from '../../layout/city.js';
 import { ST, rectPlan } from './facade.js';
 import { machiya, pagoda, torii, cottage, warehouse, container, kawara } from './houses.js';
 import { C, FX, CFX, HP, PI, TAU, LO, HI, count, blk, soft, face, FESTIVE, BLOOMS } from './util.js';
-import { lanternString, toro, box, drum, sack, rocketCrate, rocketR, hangingBanner, bunting, balloons, shrub, blooms, mast, clockFace, vending, planter } from './props.js';
+import { cafeTable, lanternString, toro, box, drum, sack, rocketCrate, rocketR, hangingBanner, bunting, balloons, shrub, blooms, mast, clockFace, vending, planter } from './props.js';
 
 // The neighbourhoods off the main streets.
 
@@ -100,7 +100,7 @@ function park({ X, D, R, r, pick, B, K, F }) {
 
   // benches and lamps beside the path
   for (const [x, zz, ry] of [[-47, 66, HP], [-41, 74, -HP], [-26, 65.5, -0.6], [-57, 60.8, 0], [-48, 84, HP]]) D.bench(x, zz, ry, { mow: true });
-  for (const [x, zz] of [[-38, 60], [-47, 72], [-41.5, 82], [-25, 70], [-60, 66.5]]) D.lamp(x, zz, 0, { single: true, h: 3.6 });
+  for (const [x, zz] of [[-37, 60.5], [-47.5, 72], [-41.5, 82], [-25, 70], [-60, 66.5]]) D.lamp(x, zz, 0, { single: true, h: 4.0, force: true });
   // leaf piles the groundskeeper raked
   for (const [x, zz] of [[-33, 62.5], [-50, 66], [-24, 84]]) {
     K.mat(0xe8a020, 'leaf', FX.leaf); tuft(K, x, 0.1, zz, 1.0, 0.5, 0.9, 24);
@@ -112,7 +112,7 @@ function park({ X, D, R, r, pick, B, K, F }) {
   }
   // stone lanterns mark the end of the path
   for (const s of [-1, 1]) D.prop(-45 + s * 2.6, 87.5, 0, 0.4, (P) => toro(P, 1.1));
-  bunting(F, [-38, 3.5, 60], [-47, 3.5, 72], 1.2); bunting(F, [-47, 3.5, 72], [-41.5, 3.5, 82], 1.0);
+  bunting(F, [-37, 4.2, 60.5], [-47.5, 4.2, 72], 0.8); bunting(F, [-47.5, 4.2, 72], [-41.5, 4.2, 82], 0.8);
 }
 
 // ---------------- South Market ----------------
@@ -148,7 +148,7 @@ function market({ X, D, B, K, F, H }) {
     P.mat(0xffc880, 'plain', CFX.lamp); P.box(0, 5.1, 0.28, 3.2, 0.8, 0.08, { b: 0 });
     P.mat(C.brass, 'plain', FX.gloss); P.box(0, 2.2, 0.35, 0.1, 4.4, 0.06, { b: 0 });
   });
-  H.at(cx, 80.5, PI, (P, L) => { hangingBanner(L, 0, 14.2, 0.8, 3.6, 7.5, 0x1c1a22, { rocket: true, amp: 0.15 }); });
+  H.at(cx, 80.5, PI, (P, L) => { hangingBanner(L, 0, 14.2, 0.8, 3.6, 7.5, 'rocket'); });
   for (const s of [-1, 1]) flagPole(F, cx + s * 16, 12.8, 81.5, 5, 2.6, 1.6, [0xd8503a, 0xfff4e0, 0xf0c050]);
 
   // entrance arch from the south street
@@ -176,10 +176,14 @@ function market({ X, D, B, K, F, H }) {
     H.at(x, z, 0.3, (P) => { rocketCrate(P, 0, 0, 0, 1.2); rocketCrate(P, 0.1, 1.02, 0, 0.8, 0.5); });
   }
   D.bench(9, 79.2, PI, { force: true });
+  // café tables and a produce cart along the open north side
+  for (const [x, z, c] of [[-4.3, 60, 0xd8503a], [22, 60, 0x2f8a88], [-4.3, 69.5, 0xe0a020]]) D.prop(x, z, x, 1.0, (P) => cafeTable(P, c), { force: true });
+  D.cache(-6.9, 74, HP); D.cache(24.9, 74, -HP);
+  for (const x of [-5, 23]) D.planter(x, 57, 0, 3, 0.9, { force: true });
 }
 
 // ---------------- Lantern Lane ----------------
-function lane({ X, B, F, H }) {
+function lane({ X, B, K, F, H }) {
   let s = 1;
   const M = (b, f, o) => machiya(X, b, f, s++, o);
   // inside the loop
@@ -197,6 +201,9 @@ function lane({ X, B, F, H }) {
   M([81, 46.2, 87.4, 52.4], 3); M([81, 52.8, 87.4, 59.2], 3);
   M([81, 66.8, 87.2, 72.5], 3); M([81, 72.9, 87.2, 78.6], 3);
 
+  // close the gap between the ring road and the quarter
+  for (const z of [21.2, 56.2]) { K.mat(0xe6d2b0, 'plaster'); blk(K, 64.6, -0.2, z, 4, 3.2, 0.5); K.push(64.6, 0, z); kawara(K, 2, 0.25, 3, 0.4, 0x4e5664, { over: 0.4, gover: 0.1, lift: 0, plain: true }); K.pop(); X.rect(64.6, z, 2, 0.3, 0, 3); }
+  for (let z = 25; z < 54; z += 7) X.tree('maple', 64.6, z, 0.7);
   // gates into the quarter
   B.at(43, 57.5, 0, (P, L) => { torii(P, 3.4, 5.6); for (const f of [0, PI]) { P.push(0, 0, 0, f); sign(L, 'LANTERN LANE', 0, 5.05, 0.16, 2.6, 0.6, { bg: '#2a1e18', fg: '#f4d070', style: 'serif', frame: 0xc8a040, f: 0.05, d: 0.05, px: 64 }); P.pop(); } });
   B.at(77, 22, 0, (P, L) => { torii(P, 3.4, 5.6); for (const f of [0, PI]) { P.push(0, 0, 0, f); sign(L, 'LANTERN LANE', 0, 5.05, 0.16, 2.6, 0.6, { bg: '#2a1e18', fg: '#f4d070', style: 'serif', frame: 0xc8a040, f: 0.05, d: 0.05, px: 64 }); P.pop(); } });
@@ -214,7 +221,7 @@ function lane({ X, B, F, H }) {
   // odds and ends against the walls, outside the walkable strip
   const nook = (x, z, ry, fn) => B.at(x, z, ry, fn);
   nook(39.6, 64.2, HP, (P) => barrel(P, 0.8)); nook(46.5, 64, 0, (P) => { box(P, 0, 0, 0, 0.7); box(P, 0, 0.7, 0, 0.5, 0xb07a48, 0.5); });
-  nook(73.5, 39.2, -HP, (P) => vending(P, 0xd8483a)); nook(51.6, 78.6, 0, (P) => { barrel(P, 0.8, 0x8a6a48); P.push(0.8, 0, 0); barrel(P, 0.7); P.pop(); });
+  nook(73.5, 48.2, HP, (P) => vending(P, 0xd8483a)); nook(51.6, 78.6, 0, (P) => { barrel(P, 0.8, 0x8a6a48); P.push(0.8, 0, 0); barrel(P, 0.7); P.pop(); });
   nook(61, 78.6, 0, (P) => toro(P, 0.8)); nook(73.6, 30.2, 0, (P) => toro(P, 0.8));
   for (const [x, z] of [[39.5, 60], [46.5, 68], [56, 78.6], [68, 78.6], [73.5, 45], [80.5, 26], [80.5, 55], [73.5, 60]]) {
     X.tree('bush', x, z, 0.55);
@@ -230,7 +237,7 @@ function lane({ X, B, F, H }) {
 
 // ---------------- depot ----------------
 function depot({ X, B, K, F, H }) {
-  warehouse(X, [100.8, 52, 112, 74], 3, 9, 0xb8a890, { sign: 'SAFFRON FREIGHT', doors: 2 });
+  warehouse(X, [100.8, 52, 112, 74], 3, 9, 0xc0a888, { sign: 'SAFFRON FREIGHT', doors: 2 });
   warehouse(X, [88, 72.8, 100.5, 83], 2, 7.5, 0x9aa4a8, { doors: 1, door: 0x6a7a8a });
   warehouse(X, [88, 47.5, 100.5, 53.4], 0, 6.5, 0xa89080, { doors: 1 });
   // gantry over the entrance
@@ -262,7 +269,7 @@ function depot({ X, B, K, F, H }) {
   X.rect(95.5, 71.2, 1.6, 0.6);
   H.at(95.5, 71.2, PI, (P) => { rocketCrate(P, -1, 0, 0, 1.1); rocketCrate(P, 0.15, 0, 0, 1.1, 0.1); rocketCrate(P, 1.15, 0, 0, 0.9, -0.2); rocketCrate(P, -0.5, 0.94, 0, 1.0, 0.3); });
   F.at(95.5, 71.2, PI, (P) => { for (let i = 0; i < 3; i++) { P.push(-1 + i, 0, 0); pallet(P); P.pop(); } for (let i = 0; i < 6; i++) sack(P, -1.1 + (i % 3) * 1.05, 0.16 + Math.floor(i / 3) * 0.3, 0, [0xd8c8a0, 0xc8b088, 0xe0d0b0][i % 3]); });
-  H.at(100.8, 63, -HP, (P, L) => hangingBanner(L, 0, 8.6, 2.2, 3, 4, 0x1c1a22, { rocket: true, amp: 0.1 }));
+  H.at(100.8, 63, -HP, (P, L) => { for (const q of [-1, 1]) hangingBanner(L, q * 8.6, 8.4, 0.5, 1.8, 5, 'rocket'); });
   H.at(91.3, 56.62, 0, (P) => rocketR(P, 0, 1.3, 0.03, 1.8));
   H.at(91.3, 55.4, 0.05, (P) => rocketR(P, 0, 3.9, 1.25, 1.8));
   F.at(91.3, 55.4, 0.05, (P, L) => sign(L, 'OPEN FOR BUSINESS', 0, 3.9, 1.26, 4.6, 0.9, { bg: '#fff6e6', fg: '#2f7a58', style: 'round', f: 0, px: 64 }));
@@ -300,7 +307,7 @@ function row({ X, D, B, K, F, H }) {
   D.tree(-82.3, -29.8, 0.62, { bed: 1.2, kind: 'blossom', force: true });
   D.tree(-82.3, -12.2, 0.6, { bed: 1.2, kind: 'ginkgo', force: true });
   D.bench(-93.5, -31.2, 0, { force: true }); D.bench(-95.2, -19.5, HP, { force: true }); D.bench(-86, -10.8, PI, { force: true });
-  D.lamp(-80.6, -24.8, HP, { single: true, h: 3.4, force: true }); D.lamp(-80.6, -17.2, HP, { single: true, h: 3.4, force: true });
+  D.lamp(-79.4, -24.7, 0, { single: true, h: 3.4, force: true }); D.lamp(-79.4, -17.3, 0, { single: true, h: 3.4, force: true });
   // laundry strung high across the lane
   for (const x of [-76, -67]) {
     const W = X.cloth;
@@ -308,7 +315,8 @@ function row({ X, D, B, K, F, H }) {
     for (let i = 0; i < 6; i++) { W.push(x + 0.15 + i * 0.14, 5.0, -24 + i * 1.2, HP - 0.11); clothPanel(W, 0.9, i % 2 ? 0.7 : 1.0, [0xfff8ec, 0xe87a8a, 0x6aa8d8, 0xf6c445, 0x8ac88a, 0xc8a0e8][(i + (x & 3)) % 6], { nu: 3, nv: 3, amp: 0.25 }); W.pop(); }
   }
   // a little stage for Mimic Mara
-  B.at(-90.5, -22, HP, (P) => { P.mat(0xc86a8a, 'cloth'); P.lathe(0, 0.02, 0, [[1.6, 0.02], [0, 0.02]], 20); P.mat(0xfff0e0); P.lathe(0, 0.045, 0, [[1.3, 0], [1.1, 0]], 20); });
+  B.at(-88, -22, HP, (P) => { P.mat(0xc86a8a, 'cloth'); P.lathe(0, 0.02, 0, [[1.8, 0.02], [0, 0.02]], 24); P.mat(0xfff0e0); P.lathe(0, 0.045, 0, [[1.6, 0], [1.45, 0]], 24); });
+  for (const [x, z] of [[-91.5, -27], [-86.5, -15.5]]) D.planter(x, z, 0, 2.4, 1.0, { force: true, col: 0xd8b8a0 });
   bunting(F, [-96.5, 5.5, -32.5], [-80, 5.5, -10], 1.5); bunting(F, [-96.5, 5.5, -9.5], [-80, 5.5, -32], 1.5);
   balloons(F, -82.3, 0.6, -28.7, 5, 2.4, [0xff8ab0, 0xfff4f0, 0xc8a0ff]);
   H.at(-95.5, -27.5, HP, (P) => { rocketCrate(P, 0, 0, 0, 0.8); });
@@ -326,11 +334,11 @@ function courtyard({ X, B, K, R, r, pick }) {
     let d = 5; while (d < 14 && T.d(cx + dx * d, cz + dz * d) < 1.0) d += 0.25;
     ring.push(d < 12 ? [cx + dx * d, cz + dz * d] : null);
   }
-  const mossy = [0x9a9484, 0x8a8678, 0xa8a08c, 0x8e9078];
+  const mossy = [0xa89c88, 0x9c9280, 0xb0a48e, 0x98a080];
   const wallSeg = (a, b, h) => {
     const len = Math.hypot(b[0] - a[0], b[1] - a[1]), ang = Math.atan2(-(b[1] - a[1]), b[0] - a[0]);
     K.push((a[0] + b[0]) / 2, 0, (a[1] + b[1]) / 2, ang);
-    K.mat(pick(mossy), 'masonry'); blk(K, 0, -0.3, 0, len + 0.25, h + 0.3, 0.7, 0.35);
+    K.mat(pick(mossy), 'masonry'); K.us *= 1.6; blk(K, 0, -0.3, 0, len + 0.25, h + 0.3, 0.7, 0.35);
     K.mat(0x6a8a48, 'leaf', FX.leaf); K.box(0, h + 0.03, 0, len + 0.3, 0.14, 0.8, { b: 0.04 });
     K.pop();
     X.rect((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, len / 2 + 0.1, 0.4, ang, h);
@@ -376,29 +384,40 @@ function courtyard({ X, B, K, R, r, pick }) {
     const x = cx + (p[0] - cx) * 0.9, z = cz + (p[1] - cz) * 0.9, v = R();
     if (Math.hypot(x - 103, z - 33) < 2.5) continue;
     if (v < 0.45) X.tree('bush', x, z, r(0.7, 1.1)); else if (v < 0.8) X.tree('fern', x, z, r(1, 1.5)); else X.tree('rock', x, z, r(0.5, 0.9));
-    if (i % 3 === 0 && HI) B.at(p[0], p[1], face(p[0], p[1], cx, cz), (P) => { P.push(0, 0, 0.3); ivy(P, 0, 0.2, 2.4, 1.0, i % 2 ? FLOWERS[2] : null); P.pop(); });
+    if (i % 4 === 0 && HI) B.at(p[0], p[1], face(p[0], p[1], cx, cz), (P) => { P.push(0, 0, 0.3); for (const o of [-0.6, 0, 0.6]) ivy(P, o, 0.2 + Math.abs(o), 2.2 - Math.abs(o), 1.3, o ? null : FLOWERS[2]); P.pop(); });
   }
-  for (let i = 0; i < count(26); i++) { const a = r(0, TAU), d = r(3, 6.3), x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d; if (Math.hypot(x - WELL[0], z - WELL[1]) > 2.2 && Math.hypot(x - 103, z - 33) > 1.5) X.tree(i % 5 ? 'flowers' : 'glowshroom', x, z, r(0.9, 1.3), { tint: i % 5 ? pick([3, 4, 0]) : undefined }); }
+  for (let i = 0; i < count(16); i++) { const a = r(0, TAU), d = r(3, 6.3), x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d; if (Math.hypot(x - WELL[0], z - WELL[1]) > 2.2 && Math.hypot(x - 103, z - 33) > 1.5) X.tree(i % 6 ? 'flowers' : 'glowshroom', x, z, r(0.8, 1.1), { tint: i % 6 ? pick([3, 4, 0]) : undefined }); }
   for (const [x, z] of [[97.5, 31.5], [105, 37.5]]) { B.at(x, z, 0.3, (P) => toro(P, 1)); X.circ(x, z, 0.4); }
   // stepping stones
-  for (let i = 1; i < pts.length - 1; i++) { const p = pts[i]; K.mat(K.vary(0xa8a090, 0.1), 'stone'); K.push(p[0] + r(-0.3, 0.3), 0, p[1] + r(-0.3, 0.3), r(0, 3), 0, 0, [1.3, 1, 1]); K.cyl(0, -0.05, 0, 0.6, 0.55, 0.1, 8); K.pop(); }
+  for (let i = 0; i < pts.length - 2; i++) for (let k = 0; k < 3; k++) {
+    const p = pts[i], q = pts[i + 1], t = k / 3, x = p[0] + (q[0] - p[0]) * t + r(-0.2, 0.2), z = p[1] + (q[1] - p[1]) * t + r(-0.3, 0.3);
+    if (x < 81) continue;
+    K.mat(K.vary(0xa8a090, 0.1), 'stone'); K.push(x, 0, z, r(0, 3), 0, 0, [1.2, 1, 0.9]); K.cyl(0, -0.05, 0, 0.5, 0.46, 0.11, 8); K.pop();
+    X.mow(x, z, 0.6, 0.6, 0, 0.15);
+  }
 
   // the screened entrance: bushes pinch the gap and vines hang across it, with no colliders
-  const ez = 40.6;
+  const ez = 40.9;
+  // old walls close the gap up to the neighbouring houses
+  wallSeg([81.3, 37.2], [81.3, 38.2], 3.4); wallSeg([81.3, 43.6], [81.3, 46.4], 3.4);
   for (const s of [-1, 1]) {
-    X.tree('bush', 81.2, ez + s * 2.3, 1.25); X.tree('bush', 82.6, ez + 0.4 + s * 2.0, 1.1); X.tree('fern', 80.8, ez + s * 1.5, 1.3);
-    K.mat(0x8a8478, 'masonry'); blk(K, 81, -0.2, ez + s * 2.9, 0.9, 4.2, 0.9, 0.3);
+    X.tree('bush', 81.0, ez + s * 2.5, 1.15); X.tree('bush', 83, ez + 0.5 + s * 2.3, 1.0); X.tree('fern', 80.7, ez + s * 1.7, 1.2);
+    K.mat(0x9c9280, 'masonry'); K.us *= 1.6; blk(K, 81, -0.2, ez + s * 2.9, 0.9, 4.4, 0.9, 0.3);
+    B.at(80.6, ez + s * 2.9, -HP, (P) => { ivy(P, 0, 0.2, 3.8, 1.1, FLOWERS[2]); ivy(P, 0.2, 0.5, 3.2, 0.9); });
   }
+  X.tree('bush', 80.8, 45, 1.2); X.tree('bush', 80.8, 37.6, 0.8);
+  B.at(80.95, 45, -HP, (P) => { ivy(P, -0.5, 0.3, 3, 1.2); ivy(P, 0.6, 0.3, 2.6, 1.0, FLOWERS[0]); });
+  X.tree('bush', 84.5, 43.6, 1.1); X.tree('bush', 85.5, 40.2, 0.9);
   K.mat(0x6a5040, 'wood'); K.beam([81, 4.0, ez - 3.4], [81, 4.3, ez + 3.4], 0.35, 0.35, { b: 0.04 });
   K.mat(0x4a8a40, 'leaf', FX.leaf);
-  for (let i = 0; i < 9; i++) { K.col(K.vary(0x4f8a3c, 0.12)); tuft(K, 81 + r(-0.2, 0.3), 4.2 + r(-0.1, 0.2), ez - 3.2 + i * 0.8, 0.55, 0.4, 0.6, 10); }
+  for (let i = 0; i < 11; i++) { K.col(K.vary(0x4f8a3c, 0.12)); tuft(K, 81 + r(-0.2, 0.3), 4.25 + r(-0.15, 0.25), ez - 3.4 + i * 0.68, 0.6, r(0.35, 0.6), 0.6, 14); }
   const vines = count(22, 0.6);
   for (let i = 0; i < vines; i++) {
-    const z = ez - 2.8 + (5.6 * i) / (vines - 1), mid = 1 - Math.abs(z - ez) / 2.8, len = 2.6 - mid * 1.5 + r(-0.3, 0.4), x = 81 + r(-0.3, 0.6);
+    const z = ez - 2.8 + (5.6 * i) / (vines - 1), mid = 1 - Math.abs(z - ez) / 2.8, len = 3.0 - mid * 1.6 + r(-0.4, 0.4), x = 81 + r(-0.3, 0.6);
     K.phase = R(); K.mat(0x3e6a34);
     K.swayFn = (a, y) => Math.max(0, 4.1 - y) * 0.05;
     K.rod([x, 4.1, z], [x, 4.1 - len, z + 0.1], 0.02, 0.015, 3, { top: false });
-    for (let d = 0.2; d < len; d += 0.28) leaf(K, x, 4.1 - d, z + (d / len) * 0.1, r(0, TAU), 0.32, 0.24, 0.2, 0.9, pick([0x4f9a3c, 0x3e8040, 0x6aa848]), d * 0.05);
+    for (let d = 0.2; d < len; d += 0.22) leaf(K, x, 4.1 - d, z + (d / len) * 0.1, r(0, TAU), 0.38, 0.3, 0.2, 0.9, pick([0x4f9a3c, 0x3e8040, 0x6aa848]), d * 0.05);
     K.swayFn = null;
     if (i % 4 === 0) flower(K, x - 0.2, 4.1 - len * 0.6, z, 0.12, 0xc8a0ff, [-1, 0.3, 0]);
   }

@@ -7,9 +7,9 @@ import { clockFace, hangingBanner, shrub } from './props.js';
 // Gatehouses on the three roads out of Saffron. Local +Z faces into the city.
 
 const LOOKS = {
-  saffron_n: { name: 'NORTH GATE', to: 'ROUTE 5', acc: 0x3a7a6a, roof: C.copper, crown: 'dome' },
-  saffron_w: { name: 'WEST GATE', to: 'CELADON CITY', acc: 0x4a8a48, roof: C.gilt, crown: 'spire' },
-  saffron_e: { name: 'EAST GATE', to: 'LAVENDER TOWN', acc: 0x7a5aa8, roof: 0x8a78b8, crown: 'clock' },
+  saffron_n: { name: 'NORTH GATE', to: 'ROUTE 5', acc: 0x3a7a6a, roof: C.copper, crown: 'dome', banner: 'teal' },
+  saffron_w: { name: 'WEST GATE', to: 'CELADON CITY', acc: 0x4a8a48, roof: C.gilt, crown: 'spire', banner: 'green' },
+  saffron_e: { name: 'EAST GATE', to: 'LAVENDER TOWN', acc: 0x7a5aa8, roof: 0x8a78b8, crown: 'clock', banner: 'violet' },
 };
 const OPEN = 4.6, SPRING = 5.6, RISE = 3.0, TOP = 11.5, Z0 = -6, Z1 = 1.5, PX = 7.4, PW = 2.8;
 
@@ -114,10 +114,10 @@ export function buildGate(X, p) {
   });
 
   // state dressing
-  X.held.at(gx, gz, p.yaw, () => { for (const s of [-1, 1]) hangingBanner(X.held, s * PX, 14.6, Z1 + 0.6, 2.8, 7, 0x1e1c24, { rocket: true }); });
+  X.held.at(gx, gz, p.yaw, () => { for (const s of [-1, 1]) hangingBanner(X.held, s * PX, 14.6, Z1 + 0.6, 2.8, 7, 'rocket'); });
   X.free.at(gx, gz, p.yaw, () => {
     for (const s of [-1, 1]) {
-      hangingBanner(X.free, s * PX, 14.6, Z1 + 0.6, 2.6, 7, look.acc, {});
+      hangingBanner(X.free, s * PX, 14.6, Z1 + 0.6, 2.6, 7, look.banner);
       flagPole(X.free, s * 3.8, TOP + 2.9, zc, 4, 2.4, 1.4, [look.acc, 0xfff4e0, 0xf0c050]);
     }
   });

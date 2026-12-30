@@ -18,18 +18,20 @@ vec3 gSlab(vec2 q, vec2 sz, float aa){
 }
 vec3 gPave(vec2 q, vec2 sz, vec3 a, vec3 b, float aa){ vec3 s = gSlab(q, sz, aa); return mix(a, b, s.x) * mix(.74, 1., s.y) * mix(.95, 1., s.z); }
 
-const vec3 IVORY = vec3(.74, .64, .50), CREAM = vec3(.66, .55, .42), SAND = vec3(.56, .42, .28), AMBER = vec3(.62, .33, .10),
-  GOLD = vec3(.80, .52, .12), BRONZE = vec3(.26, .16, .10), TEAL = vec3(.10, .30, .30), ROAD = vec3(.25, .22, .22);
+const vec3 IVORY = vec3(.72, .64, .53), CREAM = vec3(.64, .56, .46), SAND = vec3(.54, .44, .33), AMBER = vec3(.60, .38, .18),
+  GOLD = vec3(.74, .52, .20), BRONZE = vec3(.34, .25, .18), TEAL = vec3(.20, .36, .35), ROAD = vec3(.24, .22, .23);
 
+vec3 gSetts(vec2 q, float aa, vec4 nz){
+  vec3 s = gSlab(q, vec2(.6, .4), aa);
+  return mix(ROAD, vec3(.31, .27, .25), s.x * .7) * (.92 + .16 * nz.r) * mix(.88, 1., s.y);
+}
 // A carriageway. u runs along, v across. hw: half width of the road. Returns colour; m = road mask.
 vec3 gRoad(float u, float v, float hw, float aa, vec4 nz, out float m){
   float e = abs(v);
   m = 1. - smoothstep(hw - aa, hw + aa, e);
   vec3 side = gPave(vec2(u, v), vec2(1.2, .8), IVORY, CREAM, aa);
   side = mix(side, SAND * (.9 + .1 * nz.g), gBand(e, hw + .9, hw + 1.25, aa) * .8);
-  vec3 road = ROAD * (.9 + .2 * nz.r) * (.96 + .08 * nz.a);
-  vec3 s = gSlab(vec2(u, v), vec2(.5, .34), aa);
-  road = mix(road, vec3(.33, .27, .23) * (.85 + .3 * s.x), .55) * mix(.8, 1., s.y);
+  vec3 road = gSetts(vec2(u, v), aa, nz);
   // dashed centre line and edge lines
   float dash = step(.45, fract(u / 6.));
   road = mix(road, vec3(.85, .62, .18), gLine(v, .07, aa) * dash * .85);
@@ -57,20 +59,20 @@ vec3 gPlaza(vec2 p, float aa, vec4 nz, out float shine){
   vec3 c = mix(IVORY, CREAM, s.x * .6 + chk * .35) * mix(.8, 1., s.y);
   vec2 g4 = abs(fract(p / 8.) - .5) * 8.;
   float grid = smoothstep(3.75 - aa, 3.75 + aa, max(g4.x, g4.y));
-  c = mix(c, SAND, grid * .8);
+  c = mix(c, SAND, grid * .55);
   vec2 dm = abs(fract(p / 8. + .5) - .5) * 8.;
-  float dia = 1. - smoothstep(.9 - aa, .9 + aa, dm.x + dm.y);
-  c = mix(c, AMBER, dia * .8);
+  float dia = 1. - smoothstep(.6 - aa, .6 + aa, dm.x + dm.y);
+  c = mix(c, AMBER, dia * .6);
 
   // processional carpet from the fountain to Silph Co. and down to the market
   float ax = abs(p.x);
   if (ax < 4.2) {
-    vec3 k = gPave(dq, vec2(1.), vec3(.78, .66, .48), vec3(.70, .56, .38), aa);
-    vec2 m = vec2(p.x, mod(p.y, 4.) - 2.);
+    vec3 k = gPave(dq, vec2(1.), vec3(.76, .67, .54), vec3(.70, .60, .47), aa);
+    vec2 m = vec2(p.x, mod(p.y, 6.) - 3.);
     float d = abs(m.x) + abs(m.y);
-    k = mix(k, TEAL, (1. - smoothstep(1.5, 1.5 + aa, d)) * .75);
-    k = mix(k, GOLD, 1. - smoothstep(.8, .8 + aa, d));
-    shine = max(shine, 1. - smoothstep(.8, .8 + aa, d));
+    k = mix(k, TEAL, gLine(d - 1.5, .14, aa) * .8);
+    k = mix(k, GOLD, 1. - smoothstep(.6, .6 + aa, d));
+    shine = max(shine, 1. - smoothstep(.6, .6 + aa, d));
     k = mix(k, BRONZE, gBand(ax, 3.3, 3.6, aa));
     k = mix(k, GOLD, gBand(ax, 3.6, 3.8, aa)); shine = max(shine, gBand(ax, 3.6, 3.8, aa));
     c = mix(c, k, 1. - smoothstep(4. - aa, 4. + aa, ax));
@@ -114,17 +116,17 @@ vec3 gPlaza(vec2 p, float aa, vec4 nz, out float shine){
     float t = clamp((r - 6.6) / (lng - 6.6), 0., 1.);
     float wdt = (1. - t) * .46;
     float ray = (1. - smoothstep(wdt - .01, wdt + .01 + aa * .3, abs(fc))) * step(6.6, r) * step(r, lng);
-    vec3 rc = mod(id, 2.) < .5 ? mix(GOLD, AMBER, step(0., fc)) : mix(TEAL * 1.3, TEAL * .8, step(0., fc));
-    k = mix(k, rc, ray * .92);
+    vec3 rc = mod(id, 2.) < .5 ? mix(GOLD, AMBER, step(0., fc)) : mix(TEAL * 1.25, TEAL * .9, step(0., fc));
+    k = mix(k, rc, ray * .8);
     sh = max(sh, ray * (1. - mod(id, 2.)));
     // fine rings
     float r1 = gLine(r - 6.7, .1, aa) + gLine(r - 10.4, .06, aa) * (1. - ray);
     k = mix(k, GOLD, clamp(r1, 0., 1.)); sh = max(sh, clamp(r1, 0., 1.));
     // outer deco fret
-    float o = gBand(r, 13.4, 14.8, aa);
-    float seg = fract(a / 6.28318 * 96.), rr = (r - 13.4) / 1.4;
-    float fret = step(.5, mod(floor(seg * 2.) + floor(rr * 3.), 2.));
-    vec3 oc = mix(BRONZE * 1.3, vec3(.78, .62, .40), mix(fret, .5, smoothstep(.05, .2, aa)));
+    float o = gBand(r, 13.6, 14.8, aa);
+    float seg = fract(a / 6.28318 * 80.), rr = (r - 13.6) / 1.2;
+    float fret = 1. - smoothstep(.3, .34 + aa, abs(seg - .5) + abs(rr - .5));
+    vec3 oc = mix(vec3(.62, .52, .40), mix(AMBER, IVORY, .35), mix(fret, .3, smoothstep(.05, .2, aa)));
     oc = mix(oc, GOLD, max(gBand(rr, 0., .12, .02), gBand(rr, .88, 1., .02)));
     k = mix(k, oc, o); sh = max(sh, o * max(gBand(rr, 0., .12, .02), gBand(rr, .88, 1., .02)));
     float w = 1. - smoothstep(14.8, 14.8 + aa, r);
@@ -183,11 +185,11 @@ const FRAG = /* glsl */`
     // junctions are plain setts
     float jx = abs(abs(p.x) - 56.), jn = abs(p.x);
     bool junc = (jx < 3.4 && (abs(p.y - 13.) < 4. || abs(p.y + 46.) < 3.4 || abs(p.y - 50.) < 3.4)) || (jn < 4. && abs(p.y + 46.) < 3.4);
-    if (junc) { vec3 s = gSlab(p, vec2(.5, .34), aa); c = mix(ROAD * (.9 + .2 * nz.r), vec3(.33, .27, .23) * (.85 + .3 * s.x), .55) * mix(.8, 1., s.y); }
+    if (junc) c = gSetts(p, aa, nz);
     // the side road keeps running across the pavement of the main one
-    if (ave && jx < 3. && abs(p.y - 13.) >= 3.6) { vec3 s = gSlab(p, vec2(.5, .34), aa); c = mix(ROAD, vec3(.33, .27, .23) * (.85 + .3 * s.x), .55) * mix(.8, 1., s.y); }
-    if (nAve && jn >= 3.6 && abs(p.y + 46.) < 3.) { vec3 s = gSlab(p, vec2(.5, .34), aa); c = mix(ROAD, vec3(.33, .27, .23) * (.85 + .3 * s.x), .55) * mix(.8, 1., s.y); }
-    if (ringX && jx < 3. && ((p.y < 0. && p.y > -43.) || (p.y > 0. && p.y < 47.))) { vec3 s = gSlab(p, vec2(.5, .34), aa); c = mix(ROAD, vec3(.33, .27, .23) * (.85 + .3 * s.x), .55) * mix(.8, 1., s.y); }
+    if (ave && jx < 3. && abs(p.y - 13.) >= 3.6) c = gSetts(p, aa, nz);
+    if (nAve && jn >= 3.6 && abs(p.y + 46.) < 3.) c = gSetts(p, aa, nz);
+    if (ringX && jx < 3. && ((p.y < 0. && p.y > -43.) || (p.y > 0. && p.y < 47.))) c = gSetts(p, aa, nz);
   } else if (sLink) {
     c = gPlaza(p, aa, nz, shine);
   } else if (gIn(p, vec4(-9., 56., 27., 81.)) > .5) {
@@ -198,11 +200,11 @@ const FRAG = /* glsl */`
     float row = floor(b.y * 3.);
     vec2 e = vec2(min(b.x, 1. - b.x) * 1.2, min(fract(b.y * 3.), 1. - fract(b.y * 3.)) * .4);
     float h = hdHash(id * 3. + row);
-    c = mix(vec3(.62, .36, .22), vec3(.72, .50, .32), h) * mix(mix(.72, 1., smoothstep(.01, .03 + aa, min(e.x, e.y))), .93, smoothstep(.06, .2, aa));
+    c = mix(vec3(.56, .40, .31), vec3(.66, .50, .39), h) * mix(mix(.72, 1., smoothstep(.01, .03 + aa, min(e.x, e.y))), .93, smoothstep(.06, .2, aa));
     vec2 q = p - vec2(8., 67.); float r = length(q), a = atan(q.y, q.x + 1e-5);
     float pet = 3.2 + .9 * cos(a * 8.);
-    c = mix(c, IVORY, (1. - smoothstep(pet, pet + aa, r)) * .85);
-    c = mix(c, GOLD, (1. - smoothstep(1.6, 1.6 + aa, r)));
+    c = mix(c, IVORY, (1. - smoothstep(pet, pet + aa, r)) * .6);
+    c = mix(c, GOLD, (1. - smoothstep(1.2, 1.2 + aa, r)) * .8);
     c = mix(c, TEAL, gLine(r - 4.8, .25, aa) * .8);
     c = mix(c, IVORY, gLine(r - 5.3, .12, aa));
     float ed = -gSd(p, vec4(-8., 50., 26., 80.));
@@ -220,9 +222,9 @@ const FRAG = /* glsl */`
     // Lantern Lane: old flagstones with a granite gutter
     bool vert = (p.x < 47. && p.y < 72.) || (p.x > 73. && p.y < 72.);
     vec2 q = vert ? vec2(p.y, p.x - (p.x < 60. ? 43. : 77.)) : vec2(p.x, p.y - 75.);
-    c = gPave(q, vec2(.9, .6), vec3(.50, .45, .40), vec3(.40, .36, .33), aa);
+    c = gPave(q, vec2(1.1, .75), vec3(.44, .41, .38), vec3(.36, .34, .32), aa);
     float e = abs(q.y);
-    vec3 gut = gPave(q + 3., vec2(1.4, .5), vec3(.62, .58, .52), vec3(.56, .52, .47), aa);
+    vec3 gut = gPave(q + 3., vec2(1.4, .5), vec3(.54, .51, .47), vec3(.49, .46, .43), aa);
     c = mix(c, gut, 1. - smoothstep(.5, .5 + aa, e));
     c = mix(c, vec3(.2, .18, .17), gLine(e - 2.5, .1, aa));
     c *= mix(1., .8, smoothstep(2.2, 3.2, e));
@@ -264,7 +266,7 @@ export function buildGround(X) {
       if (shine > .01) {
         vec3 Vw = normalize(cameraPosition - vHdW);
         float s = pow(max(dot(reflect(-Vw, vec3(0., 1., 0.)), uSunDir), 0.), 12.);
-        outgoingLight += vec3(.5, .34, .1) * shine * (.12 + s * .8 * hdShadow);
+        outgoingLight += vec3(.5, .34, .1) * shine * (.06 + s * .6 * hdShadow);
       }`,
   });
   // a coarse grid keeps interpolation and culling tidy

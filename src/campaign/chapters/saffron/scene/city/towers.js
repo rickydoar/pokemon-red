@@ -5,9 +5,9 @@ import { C, HI, LO, HP, TAU, seg, mix, mul } from './util.js';
 // Tower archetypes of Saffron: stepped deco spires, glass slabs, rounded moderne corners,
 // Tokyo pencil blocks and domed banks. Each is built in a frame whose front faces +Z.
 
-const STONES = [0xf2dfb8, 0xeac890, 0xe4b46a, 0xf6e8cc, 0xdcae78, 0xe8c4a0, 0xd8a058, 0xefe0c4, 0xcfa27a];
-const GLASS = [0xd8b070, 0x8fb8b0, 0x9aaec8, 0xc8a888, 0xa8c0a0, 0xe0c090];
-const ROOF = 0xa89880;
+const STONES = [0xf4e8d0, 0xeed6aa, 0xe6c088, 0xf8f0e0, 0xdcb48a, 0xe8cbb4, 0xd8a868, 0xe4dccb, 0xc8a088, 0xf0dcb8, 0xd6c4a4];
+const GLASS = [0xc8a878, 0x78a8b0, 0x8098c0, 0xb89880, 0x90b0a0, 0xd0b890];
+const ROOF = 0x9a9088;
 
 /** Frame on one side of a rectangle: 0 front, 1 right, 2 back, 3 left. */
 export function side(K, i, hw, hd, fn) {
@@ -23,7 +23,7 @@ export function tower(X, K, t) {
   const stone = t.stone ?? pick(STONES), trim = mix(stone, 0xfff6e4, 0.45), dark = mix(stone, 0x6a5040, 0.45);
   const acc = t.acc ?? pick([0, 0, 1, 2, 3, 5, 5, 4]);
   const metal = [C.gilt, C.copper, 0x9a6a40, 0xc87048, 0x6a80a8, C.gilt][acc];
-  const crown = acc === 1 || acc === 4 ? metal : pick([C.gilt, C.gilt, C.copper, C.brass]);
+  const crown = acc === 1 || acc === 4 ? metal : pick([C.gilt, C.brass, C.copper, 0x8a9aa8, 0xb87a48]);
   K.seed = r(0.05, 0.95);
   const kind = t.kind || pick(KINDS);
   const open = t.open || [1, 1, 1, 1];
@@ -35,7 +35,7 @@ export function tower(X, K, t) {
   (BUILD[kind] || BUILD.deco)(B);
   K.pop();
 }
-export const KINDS = ['deco', 'deco', 'glass', 'moderne', 'tokyo', 'bank', 'stack', 'slab'];
+export const KINDS = ['deco', 'deco', 'glass', 'glass', 'moderne', 'tokyo', 'bank', 'stack', 'slab'];
 
 // ---------------- shared pieces ----------------
 function mass(B, P, y0, y1, style, col = B.stone, o = {}) {
@@ -302,7 +302,7 @@ const BUILD = {
     cornice(B, P0, y1, 0.6, 0.9);
     bannerSpot(B, hw, hd, Math.min(y1 - 1.2, 18));
     const P1 = grow(P0, -0.6);
-    K.s(ST.metal, pick([C.copper, C.copper, 0xb87a48, 0x7a8aa0])); K.spire(P1, y1 + 0.4, h - y1, 0.6);
+    K.s(ST.metal, pick([C.copper, 0xa87050, 0x6a7488, 0x7a6a68])); K.spire(P1, y1 + 0.4, h - y1, 0.6);
     K.s(ST.metal, C.gilt); K.ledge(scalePlan(P1, 0.6), h + 0.3, 0.5, 0.15, { full: true });
     for (const s of [-1, 1]) K.post(s * hw * 0.4, h + 0.5, 0, 0.3, 0, 3.5, 4);
   },
@@ -320,9 +320,9 @@ export function farTower(K, x, z, hw, hd, h, R, ry = 0) {
   K.s(ST.roof, ROOF); K.lid(P, h);
   if (v < 0.35) {
     const Q2 = scalePlan(P, 0.65), h2 = h + 5 + R() * 8;
-    K.s(st, col, acc); K.walls(Q2, h, h2); K.s(ST.metal, R() < 0.7 ? C.gilt : C.copper); K.spire(Q2, h2, Math.min(hw, hd) * 1.2);
+    K.s(st, col, acc); K.walls(Q2, h, h2); K.s(ST.metal, [C.brass, C.copper, 0x8a9aa8, C.gilt][acc % 4]); K.spire(Q2, h2, Math.min(hw, hd) * 1.2);
   } else if (v < 0.6) {
-    K.s(ST.metal, C.gilt); K.spire(P, h, 4, 0.7); K.post(0, h + 4, 0, 0.6, 0, 9, 4);
+    K.s(ST.flat, mix(stone, 0x806858, 0.3)); K.spire(P, h, 4, 0.7); K.s(ST.metal, C.gilt); K.post(0, h + 4, 0, 0.6, 0, 9, 4);
   } else if (v < 0.75) {
     K.s(ST.metal, C.copper); K.dome(0, h, 0, Math.min(hw, hd) * 0.8, Math.min(hw, hd) * 0.8, 8, 3);
   } else { K.s(ST.flat, mix(stone, 0xffffff, 0.3)); K.prism(scalePlan(P, 0.5), h, h + 3); }

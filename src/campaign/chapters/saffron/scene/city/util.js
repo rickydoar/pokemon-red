@@ -5,7 +5,9 @@ import { Kit, FX, mix, mul, rgb } from '../../../../../hd/town/kit.js';
 import { label } from '../../../../../hd/town/parts.js';
 import { mesh, clothMat } from '../../../../../hd/town/mat.js';
 import { CFX, civicMat, RigidKit, waveMesh, Atlas } from '../../../../../hd/world/civic/mat.js';
+import { record, simplify, coarse } from '../../../../../hd/world/civic/lod.js';
 import { FKit } from './facade.js';
+import { bannerSet } from './banners.js';
 
 export { FX, CFX, mix, mul, rgb, Kit };
 export const PI = Math.PI, HP = PI / 2, TAU = PI * 2;
@@ -32,11 +34,39 @@ export const soft = (K, x, y, z, w, h, d, b = 0.04, ao = 0.15) => K.box(x, y + h
 /** Two-sided quad. */
 export function quad2(K, p, n, k = 1) { K.face(p, n, k); K.face(p, [-n[0], -n[1], -n[2]], k * 0.85); }
 
+/** Splits one merged mesh into square chunks that share its vertices, so each culls on its own. */
+export function chunks(m, size, pad = 0) {
+  if (!m) return [];
+  const g = m.geometry, P = g.attributes.position.array, lo = m.userData.lod?.lo;
+  const key = (I, i) => { const a = I[i] * 3, b = I[i + 1] * 3, c = I[i + 2] * 3; return Math.floor((P[a] + P[b] + P[c]) / 3 / size + 0.5) * 1000 + Math.floor((P[a + 2] + P[b + 2] + P[c + 2]) / 3 / size + 0.5); };
+  const sort = (I) => {
+    const n = I.length / 3, ks = new Int32Array(n), cnt = new Map();
+    for (let t = 0; t < n; t++) { const k = (ks[t] = key(I, t * 3)); cnt.set(k, (cnt.get(k) || 0) + 3); }
+    const out = new Map(), at = new Map();
+    for (const [k, c] of cnt) { out.set(k, new I.constructor(c)); at.set(k, 0); }
+    for (let t = 0; t < n; t++) { const k = ks[t], o = out.get(k), j = at.get(k); o[j] = I[t * 3]; o[j + 1] = I[t * 3 + 1]; o[j + 2] = I[t * 3 + 2]; at.set(k, j + 3); }
+    return out;
+  };
+  const hi = sort(g.index.array), low = lo && sort(lo.index.array), res = [];
+  const make = (I, box, sph) => { const c = new THREE.BufferGeometry(); for (const k in g.attributes) c.setAttribute(k, g.attributes[k]); c.setIndex(new THREE.BufferAttribute(I, 1)); c.boundingBox = box; c.boundingSphere = sph; return c; };
+  for (const [k, I] of hi) {
+    const box = new THREE.Box3(), { min, max } = box;
+    for (let i = 0; i < I.length; i++) { const a = I[i] * 3, x = P[a], y = P[a + 1], z = P[a + 2]; if (x < min.x) min.x = x; if (y < min.y) min.y = y; if (z < min.z) min.z = z; if (x > max.x) max.x = x; if (y > max.y) max.y = y; if (z > max.z) max.z = z; }
+    if (pad) box.expandByScalar(pad);
+    const sph = box.getBoundingSphere(new THREE.Sphere()), c = new THREE.Mesh(make(I, box, sph), m.material);
+    c.name = m.name; c.castShadow = m.castShadow; c.receiveShadow = m.receiveShadow; c.matrixAutoUpdate = false;
+    if (m.customDepthMaterial) c.customDepthMaterial = m.customDepthMaterial;
+    if (low?.get(k)?.length) c.userData.lod = { m: c, hi: c.geometry, lo: make(low.get(k), box, sph), low: false };
+    res.push(c);
+  }
+  return res;
+}
+
 /** One merged layer of scenery: solid props, waving cloth and moving parts. */
 function layer(name, seed, atlas) {
-  const K = new Kit(seed), W = new Kit(seed + 1), T = new Kit(seed + 2), rig = new RigidKit();
+  const K = new Kit(seed), W = new Kit(seed + 1), T = new Kit(seed + 2), rig = new RigidKit(), bn = bannerSet(), done = record(K);
   const L = {
-    name, K, F2: W, W, T,
+    name, K, F2: W, W, T, banner: bn.add, banners: bn.build,
     spin: (x, y, z, axis, speed, fn, swing = 0, ry = 0) => rig.part(K, x, y, z, axis, speed, fn, swing, ry),
     text: (text, x, y, z, w, h, o, px) => { T.M.copy(K.M); T.NM.copy(K.NM); label(T, atlas.get(text, w / h, o, px), x, y, z, w, h); },
     gy: () => 0,
@@ -44,11 +74,18 @@ function layer(name, seed, atlas) {
     at(x, z, ry, fn, y = 0) { K.push(x, y, z, ry); fn(K, L); K.pop(); },
     finish(group, signMat, o = {}) {
       const out = [];
-      const add = (m, suffix) => { if (!m) return; m.name = name + suffix; m.matrixAutoUpdate = false; group.add(m); out.push(m); };
-      if (K.n) add(mesh(K, civicMat(), { cast: o.cast ?? true }), '');
-      add(waveMesh(W), '-cloth');
+      const add = (m, suffix, size, pad) => {
+        if (!m) return; m.name = name + suffix; m.matrixAutoUpdate = false;
+        for (const c of size ? chunks(m, size, pad) : [m]) { group.add(c); out.push(c); }
+      };
+      const low = simplify(K, done());
+      if (K.n) { const m = mesh(K, civicMat(), { cast: o.cast ?? true }); m.userData.lod = { lo: coarse(m.geometry, low) }; add(m, '', o.size || 64); }
+      const w = waveMesh(W); if (w) w.castShadow = false;
+      add(w, '-cloth', 128, 1);
       if (T.n) add(mesh(T, signMat, { cast: false }), '-signs');
-      add(rig.build(), '-moving');
+      const r = rig.build(); if (r && o.light) r.castShadow = false;
+      add(r, '-moving', 128, 4);
+      if (L.banners) add(L.banners(), '-banners', 128, 1);
       K.release(); W.release(); T.release(); rig.release();
       return out;
     },
@@ -98,10 +135,11 @@ export function makeCity(ctx) {
   X.finish = () => {
     const signMat = atlas.material();
     const out = { base: new THREE.Group(), near: new THREE.Group(), held: new THREE.Group(), free: new THREE.Group(), city: new THREE.Group() };
-    for (const k of ['base', 'near', 'held', 'free']) { out[k].name = X[k].name; X[k].finish(out[k], signMat); root.add(out[k]); }
+    for (const k of ['base', 'near', 'held', 'free']) { out[k].name = X[k].name; X[k].finish(out[k], signMat, k === 'base' ? {} : { size: 80, light: true, cast: k !== 'near' }); root.add(out[k]); }
     const t = X.towers.build('saffron-towers'), f = X.skyline.build('saffron-skyline', false);
     if (f) f.receiveShadow = false;
-    for (const m of [t, f]) if (m) out.city.add(m);
+    for (const m of chunks(t, 110)) out.city.add(m);
+    if (f) out.city.add(f);
     root.add(out.city);
     if (X.cloth.n) { const m = mesh(X.cloth, clothMat()); m.name = 'saffron-laundry'; m.matrixAutoUpdate = false; out.base.add(m); }
     X.cloth.release();
