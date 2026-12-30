@@ -32,11 +32,11 @@ float inCut(vec2 p, vec2 n){
   float away = mix(.5, smoothstep(.15, -.35, dot(n, dir)), hasN);
   // the corridor of sight between eye and player
   float w = uInCutP.w + max(along, 0.) * .55;
-  float core = (1. - smoothstep(w, w + 1.6, side)) * smoothstep(-1.4, -.5, along) * (1. - smoothstep(reach, reach + 2., along));
-  core *= mix(smoothstep(.2, 1.4, along), 1., max(away, 1. - hasN));
+  float core = (1. - smoothstep(w + .6, w + 1.6, side)) * smoothstep(-1.6, -1., along) * (1. - smoothstep(reach + .5, reach + 1.5, along));
+  core *= mix(smoothstep(.6, 1.4, along), 1., max(away, 1. - hasN));
   // walls seen from behind, across the whole foreground
-  float wide = away * hasN * smoothstep(-.5, 1., along) * (1. - smoothstep(reach + 8., reach + 10., along)) * (1. - smoothstep(18., 20., side));
-  return clamp(max(core, wide), 0., 1.) * uInCut.w;
+  float wide = away * hasN * smoothstep(-.2, .6, along) * (1. - smoothstep(reach + 8., reach + 9., along)) * (1. - smoothstep(18., 19., side));
+  return step(.5, max(core, wide)) * uInCut.w;
 }
 `;
 
@@ -44,23 +44,17 @@ const CUT_VERT_HEAD = CUT_GLSL + 'attribute vec4 aC; attribute vec4 aN; varying 
 const CUT_VERT = /* glsl */`
   vInH = position.y - aC.z; vInCut = 0.;
   if (aC.w > .5) {
-    float k = inCut(aC.xy, aN.xy);
-    // near an outside corner both walls agree, so neither shows its cut end
-    if (aC.w < 1.5 && aN.z != 0.) { float an = aN.z; k = max(k, inCut(aC.xy, vec2(cos(an), sin(an)))); }
-    k *= aN.w;
+    float k = inCut(aC.xy, aN.xy) * aN.w;
     vInCut = k;
     if (k > 0.) {
-      float lim = mix(uInCutP.y + 1.5, uInCutP.x, k);
-      if (aC.w > 1.5) {
-        // mounted pieces sink into the wall as it drops
-        float s = smoothstep(aN.z * .7, aN.z, lim);
-        vec2 q = aC.xy + (transformed.xz - aC.xy) * mix(.0, 1., s);
-        transformed.xz = q; transformed.y = aC.z + mix(min(vInH, lim * .8), vInH, s);
-        if (s <= .001) transformed = vec3(aC.x, aC.z - 5., aC.y);
-      } else if (aC.w > 2.5) {
+      float lim = mix(uInCutP.y + .6, uInCutP.x, k);
+      if (aC.w > 2.5) {
         // stairs settle to a low flight
         float s = mix(1., min(1., aN.z), k);
         transformed.y = aC.z + (vInH > 0. ? vInH * s : vInH);
+      } else if (aC.w > 1.5) {
+        // mounted pieces leave with their wall
+        if (lim < aN.z) transformed = vec3(aC.x, aC.z - 50., aC.y);
       } else if (vInH > lim) transformed.y = aC.z + lim + (vInH - lim) * .004;
     }
   }

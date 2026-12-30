@@ -85,16 +85,19 @@ export function buildRoom(ctx, { doors: withDoors = true, defer = false, bare = 
     e.share = !cutOn || e.low ? 0 : !fixed ? 1 : gap < 14 ? 1 : 0;
     e.taken = []; e.holes = [];
   }
-  const ang = (e) => Math.atan2(e.nz, e.nx) || 1e-3;
   if (fixed && S.cutFront !== false) {
     // short jambs of a passage through a front wall stay low with it
     const jambs = plan.edges.filter((e) => !e.low && e.len < 2.6 && ((e.turnA < -0.5 && e.prev.low) || (e.turnB < -0.5 && e.next.low)));
     for (const e of jambs) { e.low = true; e.share = 0; }
   }
-  for (const e of plan.edges) {
-    if (e.share && e.turnA < -0.3 && e.prev.share) e.joinA = ang(e.prev);
-    if (e.share && e.turnB < -0.3 && e.next.share) e.joinB = ang(e.next);
-  }
+  // Walls drop in rigid blocks, so a cut never shears them.
+  const nominal = S.tall ?? 4.5, scale = H < nominal - 0.2 ? Math.max(0.55, H / nominal) : 1;
+  const bay = (S.bay || 4.5) * Math.max(0.8, scale) * (plan.total > 500 ? 1.3 : 1) / clamp(S.decor || 1, 0.5, 1.5);
+  for (const e of plan.edges) { e.nb = e.share ? Math.max(1, Math.round(e.len / bay)) : 1; e.bl = e.len / e.nb; }
+  // the showpiece wall keeps one wide block in its middle
+  const heroEdge = DR.hero && S.hero !== false ? plan.edges.filter((e) => !e.low && e.len >= 8 && (!fixed || e.nz > 0.7)).sort((a, b) => b.len - a.len)[0] : null;
+  if (heroEdge?.share) { const n = Math.max(1, Math.floor(heroEdge.len / 7.6)); heroEdge.nb = n % 2 ? n : n - 1; if (heroEdge.nb === 1 && heroEdge.len > 16) heroEdge.nb = 3; heroEdge.bl = heroEdge.len / heroEdge.nb; }
+  const blockAt = (e, t) => { const m = (clamp(Math.floor(t / e.bl), 0, e.nb - 1) + 0.5) * e.bl; return [e.ax + e.tx * m, e.az + e.tz * m]; };
 
   // ---------------------------------------------------------------- portals
   const spots = [];
@@ -142,20 +145,22 @@ export function buildRoom(ctx, { doors: withDoors = true, defer = false, bare = 
 
   function buildWalls() {
     const W = B.W, trim = DR.trim(S), pipes = DR.pipes?.(S) || [], panels = DR.panels?.(S);
-    const step = cutOn || hilly ? 1.25 : 6;
+    const step = hilly ? 1.25 : 1e3;
     const skirt = hilly ? 1.5 : 0.7;
     for (const e of plan.edges) {
       const h = e.low ? low : H, T = e.th;
       // extend into inside corners so neighbours close the gap
       const extA = e.turnA > 0.05 ? T * Math.min(1.5, Math.tan(e.turnA / 2)) : 0, extB = e.turnB > 0.05 ? T * Math.min(1.5, Math.tan(e.turnB / 2)) : 0;
-      const runs = []; let a = 0;
+      let runs = []; let a = 0;
       for (const [h0, h1] of e.holes.sort((p, q) => p[0] - q[0])) { if (h0 > a) runs.push([a, h0]); a = Math.max(a, h1); }
       if (a < e.len) runs.push([a, e.len]);
+      if (e.nb > 1) runs = runs.flatMap(([p, q]) => { const o = []; for (let i = 0; i < e.nb; i++) { const u0 = Math.max(p, i * e.bl), u1 = i === e.nb - 1 ? q : Math.min(q, (i + 1) * e.bl); if (u1 - u0 > 1e-3) o.push([u0, u1]); } return o; });
       B.onEdge(e, 0, e.share);
       if (hilly) W.baseFn = (x, z) => baseAt(e, clamp((x - e.ax) * e.tx + (z - e.az) * e.tz, 0, e.len));
       for (const k of B.kits) k.push(e.ax, 0, e.az, e.ry);
       for (const [r0, r1] of runs) {
-        const n = Math.max(1, Math.ceil((r1 - r0) / step)), L = (r1 - r0) / n;
+        if (e.share) { const [bx, bz] = blockAt(e, (r0 + r1) / 2); B.anchor(bx, bz, 0, e.nx, e.nz, 1, 0, e.share); }
+        const n = Math.max(1, Math.ceil((r1 - r0) / step - 0.01)), L = (r1 - r0) / n;
         const X = (i) => r0 + i * L, Y = (i) => baseAt(e, clamp(X(i), 0, e.len));
         const strip = (K, ya, yb, z, { back = false, top = true, bottom = false, z0 = 0, ea = 0, eb = 0, ao = 0.25 } = {}) => {
           const xs = (i) => X(i) + (i === 0 ? -ea : i === n ? eb : 0);
@@ -194,8 +199,8 @@ export function buildRoom(ctx, { doors: withDoors = true, defer = false, bare = 
           const pts = []; for (let i = 0; i <= n; i++) pts.push([X(i), Y(i) + h + py * tk, pz]);
           W.tube(pts, r, 6);
         }
-        if (panels && e.len > 1.5) {
-          const [pa, pb, pw, col] = panels, m = Math.floor((r1 - r0 - 0.4) / pw), sp = (r1 - r0) / Math.max(1, m);
+        if (panels && e.len > 1.5 && r1 - r0 > 0.8) {
+          const [pa, pb, pw, col] = panels, m = Math.max(1, Math.round((r1 - r0 - 0.2) / pw)), sp = (r1 - r0) / Math.max(1, m);
           W.m(col, F.gloss, 'wood');
           for (let i = 0; i < m; i++) { const x = r0 + (i + 0.5) * sp; W.box(x, baseAt(e, x) + ((pa + pb) / 2) * tk, 0.03, sp - 0.3, (pb - pa) * tk, 0.06, { b: 0.025, skip: 'z' }); }
         }
@@ -207,7 +212,7 @@ export function buildRoom(ctx, { doors: withDoors = true, defer = false, bare = 
     for (const e of plan.edges) {
       if (e.turnA > -0.05) continue;
       const p = e.prev, h = Math.min(e.low ? low : H, p.low ? low : H), b = baseAt(e, 0);
-      if (e.joinA) B.anchor(e.ax, e.az, b, e.nx, e.nz, 1, e.joinA, e.share); else B.anchor(e.ax, e.az, b, 0, 0, 1, 0, Math.max(e.share, p.share));
+      if (e.share) { const [bx, bz] = blockAt(e, 0); B.anchor(bx, bz, b, e.nx, e.nz, 1, 0, e.share); } else if (p.share) { const [bx, bz] = blockAt(p, p.len); B.anchor(bx, bz, b, p.nx, p.nz, 1, 0, p.share); } else B.anchor(e.ax, e.az, b, 0, 0, 1, 0, Math.max(e.share, p.share));
       const q = [[e.ax, e.az], [e.ax - p.nx * p.th, e.az - p.nz * p.th], [e.ax - (p.nx + e.nx) * e.th, e.az - (p.nz + e.nz) * e.th], [e.ax - e.nx * e.th, e.az - e.nz * e.th]];
       if (Math.abs(e.turnA) < 1.2) q.splice(2, 1);
       W.m(mul(S.wall, 0.8), 0, S.wallTex); W.slab(q, b - skirt, b + h, { b: 0 });
@@ -224,7 +229,8 @@ export function buildRoom(ctx, { doors: withDoors = true, defer = false, bare = 
     const gated = !!(p.gate || p.open || p.locked || (LINK[p.link]?.gate && LINK[p.link].a === p.area));
     const lock = gated ? new IKit(seed + 9) : null;
     const up = s.kind === 'up';
-    const anchor = () => (s.kind === 'down' || s.kind === 'exit' ? B.free(s.y) : B.anchor(s.x, s.z, s.y, e ? nx : 0, e ? nz : 0, up ? 3 : 2, up ? 0.3 : 3, share));
+    const [ax, az] = e ? blockAt(e, s.t) : [s.x, s.z];
+    const anchor = () => (s.kind === 'down' || s.kind === 'exit' ? B.free(s.y) : B.anchor(ax, az, s.y, e ? nx : 0, e ? nz : 0, up ? 3 : 2, up ? 0.35 : 3, share));
     anchor();
     if (lock) lock.tag = [...B.K.tag];
     const main = B.K, mainT = B.T;
@@ -342,15 +348,13 @@ export function buildRoom(ctx, { doors: withDoors = true, defer = false, bare = 
   // ---------------------------------------------------------------- dressing
   function dress(dens, blocked, hugged) {
     const R = rng(seed + 77);
-    const nominal = S.tall ?? 4.5, scale = H < nominal - 0.2 ? Math.max(0.55, H / nominal) : 1;
-    const bay = (S.bay || 4.5) * Math.max(0.8, scale) * (plan.total > 500 ? 1.3 : 1) / clamp(dens, 0.5, 1.5);
     const budget = Math.round(110000 * clamp(QUALITY.k, 0.5, 1.2)) * (big ? 1.5 : 1);
     B.lite = big || QUALITY.low;
     const tall = plan.edges.reduce((s, e) => s + (e.low ? 0 : e.len), 0) || 1; let walked = 0;
     const P = (e, t, d = 0) => [e.ax + e.tx * t + e.nx * d, e.az + e.tz * t + e.nz * d];
     const isTaken = (e, a, b) => e.taken.some(([p, q]) => b > p && a < q);
     const depthAt = (e, t) => { for (let d = 0.5; d < 12; d += 0.5) if (edgeD(...P(e, t, d)) > 0) return d; return 12; };
-    const place = (e, t, mode, top, fn, off = 0, k = 1) => { const [x, z] = P(e, t), y = baseAt(e, t); B.anchor(x, z, y, e.nx, e.nz, mode, top * k, e.share); B.at(x + e.nx * off, y, z + e.nz * off, e.ry, fn, k); };
+    const place = (e, t, mode, top, fn, off = 0, k = 1) => { const [x, z] = P(e, t), [bx, bz] = blockAt(e, t), y = baseAt(e, t); B.anchor(bx, bz, y, e.nx, e.nz, mode, top * k, e.share); B.at(x + e.nx * off, y, z + e.nz * off, e.ry, fn, k); };
     const lamp = (e, t, i) => place(e, t, 2, 3, () => DR.lamp(B, S, H / scale, i), 0, scale);
 
     // runs: straight edges, or chains of gently curving ones
@@ -369,9 +373,10 @@ export function buildRoom(ctx, { doors: withDoors = true, defer = false, bare = 
     // the showpiece on the most prominent wall
     let heroDone = !DR.hero || S.hero === false;
     if (!heroDone) {
-      const cand = runs.filter((r) => r.list.length === 1 && r.len >= 8).sort((a, b) => (b.len + (fixed ? b.list[0].e.nz * 20 : 0)) - (a.len + (fixed ? a.list[0].e.nz * 20 : 0)));
+      const cand = runs.filter((r) => r.list.length === 1 && r.len >= 8 && (!fixed || r.list[0].e.nz > 0.7)).sort((a, b) => (b.len + (fixed ? b.list[0].e.nz * 20 : 0)) - (a.len + (fixed ? a.list[0].e.nz * 20 : 0)));
       for (const r of cand.slice(0, 4)) {
         const e = r.list[0].e, t = e.len / 2;
+        if (e.share && e !== heroEdge) continue;
         if (isTaken(e, t - 3.6, t + 3.6) || depthAt(e, t) < 7) continue;
         if ([-2.5, 0, 2.5].some((o) => hugged(...P(e, t + o, 0.4)) || blocked(...P(e, t + o, 0.6), 0.4))) continue;
         place(e, t, 2, (H / scale) * 0.8, () => DR.hero(B, S, { H: H / scale, w: Math.min(7, e.len - 2), label: S.title ?? (D.name || AREA_INFO[D.id]?.name) }), 0, scale);
@@ -450,7 +455,7 @@ export function buildRoom(ctx, { doors: withDoors = true, defer = false, bare = 
       if (!DR.corner || S.furniture === false || nc > 10 || !clear.free(x, z, 0.6) || blocked(x, z, 0.7) || hugged(x, z) || isTaken(e, 0, 1.2) || isTaken(e.prev, e.prev.len - 1.2, e.prev.len)) continue;
       if (edgeD(e.ax + dx * 4, e.az + dz * 4) > -1.5 || wetD(x, z) < 1) continue;
       const y = ground(x, z);
-      B.anchor(e.ax, e.az, y, 0, 0, 2, 1.6, Math.max(e.share, e.prev.share));
+      { const q = e.share ? e : e.prev, [bx, bz] = blockAt(q, q === e ? 0 : q.len); B.anchor(bx, bz, y, q.nx, q.nz, 2, 1.6, q.share); }
       B.at(x, y, z, Math.atan2(dx, dz), () => DR.corner(B, S)); nc++;
     }
     B.free(0);

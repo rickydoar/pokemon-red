@@ -9,21 +9,13 @@ export { F, mix, mul, rgb, archPts, roundRect, circlePts, curve, sag, seg, Q, PI
 
 /** Kit that tags every vertex with the wall it belongs to, for the cutaway. */
 export class IKit extends CKit {
-  constructor(seed) { super(seed); this.A8 = new Float32Array(this.cap * 8); this.tag = [0, 0, 0, 0, 0, 0, 0, 0]; this.slide = null; }
+  constructor(seed) { super(seed); this.A8 = new Float32Array(this.cap * 8); this.tag = [0, 0, 0, 0, 0, 0, 0, 0]; this.baseFn = null; }
   grow() { super.grow(); const a = new Float32Array(this.cap * 8); a.set(this.A8); this.A8 = a; }
   release() { /* buffers are not shared */ }
   v(x, y, z, nx, ny, nz, u, w, k) {
     const i = super.v(x, y, z, nx, ny, nz, u, w, k), A = this.A8, t = this.tag, o = i * 8;
     for (let j = 0; j < 8; j++) A[o + j] = t[j];
-    if (this.slide) {
-      // follow the wall line so long pieces bend smoothly
-      const s = this.slide, X = this.P[i * 3], Z = this.P[i * 3 + 2];
-      const d = Math.min(s.len, Math.max(0, (X - s.ax) * s.tx + (Z - s.az) * s.tz));
-      A[o] = s.ax + s.tx * d; A[o + 1] = s.az + s.tz * d;
-      if (this.baseFn) A[o + 2] = this.baseFn(X, Z);
-      if (s.joinA && d < 1.3) { A[o] = s.ax; A[o + 1] = s.az; A[o + 6] = s.joinA; }
-      else if (s.joinB && d > s.len - 1.3) { A[o] = s.bx; A[o + 1] = s.bz; A[o + 6] = s.joinB; }
-    }
+    if (this.baseFn) A[o + 2] = this.baseFn(this.P[i * 3], this.P[i * 3 + 2]);
     return i;
   }
   mat(c, layer = 'plain', fx = 0) { return super.mat(c, typeof layer === 'number' || L[layer] !== undefined ? layer : 'plain', fx); }
@@ -68,9 +60,9 @@ export class Builder {
   pick(l) { return l[Math.floor(this.R() * l.length)]; }
 
   // ---- cutaway tagging
-  tagAll(t, slide = null) { for (const k of this.kits) { k.tag = t; k.slide = slide; } }
+  tagAll(t) { for (const k of this.kits) k.tag = t; }
   /** Long pieces along edge e. */
-  onEdge(e, base, share = 1) { this.base = base; this.tagAll([e.ax, e.az, base, share ? 1 : 0, e.nx, e.nz, 0, share], e); }
+  onEdge(e, base, share = 1) { this.base = base; this.tagAll([e.ax, e.az, base, share ? 1 : 0, e.nx, e.nz, 0, share]); }
   /** A rigid piece anchored at (x, z). mode 1 clamps, 2 hides. */
   anchor(x, z, base, nx = 0, nz = 0, mode = 2, top = 3, share = 1) { this.base = base; this.tagAll([x, z, base, share ? mode : 0, nx, nz, top, share]); }
   free(base = 0) { this.base = base; this.tagAll([0, 0, base, 0, 0, 0, 0, 0]); }
