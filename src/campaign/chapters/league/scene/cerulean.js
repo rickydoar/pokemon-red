@@ -201,7 +201,7 @@ function build(ctx) {
   A.scene.add(makeWater(T, WATER_Y, C.U, U));
   const vein = makeVein(T.way, U); A.scene.add(vein.mesh, makeWisps(vein.curve, vein.len, U));
   A.scene.add(makeSigil(mx, mz, sanctum.sigil, U, [SX, SZ, SR]));
-  const aura = makeAura(2.2, 12, 0x9060ff, U); aura.position.set(mx, 0, mz); A.scene.add(aura);
+  const aura = makeAura(2.2, 12, 0x9060ff, U); aura.position.set(mx + Math.cos(sanctum.back) * 6, 0, mz + Math.sin(sanctum.back) * 6); // behind Mewtwo, so its silhouette stays clear A.scene.add(aura);
   // a great halo stands upright behind Mewtwo, with smaller rings turning above
   const rings = [[4.6, 0.55, 0xc090ff, 32, 4.0, 0.6, 8.5], [3.4, 0.42, 0x80a0ff, 12, 4.0, 0.6, 8.2], [5.8, 0.38, 0xd090ff, 0, 4.0, 0.6, 8.8], [5, 0.4, 0x9a70ff, 20, 5, 1.3, 0]].map(([rr, w, col, n, y, tilt, d]) => {
     const m = makeHaloRing(rr, w, col, n, U), g = new THREE.Group(); g.add(m);
