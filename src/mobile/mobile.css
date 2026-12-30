@@ -212,3 +212,4 @@ html.mobile #ui .tskip { position: absolute; right: calc(var(--right) + 6px); bo
 @media (orientation: landscape) and (min-height: 700px) {
   html.mobile body.play #ui:not(:has(.overlay)):not(:has(.hud.talking)) #toasts { top: calc(var(--top) + 170px); }
 }
+@media (min-width: 700px) and (min-height: 700px) { html.mobile #ui .dialog { --w: min(720px, calc(100vw - var(--left) - var(--right))); font-size: 19px; } html.mobile #ui .choice { font-size: 17px; right: max(var(--right), calc(50vw - 360px)); } }
