@@ -1,6 +1,6 @@
 import { clamp, rand, randi, pick } from './core.js';
-import { canLearn } from './compat.js';
 import { rollShiny } from './shiny/odds.js';
+import { canLearn } from './compat.js';
 
 export const TYPES = {
   normal: ['#b8b09a', { rock: 0.5, steel: 0.5 }],

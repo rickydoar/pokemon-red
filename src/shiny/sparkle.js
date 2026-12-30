@@ -158,7 +158,7 @@ export function adorn(c, kind) {
   if (!c?.obj || c.obj.getObjectByName('shiny-sparkles')) return c;
   const k = c.scale || 1, h = c.height / k, r = c.radius / k, lo = c.float ? Math.max(0, (c.center * 2 - c.height) / k) : 0;
   // Small bodies still carry a readable shimmer.
-  const m = shimmer(kind, h, r, { lo, least: (kind === 'roam' ? 1.1 : 0.8) / (c.obj.scale.x || 1) });
+  const m = shimmer(kind, h, r, { lo, least: (kind === 'roam' ? 1.3 : 0.8) / (c.obj.scale.x || 1) });
   c.obj.add(m);
   const dispose = c.dispose; c.dispose = function (...a) { m.userData.dispose(); return dispose.apply(this, a); };
   return c;

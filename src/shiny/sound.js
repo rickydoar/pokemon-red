@@ -40,4 +40,4 @@ addSfx('shinyNear', (A) => {
   [96, 100, 103].forEach((n, i) => bell(A, bus, n, i * 0.09, 0.06, 0.9));
 });
 
-export const shinySound = (kind = 'shiny') => { try { sfx(kind); } catch (e) { /* audio is optional */ } };
+export const shinySound = (kind = 'shiny') => sfx(kind);

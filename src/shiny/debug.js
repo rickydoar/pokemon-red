@@ -28,8 +28,8 @@ export function shinyDebug({ params, rollWild, wildFight, zones }) {
     async roam(id, lv, dist = 12) {
       const m = roll(id, lv); await loadCreatures([m.id]);
       const A = G.area, P = G.player, yaw = G.cam.yaw, x = P.x - Math.sin(yaw) * dist, z = P.z - Math.cos(yaw) * dist;
-      const c = dressShiny(makeCreature(m.id, true), m, 'roam'); c.obj.scale.multiplyScalar(1.25); A.scene.add(c.obj);
-      const w = { m, c, x, z, hx: x, hz: z, yaw, t: 0 }; c.obj.position.set(x, A.ground(x, z), z); c.obj.rotation.y = yaw;
+      const c = makeCreature(m.id, true); c.obj.scale.multiplyScalar(1.25); dressShiny(c, m, 'roam'); A.scene.add(c.obj);
+      const w = { m, c, x, z, hx: x, hz: z, yaw, t: 0, settled: true }; c.obj.position.set(x, A.ground(x, z), z); c.obj.rotation.y = yaw;
       G.wilds.push(w); return w;
     },
     give(id = 'pikachu', lv = 10) { const m = roll(id, lv); addMon(m); G.refreshHud?.(); return m; },

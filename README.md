@@ -63,7 +63,9 @@ Phones and tablets get touch controls automatically. Move with the stick on the 
 
 ## Developer options
 
-Add `?low` to the URL for a lower render resolution. Add `?debug` to expose `window.DBG`, with helpers such as `DBG.quick()` (start a mid-game save), `DBG.warp(area, x, z)`, `DBG.fight({ team, biome })` and `DBG.auto()`. `?debug&shiny` makes every wild Pokémon shiny, and `DBG.shiny.fight('pikachu', 10)` starts one such battle.
+Add `?low` to the URL for a lower render resolution. Add `?debug` to expose `window.DBG`, with helpers such as `DBG.quick()` (start a mid-game save), `DBG.warp(area, x, z)`, `DBG.fight({ team, biome })` and `DBG.auto()`.
+
+`?debug&shiny` makes every wild Pokémon shiny, and `DBG.shiny.fight('pikachu', 10)` starts one such battle.
 
 The code is plain JavaScript modules built with Vite and Three.js:
 

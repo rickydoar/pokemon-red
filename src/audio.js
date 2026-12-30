@@ -62,10 +62,10 @@ const SFX = {
   surge: () => { tone(80, 0.8, { type: 'sawtooth', to: 800, vol: 0.12, lp: 2000, att: 0.3 }); hiss(0.8, { f: 200, to: 4000, att: 0.4 }); },
   coin: () => arp([83, 88], 0.07, { dur: 0.3 }),
 };
-// Lets other modules add their own effects: fn({ tone, hiss, hz, now, ctx, bus }).
-export function addSfx(n, fn) { SFX[n] = () => fn({ tone, hiss, hz, now: ctx.currentTime, ctx, bus: sfxBus }); }
 export function sfx(n) { if (!ctx || audio.silent) return; (SFX[n] || SFX.whoosh)(); }
 export function cry(no) { if (!ctx || audio.silent) return; const b = 200 + ((no * 97) % 600); tone(b, 0.18, { type: 'sawtooth', to: b * 1.6, vol: 0.1, lp: 2500 }); tone(b * 1.5, 0.3, { type: 'square', to: b * 0.7, vol: 0.07, lp: 2000, at: ctx.currentTime + 0.12 }); }
+// Lets other modules add their own effects: fn({ tone, hiss, hz, now, ctx, bus }).
+export function addSfx(n, fn) { SFX[n] = () => fn({ tone, hiss, hz, now: ctx.currentTime, ctx, bus: sfxBus }); }
 
 // original compositions: [bpm, root, scale, chord degrees, melody degrees per 8th (null rest), drums]
 const MAJ = [0, 2, 4, 5, 7, 9, 11], MIN = [0, 2, 3, 5, 7, 8, 10];

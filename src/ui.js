@@ -1,9 +1,9 @@
 import './hd/ui.css';
 import { input, hit, held, clock, wait, clamp } from './core.js';
 import { sfx, audio } from './audio.js';
+import { shinyMark } from './shiny/ui.js';
 import { G } from './state.js';
 import { typeColor, STATUS, nameOf, DEX } from './data.js';
-import { shinyMark } from './shiny/ui.js';
 
 // ---------- fonts ----------
 const FONTS = [['HD Sans', 'figtree-latin-wght-normal', '300 900', 'normal'], ['HD Punch', 'barlow-condensed-latin-800-italic', '800', 'italic'], ['HD Serif', 'cormorant-garamond-latin-wght-normal', '300 700', 'normal'], ['HD Serif', 'cormorant-garamond-latin-wght-italic', '300 700', 'italic'], ['HD Logo', 'lilita-one-latin-400-normal', '400', 'normal']];
