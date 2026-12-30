@@ -100,3 +100,10 @@ export function alongTunnel(t, step = 3) {
 
 // Box [x0, z0, x1, z1] around the walkable cave.
 export const CAVE_BOX = CAVE_TUNNELS.reduce((b, { box: [x0, z0, x1, z1] }) => [Math.min(b[0], Math.floor(x0 - 2)), Math.min(b[1], Math.floor(z0 - 2)), Math.max(b[2], Math.ceil(x1 + 2)), Math.max(b[3], Math.ceil(z1 + 2))], [-26, -56, 26, 48]);
+
+/** caveD without the hidden tunnels, for the map before they are found. */
+export function openCaveD(x, z) {
+  let best = mainD(x, z);
+  for (const t of CAVE_TUNNELS) if (t.kind !== 'hidden') best = tunnelD(t, x, z, best);
+  return best;
+}

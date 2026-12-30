@@ -5,6 +5,7 @@ import * as SL from '../layout.js';
 import { QUALITY } from '../shared.js';
 import { TRAILS, trailDist, mappedDist } from '../../explore/trails.js';
 import { drawSecretPaths, drawSecretMarks } from '../explore/maplayer.js';
+import { caveMapD } from '../explore/progress.js';
 
 // Illustrated map of Kanto painted from the baked terrain fields.
 
@@ -296,12 +297,12 @@ export function warmMap(n = 1) {
 export function mapBase() { while (!warmMap(50)); return base; }
 
 // ---------- cave ----------
-let caveCv; const CV = { x0: -76, z0: -70, w: 158, h: 140, s: 3 };
+const caveCvs = new Map(); const CV = { x0: -76, z0: -70, w: 158, h: 140, s: 3 };
 function caveBase(A) {
-  if (caveCv) return caveCv;
-  const W = CV.w * CV.s, H = CV.h * CV.s; caveCv = canvas(W, H); const g = caveCv.getContext('2d'), img = g.createImageData(W, H), D = img.data;
+  const dist = caveMapD(A); if (caveCvs.has(dist)) return caveCvs.get(dist);
+  const W = CV.w * CV.s, H = CV.h * CV.s, caveCv = canvas(W, H); caveCvs.set(dist, caveCv); const g = caveCv.getContext('2d'), img = g.createImageData(W, H), D = img.data;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const wx = CV.x0 + x / CV.s, wz = CV.z0 + y / CV.s, d = A.caveD(wx, wz), n = noise(wx * 0.3, wz * 0.3), p = (y * W + x) * 4;
+    const wx = CV.x0 + x / CV.s, wz = CV.z0 + y / CV.s, d = dist(wx, wz), n = noise(wx * 0.3, wz * 0.3), p = (y * W + x) * 4;
     let c;
     if (d < 0) { const k = smooth(0, -5, d) * 0.5 + n * 0.3; c = d > -0.5 ? [150, 160, 220] : [lerp(70, 120, k), lerp(66, 112, k), lerp(100, 150, k)]; }
     else { const k = smooth(8, 0, d); c = [lerp(16, 44, k), lerp(16, 40, k), lerp(32, 66, k)]; }
@@ -310,7 +311,7 @@ function caveBase(A) {
   g.putImageData(img, 0, 0);
   g.setTransform(CV.s, 0, 0, CV.s, -CV.x0 * CV.s, -CV.z0 * CV.s);
   g.fillStyle = 'rgba(30,28,50,.7)';
-  for (const c of A.cols) { g.beginPath(); if (c.r) g.arc(c.x, c.z, c.r, 0, 7); else g.rect(c.x - c.hw, c.z - c.hd, c.hw * 2, c.hd * 2); g.fill(); }
+  for (const c of A.cols) { if (dist(c.x, c.z) > 3) continue; g.beginPath(); if (c.r) g.arc(c.x, c.z, c.r, 0, 7); else g.rect(c.x - c.hw, c.z - c.hd, c.hw * 2, c.hd * 2); g.fill(); }
   return caveCv;
 }
 

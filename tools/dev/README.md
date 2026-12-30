@@ -10,7 +10,7 @@ node tools/dev/shot.mjs '?debug' /tmp/out script.mjs --w 960 --h 540
 - Scenes: `mon.js`, `vfx.js`, `room.js` and `world.js`. A custom scene is a module in this folder, loaded with `?s=<name>`.
 - A script exports `default async ({ eval, step, shot, page, out }) => {}`.
 - Against `?debug`, `enter(api, { area, x, z, party })` from `game.mjs` drops into a mid-game state. Pass `x` and `z`.
-- `spots.md` lists fixed NPC, pickup and sign positions.
 - `BOX=x0,z0,x1,z1 node tools/dev/shot.mjs plan /tmp/out tools/dev/plan.mjs` draws a top-down planning map.
 - `SET=forest node tools/dev/shot.mjs '?debug' /tmp/out tools/dev/trails.mjs` photographs side trails. Rebake with `sh tools/bake/trails.sh` after moving them.
 - `node tools/dev/check-trails.mjs [--looks]` validates the side-trail data.
+- `spots.md` lists fixed NPC, pickup and sign positions.

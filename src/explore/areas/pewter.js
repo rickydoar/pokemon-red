@@ -152,8 +152,8 @@ export default {
       after: ['The fish are still thinking.', 'They say blue flowers grow only in one spot up on Ember Ridge. Odd, isn\'t it?'],
     },
     {
-      id: 'pewter_w_clefairy', at: [106, -260.3], yaw: 0, wild: ['clefairy', 12], biome: 'cave',
-      text: 'A Clefairy is dancing in the glow of the moon crystals.',
+      id: 'pewter_w_onix', at: [106, -260.3], yaw: 0, wild: ['onix', 12], biome: 'cave',
+      text: 'An Onix lies coiled in the glow of the moon crystals.',
       after: 'The crystals hum softly in the quiet hollow.',
     },
     { id: 'pewter_sign_quarry', at: [13.2, -216.5], yaw: -0.6, sign: 'QUARRY', text: 'Old Quarry ahead. Mind the loose stones.' },

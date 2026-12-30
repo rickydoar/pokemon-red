@@ -204,7 +204,7 @@ export function trigger(area, p) {
   if (area === 'world') {
     if (!flag('oakmet') && p.z < 130) return oakMeets;
     if (G.S.starter && !flag('rival1')) return async () => { await G.warp('lab'); await rival1(); };
-    if (!flag('dex') && p.z < -22 && G.S.party.length) return async () => { await say('Guard', 'The road to the forest is closed to unregistered trainers. Bring a Pokédex from Professor Oak.'); G.nudge(0, 4); };
+    if (!flag('dex') && p.z < -22 && G.S.party.length) return async () => { await say('Guard', `The ${p.x < -40 ? 'trail ahead' : 'road to the forest'} is closed to unregistered trainers. Bring a Pokédex from Professor Oak.`); G.nudge(0, 4); };
     if (!flag('brock') && p.x > 36 && p.z < -150 && p.x < 170) return async () => { await say('Guide', 'Hey! Brock has been hoping for a challenger. His Gym is on the west side of town. Come back with a badge!'); G.nudge(-4, 0); };
     if (!flag('misty') && p.z < -248 && p.x > 270) return async () => { await say('Bridge Warden', 'Cascade Badge holders only, sorry!'); G.nudge(0, 4); };
     if (flag('misty')) for (let i = 0; i < 5; i++) if (!flag('t_nb' + i) && p.z < -253 - i * 9 && p.x > 285) return () => G.engage('nb' + i);

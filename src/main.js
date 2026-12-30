@@ -11,7 +11,7 @@ import { G, newState, saveGame, loadGame, flag, setFlag, lead, makeMon, addMon, 
 import { setRenderer, cutaway } from './env.js';
 import { preloadWorld } from './hd/world/geo.js';
 import { buildOverworld, BUILDINGS, CAVES, zoneAt, inGrass, ZONE, groundSign } from './world.js';
-import { buildInterior, CAVE_PATH } from './interiors.js';
+import { buildInterior } from './interiors.js';
 import { makeCreature, makeBall, makeHuman, loadCreatures, creatureReady } from './models.js';
 import { initAudio, sfx, cry, music, toggleMute, audio } from './audio.js';
 import { FX, V3 } from './fx.js';
@@ -24,7 +24,7 @@ import { findPath } from './nav.js';
 import { createPlay, initNpc, initFollower } from './hd/play/index.js';
 import { FollowCam, canFollow } from './hd/play/controls.js';
 import { detour } from './hd/play/detour.js';
-import { createExplore, TRAIL_ENC, trailEnc } from './hd/explore/index.js';
+import { createExplore, TRAIL_ENC, trailEnc, CAVE_ROAM, caveWild } from './hd/explore/index.js';
 
 // ================= renderer =================
 const params = new URLSearchParams(location.search), LOW = params.has('low');
@@ -164,7 +164,7 @@ function updFollower(dt) {
 
 // wild roaming
 function rollWild(z) { if (G.showcase) return makeMon('pidgey', randi(7, 9), { shiny: false }); const tot = z.enc.reduce((s, e) => s + e[3], 0); let r = Math.random() * tot; for (const e of z.enc) if ((r -= e[3]) <= 0) return makeMon(e[0], randi(e[1], e[2])); const e = z.enc[0]; return makeMon(e[0], e[1]); }
-const wildFight = (m) => script(async () => { sfx('alert'); play.emotes.show(P.h.obj, 'alert', 1.8, 0.6); await wait(0.25); await G.fight({ foes: [m] }); });
+const wildFight = (m, biome) => script(async () => { sfx('alert'); play.emotes.show(P.h.obj, 'alert', 1.8, 0.6); await wait(0.25); await G.fight({ foes: [m], biome }); });
 let spawnT = 0;
 function updWilds(dt) {
   const A = G.area;
@@ -172,7 +172,7 @@ function updWilds(dt) {
   if (G.S.repel > 0) { G.S.repel -= dt; for (const w of G.wilds) w.c.dispose(); G.wilds = []; return; }
   if ((spawnT -= dt) < 0 && G.wilds.length < 4 && G.S.party.length) {
     spawnT = 1.5; let x, z, zn;
-    if (A.cave) { const q = pick(CAVE_PATH.slice(1, 6)); x = q[0] + rand(-3, 3); z = q[1] + rand(-3, 3); zn = ZONE.cave; }
+    if (A.cave) { const q = pick(CAVE_ROAM); x = q[0] + rand(-3, 3); z = q[1] + rand(-3, 3); zn = ZONE.cave; }
     else if (A.id === 'world') { const cands = [...Object.values(ZONE), ...TRAIL_ENC].filter((q) => q.grass).flatMap((q) => q.grass.map((g) => [q, g])).filter(([, g]) => Math.hypot(g[0] - P.x, g[1] - P.z) < 60); if (cands.length) { const [q, g] = pick(cands); zn = q; const a = rand(0, 6.28), r = rand(0, g[2]); x = g[0] + Math.cos(a) * r; z = g[1] + Math.sin(a) * r; } }
     if (zn) { const d = Math.hypot(x - P.x, z - P.z); if (d > 14 && !A.blocked(x, z, 0.8) && A.inside(x, z) && (A.id !== 'world' || zn.id !== 'route1' || flag('rival1'))) { const m = rollWild(zn); if (!creatureReady(m.id)) loadCreatures([m.id]); else { const c = makeCreature(m.id, m.shiny); c.obj.scale.multiplyScalar(1.25); A.scene.add(c.obj); const w = { m, c, x, z, hx: x, hz: z, yaw: rand(0, 6), t: 0 }; pose(w); G.wilds.push(w); } } }
   }
@@ -276,7 +276,7 @@ function updateWorld(dt) {
     const grass = A.id === 'world' && inGrass(P.x, P.z);
     if (moving > 0.5) {
       const last = safe[safe.length - 1]; if (!last || dTo(last) > 4) { safe.push({ x: P.x, z: P.z }); if (safe.length > 8) safe.shift(); }
-      if ((grass || (A.cave && P.z < 32)) && !G.noEnc && !(G.S.repel > 0) && flag('rival1')) { grassD += moving * dt * (grass ? 1 : 0.5); if (grassD > 14 && rand() < moving * dt * 0.06) { grassD = -8; const zn = A.cave ? ZONE.cave : trailEnc(P.x, P.z) || (G.zone.enc ? G.zone : Object.values(ZONE).find((q) => q.grass?.some((g) => Math.hypot(g[0] - P.x, g[1] - P.z) < g[2] + 3))); if (zn) wildFight(rollWild(zn)); } }
+      if ((grass || (A.cave && caveWild(P.x, P.z))) && !G.noEnc && !(G.S.repel > 0) && flag('rival1')) { grassD += moving * dt * (grass ? 1 : 0.5); if (grassD > 14 && rand() < moving * dt * 0.06) { grassD = -8; const zn = A.cave ? ZONE.cave : trailEnc(P.x, P.z) || (G.zone.enc ? G.zone : Object.values(ZONE).find((q) => q.grass?.some((g) => Math.hypot(g[0] - P.x, g[1] - P.z) < g[2] + 3))); if (zn) wildFight(rollWild(zn), zn.biome); } }
     }
     if (!G.busy) autoDoor(mx, mz);
     if (!G.busy) { const t = trigger(A.id, P); if (t) script(t); }

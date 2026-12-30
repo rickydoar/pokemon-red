@@ -10,7 +10,7 @@ export default async (api) => {
     const S = alongTrail(t, 1);
     for (const u of [0.25, 0.7]) { const p = S[Math.floor(S.length * u)], q = S[Math.min(S.length - 1, Math.floor(S.length * u) + 6)]; views.push({ name: `${t.id}-${u * 100}`, x: p.x, z: p.z, yaw: Math.atan2(q.x - p.x, q.z - p.z) }); }
   }
-  await enter(api, { x: views[0].x, z: views[0].z, yaw: views[0].yaw });
+  await enter(api, { x: 0, z: 150 });
   for (const v of views) {
     await api.eval(async (v) => { DBG.place('world', v.x, v.z, v.yaw); await DBG.adv(0.5); DBG.G.npcs.forEach((n) => (n.sight = 0)); await DBG.adv(1); document.getElementById('banner')?.replaceChildren(); }, v);
     await api.eval(() => { DBG.draw(); DBG.draw(); });

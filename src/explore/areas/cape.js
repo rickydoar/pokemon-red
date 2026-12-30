@@ -70,7 +70,7 @@ export default {
   folk: [
     {
       id: 'r25_kid', ...stand(around(M, 208, 4), M), name: 'Kite Flyer Pip', look: 'kid3', clear: 1.6,
-      lines: ['Best wind in Kanto! My kite snapped its string yesterday and sailed off north.', 'I chased it to the top of this loop, where two big rocks lean together. There\'s a gap between them with purple flowers.', 'Bill was up there with a telescope. He told me Clefairy come out to dance on that bluff!'],
+      lines: ['Best wind in Kanto! My kite snapped its string yesterday and sailed off north.', 'I chased it to the top of this loop, where two big rocks lean together. There\'s a gap between them with purple flowers.', 'Bill was up there with a telescope. He told me a Pidgeotto nests up on that bluff!'],
     },
     {
       id: 'r25_camper', ...stand(around(K, 232, 3.4), around(K, 130, 6)), name: 'Camper Juniper', look: 'camper2', heal: true, clear: 1.6,
@@ -79,7 +79,7 @@ export default {
     { id: 'r25_chest', at: SPOT.chest, name: 'shrine chest', spot: true, label: 'Open shrine chest', r: 2.8, clear: 1.5, script: chest },
     { id: 'r25_tide', at: SPOT.tide, name: 'carved stone', spot: true, label: 'Read carved stone', r: 2.8, clear: 1.4, script: clue(Q.tide, ['A weathered stone faces the bay. A wave is carved deep into it.', '"First comes the Wave, which carried us to this shore."']) },
     { id: 'r25_ember', at: SPOT.ember, name: 'carved stone', spot: true, label: 'Read carved stone', r: 2.8, clear: 1.4, script: clue(Q.ember, ['Soot darkens this carved stone, but the marks are still clear.', '"Second, the Star that guided us. Last, the Moon that watched us sleep."']) },
-    { id: 'r25_clefairy', ...stand(around(B, 175, 3.2), around(B, 270, 5)), wild: ['clefairy', 17], clear: 1.6, text: 'A Clefairy is dancing in a little circle, gazing up at the sky.', after: 'The bluff falls quiet. Only the wind moves now.' },
+    { id: 'r25_pidgeotto', ...stand(around(B, 175, 3.2), around(B, 270, 5)), wild: ['pidgeotto', 18], clear: 1.6, text: 'A Pidgeotto is perched on the bluff, its crest streaming in the wind.', after: 'The bluff falls quiet. Only the wind moves now.' },
     {
       id: 'r25_hiker', ...stand([275.5, -343.6], [281, -344]), name: 'Hiker Torvald', look: 'hiker2', team: [['geodude', 14], ['mankey', 15]], clear: 1.6,
       pre: 'Nobody passes this fork without a proper warm-up!', post: 'I\'m warmed up, all right. Warmed right through.', after: 'West to the shrine, north to the camp. Either way, mind your step.',

@@ -4,6 +4,7 @@ import { TRAILS, PLACES, FINDS, trailAt, mappedDist } from '../../explore/trails
 import * as SL from '../layout.js';
 import * as WG from '../world/geo.js';
 import { zoneAt } from '../../map.js';
+import { openCaveD } from '../cave/path.js';
 
 // Exploration progress, read only from G.S.flags: 'xd_<id>' for discovered places, 'x_<id>' for finds.
 
@@ -92,3 +93,6 @@ export function tally(zone) {
   const list = S.filter(seen);
   return { secrets: [list.length, S.length], finds: [F.filter(taken).length, F.length], list };
 }
+
+/** Distance field the cave map draws: hidden tunnels stay off it until found. */
+export function caveMapD(A) { return SECRETS.some((p) => p.area === 'cave' && !seen(p)) ? openCaveD : A.caveD; }

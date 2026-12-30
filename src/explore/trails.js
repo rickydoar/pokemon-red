@@ -20,9 +20,10 @@ import cave from './areas/cave.js';
 //     grass  [[x, z, r], ...] patches of tall grass
 //     enc    encounter table for those patches, same format as zones
 //     dress  false to skip the generic edge dressing
+//     biome  battle backdrop for wild encounters on this trail
 //     clear  (on finds and folk) radius kept free of scenery, default 2.5
 //   finds: [{ id, at: [x, z], item, n?, hide?, yaw?, text?, area? }]
-//     hide   a key of SPOTS in ./spots.js: bush, tree, rock, flowers, stump, log, grass, crate, crystal, mushroom, shell.
+//     hide   a key of SPOTS in ./spots.js: bush, tree, rock, flowers, stump, log, grass, crate, crystal, mushroom, shell, barrel, mound.
 //            Leave out for an ordinary visible pickup. `text` replaces the default discovery line.
 //   folk: [{ id, at: [x, z], yaw?, name, look?, mon?, area?, ... }]
 //     talker   { lines: [..] }  optionally { gift: [item, n], giftMon: [species, level], giftLine, after: [..], heal, wander }

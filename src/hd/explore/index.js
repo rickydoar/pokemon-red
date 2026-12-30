@@ -6,6 +6,7 @@ import { banner, uiOpen } from '../../ui.js';
 import { ZONE } from '../../map.js';
 import { TRAIL_GRASS, trailAt, trailGrass } from '../../explore/trails.js';
 import { spotOf } from '../../explore/spots.js';
+import { CAVE_PATH, CHAMBERS, mainD } from '../cave/path.js';
 import { QUALITY } from '../shared.js';
 import { clearance } from '../play/camera.js';
 import { cheer, doGesture } from '../play/actors.js';
@@ -21,10 +22,14 @@ import { hookGrass, setTrim, TRIM_MAX } from './trim.js';
 
 // Runtime side of exploration: hiding spots, discovery of named places, trail encounters.
 
-const encOf = (g) => { const zn = ZONE[g.t.zone], enc = g.t.enc || zn.enc || ZONE[zn.entry]?.enc; return enc ? { id: zn.id, enc } : null; };
+const encOf = (g) => { const zn = ZONE[g.t.zone], enc = g.t.enc || zn.enc || ZONE[zn.entry]?.enc; return enc ? { id: zn.id, enc, biome: g.t.biome } : null; };
 /** Encounter tables of trail grass, as [{ id, enc, grass }]. */
 export const TRAIL_ENC = TRAIL_GRASS.map((g) => ({ ...encOf(g), grass: [[g.x, g.z, g.r]] })).filter((q) => q.enc);
 export function trailEnc(x, z) { const g = trailGrass(x, z, 1.4); return g ? encOf(g) : null; }
+/** Where roaming wild Pokémon appear in Mt. Moon. */
+export const CAVE_ROAM = [...CAVE_PATH.slice(1, 6), CHAMBERS.hollow, CHAMBERS.dig, CHAMBERS.basin];
+/** The entrance stretch of Mt. Moon is free of random encounters. */
+export const caveWild = (x, z) => z < 32 || mainD(x, z) > 2;
 
 const NEAR = QUALITY.low ? 45 : 60, FAR = NEAR + 8; // build and release distances
 const HINT = 13; // hints start inside this range
