@@ -229,7 +229,7 @@ export function buildFx(X) {
   const spinners = [];
   AT.blooms.forEach(([x, z], i) => {
     const g = new THREE.Group(), m = solo((K) => bloomModel(K, i), 11 + i, { cast: false });
-    m.scale.setScalar(1.5); g.add(m);
+    m.scale.setScalar(i === 1 ? 1.1 : 1.5); g.add(m);
     const L = new Glows().add(0, 0, 1.4, 0, 1.6, BLOOM[i].glow, 0.6).add(0, 0, 0.3, 0, 1.0, BLOOM[i].glow, 0.25);
     for (let k = 0; k < 12; k++) L.add(1, 0, 0.3, 0, 0.07, BLOOM[i].glow, 2, 0.6);
     for (let k = 0; k < 3; k++) L.add(2, Math.cos(k * 2) * 0.4, 1.1 + k * 0.2, Math.sin(k * 2) * 0.4, 0.25, 0xffffff, 1.5);
