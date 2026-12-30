@@ -88,7 +88,7 @@ export function poolOf(z) {
   return HABITATS[habitatOf(z)];
 }
 // Every part of a safari reserve keeps the better odds, its waters included.
-const inSafari = (z) => habitatOf(z) === 'safari' || /safari/i.test(`${z.id || ''} ${z.area || ''} ${z.name || ''}`);
+const inSafari = (z) => habitatOf(z) === 'safari' || /safari/i.test(`${z.id || ''} ${z.area || ''} ${z.name || ''}`) || reserveZones().has(z.id);
 export const oddsOf = (z) => (inSafari(z) ? ODDS.safari : ODDS.rare);
 
 const topOf = (z) => Math.max(1, ...(z.enc || []).map((e) => +e[2] || +e[1] || 1));
@@ -174,7 +174,7 @@ export function rareRoll(z, m, rnd = Math.random) {
     const id = isRare(f.id) ? f.id : choose(poolOf(z), rnd) || 'mew';
     return makeRare(id, z, { ...f, exact: isRare(f.id) }, rnd);
   }
-  if (isRare(m.id)) return m;
+  if (isRare(m.id)) return tame(m); // listed in the zone's own table
   if (kept.size && kept.has(keyOf(z))) { const k = kept.get(keyOf(z)); kept.delete(keyOf(z)); return k; }
   const r = rnd();
   const id = r < ODDS.mew ? 'mew' : r < ODDS.mew + oddsOf(z) ? choose(poolOf(z), rnd) : null;
@@ -187,6 +187,15 @@ export function rareRoll(z, m, rnd = Math.random) {
 let later = () => [];
 export const setLaterAreas = (fn) => { later = fn; };
 const tablesOf = (D) => [...(D.zoneList || []), ...(D.patches || []).map((p) => p.table), D.surfTable].filter((t) => t?.enc?.length);
+let reserves = null, reservesOf = null;
+function reserveZones() {
+  const A = later(); if (!A) return new Set();
+  if (A !== reservesOf) {
+    reservesOf = A; reserves = new Set();
+    for (const D of Object.values(A)) if (D.habitat === 'safari' || /safari/i.test(D.id || '')) for (const z of D.zoneList || []) reserves.add(z.id);
+  }
+  return reserves;
+}
 /** Encounter tables outside the first chapter's map. */
 export const laterSources = () => Object.values(later() || {}).flatMap(tablesOf);
 

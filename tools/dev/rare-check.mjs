@@ -4,7 +4,7 @@ import { DEX, MOVES, TYPES, effectiveness, movesAt, makeMon, catchChance, evoFor
 import { ZONE } from '../../src/map.js';
 import { rng } from '../../src/core.js';
 import { RARE_IDS, RARE_MOVES, isRare, addRareTypes, addRareMoves, rareEscaped } from '../../src/rare/data.js';
-import { ODDS, rareRoll, poolOf, habitatOf, speciesIn, sourcesIn, levelsOf, forceRare, keepRare, keyOf, clearKept, makeRare, roamTravel, resetTravel, settleRoamer, ROAM_ROLL_DISTANCE } from '../../src/rare/encounters.js';
+import { ODDS, rareRoll, poolOf, habitatOf, speciesIn, sourcesIn, levelsOf, forceRare, keepRare, keyOf, clearKept, makeRare, roamTravel, resetTravel, settleRoamer, oddsOf, setLaterAreas, ROAM_ROLL_DISTANCE } from '../../src/rare/encounters.js';
 import { RARE_LOOK, RARE_ICONS, RARE_FX } from '../../src/rare/look.js';
 
 const errs = [];
@@ -29,6 +29,8 @@ check(has(ZONE.forest, 'scyther') && has(ZONE.route22, 'tauros') && has(ZONE.rou
 check(has(zone({ habitat: 'forest', biome: 'meadow' }), 'scyther'), 'habitat wins over biome');
 check(has(zone({ biome: 'forest' }), 'scyther') && has(zone({ biome: 'river' }), 'dratini') && has(zone({ biome: 'meadow' }), 'tauros'), 'biome fallback');
 check(habitatOf(zone({ id: 'safari' })) === 'safari' && habitatOf(zone({ id: 'safari_east', biome: 'meadow' })) === 'safari', 'safari by id');
+setLaterAreas(() => ({ k_safari: { id: 'k_safari', zoneList: [{ id: 'east' }] } }));
+check(oddsOf(zone({ id: 'east', habitat: 'water' })) === ODDS.safari, 'safari waters'); setLaterAreas(() => []);
 for (const h of ['indoor', 'cave', 'volcano', 'mountain']) check(!speciesIn(zone({ habitat: h })).length, `${h} should hold only Mew`);
 check(rareRoll(zone({ habitat: 'indoor' }), common, () => 0).id === 'mew', 'Mew indoors');
 check(rareRoll({ id: 'empty', enc: [] }, common, () => 0) === common, 'empty zone');

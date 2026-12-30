@@ -4,7 +4,7 @@ import { DEX, typeColor } from '../data.js';
 import { ZONE } from '../map.js';
 import { esc, icon } from '../ui.js';
 import { isRare } from './data.js';
-import { ODDS, speciesIn, sourcesIn, laterSources, levelsOf } from './encounters.js';
+import { ODDS, oddsOf, speciesIn, sourcesIn, laterSources, levelsOf } from './encounters.js';
 import { rareTag } from './battle.js';
 import './rare.css';
 
@@ -42,7 +42,7 @@ export function rareZoneInfo(zn) {
   const D = G.S.dex, ids = [...new Set(src.flatMap(speciesIn))];
   if (D.mew) ids.push('mew');
   if (!ids.length) return '';
-  const lv = src.filter((s) => speciesIn(s).length).flatMap(levelsOf);
+  const lv = src.filter((s) => speciesIn(s).length).flatMap(levelsOf), reserve = src.some((s) => oddsOf(s) === ODDS.safari);
   const chips = ids.map((id) => (D[id] ? `<span class="rarechip" style="--c:${typeColor(DEX[id].types[0])}">${icon('star')}${esc(DEX[id].name)}${D[id] === 2 ? '<i class="own"></i>' : ''}</span>` : `<span class="rarechip dim">${icon('star')}???</span>`)).join('');
-  return `<h4>Rare sightings${lv.length ? ` <small>Lv ${Math.min(...lv)}–${Math.max(...lv)}</small>` : ''}</h4><div class="hab">${chips}</div>`;
+  return `<h4>Rare sightings${lv.length ? ` <small>Lv ${Math.min(...lv)}–${Math.max(...lv)}${reserve ? ` · ${odds(ODDS.safari)}` : ''}</small>` : ''}</h4><div class="hab">${chips}</div>`;
 }
