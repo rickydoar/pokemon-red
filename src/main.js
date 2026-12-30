@@ -24,11 +24,13 @@ import { findPath } from './nav.js';
 import { createPlay, initNpc, initFollower } from './hd/play/index.js';
 import { FollowCam, canFollow } from './hd/play/controls.js';
 import { detour } from './hd/play/detour.js';
+import { MOBILE, mobilePR, skipFrame } from './mobile/device.js';
+import { initMobile } from './mobile/index.js';
 
 // ================= renderer =================
 const params = new URLSearchParams(location.search), LOW = params.has('low');
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: params.has('debug') });
-let PR = +params.get('pr') || (LOW ? 0.6 : Math.min(devicePixelRatio, QUALITY.level === 'ultra' ? 2 : 1.5));
+let PR = +params.get('pr') || (LOW ? 0.6 : MOBILE ? mobilePR() : Math.min(devicePixelRatio, QUALITY.level === 'ultra' ? 2 : 1.5));
 installFog(); hdCtx.renderer = renderer; G.renderer = renderer;
 const pipe = (G.pipe = createPipeline(renderer)); pipe.setSize(innerWidth, innerHeight, PR);
 document.getElementById('app').append(renderer.domElement); setRenderer(renderer); initInput(renderer.domElement);
@@ -65,6 +67,7 @@ G.npcs = []; G.wilds = [];
 const chase = new FollowCam(C);
 const play = createPlay({ camera, C, P, hud, chase, follower: () => fol });
 G.onLine = play.line; G.onFade = play.fade; G.ownsFlash = play.ownsFlash; G.celebrate = play.reward;
+if (MOBILE) initMobile({ canvas: renderer.domElement, hud, chase, C, P, play, script, interact, labelOf: (t) => labelOf(t) });
 
 function script(fn) {
   if (G.busy) return Promise.resolve();
@@ -392,6 +395,7 @@ function draw() {
 let last = performance.now(), slow = 0, frames = 0;
 function frame(now) {
   requestAnimationFrame(frame);
+  if (skipFrame(now, last)) return;
   const raw = (now - last) / 1000; last = now; const dt = clamp(raw, 0, 0.05);
   if (G.manual) return;
   for (let i = 0; i < Math.max(1, Math.round(clock.scale)); i++) step(dt);
