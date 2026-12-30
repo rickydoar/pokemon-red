@@ -4,7 +4,7 @@ import { clamp } from '../../core.js';
 import { bakeWater } from './bake.js';
 import { waveTex, strokeTex, foamTex } from './textures.js';
 import { waterMaterial, col } from './material.js';
-import { createReflection, reflecting } from './reflect.js';
+import { createReflection, reflecting, mirrorReach } from './reflect.js';
 import { registerField, fallsList, fallsShape } from './falls-shape.js';
 import { COMMON, VERT, FHEAD, OUTC, MAX_RIPPLES, MAX_FALLS, STYLE_HEAD, styleOut, outerCommon, outerVert, outerOut } from './surface-glsl.js';
 import { waterStyle } from './style.js';
@@ -90,12 +90,13 @@ export function createSurface(F, opts = {}) {
   }
 
   const wantRefl = opts.reflections ?? QUALITY.k >= 1;
-  const refl = wantRefl ? createReflection(F.waterY, (fr, pos) => {
+  const refl = wantRefl || opts.reflections == null ? createReflection(F.waterY, (fr, pos) => {
     if (root.userData.sees) return root.userData.sees(fr, pos);
     if (open && !outer && (pos.z < F.z0 || pos.x < F.x0 - 20 || pos.x > F.x0 + F.w + 20)) return false;
-    for (const t of B.tiles) if (t.distanceToPoint(pos) < (QUALITY.k > 1 ? 160 : 110) && fr.intersectsBox(t)) return true;
+    const reach = (QUALITY.k > 1 ? 160 : 110) * mirrorReach();
+    for (const t of B.tiles) if (t.distanceToPoint(pos) < reach && fr.intersectsBox(t)) return true;
     return false;
-  }) : null;
+  }, !!wantRefl) : null;
 
   const u = {
     ...F.uniforms,
@@ -183,7 +184,7 @@ export function createSurface(F, opts = {}) {
     object: root, update, ripple,
     setReflections(on) { if (refl) refl.enabled = !!on; },
     /** Let another surface reuse this one's mirror pass instead of drawing its own. */
-    shareMirror(other) { if (refl && other?.refl) { refl.share = other.refl.uniforms; other.refl.enabled = false; } },
+    shareMirror(other) { if (refl && other?.refl) { refl.share = other.refl.uniforms; other.refl.enabled = false; other.refl.follower = true; } },
     refl,
     dispose() { root.removeFromParent(); for (const m of root.children) { m.geometry.dispose(); m.material.dispose(); } refl?.dispose(); },
   };

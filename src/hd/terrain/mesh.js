@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { batchLater } from './batch.js';
 
 // Splits the field grid into chunks. Every vertex sits exactly on F.H.
 export function buildChunks(F, G, material, size = 64) {
@@ -36,5 +37,6 @@ export function buildChunks(F, G, material, size = 64) {
     m.receiveShadow = true; m.matrixAutoUpdate = false;
     group.add(m);
   }
+  batchLater(group);
   return group;
 }
