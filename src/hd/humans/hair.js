@@ -114,7 +114,7 @@ export function buildHair(b, L) {
     H.clip = (p) => { const y = p[1] - (HC[1] + 0.07) + (p[2]) * 0.1; if (y < -0.01) return p; const r = Math.hypot(p[0], p[2] + 0.005); const lim = lerp(0.3, 0.14, ss(-0.01, 0.01, y)); return r > lim ? [(p[0] * lim) / r, p[1], (p[2] * lim) / r] : p; };
   }
 
-  if (L.cast && buildStyle(b, L, H, st, !!H.clip)) { if (L.beardStyle) { H.clip = null; buildBeard(b, L, H); } return; }
+  if (L.cast && (L.hairBuild?.(b, L, H) || buildStyle(b, L, H, st, !!H.clip))) { if (L.beardStyle) { H.clip = null; buildBeard(b, L, H); } return; }
 
   if (st === 'red') {
     const lowR = prof1([[0, 0.26], [0.7, 0.2], [1.05, -0.05], [1.25, -0.35], [1.4, -0.1], [1.75, -0.12], [2.1, -0.55], [2.6, -0.75], [3.15, -0.8]]);

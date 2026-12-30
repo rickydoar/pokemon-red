@@ -38,6 +38,7 @@ export function buildGeometry(L, q) {
   if (L.pack) G.buildPack(b, body, L);
   G.buildExtras(b, body, L);
   if (L.cast) buildKit(b, body, L);
+  L.heroKit?.(b, body, L);
   b.warp((p, i) => { let hk = 0; for (let k = 0; k < 4; k++) if (isHeadBone(b.I[i * 4 + k])) hk += b.W[i * 4 + k]; return mapP(p, hk); });
   return b.build();
 }
@@ -91,6 +92,7 @@ export function createHuman(look, def) {
   inverses ||= BONES.map((d) => new THREE.Matrix4().makeTranslation(-d.pos[0], -d.pos[1], -d.pos[2]));
   const skel = new THREE.Skeleton(bones, inverses);
   const mat = makeMaterial(L);
+  L.heroPaint?.(mat, L);
   const mesh = new THREE.SkinnedMesh(geo, mat);
   mesh.add(bones[0]);
   mesh.bind(skel, new THREE.Matrix4());

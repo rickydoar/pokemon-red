@@ -63,3 +63,4 @@ Custom buildings use the civic kit (`src/hd/world/civic/`), door on local +Z.
 - `CH=<chapter> node tools/dev/shot.mjs '?debug' /tmp/cr tools/dev/campaign-reach.mjs --w 480 --h 270`
 - `FROM=<step> TO=<step> node tools/dev/shot.mjs '?debug' /tmp/ct tools/dev/campaign-test.mjs --w 480 --h 270`
 - In the page: `DBG.stage('<step>', { area, x, z, party, flags })`.
+- Optional land fields (palettes, sea, gate and deck styles, new plants) are listed in `build/land/README.md`.
