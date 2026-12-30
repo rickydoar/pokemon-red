@@ -26,7 +26,7 @@ export const goals = {
 };
 
 export function story(api) {
-  const { say, ask, G } = api;
+  const { say, ask, G } = api, fled = new Set();
   const finish = () => { if (awake() && has('hm_fly') && !flag('snorlax')) api.mark('snorlax'); };
 
   const handOver = async () => {
@@ -77,21 +77,33 @@ export function story(api) {
         return false;
       }
       await say('', `An enormous Snorlax is fast asleep across ${r.where}.`);
-      if (!api.auto && !await ask('', 'Play the Poké Flute?')) return false;
+      let shoo = false;
+      if (!api.auto) {
+        if (fled.has(id)) {
+          const c = await api.choose('', 'Play the Poké Flute again?', [{ label: 'Wake it and battle', value: 'fight' }, { label: 'Lure it off the road', value: 'shoo' }, { label: 'Not now', value: 'no' }], { back: 'no' });
+          if (c === 'no') return false;
+          shoo = c === 'shoo';
+        } else if (!await ask('', 'Play the Poké Flute?')) return false;
+      }
       api.sfx('flute'); api.event('flute');
       await say('', `${G.S.name} played the Poké Flute!`);
       api.event('wake', id);
       const n = api.live(id);
-      if (n?.c) { n.waking = true; n.c.play?.('intro'); }
       api.cry(api.DEX.snorlax.no);
-      await say('', 'One eye opens. Then the other. Snorlax heaves itself upright, furious about the interruption!');
-      const res = await api.wild('snorlax', 30, { biome: r.biome, mon: { moves: ['bodyslam', 'headbutt', 'amnesia', 'bite'] } });
-      if (n) n.waking = false;
+      await api.wait(n?.c?.play?.('wake') || 0.5);
+      let res = true;
+      if (shoo) await say('', 'You keep playing a gentler tune and back away. Snorlax follows the music a few steps, then trundles off toward the smell of berries.');
+      else {
+        await say('', 'One eye opens. Then the other. Snorlax heaves itself upright, furious about the interruption!');
+        res = await api.wild('snorlax', 30, { biome: r.biome, mon: { moves: ['bodyslam', 'headbutt', 'amnesia', 'bite'] } });
+      }
+      if (res === 'run' || res === false) fled.add(id);
+      if (res !== true && res !== 'caught') api.live(id)?.c?.play?.('sleep', { loop: true });
       if (res === 'run') { await say('', 'Snorlax yawns enormously and flops right back down. It will be here when you are ready.'); return false; }
       if (res !== true && res !== 'caught') return false;
       api.mark(key);
-      if (res === true) await say('', 'Snorlax stretches, scratches its belly and lumbers off to find a quieter bed.');
-      else await say('', `${r.where[0].toUpperCase() + r.where.slice(1)} is clear again.`);
+      if (res === true && !shoo) await say('', 'Snorlax stretches, scratches its belly and lumbers off to find a quieter bed.');
+      else if (res === 'caught') await say('', `${r.where[0].toUpperCase() + r.where.slice(1)} is clear again.`);
       if (has('hm_fly')) finish();
       else {
         api.sfx('whoosh');
@@ -101,7 +113,7 @@ export function story(api) {
       return true;
     };
     hooks[id] = wake;
-    api.mon(area, id, 'snorlax', pos, { r: 4.4, solid: 0, still: true, label: 'Wake Snorlax', when: () => !flag(key), talk: wake });
+    api.mon(area, id, 'snorlax', pos, { clip: 'sleep', still: true, scale: 1.45, r: 4.4, solid: 0, label: 'Wake Snorlax', when: () => !flag(key), talk: wake });
 
     const waiting = () => flag(key) && !has('hm_fly');
     api.npc(area, id + '_skye', SKYE, 'acetrainer2', D.at.flyMeet, { r: 3.2, when: waiting, talk: () => meet(r) });

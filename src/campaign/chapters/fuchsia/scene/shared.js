@@ -13,41 +13,6 @@ const segDist = ([ax, az, bx, bz], x, z) => {
   return Math.hypot(x - ax - dx * t, z - az - dz * t);
 };
 
-function zTexture() {
-  const c = document.createElement('canvas'); c.width = c.height = 64;
-  const g = c.getContext('2d');
-  g.font = 'bold 52px sans-serif'; g.textAlign = 'center'; g.lineJoin = 'round';
-  g.lineWidth = 9; g.strokeStyle = '#1c2a50'; g.strokeText('Z', 32, 50); g.fillStyle = '#f4f8ff'; g.fillText('Z', 32, 50);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-}
-
-/** Scales the sleeping Snorlax up to fill its passage and floats Zs above it. */
-function snorlax(ctx) {
-  const { A, D } = ctx, b = D.blocks.find((k) => k.id.startsWith('fuch_lax_'));
-  if (!b) return;
-  const tex = zTexture(), root = new THREE.Group(); A.scene.add(root);
-  const zs = [0, 1, 2].map(() => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false })); root.add(s); return s; });
-  let top = 3;
-  A.updaters.push((dt, t) => {
-    const n = G.area === A && G.npcs.find((q) => q.id === b.id);
-    root.visible = !!n && !n.waking;
-    if (!n?.c) return;
-    const c = n.c;
-    n.fitted ||= (c.scale || 1) * (3.3 / c.height);
-    const k = n.fitted, br = n.waking ? 0 : Math.sin(t * 1.8) * 0.025;
-    c.obj.scale.set(k * (1 + br * 0.5), k * (n.waking ? 1 : 0.86 + br), k * (1 + br * 0.5));
-    c.lookAt = null;
-    top = 3.3 * 0.86;
-    const y = A.ground(b.x, b.z);
-    root.position.set(b.x, y + top, b.z);
-    zs.forEach((s, i) => {
-      const u = (t * 0.4 + i / 3) % 1;
-      s.position.set(0.6 + u * 1.4 + Math.sin(u * 6) * 0.2, u * 2.4, 0);
-      s.scale.setScalar(0.5 + u * 0.7); s.material.opacity = Math.min(1, u * 5, (1 - u) * 3);
-    });
-  });
-}
-
 /** Invisible panes of Koga's maze. They ripple where bumped and show once revealed. */
 function panes(ctx) {
   const { A, D } = ctx, walls = D.plan.walls, H = 2.6;
@@ -117,7 +82,6 @@ export function wrap(id, scene = {}) {
         if (s.length === 3) A.circ(s[0], s[1], s[2]);
         else A.rect(s[0], s[1], s[2], s[3], s[4] || 0, s[5] || 0);
       }
-      snorlax(ctx);
       if (D.plan?.walls) panes(ctx);
       scene.build?.(ctx);
       // a scene may also assign A.onEvent directly

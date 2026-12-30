@@ -49,6 +49,6 @@ export function story(api) {
     intro: ['So. Footsteps where I expected silence.', 'A child dares to walk my unseen halls and stand before me?', 'I am Koga. Poison is an art passed down through generations of my clan.', 'Sleep, venom, confusion. Despair slowly, little challenger!'],
     win: ['Hmph. You have proven your worth.', 'A true shinobi admits defeat without excuse. Receive the Soul Badge.'],
     after: 'That disc holds Sludge Bomb. Teach it well, and remember that the quietest strike is often the last.',
-    then: async () => { api.mark(F.reveal); api.event('reveal'); await say('Koga', 'With the Soul Badge, the open sea will hold no fear for you. Now go. Shadows are gathering over Saffron City.'); },
+    then: async () => { api.mark(F.reveal); api.event('reveal'); await say('Koga', 'Wear it with pride. Now go. I hear shadows are gathering over Saffron City.'); },
   });
 }

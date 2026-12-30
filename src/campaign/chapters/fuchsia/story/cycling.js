@@ -4,7 +4,7 @@ import { F, flag, has } from '../common.js';
 const A = 'k_cycling', at = D.at;
 
 /** True on the downhill stretch of Cycling Road. */
-export const riding = (x, z) => x < -20 && z > -92 && z < 96 || (x < -4 && x >= -20 && z > -80 && z < 90);
+export const riding = (x, z) => (x < -20 && z > -92 && z < 96) || (x < 30 && z > -80 && z < 88);
 
 let was = false;
 D.tick = (api, dt, area) => {
