@@ -15,7 +15,7 @@ export const CAPS = {
 };
 
 /** One mushroom of height h standing at p and leaning along dir. */
-export function shroom(S, R, p, dir, h, kind, lod = 0, wide = 1) {
+export function shroom(S, R, p, dir, h, kind, lod = 0, wide = 1, dots = false) {
   const K = CAPS[kind], g = K.glow, seg = [lod < 0 ? 28 : 12, 7][Math.max(lod, 0)], ph = R() * 6;
   const M = frame(p, dir, h, R() * 6);
   const [cr0, ch, cy] = [[0.5, 0.36, 0.64], [0.46, 0.4, 0.6], [0.44, 0.4, 0.62]][K.shape], cr = cr0 * wide;
@@ -31,7 +31,7 @@ export function shroom(S, R, p, dir, h, kind, lod = 0, wide = 1) {
     if (K.shape === 2) return [cr * Math.pow(Math.cos(a), 1.15) * (1 + 0.1 * (1 - t)), cy + ch * Math.pow(t, 0.85)];
     return [cr * Math.cos(a), cy + ch * Math.pow(Math.sin(a), 0.9)];
   };
-  const cs = K.spots ? ST.spots : ST.smooth;
+  const cs = K.spots ? (dots ? ST.dots : ST.spots) : ST.smooth;
   const prof = [[sr * 0.8, cy + 0.05, 0.6, mulc(gill, 0.8), g * 1.1, ST.gills], [cr * 0.6, cy + 0.01, 0.8, gill, g * 1.3, ST.gills], [cr * 0.97, cy - 0.03, 0.9, gill, g * 1.3, ST.gills]];
   if (lod <= 0) prof.push([cr * 1.02, cy + 0.01, 1, rim, g, ST.smooth]);
   const n = lod < 0 ? 9 : lod ? 3 : 5;
@@ -39,7 +39,7 @@ export function shroom(S, R, p, dir, h, kind, lod = 0, wide = 1) {
     const t = (lod > 0 ? 0 : 0.07) + (i / n) * (lod > 0 ? 1 : 0.93), [r, y] = dome(t);
     prof.push([Math.max(r, 0.002), y, 1, mixc(rim, cap, smooth(0, 0.5, t)), g * lerp(0.8, 0.3, t), cs]);
   }
-  S.lathe(prof, seg, { us: 1.3, v: (i, r, y) => r * 1.6 + y * 0.5, wob: lod > 0 ? null : (a, i) => [1 + 0.05 * Math.sin(a * 3 + ph), i < 6 ? 0.018 * Math.sin(a * 2 + ph) + 0.008 * Math.sin(a * 7) : 0.006 * Math.sin(a * 2 + ph)] });
+  S.lathe(prof, seg, { us: dots ? 1 : 1.3, v: dots ? (i, r, y) => 0.5 + Math.atan2(r, (y - cy) * (cr / ch)) * 2.4 : (i, r, y) => r * 1.6 + y * 0.5, wob: lod > 0 ? null : (a, i) => [1 + 0.05 * Math.sin(a * 3 + ph), i < 6 ? 0.018 * Math.sin(a * 2 + ph) + 0.008 * Math.sin(a * 7) : 0.006 * Math.sin(a * 2 + ph)] });
   for (let i = b0; i < S.n; i++) S.position[i * 3] += bend * Math.sin(clamp(S.position[i * 3 + 1] / cy, 0, 1) * Math.PI);
   S.xform(b0, M);
 }

@@ -44,7 +44,7 @@ vec3 fWind(vec3 w, float sw, float ph){
 }`;
 
 // [deep, shade, mid, light, accent]
-export const PAL = { custom: 0, deep: 1, mid: 2, warm: 3, under: 4, moss: 5, ivy: 6, glow: 7 };
+export const PAL = { custom: 0, deep: 1, mid: 2, warm: 3, under: 4, moss: 5, ivy: 6, glow: 7, bloom: 8, pale: 9 };
 const PALS = [
   [0, 0, 0, 0, 0],
   [0x133f4a, 0x1f604c, 0x3d8444, 0x8cb450, 0x6a9a40],
@@ -54,6 +54,8 @@ const PALS = [
   [0x2a5c4c, 0x4c8450, 0x7aa45c, 0xb4cc78, 0x9ab070],
   [0x123e40, 0x1f6444, 0x3c8c44, 0x84c050, 0x5aa040],
   [0x1a4a68, 0x2a7898, 0x48b0c0, 0x90e8e8, 0x80c0ff],
+  [0x7a3a78, 0xb85a98, 0xee8cb8, 0xffc8dc, 0xfff0f4],
+  [0x5a5aa8, 0x8a8ad8, 0xc0b8f4, 0xf0ecff, 0xfff4c0],
 ];
 
 const INST = `
@@ -105,6 +107,17 @@ export function makeMaterials(mapU) {
           glow *= 1.+sp*.4;
         } else if (st == 3.) {
           bc = base*mix(.72,1.08,smoothstep(-.4,.7,sin(bu.x*6.2832*40.)));
+        } else if (st == 4.) {
+          // round spots for the giant caps: u counts cells around, v counts cells from the crown
+          float row = floor(bu.y), n = 4.+row*6.;
+          vec2 q = vec2(bu.x*n+row*.37, bu.y);
+          float id = mod(floor(q.x), n)+row*17.;
+          vec2 jit = fract(sin(vec2(id*12.9898, id*78.233))*43758.5453)-.5;
+          float rad = .14+.2*(jit.x+.5);
+          vec2 o = fract(q)-.5-jit.yx*(.95-2.*rad);
+          float sp = smoothstep(rad,rad-.04,length(o))*step(-.38, jit.y);
+          bc = mix(base, glow>0. ? vec3(.8,1.,1.) : vec3(.95,.88,.74), sp*.9);
+          glow *= 1.+sp*.4;
         } else if (st == 5.) {
           hgt = texture2D(uBark, vHdW.xz*.45+vHdW.y*.3).b;
           bc = base*mix(.7,1.2,smoothstep(.2,.9,hgt));

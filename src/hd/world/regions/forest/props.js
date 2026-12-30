@@ -419,3 +419,6 @@ export function shrine(works, x, z, ry) {
     C.circ(0, 0, 1.15); C.take(0, 0, 2.6);
   }, 120, true);
 }
+
+/** Pieces shared with the side trails' scenery. */
+export const PARTS = { logPost, lashing, paperLantern, leafShape, crest, stones, tent, jar, seat, stool, WOOD, DARK, LIGHT, GREEN };

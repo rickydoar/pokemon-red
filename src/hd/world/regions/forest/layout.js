@@ -37,7 +37,7 @@ export function makeTrail(pts) {
 }
 
 // Area covered by the sunlight map.
-export const MAP = { x0: -110, z0: -200, size: 220 };
+export const MAP = { x0: -110, z0: -240, size: 275 };
 
 /** CPU lookup into the shared noise texture. */
 function noiseAt(u, v, ch) {
@@ -57,14 +57,15 @@ export function groundDapple(x, y, z, sun) {
  * Sunlight map on the ground plane.
  * R: openness of the canopy shadow (1 = full sun). G: enclosure of the deep forest. B: strength of the shafts.
  */
-export function makeLightMap(G, trail, pools, glades) {
-  const N = 256, data = new Uint8Array(N * N * 4), px = MAP.size / N;
-  const M = 56, E = new Float32Array(M * M), cs = MAP.size / (M - 1);
+// `more(x, z)` adds enclosure around the side trails.
+export function makeLightMap(G, trail, pools, glades, more = () => 0) {
+  const N = 320, data = new Uint8Array(N * N * 4), px = MAP.size / N;
+  const M = 70, E = new Float32Array(M * M), cs = MAP.size / (M - 1);
   for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) {
     const x = MAP.x0 + i * cs, z = MAP.z0 + j * cs, { s, d } = trail.near(x, z);
     const ends = smooth(0, 14, s) * smooth(trail.len - 2, trail.len - 18, s);
     const other = Math.min(G.zoneDist(G.ZONE.pewter, x, z) - G.ZONE.pewter.w, G.zoneDist(G.ZONE.route2, x, z) - G.ZONE.route2.w);
-    E[j * M + i] = smooth(56, 32, d) * ends * smooth(-4, 10, other);
+    E[j * M + i] = Math.max(smooth(56, 32, d) * ends, more(x, z)) * smooth(-4, 10, other);
   }
   const enc = (x, z) => {
     const fx = clamp((x - MAP.x0) / cs, 0, M - 1.001), fz = clamp((z - MAP.z0) / cs, 0, M - 1.001), i = fx | 0, j = fz | 0, u = fx - i, v = fz - j, k = j * M + i;
