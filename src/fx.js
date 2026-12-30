@@ -13,9 +13,11 @@ class Pool {
     g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3)); g.setAttribute('col', new THREE.BufferAttribute(this.col, 4)); g.setAttribute('size', new THREE.BufferAttribute(this.size, 1));
     this.mat = new THREE.ShaderMaterial({ uniforms: { map: { value: glowTex(tex) }, scale: { value: 600 } }, vertexShader: VS, fragmentShader: FS, transparent: true, depthWrite: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending });
     this.pts = new THREE.Points(g, this.mat); this.pts.frustumCulled = false; this.pts.renderOrder = add ? 5 : 4; scene.add(this.pts); this.fogless = fogless;
+    // Idle pools are skipped. The first draw still happens so the program is compiled early.
+    this.live = false; this.top = 0; this.warm = false; this.pts.onAfterRender = () => { this.warm = true; };
   }
   spawn(p, v, o) {
-    const it = this.items[this.i]; this.i = (this.i + 1) % this.n;
+    const it = this.items[this.i]; this.live = true; if (this.i >= this.top) this.top = this.i + 1; this.i = (this.i + 1) % this.n;
     it.x = p.x; it.y = p.y; it.z = p.z; it.vx = v.x; it.vy = v.y; it.vz = v.z;
     it.max = it.life = o.life || 0.8; it.s0 = o.size || 0.5; it.s1 = o.size1 ?? 0; it.g = o.g || 0; it.drag = o.drag || 0; it.a = o.a ?? 1;
     const I = (o.I ?? 3) > 1.7 ? Math.min((o.I ?? 3) * 0.45, 2.4) : (o.I ?? 3); _c.set(o.c ?? 0xffffff).multiplyScalar(I); it.r = _c.r; it.gg = _c.g; it.b = _c.b;
@@ -24,9 +26,12 @@ class Pool {
     return it;
   }
   update(dt) {
-    for (let i = 0; i < this.n; i++) {
+    if (!this.live) { if (this.warm) this.pts.visible = false; return; }
+    this.pts.visible = true; let top = 0;
+    for (let i = 0; i < this.top; i++) {
       const it = this.items[i];
       if (it.life <= 0) { this.size[i] = 0; continue; }
+      top = i + 1;
       it.life -= dt; const k = clamp(1 - it.life / it.max, 0, 1);
       const d = Math.exp(-it.drag * dt); it.vx *= d; it.vy = it.vy * d - it.g * dt; it.vz *= d;
       it.x += it.vx * dt; it.y += it.vy * dt; it.z += it.vz * dt;
@@ -35,9 +40,12 @@ class Pool {
       const j = i * 4; this.col[j] = it.r + (it.r2 - it.r) * k; this.col[j + 1] = it.gg + (it.g2 - it.gg) * k; this.col[j + 2] = it.b + (it.b2 - it.b) * k;
       this.col[j + 3] = it.a * Math.min(1, k / it.att + 0.2) * (1 - k * k);
     }
-    for (const a of Object.values(this.pts.geometry.attributes)) a.needsUpdate = true;
+    const g = this.pts.geometry, A = g.attributes;
+    for (const a of [A.position, A.col, A.size]) { const n = Math.max(this.top * a.itemSize, a.updateRanges[0]?.count || 0); a.clearUpdateRanges(); a.addUpdateRange(0, n); a.needsUpdate = true; }
+    g.setDrawRange(0, this.top);
+    this.top = top; this.live = top > 0;
   }
-  clear() { this.items.forEach((it, i) => { it.life = 0; this.size[i] = 0; }); this.pts.geometry.attributes.size.needsUpdate = true; }
+  clear() { for (let i = 0; i < this.top; i++) { this.items[i].life = 0; this.size[i] = 0; } this.top = 0; this.live = false; this.pts.geometry.setDrawRange(0, this.warm ? 0 : Infinity); }
 }
 const _c = new THREE.Color(), _v = new THREE.Vector3(), _p = new THREE.Vector3();
 export const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -54,7 +62,7 @@ export class FX {
   update(dt, cam, h) {
     const sc = h / (2 * Math.tan((cam.fov * Math.PI) / 360));
     for (const p of this.pools) { p.mat.uniforms.scale.value = sc; p.update(dt); }
-    this.objs = this.objs.filter((m) => { const f = m.userData.fx; f.t += dt; const k = Math.min(1, f.t / f.life); f.fn?.(m, k, dt); if (k >= 1) { this.kill(m); return false; } return true; });
+    if (this.objs.length) this.objs = this.objs.filter((m) => { const f = m.userData.fx; f.t += dt; const k = Math.min(1, f.t / f.life); f.fn?.(m, k, dt); if (k >= 1) { this.kill(m); return false; } return true; });
   }
   kill(m) { m.removeFromParent(); if (m.userData.fx.dispose) m.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); }); }
   clear() { this.pools.forEach((p) => p.clear()); this.objs.forEach((m) => this.kill(m)); this.objs = []; }

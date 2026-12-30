@@ -21,7 +21,7 @@ The whole chapter is rendered in a stylized look, with sculpted and rigged model
 
 - Choose **Squirtle Showcase** on the title screen, or open `?showcase`, to start in Pallet Town with Squirtle. Showcase progress is not saved.
 - Choose **Watch Trailer**, or open `?trailer`, for a scripted fly-through and battle.
-- `?q=low`, `?q=medium`, `?q=high` (default) or `?q=ultra` sets graphics quality. `?nohud` hides the interface.
+- Graphics settings open from the menu, the title screen or `G`. `?q=low`, `?q=medium`, `?q=high` (default) or `?q=ultra`, or the in-between steps `minimum`, `modest`, `balanced` and `fine`, force a preset. `?nohud` hides the interface.
 
 ## Controls
 
@@ -38,6 +38,7 @@ The whole chapter is rendered in a stylized look, with sculpted and rigged model
 | Menu | Esc or Tab |
 | Party / Bag / Pokédex / Map | P / B / X / M |
 | Controls help | H |
+| Graphics settings | G |
 | Unstick | U |
 | Mute | N |
 | Battle shortcuts | 1–6 |

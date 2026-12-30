@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { LeafGeo, SolidGeo, V, UP } from './geo.js';
+import { LeafGeo, SolidGeo, V, UP, CORNERS, spline } from './geo.js';
 import { tileUV2 } from './atlas2.js';
 
 export const TAU = Math.PI * 2;
@@ -11,7 +11,7 @@ export const scl = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
 export class LeafGeo2 extends LeafGeo {
   card(p, n, size, rot, tile, { ph = 0, sw = 0.1, ao = 1, bias = 0, bend = 0.5, aspect = 1, flip = false } = {}) {
     const b = this.count, cs = Math.cos(rot), sn = Math.sin(rot), h = size / 2;
-    for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+    for (const [x, y] of CORNERS) {
       const X = x * h * aspect, Y = y * h;
       const [u, v] = tileUV2(tile, (flip ? -x : x) * 0.5 + 0.5, y * 0.5 + 0.5);
       this.v(p, n, u, v, X * cs - Y * sn, X * sn + Y * cs, ph, sw, ao, bias, bend);
@@ -107,7 +107,7 @@ export function lathe(G, prof, sides, M, { wob = null, style = STYLE.smooth, uvs
  * wid(t) is the half width at the ridge.
  */
 export function fin(G, pts, wid, { seg = 10, sides = 8, col, attr, seed = 0, uvScale = 1, circ = 1, floor = -0.8, flare = 0.8 }) {
-  const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal'), len = curve.getLength();
+  const curve = spline(pts), len = curve.getLength();
   const rows = [], cs = [];
   const dir = pts[pts.length - 1].clone().sub(pts[0]).setY(0).normalize();
   for (let i = 0; i <= seg; i++) {

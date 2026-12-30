@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { QUALITY } from '../shared.js';
 import { outdoorScenes } from '../post/registry.js';
-import { Builder } from './geo.js';
+import { Builder, K } from './geo.js';
 import { BONES, B, mapP, isHeadBone } from './rig.js';
 import { buildBody } from './body.js';
 import { buildHead } from './head.js';
@@ -14,6 +14,8 @@ import { castLook } from './cast.js';
 import { makeMaterial, outlineMaterial } from './material.js';
 import { makeAnimator } from './anim.js';
 import { makeReactor } from './react.js';
+import { KNOBS } from '../gfx/knobs.js';
+import { economize } from '../creatures/lod.js';
 
 const cache = new Map();
 let inverses = null;
@@ -63,6 +65,16 @@ function entryFor(name, def) {
 // Beyond this distance characters animate at a reduced rate.
 const FAR2 = (40 * Math.min(1.3, Math.max(0.7, QUALITY.k))) ** 2;
 
+// Parts the outline hull hides entirely can be left out of its coarser levels.
+function unlined(geo) {
+  const S = geo.attributes.aSurf.array, E = geo.attributes.aExt.array, n = S.length / 4, out = new Uint8Array(n);
+  let any = false;
+  for (let i = 0; i < n; i++) if (S[i * 4 + 2] > K.net - 0.5 || E[i * 4] <= 0) { out[i] = 1; any = true; }
+  return any ? out : null;
+}
+// aSurf.z is the surface kind; aSurf.xy and aExt.zw carry the coordinates patterns are painted in.
+const LOD = { size: 1.6, human: true, bare: unlined, channels: { 'aSurf.2': 'edge' } };
+
 export function warmHuman(name) { if (typeof name === 'string' && castLook(name)) entryFor(name, null); }
 
 export function createHuman(look, def) {
@@ -95,19 +107,24 @@ export function createHuman(look, def) {
   }
   const wp = new THREE.Vector3();
   let acc = 0, d2 = 0;
-  mesh.onBeforeRender = (r, s, cam) => {
-    wp.setFromMatrixPosition(mesh.matrixWorld);
-    d2 = wp.distanceToSquared(cam.position);
-    if (line) line.visible = d2 < 900;
+  const before = (r, s, cam) => {
+    // The water mirror's camera would give a different distance.
+    if (!cam.userData.waterReflection) {
+      wp.setFromMatrixPosition(mesh.matrixWorld);
+      d2 = wp.distanceToSquared(cam.position);
+      if (line) line.visible = d2 < (KNOBS.dist === 1 ? 900 : 900 * Math.min(1.3, Math.max(0.5, KNOBS.dist)) ** 2);
+    }
     // Scenes lit by createSky carry a mist hook; anything else is an enclosed or legacy scene.
     mat.userData.u.uIndoor.value = outdoorScenes.get(s)?.mist ? 0 : 1;
   };
   const h = { obj, speed: 0, reach: 0, cheer: 0, jump: null, talking: false, auto: true, hd: true, lookAt: null, bones: Object.fromEntries(bones.map((bn) => [bn.name, bn])), mesh, look: L, height: 1.62 * L.scale };
   const A = makeAnimator(h, L, bones, mat.userData.u);
   const react = makeReactor(h, A);
+  const pace = economize(h, { ...LOD, before, early: name === 'red' });
   h.update = (dt) => {
     dt = dt > 0 ? Math.min(dt, 0.1) : 0;
     if (L.cast && d2 > FAR2 && dt > 0) { acc += dt; if (acc < 0.06) return; dt = Math.min(acc, 0.1); }
+    else if (pace && dt > 0 && !(dt = pace(dt))) return;
     acc = 0;
     react(dt); A.update(dt);
   };

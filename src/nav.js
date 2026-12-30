@@ -59,6 +59,7 @@ function gridFor(area) {
   }
   let big = 0; for (const n of sizes) if (n > big) big = n;
   for (let c = 0; c < N; c++) if (ok[c] && sizes[reg[c]] < big * 0.2) ok[c] = 0;
+  g.mask = new Uint16Array(N); g.av = new Uint32Array(N); g.off = DX.map((d, k) => d + DZ[k] * W);
   cache.set(area, g); return g;
 }
 
@@ -95,31 +96,51 @@ function snap(g, p) {
   return best;
 }
 
+// Binary heap shared by all searches; only one runs at a time.
+let heapC = new Int32Array(4096), heapF = new Float64Array(4096), heapN = 0;
+function push(c, f) {
+  if (heapN === heapC.length) { const C = new Int32Array(heapN * 2), F = new Float64Array(heapN * 2); C.set(heapC); F.set(heapF); heapC = C; heapF = F; }
+  let i = heapN++;
+  while (i) { const p = (i - 1) >> 1; if (heapF[p] <= f) break; heapC[i] = heapC[p]; heapF[i] = heapF[p]; i = p; }
+  heapC[i] = c; heapF[i] = f;
+}
+function pop() {
+  const top = heapC[0], L = --heapN, c = heapC[L], f = heapF[L];
+  if (L) { let i = 0; for (;;) { let k = i * 2 + 1; if (k >= L) break; if (k + 1 < L && heapF[k + 1] < heapF[k]) k++; if (heapF[k] >= f) break; heapC[i] = heapC[k]; heapF[i] = heapF[k]; i = k; } heapC[i] = c; heapF[i] = f; }
+  return top;
+}
+
+// Bit k of mask[c] says whether the step from c in direction k is open. 0x100 marks a known cell.
+function steps(area, g, c) {
+  let m = g.mask[c];
+  if (m) return m;
+  m = 256;
+  for (let k = 0; k < 8; k++) if (open(area, g, c, k)) m |= 1 << k;
+  return (g.mask[c] = m);
+}
+
 function search(area, g, S, E, avoid) {
-  const { W, ok, cost, from, seen, done } = g, gen = ++g.gen;
+  const { W, ok, cost, from, seen, done, mask, av } = g, gen = ++g.gen;
   const ex = E % W, ez = (E / W) | 0;
-  const heapC = [S], heapF = [0];
-  const push = (c, f) => { let i = heapC.length; heapC.push(c); heapF.push(f); while (i) { const p = (i - 1) >> 1; if (heapF[p] <= f) break; heapC[i] = heapC[p]; heapF[i] = heapF[p]; i = p; } heapC[i] = c; heapF[i] = f; };
-  const pop = () => {
-    const top = heapC[0], c = heapC.pop(), f = heapF.pop(), L = heapC.length;
-    if (L) { let i = 0; for (;;) { let k = i * 2 + 1; if (k >= L) break; if (k + 1 < L && heapF[k + 1] < heapF[k]) k++; if (heapF[k] >= f) break; heapC[i] = heapC[k]; heapF[i] = heapF[k]; i = k; } heapC[i] = c; heapF[i] = f; }
-    return top;
-  };
+  const OFF = g.off;
+  if (avoid) for (const c of avoid) av[c] = gen;
+  heapN = 0; push(S, 0);
   seen[S] = gen; cost[S] = 0; from[S] = -1;
-  while (heapC.length) {
+  while (heapN) {
     const c = pop();
     if (c === E) return true;
     if (done[c] === gen) continue;
     done[c] = gen;
+    const m = mask[c] || steps(area, g, c), base = cost[c];
     for (let k = 0; k < 8; k++) {
-      if (!open(area, g, c, k)) continue;
-      const n = c + DX[k] + DZ[k] * W;
+      if (!(m & (1 << k))) continue;
+      const n = c + OFF[k];
       if (done[n] === gen) continue;
-      let nc = cost[c] + (k & 2 ? 1.414 : 1) * (ok[n] === 1 ? 1.6 : 1);
-      if (avoid?.has(n)) nc += 30;
+      let nc = base + (k & 2 ? 1.414 : 1) * (ok[n] === 1 ? 1.6 : 1);
+      if (av[n] === gen) nc += 30;
       if (seen[n] === gen && nc >= cost[n]) continue;
       seen[n] = gen; cost[n] = nc; from[n] = c;
-      const ax = Math.abs((n % W) - ex), az = Math.abs(((n / W) | 0) - ez);
+      const nz = (n / W) | 0, ax = Math.abs(n - nz * W - ex), az = Math.abs(nz - ez);
       push(n, nc + Math.max(ax, az) + 0.414 * Math.min(ax, az));
     }
   }
@@ -134,23 +155,56 @@ function bystanders(area, g, a, b) {
     if (!n.solid || Math.hypot(n.x - b.x, n.z - b.z) < 3 || Math.hypot(n.x - a.x, n.z - a.z) > 60) continue;
     const r = n.solid + 0.55, [i0, j0] = cellOf(g, { x: n.x - r, z: n.z - r }), [i1, j1] = cellOf(g, { x: n.x + r, z: n.z + r });
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-      const c = j * g.W + i, p = pointOf(g, c);
-      if (Math.hypot(p.x - n.x, p.z - n.z) < r) (set ||= new Set()).add(c);
+      if (Math.hypot(g.x0 + (i + 0.5) * g.s - n.x, g.z0 + (j + 0.5) * g.s - n.z) < r) (set ||= new Set()).add(j * g.W + i);
     }
   }
   return set;
 }
 
+// Mt. Moon splits the overworld; the way across starts at the cave mouth on this side
+const goal = (area, a, b) => (area.id === 'world' && (a.x > 183) !== (b.x > 183) ? CAVES[a.x > 183 ? 'east' : 'west'].door : b);
+function trace(g, S, E) {
+  const out = [];
+  for (let c = E; c !== S && c >= 0; c = g.from[c]) out.push(c);
+  return out.reverse();
+}
+
 export function findPath(area, a, b) {
-  const g = gridFor(area);
-  // Mt. Moon splits the overworld; the way across starts at the cave mouth on this side
-  if (area.id === 'world' && (a.x > 183) !== (b.x > 183)) b = CAVES[a.x > 183 ? 'east' : 'west'].door;
+  const g = gridFor(area); b = goal(area, a, b);
   const S = snap(g, a), E = snap(g, b);
   if (S < 0 || E < 0 || S === E) return [];
   if (!search(area, g, S, E, bystanders(area, g, a, b))) return [];
-  const out = [];
-  for (let c = E; c !== S && c >= 0; c = g.from[c]) out.push(pointOf(g, c));
-  out.reverse();
+  return thin(g, trace(g, S, E));
+}
+
+/**
+ * findPath for the objective arrow, which asks again every moment. Reuses the last route while
+ * the walker stands still or keeps following it, and searches afresh now and then.
+ */
+export function guidePath(area, a, b) {
+  const g = gridFor(area); b = goal(area, a, b);
+  const S = snap(g, a), E = snap(g, b);
+  if (S < 0 || E < 0 || S === E) return [];
+  const m = g.memo;
+  if (m && m.E === E) {
+    if (m.S === S && m.age < 6) { m.age++; return m.path; }
+    if (m.age < 4 && m.cells.length > 40) {
+      const sx = S % g.W, sz = (S / g.W) | 0;
+      for (let i = Math.min(m.cells.length - 2, 24); i >= 0; i--) {
+        const c = m.cells[i];
+        if (Math.abs((c % g.W) - sx) + Math.abs(((c / g.W) | 0) - sz) > 1) continue;
+        m.cells = m.cells.slice(c === S ? i + 1 : i); m.S = S; m.age++;
+        return (m.path = thin(g, m.cells));
+      }
+    }
+  }
+  const cells = search(area, g, S, E, bystanders(area, g, a, b)) ? trace(g, S, E) : [];
+  g.memo = { S, E, cells, age: 0, path: thin(g, cells) };
+  return g.memo.path;
+}
+
+function thin(g, cells) {
+  const out = cells.map((c) => pointOf(g, c));
   // Keep the spacing callers expect from the coarser grid this replaced, plus every corner
   // so that walkers do not cut across them.
   return out.filter((p, i) => {

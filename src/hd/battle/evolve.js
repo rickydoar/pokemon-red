@@ -181,7 +181,7 @@ export async function playEvolution({ G, A, Bm, to, old, commit }) {
     S.update(Math.min(dt, 0.1));
   } };
   G.view = view; view.update(0);
-  try { ctx.renderer?.compile(scene, cam); } catch (e) { /* optional */ }
+  try { if (G.pipe?.compile) G.pipe.compile(scene, cam); else ctx.renderer?.compile(scene, cam); } catch (e) { /* optional */ }
 
   const ui = el('<div class="evo-bars"></div><div class="bmsg panel evo-msg"></div><div class="evo-card"></div><div class="evo-white"></div>', 'evo');
   ui.style.setProperty('--c', typeColor(type));

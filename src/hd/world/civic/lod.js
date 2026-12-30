@@ -144,7 +144,7 @@ export function simplify(K, spans) {
 export function coarse(g, idx) {
   const c = new THREE.BufferGeometry();
   for (const k in g.attributes) c.setAttribute(k, g.attributes[k]);
-  c.setIndex(new THREE.BufferAttribute(g.attributes.position.count < 65536 ? Uint16Array.from(idx) : Uint32Array.from(idx), 1));
+  c.setIndex(new THREE.BufferAttribute(g.attributes.position.count < 65536 ? new Uint16Array(idx) : new Uint32Array(idx), 1));
   c.boundingSphere = g.boundingSphere; c.boundingBox = g.boundingBox;
   return c;
 }

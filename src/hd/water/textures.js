@@ -14,33 +14,45 @@ function finish(data, n, aniso = 4) {
 }
 const b8 = (v) => (v <= 0 ? 0 : v >= 1 ? 255 : (v * 255 + 0.5) | 0);
 
-// Periodic gradient noise on a px * py lattice, output roughly -1..1.
-function perlin(px, py, R) {
+// Periodic gradient noise on a px * py lattice, sampled over an n x n grid; output roughly -1..1.
+function perlin(px, py, R, n) {
   const g = new Float32Array(px * py * 2);
   for (let i = 0; i < px * py; i++) { const a = R() * 6.2832; g[i * 2] = Math.cos(a); g[i * 2 + 1] = Math.sin(a); }
-  return (u, v) => {
-    const x = u * px, y = v * py; let xi = Math.floor(x), yi = Math.floor(y);
-    const xf = x - xi, yf = y - yi;
-    xi = ((xi % px) + px) % px; yi = ((yi % py) + py) % py;
-    const x1 = (xi + 1) % px, y1 = (yi + 1) % py;
-    const a = (yi * px + xi) * 2, b = (yi * px + x1) * 2, c = (y1 * px + xi) * 2, d = (y1 * px + x1) * 2;
-    const n00 = g[a] * xf + g[a + 1] * yf, n10 = g[b] * (xf - 1) + g[b + 1] * yf;
-    const n01 = g[c] * xf + g[c + 1] * (yf - 1), n11 = g[d] * (xf - 1) + g[d + 1] * (yf - 1);
-    const sx = xf * xf * xf * (xf * (xf * 6 - 15) + 10), sy = yf * yf * yf * (yf * (yf * 6 - 15) + 10);
-    return ((n00 + (n10 - n00) * sx) * (1 - sy) + (n01 + (n11 - n01) * sx) * sy) * 1.5;
-  };
+  const fade = (f) => f * f * f * (f * (f * 6 - 15) + 10);
+  const X0 = new Int32Array(n), X1 = new Int32Array(n), XF = new Float64Array(n), XS = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    const x = (i / n) * px, xi = Math.floor(x), w = ((xi % px) + px) % px;
+    X0[i] = w * 2; X1[i] = ((w + 1) % px) * 2; XF[i] = x - xi; XS[i] = fade(x - xi);
+  }
+  const out = new Float64Array(n * n);
+  for (let j = 0; j < n; j++) {
+    const y = (j / n) * py, yi = Math.floor(y), yf = y - yi, sy = fade(yf), w = ((yi % py) + py) % py;
+    const r0 = w * px * 2, r1 = ((w + 1) % py) * px * 2;
+    for (let i = 0; i < n; i++) {
+      const xf = XF[i], sx = XS[i], a = r0 + X0[i], b = r0 + X1[i], c = r1 + X0[i], d = r1 + X1[i];
+      const n00 = g[a] * xf + g[a + 1] * yf, n10 = g[b] * (xf - 1) + g[b + 1] * yf;
+      const n01 = g[c] * xf + g[c + 1] * (yf - 1), n11 = g[d] * (xf - 1) + g[d + 1] * (yf - 1);
+      out[j * n + i] = ((n00 + (n10 - n00) * sx) * (1 - sy) + (n01 + (n11 - n01) * sx) * sy) * 1.5;
+    }
+  }
+  return out;
 }
 
 // Periodic Worley noise. Returns f1 and f2 through `o`.
 function worley(c, R, jit = 0.9) {
   const p = new Float32Array(c * c * 2);
   for (let i = 0; i < c * c * 2; i++) p[i] = 0.5 + (R() - 0.5) * jit;
+  // sites with a wrapped border, so lookups need no modulo
+  const M = 4, W = c + 2 * M, P = new Float64Array(W * W * 2);
+  for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) {
+    const gx = i - M, gy = j - M, k = ((((gy % c) + c) % c) * c + (((gx % c) + c) % c)) * 2, q = (j * W + i) * 2;
+    P[q] = gx + p[k]; P[q + 1] = gy + p[k + 1];
+  }
   return (u, v, o) => {
     const x = u * c, y = v * c, cx = Math.floor(x), cy = Math.floor(y);
     let f1 = 9, f2 = 9;
-    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
-      const gx = cx + i, gy = cy + j, k = ((((gy % c) + c) % c) * c + (((gx % c) + c) % c)) * 2;
-      const dx = gx + p[k] - x, dy = gy + p[k + 1] - y, d = dx * dx + dy * dy;
+    for (let j = 0, k = ((cy + M - 1) * W + cx + M - 1) * 2; j < 3; j++, k += (W - 3) * 2) for (let i = 0; i < 3; i++, k += 2) {
+      const dx = P[k] - x, dy = P[k + 1] - y, d = dx * dx + dy * dy;
       if (d < f1) { f2 = f1; f1 = d; } else if (d < f2) f2 = d;
     }
     o[0] = Math.sqrt(f1); o[1] = Math.sqrt(f2);
@@ -63,17 +75,28 @@ export function waveTex() {
     const k = Math.hypot(kx, ky);
     waves.push([kx, ky, 1 / Math.pow(k, 1.25), R() * 6.2832]);
   }
-  const warp = perlin(4, 4, R);
+  const warp = perlin(4, 4, R, N);
   let lo = 1e9, hi = -1e9;
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-    const u = x / N, v = y / N, w = warp(u, v) * 1.6;
-    let h = 0;
-    for (let i = 0; i < waves.length; i++) {
-      const q = waves[i], s = Math.sin((q[0] * u + q[1] * v) * 6.2832 + q[3] + w * (0.6 + (i % 3) * 0.3)) * 0.5 + 0.5;
-      h += q[2] * (s * s * 0.8 + s * 0.2);
+  // sin(phase + shift) by angle addition: the phase of each wave is separable along x and y
+  const nw = waves.length, acc = new Float64Array(N * N);
+  const xs = new Float64Array(nw * N), xc = new Float64Array(nw * N);
+  for (let i = 0; i < nw; i++) for (let x = 0; x < N; x++) { const a = waves[i][0] * (x / N) * 6.2832; xs[i * N + x] = Math.sin(a); xc[i * N + x] = Math.cos(a); }
+  const SH = new Float64Array(N * 6);
+  for (let y = 0; y < N; y++) {
+    for (let x = 0; x < N; x++) {
+      const w = warp[y * N + x] * 1.6;
+      for (let m = 0; m < 3; m++) { const a = w * (0.6 + m * 0.3); SH[x * 6 + m * 2] = Math.sin(a); SH[x * 6 + m * 2 + 1] = Math.cos(a); }
     }
-    H[y * N + x] = h; if (h < lo) lo = h; if (h > hi) hi = h;
+    for (let i = 0; i < nw; i++) {
+      const q = waves[i], a = q[1] * (y / N) * 6.2832 + q[3], ys = Math.sin(a), yc = Math.cos(a), amp = q[2], m = (i % 3) * 2;
+      for (let x = 0; x < N; x++) {
+        const s0 = xs[i * N + x], c0 = xc[i * N + x], s1 = s0 * yc + c0 * ys, c1 = c0 * yc - s0 * ys;
+        const s = (s1 * SH[x * 6 + m + 1] + c1 * SH[x * 6 + m]) * 0.5 + 0.5;
+        acc[y * N + x] += amp * (s * s * 0.8 + s * 0.2);
+      }
+    }
   }
+  for (let i = 0; i < acc.length; i++) { const h = acc[i]; H[i] = h; if (h < lo) lo = h; if (h > hi) hi = h; }
   for (let i = 0; i < H.length; i++) H[i] = (H[i] - lo) / (hi - lo);
   const at = (x, y) => H[((y + N) % N) * N + ((x + N) % N)];
   let mx = 0; const S = new Float32Array(N * N * 2);
@@ -104,11 +127,11 @@ export function strokeTex() {
       for (let j = 0; j < l; j++) {
         const t = j / l, prof = Math.sin(Math.PI * Math.pow(t, 1.5)); // head at +V
         const hw = Math.max(0.6, w * Math.pow(prof, 0.7)), x0 = cx + sway * Math.sin(t * 3.14);
-        const y = (Math.floor(cy) + j) % N;
-        for (let i = Math.floor(x0 - hw); i <= Math.ceil(x0 + hw); i++) {
+        const y = (Math.floor(cy) + j) % N, row = y * N, pk = Math.min(1, prof * 1.6), i1 = Math.ceil(x0 + hw);
+        for (let i = Math.floor(x0 - hw); i <= i1; i++) {
           const q = Math.abs(i - x0) / hw; if (q >= 1) continue;
-          const v = amp * Math.min(1, (1 - q) / soft) * Math.min(1, prof * 1.6);
-          const k = y * N + (((i % N) + N) % N); if (v > buf[k]) buf[k] = v;
+          const v = amp * Math.min(1, (1 - q) / soft) * pk;
+          const k = row + (i & (N - 1)); if (v > buf[k]) buf[k] = v;
         }
       }
     }
@@ -116,12 +139,12 @@ export function strokeTex() {
   stroke(ch[0], 34, 14, 32, 200, 500, 0.8);
   stroke(ch[1], 44, 6, 15, 140, 400, 0.5);
   stroke(ch[2], 70, 2.5, 6, 80, 260, 0.6);
-  const p = perlin(8, 2, R), p2 = perlin(16, 3, R);
+  const p = perlin(8, 2, R, N), p2 = perlin(16, 3, R, N);
   const d = new Uint8Array(N * N * 4);
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
     const k = y * N + x;
     d[k * 4] = b8(ch[0][k]); d[k * 4 + 1] = b8(ch[1][k]); d[k * 4 + 2] = b8(ch[2][k]);
-    d[k * 4 + 3] = b8(0.5 + (p(x / N, y / N) * 0.75 + p2(x / N, y / N) * 0.35) * 1.0);
+    d[k * 4 + 3] = b8(0.5 + (p[k] * 0.75 + p2[k] * 0.35) * 1.0);
   }
   return (cache.stroke = finish(d, N, 4));
 }
@@ -141,20 +164,20 @@ const lerpN = (a, b, t) => a + (b - a) * t;
  */
 export function foamTex() {
   if (cache.foam) return cache.foam;
-  const N = 384, R = rng(5150), d = new Uint8Array(N * N * 4), o = [0, 0];
+  const N = 384, R = rng(5150), d = new Uint8Array(N * N * 4), o = new Float64Array(2);
   const F0 = new Float32Array(N * N), F1 = new Float32Array(N * N);
   const w1 = worley(8, R, 1), w2 = worley(17, R, 1), w3 = worley(6, R, 1);
-  const p1 = perlin(4, 4, R), p2 = perlin(4, 4, R), p3 = perlin(8, 8, R), p4 = perlin(16, 16, R), p5 = perlin(32, 32, R), p6 = perlin(8, 8, R);
+  const p1 = perlin(4, 4, R, N), p2 = perlin(4, 4, R, N), p3 = perlin(8, 8, R, N), p4 = perlin(16, 16, R, N), p5 = perlin(32, 32, R, N), p6 = perlin(8, 8, R, N);
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-    const u = x / N, v = y / N, i = (y * N + x) * 4;
-    const a = p1(u, v), b = p2(u, v), c = p3(u, v), e = p4(u, v), f = p5(u, v), g = p6(u, v);
+    const u = x / N, v = y / N, k = y * N + x, i = k * 4;
+    const a = p1[k], b = p2[k], c = p3[k], e = p4[k], f = p5[k], g = p6[k];
     w1(u + a * 0.05 + c * 0.02, v + b * 0.05 + g * 0.02, o);
     const big = Math.min(1.2, 0.55 * o[0] * 1.3 + 0.45 * (1 - Math.min(1, (o[1] - o[0]) * 1.6)));
     w2(u + g * 0.025 + e * 0.008, v + c * 0.025 - e * 0.008, o);
     const small = Math.min(1.2, 0.55 * o[0] * 1.3 + 0.45 * (1 - Math.min(1, (o[1] - o[0]) * 1.6)));
     const clump = 0.5 + (b * 0.5 + c * 0.35 + e * 0.2 + f * 0.1) * 0.9;
-    F0[i / 4] = big * 0.62 + small * 0.25 + clump * 0.3;
-    F1[i / 4] = small * 0.8 + clump * 0.3;
+    F0[k] = big * 0.62 + small * 0.25 + clump * 0.3;
+    F1[k] = small * 0.8 + clump * 0.3;
     d[i + 2] = b8(clump);
     w3(u + b * 0.07 + g * 0.03 + e * 0.01, v + a * 0.07 + c * 0.03 - e * 0.01, o);
     d[i + 3] = b8(Math.exp(-(o[1] - o[0]) * 6));

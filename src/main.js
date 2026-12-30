@@ -2,6 +2,9 @@ import './style.css';
 import * as THREE from 'three';
 import { U, POST, QUALITY, ctx as hdCtx, setPusher, installFog } from './hd/shared.js';
 import { createPipeline } from './hd/post.js';
+import { initGraphics } from './hd/gfx/index.js';
+import { guidePath } from './nav.js';
+import { levelsReady } from './hd/creatures/lod.js';
 import { preloadCreatures } from './hd/creatures/index.js';
 import { preloadHumans } from './hd/humans.js';
 import { showcaseState, showcaseNpcs, showcaseObjective, titleScene, runTrailer, playShot, trailerShots } from './hd/showcase.js';
@@ -34,6 +37,7 @@ const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'h
 let PR = +params.get('pr') || (LOW ? 0.6 : MOBILE ? mobilePR() : Math.min(devicePixelRatio, QUALITY.level === 'ultra' ? 2 : 1.5));
 installFog(); hdCtx.renderer = renderer; G.renderer = renderer;
 const pipe = (G.pipe = createPipeline(renderer)); pipe.setSize(innerWidth, innerHeight, PR);
+const gfx = initGraphics({ renderer, pipe, pr: PR, onPR: (v) => (PR = v) });
 document.getElementById('app').append(renderer.domElement); setRenderer(renderer); initInput(renderer.domElement);
 const camera = (G.camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 5000));
 function resize() { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); pipe.setSize(innerWidth, innerHeight, PR); }
@@ -253,7 +257,7 @@ function updateWorld(dt) {
   if (!G.busy && !uiOpen()) {
     if (hit('KeyN')) mute();
     if (hit('Escape', 'Tab')) return void script(openMenu);
-    for (const [k, m] of [['KeyP', 'team'], ['KeyB', 'bag'], ['KeyX', 'dex'], ['KeyM', 'map'], ['KeyH', 'help']]) if (hit(k)) return void script(() => MENUS[m]());
+    for (const [k, m] of [['KeyP', 'team'], ['KeyB', 'bag'], ['KeyX', 'dex'], ['KeyM', 'map'], ['KeyH', 'help'], ['KeyG', 'gfx']]) if (hit(k)) return void script(() => MENUS[m]());
     if (hit('KeyU')) { unstick(); play.jump.reset(); }
     const room = A.indoor && !A.cave;
     const orbit = input.dragX * 0.006 + ((held('KeyR') ? 1 : 0) - (held('KeyQ') ? 1 : 0)) * dt * 2.2;
@@ -315,7 +319,7 @@ function updateObjective(dt) {
   if ((navT -= dt) <= 0 || G.wpArea !== G.area) { G.wpArea = G.area;
     navT = 0.7; const o = (G.objective = showcaseObjective() || objective()); G.wp = waypoint(o, G.area, P);
     $('.ot').textContent = fmt(o.t); $('.os').textContent = [o.side ? fmt(o.side) : '', G.S.repel > 0 ? `Repel ${Math.ceil(G.S.repel)}s` : ''].filter(Boolean).join(' · ');
-    path = G.path = G.wp ? findPath(G.area, P, G.wp) : [];
+    path = G.path = G.wp ? guidePath(G.area, P, G.wp) : [];
   }
   const ar = $('.arrow'); ar.style.visibility = G.wp ? '' : 'hidden';
   if (G.wp) { const n = path[Math.min(path.length - 1, G.area.indoor && !G.area.cave ? 4 : 6)] || G.wp; const a = Math.atan2(n.x - P.x, n.z - P.z); ar.style.transform = `rotate(${angDiff(a, C.yaw + Math.PI) - Math.PI / 2}rad)`; }
@@ -342,10 +346,11 @@ function showTitle() {
   G.view = { scene: world.scene, fx: wfx, update(dt) { ts.update(dt, clock.t); } };
   ts.update(0, clock.t);
   const sv = loadGame();
-  titleEl = el(`<div class="tbox"><div class="logo"><small>A 3D fan tribute</small><h1>Pokémon</h1><h2>RED · 2027</h2></div><div class="tmenu">${sv ? `<button data-i="cont">Continue<small>${esc(sv.name)} · ${sv.badges.length} badge${sv.badges.length === 1 ? '' : 's'}</small></button>` : ''}<button data-i="new">New Game</button><button data-i="show">Squirtle Showcase<small>Explore the rebuilt Pallet Town</small></button><button data-i="trailer">Watch Trailer</button><button data-i="help">Controls</button></div></div><div class="tfoot">Unofficial, non-commercial fan project. Not affiliated with Nintendo, Game Freak or The Pokémon Company.</div>`, 'titlescreen');
+  titleEl = el(`<div class="tbox"><div class="logo"><small>A 3D fan tribute</small><h1>Pokémon</h1><h2>RED · 2027</h2></div><div class="tmenu">${sv ? `<button data-i="cont">Continue<small>${esc(sv.name)} · ${sv.badges.length} badge${sv.badges.length === 1 ? '' : 's'}</small></button>` : ''}<button data-i="new">New Game</button><button data-i="show">Squirtle Showcase<small>Explore the rebuilt Pallet Town</small></button><button data-i="trailer">Watch Trailer</button><button data-i="help">Controls</button><button data-i="gfx">Graphics</button></div></div><div class="tfoot">Unofficial, non-commercial fan project. Not affiliated with Nintendo, Game Freak or The Pokémon Company.</div>`, 'titlescreen');
   const h = nav(titleEl.querySelector('.tmenu'), async (i) => {
     initAudio(); music('title');
     if (i === 'help') return MENUS.help();
+    if (i === 'gfx') return MENUS.gfx();
     if (i === 'new') { const names = await nameForm(!!sv); if (!names) return; popUI(h); await start(newState(...names)); }
     else if (i === 'show') { popUI(h); await start(showcaseState()); }
     else if (i === 'trailer') { popUI(h); await trailer(); }
@@ -392,26 +397,21 @@ function draw() {
   if (G.battle) for (let i = 0; i < 4; i++) { const s = G.battle.sides[i]; if (s) setPusher(i, s.c.obj.position.x, 0, s.c.obj.position.z, s.r + 0.5); else setPusher(i, 0, 0, 0, 0); }
   pipe.render(G.view.scene, camera, frameDt); frameDt = 0;
 }
-let last = performance.now(), slow = 0, frames = 0;
+let last = performance.now();
 function frame(now) {
   requestAnimationFrame(frame);
   if (skipFrame(now, last)) return;
   const raw = (now - last) / 1000; last = now; const dt = clamp(raw, 0, 0.05);
   if (G.manual) return;
+  if (gfx.skip(now)) { last = now - raw * 1000; return; }
   for (let i = 0; i < Math.max(1, Math.round(clock.scale)); i++) step(dt);
   if (!G.noRender) {
     draw();
-    // adaptive resolution for slower GPUs
-    if (!LOW && !params.has('debug') && !params.has('pr') && !params.has('q')) { slow += Math.min(raw, 0.25); if (++frames === 90) {
-      if (slow / 90 > 0.04) {
-        const w = G.battle ? G.battle.arena.water : G.area?.indoor ? G.area.water : world.slice.water;
-        if (w?.setReflections && !w.cheap) { w.cheap = true; w.setReflections(false); }
-        else if (PR > 0.7) { PR = Math.max(0.7, PR - 0.25); resize(); }
-      }
-      slow = frames = 0; } }
+    gfx.frame(raw); // adaptive resolution
   }
 }
 showTitle(); requestAnimationFrame(frame);
+{ const S = gfx.resume(showcaseState); if (S) { popUI(topUI()); start(S); } }
 if (params.has('showcase') || params.has('trailer')) {
   const once = () => { initAudio(); removeEventListener('pointerdown', once); removeEventListener('keydown', once); }; addEventListener('pointerdown', once); addEventListener('keydown', once);
   if (topUI()) popUI(topUI());
@@ -422,6 +422,7 @@ if (params.has('showcase') || params.has('trailer')) {
 if (params.has('debug')) {
   const flush = () => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); });
   const D = (window.DBG = {
+    gfx, settled: levelsReady,
     G, clock, audio, flag, topUI, uiOpen, waypoint, findPath, makeMon, addMon, give, draw, POST, U, place, start, newState, popUI, get fol() { return fol; }, play, chase, talk: (id) => { interact(G.npcs.find((n) => n.id === id) || fol); }, run: (fn) => { script(fn); }, enterQuietly, trailer, shot: (name) => { G.trailer = true; G.trailerShot = name; document.body.className = 'cinematic'; playShot(world, camera, trailerShots().find((s) => s.name === name), () => clock.t).then(() => (G.trailerShot = 'done')); },
     async adv(sec, dt = 0.05) { G.manual = true; for (let t = 0; t < sec; t += dt) { step(dt); await flush(); } },
     resume() { G.manual = false; },

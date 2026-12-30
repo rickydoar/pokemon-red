@@ -1,5 +1,5 @@
-import * as THREE from 'three';
 import { rng } from '../../core.js';
+import { atlasTexture } from './mips.js';
 
 // Procedural foliage atlas. R = painterly value, G = per-leaf variation, B = accent mask, A = coverage.
 export const TILE = { leaf: 0, leaf2: 1, leafDense: 2, sprig: 3, bloom: 4, bloomDense: 5, bloom2: 6, pine: 7, fern: 8, vine: 9, solid: 10, pineTop: 11, leafFar: 12, bloomFar: 13, grass: 14, petal: 15 };
@@ -158,11 +158,6 @@ function grass(c, R) {
   }
 }
 
-function coverage(data, x0, y0, w, stride) {
-  let n = 0; for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) if (data[((y0 + y) * stride + x0 + x) * 4 + 3] >= 128) n++;
-  return n / (w * w);
-}
-
 let cached;
 export function getAtlas() {
   if (cached) return cached;
@@ -190,45 +185,5 @@ export function getAtlas() {
   for (const [k, i] of Object.entries(TILE)) {
     c.save(); c.translate((i % COLS) * T, ((i / COLS) | 0) * T); c.beginPath(); c.rect(0, 0, T, T); c.clip(); c.scale(T / S, T / S); draws[k](); c.restore();
   }
-  const src = c.getImageData(0, 0, N, N).data;
-  const base = new Uint8Array(src.length);
-  for (let i = 0; i < src.length; i += 4) {
-    const a = src[i + 3];
-    if (a < 40) { base[i] = 120; base[i + 1] = 128; base[i + 2] = 0; } else { base[i] = src[i]; base[i + 1] = src[i + 1]; base[i + 2] = src[i + 2]; }
-    base[i + 3] = a;
-  }
-  const cov = []; for (let i = 0; i < 16; i++) cov.push(coverage(base, (i % 4) * T, ((i / 4) | 0) * T, T, N));
-  // coverage-preserving mip chain
-  const mips = [{ data: base, width: N, height: N }];
-  let prev = base, w = N;
-  while (w > 1 && (w & 1) === 0) {
-    const h = w >> 1, raw = new Uint8Array(h * h * 4);
-    for (let y = 0; y < h; y++) for (let x = 0; x < h; x++) {
-      const o = (y * h + x) * 4, p = (y * 2 * w + x * 2) * 4, q = p + w * 4;
-      let r = 0, g = 0, b = 0, a = 0;
-      for (let k = 0; k < 4; k++) { const j = k < 2 ? p + k * 4 : q + (k - 2) * 4, al = prev[j + 3] + 1; r += prev[j] * al; g += prev[j + 1] * al; b += prev[j + 2] * al; a += al; }
-      raw[o] = r / a; raw[o + 1] = g / a; raw[o + 2] = b / a; raw[o + 3] = (a - 4) / 4;
-    }
-    prev = raw; w = h;
-    let out = raw;
-    const tw = h / 4;
-    if (tw >= 6) {
-      out = raw.slice();
-      for (let i = 0; i < 16; i++) {
-        const x0 = (i % 4) * tw, y0 = ((i / 4) | 0) * tw;
-        const hist = new Uint32Array(256);
-        for (let y = 0; y < tw; y++) for (let x = 0; x < tw; x++) hist[raw[((y0 + y) * h + x0 + x) * 4 + 3]]++;
-        let acc = 0, th = 255; const want = cov[i] * tw * tw;
-        for (; th > 1; th--) { acc += hist[th]; if (acc >= want) break; }
-        const sc = Math.max(0.7, Math.min(3, 128 / Math.max(th, 1)));
-        for (let y = 0; y < tw; y++) for (let x = 0; x < tw; x++) { const j = ((y0 + y) * h + x0 + x) * 4 + 3; out[j] = Math.min(255, raw[j] * sc); }
-      }
-    }
-    mips.push({ data: out, width: h, height: h });
-  }
-  const tex = new THREE.DataTexture(base, N, N, THREE.RGBAFormat, THREE.UnsignedByteType);
-  tex.mipmaps = mips; tex.generateMipmaps = false; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.magFilter = THREE.LinearFilter;
-  tex.anisotropy = 4; tex.needsUpdate = true;
-  tex.userData.canvas = cv;
-  return (cached = tex);
+  return (cached = atlasTexture(cv, c, N));
 }

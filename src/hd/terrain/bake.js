@@ -13,13 +13,13 @@ function fbmField(n, p, oct, R, contrast = 2) {
     const L = new Float32Array(p * p); for (let i = 0; i < L.length; i++) L[i] = R() * amp;
     tot += amp;
     for (let x = 0; x < n; x++) { const u = (x / n) * p, i = Math.floor(u), f = u - i; i0[x] = i; i1[x] = (i + 1) % p; fw[x] = f * f * (3 - 2 * f); }
+    // blend each lattice column vertically once per row
+    const col = new Float64Array(p + 1);
     for (let y = 0; y < n; y++) {
       const r0 = i0[y] * p, r1 = i1[y] * p, fy = fw[y], o2 = y * n;
-      for (let x = 0; x < n; x++) {
-        const a = L[r0 + i0[x]], c = L[r1 + i0[x]], fx = fw[x];
-        const t = a + (L[r0 + i1[x]] - a) * fx, b = c + (L[r1 + i1[x]] - c) * fx;
-        out[o2 + x] += t + (b - t) * fy;
-      }
+      for (let i = 0; i < p; i++) { const a = L[r0 + i]; col[i] = a + (L[r1 + i] - a) * fy; }
+      col[p] = col[0];
+      for (let x = 0; x < n; x++) { const i = i0[x], a = col[i]; out[o2 + x] += a + (col[i + 1] - a) * fw[x]; }
     }
   }
   for (let i = 0; i < out.length; i++) out[i] = Math.min(1, Math.max(0, (out[i] / tot - 0.5) * contrast + 0.5));
@@ -42,19 +42,25 @@ function voronoi(n, cx, cy, R, warp, jitter, fn) {
   for (let i = 0; i < px.length; i++) { px[i] = 0.5 + (R() - 0.5) * jitter; py[i] = 0.5 + (R() - 0.5) * jitter; }
   const sy = cx / cy; // metric in x-cell units
   const wx = (v) => ((v % cx) + cx) % cx, wy = (v) => ((v % cy) + cy) % cy;
+  // sites of the 3 x 3 neighbourhood, reused while consecutive pixels share a cell
+  const NX = new Float64Array(9), NY = new Float64Array(9), NC = new Int32Array(9);
+  let lx = NaN, ly = NaN;
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
     const i = y * n + x;
     let u = (x / n) * cx, v = (y / n) * cy;
     if (warp) { u += warp[0][i]; v += warp[1][i]; }
     const gx = Math.floor(u), gy = Math.floor(v);
-    let d1 = 1e9, d2 = 1e9, id = 0, ox = 0, oy = 0, qx = 0, qy = 0;
-    for (let j = -1; j <= 1; j++) {
-      const row = wy(gy + j) * cx;
-      for (let k = -1; k <= 1; k++) {
-        const c = row + wx(gx + k);
-        const dx = gx + k + px[c] - u, dy = (gy + j + py[c] - v) * sy, d = dx * dx + dy * dy;
-        if (d < d1) { d2 = d1; qx = ox; qy = oy; d1 = d; id = c; ox = dx; oy = dy; } else if (d < d2) { d2 = d; qx = dx; qy = dy; }
+    if (gx !== lx || gy !== ly) {
+      lx = gx; ly = gy;
+      for (let j = -1, q = 0; j <= 1; j++) for (let k = -1; k <= 1; k++, q++) {
+        const c = wy(gy + j) * cx + wx(gx + k);
+        NC[q] = c; NX[q] = gx + k + px[c]; NY[q] = gy + j + py[c];
       }
+    }
+    let d1 = 1e9, d2 = 1e9, id = 0, ox = 0, oy = 0, qx = 0, qy = 0;
+    for (let q = 0; q < 9; q++) {
+      const dx = NX[q] - u, dy = (NY[q] - v) * sy, d = dx * dx + dy * dy;
+      if (d < d1) { d2 = d1; qx = ox; qy = oy; d1 = d; id = NC[q]; ox = dx; oy = dy; } else if (d < d2) { d2 = d; qx = dx; qy = dy; }
     }
     // distance to the bisector between the two nearest sites
     const ex = qx - ox, ey = qy - oy, el = Math.sqrt(ex * ex + ey * ey) || 1;
@@ -70,14 +76,18 @@ function dabs(n, count, R, len, wid, spread, base) {
     const cx = R() * n, cy = R() * n, a = (R() - 0.5) * spread + Math.PI / 2;
     const L = len * (0.6 + R() * 0.8), W = wid * (0.6 + R() * 0.8), val = R(), alpha = 0.35 + R() * 0.4;
     const ca = Math.cos(a), sa = Math.sin(a), r = Math.ceil(L);
-    for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) {
-      const across = (-x * sa + y * ca) / W; if (across >= 1 || across <= -1) continue;
-      const along = (x * ca + y * sa) / L;
-      const w = 1 - along * along; if (w <= 0) continue;
-      const e = Math.abs(across) / w; if (e >= 1) continue;
-      const k = alpha * sstep(1, 0.55, e);
-      const i = (((cy | 0) + y) & (n - 1)) * n + (((cx | 0) + x) & (n - 1));
-      out[i] += (val * (0.8 + 0.2 * along) + 0.1 - out[i]) * k;
+    const ex = Math.min(r, Math.ceil(Math.abs(ca) * L + Math.abs(sa) * W)), ey = Math.min(r, Math.ceil(Math.abs(sa) * L + Math.abs(ca) * W));
+    for (let y = -ey; y <= ey; y++) {
+      const row = (((cy | 0) + y) & (n - 1)) * n, yc = y * ca, ys = y * sa;
+      for (let x = -ex; x <= ex; x++) {
+        const across = (-x * sa + yc) / W; if (across >= 1 || across <= -1) continue;
+        const along = (x * ca + ys) / L;
+        const w = 1 - along * along; if (w <= 0) continue;
+        const e = Math.abs(across) / w; if (e >= 1) continue;
+        const k = alpha * sstep(1, 0.55, e);
+        const i = row + (((cx | 0) + x) & (n - 1));
+        out[i] += (val * (0.8 + 0.2 * along) + 0.1 - out[i]) * k;
+      }
     }
   }
   return out;
@@ -115,34 +125,39 @@ function bakeRock() {
     const topL = 0.75 + R() * 0.25, topR = 0.75 + R() * 0.25, crown = 0.12 + R() * 0.2;
     const botL = -0.6 - R() * 0.4, botR = -0.6 - R() * 0.4, taper = 0.1 + R() * 0.3, lean = (R() - 0.5) * 0.5;
     const notch = R() < 0.5 ? (R() - 0.5) : 9, notchS = (R() - 0.5) * 0.8;
-    const ext = Math.ceil(hw * 1.6), eyt = Math.ceil(hh * 1.1);
-    for (let y = -eyt - 10; y <= eyt; y++) for (let x = -ext; x <= ext; x++) {
-      const fy = y / hh, fx = x / hw - lean * fy;
+    const ext = Math.ceil(hw * 1.6), eyt = Math.ceil(hh * 1.1), m = strength < 1 ? 0.55 : 1;
+    for (let y = -eyt - 10; y <= eyt; y++) {
+      const fy = y / hh, shift = lean * fy, row = ((cy + y) & (n - 1)) * n;
       const width = 1 - taper * Math.max(0, fy) - 0.15 * Math.max(0, -fy);
       const r = ridge + skew * fy;
-      const top = fx < r ? topL + (1 - topL) * (fx + 1) / (r + 1) : 1 + (topR - 1) * (fx - r) / (1 - r);
-      const bot = fx < r ? botL + (-1 - botL) * (fx + 1) / (r + 1) : -1 + (botR + 1) * (fx - r) / (1 - r);
-      const i = ((cy + y) & (n - 1)) * n + ((cx + x) & (n - 1));
-      const dEdge = Math.min((width - Math.abs(fx)) * hw, (top - fy) * hh, (fy - bot) * hh);
-      if (dEdge < 0) {
-        // contact shadow cast around and below the slab
-        const below = (bot - fy) * hh;
-        const sh = Math.abs(fx) < width && below > 0 ? 1 - sstep(0, 10, below) : (1 - sstep(0, 5, -dEdge)) * 0.6;
-        V[i] = Math.max(0.15, V[i] - sh * 0.12 * strength); K[i] = Math.max(K[i], sh * 0.7 * strength);
-        continue;
+      // more than 5 pixels beside the slab nothing changes
+      const reach = width * hw + 6, xa = Math.max(-ext, Math.floor(shift * hw - reach)), xb = Math.min(ext, Math.ceil(shift * hw + reach));
+      for (let x = xa; x <= xb; x++) {
+        const fx = x / hw - shift;
+        const top = fx < r ? topL + (1 - topL) * (fx + 1) / (r + 1) : 1 + (topR - 1) * (fx - r) / (1 - r);
+        const bot = fx < r ? botL + (-1 - botL) * (fx + 1) / (r + 1) : -1 + (botR + 1) * (fx - r) / (1 - r);
+        const i = row + ((cx + x) & (n - 1)), inset = (width - Math.abs(fx)) * hw;
+        const dEdge = Math.min(inset, (top - fy) * hh, (fy - bot) * hh);
+        if (dEdge < 0) {
+          // contact shadow cast around and below the slab
+          const below = (bot - fy) * hh;
+          let sh;
+          if (Math.abs(fx) < width && below > 0) { if (below >= 10) continue; sh = 1 - sstep(0, 10, below); }
+          else { if (dEdge <= -5) continue; sh = (1 - sstep(0, 5, -dEdge)) * 0.6; }
+          V[i] = Math.max(0.15, V[i] - sh * 0.12 * strength); K[i] = Math.max(K[i], sh * 0.7 * strength);
+          continue;
+        }
+        const side = sstep(-1.2, 1.2, (fx - r) * hw);
+        let tx = bias + (side * 2 - 1) * open, ty = ty0;
+        const cr = sstep(-1, 1, (fy - (top - crown)) * hh);
+        ty += cr * 0.7 * strength; tx *= 1 - 0.4 * cr;
+        const un = 1 - sstep(-1, 1, (fy - (bot + 0.18)) * hh);
+        ty -= un * 0.5 * strength;
+        if (notch < 5) { const q = sstep(-1, 1, (fy - notch - fx * notchS) * hh); tx += (q - 0.5) * 0.35 * strength; ty += (q - 0.5) * 0.2; }
+        if (inset < 4) tx += Math.sign(fx) * (1 - sstep(0, 4, inset)) * 0.4;
+        const val = v0 + fy * 0.14 + cr * 0.1 - un * 0.1;
+        TX[i] += (tx - TX[i]) * m; TY[i] += (ty - TY[i]) * m; V[i] += (val - V[i]) * m; K[i] *= 1 - m;
       }
-      const side = sstep(-1.2, 1.2, (fx - r) * hw);
-      let tx = bias + (side * 2 - 1) * open, ty = ty0;
-      const cr = sstep(-1, 1, (fy - (top - crown)) * hh);
-      ty += cr * 0.7 * strength; tx *= 1 - 0.4 * cr;
-      const un = 1 - sstep(-1, 1, (fy - (bot + 0.18)) * hh);
-      ty -= un * 0.5 * strength;
-      if (notch < 5) { const q = sstep(-1, 1, (fy - notch - fx * notchS) * hh); tx += (q - 0.5) * 0.35 * strength; ty += (q - 0.5) * 0.2; }
-      const bev = 1 - sstep(0, 4, (width - Math.abs(fx)) * hw);
-      tx += Math.sign(fx) * bev * 0.4;
-      const val = v0 + fy * 0.14 + cr * 0.1 - un * 0.1;
-      const m = strength < 1 ? 0.55 : 1;
-      TX[i] += (tx - TX[i]) * m; TY[i] += (ty - TY[i]) * m; V[i] += (val - V[i]) * m; K[i] *= 1 - m;
     }
   };
   // large masses on a jittered grid, drawn top row first so lower rows overlap
