@@ -92,7 +92,7 @@ export function stage(api) {
     /** Lowers an obstacle with its animation and sets its flag. */
     async open(b, flag) {
       const v = G.area?.blockViews?.get(b);
-      if (v && !api.clock.skip) await v.clear();
+      if (v?.obj.visible && !api.clock.skip) await v.clear();
       api.mark(flag);
     },
     block: (area, id) => AREAS[area].blocks.find((b) => b.id === id),

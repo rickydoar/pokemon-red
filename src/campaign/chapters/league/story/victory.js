@@ -57,7 +57,9 @@ export function install(api) {
         mark(b.id); api.sfx('rock');
         if (left()) await say('', 'The switch sinks with a heavy clunk. One more switch to go.');
         else await solve();
-      }, { solid: 1.1, r: 3.2, when: () => !flag(b.id) });
+      }, { solid: 1.2, r: 3.2, when: () => !flag(b.id) });
+      // the boulder stays solid where it comes to rest
+      api.spot(A, b.id + '_set', 'Boulder', b.to, null, { solid: 1.2, r: 0, off: true, when: () => flag(b.id) });
     }
     api.trigger(A, () => !flag(p.flag) && !left() && solve);
   }
@@ -98,7 +100,7 @@ export function install(api) {
     `At eye level, still dusty from the chisel: "${G.S.rival} was here first."`));
 
   K.legend({
-    area: A, key: 'lg_moltres', id: 'moltres', lv: 50, at: P.moltres, biome: 'volcano', wake: 'moltres',
+    area: A, key: 'lg_moltres', id: 'moltres', lv: 50, at: P.moltres, biome: 'volcano', wake: 'moltres', lift: 0.12, scale: 1.5,
     moves: 'flamethrower airslash ancientpower hurricane',
     intro: ['Heat rolls off the perch in waves. Wings of living flame unfold above you.', 'Moltres, the legendary bird of fire, lets out a piercing cry!'],
     prompt: 'Challenge Moltres?',

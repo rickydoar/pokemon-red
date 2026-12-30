@@ -57,10 +57,10 @@ export function install(api) {
       if (missing.length) return say(who, `You're missing the ${missing.map(badgeName).join(' and the ')}. Come back when you have earned ${missing.length > 1 ? 'them' : 'it'}.`);
       api.sfx('level'); G.warpFlash(BADGES.find((q) => q[0] === c.badges[0])[2]);
       await say('', `You hold up the ${c.badges.map(badgeName).join(' and the ')}.`);
-      await K.fx('check', c.i, 2);
-      await say(who, pass);
       api.sfx('door');
+      await K.fx('check', c.i, 3);
       await K.open(b, c.flag);
+      await say(who, pass);
     };
     b.use = async () => { await inspect(); return false; };
     api.npc(A, id, who, look, c.guard, { r: 3.2, talk: inspect });
