@@ -56,10 +56,10 @@ export function buildNature(V) {
   };
   hero('great', 56, 22, 0.95, 10); // the old tree that watches over the city
   const big = hasKind('ancient') ? 'ancient' : 'tree';
-  hero(big, -30, -30, hasKind('ancient') ? 0.9 : 1.9, 7);
+  hero(big, 97, -52, hasKind('ancient') ? 0.9 : 1.9, 7); // behind Bluebell Hollow
   hero(big, -66, 44, hasKind('ancient') ? 0.85 : 1.8, 7);
   hero('tree', -86, -14, 1.5, 4, { variant: 1 });
-  hero('tree', 24, -52, 1.5, 4, { variant: 1 });
+  hero('tree', 52, -16, 1.5, 4, { variant: 1 });
 
   // a few solid boulders and lone trees inside the outer band of the routes (placed first so colliders ignore quality)
   for (const [k, x, z, s] of [['boulder', -38, 23, 0.8], ['tree', -44, 25.5, 0.95], ['birch', -71, 25.5, 1], ['boulder', -94, 19.5, 0.75], ['tree', -11, 50.5, 0.85]]) {
