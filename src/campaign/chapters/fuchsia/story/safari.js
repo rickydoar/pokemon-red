@@ -89,7 +89,7 @@ export function story(api) {
           const hit = Math.random() < odds, shakes = hit ? 3 : 1 + Math.floor(Math.random() * 2);
           for (let i = 0; i < shakes; i++) { await api.wait(0.45); api.sfx('shake'); }
           await api.wait(0.4);
-          if (hit) { api.mark(key); await say('', `Gotcha! ${name} was caught!`); G.S.stats.caught++; await api.giveMon(species, lv, { iv: undefined }); return; }
+          if (hit) { api.mark(key); await say('', `Gotcha! ${name} was caught!`); G.S.stats.caught++; await api.giveMon(species, lv, { iv: undefined, shiny: false }); return; }
           api.sfx('pop'); n?.c?.play?.('hit');
           await say('', shakes > 1 ? `So close! ${name} burst out of the ball.` : `${name} broke free right away.`);
         } else if (c === 'bait') {
