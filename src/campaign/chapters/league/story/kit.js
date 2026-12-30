@@ -1,6 +1,7 @@
 import { G } from '../../../../state.js';
 import { MOVES, movesAt } from '../../../../data.js';
 import { canLearn } from '../../../../compat.js';
+import { AREAS } from '../../../registry.js';
 
 // Shared staging and battle helpers for the League chapter.
 
@@ -94,7 +95,7 @@ export function stage(api) {
       if (v && !api.clock.skip) await v.clear();
       api.mark(flag);
     },
-    block: (area, id) => G.campaign.AREAS[area].blocks.find((b) => b.id === id),
+    block: (area, id) => AREAS[area].blocks.find((b) => b.id === id),
 
     /** A legendary Pokémon that stays until it is caught. */
     legend({ area, key, id, lv, at, moves, biome, intro, prompt, fled, beaten, caught, scale, lift, wake, calm }) {

@@ -1,3 +1,4 @@
+import { AREAS } from '../../../registry.js';
 import { INDIGO } from '../layout/indigo.js';
 import { stage } from './kit.js';
 import { tam } from './quest.js';
@@ -30,7 +31,7 @@ export function install(api) {
     : flag('lorelei') ? 'Your progress stands. The doors you have opened remain open.'
       : ['These doors open only for those who hold eight badges.', 'Earlier today another challenger went through. We haven\'t seen anyone come back out.']));
 
-  G.campaign.AREAS[A].portals.e4_1.before = async () => {
+  AREAS[A].portals.e4_1.before = async () => {
     if (api.auto || flag('lg_entered') || flag('lorelei')) return true;
     if (!await api.ask('League Warden', 'The Elite Four wait inside. Are you ready to begin your challenge?')) { G.nudge(0, 2.5); return false; }
     api.mark('lg_entered');
