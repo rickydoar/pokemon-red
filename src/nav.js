@@ -34,6 +34,7 @@ function gridFor(area) {
   // collider or border are also tested halfway.
   const watch = s >= 0.75 ? new Uint8Array(N) : null;
   for (const o of area.cols) {
+    if (o.passable) continue;
     const e = (o.r || Math.hypot(o.hw, o.hd)) + RADIUS + (watch ? s : 0);
     const i0 = Math.max(0, Math.floor((o.x - e - x0) / s)), i1 = Math.min(W - 1, Math.floor((o.x + e - x0) / s));
     const j0 = Math.max(0, Math.floor((o.z - e - z0) / s)), j1 = Math.min(H - 1, Math.floor((o.z + e - z0) / s));
@@ -81,7 +82,7 @@ function open(area, g, c, k) {
   const key = k < 4 ? c * 4 + k : n * 4 + k - 4;
   if (!edge[key]) {
     const mx = x0 + (x + 0.5 + DX[k] / 2) * s, mz = z0 + (z + 0.5 + DZ[k] / 2) * s;
-    edge[key] = area.blocked(mx, mz, RADIUS * 0.9) || ((ok[c] === 1 || ok[n] === 1) && !(area.navInside || area.inside)(mx, mz)) ? 2 : 1;
+    edge[key] = (area.navBlocked || area.blocked).call(area, mx, mz, RADIUS * 0.9) || ((ok[c] === 1 || ok[n] === 1) && !(area.navInside || area.inside)(mx, mz)) ? 2 : 1;
   }
   return edge[key] === 1;
 }
