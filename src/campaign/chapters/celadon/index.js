@@ -6,6 +6,7 @@ import gamecorner from './layout/gamecorner.js';
 import hideout1 from './layout/hideout1.js';
 import hideout2 from './layout/hideout2.js';
 import { GOALS } from './goals.js';
+import { withLooks } from './story/looks.js';
 import cityStory from './story/city.js';
 import mansionStory from './story/mansion.js';
 import storeStory from './story/store.js';
@@ -23,5 +24,5 @@ export default {
     '@cel_center': { guest: ['Florist', 'lass3', ['Erika grows every flower in this Center herself. She is gentle with petals and merciless in battle.', 'Fire, Flying and Psychic moves all wilt her team. Bring a Full Heal for the spores!']] },
   },
   goals: GOALS,
-  story(api) { for (const s of STORIES) s(api); },
+  story(api) { const k = withLooks(api); for (const s of STORIES) s(k); },
 };

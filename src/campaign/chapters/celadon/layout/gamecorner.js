@@ -1,4 +1,4 @@
-import { has, F, N, S, E, W, box, solid, round, spotsOf } from './common.js';
+import { has, F, N, S, E, W, plan, solid, round, spotsOf } from './common.js';
 
 // Rocket Game Corner: rows of arcade cabinets, the prize counter on the west and, in the
 // north-east corner, the poster that hides the stairs down.
@@ -25,7 +25,7 @@ export default {
   style: 'room', shell: { floor: 0x7a2a40, wall: 0x3a2a50, trim: 0xe8b840, bg: 0x120c18, tex: 'cloth', height: 4.5 },
   cam: { pitch: 0.75, dist: 13, minPitch: 0.58, maxYaw: 0.4, maxDist: 18 },
   wide: true,
-  ground: Object.values(ROOMS).map((r) => box(...r)),
+  ground: plan(ROOMS),
   exits: {
     gamecorner: { at: [0, 10.4], yaw: N, back: 1.8, r: 1.2, reach: 1.8, label: 'Leave' },
     hideout_in: { at: [10, -12], yaw: S, back: 3.2, r: 1.3, reach: 2.4, bare: true, label: 'Take the hidden stairs', open, hidden: () => !open() },

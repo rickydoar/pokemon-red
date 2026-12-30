@@ -1,4 +1,4 @@
-import { F, N, S, E, W, box, solid, round, spotsOf } from './common.js';
+import { F, N, S, E, W, plan, solid, round, spotsOf } from './common.js';
 import { spinnerMaze } from './spinners.js';
 
 // Rocket Hideout, lower floor. The lift opens in the south. A second spinner hall guards the way
@@ -51,10 +51,8 @@ export const regionOf = (x, z) => (z < -13.5 ? 'end' : 'start');
 
 export const AT = {
   g1: [-14, 28.2, S],
-  g2: [21.8, 33, N],
   g3: [-4.5, -18, E],
   g4: [4.5, -23, W],
-  g5: [26, -20, W],
   boss: [0, -44, S],
   scope: [0, -42],
   persian: [3, -45, -0.4],
@@ -67,7 +65,7 @@ export default {
   style: 'hideout', shell: { floor: 0x50545f, wall: 0x70748a, trim: 0xc03030, bg: 0x0a0a10, height: 3.2, low: 0.5 },
   cam: { pitch: 0.95, dist: 15, maxDist: 21, maxYaw: 0.5 },
   pockets: true, spotLook: 'cave',
-  ground: Object.values(ROOMS).map((r) => box(...r)),
+  ground: plan(ROOMS),
   exits: {
     hideout_down: { at: [0, 33], yaw: N, back: 3, r: 1.6, reach: 2.6, label: 'Ride the lift up' },
   },

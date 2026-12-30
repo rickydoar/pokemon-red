@@ -1,4 +1,4 @@
-import { N, S, box, solid, round, spotsOf } from './common.js';
+import { N, S, plan, solid, round, spotsOf } from './common.js';
 
 // Celadon Mansion: a grand front hall with the landlady's tea table, the developers' studio to the
 // west, and a back room up a short corridor where Eevee waits.
@@ -30,7 +30,7 @@ export default {
   style: 'room', shell: { floor: 0x9a6a48, wall: 0xe6dcc0, trim: 0x4a6a58, bg: 0x161a18, height: 4.2 },
   cam: { pitch: 0.78, dist: 12, minPitch: 0.6, maxYaw: 0.4, maxDist: 17 },
   wide: true,
-  ground: Object.values(ROOMS).map((r) => box(...r)),
+  ground: plan(ROOMS),
   exits: { cel_mansion: { at: [0, 7.4], yaw: N, back: 1.8, r: 1.2, reach: 1.8, label: 'Leave' } },
   places: [{ id: 'cel_backroom', at: [5, -14], r: 4, name: 'The Back Room', sub: 'Sunlight and soft cushions' }],
   solids: [

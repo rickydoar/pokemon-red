@@ -8,6 +8,19 @@ export const num = (k) => +G.S?.flags[k] || 0;
 
 /** Rectangle from its edges. */
 export const box = (x0, z0, x1, z1, o = {}) => ({ rect: [(x0 + x1) / 2, (z0 + z1) / 2, (x1 - x0) / 2, (z1 - z0) / 2], ...o });
+/**
+ * Floor shapes for a set of rooms. Where two rooms overlap only slightly, a hidden bridge fills
+ * the seam so the walkable area stays continuous.
+ */
+export function plan(rooms) {
+  const R = Object.values(rooms), out = R.map((r) => box(...r));
+  for (let i = 0; i < R.length; i++) for (let j = i + 1; j < R.length; j++) {
+    const a = R[i], b = R[j], x0 = Math.max(a[0], b[0]), x1 = Math.min(a[2], b[2]), z0 = Math.max(a[1], b[1]), z1 = Math.min(a[3], b[3]);
+    if (x1 < x0 || z1 < z0 || Math.min(x1 - x0, z1 - z0) >= 1.2) continue;
+    if (x1 - x0 < z1 - z0) out.push(box(x0 - 1, z0, x1 + 1, z1)); else out.push(box(x0, z0 - 1, x1, z1 + 1));
+  }
+  return out;
+}
 /** Solid furniture or wall from its edges. scene/common.js turns these into colliders. */
 export const solid = (kind, x0, z0, x1, z1, o = {}) => ({ kind, x: (x0 + x1) / 2, z: (z0 + z1) / 2, hw: (x1 - x0) / 2, hd: (z1 - z0) / 2, ...o });
 /** Round solid. */
@@ -27,7 +40,11 @@ export const spotsOf = (T, r = 2) => Object.values(T).flatMap((v) => (Array.isAr
 //   hideout1    'lift' (lift unlocked)
 //   hideout2    'door' (security door opened), 'boss' (Giovanni defeated), 'scope'
 export const F = {
-  arrived: 'cel_arrived',
+  welcome: 'cel_welcome',
+  jackpot: 'cel_jackpot',
+  captive: 'cel_captive',
+  shared: 'cel_shared',
+  wish: 'cel_wish',
   eevee: 'cel_eevee',
   poster: 'cel_poster',
   door: 'cel_door',

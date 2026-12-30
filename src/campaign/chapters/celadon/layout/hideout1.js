@@ -1,4 +1,4 @@
-import { has, N, S, E, W, box, solid, round, spotsOf } from './common.js';
+import { has, N, S, E, W, plan, solid, round, spotsOf } from './common.js';
 import { spinnerMaze } from './spinners.js';
 
 // Rocket Hideout, upper floor. Arrive in the south lobby, cross the spinner hall, take the Lift Key
@@ -48,11 +48,10 @@ export const MAZE = spinnerMaze('hideout1', ROOMS.hall, {
 export const regionOf = (x, z) => (z < -15.5 || x > 18.5 ? 'end' : 'start');
 
 export const AT = {
-  g1: [6, 26, W],
-  g2: [-20, 19, S],
+  g1: [3, 21.5, -0.6],
   g3: [14, -24.8, S],
   g4: [30, -24, W],
-  g5: [-5, -24, E],
+  g5: [-3, -21, 0.5],
   key: [31, -22],
   notes: [-5, 31],
   board: [29, -31],
@@ -65,7 +64,7 @@ export default {
   style: 'hideout', shell: { floor: 0x5a5e6c, wall: 0x7c8090, trim: 0xc03030, bg: 0x0c0c12, height: 3.2, low: 0.5 },
   cam: { pitch: 0.95, dist: 15, maxDist: 21, maxYaw: 0.5 },
   pockets: true, spotLook: 'cave',
-  ground: Object.values(ROOMS).map((r) => box(...r)),
+  ground: plan(ROOMS),
   exits: {
     hideout_in: { at: [0, 31], yaw: N, back: 3, r: 1.6, stairs: true, label: 'Back up to the Game Corner' },
     hideout_down: { at: [0, -29], yaw: S, back: 3, r: 1.6, reach: 2.8, label: 'Ride the lift down', open: () => has('liftkey') || has('scope'), locked: 'The lift panel is dark. A slot beside it is marked "LIFT KEY".' },
