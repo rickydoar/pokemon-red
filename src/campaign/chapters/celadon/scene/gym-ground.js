@@ -38,29 +38,22 @@ function groundMat(tex) {
       float aa(float e, float v, float w){ return smoothstep(e - w, e + w, v); }
       float band(float r, float a, float b, float w){ return aa(a, r, w) * (1. - aa(b, r, w)); }
       vec3 hash3(vec2 p){ return vec3(hdHash(p), hdHash(p + 17.1), hdHash(p + 41.7)); }
-      // voronoi flagstones: x edge distance, yz cell id
-      vec3 flags(vec2 p){
-        vec2 i = floor(p), fr = fract(p); float d1 = 9., d2 = 9.; vec2 id = i;
-        for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
-          vec2 o = vec2(x, y), c = mod(i + o, 113.);
-          vec2 q = o + .15 + .7 * vec2(hdHash(c), hdHash(c + 7.3)) - fr; float d = dot(q, q);
-          if (d < d1) { d2 = d1; d1 = d; id = c; } else if (d < d2) d2 = d;
-        }
-        return vec3(sqrt(d2) - sqrt(d1), id);
-      }
       // eight-petal Rainbow Badge inlay. returns coverage; col is the inlay colour
       float badge(vec2 q, float R, float w, out vec3 col){
         float r = length(q) / R, ww = w / R; col = vec3(0.);
         if (r > 1.05) return 0.;
         float a = atan(q.x, -q.y) / 6.2832 + 1.;
         float k = floor(a * 8. + .5), fa = (a * 8. - k);
-        float t = clamp((r - .2) / .78, 0., 1.);
-        float half_ = sin(3.1416 * pow(t, .8)) * .27;
-        float off = abs(fa) / 8. * 6.2832 * r;
-        float cov = (1. - aa(half_, off, ww)) * step(.001, t) * step(t, .999);
-        float inner = (1. - aa(half_ - .045, off, ww));
-        vec3 pc = uBow[int(mod(k, 8.))] * (.8 + .35 * (1. - off / max(half_, .01)));
-        col = mix(${gl(0xe0a848)}, pc, inner);
+        float t = (r - .2) / .78, cov = 0.;
+        col = ${gl(0xe0a848)};
+        if (t > 0. && t < 1.) {
+          float hw = 1.08 * t * (1. - t) * (1.25 - .5 * t);
+          float off = abs(fa) / 8. * 6.2832 * r;
+          cov = 1. - aa(hw, off, ww);
+          float inner = 1. - aa(hw - .045, off, ww);
+          vec3 pc = uBow[int(clamp(mod(k, 8.), 0., 7.))] * (.75 + .3 * clamp(1. - off / max(hw, .02), 0., 1.));
+          col = mix(col, pc, inner);
+        }
         float heart = 1. - aa(.3, r, ww);
         col = mix(col, mix(${gl(0xfff2d8)}, ${gl(0xe0a848)}, aa(.22, r, ww)), heart);
         return max(cov, heart);
@@ -74,7 +67,7 @@ function groundMat(tex) {
       float glowm = 0.; vec3 glowc = vec3(0.);
 
       // moss lawn
-      vec3 c = mix(${gl(0x5f9a3e)}, ${gl(0x8cb84a)}, smoothstep(.3, .7, n1.r * .7 + n2.g * .3));
+      vec3 c = mix(${gl(0x5a9440)}, ${gl(0x86b048)}, smoothstep(.3, .7, n1.r * .7 + n2.g * .3));
       c = mix(c, ${gl(0xa8c45a)}, smoothstep(.55, .8, n2.b * .6 + n1.g * .5) * .45);
       c *= .9 + .2 * n3.a;
       c = mix(c, ${gl(0x3f7a44)}, (1. - smoothstep(.0, 1.3, sd + (n2.r - .5) * .6)) * .55);
@@ -84,18 +77,19 @@ function groundMat(tex) {
       c = mix(c, ch.x > .5 ? vec3(.95, .92, .8) : vec3(1., .8, .3), fleck * .8);
 
       // gravel walk under the stepping stones
-      vec3 gravel = mix(${gl(0xcfc3a6)}, ${gl(0xe6dcc4)}, n2.r) * (.86 + .26 * n3.b + .1 * (n3.a - .5));
-      float walk = 1. - smoothstep(.85, 1.05, pd + (n2.g - .5) * .7 + (n1.g - .5) * .5);
-      c = mix(c, c * .82, (1. - smoothstep(1., 1.4, pd)) * .6);
+      vec3 gravel = mix(${gl(0xc4b494)}, ${gl(0xd8caa8)}, n2.r) * (.84 + .28 * n3.b + .1 * (n3.a - .5));
+      float wn = pd + (n2.g - .5) * .6 + (n1.g - .5) * .5;
+      c = mix(c, ${gl(0xa4b85a)} * (.9 + .2 * n3.a), (1. - smoothstep(.7, 1.5, wn)) * .55);
+      float walk = (1. - smoothstep(.62, .78, wn)) * smoothstep(${f(-9.5)}, ${f(-7.5)}, p.y);
       c = mix(c, gravel, walk);
 
       // raked sand garden around the dais
       vec2 dq = p - vec2(${f(DAIS.x)}, ${f(DAIS.z)}); float dr = length(dq);
-      float sandE = min(dr - ${f(DAIS.r + 1.5)}, length((dq - vec2(0., -2.5)) * vec2(.8, 1.)) - 3.2);
+      float sandE = min(dr - ${f(DAIS.r + 1.1)}, length((dq - vec2(0., -2.8)) * vec2(.75, 1.)) - 2.6);
       float sand = 1. - aa(0., sandE + (n1.r - .5) * .8, .05);
-      float rake = sin(min(dr, max(sd, 0.) + ${f(DAIS.r)} + 2.) * 26.) * .5 + .5;
+      float rake = sin(dr * 26.) * .5 + .5;
       rake = mix(.5, rake, 1. - smoothstep(.03, .1, w));
-      c = mix(c, ${gl(0xeee6d2)} * (.84 + .2 * rake) * (.95 + .1 * n3.a), sand);
+      c = mix(c, ${gl(0xdcd2bc)} * (.82 + .22 * rake) * (.95 + .1 * n3.a), sand);
 
       // soil in the beds and wet pebbles at the water
       c = mix(c, mix(${gl(0x5a4030)}, ${gl(0x4f7a38)}, smoothstep(.4, .6, n2.r)), (1. - aa(.0, soil, .1)) * .8);
@@ -106,31 +100,31 @@ function groundMat(tex) {
       float fall = (1. - smoothstep(${f(BOWER[3] - 1)}, ${f(BOWER[3] + 3)}, p.y)) * smoothstep(.35, .65, n1.g + .15 * (1. - smoothstep(3., 9., dr)));
       vec2 pg = mat2(.8, .6, -.6, .8) * p * 4.; vec3 ph = hash3(mod(floor(pg), 241.));
       vec2 po = fract(pg) - .25 - ph.xy * .5; po = mat2(cos(ph.z * 6.), sin(ph.z * 6.), -sin(ph.z * 6.), cos(ph.z * 6.)) * po;
-      float pet = (1. - smoothstep(.13, .18, length(po * vec2(1., 1.7)))) * step(ph.z, fall * .55) * (1. - smoothstep(.03, .09, w));
+      float pet = (1. - smoothstep(.13, .18, length(po * vec2(1., 1.7)))) * step(ph.z, fall * .4) * (1. - smoothstep(.03, .09, w));
       c = mix(c, mix(${gl(0xffa8c4)}, ${gl(0xffe0ea)}, ph.x), pet);
 
       // dais: radial paving around the rainbow mosaic
       float R = ${f(DAIS.r)};
       if (dr < R + .1) {
         float a = atan(dq.y, dq.x) / 6.2832 + .5;
-        float ring = floor((dr - 1.9) / .55), nr = 18. + ring * 6.;
-        vec2 g = vec2(a * nr + ring * .5, (dr - 1.9) / .55), gf = fract(g);
+        float ring = max(floor((dr - 1.9) / .55), 0.), nr = 18. + ring * 6.;
+        vec2 g = vec2(a * nr + ring * .5, max(dr - 1.9, 0.) / .55), gf = fract(g);
         float hh = hdHash(vec2(mod(floor(g.x), nr), ring));
-        vec3 st = mix(${gl(0xd8ccb4)}, ${gl(0xece2cc)}, hh) * (.94 + .1 * n2.a);
+        vec3 st = mix(${gl(0xcabca2)}, ${gl(0xded2b8)}, hh) * (.94 + .1 * n2.a);
         float e = min(min(gf.x, 1. - gf.x) * 6.2832 * dr / nr, min(gf.y, 1. - gf.y) * .55);
         st = mix(st, ${gl(0x7a9a50)}, (1. - aa(.018, e, w)) * .8);
         // rainbow arcs laid in tesserae on the southern half
-        float bowR = (dr - 2.05) / 1.3;
+        float bowR = (dr - 2.4) / .95;
         if (bowR > 0. && bowR < 1.) {
           float bi = floor((1. - bowR) * 7.);
-          vec2 tg = vec2(a * 90., bowR * 14.); vec2 tf = abs(fract(tg) - .5);
+          vec2 tg = vec2(a * 110., bowR * 7.); vec2 tf = abs(fract(tg) - .5);
           float tess = 1. - .12 * aa(.4, max(tf.x, tf.y), .08) * (1. - smoothstep(.02, .06, w));
-          vec3 bc = uBow[int(bi)] * (.88 + .2 * hdHash(floor(tg))) * tess;
+          vec3 bc = uBow[int(clamp(bi, 0., 7.))] * (.88 + .2 * hdHash(floor(tg))) * tess;
           float bf = fract(bowR * 7.);
           bc = mix(bc, ${gl(0xf4ecd8)}, (1. - aa(.06, min(bf, 1. - bf), w * 5.)) * .7);
-          st = mix(st, mix(bc, ${gl(0xf0e6d0)}, .18), band(bowR, 0., 1., w));
-          float wave = exp(-pow((bowR - fract(uTime * .8)) * 4., 2.));
-          glowc = bc; glowm = uBurst * (.25 + wave * .8) + uWon * .06;
+          st = mix(st, mix(bc, ${gl(0xe8dcc4)}, .3), band(bowR, 0., 1., w));
+          float wv = (bowR - fract(uTime * .8)) * 4., wave = exp(-wv * wv);
+          glowc = bc; glowm = uBurst * (.25 + wave * .8) + uWon * .05;
         }
         st = mix(st, ${gl(0x2f6a58)} * (.9 + .2 * n3.b), 1. - aa(1.95, dr, w));
         st = mix(st, ${gl(0xe0a848)}, max(band(dr, 1.9, 2.02, w), band(dr, R - .22, R - .12, w)));
@@ -141,30 +135,34 @@ function groundMat(tex) {
         c = mix(c, st, 1. - aa(R, dr, w));
       }
 
-      // entrance hall: fitted flagstones with a brick border
+      // entrance hall: laid stone courses with a brick border
       float hz = ${f(HALL[1])};
       if (p.y > hz) {
-        vec3 fl = flags(p * 1.05);
-        float hh = hdHash(fl.yz);
-        vec3 st = mix(${gl(0xcfc2a8)}, ${gl(0xe8dcc2)}, hh) * (.93 + .12 * n2.r);
-        st *= .9 + .1 * smoothstep(0., .25, fl.x);
-        st = mix(st, mix(${gl(0x6a8a44)}, ${gl(0x8a8070)}, n1.r), 1. - aa(.035, fl.x, w * 1.2));
-        // herringbone-like brick edging along the walls and a runner to the gate
+        vec2 g = p / vec2(1.2, .8); g.x += floor(g.y) * .5 + hdHash(vec2(floor(g.y), 3.)) * .3;
+        vec2 id = floor(g), gf = fract(g);
+        float hh = hdHash(mod(id, 97.));
+        vec3 st = mix(${gl(0xc8b89c)}, ${gl(0xdccdb0)}, hh) * (.92 + .14 * n2.r);
+        float e = min(min(gf.x, 1. - gf.x) * 1.2, min(gf.y, 1. - gf.y) * .8);
+        st *= .9 + .1 * smoothstep(0., .12, e);
+        st = mix(st, mix(${gl(0x6f8a48)}, ${gl(0x8a7c68)}, smoothstep(.4, .6, n1.r)), (1. - aa(.02, e, w)) * .85);
         float edge = min(min(${f(HX)} - abs(p.x), ${f(HZ)} - p.y), p.y - hz - .7);
         vec2 bq = vec2(p.x + p.y, p.x - p.y) * vec2(2.2, 4.4);
         vec2 bf = fract(bq);
-        vec3 brick = mix(${gl(0xb86a50)}, ${gl(0xd08a68)}, hdHash(mod(floor(bq), 97.)));
-        brick *= .82 + .18 * aa(.04, min(min(bf.x, 1. - bf.x) * 2., min(bf.y, 1. - bf.y)), w * 4.);
-        st = mix(st, brick, 1. - aa(.55, edge, w));
+        vec3 brick = mix(${gl(0xa8604a)}, ${gl(0xc07c60)}, hdHash(mod(floor(bq), 97.)));
+        brick *= .84 + .16 * aa(.04, min(min(bf.x, 1. - bf.x) * 2., min(bf.y, 1. - bf.y)), w * 4.);
         float run = abs(p.x);
-        st = mix(st, brick, band(run, 1.9, 2.3, w));
-        st = mix(st, ${gl(0xe8dcc2)} * (.92 + .12 * n2.g), (1. - aa(1.9, run, w)) * .5);
+        // the runner: a chequer of cream and celadon tiles
+        vec2 tq = mat2(.7071, .7071, -.7071, .7071) * p / .6; vec2 tf = fract(tq), ti = floor(tq);
+        vec3 tile = mod(ti.x + ti.y, 2.) < .5 ? ${gl(0xe6dcc4)} : ${gl(0x9cc4a8)};
+        tile *= .9 + .1 * aa(.02, min(min(tf.x, 1. - tf.x), min(tf.y, 1. - tf.y)), w * 2.);
+        st = mix(st, tile * (.95 + .08 * n2.g), 1. - aa(1.9, run, w));
+        st = mix(st, brick, max(1. - aa(.5, edge, w), band(run, 1.9, 2.25, w)));
         vec2 mq = p - vec2(${f(MEDAL.x)}, ${f(MEDAL.z)}); float mr = length(mq) / ${f(MEDAL.r)}, mw = w / ${f(MEDAL.r)};
         if (mr < 1.1) {
           vec3 mc = ${gl(0x2f6a58)} * (.9 + .2 * n3.b);
           float a = atan(mq.y, mq.x) / 6.2832 + .5;
           mc = mix(mc, uBow[int(min(floor(a * 8.), 7.))], band(mr, .84, .93, mw));
-          mc = mix(mc, ${gl(0xe0a848)}, max(band(mr, .93, 1., mw), band(mr, .8, .84, mw)));
+          mc = mix(mc, ${gl(0xd8a048)}, max(band(mr, .93, 1., mw), band(mr, .8, .84, mw)));
           vec3 bc; float cov = badge(mq, ${f(MEDAL.r * 0.76)}, w, bc);
           st = mix(st, mix(mc, bc, cov), 1. - aa(1., mr, mw));
         }
@@ -186,12 +184,12 @@ function outside() {
   const m = new THREE.Mesh(g, toon({
     key: 'celgym-outside', soft: 0.2, amb: 1.05,
     frag: `vec2 p = vHdW.xz; vec4 n1 = texture2D(uNoise, p * .03), n2 = texture2D(uNoise, p * .25);
-      vec3 c = mix(${gl(0x5c9a44)}, ${gl(0x92bc52)}, smoothstep(.3, .7, n1.r * .7 + n2.g * .3)) * (.92 + .16 * n2.a);
+      vec3 c = mix(${gl(0x56903f)}, ${gl(0x86b04c)}, smoothstep(.3, .7, n1.r * .7 + n2.g * .3)) * (.92 + .16 * n2.a);
       vec2 q = abs(p) - vec2(${f(HX)}, ${f(HZ)}); float d = length(max(q, 0.));
       float stripe = step(.5, fract(p.x / 4.)); c *= .96 + .06 * stripe;
       float walk = (1. - smoothstep(2.6, 2.8, d + (n2.r - .5) * .3)) + (1. - smoothstep(1.6, 1.8, abs(p.x) + (n2.r - .5) * .3)) * step(0., p.y);
-      c = mix(c, ${gl(0xdccfb4)} * (.9 + .2 * n2.b), clamp(walk, 0., 1.));
-      c = mix(c, ${gl(0x6a4a36)}, (1. - smoothstep(.9, 1.1, d)) * step(1.7, abs(p.x) + step(p.y, 0.) * 9.));
+      c = mix(c, ${gl(0xc8b898)} * (.9 + .2 * n2.b), clamp(walk, 0., 1.));
+      c = mix(c, ${gl(0x4f6a3a)}, (1. - smoothstep(.9, 1.1, d)) * step(1.7, abs(p.x) + step(p.y, 0.) * 9.));
       diffuseColor.rgb = mix(c, ${gl(0x9cc8b0)}, smoothstep(20., 70., d) * .6);`,
   }));
   m.receiveShadow = true; m.name = 'gym-outside'; m.userData.noReflect = true;
@@ -229,11 +227,11 @@ export function buildGround(G) {
   let side = 1;
   for (const p of PATHS) {
     const cv = new THREE.CatmullRomCurve3(p.pts.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'centripetal');
-    const len = cv.getLength(), n = Math.max(1, Math.round(len / 1.15));
-    for (let i = p.skipStart ? 1 : 0; i < n; i++) {
+    const len = cv.getLength(), n = Math.max(1, Math.round(len / 1.2));
+    for (let i = 0; i < n; i++) {
       const t = (i + 0.5) / n, q = cv.getPointAt(t), d = cv.getTangentAt(t);
       side = -side;
-      const off = side * (p.wide ? 0.42 : 0.3) * F.rnd(0.7, 1.2), k = p.wide ? 1.25 : 1;
+      const off = side * (p.wide ? 0.42 : 0.3) * F.rnd(0.7, 1.2), k = p.wide ? 1.1 : 1;
       const x = q.x - d.z * off, z = q.z + d.x * off;
       put(x, z, F.rnd(0.5, 0.62) * k, F.rnd(0.4, 0.48) * k, Math.atan2(-d.z, d.x) + Math.PI / 2 + F.rnd(-0.3, 0.3));
       if (F.R() < 0.3 * Q) put(q.x + d.z * side * 0.75 + d.x * 0.4, q.z - d.x * side * 0.75 + d.z * 0.4, 0.2, 0.17, F.R() * 3);

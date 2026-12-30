@@ -1,13 +1,13 @@
 import * as THREE from 'three';
 import { shader } from '../../../../hd/shared.js';
 import { Buf, PREMUL } from '../../../../hd/arenas/water/fx.js';
-import { Q, cnt, seg, C, S, BLOOMS, RAINBOW, GU, TILE, TAU, HP, iron, gold, stoneM, arc, scroll, curve, pot, chochin } from './gym-kit.js';
+import { Q, cnt, seg, C, S, BLOOMS, GU, TILE, TAU, HP, iron, gold, stoneM, arc, scroll, curve, pot, chochin } from './gym-kit.js';
 import { HX, HZ, WALL } from './gym-plan.js';
 
 // The Victorian conservatory: brick dwarf walls, cast-iron columns, arched glazing and the
 // springing of a curved roof, with a garden beyond the glass.
 
-const KNEE = 0.85, EAVE = 4.6, REACH = 2.6, LIFT = 2.0;
+const KNEE = 0.85, EAVE = 4.6, REACH = 2.0, LIFT = 1.7;
 const GX = HX + WALL + 0.2, GZ = HZ + WALL + 0.2;
 // quarter-ellipse roof springing: t 0..1 -> [inward, up]
 const eave = (t) => { const a = t * 1.25; return [REACH * (1 - Math.cos(a)) / (1 - Math.cos(1.25)), LIFT * Math.sin(a) / Math.sin(1.25)]; };
@@ -44,20 +44,20 @@ function glassMesh(B) {
         float cl = smoothstep(.5, .75, texture2D(uNoise, R.xz / (abs(R.y) + .5) * .2 + vW.xz * .02 + h * .05).r);
         float dgl = fract(vU.x * .23 + vU.y * .3 + V.x * .4 + h * .15);
         float glint = smoothstep(.5, .52, dgl) * (1. - smoothstep(.6, .62, dgl)) + smoothstep(.66, .67, dgl) * (1. - smoothstep(.69, .7, dgl));
-        float a = .16 + .1 * h + fr * .35 + cl * .1 + glint * .16;
+        float a = .07 + .07 * h + fr * .25 + cl * .06 + glint * .14;
         vec3 c = mix(vec3(.55, .85, .85), sky, .5 + fr * .4) * (.8 + .3 * h) + cl * .25 + glint * .5;
         c *= mix(vec3(1.), lit, .5) * 1.15;
         if (vG.w > .5) {
           // border of tinted panes
           float k = mod(id.x + id.y, 4.);
           vec3 t = k < 1. ? vec3(1., .7, .25) : k < 2. ? vec3(.35, .8, .5) : k < 3. ? vec3(1., .5, .6) : vec3(.45, .65, 1.);
-          c = t * 1.2; a = .6;
+          c = t * 1.1; a = .5;
         }
         a *= vG.z;
         vec2 fw = fwidth(g), e = min(f, 1. - f) / vG.xy;
         float bw = .018;
         float bar = max(1. - smoothstep(bw, bw + fw.x / vG.x * 1.5, e.x), 1. - smoothstep(bw, bw + fw.y / vG.y * 1.5, e.y));
-        vec3 bc = vec3(.86, .84, .76) * lit * vG.z;
+        vec3 bc = vec3(.8, .8, .72) * lit * vG.z;
         gl_FragColor = vec4(hdDim(mix(c * a, bc, bar)), mix(a, vG.z, bar));
       }`,
   }));
@@ -104,30 +104,30 @@ function wall(G, B, cx, cz, ry, len, bays, { center = false, roof = true } = {})
       const n = Math.round(bw / 0.6);
       for (let k = 1; k < n; k++) { const px = x + (k / n) * bw; K.torus(px, EAVE + 0.6, -0.05, 0.13, 0.02, 8, 3); K.rod([px, EAVE + 0.75, -0.05], [px, EAVE + 0.98, -0.05], 0.03, 0.005, 4); }
     }
-    if (roof && i > 0 && i < bays) {
+    if (roof && i > 0 && i < bays && !(center && Math.abs(x) < 5)) {
       // roof rib springing inward, braced by a scrolled bracket
       const rib = []; for (let k = 0; k <= 10; k++) { const [d, u] = eave(k / 10); rib.push([x, EAVE + 0.3 + u, d]); }
-      iron(K); K.sweep(rib, [[-0.07, -0.1], [0.07, -0.1], [0.07, 0.1], [-0.07, 0.1]]);
+      iron(K); K.sweep(rib, [[-0.05, -0.08], [0.05, -0.08], [0.05, 0.08], [-0.05, 0.08]]);
       K.push(x, 0, 0.12, -HP);
       iron(K, C.ivory);
-      K.tube(curve([[0, EAVE - 1.1, 0], [0.25, EAVE - 0.3, 0], [0.8, EAVE + 0.5, 0], [1.5, EAVE + 1.45, 0]], 10), 0.04, 5);
-      scroll(K, 0.42, EAVE + 0.75, 0, 0.26, 1, 3.5, 0.025);
+      K.tube(curve([[0, EAVE - 1.1, 0], [0.25, EAVE - 0.3, 0], [0.8, EAVE + 0.5, 0], [1.2, EAVE + 1.3, 0]], 10), 0.035, 5);
+      scroll(K, 0.36, EAVE + 0.72, 0, 0.2, 1, 3.5, 0.022);
       scroll(K, 0.2, EAVE - 0.55, 0, 0.14, -1, 2.5, 0.02);
       K.pop();
       // hanging basket or lantern under alternate ribs
       const [d, u] = eave(0.55), hy = EAVE + 0.3 + u - 0.1;
-      if (i % 2 === 0) {
+      if (i % 3 === 0) {
         iron(K, C.ironDark);
         K.rod([x, hy, d], [x, hy - 0.9, d], 0.015, 0.015, 3, { top: false });
         for (let k = 0; k < 3; k++) K.rod([x, hy - 0.9, d], [x + Math.cos(k * 2.1) * 0.3, hy - 1.4, d + Math.sin(k * 2.1) * 0.3], 0.012, 0.012, 3, { top: false });
         K.mat(0x8a6444, 'rope'); K.lathe(x, hy - 1.7, d, [[0, 0], [0.2, 0.06], [0.32, 0.2], [0.34, 0.32]], 10);
-        const p = W(x, hy - 1.38, d), pal = [BLOOMS.rose, BLOOMS.violet, BLOOMS.sun, BLOOMS.blush][(i / 2) % 4];
+        const p = W(x, hy - 1.38, d), pal = [BLOOMS.rose, BLOOMS.violet, BLOOMS.sun, BLOOMS.blush][(i / 3) % 4];
         L.clump(p[0], p[1] + 0.08, p[2], 0.42, 0.3, 0.42, { size: 0.36, flowers: pal, nf: 8, fs: 0.3, sw: 0.03 });
         for (let k = 0; k < 4; k++) {
           const a = k * 1.57 + i;
           for (let m = 0; m < 4; m++) { L.use('green').card(p[0] + Math.cos(a) * 0.38, p[1] - 0.1 - m * 0.17, p[2] + Math.sin(a) * 0.38, Math.cos(a), 0.4, Math.sin(a), 0.26 - m * 0.04, TILE.sprig, 0.9, 0.05, 0.03); }
         }
-      } else {
+      } else if (i % 3 === 1 && i % 2) {
         iron(K, C.ironDark); K.rod([x, hy, d], [x, hy - 0.8, d], 0.015, 0.015, 3, { top: false });
         chochin(K, x, hy - 1.1, d, 1.2, 0xffc080);
       }
@@ -169,16 +169,16 @@ function wall(G, B, cx, cz, ry, len, bays, { center = false, roof = true } = {})
     stoneM(K, C.cream); K.box(x, 0.5, 0.21, w - 0.8, 0.05, 0.04, { b: 0 });
 
     // roof glazing and glazing bars
-    if (roof) {
+    if (roof && !(center && Math.abs(x) < 5)) {
       const lim = (t) => { const [d] = eave(t); return [Math.max(x - bw / 2, -len / 2 + d), Math.min(x + bw / 2, len / 2 - d)]; };
       B.grid(1, 6, (u, v) => {
         const [d, up] = eave(v), [a, b] = lim(v), px = a + (b - a) * u, [d2, u2] = eave(Math.min(1, v + 0.05)), [d1, u1] = eave(Math.max(0, v - 0.05));
         const nz = u2 - u1, ny = -(d2 - d1);
-        return { position: W(px, EAVE + 0.35 + up, d), aUv: [px - x + bw / 2, v * 3.4], aG: [1 / 0.9, 1 / 1.15, 1 - v * 0.75, 0], aN: [s * nz, ny, c * nz] };
+        return { position: W(px, EAVE + 0.35 + up, d), aUv: [px - x + bw / 2, v * 3.4], aG: [1 / 0.9, 1 / 1.15, 0.8 - v * 0.7, 0], aN: [s * nz, ny, c * nz] };
       });
       iron(K, C.ivory);
-      for (let k = 1; k < 4; k++) {
-        const px = x - bw / 2 + (k * bw) / 4;
+      for (let k = 1; k < 3; k++) {
+        const px = x - bw / 2 + (k * bw) / 3;
         if (Math.abs(px) > len / 2 - REACH) continue;
         const pts = []; for (let m = 0; m <= 6; m++) { const [d, up] = eave(m / 6); pts.push([px, EAVE + 0.33 + up, d]); }
         K.tube(pts, 0.03, 4);
@@ -197,7 +197,11 @@ function wall(G, B, cx, cz, ry, len, bays, { center = false, roof = true } = {})
   if (roof) {
     // purlins
     iron(K);
-    for (const t of [0.5, 1]) { const [d, up] = eave(t); K.box(0, EAVE + 0.3 + up, d, len - d * 2, 0.1, 0.1, { b: 0.02 }); }
+    for (const t of [0.5, 1]) {
+      const [d, up] = eave(t), end = len / 2 - d;
+      if (center) for (const sd of [-1, 1]) { const a = bw * 1.5; K.box((sd * (a + end)) / 2, EAVE + 0.3 + up, d, end - a, 0.08, 0.08, { b: 0 }); }
+      else K.box(0, EAVE + 0.3 + up, d, end * 2, 0.08, 0.08, { b: 0 });
+    }
   }
   K.pop();
 }
@@ -237,10 +241,10 @@ function south(G, B, door) {
       } else if (i < n) pot({ ...G, K: G.K }, x, 0.91, z, 0.9, i % 2 ? 'rose' : 'flower', i % 2 ? BLOOMS.rose : BLOOMS.sun, 0xe8e0d0);
     }
     // a low run of glazing with a rail
-    B.grid(1, 1, (u, v) => ({ position: [cx - len / 2 + u * len, h + 0.12 + v * 0.35, z], aUv: [u * len, v * 0.35], aG: [1.6, 1 / 0.35, 1, 1], aN: [0, 0, 1] }));
+    B.grid(1, 1, (u, v) => ({ position: [cx - len / 2 + u * len, h + 0.12 + v * 0.35, z], aUv: [u * len, v * 0.35], aG: [1.6, 1 / 0.35, 1, 0], aN: [0, 0, 1] }));
     iron(K); K.box(cx, h + 0.5, z, len, 0.07, 0.1, { b: 0.02 });
     // doors folded open outward
-    K.push(sd * (gap - 0.25), 0, z + 0.2, sd * 1.25);
+    K.push(sd * (gap - 0.25), 0, z + 0.35, sd * 2.6);
     const dw = 1.4, o = -sd * dw / 2;
     iron(K);
     K.box(o, 0.4, 0, dw, 0.8, 0.08, { b: 0.02 });
@@ -256,29 +260,31 @@ function south(G, B, door) {
   const F = G.F;
   stoneM(F, C.cream); F.box(0, -0.06, z + 0.3, gap * 2, 0.16, 1.4, { b: 0.03 });
   stoneM(F, C.stone); F.box(0, -0.1, z + 1.3, gap * 2 + 0.8, 0.12, 0.7, { b: 0.03 });
-  F.mat(0x2f6a58, 'cloth'); F.box(door.x, 0.02, door.z - 0.1, 2.6, 0.04, 1.3, { b: 0.01 });
-  F.mat(0xe8c070, 'cloth');
-  for (const e of [-1, 1]) { F.box(door.x, 0.045, door.z - 0.1 + e * 0.52, 2.4, 0.01, 0.07, { b: 0 }); F.box(door.x + e * 1.17, 0.045, door.z - 0.1, 0.07, 0.01, 1.1, { b: 0 }); }
-  RAINBOW.slice(0, 7).forEach((col, i) => { F.mat(col, 'cloth'); F.box(door.x + (i - 3) * 0.28, 0.045, door.z - 0.1, 0.2, 0.01, 0.6, { b: 0 }); });
+  const mz = door.z - 0.15;
+  F.mat(0x2f6a58, 'cloth'); F.box(door.x, 0.02, mz, 2.6, 0.04, 1.2, { b: 0.01 });
+  F.mat(0xe0b868, 'cloth');
+  for (const e of [-1, 1]) { F.box(door.x, 0.045, mz + e * 0.48, 2.4, 0.01, 0.06, { b: 0 }); F.box(door.x + e * 1.17, 0.045, mz, 0.06, 0.01, 1.0, { b: 0 }); }
+  // chevrons pointing out
+  for (const o of [-0.6, 0, 0.6]) for (const e of [-1, 1]) F.rbox(door.x + o + e * 0.1, 0.046, mz, 0.3, 0.01, 0.08, 0, e * 0.7, 0, { b: 0 });
 }
 
 function outside(G) {
   const { rnd, R } = G;
-  const kinds = ['tree', 'blossom', 'tree', 'maple', 'blossom', 'ginkgo'];
+  const kinds = ['tree', 'blossom', 'tree', 'maple', 'tree', 'blossom'];
   let i = 0;
-  const tree = (x, z, s) => { const k = kinds[i++ % kinds.length]; G.plant(k, x + rnd(-1, 1), -0.12, z + rnd(-1, 1), s * rnd(0.85, 1.1), i % 2); };
-  for (let z = -24; z <= 26; z += 6.5) for (const sd of [-1, 1]) { tree(sd * 21.5, z + (sd > 0 ? 3 : 0), 0.95); if (Q >= 0.6) tree(sd * 29, z + 2, 1.2); }
-  for (let x = -16; x <= 16; x += 6.4) { tree(x, -29 - (Math.abs(x) < 5 ? 3 : 0), 1.05); if (Q >= 0.6) tree(x + 3, -37, 1.3); }
-  for (const sd of [-1, 1]) { tree(sd * 9, 30, 0.9); tree(sd * 17, 31, 1); }
+  const tree = (x, z, s) => { const k = kinds[i++ % kinds.length]; G.plant(k, x + rnd(-1, 1), -0.12, z + rnd(-1, 1), s * rnd(0.85, 1.1), k === 'tree' ? i % 2 : 0); };
+  for (let z = -24; z <= 26; z += 7.5) for (const sd of [-1, 1]) { tree(sd * 22, z + (sd > 0 ? 3 : 0), 0.95); if (Q > 1.1) tree(sd * 30, z + 2, 1.2); }
+  for (let x = -16; x <= 16; x += 6.4) { tree(x, -29 - (Math.abs(x) < 5 ? 3 : 0), 1.05); if (Q >= 0.6 && i % 2) tree(x + 3, -37, 1.3); }
+  for (const sd of [-1, 1]) tree(sd * 24, 32, 1);
   // shrubs and flowers along the foot of the walls
   const step = 2.2 / Math.max(0.6, Q);
   const edge = (x, z, k) => {
-    if (k % 3 === 0) G.plant('bush', x, -0.12, z, rnd(0.7, 1.0), k % 2 ? 0 : 2);
+    if (k % 3 === 0) G.plant('bush', x, -0.12, z, rnd(0.7, 1.0), k % 2);
     else G.plant('flowers', x, -0.12, z, 1.1, undefined, [2, 1, 4, 0, 5][Math.floor(k / 4) % 5]);
   };
   let k = 0;
   for (let z = -HZ; z < HZ; z += step) for (const sd of [-1, 1]) edge(sd * (GX + 0.75), z + rnd(-0.3, 0.3), k++);
-  for (let x = -HX; x < HX; x += step) { edge(x, -GZ - 0.75, k++); if (Math.abs(x) > 3) edge(x, GZ + 0.8, k++); }
+  for (let x = -HX; x < HX; x += step) { edge(x, -GZ - 0.75, k++); if (Math.abs(x) > 4) edge(x, GZ + 0.8, k++); }
   // clipped outer hedge
   for (let z = -26; z < 28; z += 3.2 / Math.max(0.6, Q)) for (const sd of [-1, 1]) if (R() < 0.8) G.plant('bush', sd * 19.2, -0.12, z, rnd(0.9, 1.3), 1);
 }

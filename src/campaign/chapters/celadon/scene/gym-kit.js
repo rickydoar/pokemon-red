@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { toon, QUALITY } from '../../../../hd/shared.js';
-import { Kit, FX, rgb, mix, mul, curve, archPts, roundRect, sag } from '../../../../hd/town/kit.js';
+import { Kit, FX, rgb, mix, mul, curve } from '../../../../hd/town/kit.js';
 import { surfaceArray } from '../../../../hd/town/tex.js';
 import { Flora, floraDepth } from '../../../../hd/rooms/civic/flora.js';
-import { getAtlas, TILE, tileUV } from '../../../../hd/nature/atlas.js';
+import { getAtlas, TILE } from '../../../../hd/nature/atlas.js';
 import { makeRock } from '../../../../hd/nature/rocks.js';
 import { clamp, lerp } from '../../../../core.js';
 
@@ -15,7 +15,7 @@ export const seg = (n, min = 5) => Math.max(min, Math.round(n * clamp(Q, 0.6, 1.
 export const TAU = Math.PI * 2, HP = Math.PI / 2;
 export const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 export const gl = (hex) => { const c = rgb(hex); return `vec3(${c[0].toFixed(3)},${c[1].toFixed(3)},${c[2].toFixed(3)})`; };
-export { Kit, rgb, mix, mul, curve, archPts, roundRect, sag, TILE };
+export { Kit, mix, mul, curve, TILE };
 
 export const C = {
   iron: 0x2f6a58, ironDark: 0x234a44, ivory: 0xf4ecd8, cream: 0xe8dcc0, gold: 0xeab04a,
@@ -46,7 +46,7 @@ float gRoof(vec3 w){
   float fine = 1. - smoothstep(.02, .14, abs(fract(p.x / 1.2) - .5) * 1.2);
   float cloud = smoothstep(.35, .7, texture2D(uNoise, w.xz * .018 + uTime * .004).r);
   float inside = 1. - smoothstep(14.5, 15.5, max(abs(w.x), abs(w.z) - 7.));
-  return 1. - inside * (bar * .3 + fine * .1 + cloud * .12);
+  return 1. - inside * (bar * .26 + fine * .08 + cloud * .1);
 }
 vec3 gHue(float h){ return clamp(abs(mod(h * 6. + vec3(0., 4., 2.), 6.) - 3.) - 1., 0., 1.); }
 `;
@@ -85,9 +85,9 @@ export function surfMat() {
       vec3 Nw = transformDirectionByInverseViewMatrix(normal, viewMatrix);
       float nv = max(dot(Nw, Vw), 0.), fr = 1. - nv;
       outgoingLight -= reflectedLight.directDiffuse * (1. - gRoof(vHdW));
-      if (fx == 1. || fx == 12.) {
+      if (fx == 12.) {
         float s = pow(max(dot(Nw, normalize(Vw + uSunDir)), 0.), 30.);
-        outgoingLight += (alb * .6 + .35) * smoothstep(.3, .6, s) * (fx == 1. ? .5 : .3) * hdShadow + (alb * .5 + .3) * fr * fr * .3;
+        outgoingLight += (alb * .6 + .35) * smoothstep(.3, .6, s) * .3 * hdShadow + (alb * .5 + .3) * fr * fr * .3;
       } else if (fx == 7.) {
         vec3 R = reflect(-Vw, Nw);
         float band = R.y + (macro - .5) * .6;
@@ -104,7 +104,7 @@ export function surfMat() {
       } else if (fx == 10.) {
         // stained glass and badge jewels: a travelling shimmer that flares when the badge is won
         float w = .5 + .5 * sin(uTime * (1.2 + uBurst * 4.) - vS.w * 6.283);
-        float k = .95 + .15 * w + uWon * (.25 + .35 * w) + uBurst * (.6 + .8 * w);
+        float k = .8 + .15 * w + uWon * (.25 + .35 * w) + uBurst * (.6 + .8 * w);
         outgoingLight = alb * k * (.8 + .35 * nv) + vec3(1., .95, .85) * smoothstep(.92, 1., w) * .25 * (.4 + uWon);
       } else if (fx == 11.) {
         vec2 p = vHdW.xz;
@@ -117,17 +117,16 @@ export function surfMat() {
   }));
 }
 
-export function kitMesh(K, { cast = true, receive = true, name = 'gym-solid', reflect = true } = {}) {
+export function kitMesh(K, { cast = true, receive = true, name = 'gym-solid' } = {}) {
   if (!K.n) return null;
   const m = new THREE.Mesh(K.geometry(), surfMat());
   m.castShadow = cast; m.receiveShadow = receive; m.name = name; m.matrixAutoUpdate = false;
-  if (!reflect) m.userData.noReflect = true;
   K.release();
   return m;
 }
 
 // ---------- foliage ----------
-// Palettes 0..8 match the civic Flora so its builders keep working.
+// Four-tone ramps from shadow to highlight.
 const PALS = {
   custom: [0, 0, 0, 0],
   green: [0x1d5a55, 0x2f7a48, 0x5c9a36, 0xa9c94a],
@@ -135,12 +134,8 @@ const PALS = {
   warm: [0x2a5e48, 0x457f3c, 0x7aa636, 0xc2cf52],
   blossom: [0xa86aa8, 0xe58cb6, 0xf8b4cc, 0xffe6ec],
   fern: [0x1a5a48, 0x2f8046, 0x5aa444, 0xa8d45a],
-  autumn: [0x7a3440, 0xc0582e, 0xe88a30, 0xffc860],
-  maple: [0x6a2a48, 0xa83a3a, 0xd85a34, 0xf8a050],
-  ginkgo: [0x8a5a30, 0xc88a28, 0xe8b830, 0xffe27a],
-  hedge: [0x17484a, 0x22683f, 0x3f8a38, 0x86b848],
+  hedge: [0x164446, 0x1f603e, 0x3a8238, 0x7cb046],
   pine: [0x163f48, 0x1f5e4c, 0x357f4c, 0x6aa85a],
-  lime: [0x3f7a30, 0x86b02c, 0xc4d83a, 0xf4f07a],
   wisteria: [0x5a4aa8, 0x8a6ad8, 0xb49af4, 0xe4d8ff],
   bamboo: [0x2a6a40, 0x4f9440, 0x86bc48, 0xc8e070],
   cloud: [0xa8a8d8, 0xd8d4f0, 0xf6f0f8, 0xffffff],
@@ -181,7 +176,7 @@ function leafMat() {
       alb = mix(alb, c3, smoothstep(.66, 1.08, g));
       if (pi == 16) alb = mix(alb, vec3(.8, .2, .38), tx.b * .35);
       if (pi == 0) alb = mix(alb, vec3(1., .6, .08), tx.b * .85);
-      if (pi == 48 || pi == 56) alb = mix(alb, vec3(1., .95, 1.), tx.b * .6);
+      if (pi == 32 || pi == 40) alb = mix(alb, vec3(1., .95, 1.), tx.b * .6);
       diffuseColor.rgb = alb;`,
     fnorm: 'normal = normalize((viewMatrix * vec4(N, 0.)).xyz);',
     outc: `
@@ -191,7 +186,7 @@ function leafMat() {
       vec3 amb = hdAmbient(N);
       vec3 shadeC = mix(c0, c1, smoothstep(.05, .6, g + leafv * .2));
       if (pi == 16) shadeC = mix(shadeC, vec3(.7, .18, .35), tx.b * .3) * 1.3;
-      if (pi == 0 || pi == 48 || pi == 44 || pi == 56) shadeC *= 1.25;
+      if (pi == 0 || pi == 32 || pi == 40) shadeC *= 1.25;
       vec3 col = mix(shadeC * amb * vec3(1.1, 1.2, 1.3) * mix(.8, 1.1, vD.x), alb * (amb * .7 + uSunCol * 1.15), lit);
       col += alb * uSunCol * .1 * smoothstep(.2, .6, g) * sh;
       float fr = 1. - max(dot(N, Vd), 0.);
@@ -202,10 +197,10 @@ function leafMat() {
 
 const _p = V(), _n = V();
 /** The civic foliage builder with more palettes and a few garden plants. */
-export class Leaves extends Flora {
+class Leaves extends Flora {
   use(pal) { if (typeof pal === 'number') { this.pal = 0; this.col = rgb(pal); } else { this.pal = this.swap || (PAL_ID[pal] ?? 1); this.col = [1, 1, 1]; } return this; }
   clump(x, y, z, rx, ry, rz, o = {}) {
-    if (o.pal !== 'cloud' && o.pal !== 'wisteria') return super.clump(x, y, z, rx, ry, rz, o);
+    if (o.pal !== 'cloud') return super.clump(x, y, z, rx, ry, rz, o);
     this.swap = PAL_ID[o.pal]; super.clump(x, y, z, rx, ry, rz, { ...o, pal: 'blossom' }); this.swap = 0;
   }
   rnd(a, b) { return a + (b - a) * this.R(); }
@@ -215,12 +210,6 @@ export class Leaves extends Flora {
   }
   /** A cluster of small blossoms at a world point. */
   bloom(x, y, z, nx, ny, nz, size, col, sw = 0.02) { this.use(col).card(x, y, z, nx, ny + 0.5, nz, size, TILE.bloom2, 1, 0.25, sw, 0.2); }
-  /** Fixed quad in world space from centre and two half axes. */
-  quadW(c, a, b, n, tile, ao = 1, bias = 0, sw = 0.01) {
-    const base = this.count, ph = this.R();
-    for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) this.v(_p.copy(c).addScaledVector(a, u).addScaledVector(b, v), n, tileUV(tile, u * 0.5 + 0.5, v * 0.5 + 0.5), 0, 0, ph, sw, ao, bias, 0);
-    this.i.push(base, base + 1, base + 2, base, base + 2, base + 3);
-  }
   /** Hanging raceme of wisteria. */
   raceme(x, y, z, len, pal = 'wisteria') {
     const n = Math.max(3, Math.round(len * 9));
@@ -271,10 +260,7 @@ export const jewel = (K, c, ph = 0) => { K.mat(c, 'plain', S.jewel); K.phase = p
 
 // ---------- geometry helpers ----------
 export function slab(K, pts, y0, y1, o = {}) { K.push(0, 0, 0, 0, -HP); K.extrude(pts.map(([x, z]) => [x, -z]), y0, y1, o); K.pop(); }
-export function disc(K, x, y, z, r, d = 0.05, n = 20, b = 0.015) { K.push(x, y, z, 0, HP); K.cyl(0, 0, 0, r, r, d, n, { b }); K.pop(); }
-export function hring(K, x, y, z, R, r, n = 20, rs = 5) { K.push(x, y, z, 0, HP); K.torus(0, 0, 0, R, r, n, rs); K.pop(); }
-/** Flat annulus on the ground. */
-export function annulus(K, x, y, z, r0, r1, n = 32, a0 = 0, arc = TAU) { K.lathe(x, y, z, [[r1, 0], [r0, 0]], n, { a0, arc }); }
+function disc(K, x, y, z, r, d = 0.05, n = 20, b = 0.015) { K.push(x, y, z, 0, HP); K.cyl(0, 0, 0, r, r, d, n, { b }); K.pop(); }
 
 /** Points along an arc in the XY plane. */
 export const arc = (cx, cy, z, rx, ry, a0 = 0, a1 = Math.PI, n = 12) => Array.from({ length: n + 1 }, (_, i) => { const a = lerp(a0, a1, i / n); return [cx + Math.cos(a) * rx, cy + Math.sin(a) * ry, z]; });
@@ -288,8 +274,8 @@ export function scroll(K, x, y, z, r, dir = 1, a0 = 0, t = 0.025) {
 
 const rocks = [];
 /** Chiselled garden stone standing on y. */
-export function rock(K, x, y, z, r, { sy = 1, sx = 1, col = C.stoneCool, fx = S.moss, idx, ry } = {}) {
-  const v = idx ?? [1, 2, 0, 3][(K.R() * 4) | 0], g = (rocks[v] ||= makeRock(v, Q < 0.6 ? 1 : 0).wood);
+export function rock(K, x, y, z, r, { sy = 1, sx = 1, col = 0x9c9a94, fx = S.moss, idx, ry } = {}) {
+  const v = idx ?? [1, 2, 0, 3][(K.R() * 4) | 0], lod = r < 0.7 || Q < 0.6 ? 1 : 0, key = v * 2 + lod, g = (rocks[key] ||= makeRock(v, lod).wood);
   K.mat(K.vary(col, 0.07), 'stone', fx); K.us = 0.6;
   const s = r / 0.55;
   K.push(x, y - 0.06 * s, z, ry ?? K.R() * TAU, 0, 0, [s * sx, s * sy, s]);
@@ -303,8 +289,8 @@ export function rock(K, x, y, z, r, { sy = 1, sx = 1, col = C.stoneCool, fx = S.
 }
 
 /** Flat irregular stepping stone. */
-export function steppingStone(K, x, z, rx, rz, ry = 0, h = 0.07, y = 0) {
-  K.mat(K.vary(K.pick([0xcfc6b4, 0xc4bcae, 0xd8ccb4, 0xbdb8b0]), 0.06), 'stone', S.step);
+export function steppingStone(K, x, z, rx, rz, ry = 0, h = 0.09, y = 0) {
+  K.mat(K.vary(K.pick([0xc4b8a4, 0xbab0a2, 0xccbea6, 0xb8b0a0]), 0.07), 'stone', S.step);
   K.push(x, y, z, ry);
   const n = 11, ph = K.R() * 6, jit = Array.from({ length: n }, (_, i) => 1 + 0.1 * Math.sin(i * 1.3 + ph) + K.rnd(-0.07, 0.07));
   const sp = (v) => Math.sign(v) * Math.pow(Math.abs(v), 0.8);
@@ -313,7 +299,7 @@ export function steppingStone(K, x, z, rx, rz, ry = 0, h = 0.07, y = 0) {
     for (let i = 0; i < n; i++) { const a = (i / n) * TAU, c = Math.cos(a), s = Math.sin(a), px = sp(c) * rx * jit[i] * k, pz = sp(s) * rz * jit[i] * k; K.v(px, yy, pz, c * (1 - up), up, s * (1 - up), px, pz, sh); }
     return b;
   };
-  const r0 = ring(1.06, -0.04, 0.1, 0.55, 0), r1 = ring(1.0, h * 0.6, 0.4, 0.85, 0), r2 = ring(0.9, h, 0.95, 1.05, 0.5), r3 = ring(0.6, h + 0.012, 1, 1.05, 1);
+  const r0 = ring(1.08, -0.04, 0.1, 0.45, 0), r1 = ring(1.0, h * 0.6, 0.4, 0.75, 0), r2 = ring(0.9, h, 0.95, 1.05, 0.5), r3 = ring(0.6, h + 0.012, 1, 1.05, 1);
   const c = K.v(0, h + 0.015, 0, 0, 1, 0, 0, 0, 1.02);
   for (const [a, b] of [[r0, r1], [r1, r2], [r2, r3]]) for (let i = 0; i < n; i++) { const j = (i + 1) % n; K.quad(a + i, a + j, b + j, b + i); }
   for (let i = 0; i < n; i++) K.otri(r3 + i, r3 + ((i + 1) % n), c);

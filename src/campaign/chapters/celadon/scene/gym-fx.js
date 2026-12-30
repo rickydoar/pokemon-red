@@ -133,22 +133,22 @@ export function buildLife({ bower, at, sources, homes, emblem }) {
   const R = rng(77), r = (a, b) => a + (b - a) * R(), pick = (a) => a[Math.floor(R() * a.length)];
   const amb = [];
   const [x0, z0, x1, z1] = bower;
-  for (let i = 0; i < cnt(150, 50); i++) amb.push([[r(x0, x1), r(3.5, 6), r(z0, z1), R()], [r(1.5, 4), 0, r(0.5, 3), r(0.07, 0.11)], pick(PINKS), 0]);
-  for (const [x, y, z, n, cols] of sources) for (let i = 0; i < cnt(n, 4); i++) amb.push([[x + r(-1.8, 1.8), y + r(-0.5, 0.8), z + r(-1.2, 1.2), R()], [r(1, 3.5), 0, r(0.5, 3.5), r(0.07, 0.11)], pick(cols || PINKS), 0]);
+  for (let i = 0; i < cnt(150, 50); i++) amb.push([[r(x0, x1), r(3.5, 6), r(z0, z1), R()], [r(1.5, 4), 0, r(0.5, 3), r(0.09, 0.14)], pick(PINKS), 0]);
+  for (const [x, y, z, n, cols] of sources) for (let i = 0; i < cnt(n, 4); i++) amb.push([[x + r(-1.8, 1.8), y + r(-0.5, 0.8), z + r(-1.2, 1.2), R()], [r(1, 3.5), 0, r(0.5, 3.5), r(0.09, 0.14)], pick(cols || PINKS), 0]);
   for (const p of amb) p[1][1] = p[0][1];
   for (const [x, z] of homes) for (let i = 0; i < cnt(2, 1); i++) amb.push([[x + r(-1, 1), r(0.9, 1.8), z + r(-1, 1), R()], [r(1, 2.2), 0, r(0.8, 1.8), 0.17], pick([0xfff4c0, 0xffb040, 0x80c0ff, 0xffffff, 0xff90c0]), 1]);
   for (let i = 0; i < cnt(90, 25); i++) amb.push([[r(-14, 14), r(0.2, 2), r(-21, 20), R()], [0, r(1.5, 3), 0, r(0.05, 0.09)], 0xffe8a0, 2]);
 
   const burst = [];
   for (let i = 0; i < cnt(420, 160); i++) {
-    const a = r(0, Math.PI * 2), sp = r(4, 15), up = r(4, 13);
+    const a = r(0, Math.PI * 2), sp = r(3, 14), up = r(5, 14);
     const col = i % 3 === 0 ? pick(RAINBOW) : pick(PINKS);
-    burst.push([[r(-0.4, 0.4), r(0, 0.8), r(-0.4, 0.4), R()], [Math.cos(a) * sp, up, Math.sin(a) * sp * 0.8, r(0.1, 0.17)], col, 3]);
+    burst.push([[r(-0.4, 0.4), r(0, 0.8), r(-0.4, 0.4), R()], [Math.cos(a) * sp, up, Math.sin(a) * sp * 0.8, r(0.13, 0.22)], col, 3]);
   }
   // a second fountain from the emblem
   for (let i = 0; i < cnt(160, 60); i++) {
     const a = r(0, Math.PI * 2), sp = r(5, 13);
-    burst.push([[emblem[0] - at[0], emblem[1] - 1, emblem[2] - at[1], R()], [Math.cos(a) * sp, r(0, 9), Math.abs(Math.sin(a)) * sp, r(0.1, 0.16)], pick(RAINBOW), 3]);
+    burst.push([[emblem[0] - at[0], emblem[1] - 1, emblem[2] - at[1], R()], [Math.cos(a) * sp, r(0, 9), Math.abs(Math.sin(a)) * sp, r(0.12, 0.2)], pick(RAINBOW), 3]);
   }
   for (let i = 0; i < cnt(70, 25); i++) {
     const a = r(0, Math.PI * 2), sp = r(3, 12);
@@ -158,7 +158,7 @@ export function buildLife({ bower, at, sources, homes, emblem }) {
   const u = { uT: { value: 0 }, uAt: { value: new THREE.Vector3(at[0], 1, at[1]) } };
   const group = new THREE.Group(); group.name = 'gym-life';
   const B = layer(burst, u, 'gym-burst'); B.visible = false;
-  group.add(layer(amb, u, 'gym-petals'), B, airBow(emblem[0], 0.6, emblem[2] + 1.5, 7.5));
+  group.add(layer(amb, u, 'gym-petals'), B, airBow(emblem[0], 0.2, emblem[2] + 2.2, 6.2));
   let t = -1;
   return {
     object: group,

@@ -1,5 +1,5 @@
 import { sdBox, sdSeg, smin } from '../../../../hd/arenas/water/deck.js';
-import gym, { CELL, COLS, ROWS, THICK, SIZE, cell, HEDGES, AT, BOWER, HALL } from '../layout/gym.js';
+import gym, { CELL, COLS, ROWS, SIZE, cell, HEDGES, AT, BOWER, HALL } from '../layout/gym.js';
 
 // Geometry derived from the gym layout: the merged hedge outline, open passages, paths and pools.
 
@@ -8,7 +8,7 @@ export const WALL = 0.15; // gap between the walkable edge and the glass line
 export const HEDGE_H = 1.5;
 export const WATER_Y = -0.22;
 export const DAIS = { x: AT.erika[0], z: AT.erika[1] + 1.3, r: 3.6 };
-export const MEDAL = { x: 0, z: 19.1, r: 1.75 };
+export const MEDAL = { x: 0, z: 18.75, r: 1.45 };
 
 // ---------- merged hedges ----------
 const rects = HEDGES.map((h) => [Math.max(-HX - 0.3, h.x - h.hw), h.z - h.hd, Math.min(HX + 0.3, h.x + h.hw), h.z + h.hd]);
@@ -21,7 +21,7 @@ for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
 }
 const filled = (i, j) => i >= 0 && j >= 0 && i < NX && j < NZ && FILL[j * NX + i] === 1;
 const find = (A, v) => { let lo = 0, hi = A.length - 1; if (v < A[0] || v >= A[hi]) return -1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (A[m] <= v) lo = m; else hi = m; } return lo; };
-export const inHedge = (x, z) => filled(find(XS, x), find(ZS, z));
+const inHedge = (x, z) => filled(find(XS, x), find(ZS, z));
 
 // boundary segments of the union, merged along straight runs
 const EDGES = [];
@@ -67,7 +67,6 @@ for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
   }
   CELLS.push({ c, r, x, z, open });
 }
-export const cellAt = (c, r) => CELLS[r * COLS + c];
 
 /** Lattice points of the maze with the hedge arms leaving them. */
 export const NODES = [];
@@ -101,8 +100,8 @@ for (const C of CELLS) {
 }
 // from the cut gate up to the dais, and two spurs toward the pools
 PATHS.push({ pts: [[AT.cut[0], AT.cut[1]], [0.25, -10], [-0.2, -11.6], [0, DAIS.z + DAIS.r - 0.2]], wide: true });
-PATHS.push({ pts: [[-0.6, -11.2], [-2.6, -12.0], [-4.4, -12.6], [-5.0, -12.9]], skipStart: true });
-PATHS.push({ pts: [[0.6, -11.0], [3.2, -11.8], [5.6, -13.4], [7.2, -14.6]], skipStart: true });
+PATHS.push({ pts: [[-5.2, -16.4], [-6.4, -15.9], [-7.9, -15.6]] });
+PATHS.push({ pts: [[5.2, -15.6], [6.6, -15.2], [8.2, -15.2]] });
 
 const SEGS = PATHS.flatMap((p) => p.pts.slice(1).map((q, i) => [p.pts[i][0], p.pts[i][1], q[0], q[1]]));
 export function pathD(x, z) {
@@ -124,10 +123,10 @@ export function poolD(x, z) {
     const u = (x - p.x) * p.side + p.hw, v = p.z + p.hd - z;
     if (u < -6 || v < -6) { d = Math.min(d, 6); continue; }
     const wob = 0.12 * Math.sin(u * 1.7 + v * 1.1 + p.side) + 0.08 * Math.sin(v * 2.9 - u * 2.1);
-    let q = sdBox(u, v, p.hw + 0.05, p.hd - 0.05, p.hw - 0.5, p.hd - 0.55, 1.5);
+    let q = sdBox(u, v, p.hw + 0.05, p.hd - 0.02, p.hw - 0.42, p.hd - 0.45, 1.4);
     q = smin(q, Math.hypot(u - 1.7, v - 1.6) - 1.15, 0.6);
     // the cascade rockery fills the outer back corner
-    q = Math.max(q, 1.75 - Math.hypot(u - p.hw * 2 + 0.5, v - p.hd * 2 + 0.5));
+    q = Math.max(q, 1.6 - Math.hypot(u - p.hw * 2 + 0.5, v - p.hd * 2 + 0.5));
     q = Math.max(q, 0.75 - Math.hypot(u - 0.75, v - p.hd * 2 + 1.0));
     d = Math.min(d, q + wob);
   }
@@ -145,4 +144,4 @@ export const BEDS = [
 ];
 export const LANTERNS = [[-3.1, -9.9], [3.1, -9.9], [-4.6, -18.6], [4.6, -18.6]];
 
-export { CELL, COLS, ROWS, THICK, cell, AT, BOWER, HALL, sdBox, sdSeg, smin };
+export { AT, BOWER, HALL, sdBox };

@@ -7,12 +7,12 @@ import { STATUES, BEDS } from './gym-plan.js';
 
 // Gym statues, the cuttable tree and the entrance hall.
 
-const CARVE = 0xd8d2c4;
+const CARVE = 0xcfc8b8;
 
 /** Carved leaf, thick enough to read as stone. */
 function carvedLeaf(K, x, y, z, a, len, wid, rise, curl, col) {
   const c = Math.cos(a), s = Math.sin(a);
-  K.mat(col, 'stone', S.moss);
+  K.mat(col, 'stone');
   K.grid(4, 6, (u, v) => {
     const e = u * 2 - 1, w = e * wid * Math.sin(Math.PI * Math.min(0.98, v * 0.95 + 0.05)), f = len * v;
     return [x + c * f - s * w, y + len * (rise * v + curl * v * v) - Math.abs(e) * wid * 0.35, z + s * f + c * w, 0.75 + v * 0.3 - Math.abs(e) * 0.1];
@@ -37,7 +37,8 @@ function statue(G, T, rect, s) {
   for (let i = 0; i < 7; i++) { jewel(K, RAINBOW[i], i / 7); K.box(-0.42 + i * 0.14, 1.17, 0.575, 0.1, 0.06, 0.03, { b: 0 }); }
   K.phase = 0;
 
-  const y = 1.32, carve = (k = 1) => K.mat(mul(CARVE, k), 'stone', S.moss);
+  K.push(0, 1.32, 0, 0, -0.12, 0, 1.3);
+  const y = 0, carve = (k = 1) => K.mat(mul(CARVE, k), 'stone');
   carve(0.92);
   for (const e of [-1, 1]) K.ball(e * 0.2, y + 0.08, 0.1, 0.14, 0.1, 0.18, 10, 6);
   carve();
@@ -47,14 +48,22 @@ function statue(G, T, rect, s) {
   K.tube(curve([[-0.09, y + 0.44, 0.405], [0, y + 0.4, 0.42], [0.09, y + 0.44, 0.405]], 6), 0.016, 4);
   if (sd < 0) {
     // sprouting leaves
-    for (let i = 0; i < 5; i++) carvedLeaf(K, 0, y + 0.9, 0, i * 1.2566 + 0.3, 0.62, 0.2, 1.5 - (i % 2) * 0.4, -1.0, mix(CARVE, 0x9ab890, 0.35));
-    carvedLeaf(K, 0, y + 0.9, 0, 1.2, 0.2, 0.16, 4, -0.5, mix(CARVE, 0x9ab890, 0.35));
+    for (let i = 0; i < 5; i++) carvedLeaf(K, 0, y + 0.88, 0, i * 1.2566 + 0.94, 0.62, 0.22, 1.7 - (i % 2) * 0.4, -1.2, mix(CARVE, 0x6aa070, 0.65));
+    carvedLeaf(K, 0, y + 0.9, 0, -1.57, 0.25, 0.18, 3.4, -0.8, mix(CARVE, 0x6aa070, 0.65));
   } else {
     // a great bloom for a crown
-    for (let i = 0; i < 5; i++) carvedLeaf(K, 0, y + 0.92, 0, i * 1.2566, 0.78, 0.36, 0.75, -0.85, mix(CARVE, 0xe0a0a0, 0.4));
-    carve(1.05); K.lathe(0, y + 0.95, 0, [[0.2, 0], [0.22, 0.15], [0.16, 0.25], [0.08, 0.22], [0, 0.18]], 12);
+    K.push(0, y + 0.95, -0.12, 0, -0.3);
+    for (let i = 0; i < 5; i++) {
+      const a = i * 1.2566 + 1.57;
+      carvedLeaf(K, 0, 0, 0, a, 0.72, 0.34, 0.7, -0.8, mix(CARVE, 0xd88a8a, 0.55));
+      carve(1.1); K.ball(Math.cos(a) * 0.42, 0.1, Math.sin(a) * 0.42, 0.07, 0.03, 0.07, 8, 4);
+    }
+    carve(1.05); K.lathe(0, 0, 0, [[0.2, 0], [0.22, 0.15], [0.16, 0.25], [0.08, 0.22], [0, 0.18]], 12);
+    gold(K); K.ball(0, 0.22, 0, 0.09, 0.06, 0.09, 8, 5);
+    K.pop();
     for (const e of [-1, 1]) { carve(); K.ball(e * 0.46, y + 0.42, 0.05, 0.13, 0.1, 0.11, 8, 6); }
   }
+  K.pop();
   // garland of real flowers around the plinth
   for (let i = 0; i < 12; i++) {
     const a = (i / 12) * TAU;
@@ -121,15 +130,16 @@ export function buildHall(G) {
   const { K } = G;
   const atlas = new SignAtlas(1024, 512), T = new Kit(3);
   const style = { bg: '#2f6a58', fg: '#fff4d8', edge: '#e8b85a' };
-  const rects = [atlas.add('CELADON GYM', 0.72 / 0.42, { ...style, size: 0.4 }, 200), atlas.add('LEADER ERIKA', 0.72 / 0.42, { ...style, size: 0.4 }, 200)];
+  const rects = ['CELADON', 'ERIKA'].map((t) => atlas.add(t, 0.72 / 0.42, { ...style, size: 0.5 }, 200));
   STATUES.forEach((s, i) => statue(G, T, rects[i % 2], s));
 
   // name board on the gate arch
   const big = atlas.add('CELADON GYM', 5, { ...style, icon: 'ball' }, 160);
-  K.push(0, 4.55, 16.75, 0, -0.45);
+  K.push(0, 3.75, 16.7, 0, -0.5);
   gold(K); K.box(0, 0, 0, 3.0, 0.72, 0.1, { b: 0.04 });
   T.M.copy(K.M); T.NM.copy(K.NM); label(T, big, 0, 0, 0.06, 2.85, 0.57);
   K.pop();
+  iron(K, C.ivory); for (const e of [-1, 1]) K.rod([e * 1.2, 3.75, 16.65], [e * 1.2, 3.93, 15.4], 0.035, 0.035, 4);
 
   pottingTable(G, -14.5, 18.6);
   bench(K, -11.2, 17.35, 0);
@@ -165,62 +175,67 @@ function tier(K, y, r, n, lift, c0, c1, rot = 0) {
 
 /** Built in model space; the block scales it by 1.2 and spans about 4 m. */
 export function cutTree(K) {
-  const lo = 0x6a9a20, hi = 0xe4ec50, mid = 0xa8cc30;
-  // slender, slightly kinked trunk
-  K.mat(0xa8703e, 'wood');
-  K.tube(curve([[0, -0.1, 0], [0.05, 0.4, 0.02], [-0.05, 0.8, 0], [0.03, 1.3, 0], [0, 1.9, 0]], 10), (t) => 0.17 - t * 0.1 + (t < 0.1 ? (0.1 - t) * 1.2 : 0), 10, { k: (t) => 0.75 + t * 0.3 });
-  for (let i = 0; i < 5; i++) { const a = i * 1.26; K.tube(curve([[0, 0.2, 0], [Math.cos(a) * 0.25, 0.06, Math.sin(a) * 0.25], [Math.cos(a) * 0.45, -0.02, Math.sin(a) * 0.45]], 4), (t) => 0.08 - t * 0.06, 5); }
-  // pale notch and a red ribbon marking where to cut
-  K.mat(0xfff0c0, 'plain', S.glow); K.k = 0.45;
-  K.lathe(0.03, 0.5, 0.01, [[0.15, 0], [0.165, 0.05], [0.15, 0.1]], 12);
+  const lo = 0x5f9420, hi = 0xdcec48, mid = 0xa0c830, bark = 0xb07a44;
+  // slender trunk leaning back so the high camera sees it below the crown
+  const trunk = [[0, -0.1, 0.45], [0.06, 0.45, 0.4], [-0.06, 0.95, 0.25], [0.03, 1.5, 0.0], [0, 2.1, -0.3]];
+  K.mat(bark, 'wood');
+  K.tube(curve(trunk, 12), (t) => 0.19 - t * 0.11 + (t < 0.1 ? (0.1 - t) * 1.4 : 0), 10, { k: (t) => 0.8 + t * 0.3 });
+  for (let i = 0; i < 5; i++) { const a = i * 1.26; K.tube(curve([[0, 0.2, 0.45], [Math.cos(a) * 0.28, 0.06, 0.45 + Math.sin(a) * 0.28], [Math.cos(a) * 0.5, -0.02, 0.45 + Math.sin(a) * 0.45]], 4), (t) => 0.09 - t * 0.07, 5); }
+  // a glowing dashed cut line and a red bow
+  K.push(0.03, 0.6, 0.36, 0, -0.25, 0.2);
+  for (let i = 0; i < 8; i++) { K.mat(i % 2 ? 0x5a3420 : 0xfff4c8, 'plain', i % 2 ? 0 : S.glow); if (!(i % 2)) K.k = 0.6; K.lathe(0, -0.05, 0, [[0.185, 0], [0.19, 0.05], [0.18, 0.1]], 3, { a0: (i / 8) * TAU, arc: TAU / 8 }); }
+  K.pop();
+  K.push(-0.05, 1.02, 0.23, 0, -0.3);
   K.mat(0xf03a3a, 'cloth');
-  K.lathe(0.0, 0.72, 0, [[0.16, 0], [0.17, 0.06], [0.155, 0.12]], 12);
-  K.ball(0, 0.78, 0.18, 0.06, 0.06, 0.05, 6, 4);
+  K.lathe(0, -0.07, 0, [[0.17, 0], [0.18, 0.07], [0.165, 0.14]], 12);
+  K.ball(0, 0, 0.2, 0.07, 0.07, 0.06, 6, 4);
   for (const e of [-1, 1]) {
-    K.ball(e * 0.13, 0.82, 0.19, 0.11, 0.07, 0.03, 8, 5);
-    K.swayFn = (x, y) => Math.max(0, 0.78 - y) * 0.3;
-    K.grid(1, 4, (u, v) => [e * (0.03 + v * 0.16) + (u - 0.5) * 0.08, 0.76 - v * 0.36, 0.2 + v * 0.08], { two: true });
-    K.swayFn = null;
+    K.push(e * 0.17, 0.04, 0.21, 0, 0, e * 0.3); K.ball(0, 0, 0, 0.15, 0.1, 0.04, 8, 5); K.pop();
+    K.grid(1, 4, (u, v) => [e * (0.04 + v * 0.22) + (u - 0.5) * 0.1, -v * 0.3, 0.22 + v * 0.1], { two: true });
   }
+  K.pop();
   // side limbs reaching across the gap
   for (const e of [-1, 1]) {
-    K.mat(0xa8703e, 'wood');
-    K.tube(curve([[0, 0.95, 0], [e * 0.5, 1.05, 0.05], [e * 0.95, 1.2, 0], [e * 1.25, 1.45, 0.05]], 8), (t) => 0.08 - t * 0.05, 6);
-    K.push(e * 1.2, 1.35, 0.05, 0, 0, -e * 0.25, [1, 1, 0.75]);
-    K.mat(mid, 'leaf', S.leaf); tuft(K, 0, 0.2, 0, 0.42, 0.32, 0.42, 14);
-    tier(K, 0.15, 0.62, 8, 0.45, lo, hi, e); tier(K, 0.38, 0.45, 6, 0.8, lo, hi, e + 1);
+    K.mat(bark, 'wood');
+    K.tube(curve([[0, 1.35, 0.1], [e * 0.5, 1.4, 0.05], [e * 0.95, 1.5, -0.05], [e * 1.3, 1.75, -0.1]], 8), (t) => 0.09 - t * 0.05, 6);
+    K.push(e * 1.3, 1.65, -0.1, 0, 0, -e * 0.25, [1.1, 1.1, 0.85]);
+    K.mat(mid, 'leaf', S.leaf); tuft(K, 0, 0.2, 0, 0.4, 0.3, 0.4, 14);
+    tier(K, 0.12, 0.62, 8, 0.45, lo, hi, e); tier(K, 0.36, 0.45, 6, 0.8, lo, hi, e + 1);
     K.pop();
   }
   // crown of stacked leaf tiers
+  K.push(0, 0.5, -0.4, 0, 0, 0, [1.15, 0.95, 0.8]);
   K.swayFn = (x, y) => Math.max(0, y - 1.2) * 0.04;
   K.mat(mid, 'leaf', S.leaf);
-  tuft(K, 0, 1.75, 0, 0.7, 0.5, 0.62, 26); tuft(K, 0, 2.25, 0, 0.48, 0.4, 0.45, 18);
-  tier(K, 1.5, 1.15, 11, 0.5, lo, hi);
-  tier(K, 1.85, 0.98, 10, 0.6, lo, hi, 0.3);
-  tier(K, 2.2, 0.75, 8, 0.75, lo, 0xf0f070, 0.7);
-  tier(K, 2.5, 0.45, 6, 1.2, mid, 0xf8f890, 0.2);
-  K.swayFn = null;
+  tuft(K, 0, 1.7, 0, 0.72, 0.5, 0.68, 28); tuft(K, 0, 2.15, 0, 0.5, 0.42, 0.48, 18);
+  tier(K, 1.45, 1.08, 13, 0.5, lo, hi);
+  tier(K, 1.8, 0.95, 11, 0.6, lo, hi, 0.3);
+  tier(K, 2.12, 0.74, 9, 0.75, lo, 0xeef46a, 0.7);
+  tier(K, 2.4, 0.42, 6, 1.2, mid, 0xf8fa90, 0.2);
+  K.swayFn = null; K.pop();
   // thorny brambles closing the rest of the gap
   for (const e of [-1, 1]) {
     for (let k = 0; k < 4; k++) {
-      const z = (k - 1.5) * 0.22, h = 0.5 + (k % 2) * 0.45 + k * 0.08;
-      const pts = curve([[e * 0.1, 0.15 + k * 0.12, z * 0.5], [e * 0.6, h, z], [e * 1.1, h * 0.6, -z * 0.5], [e * 1.5, h * 0.9, z], [e * 1.85, 0.5 + k * 0.2, z * 0.6]], 14);
-      K.mat(0x7a5a34, 'wood'); K.tube(pts, (t) => 0.045 - t * 0.02, 5);
+      const z = (k - 1.5) * 0.22, h = 0.55 + (k % 2) * 0.45 + k * 0.08;
+      const pts = curve([[e * 0.15, 0.15 + k * 0.1, 0.2 + z * 0.3], [e * 0.65, h, z], [e * 1.1, h * 0.6, -z * 0.5], [e * 1.5, h * 0.9, z], [e * 1.85, 0.5 + k * 0.2, z * 0.6]], 14);
+      K.mat(0x8a5e36, 'wood'); K.tube(pts, (t) => 0.05 - t * 0.02, 5);
       for (let i = 2; i < 14; i += 2) {
         const [x, y, zz] = pts[i];
-        K.mat(0xf0e0b0); K.rod([x, y, zz], [x + e * 0.05, y + 0.12, zz + 0.06], 0.025, 0.003, 4);
-        if (i % 4 === 0) leaf(K, x, y, zz, K.R() * TAU, 0.32, 0.2, 0.6, 0.5, mid, 0.03);
+        K.mat(0xfff0c0); K.rod([x, y, zz], [x + e * 0.05, y + 0.14, zz + 0.07], 0.03, 0.003, 4);
+        if (i % 4 === 0) leaf(K, x, y, zz, K.R() * TAU, 0.34, 0.2, 0.6, 0.5, mid, 0.03);
       }
     }
-    K.mat(mid, 'leaf', S.leaf); tuft(K, e * 0.75, 0.3, 0.1, 0.4, 0.3, 0.35, 12); tuft(K, e * 1.45, 0.35, -0.05, 0.35, 0.35, 0.35, 10);
-    for (let i = 0; i < 6; i++) leaf(K, e * (0.4 + i * 0.25), 0, K.rnd(-0.2, 0.2), K.R() * TAU, 0.55, 0.25, 1.3, 0.9, i % 2 ? mid : hi, 0.03);
+    K.mat(mid, 'leaf', S.leaf); tuft(K, e * 0.95, 0.3, 0.05, 0.38, 0.3, 0.35, 12); tuft(K, e * 1.5, 0.38, -0.05, 0.35, 0.38, 0.35, 10);
+    for (let i = 0; i < 6; i++) leaf(K, e * (0.6 + i * 0.22), 0, K.rnd(-0.2, 0.2), K.R() * TAU, 0.55, 0.25, 1.3, 0.9, i % 2 ? mid : hi, 0.03);
   }
 }
 
 /** What is left once the tree is cut: a low stump and scattered leaves, flat enough to walk over. */
 export function cutStump(K) {
+  K.push(1.35, 0, 0.2);
   K.mat(0xa8703e, 'wood'); K.lathe(0, -0.05, 0, [[0.34, 0, 0.7], [0.24, 0.1], [0.21, 0.2]], 12);
   K.mat(0xf0d8a0, 'endgrain'); K.lathe(0, 0.15, 0, [[0.21, 0], [0, 0.005]], 12);
+  K.pop();
   for (let i = 0; i < 18; i++) {
     const a = K.R() * TAU, d = K.rnd(0.5, 1.8);
     petal(K, Math.cos(a) * d, 0.09, Math.sin(a) * d * 0.6, K.R() * TAU, 0.3, 0.14, 0.05, 0, 0x8ab028, 0xd8e050, { nv: 2 });
