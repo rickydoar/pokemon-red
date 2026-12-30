@@ -27,7 +27,8 @@ export function buildDecks(ctx, T) {
       if (others.some((o) => o.d(px, pz) < 0.4)) return true;
       if (s.rail === true) return false;
       if (A.land(px, pz) && F.height(px, pz) > y - 1.6) return !(side && ctx.water(x, z) < 4);
-      if (!D.surfSet.empty && A.onWater(x + nx * 1.4, z + nz * 1.4)) return true;
+      // swimmers get on and off at the ends and through gaps in the side rails
+      if (!D.surfSet.empty && A.onWater(x + nx * 1.4, z + nz * 1.4) && (!side || (((x + z) % 14) + 14) % 14 < 2.5)) return true;
       return portals.some((p) => !p.door && Math.hypot(p.x - x, p.z - z) < (p.r || 2) + 1.5);
     };
     const b = S.box, cx = (b[0] + b[2]) / 2, cz = (b[1] + b[3]) / 2;
@@ -76,7 +77,7 @@ export function buildDecks(ctx, T) {
         } else K.beam(p(a, 0.62), p(c, 0.62), 0.08, 0.1, { b: 0.01 });
       };
       // edge: [{x, z, nx, nz}] along one side, normals pointing outward
-      let lamps = 0;
+      const lamps = [];
       const railing = (edge, side) => {
         if (s.rail === false) return;
         const ok = edge.map((e) => !open(e.x, e.z, e.nx, e.nz, side));
@@ -96,7 +97,7 @@ export function buildDecks(ctx, T) {
             const f = Math.min(1, (t - acc[q]) / Math.max(1e-6, acc[q + 1] - acc[q])), a = run[q], c = run[q + 1];
             const e = { x: a.x + (c.x - a.x) * f, z: a.z + (c.z - a.z) * f, nx: a.nx, nz: a.nz };
             const end = m === 0 || m === n;
-            if (s.lamps !== false && len > 6 && ((end && lamps < 6) || (m > 0 && m % 8 === 0 && n - m > 3))) { lampPost(e.x, e.z, e.nx, e.nz); lamps++; }
+            if (s.lamps !== false && len > 6 && lamps.length < 8 && (end || m % 8 === 0) && lamps.every((q) => Math.hypot(q.x - e.x, q.z - e.z) > 12 || (Math.hypot(q.x - e.x, q.z - e.z) < 9 && q.nx * e.nx + q.nz * e.nz < -0.7 && Math.abs((q.x - e.x) * e.nz - (q.z - e.z) * e.nx) < 1.5))) { lampPost(e.x, e.z, e.nx, e.nz); lamps.push(e); }
             else post(e.x, e.z, L.rail === 'rope' ? 1.05 : 1.12, false);
             if (prev) span(prev, e);
             prev = e;
