@@ -1,15 +1,18 @@
 import * as THREE from 'three';
 import { QUALITY, U } from '../shared.js';
 import { clamp } from '../../core.js';
-import { getMaterials, getMaterials2, farMaterial, natCam } from './materials.js';
-import { createCuller, makeSlot } from './cull.js';
+import { KNOBS } from '../gfx/knobs.js';
+import { getMaterials, getMaterials2, farMaterial, natCam, natDist } from './materials.js';
+import { createCuller, makeSlot, limitCast } from './cull.js';
+import { liveDist, liveFoliage, liveShadow, thinnable, thinRank } from './live.js';
 import { makeFar, packFar, cost, FAR_COST } from './far.js';
 import { makeBroadleaf, makePine, makeBush, makeGreat, N_BROAD, N_BLOSSOM } from './trees.js';
 import { makeRock, N_ROCK, N_BOULDER } from './rocks.js';
 import { makeFern, makeReeds, makeFlowers, makeLily, FLOWER_PALS } from './plants.js';
 import { registerSources, dropSources } from './sources.js';
 import { EXTRA_KINDS, FALLBACK } from './extra.js';
-import { canMultiDraw, createMulti, itemTexture } from './multi.js';
+import { canMultiDraw, createMulti, itemTexture, unionReach } from './multi.js';
+import { createSmallBatch } from './small.js';
 
 export { createAmbient } from './ambient.js';
 
@@ -52,9 +55,9 @@ function batch(geo, mat, depth, cap, cast) {
 }
 
 // The solid and foliage parts of one level: [geometry, material, depth material].
-function partsOf(M, K, geo, cast) {
+function partsOf(M, K, geo, cast, large = true) {
   const out = [];
-  if (geo.wood) out.push(K.solid ? [geo.wood, M[K.solid], cast ? M.barkD : null] : K.mat === 'rock' ? [geo.wood, M.rockF, null] : [geo.wood, M.bark, M.barkD]);
+  if (geo.wood) out.push(K.solid ? [geo.wood, M[K.solid], cast ? M.barkD : null] : K.mat === 'rock' ? [geo.wood, large ? M.rockF : M.rock, null] : [geo.wood, M.bark, M.barkD]);
   if (geo.leaf) out.push([geo.leaf, M[K.mat], M[K.mat + 'D']]);
   return out;
 }
@@ -149,11 +152,11 @@ export function createNature(items = [], opts = {}) {
     if (K.solid && K.mat === 'rock' && hasF && F.mask && F.C) moss *= 1 - 0.35 * F.mask('rocky', x, z) + 0.2 * F.mask('forest', x, z);
     let fade = (K.mat !== 'rock' || K.fade) && K.lods.at(-1) < 1e8 ? K.lods.at(-1) * qk : 0;
     if (large && (!fade || fade > maxDist)) fade = -maxDist;
-    const rec = { G, m: Float32Array.from(mtx.elements), tint, a: [h1, moss, fade, (K.sh || 0) * s], c: new THREE.Vector3(x, y + K.h * s * 0.5, z), rad: Math.max(K.r, K.h * 0.55) * s + 0.5, lod: -1, kind: it.kind, s };
+    const rec = { G, m: Float32Array.from(mtx.elements), tint, a: [h1, moss, fade, (K.sh || 0) * s], c: new THREE.Vector3(x, y + K.h * s * 0.5, z), rad: Math.max(K.r, K.h * 0.55) * s + 0.5, lod: -1, kind: it.kind, s, rank: thinnable(K, it) ? thinRank(x, z) : -1 };
     G.items.push(rec); list.push(rec);
   }
 
-  let culler = null, farPack = null, farMat = null;
+  let culler = null, farPack = null, farMat = null, small = null;
   const multi = large && opts?.batch && canMultiDraw() ? createMulti(root, { value: null }) : null;
   if (large) {
     const farModels = [], farSlot = makeSlot((cap) => {
@@ -172,6 +175,7 @@ export function createNature(items = [], opts = {}) {
         } else L.slot = makeSlot((cap) => meshes(M, K, G.kind, geo, cap, cast, true), G.items.length);
         return L;
       });
+      if (multi) G.bound = unionReach(G.levels.flatMap((L, l) => partsOf(M, K, L.geo, castsAt(K, l))));
       if (!endless) continue;
       const last = G.levels[n - 1];
       const model = G.key.includes('@') ? makeFar(last.geo, K, G.kind) : cached(G.key + ':far', () => makeFar(last.geo, K, G.kind) || {});
@@ -183,10 +187,12 @@ export function createNature(items = [], opts = {}) {
     }
     if (farModels.length) { farPack = packFar(farModels); farMat = farMaterial(farPack.tex); }
     if (multi) multi.build();
-    culler = createCuller({ groups, list, root, qk, maxDist, multi: multi && ((D, stride, n) => { multi.bind(itemTexture(D, stride, n)); return multi; }) });
-  } else for (const G of groups.values()) {
+    culler = createCuller({ groups, list, root, qk, maxDist, gentle: !!arena, multi: multi && ((D, stride, n, B) => { multi.bind(itemTexture(D, stride, n), B); return multi; }) });
+  } else if (opts?.batch ?? ((F || arena) && groups.size > 4)) {
+    if (canMultiDraw()) small = createSmallBatch({ root, groups, list, castsAt, partsOf: (K, geo, cast) => partsOf(M, K, geo, cast, false), glow: (G, geo) => meshes(M, G.K, G.kind, { glow: geo.glow }, G.items.length, false) });
+  }
+  if (!large && !small) for (const G of groups.values()) {
     const K = G.K;
-    G.dist = K.lods.map((d) => (d > 1e8 ? d : d * qk));
     G.lods = K.lods.map((_, l) => {
       const out = meshes(M, K, G.kind, G.make(l), G.items.length, castsAt(K, l));
       for (const m of out) root.add(m);
@@ -194,49 +200,60 @@ export function createNature(items = [], opts = {}) {
     });
   }
 
+  if (!large) for (const G of groups.values()) G.dist = G.K.lods.map((d) => (d > 1e8 ? d : d * qk));
+  let rev = -1;
   const fr = new THREE.Frustum(), pm = new THREE.Matrix4(), sph = new THREE.Sphere(), cam = new THREE.Vector3(), last = new Float32Array(32).fill(NaN);
   function refresh(camera, force) {
     if (!camera || !camera.isCamera) return;
     camera.updateMatrixWorld();
     natCam.value.setFromMatrixPosition(camera.matrixWorld);
     const e = camera.matrixWorld.elements, p = camera.projectionMatrix.elements;
-    let same = !force;
+    let same = !force && rev === KNOBS.rev;
+    rev = KNOBS.rev; natDist.value = liveDist();
     for (let i = 0; i < 16; i++) { if (last[i] !== Math.fround(e[i]) || last[16 + i] !== Math.fround(p[i])) same = false; last[i] = e[i]; last[16 + i] = p[i]; }
     if (same) return;
     fr.setFromProjectionMatrix(pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     if (culler) { culler.refresh(camera); return; }
     cam.setFromMatrixPosition(camera.matrixWorld);
     const sd = U.uSunDir.value, zoom = camera.isPerspectiveCamera ? clamp(camera.fov / 55, 0.5, 1.3) : 1;
+    const dk = natDist.value, keep = liveFoliage(!!arena), sk = liveShadow(), castLim = sk < 1 ? 120 * sk : Infinity;
+    if (small) small.begin(castLim < Infinity);
     for (const G of groups.values()) {
       for (const L of G.lods) for (const m of L) m.count = 0;
-      const nl = G.lods.length;
+      const nl = G.dist.length, reach = G.dist[nl - 1] > 1e8 ? G.dist[nl - 1] : G.dist[nl - 1] * dk;
+      const lim = castLim < Infinity && !small ? G.lods.map(() => 0) : null;
       for (const it of G.items) {
-        const d = it.c.distanceTo(cam) * zoom;
+        const d0 = it.c.distanceTo(cam) * zoom, d = d0 / dk;
         let l = 0; while (l < nl - 1 && d > G.dist[l] * (it.lod === l ? 1.06 : 1)) l++;
-        if (it.c.distanceTo(cam) > G.dist[nl - 1]) l = nl;
+        if (it.c.distanceTo(cam) > reach || (keep < 1 && it.rank >= keep)) l = nl;
         if (l >= nl) { it.lod = -1; continue; }
         it.lod = l;
         sph.center.copy(it.c); sph.radius = it.rad;
         if (!fr.intersectsSphere(sph)) {
           // keep off-screen casters whose shadow may reach the view
-          if (!G.K.cast || d > 120) continue;
+          if (!G.K.cast || d0 > 120 * sk) continue;
           const len = (G.K.h * it.s) / Math.max(sd.y, 0.25);
           sph.center.addScaledVector(sd, -len * 0.6); sph.radius = it.rad + len * 0.5;
           if (!fr.intersectsSphere(sph)) continue;
         }
+        if (small) { small.add(it, l, castLim < Infinity && it.c.distanceTo(cam) > castLim); continue; }
+        const far = lim && it.c.distanceTo(cam) > castLim;
         for (const m of G.lods[l]) {
           const i = m.count++;
+          if (lim && !far) lim[l] = m.count;
           m.instanceMatrix.array.set(it.m, i * 16);
           m.instanceColor.array.set(it.tint, i * 3);
           m.geometry.attributes.aI.array.set(it.a, i * 4);
         }
       }
-      for (const L of G.lods) for (const m of L) {
+      for (let l = 0; l < G.lods.length; l++) for (const m of G.lods[l]) {
         m.visible = m.count > 0;
         if (!m.count) continue;
+        limitCast(m, lim && lim[l] < m.count ? lim[l] : -1);
         for (const a of [m.instanceMatrix, m.instanceColor, m.geometry.attributes.aI]) { a.clearUpdateRanges(); a.addUpdateRange(0, m.count * a.itemSize); a.needsUpdate = true; }
       }
     }
+    if (small) small.end();
   }
 
   // Refresh right before the scene is drawn so culling always matches the camera actually used.
@@ -249,13 +266,14 @@ export function createNature(items = [], opts = {}) {
     s.onBeforeRender = function (r, sc, camera, ...rest) {
       prev.call(this, r, sc, camera, ...rest);
       if (camera && camera.isPerspectiveCamera && !camera.userData.waterReflection && !sc.overrideMaterial && root.parent) refresh(camera);
+      else if (small && root.parent) small.settle();
     };
   };
   const umw = root.updateMatrixWorld.bind(root);
   root.updateMatrixWorld = (f) => { if (!hooked) hook(); umw(f); };
 
   // Until a camera is known, show everything at its cheapest level.
-  if (!culler) for (const G of groups.values()) for (const m of G.lods[G.lods.length - 1]) {
+  if (!culler && !small) for (const G of groups.values()) for (const m of G.lods[G.lods.length - 1]) {
     G.items.forEach((it, i) => { m.instanceMatrix.array.set(it.m, i * 16); m.instanceColor.array.set(it.tint, i * 3); m.geometry.attributes.aI.array.set(it.a, i * 4); });
     m.count = G.items.length; m.visible = true;
   }
@@ -265,6 +283,6 @@ export function createNature(items = [], opts = {}) {
     object: root,
     stats: culler ? culler.stats : null,
     update(dt, t, camera) { hook(); if (camera) refresh(camera); },
-    dispose() { dropSources(F, src); culler?.dispose(); farPack?.tex.dispose(); farMat?.dispose(); root.removeFromParent(); root.traverse((o) => { if (o.isInstancedMesh) o.dispose(); }); },
+    dispose() { dropSources(F, src); culler?.dispose(); small?.dispose(); farPack?.tex.dispose(); farMat?.dispose(); root.removeFromParent(); root.traverse((o) => { if (o.isInstancedMesh) o.dispose(); }); },
   };
 }

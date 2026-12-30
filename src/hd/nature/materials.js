@@ -72,9 +72,10 @@ vec3 natAmb(vec3 amb, float dev){
 
 // Distance fade for the large-world path: negative aI.z is the far limit.
 const FADE = /* glsl */`
+uniform float uNatDist; // live multiplier on draw distance
 float natFade(vec3 o){
-  if (aI.z > 0.) return 1.-smoothstep(aI.z*.75, aI.z*.97, distance(o, uNatCam));
-  if (aI.z < 0.) { float f = -aI.z; return 1.-smoothstep(f*.86, f*.98, distance(o, uNatCam)); }
+  if (aI.z > 0.) { float f = aI.z*uNatDist; return 1.-smoothstep(f*.75, f*.97, distance(o, uNatCam)); }
+  if (aI.z < 0.) { float f = -aI.z*uNatDist; return 1.-smoothstep(f*.86, f*.98, distance(o, uNatCam)); }
   return 1.;
 }
 `;
@@ -153,6 +154,7 @@ const FILL = `{ float dv = natEnvDev(); if (dv > 0.) { vec3 a0 = hdAmbient(N); o
 
 let mats, leafMaker, depthMaker;
 export const natCam = { value: new THREE.Vector3() };
+export const natDist = { value: 1 };
 export function getMaterials() {
   if (mats) return mats;
   const map = getAtlas();
@@ -161,7 +163,7 @@ export function getMaterials() {
   const leafMat = (key, { wind = 1, flut = 1, push = 0, cut = 1, shadowK = 0.55, atlas = map, far = null } = {}) => {
     const m = toon({
       map: atlas, side: THREE.DoubleSide, alphaTest: 0.5, alphaToCoverage: a2c, keepNormal: true, key: 'natleaf' + key,
-      uniforms: { uNatCam: natCam, uNat: { value: new THREE.Vector4(wind, flut, push, 0) }, uPal: { value: pal }, uAcc: { value: acc }, uLift: { value: lift }, uLeaf: { value: new THREE.Vector4(cut, shadowK, 0, 0) }, ...(far ? { uFar: { value: far } } : {}) },
+      uniforms: { uNatCam: natCam, uNatDist: natDist, uNat: { value: new THREE.Vector4(wind, flut, push, 0) }, uPal: { value: pal }, uAcc: { value: acc }, uLift: { value: lift }, uLeaf: { value: new THREE.Vector4(cut, shadowK, 0, 0) }, ...(far ? { uFar: { value: far } } : {}) },
       vhead: (far ? FAR_V : LEAF_V) + CUT + `uniform vec4 uLeaf; varying vec4 vD; varying vec4 vC; varying vec3 vN; varying vec3 vT; varying float vF;`,
       vert: `
         vec3 nOff, nW0; vec3 nW = natLeaf(nOff, nW0);${far ? ' vMapUv = farUv;' : ''}
@@ -275,7 +277,7 @@ export function getMaterials() {
 
   const leafDepth = (key, { wind = 1, flut = 1, push = 0 } = {}) => {
     const m = new THREE.MeshDepthMaterial();
-    const u = { uNatCam: natCam, uNat: { value: new THREE.Vector4(wind, flut, push, 0) } };
+    const u = { uNatCam: natCam, uNatDist: natDist, uNat: { value: new THREE.Vector4(wind, flut, push, 0) } };
     m.customProgramCacheKey = () => 'natleafd';
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, U, u);
@@ -288,7 +290,7 @@ export function getMaterials() {
   const SOLID_V = `attribute vec4 aW;\n${COMMON}`;
   const bark = toon({
     vertexColors: true, key: 'natbark', ramp: 0.0, soft: 0.25, rim: 0.12, shade: 0xdcd8f4, amb: 1.25,
-    uniforms: { uNatCam: natCam, uNat: { value: new THREE.Vector4(1, 0, 0, 0) } },
+    uniforms: { uNatCam: natCam, uNatDist: natDist, uNat: { value: new THREE.Vector4(1, 0, 0, 0) } },
     vhead: SOLID_V + 'varying vec4 vW; varying vec2 vUv2; varying vec3 vN;',
     vert: `mat4 M = modelMatrix*instanceMatrix; vec3 w0=(M*vec4(position,1.)).xyz; float sc=length(M[0].xyz); if (aI.z != 0.) { float f = natFade(M[3].xyz); w0 = M[3].xyz + (w0-M[3].xyz)*f; sc *= f; }
       vec4 natWorld = vec4(w0 + natWind(w0, M[3].xyz, aW.x*sc, 0., 0.),1.); vW=aW; vUv2=uv; vN=normalize(mat3(M)*normal);`,
@@ -316,14 +318,14 @@ export function getMaterials() {
   const barkDepth = new THREE.MeshDepthMaterial();
   barkDepth.customProgramCacheKey = () => 'natbarkd';
   barkDepth.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, U, { uNatCam: natCam, uNat: { value: new THREE.Vector4(1, 0, 0, 0) } });
+    Object.assign(s.uniforms, U, { uNatCam: natCam, uNatDist: natDist, uNat: { value: new THREE.Vector4(1, 0, 0, 0) } });
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${GLSL}\n${SOLID_V}`)
       .replace('#include <project_vertex>', 'mat4 M = modelMatrix*instanceMatrix; vec3 w0=(M*vec4(position,1.)).xyz; float sc=length(M[0].xyz); if (aI.z != 0.) { float f = natFade(M[3].xyz); w0 = M[3].xyz + (w0-M[3].xyz)*f; sc *= f; } vec4 mvPosition = viewMatrix*vec4(w0 + natWind(w0, M[3].xyz, aW.x*sc, 0., 0.),1.); gl_Position = projectionMatrix*mvPosition;');
   };
 
   const rockMat = (fade) => toon({
     vertexColors: true, key: fade ? 'natrockf' : 'natrock', ramp: 0.05, soft: 0.14, rim: 0.08, shade: 0xd4e0f4, amb: 1.2,
-    uniforms: fade ? { uNatCam: natCam } : {},
+    uniforms: fade ? { uNatCam: natCam, uNatDist: natDist } : {},
     vhead: 'attribute vec4 aW; attribute vec4 aI; varying vec4 vW; varying vec3 vN; varying vec3 vQ;' + (fade ? 'uniform vec3 uNatCam;' + FADE : ''),
     vert: 'vW=aW; vN=normalize(mat3(modelMatrix*instanceMatrix)*normal); vW.z*=aI.y; vQ = (modelMatrix*instanceMatrix*vec4(position,1.)).xyz;' + (fade ? 'transformed *= natFade((modelMatrix*instanceMatrix)[3].xyz);' : ''),
     fhead: ENV + 'varying vec4 vW; varying vec3 vN; varying vec3 vQ;',
@@ -388,7 +390,7 @@ export function getMaterials2() {
   const wood = (key, cut, mossScale) => {
     const m = toon({
       vertexColors: true, key: 'natwood' + key, ramp: 0.0, soft: 0.25, rim: 0.12, shade: 0xdcd8f4, amb: 1.25,
-      uniforms: { uNatCam: natCam, uNat: { value: new THREE.Vector4(1, 0, 0, 0) }, uWoodCut: { value: cut }, uMossScale: { value: mossScale } },
+      uniforms: { uNatCam: natCam, uNatDist: natDist, uNat: { value: new THREE.Vector4(1, 0, 0, 0) }, uWoodCut: { value: cut }, uMossScale: { value: mossScale } },
       vhead: SV + 'attribute vec2 aS; varying vec4 vW; varying vec2 vUv2; varying vec3 vN; varying vec2 vS; varying float vSeed;',
       vert: `mat4 M = modelMatrix*instanceMatrix; vec3 w0=(M*vec4(position,1.)).xyz; float sc=length(M[0].xyz); ${SHRINK}
         vec4 natWorld = vec4(w0 + natWind(w0, M[3].xyz, aW.x*sc, 0., 0.),1.); vW=aW; vUv2=uv; vN=normalize(mat3(M)*normal); vS=aS; vSeed=aI.x;`,
@@ -470,7 +472,7 @@ export function getMaterials2() {
   const crag = (key, cut) => {
     const m = toon({
       vertexColors: true, key: 'natcrag' + key, ramp: 0.05, soft: 0.14, rim: 0.08, shade: 0xd4e0f4, amb: 1.2,
-      uniforms: { uNatCam: natCam, uNat: { value: new THREE.Vector4(0, 0, 0, 0) }, uCragCut: { value: cut } },
+      uniforms: { uNatCam: natCam, uNatDist: natDist, uNat: { value: new THREE.Vector4(0, 0, 0, 0) }, uCragCut: { value: cut } },
       vhead: SV + 'varying vec4 vW; varying vec3 vN; varying vec3 vQ; varying float vStrata;',
       vert: `mat4 M = modelMatrix*instanceMatrix; vec3 w0=(M*vec4(position,1.)).xyz; float sc=length(M[0].xyz); ${SHRINK}
         vec4 natWorld = vec4(w0,1.); vW=aW; vW.z*=aI.y; vN=normalize(mat3(M)*normal); vQ=w0; vStrata=uv.x;`,
@@ -517,7 +519,7 @@ export function getMaterials2() {
 
   // Soft additive halo around glowing props. aQ.xy = billboard offset, aC = color + strength.
   M.glow = shader({
-    uniforms: { uNatCam: natCam }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    uniforms: { uNatCam: natCam, uNatDist: natDist }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
     vertexShader: `attribute vec4 aI; attribute vec4 aQ; attribute vec4 aC; uniform vec3 uNatCam; ${FADE}
       varying vec2 vUv; varying vec3 vCol;
       void main(){
