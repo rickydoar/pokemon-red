@@ -31,9 +31,9 @@ export function nightDome(moon) {
     float cm = smoothstep(.52,.75,cl)*(1.-smoothstep(.1,.5,h))*.7;
     col = mix(col, mix(${gl(0x3a3c90)}, vec3(.9,1.,1.6), exp(-md*5.)), cm);
     // far hills and bare woods
-    float r1 = .0+.07*texture2D(uNoise, vec2(az*.7,.2)).r + .015*sin(az*9.);
+    float r1 = -.04+.07*texture2D(uNoise, vec2(az*.7,.2)).r + .015*sin(az*9.);
     col = mix(col, ${gl(0x4a4aa0)}, 1.-smoothstep(r1-.003,r1+.003,h));
-    float r2 = -.03+.05*texture2D(uNoise, vec2(az*1.6,.7)).g + .02*abs(sin(az*70.))*texture2D(uNoise,vec2(az*5.,.4)).r;
+    float r2 = -.07+.05*texture2D(uNoise, vec2(az*1.6,.7)).g + .02*abs(sin(az*70.))*texture2D(uNoise,vec2(az*5.,.4)).r;
     col = mix(col, ${gl(0x262660)}, 1.-smoothstep(r2-.003,r2+.003,h));
   `, { uMoon: { value: moon.clone().normalize() } }, 'uniform vec3 uMoon;');
 }

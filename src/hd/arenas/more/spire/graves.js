@@ -5,7 +5,7 @@ import { flower, leaf } from '../../../town/parts.js';
 export const T = {
   stone: 0x9c9aac, pale: 0xc8c6d4, mid: 0x7e7c94, dark: 0x504e68, deep: 0x2a2840, wall: 0x74728c,
   iron: 0x2e2c40, brass: 0xa89068, wax: 0xf4e6cc, cloth: 0x5a3a8a, cloth2: 0x7a4aa8, wood: 0x5a4050,
-  candle: 0xff9a40, spirit: 0x9050ff, wisp: 0x30d0d8, moon: 0x9ab0ff,
+  candle: 0xffa050, spirit: 0x9050ff, wisp: 0x30d0d8, moon: 0x9ab0ff,
 };
 
 const st = (K, c = T.stone) => { K.m(c, F.matte, 'stone'); K.us = 0.35; return K; };
@@ -172,7 +172,7 @@ export function brazier(B, x, y, z, s = 1, col = T.spirit) {
   brass(K); K.lathe(0, 2.2, 0, [[1.06, 0.52], [1.15, 0.58], [1.15, 0.72], [1.05, 0.74]], seg(14, 10));
   for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; iron(K); K.tube(curve([[Math.cos(a), 2.85, Math.sin(a)], [Math.cos(a) * 1.3, 3.3, Math.sin(a) * 1.3], [Math.cos(a) * 1.05, 3.8, Math.sin(a) * 1.05]], 5), (t) => 0.08 - t * 0.06, 5); }
   K.e(col, 1.8, F.pulse); K.lathe(0, 2.2, 0, [[0.9, 0.55], [0.5, 0.7], [0, 0.75]], 10);
-  B.flame(0, 2.75, 0, 2.2 * s, col, { wild: 1, k: 0.8 });
+  B.flame(0, 2.75, 0, 2.0 * s, col, { wild: 1, k: 0.75 });
   B.light(0, 2.5, 0, 11 * s, col, 1.8);
   B.halo(0, 3.6, 0, 4.5 * s, col, 0.3, { mode: 1, push: 1.5 });
   for (let i = 0; i < 10 * Q; i++) B.mote(K.rnd(-0.6, 0.6), 3.2, K.rnd(-0.6, 0.6), 0.07, col, 2.5, { rise: 5 * s, sp: 0.3, drift: 0.8 });

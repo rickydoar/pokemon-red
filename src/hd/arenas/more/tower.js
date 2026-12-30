@@ -252,13 +252,16 @@ export function build(A) {
     K.e(0xc0a8ff, 1.8, F.pulse); K.push(0, OH + 3.2, 0.52, 0, 0, PI / 2); K.extrude(crescent(0.9, 14), 0, 0.1, { b: 0, back: false }); K.pop();
     brass(K); K.lathe(0, OH + 6, 0, [[0.5, 0], [0.2, 0.6], [0.4, 1], [0, 3]], 8);
 
-    // altar bowl beneath the floating relic
+    // altar bowl beneath the bell
+    K.push(0, 0, 0, 0, 0, 0, [1, 0.6, 1]);
     stone(K, T.dark); K.lathe(0, 0, 0, [[2.6, 0, 0.7], [2.6, 0.35], [2.2, 0.5], [0, 0.5]], 8, { a0: PI / 8, crease: 0.9 });
     stone(K, T.stone); K.lathe(0, 0.5, 0, [[1.3, 0, 0.75], [0.8, 0.5], [0.7, 1.0], [1.5, 1.5], [1.7, 1.7], [1.5, 1.75], [0, 1.6, 0.6]], seg(16, 10));
     brass(K); K.lathe(0, 0.5, 0, [[1.6, 1.5], [1.8, 1.6], [1.8, 1.75], [1.65, 1.8]], seg(16, 10));
     K.e(T.spirit, 2, F.pulse); K.lathe(0, 2.15, 0, [[1.4, 0], [0, 0.1]], 16);
+    K.pop();
+    B.flame(0, 1.3, 0, 1.8, T.spirit, { wild: 1, k: 0.8 });
     B.light(0, 2.5, 2.5, 11, T.spirit, 0.8);
-    B.halo(0, 5.2, 0.5, 5, T.spirit, 0.3, { mode: 3, push: 1 });
+    B.halo(0, 2.2, 0.5, 4, T.spirit, 0.3, { mode: 3, push: 1.5 });
     for (const s of [-1, 1]) { candles(B, s * 3.4, 0, 1.6, 1.1, 5, { glow: 1 }); offering(K, s * 2.6, 0, 2.6, 1.8); }
     B.pop();
 
@@ -391,7 +394,7 @@ export function build(A) {
       vec3 mc = mix(${gl(0x5c5880)}, dk, r/M)*(.9+.2*n2.r);
       vec2 m = vec2(q.x, -q.y);
       float moon = (1.-spAA(2.3, length(m), aa))*spAA(2.0, length(m-vec2(.0,.75)), aa);
-      mc = mix(mc, pl*.95, moon*.85);
+      mc = mix(mc, pl*.85, moon*.8);
       vec2 fq = (m-vec2(0.,.5)); fq.x *= 1.+max(fq.y,0.)*1.3; fq.y *= fq.y > 0. ? .6 : 1.;
       float fl = 1.-spAA(.62, length(fq), aa);
       mc = mix(mc, ${gl(0xa890f0)}, fl);
@@ -401,9 +404,9 @@ export function build(A) {
       // halfway marks
       float hl = spBand(p.y,.07,aa)*step(M+.6,r)*step(r,11.)*step(.4,fract(abs(p.x)*.8));
       c = mix(c, pl, hl*.5);
-      c *= mix(1., .6, smoothstep(14., 26., r));
-      float spot = 1.-smoothstep(7., 17., r);
-      vec3 L = amb*1.25 + sun*sh*mix(.25,.85,spot);
+      c *= mix(1., .5, smoothstep(13., 25., r));
+      float spot = 1.-smoothstep(6., 15., r);
+      vec3 L = amb*1.15 + sun*sh*mix(.15,.8,spot);
       col = c*(L + loc*1.2 + beam*1.1);
       float sheen = (.4+.6*h)*(1.-aisle)*smoothstep(.3,.7,n1.g);
       col += (vec3(.10,.10,.25) + loc*.5)*fres*sheen*.8;
@@ -413,20 +416,31 @@ export function build(A) {
   Sc.add(floor.mesh);
 
   // the moon hangs in the gate as seen from the idle camera
-  const eye = new THREE.Vector3(4, 2, 8.5), moonAt = W3(0.6, 8.6, -APSE_R);
-  Sc.add(nightDome(moonAt.sub(eye)));
+  const eye = new THREE.Vector3(4, 2, 8.5), gate = W3(0, 7.0, MZ), moon0 = gate.clone().sub(eye).normalize();
+  const sky = nightDome(moon0), moonDir = sky.material.uniforms.uMoon.value, aim = new THREE.Vector3();
+  Sc.add(sky);
   Sc.add(G.build(U0));
 
-  // a crescent relic cradling a spirit flame, hung in the gate against the moon
+  // the great bell of remembrance swings in the gate against the moon
   const crown = mover((k) => {
-    brass(k); k.push(0, 0, 0, 0, 0, PI / 2); k.extrude(crescent(2.4, 28), -0.25, 0.25, { b: 0.12 }); k.pop();
-    k.m(0x2c2848, F.gloss); k.push(0, -0.12, 0, 0, 0, PI / 2, [0.9, 0.93, 1]); k.extrude(crescent(2.4, 28), -0.32, 0.32, { b: 0.06 }); k.pop();
-    k.e(0x9060ff, 2.2, F.pulse); k.lathe(0, 0.2, 0, [[0, -0.9], [0.6, -0.1], [0.5, 0.3], [0, 1.4]], 6, { crease: 1 });
-    brass(k); for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU; k.push(Math.cos(a) * 1.25, 0.3 + Math.sin(a) * 1.25, 0, 0, 0, a - PI / 2); k.lathe(0, 0, 0, [[0.1, 0], [0, i % 2 ? 0.35 : 0.6]], 4); k.pop(); }
+    iron(k); k.rod([0, 0.5, 0], [0, -2.3, 0], 0.14, 0.14, 6);
+    k.torus(0, -2.6, 0, 0.45, 0.14, 12, 6);
+    k.push(0, -7.3, 0, 0, 0, 0, 1.12);
+    const n = seg(32, 18);
+    k.m(0x4a5a78, F.metal);
+    k.lathe(0, 0, 0, [[0, 2.6, 0.3], [1.2, 1.2, 0.4], [1.75, 0.05, 0.5], [1.95, 0, 0.6]], n);
+    k.lathe(0, 0, 0, [[1.95, 0], [2.05, 0.15], [1.9, 0.45], [1.55, 1.0], [1.35, 2.0], [1.3, 2.9], [1.1, 3.5], [0.6, 3.85], [0, 3.95]], n, { crease: 0.4 });
+    k.m(0xc8a060, F.metal);
+    for (const [r, y] of [[2.0, 0.3], [1.5, 1.25], [1.33, 2.75]]) k.lathe(0, y, 0, [[r - 0.05, -0.1], [r + 0.08, -0.04], [r + 0.06, 0.1], [r - 0.08, 0.14]], n);
+    k.e(0xa080ff, 2.4, F.pulse);
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU; k.push(Math.cos(a) * 1.36, 2.0, Math.sin(a) * 1.36, -a + PI / 2); k.extrude([[0, -0.45], [0.2, 0], [0, 0.45], [-0.2, 0]], -0.05, 0.06, { b: 0, back: false }); k.pop(); }
+    k.m(0xc8a060, F.metal); k.rod([0, 2.5, 0], [0, -0.3, 0], 0.1, 0.1, 6);
+    k.e(0xb090ff, 2.6, F.pulse); k.ball(0, -0.25, 0, 0.4, 0.4, 0.4, 12, 8);
+    k.pop();
   }, mat);
-  const crownAt = W3(0, DY + 5.4, MZ);
-  crown.position.copy(crownAt); crown.rotation.y = YAW; Sc.add(crown);
-  const swirl = coil(...W(0, DY + 2, MZ), 2.6, 8, 1.5, U0, T.spirit, 3); Sc.add(swirl);
+  const crownAt = W3(0, DY + 11.4, MZ);
+  crown.position.copy(crownAt); crown.rotation.order = 'YXZ'; crown.rotation.y = YAW; Sc.add(crown);
+  const swirl = coil(...W(0, DY + 1.2, MZ), 3.6, 9.5, 1.2, U0, T.spirit, 3); Sc.add(swirl);
 
   // wisps
   const wl = [];
@@ -434,7 +448,7 @@ export function build(A) {
     const a = rnd(0, TAU), [x, y, z] = W(...at(a, rnd(17, 28), rnd(2.5, 6.5)));
     wl.push({ x, y, z, r: rnd(1.5, 3.5), s: rnd(0.22, 0.34), c: mul(i % 3 ? T.spirit : T.wisp, 1.3) });
   }
-  for (let i = 0; i < 4; i++) { const [x, y, z] = W(rnd(-8, 8), rnd(4, 10), MZ + rnd(0, 5)); wl.push({ x, y, z, r: 2.5, s: 0.3, c: mul(T.spirit, 1.4) }); }
+  for (let i = 0; i < 4; i++) { const [x, y, z] = W((i % 2 ? 1 : -1) * rnd(7, 11), rnd(4, 9), MZ + rnd(1, 5)); wl.push({ x, y, z, r: 2.5, s: 0.3, c: mul(T.spirit, 1.4) }); }
   Sc.add(wisps(wl, U0));
 
   for (let i = 0; i < count(160); i++) { const [x, , z] = at(rnd(0, TAU), rnd(8, 30)); B.mote(x, rnd(0, 5), z, rnd(0.04, 0.08), i % 2 ? 0xb090ff : 0x90b0ff, 1.5, { rise: 6, sp: 0.06, drift: 1.2 }); }
@@ -453,10 +467,13 @@ export function build(A) {
   A.camLimit = 18.5;
   A.floorAt = () => 0;
   A.focus = W3(0, 6, MZ);
-  A.intro = { pos: [W(-9, 5.5, -12), W(2, 6.5, -6), W(11, 4.5, 4), [8.5, 2.8, 11]], look: [W(0, 8, MZ), W(0, 6, MZ + 4), [-3, 2, -8], [-0.5, 1.3, -1.5]] };
+  A.intro = { pos: [W(-2, 3.5, -8), W(4, 5.5, -4), W(11, 4.5, 4), [8.5, 2.8, 11]], look: [W(0, 7.5, MZ), W(0, 6, MZ + 4), [-3, 2, -8], [-0.5, 1.3, -1.5]] };
+  let swing = 0;
   excite(A, U0, (dt, t, cam, ex) => {
-    crown.position.y = crownAt.y + Math.sin(t * 1.1) * 0.25;
-    crown.rotation.y = YAW + Math.sin(t * 0.5) * 0.4;
+    // let the moon drift partway with the camera so it stays near the gate
+    if (cam) { aim.subVectors(gate, cam.position).normalize(); moonDir.copy(moon0).lerp(aim, 0.6).normalize(); }
+    swing += dt * 1.3;
+    crown.rotation.z = Math.sin(swing) * (0.05 + ex * 0.12);
     swirl.rotation.y -= dt * (0.35 + ex * 1.5);
   });
   return true;

@@ -64,7 +64,7 @@ export function flames(list, U0) {
         vec3 toC = cameraPosition-position; float d = length(toC);
         vec3 rt = normalize(vec3(toC.z,0.,-toC.x)+vec3(1e-5,0.,0.));
         float h = aD.x*(1.+uExcite*.5)*(1.+.08*sin(uTime*11.+aD.y));
-        float w = max(h*mix(.32,.55,aD.z), d*.004);
+        float w = max(h*mix(.32,.5,aD.z), d*.004);
         vQ = vec2(aQ.x, aQ.y*.5+.5);
         vec3 c = position + rt*aQ.x*w + vec3(0., vQ.y*h*1.15, 0.);
         c += normalize(toC)*h*.15;
@@ -91,8 +91,8 @@ export function flames(list, U0) {
         float a = smoothstep(0.,.25,f)*(1.-smoothstep(.85,1.,abs(vQ.x)));
         if (a < .01) discard;
         float heat = f*.8 - y*.9;
-        vec3 c = mix(vC*vC*1.8, vC*2.4, smoothstep(.2,.4,heat));
-        c = mix(c, mix(vC, vec3(1.), .6)*3., smoothstep(.8,1.,heat));
+        vec3 c = mix(vC*vC*1.5, vC*2.2, smoothstep(.15,.3,heat));
+        c = mix(c, mix(vC, vec3(1.), mix(.6,.4,wild))*2.8, smoothstep(.75,.9,heat));
         c = hdDim(c)*vD.z;
         gl_FragColor = vec4(c*a, a*.8);
       }`,
