@@ -9,7 +9,9 @@ import fs from 'fs';
 import path from 'path';
 
 // Mean Oklab distance (x100) over the model's pixels, and the share of pixels that moved by more than 10.
-const MIN_MEAN = 10, MIN_CHANGED = 0.4;
+// A bold change over a smaller share also passes, for bodies with large dark or white parts.
+const MIN_MEAN = 10, MIN_CHANGED = 0.4, MIN_STRONG = 0.3;
+const distinct = (r) => (r.mean >= MIN_MEAN && r.changed >= MIN_CHANGED) || r.strong >= MIN_STRONG;
 
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT || '/tmp/dev/node_modules/playwright-core');
 const a = process.argv.slice(2);
@@ -32,7 +34,7 @@ for (const d of all) {
   const r = { ...d, ...(await page.evaluate(([id, px, g]) => lab.pair(id, px, g), [d.id, px, generated])) };
   if (r.skip) continue;
   total++;
-  const why = r.error || (r.mean < MIN_MEAN || r.changed < MIN_CHANGED ? 'too close to the normal colors' : '');
+  const why = r.error || (!distinct(r) ? 'too close to the normal colors' : '');
   if (why) bad.push(`${d.id}: ${why}`);
   if (!r.error) cells.push(r);
   console.log(`${why ? 'FAIL' : 'ok  '} ${d.id.padEnd(12)} ${r.error || `distance ${r.mean.toFixed(1).padStart(5)}  changed ${String(Math.round(r.changed * 100)).padStart(3)}%${r.hd ? '' : '  (classic model)'}${r.auto ? '  (generated palette)' : ''}`}`);
@@ -47,5 +49,5 @@ if (sheets) {
   }
 }
 await b.close();
-console.log(bad.length ? `\n${bad.length} of ${total} species lack a distinct shiny palette (need distance >= ${MIN_MEAN} and >= ${MIN_CHANGED * 100}% changed):\n  ${bad.join('\n  ')}` : `\nAll ${total} species have a distinct shiny palette.`);
+console.log(bad.length ? `\n${bad.length} of ${total} species lack a distinct shiny palette (need distance >= ${MIN_MEAN} and >= ${MIN_CHANGED * 100}% changed, or ${MIN_STRONG * 100}% strongly changed):\n  ${bad.join('\n  ')}` : `\nAll ${total} species have a distinct shiny palette.`);
 process.exit(bad.length ? 1 : 0);

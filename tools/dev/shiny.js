@@ -59,7 +59,10 @@ export default async (lab) => {
       if (a[i + 3] < 250 || b[i + 3] < 250) continue;
       labOf(LIN[a[i]], LIN[a[i + 1]], LIN[a[i + 2]], A); labOf(LIN[b[i]], LIN[b[i + 1]], LIN[b[i + 2]], B);
       const d = 100 * Math.hypot(A[0] - B[0], A[1] - B[1], A[2] - B[2]);
-      acc.n++; acc.sum += d; if (d > 10) acc.far++;
+      // Black and white details (eyes, claws, stripes) usually stay put, so they count for less.
+      const neutral = (L) => Math.hypot(L[1], L[2]) < 0.03 && (L[0] < 0.4 || L[0] > 0.85);
+      const w = d < 4 && neutral(A) && neutral(B) ? 0.3 : 1;
+      acc.n += w; acc.sum += d * w; if (d > 10) acc.far += w; if (d > 16) acc.strong += w;
     }
   };
 
@@ -82,14 +85,14 @@ export default async (lab) => {
     for (const c of [n, sh]) { c.obj.scale.multiplyScalar(f); c.obj.position.set(-ce.x * f, -box.min.y * f, -ce.z * f); }
     const tan = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)), d = Math.max((h * 0.5 + 0.15) / tan, (w * 0.52) / tan) + w * 0.3, y = h * 0.5;
     cam.position.set(0, y + Math.sin(0.14) * d, Math.cos(0.14) * d); cam.lookAt(0, y, 0);
-    const acc = { n: 0, sum: 0, far: 0 }; let out;
+    const acc = { n: 0, sum: 0, far: 0, strong: 0 }; let out;
     for (const yaw of [0.45, 2.6]) {
       const a = shoot(n, px, yaw), b = shoot(sh, px, yaw); measure(a.px, b.px, acc);
       out ||= { normal: a.url, shiny: b.url };
     }
     const hd = !!sh.hd;
     n.dispose(); sh.dispose();
-    return { id, hd, auto, ...out, mean: acc.n ? acc.sum / acc.n : 0, changed: acc.n ? acc.far / acc.n : 0 };
+    return { id, hd, auto, ...out, mean: acc.n ? acc.sum / acc.n : 0, changed: acc.n ? acc.far / acc.n : 0, strong: acc.n ? acc.strong / acc.n : 0 };
   };
   // Compose one contact sheet and return it as a JPEG data URL.
   lab.sheet = async (cells, cols, px, title, scores) => {

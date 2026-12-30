@@ -130,15 +130,15 @@ const LOOKS = {
   roam: { n: 9, size: 0.32, life: 1, loop: 1.5, min: 0.02, beacon: 0.8, glow: 1.3, alpha: 1 },
   follow: { n: 5, size: 0.22, life: 1, loop: 2.5, min: 0, glow: 0.9, alpha: 0.95 },
   view: { n: 6, size: 0.15, life: 1, loop: 2.4, min: 0, glow: 0.6, alpha: 0.95 },
-  battle: { n: 5, size: 0.2, life: 0.9, loop: 2.4, min: 0, glow: 0.9, alpha: 0.9 },
+  battle: { out: 1.1, n: 5, size: 0.13, life: 0.9, loop: 2.6, min: 0, glow: 0.8, alpha: 0.85 },
 };
 
 /** A looping shimmer around a body of height `h` and radius `r`, in the units of its parent. */
 export function shimmer(kind, h, r, o = {}) {
-  const L = LOOKS[kind], lo = o.lo || 0, S = Math.max(h - lo, r * 1.5, 0.3), R = Math.min(Math.max(r, S * 0.3), S * 0.8), items = [];
+  const L = LOOKS[kind], lo = o.lo || 0, S = Math.max(h - lo, r * 1.5, o.least || 0.3), R = Math.min(Math.max(r, S * 0.3), S * 0.8), items = [];
   const n = Math.max(3, Math.round(L.n * Math.min(1, 0.5 + QUALITY.k * 0.5)));
   for (let i = 0; i < n; i++) {
-    const a = (i / n) * 6.2832, y = lo + (h - lo) * (0.25 + 0.75 * ((i * 0.618) % 1)), d = R * (0.85 + 0.3 * ((i * 0.37) % 1));
+    const a = (i / n) * 6.2832, y = lo + (h - lo) * (0.25 + 0.75 * ((i * 0.618) % 1)), d = R * ((L.out || 0.85) + 0.3 * ((i * 0.37) % 1));
     const from = [Math.cos(a) * d, y, Math.sin(a) * d];
     items.push({ from, to: [from[0] * 1.1, y + S * 0.12, from[2] * 1.1], size: S * L.size * (0.7 + 0.5 * ((i * 0.71) % 1)), at: (i / n) * L.loop, life: L.life, loop: L.loop, spin: 0.6, color: kind === 'roam' ? TINTS[i % TINTS.length] : TINTS[[0, 1, 0, 3, 1, 2][i % 6]] });
   }
@@ -157,7 +157,8 @@ export function shimmer(kind, h, r, o = {}) {
 export function adorn(c, kind) {
   if (!c?.obj || c.obj.getObjectByName('shiny-sparkles')) return c;
   const k = c.scale || 1, h = c.height / k, r = c.radius / k, lo = c.float ? Math.max(0, (c.center * 2 - c.height) / k) : 0;
-  const m = shimmer(kind, h, r, { lo });
+  // Small bodies still carry a readable shimmer.
+  const m = shimmer(kind, h, r, { lo, least: (kind === 'roam' ? 1.1 : 0.8) / (c.obj.scale.x || 1) });
   c.obj.add(m);
   const dispose = c.dispose; c.dispose = function (...a) { m.userData.dispose(); return dispose.apply(this, a); };
   return c;

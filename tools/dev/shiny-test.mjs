@@ -15,7 +15,7 @@ export default async (api) => {
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     // Fingerprint of every color a creature's materials carry.
     const sig = (c) => {
-      const out = [], kept = [];
+      const out = [];
       const add = (v) => { if (v?.isColor) out.push(v.getHexString()); else if (Array.isArray(v)) v.forEach(add); };
       c.obj.traverse((o) => { const m = o.material; if (!m || !o.isSkinnedMesh || m.side === 1) return; add(m.color); for (const u of Object.values(m.userData.u || m.uniforms || {})) add(u.value); });
       return out;
