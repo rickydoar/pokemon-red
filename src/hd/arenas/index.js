@@ -23,6 +23,9 @@ import * as river from './river.js';
 //   waterCarry: false when water.ripple already carries court impacts to the water
 //   dust: hex color. Push per-frame work onto A.updaters as (dt, t, camera).
 const MODS = { meadow: { build: (A) => (buildHDArena(A), true) }, forest, autumn, cave, rock, water, river };
+// Later arenas: ./more/<id>.js exports build(A) and optionally `meta` ({ gym, cave, dust }).
+export const MORE_ARENAS = {};
+for (const [f, m] of Object.entries(import.meta.glob('./more/*.js', { eager: true }))) { const id = f.slice(7, -3); MODS[id] = m; MORE_ARENAS[id] = { dust: 0xa8a090, ...m.meta }; }
 export function buildArena(A, id) {
   if (!MODS[id]?.build(A)) return false;
   A.hd = true; return true;
