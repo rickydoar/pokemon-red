@@ -7,6 +7,7 @@ import { buildCave } from './pewter/cave.js';
 import { buildCamp } from './pewter/camp.js';
 import { buildMountain } from './pewter/mountain.js';
 import { buildRoute, buildWilds } from './pewter/wilds.js';
+import { buildTrailSites } from '../trails/pewter/sites.js';
 import { makeFire, makeLeaves, makeMist, makeGlows, makeSmoke } from './pewter/fx.js';
 
 export function build(ctx) {
@@ -16,6 +17,7 @@ export function build(ctx) {
   buildCity(W);
   buildCamp(W);
   buildMountain(W);
+  buildTrailSites(W);
   buildRoute(W);
   buildWilds(W);
 
