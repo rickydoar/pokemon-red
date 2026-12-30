@@ -22,10 +22,16 @@ const gapBetween = (a, b) => Math.hypot(Math.max(a[0] - b[2], 0, b[0] - a[2]), M
 /** Analyse the plan of one floor. */
 export function analyse(D, AT, seed) {
   const rooms = D.plan.list.map((o, i) => ({ id: o.id, kind: o.kind || 'office', isle: o.isle, src: o, b: [...o.b], i }));
+  // Corridors reach into the rooms they join; keep only the stretch between them.
   const halls = (D.ground || []).filter((g) => g.hall && g.rect).map((g, i) => {
-    const [x, z, hw, hd] = g.rect;
-    return { id: 'hall' + i, hall: true, kind: 'corridor', b: [x - hw, z - hd, x + hw, z + hd], along: hw > hd ? 'x' : 'z' };
-  });
+    const [x, z, hw, hd] = g.rect, b = [x - hw, z - hd, x + hw, z + hd];
+    for (const { b: o } of rooms) {
+      if (!overlap(b, o)) continue;
+      if (o[0] <= b[0] && o[2] >= b[2]) { if (o[1] <= b[1]) b[1] = Math.max(b[1], o[3]); else b[3] = Math.min(b[3], o[1]); }
+      else if (o[1] <= b[1] && o[3] >= b[3]) { if (o[0] <= b[0]) b[0] = Math.max(b[0], o[2]); else b[2] = Math.min(b[2], o[0]); }
+    }
+    return { id: 'hall' + i, hall: true, kind: 'corridor', b, along: b[2] - b[0] > b[3] - b[1] ? 'x' : 'z' };
+  }).filter((h) => h.b[2] - h.b[0] > 0.05 && h.b[3] - h.b[1] > 0.05);
   const shapes = [...rooms, ...halls];
   for (const s of shapes) { [s.x0, s.z0, s.x1, s.z1] = s.b; s.cx = (s.x0 + s.x1) / 2; s.cz = (s.z0 + s.z1) / 2; s.w = s.x1 - s.x0; s.d = s.z1 - s.z0; }
   const box = [Math.min(...shapes.map((s) => s.x0)), Math.min(...shapes.map((s) => s.z0)), Math.max(...shapes.map((s) => s.x1)), Math.max(...shapes.map((s) => s.z1))];
