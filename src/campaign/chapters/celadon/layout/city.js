@@ -95,14 +95,6 @@ const roads = [
 ];
 const paved = shapeSet(roads);
 const WATER = [{ oval: MARK.pond }, { disc: MARK.isle, cut: true }];
-const shore = shapeSet(WATER, 40);
-// The builder carves the wider surf area too; restore the true shoreline.
-function shoreline(x, z, h) {
-  if (Math.abs(x + 66) > 38 || Math.abs(z - 12) > 34) return h;
-  const wd = shore.d(x, z, 40);
-  if (wd < 0) return -0.4 - Math.min(2.6, -wd * 0.35 + 0.6);
-  return wd < 14 ? -0.4 + 0.4 * smooth(0, 6, wd) : h;
-}
 const smooth = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 const enc7 = [['growlithe', 21, 24, 4], ['meowth', 20, 23, 4], ['vulpix', 21, 24, 3], ['pidgeotto', 21, 24, 4], ['gloom', 21, 23, 2], ['weepinbell', 21, 23, 2], ['primeape', 25, 26, 0.6]];
@@ -110,14 +102,12 @@ const enc16 = [['raticate', 22, 25, 4], ['fearow', 22, 25, 4], ['grimer', 22, 24
 
 export default {
   sub: 'The city of rainbow dreams', biome: 'meadow', theme: 'city', style: 'viridian', music: 'city',
-  look: { trees: ['tree', 'tree', 'tree', 'blossom', 'birch', 'tree', 'ginkgo'], woods: 0.8, hills: 9 },
-  env: { sunDir: [0.55, 0.75, 0.45], sunColor: 0xfff0d8, sunPower: 2.7 },
+  look: { woods: 0.8, hills: 9 },
   terrain: {
     hills: 9, roll: 0.35, margin: 60, depth: 2.6,
     flats: [[-20, -10, 16, 0], [-20, 58, 22, 0], [-20, -30, 8, 0], [96, 34, 8, 0], [-20, -74, 8, 0]],
-    shape: shoreline,
-    paint(x, z, o, e) {
-      const wd = shore.d(x, z, 40);
+    sea: false,
+    paint(x, z, o, e, wd) {
       const p = smooth(0.5, -0.5, paved.d(x, z, 2));
       if (p > 0) { o.pave = Math.max(o.pave, p); o.grass *= 1 - p; o.path *= 1 - p; }
       // a trimmed lawn edge around the pond instead of a beach
