@@ -8,6 +8,8 @@ import { V, TAU, cnt, seg, ease, clamp, lerp, rand, SH, PAL, play, act, mid, siz
 import { snd, ring, groundRing, flare, sparks, glints, dust, gather, pillar, cracks, crown, drops } from '../vfx/kit.js';
 import { GL, glyph, rays, shaft } from './glyphs.js';
 import { contain, extents } from './framing.js';
+import { bossOf, signature, flourishFor, makeCampaignBadge, rankClass, emblem, rankMark, triumph } from '../../campaign/ui/ceremony.js';
+export { versusCard, battleMusic } from '../../campaign/ui/ceremony.js';
 
 // Gym leader ceremony, the badge moment and the small title cards around a battle.
 
@@ -21,7 +23,8 @@ const LEADERS = {
 // trainer.leader or trainer.badge may describe other leaders.
 export function leaderOf(B) {
   const t = B.trainer; if (!t) return null;
-  const known = LEADERS[t.look], named = /^(gym )?leader /i.test(t.name || '');
+  const later = bossOf(t); if (later === false) return null;
+  const known = later || LEADERS[t.look], named = /^(gym )?leader /i.test(t.name || '');
   if (!known && !named && !t.leader && !t.badge) return null;
   const type = DEX[B.foes?.[B.foes.length - 1]?.id]?.types?.[0] || 'normal';
   const L = { name: String(t.name || '').replace(/^(gym )?leader /i, ''), gym: 'Pokémon Gym', title: 'Gym Leader', type, badge: null, ...known, ...(typeof t.leader === 'object' ? t.leader : {}) };
@@ -59,23 +62,23 @@ function flourish(S, type, p, K = 1) {
 
 // Opening: the leader is revealed, the challenger answers, and the matchup slams in.
 export async function leaderIntro(B, L, G) {
-  const S = stageOf(B), [me, foe] = B.humans, pal = typePal(L.type), col = hex(pal[1]);
+  const S = stageOf(B), [me, foe] = B.humans, pal = L.rank === 'champion' ? PAL.gold : typePal(L.type), col = L.col || hex(pal[1]);
   const H = heightOf(foe), at = foe.obj.position.clone().setY(H * 0.68);
   document.body.classList.add('cine');
   try {
-    const c = card(B, 'leader', `<div class="bcer-in"><small>${esc(L.gym)}</small><h1>${esc(L.name)}</h1>${CREST}<p>${icon(L.type)}<span>${esc(L.title)}</span></p>${balls(B.foes.length)}</div>`, col);
+    const c = card(B, 'leader' + rankClass(L), `<div class="bcer-in"><small>${esc(L.gym)}</small><h1>${esc(L.name)}</h1>${CREST}<p>${emblem(L)}<span>${esc(L.title)}</span></p>${rankMark(L)}${balls(B.foes.length)}</div>`, col);
     sigil(S, foe.obj.position, 2.2, pal, 2.6, 1.5);
     shaft(S, foe.obj.position, 7, 1.6, pal[1], 2.6, 0.45);
-    flourish(S, L.type, foe.obj.position, 0.7);
+    if (!signature(S, L.fx, L.type, foe.obj.position, 0.7, foe.obj.rotation.y + 0.4)) flourish(S, L.type, foe.obj.position, 0.7);
     S.emit(2.4, 30, () => { const a = rand(0, TAU); S.P.add(SH.spark, foe.obj.position.clone().add(V(Math.cos(a) * 1.6, 0.1, Math.sin(a) * 1.6)), V(0, rand(1.5, 3.5), 0), { c: pal[2], c2: pal[1], s: 0.03, life: 1, str: 0.05, I: 2 }); });
     S.after(0.7, () => { if (!gesture(foe, L.greet, 'point', { dur: 1.5 })) foe.reach = 1; });
     snd('alert');
-    await drive(B, 2.1, (k, p, l) => { p.copy(orbitH(foe, lerp(0.75, 0.25, k), lerp(5.2, 3.7, k) * H / 1.6, lerp(0.5, H * 0.58, k))); aimOff(p, at.clone().setY(lerp(H * 0.5, H * 0.6, k)), l, -0.2); return lerp(40, 35, k); }, { featured: foe, e: ease.out });
+    await drive(B, L.rank === 'champion' ? 2.8 : L.fx ? 2.4 : 2.1, (k, p, l) => { p.copy(orbitH(foe, lerp(0.75, 0.25, k), lerp(5.2, 3.7, k) * H / 1.6, lerp(0.5, H * 0.58, k))); aimOff(p, at.clone().setY(lerp(H * 0.5, H * 0.6, k)), l, -0.2); return lerp(40, 35, k); }, { featured: foe, e: ease.out });
     dismiss(c); foe.reach = 0;
 
     // Challenger
     const Hm = heightOf(me), am = me.obj.position.clone().setY(Hm * 0.5);
-    const v = card(B, 'clash', `<div class="clash-a"><small>Challenger</small><b>${esc(G.S.name)}</b>${balls(G.S.party.length)}</div><div class="clash-vs">VS</div><div class="clash-b"><small>Gym Leader</small><b>${esc(L.name)}</b>${balls(B.foes.length)}</div>`, col);
+    const v = card(B, 'clash' + rankClass(L), `<div class="clash-a"><small>Challenger</small><b>${esc(G.S.name)}</b>${balls(G.S.party.length)}</div><div class="clash-vs">VS</div><div class="clash-b"><small>${esc(L.role || 'Gym Leader')}</small><b>${esc(L.name)}</b>${balls(B.foes.length)}</div>`, col);
     snd('bighit'); S.post({ flash: 0.25, ab: 0.4 }); B.shake(0.4); B.cheer?.(1.2);
     gesture(me, 'command', 'point', { dur: 1.4 });
     await drive(B, 1.5, (k, p, l) => { p.copy(orbitH(me, lerp(-0.2, -0.55, k), lerp(4.2, 3.6, k), Hm * 0.6)); aimOff(p, am, l, 0.2); return 36; }, { featured: me, e: ease.out, roll: 0.04 });
@@ -99,7 +102,7 @@ export async function lastStand(B, L, m) {
 }
 export function aceEntrance(B, s) {
   const S = stageOf(B), type = DEX[s.b.m.id].types[0], pal = typePal(type), K = size(s), c = mid(s);
-  flourish(S, type, s.home, K);
+  if (!(B.leader?.fx && signature(S, B.leader.type === type || B.leader.rank === 'champion' ? B.leader.fx : flourishFor(type), type, s.home, K, 0))) flourish(S, type, s.home, K);
   rays(S, c, 4 * K, pal[1], 1.6, 0.6);
   pillar(S, s.home, rad(s) + 0.8, 14, { pal, life: 1.1 });
   S.post({ ab: 0.4, shock: 0.7, at: c }); S.shake(0.6);
@@ -137,6 +140,7 @@ function badgeGeo(id) {
   return { gem, rim };
 }
 function makeBadge(id) {
+  const later = makeCampaignBadge(id); if (later) return later;
   const { gem, rim } = badgeGeo(id), g = new THREE.Group();
   const water = id === 'cascade';
   const body = gem(water ? [[1, 0.02], [0.86, 0.16], [0.62, 0.3], [0.34, 0.38]] : [[1, 0.02], [0.8, 0.2, 0.39], [0.5, 0.36, 0.39]], water ? 0x2f8cff : 0x8c8896);
@@ -163,12 +167,13 @@ export async function badgeMoment(B, L, G) {
     if (foe) {
       const H = heightOf(foe), at = foe.obj.position.clone().setY(H * 0.62);
       // Rises out of the defeat pose the automatic reactions left them in.
-      D.placeTrainers(); gesture(foe, info ? L.concede || 'give' : 'bow', 'wave', { dur: 1.8 });
+      D.placeTrainers(); gesture(foe, info || L.won ? L.concede || 'give' : 'bow', 'wave', { dur: 1.8 });
       B.note?.(`${L.name} concedes the match.`);
       await drive(B, 1.4, (k, p, l) => { p.copy(orbitH(foe, lerp(0.4, 0.15, k), lerp(3.8, 3.3, k) * H / 1.6, H * 0.6)); l.copy(at); return 36; }, { featured: foe });
       act(foe, 'clap', { loop: true });
       B.msgEl?.classList.remove('on');
     }
+    if (!info && L.won) { await triumph(B, L, G, { S, drive, card, CREST }); return; }
     if (!info) return;
     const [id, name] = info, pal = typePal(L.type), gold = PAL.gold;
     // Stage the badge in open air in front of the challenger.
@@ -227,7 +232,7 @@ export async function badgeMoment(B, L, G) {
   } finally {
     // Leave the frame dressed; the battle fades out right after.
     if (badge) { (B.onEnd ||= []).push(() => { badge.userData.dispose(); c?.remove(); }); }
-    else { document.body.classList.remove('cine'); B.hud.classList.remove('faceoff'); }
+    else if (!L.won) { document.body.classList.remove('cine'); B.hud.classList.remove('faceoff'); }
   }
 }
 
