@@ -1,5 +1,5 @@
 import { curve, roundRect, circlePts, sag, archPts } from '../../../../hd/town/kit.js';
-import { K8 as KIND, Q, seg, surf, boulder, crystals, metal, glow, basalt, flameBadge } from '../../../../hd/arenas/more/magma/kit.js';
+import { K8 as KIND, Q, seg, surf, crystals, metal, glow, basalt, flameBadge } from '../../../../hd/arenas/more/magma/kit.js';
 import { P, ROCKS, LAVA_Y } from './gym-plan.js';
 
 // Forged iron, carved basalt and brass for the Cinnabar Gym.
@@ -13,7 +13,7 @@ export function hring(K, x, y, z, R, r, n = 20, rs = 5) { K.push(x, y, z, 0, HP)
 /** Disc in the XY plane. */
 export function disc(K, x, y, z, r, d, n = 20, b = 0.02) { K.push(x, y, z); K.extrude(circlePts(r, n), -d / 2, d / 2, { b }); K.pop(); }
 /** Side profile [[z, y]] extruded across x. */
-export function profile(K, pts, w, x = 0, b = 0.03) { K.push(x, 0, 0, -HP); K.extrude(pts, -w / 2, w / 2, { b, smooth: 0.8 }); K.pop(); }
+function profile(K, pts, w, x = 0, b = 0.03) { K.push(x, 0, 0, -HP); K.extrude(pts, -w / 2, w / 2, { b, smooth: 0.8 }); K.pop(); }
 
 /** The Volcano Badge on a dark medallion. */
 export function emblem(K, x, y, z, r, lit = 0.8) {
@@ -158,7 +158,6 @@ export function statue(K) {
   K.pop();
 }
 export function emberCrystals(K, x, y, z, s, n = 5) { crystals(K, x, y, z, s, K.pick([0xb8401c, 0xc86020, 0xa83020]), n); }
-export function rubble(K, x, y, z, r, n = 5) { for (let i = 0; i < Math.ceil(n * Q); i++) { const a = K.R() * TAU, d = r * K.rnd(0.3, 1); boulder(K, x + Math.cos(a) * d, y, z + Math.sin(a) * d, K.rnd(0.12, 0.3), K.rnd(0.15, 0.35), K.pick(ROCKS)); } }
 
 // ---------------------------------------------------------------- quiz machine
 export const SCREEN = { y: 1.62, z: 0.2, w: 0.92, h: 0.66, tilt: 0.32 };

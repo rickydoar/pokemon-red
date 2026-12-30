@@ -4,7 +4,7 @@ import { shader, QUALITY } from '../../../../hd/shared.js';
 
 // Fire, bursts and heat shimmer of the forge hall. Each effect is one draw call.
 
-export const GROUPS = 8; // 0 ambient, 1..4 quiz bursts, 5 arena burst, 6 arena ambient, 7 victory
+const GROUPS = 8; // 0 ambient, 1..4 quiz bursts, 5 arena burst, 6 arena ambient, 7 victory
 
 function quads(n, sizes, fill) {
   const pos = new Float32Array(n * 12), corner = new Float32Array(n * 8), idx = new Uint32Array(n * 6);
