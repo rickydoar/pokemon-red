@@ -1,3 +1,4 @@
+import { AREAS } from '../../../registry.js';
 import { F, DOORS, has, hasKey, freed } from '../layout/plan.js';
 import { AT1, AT2, AT3, P2 } from '../layout/silph.js';
 import { goal, act } from './util.js';
@@ -29,7 +30,8 @@ export default function silphStory(api) {
     api.trigger(area, (p) => api.auto && hasKey() && !open(id) && Math.hypot(p.x - x, p.z - z) < 1.2 && (() => api.G.campaign.useBlock(api.G.area.camp.blocks.find((b) => b.id === id))));
   }
 
-  for (const a of ['silph1', 'silph2', 'silph3']) api.onEnter(a, (A) => { for (const z of A.camp.zoneList) z.music = freed() ? 'city' : 'hideout'; if (freed()) api.music('city'); });
+  // The occupation theme gives way to the city's once the building is free.
+  for (const a of ['silph1', 'silph2', 'silph3']) for (const z of AREAS[a].zoneList) Object.defineProperty(z, 'music', { get: () => (freed() ? 'city' : 'hideout'), configurable: true });
 
   // ---------- lower floors ----------
   staff('silph1', 'saff_desk', 'Receptionist', 'clerk', AT1.desk,
@@ -114,7 +116,6 @@ export default function silphStory(api) {
     if (!hasKey()) api.give('cardkey');
     await api.item('masterball');
     api.event('freed');
-    if (api.G.zone) api.G.zone.music = 'city';
     api.music('city');
     await say('President', 'I would rather it went to someone who protects Pokémon than to someone who would cage them.');
     if (await ask('President', 'I expect Saffron has a celebration waiting. Shall I have my private lift take you down to the street?')) await rideDown();
