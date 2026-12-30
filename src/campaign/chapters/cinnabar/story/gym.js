@@ -51,7 +51,7 @@ export function story(api) {
     api.spot(A, 'cin_machine' + (q.i + 1), 'Use quiz machine', q.machine, async () => {
       if (flag(q.flag)) return say('', `The screen blinks "CLEARED". ${Q.why}`);
       api.sfx('select');
-      const a = api.auto ? Q.yes : await api.choose(`Quiz ${q.i + 1}`, Q.q, [{ label: 'Yes', value: true }, { label: 'No', value: false }, { label: 'Step away', value: null }], { back: null });
+      const a = api.auto ? Q.yes : await api.choose(`Quiz ${q.i + 1}`, Q.q, [{ label: 'Yes', value: true }, { label: 'No', value: false }, { label: 'Leave', value: null }], { back: null });
       if (a === null || a === undefined) return;
       if (a === Q.yes) {
         api.sfx('level'); api.event('right', q.i); open(q);

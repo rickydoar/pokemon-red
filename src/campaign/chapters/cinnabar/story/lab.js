@@ -25,7 +25,7 @@ export function story(api) {
     await say(who, mine.length > 1 ? 'Oh my. You brought me a whole prehistoric collection!' : `Is that ${mine[0][0] === 'amber' ? 'Old Amber' : 'a ' + ITEMS[mine[0][0]].name}? Genuine, too! My hands are shaking.`);
     const pick = mine.length === 1
       ? (await api.ask(who, `Shall I revive the ${ITEMS[mine[0][0]].name}?`)) && mine[0]
-      : await api.choose(who, 'Which one shall I revive?', [...mine.map((f) => ({ label: ITEMS[f[0]].name, value: f })), { label: 'Not now', value: null }], { back: null });
+      : await api.choose(who, 'Which one shall I revive?', [...mine.map((f) => ({ label: ITEMS[f[0]].name, value: f })), { label: 'Later', value: null }], { back: null });
     if (!pick) return say(who, 'It has waited this long. It can wait a little longer.');
     const [f, id, lv] = pick;
     await say(who, 'Stand back, please. Further. Perfect.');
