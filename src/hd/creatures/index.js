@@ -1,6 +1,7 @@
 import * as squirtle from './squirtle.js';
 import * as pidgey from './pidgey.js';
 import * as charmander from './charmander.js';
+import { economize } from './lod.js';
 
 import bulbasaur from './species/bulbasaur.js';
 import ivysaur from './species/ivysaur.js';
@@ -58,5 +59,8 @@ export const preloadCreatures = () => loadCreatures(['squirtle', 'pidgey', 'char
 export const makeHDCreature = (id, shiny) => {
   if (!MODS[id]) return null;
   if (!ready.has(id)) { loadCreature(id); return null; }
-  try { return MODS[id].make(shiny) || null; } catch (e) { console.error('creature', id, e); return null; }
+  let c;
+  try { c = MODS[id].make(shiny) || null; } catch (e) { console.error('creature', id, e); return null; }
+  if (c) try { economize(c); } catch (e) { console.warn('creature lod', id, e); }
+  return c;
 };
