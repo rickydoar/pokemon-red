@@ -40,7 +40,7 @@ export function install(api) {
   const greeted = new Set();
 
   for (const [id, F] of Object.entries(FOUR)) {
-    const R = ELITE[id], tr = { smart: 0.8, elite: true };
+    const R = ELITE[id], tr = { smart: 0.8, elite: id };
     const n = guard(api.boss({
       area: R.area, id, name: F.name, title: 'Elite Four ' + F.name, look: id, at: R.boss, team: F.team(api), biome: R.biome,
       intro: F.intro, win: F.win, after: F.after, heal: F.heal, tr,
@@ -89,7 +89,6 @@ export function install(api) {
 
     K.act('lg_champ', 'stop');
     await K.fx('crown', null, 5);
-    api.sfx('badge');
     await api.ending();
     api.setFlag('lg_crowning', 0); api.setFlag('lg_crowned');
     oakHere = false;
@@ -124,4 +123,9 @@ export function install(api) {
   api.npc(C, 'lg_oak', 'Professor Oak', 'oak', R.oak, { when: () => oakHere, talk: () => say('Professor Oak', 'Well done, Champion.') });
   api.trigger(C, (q) => ((!flag('champion') && dist(q, R.boss) < 7) || flag('lg_crowning')) && duel);
   api.onEnter(C, () => { oakHere = false; });
+  const record = () => { const l = G.S.hallOfFame; return Array.isArray(l) ? l.at(-1) : null; };
+  api.spot(C, 'lg_fame', 'View Hall of Fame', R.fame, () => {
+    const r = record();
+    return say('', `Hall of Fame, victory No. ${r.n}: Champion ${r.name}.`, r.team.map((m) => `${m.name || DEX[m.id]?.name || m.id} (Lv ${m.lv})`).join(', ') + '.');
+  }, { r: 4, when: () => !!record()?.team });
 }

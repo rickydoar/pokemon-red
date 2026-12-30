@@ -103,10 +103,7 @@ export function install(api) {
     after: 'Go. The League is waiting.',
     then: disband,
   });
-  guard(leader, {
-    dress: (f) => ({ ...f, trainer: { ...f.trainer, leader: { name: 'Giovanni', gym: 'Viridian City Gym', title: 'Master of the Unyielding Earth', type: 'ground', greet: 'command', rally: 'angry', concede: 'shake' } } }),
-    lost: () => { revealed = false; },
-  });
+  guard(leader, { lost: () => { revealed = false; } });
 
   async function disband() {
     if (flag('lg_disband')) return;

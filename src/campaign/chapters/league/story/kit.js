@@ -9,10 +9,10 @@ import { AREAS } from '../../../registry.js';
  * Runs fn with G.fight reporting a loss as false, which is what api.leader, api.boss and
  * trainers expect. `dress(o)` may adjust the battle options; `lost()` runs after a defeat.
  */
-export async function fair(fn, { dress, lost } = {}) {
+export async function fair(fn, { lost } = {}) {
   const fight = G.fight;
   G.fight = async (o) => {
-    const r = await fight(dress ? dress(o) : o);
+    const r = await fight(o);
     if (r !== 'lose') return r;
     await lost?.();
     return false;
