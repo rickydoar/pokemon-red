@@ -1,9 +1,10 @@
-import { N, S, E, W, PI, toward, archipelago, shore, smooth, lerp, fbm, noise, shapeSet } from '../util.js';
+import { S, W, PI, toward, archipelago } from '../util.js';
+import { VOLCANO, LAVA, makeLand } from '../scene/town-land.js';
 
 // Cinnabar Island: a town on the southern flank of a smouldering volcano.
 
 export const TOWN = {
-  volcano: [-32, -74, 66, 58],          // [x, z, base radius, height]
+  volcano: VOLCANO,                     // [x, z, base radius, height]
   plaza: [8, 14, 11],
   east: [84, 22],                       // end of the pier toward Route 20
   north: [34, -99],                     // end of the pier toward Pallet Town
@@ -29,7 +30,7 @@ export const TOWN = {
   amber: [-76, -23],                    // Old Amber in the petrified grove
   grove: [-74, -20],
   vent: [66, -30],                      // dead end: steam vents
-  lava: [[[-42, -68], [-54, -58], [-62, -46], [-78, -46], [-92, -54]], [[-22, -80], [-10, -88], [-2, -102], [0, -118]]],
+  lava: LAVA,
 };
 
 const isles = [
@@ -76,33 +77,23 @@ const roads = [
   { path: [[2, 22], [-6, 42]], w: 1.8 },
   { path: [[24, 10], [24, -10], [32, -20], [38, -38], [36, -66], [34, -80]], w: 2.2 },
 ];
-const lavaSet = shapeSet(TOWN.lava.map((p) => ({ path: p, w: 2 })), 20);
-
-function volcano(x, z) {
-  const [cx, cz, r, h] = TOWN.volcano, d = Math.hypot(x - cx, z - cz) / r;
-  if (d >= 1.05) return 0;
-  const a = Math.atan2(z - cz, x - cx), gully = Math.sin(a * 9 + fbm(x * 0.05, z * 0.05) * 4) * 0.5 + 0.5;
-  const rim = 0.2;
-  let y = d > rim ? h * Math.pow(Math.max(0, 1 - (d - rim) / (1.05 - rim)), 1.7) : h - (rim - d) * 70;
-  y *= 0.92 + 0.12 * gully * smooth(0.2, 0.6, d);
-  return y + (fbm(x * 0.08, z * 0.08) - 0.5) * 5 * smooth(1, 0.5, d);
-}
+export const townLand = makeLand(TOWN, townCoast);
 
 const B = (id, kind, [x, z], o) => ({ id, kind, x, z, ry: 0, ...o });
 
 export default {
   name: 'Cinnabar Island', sub: 'A town warmed by the sleeping volcano', biome: 'volcano', music: 'town', habitat: 'volcano', spotLook: 'coast',
-  theme: 'island', look: { woods: 0.3, rocks: 0, biome: { rocky: 0.5 } }, scatter: false, style: 'pewter',
+  theme: 'island', look: { woods: 0.3, rocks: 0, biome: {}, ground: false }, scatter: false, style: 'viridian',
   ground, trails, roads, water: isle.water,
   surf: [{ path: [[34, -84], [34, -120]], w: 14 }, { oval: [86, 22, 16, 18] }],
   surfEnc: [['tentacool', 35, 39, 40], ['tentacruel', 39, 42, 15], ['staryu', 36, 40, 20], ['kingler', 37, 41, 15], ['magikarp', 32, 38, 10]],
-  decks: [{ rect: [76, 22, 10, 2.4], y: 0.6 }, { rect: [34, -92, 2.2, 9], y: 0.5 }],
+  decks: [{ rect: [76, 22, 10, 2.4], y: 0.6, bare: true }, { rect: [34, -92, 2.2, 9], y: 0.5, bare: true }],
   enc: [['tangela', 37, 41, 26], ['growlithe', 38, 41, 22], ['ponyta', 38, 41, 20], ['vulpix', 38, 41, 18], ['raticate', 37, 40, 10], ['rapidash', 42, 43, 4]],
   grass: [[35, -56, 5], [-24, 48, 5]],
   zones: [{ id: 'cinnabar', name: 'Cinnabar Island', sub: 'A town warmed by the sleeping volcano', town: true, at: [8, 14], r: 60 }],
   exits: {
-    sea_w: { at: TOWN.east, yaw: W, back: 8, label: 'Surf east to Route 20' },
-    sea_n: { at: TOWN.north, yaw: S, back: 10, label: 'Surf north to Pallet Town' },
+    sea_w: { at: TOWN.east, yaw: W, back: 8, label: 'Surf east to Route 20', bare: true },
+    sea_n: { at: TOWN.north, yaw: S, back: 10, label: 'Surf north to Pallet Town', bare: true },
     cin_gym: { gate: 'secretkey', locked: 'The Cinnabar Gym is locked tight. A scorched note on the door reads: "Lost my spare key in the old mansion again. Challengers with grit will find it. —B."' },
   },
   buildings: [
@@ -112,43 +103,16 @@ export default {
     B('cin_center', 'center', TOWN.center, { to: 'cin_center' }),
     B('cin_mart', 'mart', TOWN.mart, { to: 'cin_mart' }),
     B('cin_h1', 'house', [-10, -8], { w: 9, d: 7, style: 'cin_house', roof: 0xd8683a, name: 'Bathhouse', locked: 'Steam curls under the door. A sign says the baths are fully booked by Slowpoke.' }),
-    B('cin_h2', 'house', [10, -8], { w: 9, d: 7, style: 'cin_house', roof: 0x3a8a9a, name: 'Quiz House', locked: 'A card on the door: "Gone to study for Blaine\'s next quiz. Back never."' }),
-    B('cin_h3', 'house', [12, 44], { w: 8, d: 7, ry: PI, style: 'cin_house', roof: 0xe0a040, name: 'Glassblower', locked: 'The glassblower is out gathering black sand.' }),
+    B('cin_h2', 'house', [10, -8], { w: 9, d: 7, style: 'cin_house', roof: 0xc4532e, name: 'Quiz House', locked: 'A card on the door: "Gone to study for Blaine\'s next quiz. Back never."' }),
+    B('cin_h3', 'house', [12, 44], { w: 8, d: 7, ry: PI, style: 'cin_house', roof: 0xe08a3c, name: 'Glassblower', locked: 'The glassblower is out gathering black sand.' }),
   ],
   finds: [
     { id: 'cin_f_vents', at: [70, -33], item: 'firestone', hide: 'rock', biome: 'cave', text: 'The rock is warm. Something glows in a crack beneath it…' },
     { id: 'cin_f_point', at: [63, 50], item: 'rarecandy', hide: 'shell' },
     { id: 'cin_f_ash', at: [-75, 35], item: 'maxrevive', hide: 'stump', biome: 'autumn' },
   ],
-  terrain: {
-    margin: 50, hills: 0, roll: 0, step: 1,
-    shape(x, z, h, e) {
-      const c = isle.coast(x, z);
-      let y = shore(c, 1.0, 10, 7);
-      if (c < 0) {
-        const inland = smooth(4, 16, -c);
-        y += (fbm(x * 0.05, z * 0.05) - 0.5) * 0.7 * inland * smooth(8, 20, Math.hypot(x - 8, z - 14));
-        const v = volcano(x, z);
-        const rise = smooth(1, 16, e) * (2.5 + fbm(x * 0.06, z * 0.06) * 4) * inland;
-        y += Math.max(rise, v * smooth(0, 30, e)) * smooth(0, 10, -c);
-        const l = lavaSet.d(x, z, 6); if (l < 4) y = Math.max(Math.min(y, 0.2), y - 1.5 * smooth(4, -1, l) * smooth(2, 8, e));
-      }
-      return y;
-    },
-    paint(x, z, o, e) {
-      const c = isle.coast(x, z), n = noise(x * 0.2, z * 0.2) - 0.5, [cx, cz, r] = TOWN.volcano;
-      const v = Math.hypot(x - cx, z - cz) / r + n * 0.15;
-      const ash = smooth(1.3, 0.9, v);
-      o.rock = Math.max(ash * 0.85, smooth(6, 16, e) * 0.5);
-      o.rocky = Math.max(0.3, ash);
-      o.autumn = 0.5 * smooth(0.9, 1.3, v) * smooth(1.8, 1.4, v);
-      o.sand = smooth(-8, -3, c + n * 2) * (1 - ash * 0.7);
-      o.pave = smooth(1, -1, Math.hypot(x - 8, z - 14) - 10 + n);
-      o.grass = (1 - smooth(0.15, 0.6, Math.max(o.path, o.sand, o.rock, o.pave))) * (c < -1 ? 1 : 0);
-      if (o.tall > 0) { o.rock *= 1 - o.tall; o.sand *= 1 - o.tall; }
-    },
-  },
-  env: { sunColor: 0xffe2c0, fog: 0xd8c8c0, horizon: 0xf0d8c8, fogDensity: 0.0018 },
+  terrain: { margin: 50, hills: 0, roll: 0, step: 1, backdrop: false, shape: townLand.shape, paint: townLand.paint },
+  env: { sunDir: [0.62, 0.6, 0.5], sunColor: 0xffe4c2, sunPower: 2.8, ambSky: [0.42, 0.46, 0.62], ambGround: [0.4, 0.33, 0.3], zenith: 0x2a72d0, horizon: 0xf4dcc4, fog: 0xe2cfc4, fogDensity: 0.0015, cloudShadow: 0.25, bloom: 1.15 },
   waterLook: { sea: true, palette: 'tropical' },
   horizon: false,
   ambient: { mood: 'coast', arena: false, shafts: 0 },
