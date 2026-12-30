@@ -50,7 +50,7 @@ export function hang(L, R, p, w, h, kind = 'vine', bias = 0) {
  * A fluted, twisting trunk whose flutes flare into buttresses at the foot.
  * Returns { axis(y), surf(y, a, k) }.
  */
-function trunk(S, R, o) {
+export function trunk(S, R, o) {
   const { H, r0, flare = 1.2, ribs = 7, twist = 1.2, lean = 0.8, lod = 0, top = H, hollow = null, moss = 0.5, y0 = -2.5 } = o;
   const la = R() * TAU, ph = R() * 6, ph2 = R() * 6;
   const ribA = Array.from({ length: ribs }, (_, i) => (i / ribs) * TAU + (R() - 0.5) * 0.4), ribL = ribA.map(() => 0.7 + R() * 0.6);
@@ -87,19 +87,20 @@ function trunk(S, R, o) {
   return { axis, surf, core, ribA, ribL };
 }
 
-/** Surface roots running out from a trunk over the ground. */
+/** Surface roots running out from a trunk over the ground. `keep(x, z)` must hold along the whole root. */
 export function groundRoots(S, R, x, z, r0, F, o = {}) {
-  const { n = 6, len = 4, th = 0.4, col = BARK[0], angles = null, ok = () => true, lod = 0 } = o;
+  const { n = 6, len = 4, th = 0.4, col = BARK[0], angles = null, ok = () => true, keep = null, lod = 0 } = o;
   S.set(col, ST.bark, 0.5);
   const attr = (t, px, py, pz, ny, m, st) => { st.k = lerp(0.8, 0.95, t); st.moss = 0.55; };
   for (let i = 0; i < n; i++) {
     const a = angles ? angles[i % angles.length] : (i / n) * TAU + R() * 0.5, L = len * (0.7 + R() * 0.6), w = (R() - 0.5) * 0.8, t0 = th * (0.8 + R() * 0.4);
     const P = (d, da, y) => { const px = x + Math.cos(a + da) * d, pz = z + Math.sin(a + da) * d; return V(px, F.height(px, pz) + y, pz); };
-    let l = L; while (l > 1 && !ok(x + Math.cos(a + w) * (r0 + l), z + Math.sin(a + w) * (r0 + l))) l -= 0.7;
+    const held = (l) => { if (!keep) return true; for (let k = 1; k <= 6; k++) { const q = k / 6, d = r0 + l * q, b = a + w * 1.1 * q; if (!keep(x + Math.cos(b) * d, z + Math.sin(b) * d, t0)) return false; } return true; };
+    let l = L; while (l > 1 && (!ok(x + Math.cos(a + w) * (r0 + l), z + Math.sin(a + w) * (r0 + l)) || !held(l))) l -= 0.7;
     if (l <= 1) continue;
     const pts = [P(r0 * 0.7, 0, t0 * 2.2), P(r0 + l * 0.2, w * 0.2, t0 * 0.6), P(r0 + l * 0.5, w * 0.6, t0 * 0.25 + (R() < 0.3 ? 0.25 : 0)), P(r0 + l * 0.8, w, 0), P(r0 + l, w * 1.1, -0.6)];
     tube(S, pts, (t) => t0 * lerp(1.2, 0.2, t), { seg: lod ? 4 : 10, sides: lod ? 4 : 7, attr, seed: R(), flat: 0.8 });
-    if (!lod && R() < 0.7) { const s = R() < 0.5 ? 0.5 : -0.5; tube(S, [pts[2], P(r0 + l * 0.75, w + s, 0.05), P(r0 + l * 0.95, w + s * 1.4, -0.4)], (t) => t0 * lerp(0.5, 0.12, t), { seg: 5, sides: 5, attr, flat: 0.8 }); }
+    if (!lod && R() < 0.7) { const s = R() < 0.5 ? 0.5 : -0.5; if (keep && ![P(r0 + l * 0.75, w + s, 0), P(r0 + l * 0.95, w + s * 1.4, 0)].every((p) => keep(p.x, p.z, t0 * 0.5))) continue; tube(S, [pts[2], P(r0 + l * 0.75, w + s, 0.05), P(r0 + l * 0.95, w + s * 1.4, -0.4)], (t) => t0 * lerp(0.5, 0.12, t), { seg: 5, sides: 5, attr, flat: 0.8 }); }
   }
 }
 
@@ -174,13 +175,13 @@ export function defineGrove(I) {
 }
 
 // ---------- one-off structures ----------
-const both = (C, pts, rad, o, col = BARK[1]) => {
+export const both = (C, pts, rad, o, col = BARK[1]) => {
   C.S.set(col, ST.bark, 0.5); C.s.set(col, ST.bark, 0.5);
   const cv = tube(C.S, pts, rad, o);
   tube(C.s, pts, rad, { ...o, seg: Math.max(3, Math.round((o.seg || 8) / 3)), sides: Math.max(4, Math.round((o.sides || 8) / 2)), shape: null });
   return cv;
 };
-const bothClump = (C, R, c, rx, ry, pal, o = {}) => { C.L.use(pal); C.l.use(pal); clump(C.L, R, c, rx, ry, o); clump(C.l, R, c, rx, ry, { ...o, lod: 1 }); };
+export const bothClump = (C, R, c, rx, ry, pal, o = {}) => { C.L.use(pal); C.l.use(pal); clump(C.L, R, c, rx, ry, o); clump(C.l, R, c, rx, ry, { ...o, lod: 1 }); };
 
 /** A limb reaching from a trunk out over the trail. Returns hanging points. */
 export function bough(C, R, from, to, r, pal, o = {}) {
@@ -273,7 +274,7 @@ export function arch(C, R, f, F, half, H, glows, o = {}) {
   const feet = [W(-half, 0, 0), W(half, 0, 0)];
   for (const [i, p] of feet.entries()) {
     const out = Math.atan2(nz, nx) + (i ? 0 : Math.PI);
-    groundRoots(C.S, R, p.x, p.z, 0.8, F, { n: 6, len: 3.5, th: 0.38, col, angles: [-1.6, -1, -0.4, 0.3, 1, 1.6].map((a) => a + out), ok: o.ok });
+    groundRoots(C.S, R, p.x, p.z, 0.8, F, { n: 6, len: 3.5, th: 0.38, col, angles: [-1.6, -1, -0.4, 0.3, 1, 1.6].map((a) => a + out), ok: o.ok, keep: o.keep });
   }
   // growth along the crown
   const at = (t, up = 0) => { const [u, y, w] = line(t); return W(u, y + up, w); };
@@ -298,7 +299,7 @@ export function arch(C, R, f, F, half, H, glows, o = {}) {
 }
 
 /** The Elder: a colossal hollow tree with a glowing heart. Faces +dir (angle). */
-export function elder(C, R, x, z, F, face, glows, ok) {
+export function elder(C, R, x, z, F, face, glows, ok, keep) {
   const y0 = F.height(x, z) - 0.3, col = 0x9a8068, r0 = 3.8, H = 34;
   const S = new Solid(), s = new Solid();
   const spec = { H, r0, top: 22, taper: 0.7, flare: 1.1, ribs: 9, twist: 1.3, lean: 0.4, moss: 0.45, hollow: { a: face, y: 3.0, w: 0.4, h: 3.4, depth: 0.6 }, detail: 8, segs: 48 };
@@ -306,8 +307,8 @@ export function elder(C, R, x, z, F, face, glows, ok) {
   const T = trunk(S, rng(555), spec); trunk(s, rng(555), { ...spec, lod: 1 });
   C.S.stamp(S, x, y0, z); C.s.stamp(s, x, y0, z);
   const O = V(x, y0, z), W = (p) => p.clone().add(O);
-  groundRoots(C.S, R, x, z, r0 * 1.6, F, { n: 8, len: 7, th: 0.75, col, angles: T.ribA.filter((a) => Math.abs(Math.atan2(Math.sin(a - face), Math.cos(a - face))) > 0.5), ok });
-  groundRoots(C.s, R, x, z, r0 * 1.6, F, { n: 6, len: 6, th: 0.75, col, angles: T.ribA, ok, lod: 1 });
+  groundRoots(C.S, R, x, z, r0 * 1.6, F, { n: 8, len: 7, th: 0.75, col, angles: T.ribA.filter((a) => Math.abs(Math.atan2(Math.sin(a - face), Math.cos(a - face))) > 0.5), ok, keep });
+  groundRoots(C.s, R, x, z, r0 * 1.6, F, { n: 6, len: 6, th: 0.75, col, angles: T.ribA, ok, keep, lod: 1 });
   // braided strands climbing the trunk
   const attr = (t, px, py, pz, ny, m, st) => { st.k = lerp(0.95, 0.65, smooth(10, 20, py - y0)); st.moss = 0.6; };
   for (let i = 0; i < 5; i++) {

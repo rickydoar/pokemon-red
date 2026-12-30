@@ -73,7 +73,7 @@ class Buf {
   }
 }
 
-export const ST = { smooth: 0, bark: 1, spots: 2, gills: 3, moss: 5, silk: 6, band: 7 };
+export const ST = { smooth: 0, bark: 1, spots: 2, gills: 3, dots: 4, moss: 5, silk: 6, band: 7 };
 
 /** Matrix placing local +Y along dir at p. */
 export function frame(p, dir, s = 1, spin = 0) {
