@@ -1,3 +1,4 @@
+import { G } from '../../../../state.js';
 import { AREAS } from '../../../registry.js';
 import { F, DOORS, has, hasKey, freed } from '../layout/plan.js';
 import { AT1, AT2, AT3, P2 } from '../layout/silph.js';
@@ -6,15 +7,16 @@ import { goal, act } from './util.js';
 // The occupation of Silph Co.
 
 const held = () => !freed();
+const inside = (a) => G.mode === 'play' && G.area?.id === a;
 const open = (id) => has('b_' + id) || freed();
 
 export function silphGoal() {
   if (has(F.giovanni)) return goal('Speak with the Silph president', 'silph3', AT3.president);
-  if (!hasKey()) return goal('Find the Card Key in Silph Co.', 'silph1', AT1.cardkey, { side: 'A warp pad in the west office leads to security' });
+  if (!hasKey()) return goal('Find the Card Key in Silph Co.', 'silph1', AT1.cardkey, { side: inside('silph1') ? 'A warp pad in the west office leads to security' : '' });
   if (!open('saff_door1')) return goal('Unlock the way upstairs', 'silph1', DOORS.saff_door1, { r: 0.8 });
   if (!has(F.rival)) return goal('Climb the Silph Co. tower', 'silph2', AT2.rival);
   if (!open('saff_door4')) return goal('Unlock the way to the top floor', 'silph2', DOORS.saff_door4, { r: 0.8 });
-  if (!open('saff_door5')) return goal('Reach the executive floor', 'silph3', DOORS.saff_door5, { r: 0.8, side: has(F.lapras) ? '' : 'Optional: someone needs help in the care wing' });
+  if (!open('saff_door5')) return goal('Reach the executive floor', 'silph3', DOORS.saff_door5, { r: 0.8, side: has(F.lapras) || !inside('silph2') ? '' : 'Optional: someone needs help in the care wing' });
   return goal('Stop Giovanni and free the president', 'silph3', AT3.giovanni);
 }
 

@@ -42,15 +42,20 @@ const PETS = [['growlithe', 'Growlithe wags so hard its whole body wiggles.'], [
 export default function cityStory(api) {
   const { say, mark } = api;
 
+  // Lines spoken over a view of the skyline.
+  const over = async (...lines) => {
+    api.event('vista', api.G.player.x < -20 ? -1 : 1);
+    try { await say('', ...lines); } finally { api.event('vista', 0); }
+  };
   api.onEnter(A, () => {
     if (!freed() && !has(F.arrived)) return async () => {
       mark(F.arrived);
-      await say('', 'Saffron City should be buzzing. Instead the avenues are empty, and black banners hang from the golden towers.', 'Team Rocket has taken over. The Silph Co. skyscraper looms at the center of it all.');
+      await over('Saffron City should be buzzing. Instead the avenues are empty, and black banners hang from the golden towers.', 'Team Rocket has taken over. The Silph Co. skyscraper looms at the center of it all.');
     };
     if (freed() && !has(F.freed)) return async () => {
       mark(F.freed); api.event('freed'); api.sfx('level');
       api.banner('Saffron City', 'Free again');
-      await say('', 'Word travels fast. Shutters fly open, music spills into the streets, and all of Saffron comes out to celebrate.');
+      await over('Word travels fast. Shutters fly open, music spills into the streets, and all of Saffron comes out to celebrate.');
     };
   });
 
