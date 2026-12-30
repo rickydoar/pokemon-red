@@ -20,12 +20,12 @@ import { el, esc, root, nav, pushUI, popUI, tickUI, uiOpen, topUI, say, toast, l
 import { NPCS, PICKUPS, trigger, onEnter, objective, waypoint } from './story.js';
 import { runBattle } from './battle.js';
 import { openMenu, MENUS, drawMinimap, warmMap, openPC, openShop, badgeCase } from './menus.js';
+import { MOBILE, mobilePR, skipFrame } from './mobile/device.js';
+import { initMobile } from './mobile/index.js';
 import { findPath } from './nav.js';
 import { createPlay, initNpc, initFollower } from './hd/play/index.js';
 import { FollowCam, canFollow } from './hd/play/controls.js';
 import { detour } from './hd/play/detour.js';
-import { MOBILE, mobilePR, skipFrame } from './mobile/device.js';
-import { initMobile } from './mobile/index.js';
 
 // ================= renderer =================
 const params = new URLSearchParams(location.search), LOW = params.has('low');
