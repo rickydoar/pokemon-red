@@ -35,7 +35,7 @@ export const ROUTE = {
     camper: at(-66, 25, -70, 18),
     angler: at(46, 10, 56, 8),
     engineer: at(25, 34, 31, 32),
-    shoreSign: [45, -1],
+    shoreSign: [41.3, -2.8],
     goal: [22, 52],
   },
 };

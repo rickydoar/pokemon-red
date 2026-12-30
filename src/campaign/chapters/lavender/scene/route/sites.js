@@ -167,7 +167,7 @@ export function buildWayside(W) {
     const post = (x, z, arms) => W.near(C, x, z, 0, 0.3, (k, c) => P.signpost(c, arms), { r: 0.25, space: 1.2, test: ok, reach: 4 });
     // arm angle 0 points +X; angle a points along (cos a, -sin a)
     const dir = (dx, dz) => Math.atan2(-dz, dx);
-    post(-113, -13.5, [['ROUTE 10', dir(1, 0.3)], ['CAMP', dir(0.3, 1)]]);
+    post(-111, -11.5, [['ROUTE 10', dir(1, 0.3)], ['CAMP', dir(0.3, 1)]]);
     post(-51, -28.5, [['LOOKOUT', dir(-0.3, -1)], ['ROUTE 10', dir(1, -0.2)]]);
     post(25, 1, [['ROCK TUNNEL', dir(0.3, 1)], ['SHORE', dir(1, 0.2)]]);
     for (let i = 0; i < 16; i++) {

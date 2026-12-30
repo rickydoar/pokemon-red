@@ -12,7 +12,7 @@ export function routeStory(api) {
 
   sign(A, 'lav_sign9', P.sign9, 'ROUTE 9', 'Route 9. East to Route 10 and Rock Tunnel. Watch for falling rocks and ambitious hikers.', -0.5);
   sign(A, 'lav_sign10', P.sign10, 'ROUTE 10', 'Route 10. South to the Rock Tunnel Center. East, across the water, to the Power Plant. The bridge is out.', 2.6);
-  sign(A, 'lav_signshore', P.shoreSign, 'NO BRIDGE', '"Bridge closed by order of the Power Plant. The Power Plant is also closed." Someone has scratched underneath: "Then who keeps turning the lights on?"', -0.6);
+  spot(A, 'lav_signshore', 'Read sign', P.shoreSign, () => say('', '"Bridge closed by order of the Power Plant. The Power Plant is also closed." Someone has scratched underneath: "Then who keeps turning the lights on?"'), { r: 3 });
 
   talker(A, 'lav_guide', 'Ranger Oda', 'warden', P.guide, () => (has(F.lavender)
     ? 'Back through the canyon? The rocks missed you. I think. It\'s hard to tell with rocks.'
