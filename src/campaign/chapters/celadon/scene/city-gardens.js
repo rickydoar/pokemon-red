@@ -178,13 +178,13 @@ function blocks(X) {
   X.flora.border([[25.8, -23], [25.8, -16]], 'sky', { alt: 'ivory' });
 
   // G: lawns behind the Game Corner
-  X.flora.border([[-31, 9.2], [-9, 9.2]], 'red', { alt: 'ivory', w: 0.5 });
+  X.flora.border([[-22, 8.6], [-16, 8.6]], 'red', { alt: 'ivory', w: 0.5 });
   roundBed(X, -12, 6.3, 1.8, 'lilac', 'flowers');
   roundBed(X, -34.5, 4, 1.8, 'sun', 'cone');
   X.tree('blossom', -7, 5, 0.8, { variant: 1 });
   // forecourt of the Game Corner
-  X.flora.border([[-15.5, 23.2], [-10.5, 23.2]], 'red'); planter(X, -15.5, 27, 'ball', 'red'); planter(X, -10.5, 27, 'ball', 'red');
-  X.flora.border([[-29.5, 23.2], [-24.5, 23.2]], 'red'); topiary(X, -34, 25, 'tier', 1);
+  planter(X, -15.5, 27, 'ball', 'red'); planter(X, -10.5, 27, 'ball', 'red');
+  topiary(X, -34, 25, 'tier', 1);
   X.flora.border([[-37.5, 12], [-37.5, 26]], 'lilac', { alt: 'blush' });
   X.flora.border([[-4.6, 12], [-4.6, 25]], 'sun', { alt: 'coral' });
   bikeRack(X, -34.5, 16, HP, 3);
@@ -212,7 +212,7 @@ function blocks(X) {
   });
   for (const [x, z] of [[8.6, 28.6], [23.4, 28.6], [8.6, 22.2], [23.4, 22.2]]) X.circ(x, z, 0.15);
   menuBoard(X, 18.5, 28.2, 0.2, 'CAFÉ');
-  trough(X, 13, 22.3, 0, 2.2, 'coral', true); trough(X, 19.5, 22.3, 0, 2.2, 'sun', true);
+  trough(X, 7.6, 25.3, HP, 2.4, 'coral', true); trough(X, 24.4, 25.3, HP, 2.4, 'sun', true);
   X.tree('tree', 27, 16, 0.85, { variant: 0 }); X.tree('blossom', 6, 16, 0.75, { variant: 1 });
 
   // J: the strip north of Erika's garden
@@ -252,10 +252,8 @@ function erikaGarden(X) {
   X.put(-33.2, 63.6, 0.8, (K) => wateringCan(K, 0xe87a8a));
   // east: a mirrored parterre
   parterre(X, -5, 54, 3.8, 6.5, 'sky', 'blush', (x, z) => armillary(X, x, z));
-  // borders before the gym
-  F.border([[-28.5, 61.6], [-24, 61.6]], 'red', { w: 0.5 });
-  F.border([[-16, 61.6], [-11.5, 61.6]], 'red', { w: 0.5 });
-  F.border([[-28, 46.2], [-12, 46.2]], 'wisteria', { w: 0.5 });
+  // borders around the gym
+  F.border([[-28, 45.6], [-12, 45.6]], 'wisteria', { w: 0.45 });
   urn(X, -25, 64, 'flowers', 'ivory', 1, true); urn(X, -15, 64, 'flowers', 'ivory', 1, true);
   // south border
   F.border([[-39, 71], [-1, 71]], 'rose', { alt: 'sun', w: 0.5, h: 0.45 });
