@@ -16,7 +16,7 @@ V.forEach((row, r) => [...row].forEach((ch, c) => { if (ch === '#') walls.push([
 
 const at = {
   koga: [0, -12, S],
-  guide: look(4, 13.5, 0, 14),
+  guide: look(5.2, 12.6, 0, 14),
   t1: [-9, 3, E],
   t2: [9, 4, W],
   t3: [5, -5, S],

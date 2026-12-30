@@ -15,22 +15,25 @@ const segDist = ([ax, az, bx, bz], x, z) => {
 
 /** Invisible panes of Koga's maze. They ripple where bumped and show once revealed. */
 function panes(ctx) {
-  const { A, D } = ctx, walls = D.plan.walls, H = 2.6;
+  const { A, D } = ctx, walls = D.plan.walls, H = 2.2;
   const geo = new THREE.PlaneGeometry(1, 1, 1, 1).translate(0, 0.5, 0);
-  const vert = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
-  const frag = `uniform float uA, uT, uHit; uniform vec2 uP; varying vec2 vUv;
+  const vert = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelMatrix * vec4(position, 1.0); }';
+  const frag = `uniform float uA, uT, uHit, uS; uniform vec2 uP; varying vec2 vUv;
     void main(){
-      vec2 q = vec2(vUv.x * 4.0, vUv.y * 2.6);
-      float edge = smoothstep(0.12, 0.0, min(min(q.x, 4.0 - q.x), min(q.y, 2.6 - q.y)));
-      float lat = smoothstep(0.06, 0.0, abs(fract((q.x + q.y) * 1.2) - 0.5) - 0.42) * 0.35;
+      vec2 q = vec2(vUv.x * 4.0, vUv.y * 2.2);
+      float w = q.x + uS;
+      float wisp = 0.5 + 0.5 * sin(w * 1.7 + sin(q.y * 2.3 - uT * 0.7) * 1.4 + uT * 0.4) * sin(w * 0.9 - q.y * 3.1 + uT * 0.6);
+      float fade = 1.0 - smoothstep(0.45, 1.0, vUv.y);
+      float foot = smoothstep(0.16, 0.0, q.y);
+      float post = smoothstep(0.1, 0.0, min(q.x, 4.0 - q.x)) * 0.5;
       float d = length(q - uP);
-      float ring = uHit * (exp(-d * 1.3) * 0.8 + smoothstep(0.25, 0.0, abs(d - (1.0 - uHit) * 4.0)) * 0.9);
-      float a = uA * (0.16 + edge * 0.5 + lat + 0.05 * sin(uT * 2.0 + q.x * 2.0)) + ring;
-      gl_FragColor = vec4(mix(vec3(0.75, 0.45, 1.0), vec3(1.0, 0.85, 1.0), edge + ring * 0.5), clamp(a, 0.0, 0.85));
+      float ring = uHit * (exp(-d * 1.4) * 0.7 + smoothstep(0.3, 0.0, abs(d - (1.0 - uHit) * 4.0)) * 0.8);
+      float a = uA * ((0.2 + wisp * 0.22 + post * 0.6) * fade + foot * 0.6) + ring * (0.4 + 0.6 * fade);
+      gl_FragColor = vec4(mix(vec3(0.62, 0.3, 1.0), vec3(0.95, 0.7, 1.0), clamp(foot + ring * 0.5, 0.0, 1.0)), clamp(a, 0.0, 0.8));
     }`;
   const list = walls.map(([ax, az, bx, bz]) => {
     const m = new THREE.ShaderMaterial({ vertexShader: vert, fragmentShader: frag, transparent: true, depthWrite: false, side: THREE.DoubleSide,
-      uniforms: { uA: { value: 0 }, uT: { value: 0 }, uHit: { value: 0 }, uP: { value: new THREE.Vector2(2, 1) } } });
+      uniforms: { uS: { value: ax * 0.7 + az * 1.3 }, uA: { value: 0 }, uT: { value: 0 }, uHit: { value: 0 }, uP: { value: new THREE.Vector2(2, 1) } } });
     const o = new THREE.Mesh(geo, m);
     o.position.set((ax + bx) / 2, 0, (az + bz) / 2); o.scale.set(Math.hypot(bx - ax, bz - az), H, 1); o.rotation.y = -Math.atan2(bz - az, bx - ax);
     o.visible = false; A.scene.add(o); return o;
