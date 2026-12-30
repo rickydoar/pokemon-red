@@ -61,7 +61,7 @@ The code is plain JavaScript modules built with Vite and Three.js:
 
 - `src/main.js`: renderer, game loop, movement and camera
 - `src/world.js`, `src/interiors.js`, `src/env.js`: overworld and interior layout and collision
-- `src/story.js`, `src/nav.js`: dialogue, trainers, objectives and pathfinding
+- `src/story.js`, `src/nav.js`, `src/sight.js`: dialogue, trainers, objectives, pathfinding and trainer line of sight
 - `src/battle.js`, `src/arena.js`, `src/movefx.js`, `src/fx.js`: battle rules and the hooks into arenas and effects
 - `src/data.js`, `src/models.js`, `src/audio.js`: game data, procedural models and sound
 - `src/ui.js`, `src/menus.js`, `src/state.js`: interface, menus and saves

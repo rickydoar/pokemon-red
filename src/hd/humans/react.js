@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { G } from '../../state.js';
 import { clock } from '../../core.js';
+import { onWatch } from '../../sight.js';
 
 // Reads the running game so characters react without hooks in main.js or battle.js:
 // the NPC whose line is being typed talks, nearby NPCs glance at the player, trainers
@@ -59,10 +60,10 @@ export function makeReactor(h, A) {
     if (talking && !dlg.classList.contains('done')) linger = 0.8; else linger -= dt;
     const want = linger > 0 && (talking || G.busy);
     if (want !== own) { own = want; h.talking = want; }
-    // Only look toward a player who is roughly in front.
+    // Only look toward a player who is roughly in front. Undefeated trainers keep their eyes ahead.
     const off = Math.atan2(P.x - npc.x, P.z - npc.z) - h.obj.rotation.y;
     const ahead = Math.cos(off) > -0.3;
-    if (d < 5 && (talking || (!G.busy && ahead))) { h.lookAt = eye.set(P.x, P.h.obj.position.y + 1.4, P.z); glance = true; }
+    if (d < 5 && (talking || (!G.busy && ahead && !onWatch(npc)))) { h.lookAt = eye.set(P.x, P.h.obj.position.y + 1.4, P.z); glance = true; }
     else if (glance) { h.lookAt = null; glance = false; }
   };
 }

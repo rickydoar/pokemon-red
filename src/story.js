@@ -93,8 +93,8 @@ talker('world', 'league', 'Gate Guard', 'guard', -101, 12, 'Beyond here lies the
 
 // ---------------- Forest ----------------
 route('forest', 0.3, 5, 'f1', 'Bug Catcher Pip', 'bug', [['weedle', 6], ['caterpie', 6]], 'Freeze! You nearly stepped on my best catch. Battle me for it!', 'Squashed flat…', 'Catching a Caterpie pays off. It becomes a Butterfree by level 10.');
-route('forest', 0.5, -5, 'f2', 'Bug Catcher Oren', 'bug2', [['metapod', 8]], 'I\'ve camped here three days waiting for a challenger!', 'Three days for that?', 'I should go home. Which way was home?');
-route('forest', 0.78, 4, 'f3', 'Bug Catcher Wren', 'bug3', [['caterpie', 7], ['kakuna', 8], ['weedle', 8]], 'My swarm and I rule this trail!', 'My swarm has filed a complaint.', 'Pewter City is just past those trees.', { heal: 1 });
+route('forest', 0.52, -4.5, 'f2', 'Bug Catcher Oren', 'bug2', [['metapod', 8]], 'I\'ve camped here three days waiting for a challenger!', 'Three days for that?', 'I should go home. Which way was home?');
+route('forest', 0.89, 6, 'f3', 'Bug Catcher Wren', 'bug3', [['caterpie', 7], ['kakuna', 8], ['weedle', 8]], 'My swarm and I rule this trail!', 'My swarm has filed a complaint.', 'Pewter City is just past those trees.', { heal: 1 });
 
 // ---------------- Pewter ----------------
 talker('world', 'p1', 'Guide', 'guide', -8, -182, 'Brock\'s rock Pokémon shrug off plain tackles. Water and Grass melt them, and Fighting or Steel moves crack them open.', { yaw: 1.5 });

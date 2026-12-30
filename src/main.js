@@ -21,6 +21,7 @@ import { NPCS, PICKUPS, trigger, onEnter, objective, waypoint } from './story.js
 import { runBattle } from './battle.js';
 import { openMenu, MENUS, drawMinimap, warmMap, openPC, openShop, badgeCase } from './menus.js';
 import { findPath } from './nav.js';
+import { spotter } from './sight.js';
 import { createPlay, initNpc, initFollower } from './hd/play/index.js';
 import { FollowCam, canFollow } from './hd/play/controls.js';
 import { detour } from './hd/play/detour.js';
@@ -182,7 +183,6 @@ function updWilds(dt) {
 }
 
 // ================= interaction =================
-const alertable = (n) => n.sight && !flag('t_' + n.id) && (flag('rival1'));
 async function approach(n) {
   if (!n.h) return n.talk();
   n.yaw = Math.atan2(P.x - n.x, P.z - n.z);
@@ -277,7 +277,7 @@ function updateWorld(dt) {
     }
     if (!G.busy) autoDoor(mx, mz);
     if (!G.busy) { const t = trigger(A.id, P); if (t) script(t); }
-    if (!G.busy && graceT < 2.5) for (const n of G.npcs) if (alertable(n)) { const d = dTo(n); if (d < n.sight && (d < 4 || n.trigger || Math.abs(angDiff(n.yaw, Math.atan2(P.x - n.x, P.z - n.z))) < 1.6)) { let clear = true; for (let i = 1; i < 6; i++) if (A.blocked(lerp(n.x, P.x, i / 6), lerp(n.z, P.z, i / 6), 0)) clear = false; if (clear) { script(() => approach(n)); break; } } }
+    if (!G.busy && graceT < 2.5) { const n = spotter(A, P); if (n) script(() => approach(n)); }
     G.target = G.busy ? null : findTarget();
     promptEl.classList.toggle('on', !!G.target);
     if (G.target) { const l = labelOf(G.target); if (promptEl.dataset.l !== l) { promptEl.dataset.l = l; promptEl.innerHTML = `<kbd>E</kbd> ${esc(l)}`; } if (hit('KeyE', 'Enter')) interact(G.target); }
