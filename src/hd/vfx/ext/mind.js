@@ -21,7 +21,7 @@ const wrap = (fn) => async (C) => {
     for (const f of C._end || []) { try { f(); } catch (e) { console.error(e); } }
   }
 };
-export const MOVES = Object.fromEntries(Object.entries({ ...psychic, ...dark, ...fairy, ...sound, ...light }).map(([k, f]) => [k, wrap(f)]), ...rare.MOVES);
+export const MOVES = Object.fromEntries(Object.entries({ ...psychic, ...dark, ...fairy, ...sound, ...light }).map(([k, f]) => [k, wrap(f)]).concat(Object.entries(rare.MOVES)));
 
 // Spawn samples of the materials these moves use. See ../../run.js.
 export function prewarm(S, ids) {
