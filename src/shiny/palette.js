@@ -19,7 +19,7 @@ const TARGETS = [
   [305, 0.64, 0.15], // violet
   [350, 0.74, 0.14], // rose
 ];
-const GOLD = TARGETS[2];
+const GOLD = TARGETS[2], AZURE = TARGETS[5];
 // Parts that should keep their color in a generated palette.
 const KEEP = /eye|pupil|sclera|mouth|maw|tongue|tooth|teeth|fang|claw|nail|horn|sting|tusk|ink|along|^mask$|^dark$|^black$/i;
 const SOFT = /line|outline|ink|shade|ao$/i;
@@ -33,12 +33,13 @@ const mainOf = (e) => hex(entry(e).c ?? entry(e).c2 ?? 0x808080);
 function recolorer(main, seed) {
   const [L0, C0, H0] = hexLch(main), grey = C0 < 0.045;
   let T;
-  if (grey) T = GOLD;
+  // Cream and ivory bodies would barely change under gold.
+  if (grey) T = L0 > 0.8 && C0 > 0.015 && Math.abs(turn(H0, rad(GOLD[0]))) < rad(50) ? AZURE : GOLD;
   else {
     const far = TARGETS.filter(([h]) => Math.abs(turn(H0, rad(h))) > rad(95));
     T = far[hash(seed) % far.length];
   }
-  const H1 = rad(T[0]), L1 = clamp(L0 + (T[1] - L0) * (grey ? 0.85 : 0.6), 0.42, 0.86), C1 = grey ? 0.13 : clamp(Math.max(C0 * 0.9, T[2] * 0.8), 0.09, T[2]);
+  const H1 = rad(T[0]), L1 = clamp(L0 + (T[1] - L0) * (grey ? 0.85 : 0.6), 0.42, L0 > 0.9 ? 0.8 : 0.86), C1 = grey ? 0.13 : clamp(Math.max(C0 * 0.9, T[2] * 0.8), 0.09, T[2]);
   const shift = turn(H0, H1), lift = L1 - L0;
   const map = (c) => {
     const [L, C, H] = hexLch(c);

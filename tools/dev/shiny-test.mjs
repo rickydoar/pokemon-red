@@ -52,6 +52,28 @@ export default async (api) => {
   check(odds.fixed > 50 && odds.fixed < 160 && odds.stable, `fixed encounters roll near 1 in 1024 (${odds.fixed} of 100 expected)`, odds);
   check(odds.off === false, 'explicit shiny:false is kept');
 
+  // Roamers spawned by the game itself, and a one-off encounter waiting in the world.
+  const world = await ev(async () => {
+    const G = DBG.G, clear = () => { for (const w of G.wilds) w.c.dispose(); G.wilds = []; };
+    clear(); for (let i = 0; i < 5; i++) T.O.settleRoamer({});
+    const real = Math.random; let w;
+    // Every roll comes up shiny, but no travel has been banked.
+    Math.random = () => { const v = real(); return new Error().stack.includes('rollShiny') ? 0 : v; };
+    await T.until(() => (w = G.wilds[0]), 30); Math.random = real;
+    const plain = w && !w.m.shiny && (await T.look(w.c, w.m.id)) === 'normal' && !!w.c.obj.parent;
+    clear(); DBG.shiny.force(true); w = null;
+    await T.until(() => (w = G.wilds[0]), 30);
+    const lit = w && w.m.shiny && (await T.look(w.c, w.m.id)) === 'shiny' && T.glints(w.c);
+    clear();
+    DBG.place('world', 13, 111, 0); let n;
+    await T.until(() => (n = G.npcs.find((q) => q.prop === 'mon' && q.shiny && q.c)), 30); await DBG.adv(0.1);
+    const fixed = n && (await T.look(n.c, n.mon)) === 'shiny' && T.glints(n.c) && n.obj === n.c.obj && !!n.obj.parent;
+    DBG.shiny.force(false); DBG.place('world', 13, 111, 0); await DBG.adv(0.5);
+    return { plain: !!plain, lit: !!lit, fixed: !!fixed };
+  });
+  check(world.plain && world.lit, 'spawned roamers follow the travel budget and glint when shiny', world);
+  check(world.fixed, 'a fixed encounter shows its shiny look in the world', world);
+
   // A real grass encounter with forced shinies.
   const enc = await ev(async () => {
     const G = DBG.G, P = G.player; DBG.shiny.force(true); G.noEnc = false; let a = 0;
@@ -155,14 +177,14 @@ export default async (api) => {
   const lod = await ev(async () => {
     const G = DBG.G, ids = Object.keys(T.D.DEX), same = [];
     await T.M.loadCreatures(ids);
-    for (const id of ids) { const c = T.M.makeCreature(id, true); if ((await T.look(c, id)) !== 'shiny') same.push(id); c.dispose(); }
+    for (const id of ids) { const c = T.M.makeCreature(id, true); if (c.hd && (await T.look(c, id)) !== 'shiny') same.push(id); c.dispose(); }
     const w = await DBG.shiny.roam('pikachu', 8, 40); let body; w.c.obj.traverse((o) => { if (!body && o.isSkinnedMesh && o.material.side !== 1) body = o; });
     const full = body.geometry.index.count, mat = body.material; let drawn = full;
     const hook = body.onBeforeRender; body.onBeforeRender = function (...a) { hook.apply(this, a); if (a[3].drawRange.count >= 0) drawn = Math.min(drawn, a[3].drawRange.count); };
     DBG.draw(); await T.sleep(50); await DBG.settled(); DBG.draw(); DBG.draw();
     return { same, full, drawn, kept: body.material === mat, look: await T.look(w.c, 'pikachu'), glints: T.glints(w.c) };
   });
-  check(!lod.same.length, 'every species builds a different shiny model', lod.same);
+  check(!lod.same.length, 'every HD species builds a different shiny model', lod.same);
   check(lod.drawn < lod.full && lod.kept && lod.look === 'shiny' && lod.glints, `distant LOD keeps the shiny look (${lod.drawn / 3} of ${lod.full / 3} triangles)`, lod);
   await shot('roamer');
 

@@ -8,7 +8,7 @@ export default async (t) => {
   const calm = () => ev(() => { Object.assign(DBG.POST, { impact: 0, flash: 0, aberration: 0, radialBlur: 0 }); });
 
   await enter(t, { x: 2, z: 124, yaw: 0, party: [['charmeleon', 20], ['pikachu', 12]] });
-  await ev(async () => { DBG.G.S.party[0].shiny = true; await DBG.adv(4.5); const w = await DBG.shiny.roam('pikachu', 10, 16); w.x += 2.5; w.hx = w.x; w.t = 9; await DBG.adv(0.1); DBG.clock.t = Math.ceil(DBG.clock.t / 1.6) * 1.6 + 0.3; await DBG.adv(0.1); });
+  await ev(async () => { DBG.G.S.party[0] = DBG.makeMon('charmeleon', 20, { shiny: true }); await DBG.adv(4.5); const w = await DBG.shiny.roam('pikachu', 10, 16); w.x += 2.5; w.hx = w.x; w.t = 9; await DBG.adv(0.1); DBG.clock.t = Math.ceil(DBG.clock.t / 1.6) * 1.6 + 0.3; await DBG.adv(0.1); });
   await t.shot('world');
   await ev(() => { for (const w of DBG.G.wilds) w.c.dispose(); DBG.G.wilds = []; DBG.G.forceCatch = true; DBG.shiny.fight('pikachu', 10, { biome: 'meadow' }); });
   await need(() => document.querySelector('.shtitle'), 'shiny title appears');
