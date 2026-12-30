@@ -93,7 +93,7 @@ function plantStory(api) {
       api.event('zapdos'); api.sfx('electric'); api.G.warpFlash('#fff2a0'); api.cry(api.DEX.zapdos.no);
       await say('', 'The air snaps and hums. Every hair on your arms stands on end.');
       if (!await ask('', 'Zapdos spreads its crackling wings. Face the storm?')) return;
-      const r = await api.wild('zapdos', 50, { biome: 'electric', mon: { iv: 28, moves: ['thunderbolt', 'drillpeck', 'thunderwave', 'agility'] } });
+      const r = await api.wild('zapdos', 50, { biome: 'electric', opts: { music: 'boss' }, mon: { iv: 28, moves: ['thunderbolt', 'drillpeck', 'thunderwave', 'agility'] } });
       if (r === 'caught') { api.event('zapdos_gone'); api.mark(F.zapdos); await say('', 'The hum of the Power Plant fades to silence. The storm travels with you now.'); }
       else if (r === true) { away = true; api.event('zapdos_gone'); api.G.refreshNpcs(); await say('', 'Zapdos bursts into the sky in a flash of lightning. You have a feeling it will be back once you leave and return.'); }
     },
