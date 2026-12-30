@@ -9,6 +9,9 @@ export const ZONES = {};
 const KIND_SIZE = { center: [10, 8, 0xd8402e, 'POKÉMON CENTER'], mart: [8, 7, 0x2a78c8, 'POKÉ MART'], gym: [14, 11, 0x8a7048, 'GYM'], house: [9, 7, 0xb8402e, null] };
 
 const norm = (list, f) => (list || []).map(f);
+// Species of the separate rare-Pokémon set appear only through that set's own rolls.
+const RARE = new Set(['mew', 'dratini', 'dragonair', 'dragonite', 'chansey', 'scyther', 'tauros']);
+const common = (t) => (t && t.some((e) => RARE.has(e[0])) ? t.filter((e) => !RARE.has(e[0])) : t);
 const trailShape = (t) => ({ path: t.pts, w: t.w, sharp: t.sharp, trail: t });
 
 export function define(id, raw) {
@@ -16,7 +19,8 @@ export function define(id, raw) {
   if (!info) throw new Error('campaign: unknown area ' + id);
   const D = { ...info, ...raw, id, chapter: info.chapter, kind: info.kind, name: raw.name || info.name };
   D.land = D.kind === 'land';
-  D.trails = norm(D.trails, (t) => ({ w: 3.2, kind: 'spur', ...t, area: id, raw: t.pts, pts: t.sharp ? t.pts : curve(t.pts, t.w ?? 3.2), sharp: true, path: t.path ?? (t.kind === 'hidden' ? 0 : 1.1) }));
+  D.enc = common(D.enc); D.surfEnc = common(D.surfEnc);
+  D.trails = norm(D.trails, (t) => ({ w: 3.2, kind: 'spur', ...t, area: id, raw: t.pts, pts: t.sharp ? t.pts : curve(t.pts, t.w ?? 3.2), sharp: true, enc: common(t.enc), path: t.path ?? (t.kind === 'hidden' ? 0 : 1.1) }));
   let ground = D.ground || [];
   if (D.size && !ground.length) ground = [{ rect: [0, 0, D.size[0] / 2, D.size[1] / 2] }];
   const all = [...ground, ...D.trails.map(trailShape)];
@@ -60,6 +64,7 @@ export function define(id, raw) {
   // zones
   D.zoneList = (D.zones || [{ id: D.zone || id }]).map((z) => {
     const o = { name: D.name, sub: D.sub || '', biome: D.biome, enc: D.enc, habitat: D.habitat || (D.land ? 'meadow' : D.cave ? 'cave' : 'indoor'), music: D.music, ...z, area: id };
+    o.enc = common(o.enc);
     o.set = z.ground ? shapeSet(z.ground) : z.path ? shapeSet([{ path: z.path, w: z.w ?? 10 }]) : z.at ? shapeSet([{ disc: [z.at[0], z.at[1], z.r ?? 20] }]) : null;
     ZONES[o.id] = o; return o;
   });
