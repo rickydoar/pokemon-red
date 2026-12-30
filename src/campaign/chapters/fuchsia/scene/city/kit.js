@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Kit, FX, mix, mul, rgb, curve, sag, chamferRect, circlePts } from '../../../../../hd/town/kit.js';
 import { townMat, mesh } from '../../../../../hd/town/mat.js';
-import { label, flower, leaf, tuft, bush } from '../../../../../hd/town/parts.js';
+import { label, leaf, tuft, bush } from '../../../../../hd/town/parts.js';
 import { CFX, civicMat, RigidKit, waveMesh, Atlas } from '../../../../../hd/world/civic/mat.js';
 import { clothGrid, sync } from '../../../../../hd/world/civic/common.js';
 import { Leaves } from '../../../../../hd/world/regions/cerulean/leaves.js';
@@ -11,7 +11,7 @@ import { walkDist, pondDist, outside } from './ground.js';
 
 // Shared palette, batching and architectural parts for Fuchsia City.
 
-export { FX, CFX, mix, mul, curve, sag, circlePts, flower, leaf, tuft };
+export { FX, CFX, mix, mul, curve, sag };
 export const HP = Math.PI / 2, TAU = Math.PI * 2;
 export const Q = Math.max(0.4, Math.min(1.3, QUALITY.k));
 export const qn = (n, min = 1) => Math.max(min, Math.round(n * Q));
@@ -34,6 +34,7 @@ export const BLOOMS = [0xff6a9a, 0xff9ac0, 0xfff0f4, 0xe84a8a];
 export const BLOOMS2 = [0xc08aff, 0xff9ad0, 0xfff4f0];
 export const BLOOMS3 = [0xffc84a, 0xfff4dc, 0xff8a6a];
 export const STONES = [0xc4b6a6, 0xb4aa9e, 0xcebfae, 0xaaa29a];
+export const BANK = [0x9a948a, 0x8a8680, 0xa69c8c, 0x7e8078];
 
 export const lacquer = (K, c = P.lacquer) => K.mat(c, 'plain', CFX.enamel);
 export const gold = (K, c = P.gold) => K.mat(c, 'plain', FX.gloss);
@@ -59,8 +60,6 @@ export function makeWorks(ctx) {
     C.text = (text, x, y, z, w, hh, o, px) => { T.M.copy(K.M); T.NM.copy(K.NM); label(T, atlas.get(text, w / hh, o, px), x, y, z, w, hh); };
     C.puff = (x, y, z) => C.smoke.push(K.world(x, y, z));
     C.clump = (x, y, z, rx, ry, rz, o) => { const p = K.world(x, y, z); leaves.clump(p.x, p.y, p.z, rx, ry, rz, o); };
-    C.hang = (x, y, z, yaw, w, hh, o) => { const p = K.world(x, y, z), e = K.M.elements; leaves.hang(p.x, p.y, p.z, yaw + Math.atan2(e[8], e[10]), w, hh, o); };
-    C.X = X;
     return C;
   };
 
@@ -86,7 +85,7 @@ export function makeWorks(ctx) {
   };
 
   const X = {
-    ctx, A, D, F, R, h, leaves, cloth, extra, anims, bDist,
+    ctx, A, D, F, R, h, anims, bDist,
     rnd: (a, b) => a + (b - a) * R(),
     pick: (l) => l[Math.floor(R() * l.length)],
     /** Queue a prop standing on the ground at (x, z). fn(K, C). */
@@ -113,8 +112,9 @@ export function makeWorks(ctx) {
       return true;
     },
     tree(kind, x, z, s = 1, o = {}) {
-      ctx.add(kind, x, z, s, o);
-      if (!o.free) { A.circ(x, z, Math.max(0.3, 0.45 * s), 6); taken.push([x, z, o.space ?? 2.2 * s]); }
+      const { free, space, ...rest } = o;
+      ctx.add(kind, x, z, s, rest);
+      if (!free) { A.circ(x, z, Math.max(0.3, 0.45 * s), 6); taken.push([x, z, space ?? 2.2 * s]); }
     },
     obj(m) { if (m) extra.add(m); return m; },
     finish() {
@@ -145,7 +145,7 @@ const down = () => [0, -1, 0];
 
 /**
  * Swept hip roof with upturned corners. (hw, hd) are half extents at the eave, ridge along X.
- * o.top = [tx, tz] leaves an opening for an upper storey. o.gable > 0 adds a hip-and-gable crown.
+ * o.top = [tx, tz] leaves an opening for an upper storey.
  */
 export function roof(K, x, y, z, hw, hd, h, o = {}) {
   const col = o.col ?? P.rose, rib = o.rib ?? mul(col, 1.18), edge = o.edge ?? P.woodDark, trim = o.trim ?? mul(col, 0.72);
@@ -215,8 +215,8 @@ export function roof(K, x, y, z, hw, hd, h, o = {}) {
         K.tube(curve([[x + s * (rx - rw * 0.3), y + h + rw * 0.3, z], [x + s * (rx + e * 0.5), y + h + e * 0.5, z], [x + s * (rx + e * 0.4), y + h + e * 1.1, z]], 5), (t) => rw * (0.6 - t * 0.42), 6, { cap: true });
       }
     }
-  } else if (o.deck) { K.mat(o.deck, 'plain'); K.box(x, y + h, z, rx * 2 + 0.1, 0.12, rz * 2 + 0.1, NB); }
-  return { top: y + h, rx, rz, at: Pt, yAt: (d) => y + prof(Math.max(0, Math.min(1, (hd - d) / (hd - rz)))) };
+  }
+  return { top: y + h };
 }
 
 /** Swept gable roof, ridge along X from -hl to hl. Returns the underside height at distance d from the ridge. */
@@ -504,53 +504,6 @@ export function bamboo(K, n = 7, h = 5, spread = 0.8) {
   }
 }
 
-/** Coconut palm. lean direction a. */
-export function palm(K, h = 6, a = K.R() * TAU, lean = 0.22) {
-  const cx = Math.cos(a), cz = Math.sin(a), L = lean * h;
-  const at = (t) => [cx * L * (t * 1.6 - 0.6 * t * t), h * t - 0.3, cz * L * (t * 1.6 - 0.6 * t * t)];
-  const n = seg(12, 7);
-  for (let i = 0; i < n; i++) {
-    const t0 = i / n, t1 = (i + 1) / n, r0 = h * (0.042 - 0.018 * t0) * (i === 0 ? 1.35 : 1), r1 = h * (0.042 - 0.018 * t1);
-    K.mat(i % 2 ? 0xb09070 : 0xa08060, 'wood');
-    K.tube([at(t0), at(t1 + 0.005)], (t) => (r0 + (r1 - r0) * t) * (1.12 - t * 0.2), 7, { k: (t) => (0.7 + 0.3 * t0) * (0.8 + t * 0.3) });
-  }
-  const [tx, ty, tz] = at(1);
-  K.mat(0x7a6a40, 'thatch'); K.ball(tx, ty - 0.1, tz, h * 0.05, h * 0.06, h * 0.05, 7, 5);
-  K.mat(0x6a4a2a, 'plain'); for (let i = 0; i < 4; i++) K.ball(tx + Math.cos(i * 1.7) * 0.25, ty - 0.4, tz + Math.sin(i * 1.7) * 0.25, 0.16, 0.18, 0.16, 6, 4);
-  K.phase = K.R();
-  const nf = qn(10, 7), nl = qn(12, 7);
-  for (let i = 0; i < nf; i++) {
-    const tier = i % 3, yaw = (i / nf) * TAU + K.rnd(-0.2, 0.2), fx = Math.cos(yaw), fz = Math.sin(yaw);
-    const len = Math.min(3.6, h * 0.48) * K.rnd(0.85, 1.1), rise = [1.0, 0.6, 0.3][tier], droop = [1.0, 0.95, 0.9][tier];
-    const pt = (t) => [tx + fx * len * t * 0.92, ty + len * (rise * t - droop * t * t), tz + fz * len * t * 0.92];
-    const base = mix(0x3f8a40, 0x8cc048, [0.6, 0.3, 0.05][tier] + K.rnd(0, 0.15));
-    K.mat(base, 'plain', FX.leaf);
-    for (let j = 0; j < nl; j++) {
-      const t = 0.08 + (j / nl) * 0.9, p = pt(t), q = pt(t + 0.9 / nl), w = len * 0.2 * Math.sin(Math.PI * (0.12 + t * 0.85));
-      K.col(mix(base, 0xa8cc50, t * 0.4));
-      for (const sd of [-1, 1]) for (const fl of [1, -1]) {
-        const V = (b, f, o, dn, k) => { K.sway = 0.18 * t * t + 0.02; return K.v(b[0] + fx * f - fz * o * sd, b[1] - dn, b[2] + fz * f + fx * o * sd, fx * 0.3 - fz * sd * 0.4, fl, fz * 0.3 + fx * sd * 0.4, 0, 0, k * (fl > 0 ? 1 : 0.75)); };
-        const A = V(p, 0, 0, 0, 0.7), B = V(q, 0.01, 0, 0, 0.8), M = V(q, len * 0.05, w * 0.6, w * 0.15, 1), E = V(q, len * 0.12, w, w * 0.55, 1.1);
-        K.quad(A, B, E, M);
-      }
-    }
-  }
-  K.sway = 0;
-}
-
-/** Flat-topped acacia for the savanna pen. */
-export function acacia(C, h = 5) {
-  const { K } = C;
-  K.mat(0x7a5a44, 'wood');
-  K.tube(curve([[0, -0.3, 0], [0.1, h * 0.3, 0], [-0.1, h * 0.5, 0.1]], 5), (t) => 0.28 - t * 0.12, 7);
-  const pads = [[0, h, 0, 1.9], [1.9, h * 0.9, 0.6, 1.5], [-1.7, h * 0.92, -0.5, 1.5], [0.3, h * 0.87, -1.7, 1.3], [-0.4, h * 0.88, 1.6, 1.3]];
-  for (const [x, y, z] of pads) K.tube(curve([[-0.1, h * 0.45, 0.1], [x * 0.5, h * 0.68, z * 0.5], [x, y - 0.1, z]], 4), (t) => 0.15 - t * 0.1, 5);
-  for (const [x, y, z, r] of pads) {
-    K.mat(K.vary(0x5e7e34, 0.08), 'leaf', FX.leaf); K.ball(x, y, z, r * 0.85, 0.32, r * 0.85, 8, 4, { ao: 0.5, wob: 0.12 });
-    C.clump(x, y + 0.05, z, r * 1.25, 0.6, r * 1.25, { col: 0x86a040, n: 14, size: 1.7 });
-  }
-}
-
 /** Cloud-pruned garden pine. */
 export function niwaki(K, s = 1) {
   K.push(0, 0, 0, K.R() * TAU, 0, 0, s);
@@ -560,20 +513,6 @@ export function niwaki(K, s = 1) {
   for (const [x, y, z] of pads.slice(1)) K.tube([[0, y - 0.6, 0], [x * 0.6, y - 0.35, z * 0.6], [x, y - 0.1, z]], (t) => 0.09 - t * 0.05, 5);
   for (const [x, y, z, r] of pads) { K.mat(K.vary(0x3f7a48, 0.08), 'leaf', FX.leaf); tuft(K, x, y, z, r, r * 0.45, r, qn(22, 8)); }
   K.pop();
-}
-
-/** Tuft of dune or savanna grass. */
-export function grassTuft(K, x, y, z, s = 1, col = 0xa8b060, n = 7) {
-  K.mat(K.vary(col, 0.1), 'plain', FX.leaf); K.phase = K.R();
-  for (let i = 0; i < n; i++) {
-    const a = i * 2.4 + K.R(), c = Math.cos(a), d = Math.sin(a), h = s * K.rnd(0.5, 0.9), o = s * K.rnd(0.15, 0.4), w = 0.05 * s;
-    for (const f of [1, -1]) {
-      K.sway = 0; const A = K.v(x - d * w + c * 0.05, y - 0.05, z + c * w + d * 0.05, c * 0.3, f, d * 0.3, 0, 0, 0.6), B = K.v(x + d * w + c * 0.05, y - 0.05, z - c * w + d * 0.05, c * 0.3, f, d * 0.3, 0, 0, 0.6);
-      K.sway = 0.08 * s; const T = K.v(x + c * o, y + h, z + d * o, c * 0.3, f, d * 0.3, 0, 1, 1.2);
-      K.otri(A, B, T);
-    }
-  }
-  K.sway = 0;
 }
 
 /** Broad-leaved tropical plant. */

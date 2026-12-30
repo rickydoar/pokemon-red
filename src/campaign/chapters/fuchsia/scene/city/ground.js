@@ -13,7 +13,7 @@ export const outside = (x, z) => Math.max(W.x0 - x, x - W.x1, W.z0 - z, z - W.z1
 // ---------------------------------------------------------------- paths
 // Paved walks: [half width, points]. The avenues and side streets follow D.roads.
 export const AVENUES = [
-  [2.8, [[-66, 0], [-9, 0]]], [2.8, [[9, 0], [66, 0]]], [2.8, [[0, -50], [0, -9]]], [2.8, [[0, 9], [0, 44]]],
+  [2.8, [[-70, 0], [-9, 0]]], [2.8, [[9, 0], [70, 0]]], [2.8, [[0, -53], [0, -9]]], [2.8, [[0, 9], [0, 44]]],
 ];
 export const WALKS = [
   [1.5, [[-14, -20.5], [-14, -2]]],
@@ -69,7 +69,7 @@ export const pondDist = (x, z) => {
 // ---------------------------------------------------------------- special ground
 // [x, z, hw, hd]
 export const ZEN = [-45.5, 33.5, 4.6, 3.0];
-export const YARD = [24, 20, 5.8, 4.8];
+const YARD = [24, 20, 5.8, 4.8];
 export const CAMP = [26.5, -38, 5.5, 4.5];
 export const DOJO_YARD = [-14, 35.6, 5, 2.4];
 export const MARKET = [11, 20.5, 4.2, 8.5];
@@ -142,7 +142,7 @@ export function paint(x, z, o) {
   o.ao = 1;
   if (out < 3) {
     const wd = walkDist(x, z);
-    o.path = smooth(0.3, -0.5, wd + n * 0.4);
+    o.path = smooth(0.9, -0.1, wd + n * 0.4);
     o.rock = 0; o.sand = 0;
     const p = pondDist(x, z);
     if (p < 4) { o.sand = smooth(1.2, 0.2, p + n * 0.6); o.forest = 0.5 * smooth(4, 1, p); o.path *= smooth(0.5, 2, p); }
@@ -175,5 +175,5 @@ export function paint(x, z, o) {
     if (z > 44) { o.path *= 1 - s; o.forest *= 1 - s; }
   }
   o.grass = (1 - smooth(0.15, 0.6, Math.max(o.path, o.sand, o.rock))) * (o.h > WY + 0.25 ? 1 : 0);
-  if (out < 0) o.grass *= 0.85;
+  if (out < 3) o.grass *= 0.85 * smooth(0.5, 1.4, walkDist(x, z));
 }

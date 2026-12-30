@@ -5,7 +5,7 @@ import { P, BLOOMS, BLOOMS2, FX, CFX, HP, TAU, Q, qn, NB, mix, lacquer, gold, la
 // Garden and street furniture, authored at the origin facing +Z.
 
 /** Backless tea-house bench with a red cloth. */
-export function teaBench(K, cloth = 0xd83a50) {
+function teaBench(K, cloth = 0xd83a50) {
   K.mat(P.wood, 'wood'); K.box(0, 0.45, 0, 2.0, 0.08, 0.7, { b: 0.02 });
   K.mat(P.woodDark, 'wood'); for (const a of [-0.8, 0.8]) { for (const b of [-0.25, 0.25]) K.box(a, 0.2, b, 0.09, 0.5, 0.09, NB); K.box(a, 0.15, 0, 0.06, 0.06, 0.5, NB); }
   K.mat(cloth, 'cloth'); K.box(0, 0.5, 0, 1.9, 0.03, 0.74, NB);
@@ -21,7 +21,7 @@ export function bench(K, col = P.woodLight) {
 }
 
 /** Oiled-paper parasol. */
-export function wagasa(K, h = 2.5, r = 1.5, col = 0xd83a50, tilt = 0.12) {
+function wagasa(K, h = 2.5, r = 1.5, col = 0xd83a50, tilt = 0.12) {
   K.push(0, 0, 0, 0, tilt);
   K.mat(P.woodDark, 'wood'); K.cyl(0, -0.2, 0, 0.035, 0.03, h + 0.3, 5);
   K.mat(col, 'cloth');

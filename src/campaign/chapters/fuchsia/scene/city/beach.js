@@ -4,12 +4,12 @@ import { mesh, clothMat } from '../../../../../hd/town/mat.js';
 import { rowboat, sailboat, trawler, buoy } from '../../../../../hd/world/regions/cape/boats.js';
 import { gulls, wake, Foam } from '../../../../../hd/world/regions/cape/fx.js';
 import { beachSet, lifeRing, gull, gullPost, bucket } from '../../../../../hd/world/trails/cerulean/props.js';
-import { driftwood, sandcastle, starfish, fishRack } from '../../../../../hd/world/trails/pallet/props.js';
+import { sandcastle, fishRack } from '../../../../../hd/world/trails/pallet/props.js';
 import { kiteShape, ropeCoil, lobsterPot } from '../../../../../hd/world/trails/cape/props.js';
 import { flagPole, sign } from '../../../../../hd/world/civic/common.js';
 import { crate, barrel } from '../../../../../hd/town/props.js';
 import { coast } from './ground.js';
-import { P, FX, CFX, HP, Q, qn, NB, curve, sag, thatch, palm, grassTuft, broadleaf, lash } from './kit.js';
+import { P, FX, CFX, HP, Q, qn, NB, curve, sag, thatch, lash } from './kit.js';
 import { torch, bench } from './props.js';
 
 // Fuchsia Beach: palms, parasols, the lifeguard tower, boats and the launch for Route 19.
@@ -114,7 +114,7 @@ export function buildBeach(X) {
     }
   }, true);
   for (let z = 44; z < 78; z += 3) X.take(0, z, 3.2);
-  for (const z of [50, 57, 64]) for (const s of [-1, 1]) put(s * 2.1, z, 0, (K) => torch(K, 2.1), { r: 0.12 });
+  for (const z of [53, 59, 65]) for (const s of [-1, 1]) put(s * 2.1, z, 0, (K) => torch(K, 2.1), { r: 0.12 });
 
   const jx = -5.2, jz = 73.5, jy = -0.15, jl = 12;
   put(jx, jz, 0, (K, C) => {
@@ -208,31 +208,26 @@ export function buildBeach(X) {
 
   // ---- palms
   const palms = [[-8, 49], [-19, 51], [-26, 53], [-33, 50], [-41, 53], [-47, 50], [-55, 54], [-60, 60], [8, 50], [21, 51], [36, 52], [43, 50], [49, 54], [58, 55], [62, 64], [-62, 68], [24, 60.5], [-40, 62], [44, 60]];
-  palms.forEach(([x, z], i) => {
-    const h = X.rnd(5.5, 8.5), a = HP + X.rnd(-1.2, 1.2);
-    put(x, z, 0, (K) => { palm(K, h, a, 0.2); if (i % 4 === 0) at(K, 1.3, 0, -0.8, 0, () => palm(K, h * 0.7, a + 2, 0.25)); }, { r: 0.35, tall: 6, space: 2 });
-  });
-  for (let i = 0; i < 10; i++) { const s = i % 2 ? 1 : -1, x = s * X.rnd(10, 60), z = X.rnd(43.5, 47); if (X.clear(x, z, 1.5)) put(x, z, 0, (K) => palm(K, X.rnd(6, 9), HP + X.rnd(-1, 1)), { space: 3 }); }
+  // palms lean out toward the sea
+  const palm = (x, z, i, o = {}) => X.tree('palm', x, z, X.rnd(0.85, 1.15), { r: -HP + X.rnd(-1.1, 1.1), variant: i % 3, space: 2, ...o });
+  palms.forEach(([x, z], i) => { palm(x, z, i); if (i % 2) ctx.add(i % 4 === 1 ? 'palmlet' : 'hibiscus', x + 1.2, z + 0.9, 0.8); });
+  for (let i = 0; i < 16; i++) { const s = i % 2 ? 1 : -1, x = s * X.rnd(10, 60), z = X.rnd(44, 47.5); if (X.clear(x, z, 1.5)) { palm(x, z, i, { free: true }); X.take(x, z, 3); } }
+  for (let x = -58; x <= 58; x += 5) if (Math.abs(x) > 10 && R() < 0.7) ctx.add(R() < 0.5 ? 'hibiscus' : 'monstera', x + X.rnd(-1, 1), 43.6 + R(), X.rnd(0.9, 1.3));
   for (const s of [-1, 1]) put(s * 5.5, 45.5, 0, (K) => bench(K), { space: 1.5 });
 
   // ---- driftwood, shells, rocks, dune grass
-  [[-38, 72, 0.3, 3.4], [-11, 71, -0.4, 2.6], [31, 73, 0.2, 3.6], [52, 70, 1, 3], [-47, 58, 0.8, 3], [8, 73.5, 0.1, 2], [-58, 66, 1.4, 4], [60, 70, -1, 4]].forEach(([x, z, ry, l]) => put(x, z, ry, (K) => driftwood(K, l, 0.14 + l * 0.04), { space: 1.5 }));
+  [[-38, 72, 0.3, 3.4], [-11, 71, -0.4, 2.6], [31, 73, 0.2, 3.6], [52, 70, 1, 3], [-47, 58, 0.8, 3], [8, 73.5, 0.1, 2], [-58, 66, 1.4, 4], [60, 70, -1, 4]].forEach(([x, z, ry, l]) => { ctx.add('driftwood', x, z, l / 3, { r: ry }); X.take(x, z, 1.5); });
   for (const [x, z, s] of [[-57, 76, 1.6], [-60, 80, 2.2], [-54, 82, 1.2], [57, 77, 1.8], [61, 82, 2.4], [55, 84, 1.0], [-44, 80, 0.7], [36, 81, 0.8]]) ctx.add(s > 1.1 ? 'boulder' : 'rock', x, z, s);
   for (const [x, z] of [[-22, 77], [18, 78.5], [-40, 79]]) put(x, z, 0, (K) => gullPost(K, 1.6 + R(), true), { y: WY });
   for (let i = 0; i < qn(160, 50); i++) {
-    const x = X.rnd(-64, 64), z = X.rnd(46, 56);
+    const x = X.rnd(-64, 64), z = X.rnd(45, Math.abs(x) > 50 ? 58 : 53);
     if (Math.abs(x) < 4 || !X.clear(x, z, 0.3)) continue;
-    X.raw(x, z, (K) => { const y = X.h(x, z); if (i % 9 === 0) broadleaf(K, x, y, z, 1.1); else for (let k = 0; k < 3; k++) grassTuft(K, x + K.rnd(-0.8, 0.8), X.h(x, z), z + K.rnd(-0.6, 0.6), K.rnd(0.8, 1.4), K.pick([0xa8b868, 0x90a858, 0xc0c078]), 6); }, true);
+    if (i % 12 === 0) ctx.add('palmlet', x, z, 0.8); else for (let k = 0; k < 2; k++) ctx.add('dunegrass', x + X.rnd(-0.8, 0.8), z + X.rnd(-0.6, 0.6), X.rnd(1, 1.6));
   }
   for (let i = 0; i < qn(60, 20); i++) {
     const x = X.rnd(-58, 58), z = coast(x) - X.rnd(1.5, 9);
     if (!X.clear(x, z, 0.3)) continue;
-    if (i % 3 === 0) ctx.add('pebbles', x, z, X.rnd(0.8, 1.4));
-    else X.raw(x, z, (K) => {
-      const y = X.h(x, z);
-      if (i % 3 === 1) starfish(K, x, y + 0.02, z, K.rnd(0.18, 0.28), K.pick([0xf07a4a, 0xf05a7a, 0xf0a040]));
-      else for (let k = 0; k < 4; k++) { K.mat(K.pick([0xfff0e0, 0xffc0c8, 0xf0d0a0]), 'plain', FX.gloss); K.ball(x + K.rnd(-0.6, 0.6), y + 0.02, z + K.rnd(-0.5, 0.5), 0.09, 0.05, 0.08, 6, 3); }
-    }, true);
+    if (i % 8 === 0) ctx.add('pebbles', x, z, 0.6); else ctx.add('shells', x, z, X.rnd(0.9, 1.3));
   }
   // low dune fencing behind the beach
   for (const [a, b] of [[-50, -24], [22, 46]]) X.raw((a + b) / 2, 49, (K) => {

@@ -42,12 +42,15 @@ const shore = (x) => 76;
 
 export default {
   name: 'Fuchsia City', sub: 'Pink walls and wild neighbors', biome: 'meadow', music: 'city', habitat: 'meadow', theme: 'city', style: 'cerulean', spotLook: 'meadow',
-  look: { hills: 12, woods: 0.7, trees: ['blossom', 'tree', 'blossom', 'willow', 'birch'], biome: {} },
-  env: { sunColor: 0xfff0e0, horizon: 0xd4e6f4, fog: 0xc4dcee, ambGround: [0.37, 0.33, 0.34], cloudShadow: 0.3 },
-  horizon: { openSouth: true },
+  look: {
+    hills: 12, woods: 0.75, trees: ['blossom', 'tree', 'blossom', 'tree', 'cypress', 'birch'], biome: {}, roadside: false,
+    dress: { shore: ['palm', 'palm', 'tree'], hedge: 0, lily: 0, reeds: 0, sand: ['dunegrass', 'shells'], crags: 0.3 },
+  },
+  env: { sunDir: [0.68, 0.62, 0.4], sunColor: 0xfff2e4, sunPower: 2.8, ambSky: [0.42, 0.5, 0.68], ambGround: [0.37, 0.34, 0.35], zenith: 0x1a74dc, horizon: 0xd0e8f6, fog: 0xbcdcf0, fogDensity: 0.0014, cloudShadow: 0.28 },
+  horizon: { openSouth: true, snow: 0.4 },
   waterLook: { palette: 'tropical', waves: 0.9, foam: 1.2 },
   ambient: { density: 1.2, shafts: 0.3 },
-  scatter: false,
+  scatter: 0.9,
   terrain: { roll: 0.25, margin: 60, flats: [[0, -3, 70, 0]], shape, paint },
   ground: [
     { rect: [0, -3, 62, 43, 0, 6] },

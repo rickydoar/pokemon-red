@@ -85,7 +85,7 @@ function paveMat() {
         vec4 wn = texture2D(uNoise, vHdW.xz*.21);
         vec2 f = flags(vHdW.xz*1.05 + (wn.rg-.5)*.7);
         float e = abs(q.y) + (nz.g-.5)*.5 + (f.x-.5)*.4;
-        if (e > hw) discard;
+        if (e > hw || hw < .05) discard;
         c = mix(vec3(.56,.48,.40), vec3(.40,.35,.32), f.x)*(.88+.22*wn.a);
         c *= mix(.86, 1.03, smoothstep(.04, .35, f.y));
         float j = smoothstep(.035, .07+aa*1.2, f.y);
@@ -107,9 +107,14 @@ export function buildPaving(X) {
     for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = b + j * (nu + 1) + i, c = a + nu + 1; idx.push(a, c, a + 1, a + 1, c, c + 1); }
   };
   const strip = (pts, hw, style, y, pad) => {
+    if (pad) {
+      // run past both ends so the stones close in a rounded cap
+      const ext = (a, b) => { const l = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1; return [a[0] + ((a[0] - b[0]) / l) * hw, a[1] + ((a[1] - b[1]) / l) * hw]; };
+      pts = [ext(pts[0], pts[1]), ...pts, ext(pts[pts.length - 1], pts[pts.length - 2])];
+    }
     const S = []; let len = 0;
     for (let i = 0; i < pts.length - 1; i++) {
-      const [ax, az] = pts[i], [bx, bz] = pts[i + 1], l = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(l / 2));
+      const [ax, az] = pts[i], [bx, bz] = pts[i + 1], l = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(l / (pad ? 1 : 4)));
       for (let k = 0; k < n; k++) S.push([ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n, len + (l * k) / n]);
       len += l;
     }
@@ -117,7 +122,8 @@ export function buildPaving(X) {
     grid(2, S.length - 1, (u, v, j) => {
       const a = S[Math.max(0, j - 1)], b = S[Math.min(S.length - 1, j + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
       const o = (u * 2 - 1) * (hw + pad), x = S[j][0] - ((b[1] - a[1]) / l) * o, z = S[j][1] + ((b[0] - a[0]) / l) * o;
-      return [[x, y, z], [S[j][2], o, hw, style]];
+      const cap = pad ? Math.min(1, Math.sqrt(Math.max(0, Math.min(S[j][2], len - S[j][2])) / hw)) : 1;
+      return [[x, y, z], [S[j][2], o, hw * cap, style]];
     });
   };
   WALKS.forEach(([w, pts], i) => strip(walkCurve(pts), w, 2, 0.02 + i * 0.0008, 0.5));
@@ -248,7 +254,7 @@ export function buildPlaza(X) {
   });
   // lantern strings over each avenue mouth
   for (let q = 0; q < 4; q++) {
-    const a = q * HP, ca = Math.cos(a), sa = Math.sin(a), d = pr + 1.6, o = 3.9;
+    const a = q * HP, ca = Math.cos(a), sa = Math.sin(a), d = pr + (q === 2 ? 3.4 : 1.6), o = 3.9;
     const L = [px + ca * d - sa * o, pz + sa * d + ca * o], Rr = [px + ca * d + sa * o, pz + sa * d - ca * o];
     for (const [x, z] of [L, Rr]) X.put(x, z, Math.atan2(-(pz - z), px - x), (K) => postLamp(K, 4.6, P.lampPink), { r: 0.25, space: 0.8 });
     X.raw(px + ca * d, pz + sa * d, (K) => lanternLine(K, [L[0], 4.5, L[1]], [Rr[0], 4.5, Rr[1]], 0.6, 7));

@@ -1,5 +1,5 @@
 import { DEX } from '../../../../../data.js';
-import { rock, pokeBall, crag } from '../../../../../hd/world/civic/common.js';
+import { rock, pokeBall } from '../../../../../hd/world/civic/common.js';
 import { hayBale, barrel, crate, wateringCan } from '../../../../../hd/town/props.js';
 import { log, stump, mushrooms, birdBath } from '../../../../../hd/world/regions/viridian/props.js';
 import { fruitBasket } from '../../../../../hd/world/trails/cerulean/props.js';
@@ -7,7 +7,7 @@ import { F, flag } from '../../common.js';
 import { kitMesh } from '../shared.js';
 import { pondDist, POND_Y } from './ground.js';
 import { archBridge } from './props.js';
-import { P, STONES, FX, CFX, HP, Q, qn, NB, sag, lacquer, lamp, roof, gable, chochin, toro, logBeam, lash, acacia, grassTuft, lilyPad, lotus, azalea, palm } from './kit.js';
+import { P, BANK, FX, CFX, HP, Q, qn, NB, sag, lacquer, lamp, roof, gable, chochin, toro, logBeam, lash, lilyPad, lotus, azalea } from './kit.js';
 
 // The four animal pens, each with its own fence, habitat and plaque.
 
@@ -108,11 +108,11 @@ function meadow(X, p, K, C) {
     K.mat(0xd8b860, 'thatch'); K.ball(0, 0.05, -0.2, 1.8, 0.25, 1.0, 10, 4, { wob: 0.15 });
     at(K, 1.2, 0, -0.5, 0.4, () => hayBale(K), 0.8);
   });
-  at(K, 4.8, 0, -3.0, 0.5, () => acacia(C, 5.8));
-  at(K, 0.4, 0, -4.2, 0, () => acacia(C, 4.4));
-  // basking rocks
-  rock(K, 5.8, 0.4, 0.6, 1.5, 0.9, 1.2, 0xc0a080); rock(K, 6.6, 0.2, 2.2, 0.8, 0.5, 0.7, 0xb89878); rock(K, -6.6, 0.5, 1.2, 1.0, 1.1, 1.3, 0xc0a080);
-  crag(K, 6.8, -0.2, -4.6, 0.9, 2.4, 0xc09a78, 0.1);
+  const add = (k, x, z, s, o) => X.ctx.add(k, p.x + x, p.z + z, s, o);
+  add('acacia', 4.2, -2.8, 0.8, { variant: 1 }); add('acacia', 0.2, -4.3, 0.6, { variant: 2 });
+  // basking rocks and a termite mound
+  add('kopje', 6.0, 1.0, 0.42); add('redrock', 6.8, 2.8, 1.0); add('redboulder', -6.6, 1.0, 0.6); add('mound', 7.0, -4.8, 0.9);
+  add('scrub', -7, -0.8, 0.9); add('scrub', 2.2, -5, 1.0); add('aloe', 5.5, 4.6, 0.9, { variant: 0 });
   // trough and feed
   at(K, -4.5, 0, 1.8, 0.5, () => {
     K.mat(0x8a5e3c, 'planks'); K.box(0, 0.4, 0, 2.2, 0.5, 0.8, { b: 0.03 });
@@ -125,28 +125,24 @@ function meadow(X, p, K, C) {
   // a big play ball
   K.mat(0xe86a4a, 'plain', FX.gloss); K.ball(-2.6, 0.4, 2.2, 0.4, 0.4, 0.4, 12, 8);
   K.mat(0xfff0d0, 'plain', FX.gloss); K.lathe(-2.6, 0.33, 2.2, [[0.405, 0], [0.41, 0.07], [0.405, 0.14]], 12);
-  for (let i = 0; i < qn(36, 14); i++) {
-    const x = K.rnd(-hw + 0.6, hw - 0.6), z = K.rnd(-hd + 0.6, hd - 0.6);
+  for (let i = 0; i < qn(40, 16); i++) {
+    const x = X.rnd(-hw + 0.6, hw - 0.6), z = X.rnd(-hd + 0.6, hd - 0.6);
     if (Math.hypot(x - 1, z - 4.7) < 3.8 || (x < -1.5 && z < -1.8)) continue;
-    grassTuft(K, x, 0, z, K.rnd(0.8, 1.4), K.pick([0xc0b060, 0xa8a850, 0xd0b868]));
+    add('drygrass', x, z, X.rnd(0.7, 1.2));
   }
 }
 
 function pond(X, p, K, C) {
   const WY = POND_Y, d = (x, z) => pondDist(p.x + x, p.z + z), bx = -3.4;
   // stones along the bank
-  for (let i = 0; i < 260; i++) {
+  for (let i = 0; i < 220; i++) {
     const x = K.rnd(-7.6, 7.6), z = K.rnd(-5.7, 4.5), q = d(x, z);
-    if (q < -0.1 || q > 0.35 || Math.abs(x - bx) < 1.0) continue;
-    const s = K.rnd(0.3, 0.6); rock(K, x, 0.12, z, s, s * 0.55, s * 0.8, K.pick(STONES), { n: 7 });
+    if (q < -0.15 || q > 0.3 || Math.abs(x - bx) < 1.0 || Math.sin(x * 0.9 + z * 0.7) < -0.3) continue;
+    const s = K.rnd(0.28, 0.65); rock(K, x, 0.08, z, s, s * K.rnd(0.35, 0.6), s * 0.75, K.pick(BANK), { n: 7, sq: 0.5 });
   }
-  // rock cascade at the back
+  // boulders at the back
   const cx = 5.0, cz = -4.7;
-  for (const [x, y, z, a, b, c] of [[0, 0.7, 0, 1.5, 1.2, 0.8], [-1.4, 0.4, 0.3, 0.9, 0.8, 0.8], [1.4, 0.5, 0.3, 0.9, 0.9, 0.8], [0.2, 1.8, -0.2, 1.1, 0.45, 0.7], [-0.9, 1.3, 0.1, 0.6, 0.5, 0.5]]) rock(K, cx + x, y, cz + z, a, b, c, 0x8e8a80, { sq: 0.45, ry: 0.2 * x });
-  K.mat(0x6a9a48, 'leaf', FX.leaf); K.ball(cx + 0.3, 2.2, cz - 0.2, 0.8, 0.15, 0.5, 8, 3, { wob: 0.2 }); K.ball(cx - 1.4, 1.15, cz + 0.3, 0.6, 0.12, 0.5, 8, 3, { wob: 0.2 });
-  K.mat(0x6ab8d0, 'plain', CFX.fall);
-  K.grid(3, 6, (u, v) => [cx + (u - 0.5) * (0.8 + v * 0.4), 1.6 - v * 1.5, cz + 0.6 + Math.sqrt(v) * 0.8], { two: true, su: 1, sv: -2 });
-  K.mat(0xc8e8f0, 'plain', CFX.lamp); for (let i = 0; i < 6; i++) K.ball(cx + K.rnd(-0.6, 0.6), WY + 0.02, cz + 1.5 + K.rnd(-0.1, 0.3), 0.3, 0.04, 0.22, 6, 3);
+  X.ctx.add('boulder', p.x + cx, p.z + cz - 0.3, 0.75, { variant: 0 }); X.ctx.add('rock', p.x + cx - 1.6, p.z + cz + 0.4, 1.5); X.ctx.add('rock', p.x + cx + 1.5, p.z + cz + 0.5, 1.6); X.ctx.add('fern', p.x + cx - 2.4, p.z + cz - 0.2, 1.3);
   // lilies and lotus
   for (let i = 0, n = 0; i < 200 && n < qn(16, 8); i++) {
     const x = K.rnd(-7, 7), z = K.rnd(-5, 4); if (d(x, z) > -0.7 || Math.hypot(x - cx, z - cz - 1.5) < 1.3 || Math.abs(x - bx) < 1.2) continue;
@@ -220,7 +216,7 @@ function grove(X, p, K, C) {
   const chansey = p.mon === 'chansey';
   X.ctx.add('blossom', p.x - 3.2, p.z - 2.8, 0.75);
   X.ctx.add(chansey ? 'blossom' : 'tree', p.x + 3.3, p.z - 3.0, 0.65);
-  if (!chansey) at(K, 0.2, 0, -3.6, 1.2, () => palm(K, 4.6, 4.5, 0.15));
+  if (!chansey) { X.ctx.add('palm', p.x + 0.2, p.z - 3.6, 0.65, { variant: 0, r: 1.2 }); X.ctx.add('monstera', p.x - 1.6, p.z - 3.6, 0.9, { variant: 0 }); }
   else at(K, 0.3, 0, -3.3, 0, () => {
     // little shrine
     K.mat(P.stone, 'stone'); K.box(0, 0.2, 0, 1.8, 0.6, 1.4, { b: 0.05 });
@@ -244,7 +240,7 @@ function grove(X, p, K, C) {
     X.ctx.add(i % 4 ? 'flowers' : 'fern', p.x + x, p.z + z, K.rnd(0.8, 1.2), i % 4 ? { tint: [2, 7, 0][i % 3] } : {});
   }
   // stepping stones
-  for (let i = 0; i < 4; i++) { K.mat(K.vary(P.stoneLight, 0.06), 'stone'); K.cyl(0.4 - i * 0.3 + (i % 2) * 0.4, -0.05, 1.6 - i * 0.9, 0.4, 0.36, 0.1, 8); }
+  for (let i = 0; i < 4; i++) X.ctx.add('flagstones', p.x + 0.4 - i * 0.3 + (i % 2) * 0.4, p.z + 1.6 - i * 1.0, 0.9, { variant: 0 });
 }
 
 const HABITAT = { meadow, pond, yard, grove };
