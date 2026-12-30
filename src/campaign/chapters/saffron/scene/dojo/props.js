@@ -39,7 +39,7 @@ export function banner(D, kind, x, top, z, w, h, o = {}) {
     const d = 1 - v, cut = notch * (1 - Math.abs(u * 2 - 1)) * Math.max(0, 1 - v * 4);
     const f = Math.sin(u * 9 + ph * 6) * 0.025 * (0.3 + d);
     return [x + (u - 0.5) * w, top - d * h + cut * h, z + f, 0.9 + f * 4];
-  }, { px: o.px ?? 384, sway: (a, b) => Math.pow(Math.max(0, (top - b) / h), 1.6) * amp, phase: ph });
+  }, { px: o.px ?? 384, fx: o.fade ? 10 : 4, sway: (a, b) => Math.pow(Math.max(0, (top - b) / h), 1.6) * amp, phase: ph });
   timber(K, C.beamD); K.rod([x - w / 2 - 0.12, top, z], [x + w / 2 + 0.12, top, z], 0.035, 0.035, 6, { bottom: true });
   gold(K); for (const s of [-1, 1]) K.ball(x + s * (w / 2 + 0.14), top, z, 0.06, 0.06, 0.06, 6, 4);
   if (o.hang) { K.mat(C.rope, 'rope'); for (const s of [-1, 1]) K.rod([x + s * w * 0.35, top, z], [x + s * w * 0.35, top + o.hang, z], 0.015, 0.015, 4, { top: false }); }

@@ -256,7 +256,7 @@ function fist(g, x, y, r, c, bg) {
   g.save(); g.translate(x, y); g.scale(r, r);
   g.lineJoin = 'round'; g.lineCap = 'round';
   const shape = (fn) => { g.beginPath(); fn(); g.closePath(); g.fillStyle = c; g.fill(); };
-  const cut = (fn, w = 0.075) => { g.beginPath(); fn(); g.strokeStyle = bg; g.lineWidth = w; g.stroke(); };
+  const cut = (fn, w = 0.075) => { g.beginPath(); fn(); g.globalCompositeOperation = bg ? 'source-over' : 'destination-out'; g.strokeStyle = bg || '#000'; g.lineWidth = w; g.stroke(); g.globalCompositeOperation = 'source-over'; };
   // wrist and the mass of the hand
   shape(() => { g.moveTo(-0.42, 0.95); g.lineTo(-0.4, 0.5); g.bezierCurveTo(-0.7, 0.35, -0.78, 0.1, -0.76, -0.2); g.lineTo(0.7, -0.2); g.bezierCurveTo(0.72, 0.2, 0.6, 0.4, 0.42, 0.55); g.lineTo(0.42, 0.95); });
   // four knuckles
@@ -286,12 +286,11 @@ function tomoe(g, x, y, r, c) {
   g.fillStyle = c;
   for (let i = 0; i < 3; i++) {
     g.save(); g.translate(x, y); g.rotate((i * Math.PI * 2) / 3);
-    const hr = r * 0.27, d = r * 0.4, n = 70;
+    const hr = r * 0.3, d = r * 0.47, n = 48, sweep = 3.1;
+    g.beginPath(); g.arc(d, 0, hr, 0, 6.2832); g.fill();
     g.beginPath();
-    for (let k = 0; k <= n; k++) {
-      const t = k / n, a = -t * 2.7, w = hr * Math.pow(1 - t, 1.5), rad = d + (r - d) * Math.min(1, Math.pow(t * 1.5, 0.8)) - w * Math.min(1, t * 2);
-      g.moveTo(Math.cos(a) * rad + w, Math.sin(a) * rad); g.arc(Math.cos(a) * rad, Math.sin(a) * rad, Math.max(0.3, w), 0, 6.2832);
-    }
+    for (let k = 0; k <= n; k++) { const t = k / n, a = -t * sweep, o = d + hr + (r - d - hr) * Math.sqrt(t); g.lineTo(Math.cos(a) * o, Math.sin(a) * o); }
+    for (let k = n; k >= 0; k--) { const t = k / n, a = -t * sweep, o = d + hr + (r - d - hr) * Math.sqrt(t) - 2 * hr * Math.pow(1 - t, 2.2); g.lineTo(Math.cos(a) * o, Math.sin(a) * o); }
     g.fill(); g.restore();
   }
 }
@@ -546,10 +545,8 @@ export function crestTexture() {
   ring(g, m, m, S * 0.345, S * 0.01, '#8a2a20');
   // fist with the gaps knocked out
   const t = document.createElement('canvas'); t.width = t.height = S; const q = t.getContext('2d');
-  fist(q, m, m, S * 0.25, '#8a2a20', '#000');
-  const d = q.getImageData(0, 0, S, S), a = d.data;
-  for (let i = 0; i < a.length; i += 4) if (a[i + 3]) { a[i + 3] = Math.min(255, (a[i] / 138) * a[i + 3]); a[i] = 138; a[i + 1] = 42; a[i + 2] = 32; }
-  q.putImageData(d, 0, 0); g.drawImage(t, 0, 0);
+  fist(q, m, m, S * 0.25, '#8a2a20', null);
+  g.drawImage(t, 0, 0);
   return canvasTexture(c);
 }
 

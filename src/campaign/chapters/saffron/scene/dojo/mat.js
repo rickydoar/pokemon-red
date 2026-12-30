@@ -117,6 +117,13 @@ void djCut(vec3 p){
   keep = min(keep, 1. - smoothstep(uHall.w + .5, uHall.w + 3., cameraPosition.y) * (1. - smoothstep(uHall.x - 2.5, uHall.x - .8, abs(p.x))));
   if (keep < .999 && hdIGN(gl_FragCoord.xy) >= keep) discard;
 }
+// Banners hanging along the side walls fade out close to the camera.
+void djNear(vec3 p){
+  vec3 ax = uFocus - cameraPosition; float L = length(ax); ax /= L;
+  vec3 v = p - cameraPosition; float t = dot(v, ax), r = length(v - ax * t);
+  float keep = min(smoothstep(4.5, 5.2, length(v)), max(smoothstep(1.8, 2.2, r - t * .1), smoothstep(L - 5.5, L - 5., t)));
+  if (keep < .999 && hdIGN(gl_FragCoord.xy) >= keep) discard;
+}
 `;
 
 // The scene sun lights the characters; its shadow map only softens the key light here.
@@ -151,7 +158,7 @@ export function surfaceMat(U2, mode = 'in') {
         diffuseColor.rgb *= mix(vec3(.86, .8, .74), vec3(1.06, 1.04, 1.), smoothstep(.25, .75, n)) * (.96 + n2 * .08);
         diffuseColor.rgb *= mix(vec3(1.), vec3(.72, .62, .55), smoothstep(3.5, 7., vHdW.y + n));
         float cr = abs(texture2D(uNoise, q * .31 + 3.1).r - .5);
-        diffuseColor.rgb *= 1. - .3 * (1. - smoothstep(.0, .006, cr)) * smoothstep(.55, .7, texture2D(uNoise, q * .17 + 1.7).g);
+        diffuseColor.rgb *= 1. - .12 * (1. - smoothstep(.0, .004, cr)) * smoothstep(.62, .75, texture2D(uNoise, q * .17 + 1.7).g);
       } else if (fx == 22.) {
         float w = sin(vT.y * 160.) * .5 + .5;
         float fw = clamp(1. - fwT * 60., 0., 1.);
@@ -224,20 +231,21 @@ export function surfaceMat(U2, mode = 'in') {
   }));
 }
 
-/** Painted surfaces. aS.z: 0 matte, 1 gloss, 3 emissive, 4 cloth, 9 lifted (kept readable in shade). */
+/** Painted surfaces. aS.z: 0 matte, 1 gloss, 3 emissive, 4 cloth, 9 lifted (kept readable in shade), 10 hanging banner. */
 export function artMat(U2, map) {
   return hook(toon({
     map, key: 'dojo-art', vertexColors: true, fog: false, side: THREE.DoubleSide,
     uniforms: { ...U2 },
     vhead: 'attribute vec4 aS; varying vec4 vS;', vert: `vS = aS;\n${MOVE}`,
     fhead: `varying vec4 vS;\n${LIGHT}`,
+    frag: 'if (vS.z > 9.5) djNear(vHdW);',
     outc: /* glsl */`
       vec3 Vw = normalize(cameraPosition - vHdW);
       vec3 Nw = transformDirectionByInverseViewMatrix(normal, viewMatrix);
       vec3 alb = diffuseColor.rgb;
       float fx = floor(vS.z + .5);
       if (fx == 3.) outgoingLight = alb * 1.5;
-      else if (fx == 4.) {
+      else if (fx == 4. || fx == 10.) {
         vec3 Nc = normalize(Nw * .6 + vec3(0., .3, .45));
         outgoingLight = djLight(alb, vHdW, Nc, Vw, 0., .6) + alb * uBeamCol * .3 * czBeam(vHdW + uBeamDir * .3, .25) + alb * .12;
       } else {

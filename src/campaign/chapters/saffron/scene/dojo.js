@@ -81,8 +81,8 @@ function dress(D) {
   for (const s of [-1, 1]) for (let i = 1; i < HALL.bays.length - 1; i++) {
     const z = HALL.bays[i], x = s * (HALL.X - 1.05);
     if ((i + (s > 0 ? 1 : 0)) % 2 === 0 && i > 1) {
-      K.mat(C.beamD, 'wood'); K.rod([s * (HALL.X - 0.2), 5.5, z], [x - s * 0.1, 5.5, z + 0.2], 0.05, 0.05, 6);
-      D.at(x, 0, z + 0.2, -s * 0.75, () => P.banner(D, kinds[(i + (s > 0 ? 2 : 0)) % 5], 0, 5.25, 0, 1.0, 2.4, { hang: 0.25, kit: K }));
+      D.O.mat(C.beamD, 'wood'); D.O.rod([s * (HALL.X - 0.2), 5.5, z], [x - s * 0.1, 5.5, z + 0.2], 0.05, 0.05, 6);
+      D.at(x, 0, z + 0.2, -s * 0.75, () => P.banner(D, kinds[(i + (s > 0 ? 2 : 0)) % 5], 0, 5.25, 0, 1.0, 2.4, { hang: 0.25, kit: D.O, fade: true }));
     } else {
       K.mat(C.beamD, 'wood'); K.rod([s * (HALL.X - 0.2), 4.7, z], [s * (HALL.X - 1.0), 4.7, z], 0.04, 0.04, 5);
       P.chochin(D, s * (HALL.X - 0.95), 3.95, z, 1.05, i % 3 ? 0xffa860 : 0xff7a50, { cord: 0.4, kit: K });

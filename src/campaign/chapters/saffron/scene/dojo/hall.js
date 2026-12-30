@@ -178,7 +178,7 @@ export function buildHall(D) {
       post(K, s * (aw + 0.15), 0.15, 0.56);
     }
   });
-  D.win(-7.45, 2.1, N + 0.1, 1, 0, 3.0, 2.0, { aim: [-5.4, -10.2], panes: [3, 2], beam: 0.6, dapple: 0.3, spill: 0.6 });
+  D.win(-7.45, 2.1, N + 0.1, 1, 0, 3.0, 2.0, { aim: [-5.4, -10.2], panes: [3, 2], beam: 0.4, dapple: 0.3, spill: 0.6 });
   D.win(7.45, 2.1, N + 0.1, 1, 0, 3.0, 2.0, { aim: [6.2, -10.6], panes: [3, 2], beam: 0.45, dapple: 0.3, spill: 0.6 });
 
   entrance(D);
