@@ -42,17 +42,23 @@ function edges() {
   return graph;
 }
 
+// Rough cost of crossing an area, so the long way round through Mt. Moon loses to the direct road.
+const cost = (n) => (n === 'cave' || n === 'diglett' ? 6 : n.startsWith('world') ? 3 : AREAS[n]?.land ? 2 : 1);
+
 function search(from, to, strict) {
-  const E = edges(), prev = new Map([[from, null]]), q = [from];
-  while (q.length) {
-    const n = q.shift();
+  const E = edges(), prev = new Map([[from, null]]), dist = new Map([[from, 0]]), done = new Set();
+  for (;;) {
+    let n = null, best = Infinity;
+    for (const [k, d] of dist) if (d < best && !done.has(k)) { n = k; best = d; }
+    if (n === null) return null;
     if (n === to) { let e = prev.get(n); while (e && e.from !== from) e = prev.get(e.from); return e; }
+    done.add(n);
     for (const e of E[n] || []) {
-      if (prev.has(e.to) || (strict && e.p && (!portalOpen(e.p) || !held(LINK[e.p.link].via)))) continue;
-      prev.set(e.to, { ...e, from: n }); q.push(e.to);
+      if (done.has(e.to) || (strict && e.p && (!portalOpen(e.p) || !held(LINK[e.p.link].via)))) continue;
+      const d = best + cost(e.to);
+      if (d < (dist.get(e.to) ?? Infinity)) { dist.set(e.to, d); prev.set(e.to, { ...e, from: n }); }
     }
   }
-  return null;
 }
 
 /** The point in the current area that leads toward objective o. */
