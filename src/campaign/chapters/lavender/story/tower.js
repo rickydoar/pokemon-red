@@ -165,7 +165,7 @@ function topFloor(api) {
   ghostHook.use = confront; ghostHook.tick = hauntBody;
   api.trigger(A, () => has(F.flute) && !has(F.marowak) && (async () => api.mark(F.marowak)));
   api.trigger(A, (p) => !calmed() && p.z < 10.5 && p.z > 4 && Math.abs(p.x) < 3 && confront);
-  api.mon(A, 'lav_spirit', 'marowak', P.marowak, { name: 'Ghost Marowak', label: 'Face Marowak', solid: 0, r: 0, when: () => ghostState() === 'marowak', talk: confront });
+  api.mon(A, 'lav_spirit', 'marowak', P.marowak, { name: 'Ghost Marowak', label: 'Face Marowak', solid: 0, r: 0, scale: 1.7, when: () => ghostState() === 'marowak', talk: confront });
 
   const o = { when: () => !has(F.flute) };
   api.grunt(A, GRUNTS[0], P.g1, [['zubat', 27], ['golbat', 28], ['koffing', 27]],
