@@ -5,7 +5,7 @@
 .modal.screen.gfxm { width: min(36em, 96vw); height: min(50em, 94vh); margin-right: 2.5vw; }
 .gfxm .body { gap: 0.6em; padding: 0.8em 0.2em 0.4em; }
 .gfxm .gfx-stat { letter-spacing: 0.14em; }
-.gfx-top { padding: 0.2em 0.8em 0.2em 0.6em; flex: none; }
+.gfx-top { display: flex; flex-direction: column; padding: 0.2em 0.8em 0.2em 0.6em; flex: none; }
 .gfx-list { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 0.3em; }
 .gfxm h4 { margin: 0.7em 0 0.2em; flex: none; }
 .gfx-list h4:first-child { margin-top: 0.1em; }
@@ -54,10 +54,14 @@
   .modal.screen.gfxm { width: min(34em, 70vw); height: 96vh; margin-right: 2vw; }
   .gfxm .body { gap: 0.3em; padding-top: 0.4em; } .gfxm header { padding-bottom: 0.4em; }
   .gfx-help { min-height: 1.4em; font-size: 0.85em; }
+  .gfx-row.gfx-main { min-height: 3em; font-size: 1em; } .gfx-note { padding: 0.4em 0.8em !important; }
 }
 
 /* Make room for the extra title entry. */
 .tbox:has(.tmenu [data-i='gfx']) h2 { margin-bottom: 1.6em; }
 .tmenu:has([data-i='cont']):has([data-i='gfx']) { gap: 0.15em; }
 .tmenu:has([data-i='cont']):has([data-i='gfx']) button { padding-block: 0.45em; }
-@media (max-height: 460px) and (min-width: 560px) { .tbox:has(.tmenu [data-i='gfx']) h2 { margin-bottom: 0.6em; } }
+@media (max-height: 460px) and (min-width: 560px) {
+  .tbox:has(.tmenu [data-i='gfx']) h2 { margin-bottom: 0.4em; }
+  .tmenu:has([data-i='gfx']) { font-size: 1.05em; gap: 0; } .tmenu:has([data-i='gfx']) button { padding-block: 0.3em; }
+}
