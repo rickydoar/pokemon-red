@@ -83,11 +83,11 @@ export default function story(api) {
     'Ground types. Bring Ground types. Don\'t tell the Lieutenant I said so.', { heal: 1 });
 
   api.leader({
-    area: A, id: 'surge', name: 'Lt. Surge', at: AT.surge, biome: 'electric', badge: 'thunder', tm: 'tm_thunderbolt', smart: 0.65,
+    area: A, id: 'surge', name: 'Lt. Surge', at: AT.surge, biome: 'electric', badge: 'thunder', tm: 'tm_thunderbolt', smart: 0.75,
     team: [
-      ['voltorb', 21, ['spark', 'swift', 'screech', 'tackle']],
-      ['pikachu', 20, ['spark', 'quickattack', 'thunderwave', 'swift']],
-      ['raichu', 24, ['thunderbolt', 'quickattack', 'thunderwave', 'headbutt']],
+      ['voltorb', 22, ['spark', 'swift', 'screech', 'thunderwave']],
+      ['pikachu', 21, ['spark', 'quickattack', 'thunderwave', 'swift']],
+      ['raichu', 24, ['thunderbolt', 'quickattack', 'thunderwave', 'bodyslam']],
     ],
     before: async () => { act(api, 'surge', 'laugh'); },
     intro: ['Ten-hut, kid! So you cracked my little security system. Not bad for a raw recruit.',

@@ -62,7 +62,7 @@ export default function story(api) {
     P.yaw = Math.atan2((n?.x ?? 0) - P.x, (n?.z ?? -56) - P.z);
     act(api, R, 'laugh');
     await say('{rival}', 'I came to meet the famous captain. He took one look at me and turned green.', 'Must be my overwhelming talent. Want a demonstration?');
-    const team = [['pidgeotto', 20], ['raticate', 19], ['kadabra', 19], [api.rivalMon(1), 22]];
+    const team = [['pidgeotto', 20], ['raticate', 20], ['kadabra', 20], [api.rivalMon(1), 22]];
     if (!await api.rival(team, { biome: 'ship' })) return;
     api.setFlag(R); G.dirty = true;
     act(api, R, 'shrug');
