@@ -4,6 +4,7 @@ import { makeHDCreature } from './hd/creatures/index.js';
 export { loadCreatures, creatureReady } from './hd/creatures/index.js';
 import { makeHDHuman } from './hd/humans.js';
 import { makeHDBall } from './hd/play/ball.js';
+import { addRareFallbacks } from './rare/fallback.js';
 
 const SPH = new THREE.SphereGeometry(1, 24, 16);
 const HALF = new THREE.SphereGeometry(1, 24, 10, 0, Math.PI * 2, 0, Math.PI * 0.5);
@@ -248,6 +249,7 @@ const B = {
   kabuto: (k) => { k.mesh(HALF, k.mat(0x9a6a40, { side: THREE.DoubleSide, clearcoat: 0.8 }), 0, 0.12, 0, 0.45, 0.32, 0.5); k.s(0x111111, 0, 0.14, 0.05, 0.4, 0.12, 0.42); k.both((sd) => { k.s(k.mat(0xff3060, { glow: 2 }), sd * 0.12, 0.1, 0.47, 0.06, 0.02, 0.02); k.s(0x111111, sd * 0.15, 0.36, 0.28, 0.03); for (let i = 0; i < 2; i++) k.spike(0xe0c050, sd * 0.2, 0.12, 0.1 + i * 0.15, sd * 0.1, -0.12, 0.1, 0.04); }); },
 };
 const SIZE = { ivysaur: 1.35, venusaur: 1.9, charmeleon: 1.3, charizard: 1.9, wartortle: 1.3, blastoise: 1.9, caterpie: 0.75, weedle: 0.75, pidgey: 0.85, rattata: 0.85, spearow: 0.9, pidgeotto: 1.3, raticate: 1.4, onix: 1.8, gyarados: 1.8, pikachu: 0.85, geodude: 1.1, staryu: 1, starmie: 1.4, beedrill: 1.3, butterfree: 1.2, zubat: 1.1 };
+addRareFallbacks(B, SIZE);
 
 export function makeCreature(id, shiny = false) {
   const hd = makeHDCreature(id, shiny); if (hd) return hd;

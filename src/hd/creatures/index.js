@@ -44,6 +44,7 @@ import kabuto from './species/kabuto.js';
 // Every file in ./species/<id>.js exports { preload(), make(shiny) }. Assets load on demand.
 const MODS = { squirtle, pidgey, charmander };
 for (const [id, m] of Object.entries({ bulbasaur, ivysaur, venusaur, charmeleon, charizard, wartortle, blastoise, caterpie, weedle, metapod, kakuna, butterfree, beedrill, pidgeotto, spearow, rattata, raticate, ekans, pikachu, sandshrew, nidoran, clefairy, jigglypuff, zubat, oddish, paras, mankey, psyduck, abra, geodude, onix, staryu, starmie, magikarp, gyarados, omanyte, kabuto })) if (m) MODS[id] = m;
+for (const [f, m] of Object.entries(import.meta.glob('./species/{mew,dratini,dragonair,dragonite,chansey,scyther,tauros}.js', { eager: true, import: 'default' }))) MODS[f.slice(10, -3)] = m;
 const ready = new Set(), loading = new Map();
 
 export function loadCreature(id) {

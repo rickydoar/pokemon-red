@@ -1,5 +1,6 @@
 import { clamp, rand, randi, pick } from './core.js';
 import { canLearn } from './compat.js';
+import { addRareTypes, addRareMoves, addRareSpecies } from './rare/data.js';
 
 export const TYPES = {
   normal: ['#b8b09a', { rock: 0.5, steel: 0.5 }],
@@ -18,6 +19,7 @@ export const TYPES = {
   steel: ['#a7b8cc', { fire: 0.5, water: 0.5, electric: 0.5, rock: 2, steel: 0.5, fairy: 2 }],
   fairy: ['#ff9ee0', { fire: 0.5, fighting: 2, poison: 0.5, dark: 2, steel: 0.5 }],
 };
+addRareTypes(TYPES);
 export const typeColor = (t) => TYPES[t][0];
 export const effectiveness = (atk, defs) => defs.reduce((m, d) => m * (TYPES[atk][1][d] ?? 1), 1);
 
@@ -91,6 +93,7 @@ mv('bite', 'Bite', 'dark', 'p', 60, 100, 25, 'bite', { flinch: 0.3 });
 mv('metalclaw', 'Metal Claw', 'steel', 'p', 60, 95, 35, 'slash');
 mv('fairywind', 'Fairy Wind', 'fairy', 's', 45, 100, 30, 'wind');
 mv('moonblast', 'Moonblast', 'fairy', 's', 95, 100, 15, 'bolt');
+addRareMoves(MOVES, mv);
 
 // species: id, dex, name, types, [hp atk def spa spd spe], catch, exp, learnset "lvl:move", evo [lvl,'id'] or ['stone','id'], dex text
 export const DEX = {};
@@ -144,6 +147,7 @@ sp('magikarp', 129, 'Magikarp', 'water', [25, 30, 55, 15, 20, 80], 255, 45, '1:t
 sp('gyarados', 130, 'Gyarados', 'water/flying', [95, 125, 79, 60, 100, 81], 45, 189, '1:tackle 1:bite 15:headbutt 20:bodyslam 25:hydropump', null, 'Once it appears, storms follow it across the sea.');
 sp('omanyte', 138, 'Omanyte', 'rock/water', [35, 45, 100, 85, 55, 35], 45, 71, '1:tackle 1:withdraw 5:watergun 10:rockthrow 13:bite 15:waterpulse', null, 'Revived from an ancient spiral fossil. It drifts with ten waving arms.');
 sp('kabuto', 140, 'Kabuto', 'rock/water', [35, 80, 90, 50, 45, 55], 45, 71, '1:scratch 1:harden 5:absorb 8:aquajet 10:rockthrow 14:rocktomb', null, 'An ancient shell-dweller revived from a dome-shaped fossil.');
+addRareSpecies(sp);
 
 export const ITEMS = {
   pokeball: { name: 'Poké Ball', price: 200, ball: 1, icon: '🔴', desc: 'Catches wild Pokémon.' },
