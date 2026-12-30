@@ -1,4 +1,5 @@
 import { G } from '../../../state.js';
+import { nearestOpen } from '../../../nav.js';
 import sea from './scene/sea.js';
 import seafoam from './scene/seafoam.js';
 import town from './scene/town.js';
@@ -39,9 +40,33 @@ function wrap(scene = {}, table = {}) {
       if (scene.model) for (const b of D.blocks) b.model = scene.model;
       if (D.swimmers) swim(A, D.swimmers);
       scene.after?.(ctx);
+      if (!D.land) routeThroughBlocks(A, D);
       const own = A.onEvent;
       A.onEvent = (name, arg) => { scene.events?.[name]?.(arg, ctx); own?.(name, arg); };
     },
+  };
+}
+
+// The navigation grid is baked once, and its flood fill can split rooms joined by narrow doorways,
+// so keep every room. Obstacles are added after `after`, hence the hook on arrival.
+function routeThroughBlocks(A, D) {
+  A.keepPockets = true;
+  if (!D.blocks.length) return;
+  const cols = () => A.cols.filter((c) => 'off' in c);
+  // Mansion doors: the grid follows which are open, so the guide arrow goes around shut ones.
+  if (D.navDoors) { A.navKey = () => cols().map((c) => (c.off ? 1 : 0)).join(''); return; }
+  // Elsewhere obstacles are left out of the grid, so paths lead up to them.
+  const arrive = A.arrive;
+  let baked = false;
+  A.arrive = () => {
+    if (!baked) {
+      baked = true;
+      const list = cols(), was = list.map((c) => c.off);
+      for (const c of list) c.off = true;
+      nearestOpen(A, D.start.x, D.start.z);
+      list.forEach((c, i) => (c.off = was[i]));
+    }
+    arrive?.();
   };
 }
 

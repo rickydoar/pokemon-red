@@ -52,13 +52,12 @@ const D2 = [
   ['archive', 'cells', -20, -7, 'z', 'b'],
   ['cells', 'core', -11, -16, 'x'],
   ['core', 'sanctum', 11, -18, 'x', 'a'],
-  ['lab', 'core', 0, -7, 'z', 'b'],
   ['lab', 'store', 11, 1, 'x', 'b'],
   ['store', 'office', 18, 10, 'z'],
   ['landing', 'office', 10, 17, 'x'],
 ];
 
-const door = (fl, [from, to, x, z, axis, kind, secret], i) => ({ id: `cin_d${fl}_${i}`, from, to, x, z, axis, kind, secret: !!secret, hw: secret ? 1.5 : 2 });
+const door = (fl, [from, to, x, z, axis, kind, secret], i) => ({ id: `cin_d${fl}_${i}`, from, to, x, z, axis, kind, secret: !!secret, hw: secret ? 1.8 : 2 });
 
 export const FLOORS = {
   mansion1: {
@@ -126,8 +125,8 @@ function plan(fl) {
   const F = FLOORS[fl], ground = Object.values(F.rooms).map((r) => box(...r)), blocks = [], solids = [];
   for (const d of F.doors) {
     const [a, b] = [F.rooms[d.from], F.rooms[d.to]];
-    if (d.axis === 'x') { const x0 = Math.min(a[2], b[2]) - 0.5, x1 = Math.max(a[0], b[0]) + 0.5; ground.push(box(x0, d.z - d.hw, x1, d.z + d.hw)); }
-    else { const z0 = Math.min(a[3], b[3]) - 0.5, z1 = Math.max(a[1], b[1]) + 0.5; ground.push(box(d.x - d.hw, z0, d.x + d.hw, z1)); }
+    if (d.axis === 'x') { const x0 = Math.min(a[2], b[2]) - 1.5, x1 = Math.max(a[0], b[0]) + 1.5; ground.push(box(x0, d.z - d.hw, x1, d.z + d.hw)); }
+    else { const z0 = Math.min(a[3], b[3]) - 1.5, z1 = Math.max(a[1], b[1]) + 1.5; ground.push(box(d.x - d.hw, z0, d.x + d.hw, z1)); }
     if (d.kind) blocks.push({ id: d.id, kind: 'gate', at: [d.x, d.z], r: 1.6, box: [2.4, 0.5], yaw: d.axis === 'x' ? E : S, door: d.kind, until: 'secretkey', label: 'Inspect sealed door', use: useHook('manorDoor') });
   }
   for (const [x, z] of Object.values(F.statues)) solids.push([x, z, 0.8]);
@@ -140,7 +139,7 @@ const common = {
   shell: { floor: 0x6e5040, wall: 0x8a7868, trim: 0x3a2a22, bg: 0x100c0c, height: 3.6 },
   env: { sunDir: [-0.4, 0.85, 0.35], sunColor: 0xffd8b0, sunPower: 1.5, ambSky: [0.42, 0.38, 0.48], ambGround: [0.3, 0.24, 0.22], charFill: [0.3, 0.28, 0.3], bloom: 1.2, vignette: 0.15 },
   cam: { pitch: 0.95, dist: 15, maxDist: 22 },
-  wildRate: 0.35,
+  wildRate: 0.35, navDoors: true,
   // doors follow the switch even when the state changed elsewhere (another floor, a loaded save)
   tick(api, dt, A) {
     const k = (switched() ? 1 : 0) + (released() ? 2 : 0);

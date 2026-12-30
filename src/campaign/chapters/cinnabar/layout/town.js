@@ -25,7 +25,7 @@ export const TOWN = {
   watcher: toward(40, -74, 34, -78),
   northSign: [29, -72],
   // side quest: three survey stakes
-  stakes: [[-60, 5], [57, 46], [42, -44]],
+  stakes: [[-56, 3], [57, 46], [42, -44]],
   amber: [-76, -23],                    // Old Amber in the petrified grove
   grove: [-74, -20],
   vent: [66, -30],                      // dead end: steam vents

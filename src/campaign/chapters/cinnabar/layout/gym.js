@@ -25,7 +25,7 @@ export default {
   shell: { floor: 0x5a4a48, wall: 0x7a5a50, trim: 0x2e2224, bg: 0x1a0c0a, height: 4 },
   env: { sunDir: [-0.4, 0.85, 0.4], sunColor: 0xffd0a0, sunPower: 1.9, ambSky: [0.55, 0.42, 0.42], ambGround: [0.6, 0.3, 0.18], charFill: [0.25, 0.2, 0.18], bloom: 1.3, vignette: 0.1 },
   cam: { pitch: 0.72, dist: 13, minPitch: 0.5, maxYaw: 0.45, maxDist: 18 },
-  ground: [...GYM.rooms.map((r) => box(...r)), ...DOORS.map(([x, z]) => box(x - 2, z - 1.5, x + 2, z + 1.5))],
+  ground: [...GYM.rooms.map((r) => box(...r)), ...DOORS.map(([x, z]) => box(x - 2, z - 2.5, x + 2, z + 2.5))],
   exits: { cin_gym: { at: GYM.enter, yaw: N, back: 2.5, r: 1.4, reach: 2.2, label: 'Leave' } },
   blocks: GYM.quiz.map((q) => ({ id: 'cin_gd' + (q.i + 1), kind: 'gate', at: q.door, r: 1.6, box: [2.4, 0.5], until: q.flag, quiz: q.i, label: 'Inspect furnace door', use: useHook('gymDoor') })),
   solids: GYM.quiz.map((q) => [q.machine[0], q.machine[1], 0.7, 0.5]),
