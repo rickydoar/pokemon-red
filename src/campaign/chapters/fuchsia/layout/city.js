@@ -1,4 +1,5 @@
-import { N, S, E, W, look, or, smooth, wave, lerp } from '../common.js';
+import { N, S, E, W, look, or } from '../common.js';
+import { shape, paint } from '../scene/city/ground.js';
 
 // Fuchsia City: a walled garden town of animal pens, with the Safari Zone gate to the north
 // and a beach opening onto the southern sea.
@@ -41,21 +42,13 @@ const shore = (x) => 76;
 
 export default {
   name: 'Fuchsia City', sub: 'Pink walls and wild neighbors', biome: 'meadow', music: 'city', habitat: 'meadow', theme: 'city', style: 'cerulean', spotLook: 'meadow',
-  look: { hills: 10, woods: 0.8, trees: ['blossom', 'tree', 'blossom', 'willow', 'birch'] },
+  look: { hills: 12, woods: 0.7, trees: ['blossom', 'tree', 'blossom', 'willow', 'birch'], biome: {} },
+  env: { sunColor: 0xfff0e0, horizon: 0xd4e6f4, fog: 0xc4dcee, ambGround: [0.37, 0.33, 0.34], cloudShadow: 0.3 },
   horizon: { openSouth: true },
-  waterLook: { palette: 'tropical' },
-  terrain: {
-    roll: 0.25, margin: 60, flats: [[0, -3, 70, 0]],
-    shape(x, z, h) {
-      // a gentle beach instead of a bank
-      if (z > 44) { const b = 0.2 - smooth(50, 76, z) * 0.7 - smooth(76, 100, z) * 4, k = smooth(60, 80, Math.abs(x)) * (1 - smooth(70, 90, z)); return lerp(Math.min(h, b), h, k); }
-      return h;
-    },
-    paint(x, z, o) {
-      const s = smooth(47, 53, z + wave(x, z) * 3);
-      if (s > 0) { o.sand = Math.max(o.sand, s); o.grass *= 1 - s; o.path *= 1 - s; o.rock = 0; }
-    },
-  },
+  waterLook: { palette: 'tropical', waves: 0.9, foam: 1.2 },
+  ambient: { density: 1.2, shafts: 0.3 },
+  scatter: false,
+  terrain: { roll: 0.25, margin: 60, flats: [[0, -3, 70, 0]], shape, paint },
   ground: [
     { rect: [0, -3, 62, 43, 0, 6] },
     { rect: [0, -50, GATE_W, 10] },
