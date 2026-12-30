@@ -64,12 +64,12 @@ const def = {
   ],
   finds: [
     { id: 'lg_f_walk', at: [49, 16], item: 'maxrevive', hide: 'bush' },
-    { id: 'lg_f_ledge', at: [-52, 10], item: 'nugget', n: 2, hide: 'rock' },
+    { id: 'lg_f_ledge', at: [-53, 8], item: 'nugget', n: 2, hide: 'rock' },
   ],
   keep: keepClear(INDIGO.spots, 3),
   terrain: {
     base: (x, z) => rise(z),
-    roll: 0.25, hills: 0, margin: 90,
+    roll: 0.25, hills: 0, margin: 90, valleys: false, backdrop: false,
     flats: [[0, -50, 26, 6], [-30, -6, 9, 4], [26, -4, 6, 4]],
     // A level table that falls away into the clouds just past the rim.
     shape: (x, z) => LAND.shape(x, z),
