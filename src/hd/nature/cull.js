@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { QUALITY, U } from '../shared.js';
 import { clamp } from '../../core.js';
+import { liveDist, liveFoliage, liveShadow } from './live.js';
+import { placeReach } from './multi.js';
 
 // Spatial culling and level selection for large worlds.
 // Items live in a uniform grid. Each refresh visits only cells inside the draw distance and view,
@@ -12,7 +14,7 @@ const CELL = 24, STRIDE = 23;
 
 export const makeSlot = (build, max) => ({ build, max, meshes: null, n: 0, cap: 0, sig: 0, psig: 0, prev: 0 });
 
-export function createCuller({ groups, list, root, qk, maxDist, multi = null }) {
+export function createCuller({ groups, list, root, qk, maxDist, multi = null, gentle = false }) {
   const N = list.length, G = [...groups.values()];
   G.forEach((g, gi) => { g.gi = gi; g.reach = g.levels[g.levels.length - 1].d; });
 
@@ -29,6 +31,7 @@ export function createCuller({ groups, list, root, qk, maxDist, multi = null }) 
   const fill = start.slice(0, nc);
   const S = new Float32Array(N * 4), D = new Float32Array(N * STRIDE);
   const GI = new Uint16Array(N), H = new Float32Array(N), LOD = new Int8Array(N).fill(-1);
+  const RANK = new Float32Array(N), B = multi ? new Float32Array(N * 4) : null;
   const grid = new Array(nc).fill(null);
   let nCells = 0;
   for (const it of list) {
@@ -36,6 +39,7 @@ export function createCuller({ groups, list, root, qk, maxDist, multi = null }) 
     S[i * 4] = it.c.x; S[i * 4 + 1] = it.c.y; S[i * 4 + 2] = it.c.z; S[i * 4 + 3] = it.rad;
     D.set(it.m, i * STRIDE); D.set(it.tint, i * STRIDE + 16); D.set(it.a, i * STRIDE + 19);
     GI[i] = it.G.gi; H[i] = it.G.K.cast ? it.G.K.h * it.s : 0;
+    RANK[i] = it.rank ?? -1; if (B) placeReach(B, i, it.m, 0, it.G.bound);
     let C = grid[c];
     if (!C) { C = grid[c] = { a: start[c], b: start[c + 1], lo: [1e9, 1e9, 1e9], hi: [-1e9, -1e9, -1e9], reach: 0, h: 0, d: 0 }; nCells++; }
     C.reach = Math.max(C.reach, it.G.reach); C.h = Math.max(C.h, H[i]);
@@ -46,13 +50,15 @@ export function createCuller({ groups, list, root, qk, maxDist, multi = null }) 
     C.r = Math.hypot(C.hi[0] - C.x, C.hi[1] - C.y, C.hi[2] - C.z);
   }
 
-  const md = multi ? multi(D, STRIDE, N) : null;
+  const md = multi ? multi(D, STRIDE, N, B) : null;
 
   // ---- budgets (triangles per tier: near, middle, far) ----
   const k = clamp(QUALITY.k, 0.4, 1.4);
   const BUDGET = [500000 * k, 400000 * k, 300000 * k];
   const MAX_ITEMS = Math.round(7000 * Math.max(0.6, k)), MAX_VISITS = 20000;
-  const shadowDist = 100 * qk;
+  const shadowDist0 = 100 * qk;
+  // live settings; at their defaults these equal the values above
+  let shadowDist = shadowDist0, dk = 1, keep = 1, castLim = Infinity, limited = false;
   // When a view asks for more than the budget, level distances pull in smoothly.
   let scale = 1;
 
@@ -78,7 +84,7 @@ export function createCuller({ groups, list, root, qk, maxDist, multi = null }) 
 
   function select(cx, cy, cz, sd, sy, zoom) {
     for (const s of active) { s.n = 0; s.sig = 0; }
-    if (md) md.begin();
+    if (md) { md.begin(); if (limited) md.castAll(); }
     active.length = 0;
     used[0] = used[1] = used[2] = want[0] = want[1] = want[2] = 0;
     let visited = 0, drawn = 0, tris = 0;
@@ -88,7 +94,7 @@ export function createCuller({ groups, list, root, qk, maxDist, multi = null }) 
         if (++visited > MAX_VISITS || drawn >= MAX_ITEMS) break outer;
         const g = G[GI[i]], x = S[i * 4], y = S[i * 4 + 1], z = S[i * 4 + 2], r = S[i * 4 + 3];
         const dx = x - cx, dy = y - cy, dz = z - cz, dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
-        if (dist > g.reach) { LOD[i] = -1; continue; }
+        if (dist > g.reach * dk || (keep < 1 && RANK[i] >= keep)) { LOD[i] = -1; continue; }
         let off = false;
         if (!inside(x, y, z, r)) {
           if (!H[i] || dist > shadowDist) continue;
@@ -96,7 +102,7 @@ export function createCuller({ groups, list, root, qk, maxDist, multi = null }) 
           if (!inside(x - sd.x * len * 0.6, y - sd.y * len * 0.6, z - sd.z * len * 0.6, r + len * 0.5)) continue;
           off = true;
         }
-        const lv = g.levels, nl = lv.length, d = dist * zoom;
+        const lv = g.levels, nl = lv.length, d = dist * zoom / dk;
         let l = 0;
         while (l < nl - 1 && d > lv[l].d * (LOD[i] === l ? 1.06 : 1)) l++;
         if (off && l === 0 && nl > 2) l = 1; // only its shadow shows
@@ -108,13 +114,15 @@ export function createCuller({ groups, list, root, qk, maxDist, multi = null }) 
         if (L.tier < 3) { if (used[L.tier] + L.cost > BUDGET[L.tier] * 2.5) continue; used[L.tier] += L.cost; }
         if (L.parts) {
           LOD[i] = l;
+          if (dist > castLim) md.noShadow(i);
           for (let q = 0; q < L.parts.length; q++) md.add(L.parts[q], i);
           if (!L.slot) { drawn++; tris += L.cost; continue; }
         }
         const s = L.slot;
         if (s.n >= s.cap) { if (s.cap >= s.max) continue; grow(s); }
         LOD[i] = l;
-        if (s.n === 0) active.push(s);
+        if (s.n === 0) { active.push(s); s.nc = 0; }
+        if (dist <= castLim) s.nc = s.n + 1;
         const o = i * STRIDE, n = s.n++;
         s.sig = (Math.imul(s.sig, 31) + i + 1) | 0;
         for (let q = 0; q < s.meshes.length; q++) {
@@ -140,14 +148,20 @@ export function createCuller({ groups, list, root, qk, maxDist, multi = null }) 
     const t = was; was = active; active = t; active.length = 0;
 
     cand.length = 0;
-    const m = maxDist + cs;
+    dk = liveDist(); keep = liveFoliage(gentle);
+    const sk = liveShadow();
+    shadowDist = shadowDist0 * sk;
+    // below the default, casters in view are limited too
+    castLim = sk < 1 ? 140 * sk : Infinity;
+    if (castLim < Infinity) limited = true; else if (limited) { limited = false; md?.castAll(); }
+    const m = maxDist * dk + cs;
     const i0 = Math.max(0, Math.floor((cx - m - x0) / cs)), i1 = Math.min(nx - 1, Math.floor((cx + m - x0) / cs));
     const j0 = Math.max(0, Math.floor((cz - m - z0) / cs)), j1 = Math.min(nz - 1, Math.floor((cz + m - z0) / cs));
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
       const C = grid[j * nx + i]; if (!C) continue;
       const dx = Math.max(C.lo[0] - cx, 0, cx - C.hi[0]), dy = Math.max(C.lo[1] - cy, 0, cy - C.hi[1]), dz = Math.max(C.lo[2] - cz, 0, cz - C.hi[2]);
       const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
-      if (d > C.reach) continue;
+      if (d > C.reach * dk) continue;
       if (!inside(C.x, C.y, C.z, C.r)) {
         if (!C.h || d > shadowDist) continue;
         const len = C.h / sy;
@@ -173,6 +187,7 @@ export function createCuller({ groups, list, root, qk, maxDist, multi = null }) 
       const same = s.n === s.prev && s.sig === s.psig;
       for (const mm of s.meshes) {
         mm.count = s.n; mm.visible = true; calls++;
+        limitCast(mm, s.nc < s.n ? s.nc : -1);
         if (same) continue;
         upload(mm.instanceMatrix, s.n); upload(mm.instanceColor, s.n); upload(mm.geometry.attributes.aI, s.n);
       }
@@ -184,3 +199,20 @@ export function createCuller({ groups, list, root, qk, maxDist, multi = null }) 
 }
 
 function upload(a, n) { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; }
+
+/** Limits an instanced batch's shadow to its first n instances; -1 lifts the limit. */
+export function limitCast(m, n) {
+  const u = m.userData;
+  if (n < 0) {
+    if (u.natLim === undefined) return;
+    if (u.natLim === 0) m.castShadow = true;
+    delete u.natLim;
+    return;
+  }
+  if (!m.castShadow && u.natLim !== 0) return;
+  u.natLim = n; m.castShadow = n > 0;
+  m.onBeforeShadow = cutCount; m.onAfterShadow = restoreCount;
+}
+let full = 0;
+function cutCount() { full = this.count; if (this.userData.natLim !== undefined) this.count = Math.min(full, this.userData.natLim); }
+function restoreCount() { this.count = full; }
