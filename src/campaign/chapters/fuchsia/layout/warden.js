@@ -15,7 +15,7 @@ export default {
   size: [16, 13],
   ground: [
     { rect: [0, 0, 8, 6.5] },
-    { rect: [9, 0, 1.5, 1.7] },
+    { rect: [9, 0, 2.5, 1.7] },
     { rect: [13, 0, 3, 3.5] },
   ],
   wide: true,
