@@ -101,7 +101,7 @@ function skin(sk) {
 }
 
 export default mon({
-  id: 'muk', size: 1.75, height: 0.8, radius: 0.68, center: 0.4,
+  id: 'muk', size: 1.5, height: 0.8, radius: 0.78, center: 0.4,
   res: 0.007, tris: 15500, floor: 0, aoReach: 0.16, blend: 0.05,
   ...SLUDGE_LOOK,
   colors: { ...SLUDGE_LOOK.colors, goo: 0xa48cc4 },
