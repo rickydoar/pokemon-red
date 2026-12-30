@@ -244,8 +244,8 @@ async function psychic(C) {
   for (let i = 0; i < 6; i++) { const d = i * 0.05; S.shape('energy', GEO.torus(0.03), { pal: i % 2 ? VIOLET : pal, life: 0.4 + d, glow: 1, flow: [1, 4, 0, -1], mask: [0, 0, 0, 0.8], ext: [0, 0.85, 0, 0], fn: (f) => { const k = seg(f.t, d, d + 0.4); f.mesh.visible = k > 0; f.mesh.position.lerpVectors(a, b, k); f.mesh.lookAt(_v.copy(b).addScaledVector(C.dir, 5)); f.mesh.scale.setScalar(0.4 + k * 1.8 * K); f.ero = k * 0.6; } }); }
   C.camTwo({ d: 1, bias: 0.6 });
   await C.wait(0.35);
-  C.camD({ d: G ? 1.7 : 1.45 });
-  const R = Math.max(radOf(D), D.h * 0.55) + 0.5, lift = G ? 3 : 1.6, hold = G ? 0.9 : 0.7, ok = !C.missed && !C.immune;
+  C.camD({ d: G ? 1.9 : 1.5 });
+  const R = Math.max(radOf(D), D.h * 0.55) + 0.5, lift = (G ? 1.8 : 1.3) * clamp(2.4 / D.h, 0.6, 1.1), hold = G ? 0.9 : 0.7, ok = !C.missed && !C.immune;
   const c = b.clone();
   sigil(S, C.dh, R + 1.5, pal, hold + 0.8, -4);
   const shell = S.shape('bubble', GEO.sphere(), { pal, life: hold + 0.2, glow: 1, order: 16, fn: (f) => { f.mesh.position.copy(c); const g = ease.back(seg(f.t, 0, 0.25)), sq = 1 - 0.25 * ease.in(seg(f.t, hold * 0.6, hold)); const w = Math.sin(f.t * 25) * 0.04; f.mesh.scale.set(R * g * sq * (1 + w) + 0.01, R * g * sq * (1 - w) + 0.01, R * g * sq + 0.01); f.op = 0.8; } });
