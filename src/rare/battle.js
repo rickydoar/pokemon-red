@@ -41,12 +41,13 @@ export function rareStart(B) {
 export function rareThrown(m, ok) { if (!ok) rareEscaped(m); }
 
 // ---------- reveal styles. Each returns { dur, start(), step(t) } with t in 0..1. ----------
+// `lead` starts the model's own intro clip that many seconds before the reveal.
 const STYLES = {
   // Mew drifts down inside a shimmering bubble. Its own intro clip bursts out of one.
   bubble({ S, s, o, pal, e }) {
     const br = Math.max(e.body * 0.55, 0.8) + 0.25, lift = 2.6;
     let b;
-    return { dur: 1.3, start() {
+    return { dur: 1.3, lead: 0.24, start() {
       b = S.shape('bubble', GEO.sphere(), { pal, life: 3, glow: 0.8, order: 16 });
       S.emit(1.2, 18, () => S.P.add(SH.bubble, V(s.home.x + rand(-3, 3), rand(0.2, 2), s.home.z + rand(-2, 1)), V(0, rand(1, 2.5), 0), { c: pal[2], s: rand(0.06, 0.14), s1: 0.16, life: 1.2, wob: 3, I: 0.6 }));
       S.emit(1.1, 24, () => glints(S, o.position.clone().setY(o.position.y + e.mid), 1.5, br * 1.2, { pal, rise: -0.5 }));
@@ -59,11 +60,11 @@ const STYLES = {
         b.mesh.position.copy(o.position).setY(o.position.y + e.mid);
         const w = Math.sin(t * 18) * 0.03;
         b.mesh.scale.set(br * g * (1 + w) + 0.01, br * g * (1 - w) + 0.01, br * g + 0.01);
-        b.op = 0.85 * (s.c.hd ? 1 - seg(t, 0.85, 1) : 1);
+        b.op = 0.85 * (s.c.hd ? 1 - seg(t, 0.8, 0.95) : 1);
       }
     }, end() {
       if (!b || b.dead) return; const c = b.mesh.position.clone(); b.kill();
-      S.after(s.c.hd ? 0.4 : 0, () => { snd('pop'); ring(S, c, br * 2.4, { pal, face: 'cam', life: 0.5, w: 0.12 }); sparks(S, c, 30, 8, { pal, g: 0, l: 1.4 }); S.post({ ab: 0.25, shock: 0.4, at: c }); });
+      snd('pop'); ring(S, c, br * 2.4, { pal, face: 'cam', life: 0.5, w: 0.12 }); sparks(S, c, 30, 8, { pal, g: 0, l: 1.4 }); S.post({ ab: 0.25, shock: 0.4, at: c });
     } };
   },
   // Serpents rise out of a whirl of water and light.
@@ -79,15 +80,15 @@ const STYLES = {
       s.c.flash(pal[2], 1.2 * (1 - seg(t, 0.2, 0.8)));
     }, end() { drops(S, V(s.home.x, 0.4, s.home.z), 30, 5, { up: 5, jit: R }); groundRing(S, s.home, R + 3, { pal, life: 0.7 }); } };
   },
-  // Dragonite lands from the sky.
+  // Dragonite lands from the sky. Its own intro clip swoops the last stretch.
   drop({ S, s, o, pal, K, R }) {
-    let hit = false;
-    return { dur: 1.1, start() {
+    let hit = false; const land = s.c.hd ? 0.95 : 0.55;
+    return { dur: s.c.hd ? 0.9 : 1.1, lead: 0.45, start() {
       snd('whoosh');
       for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU, q = V(s.home.x + Math.cos(a) * R, 0, s.home.z + Math.sin(a) * R); streak(S, q.clone().setY(14), q.clone().setY(1), { pal, r: 0.12, life: 0.7, len: 0.5, ease: ease.in }); }
     }, step(t) {
-      o.position.y = 7 * (1 - ease.in(seg(t, 0, 0.55)));
-      if (t >= 0.55 && !hit) {
+      o.position.y = 7 * (1 - ease.in(seg(t, 0, land)));
+      if (t >= land && !hit) {
         hit = true; snd('bighit'); S.shake(1.1); S.grassWave(s.home, 14, 1);
         S.post({ ab: 0.4, blur: 0.4, shock: 0.8, at: mid(s) });
         cracks(S, s.home, R + 2.5, { pal, life: 3 }); dust(S, s.home, 18, { r: R, sp: 8, s: 0.9, life: 1.2 });
@@ -104,7 +105,7 @@ const STYLES = {
     }, step(t) {
       o.scale.setScalar(Math.max(0.01, s.s * ease.back(seg(t, 0.1, 0.6))));
       o.position.y = Math.abs(Math.sin(seg(t, 0.4, 1) * Math.PI * 2)) * 0.35 * (1 - t * 0.5);
-      s.c.flash(pal[2], 1.4 * (1 - seg(t, 0.2, 0.7)));
+      s.c.flash(pal[2], 0.8 * (1 - seg(t, 0.15, 0.55)));
     } };
   },
   // Scyther cuts across the field in a zigzag.
@@ -175,15 +176,17 @@ export async function rareEntrance(B, s) {
   const body = Math.max(e.hi, 1.4), wide = Math.max(e.w, e.len * 0.4, 0.7) * 2;
   const dist = Math.max(body / (tall ? 0.36 : 0.52), wide / ((tall ? 0.7 : 0.42) * aspect)) / (2 * tv) + Math.min(e.front, 2) * 0.5;
   const at = V(s.home.x, Math.max(e.mid, body * 0.5), s.home.z);
-  const f = V(), right = V(), up = V();
+  const f = V(), right = V(), up = V(), room = 0.42 + clamp(nameOf(m).length - 6, 0, 4) * 0.04;
 
-  let card = null, started = false, shown = false;
+  let card = null, started = false, shown = false, acted = false;
+  const lead = s.c.hd ? style.lead || 0 : 0;
+  const act = () => { if (acted) return; acted = true; if (!play(s, 'intro')) play(s, 'taunt'); };
   const settle = () => { o.visible = true; o.position.copy(s.home); o.rotation.set(0, 0, 0); o.scale.setScalar(s.s); s.c.flash(); s.c.move = 0; };
   const begin = () => { if (started) return; started = true; o.visible = true; style.start(); };
   const reveal = () => {
     if (shown) return; shown = true; begin(); style.step(1); style.end?.(); settle();
     snd('rarechime'); cry(DEX[m.id].no); burst(S, s, pal, K, R, grand); S.setDim(0.2, 3);
-    if (!play(s, 'intro')) play(s, 'taunt');
+    act();
     card = el(`<div class="bcer-in"><small>${esc(L.kicker || 'Rare encounter')}</small><h1>${esc(nameOf(m))}</h1>${CREST}<p>${icon(DEX[m.id].types[0])}<span>${esc(L.title)}</span></p></div>`, 'bcer leader rarecer', B.hud);
     card.style.setProperty('--c', L.css);
   };
@@ -203,16 +206,16 @@ export async function rareEntrance(B, s) {
     await D.path('rare', total, (k, p, l, u = k) => {
       const t = u * total;
       if (t >= OMEN && !started) { core.dead = true; if (L.enter !== 'dash' && L.enter !== 'charge') pillar(S, s.home, R + 0.9, 14, { pal, life: 0.8, glow: 0.6 }); flare(S, c, 1.6 * K, { pal, life: 0.3, sx: 1.8, glow: 0.8 }); begin(); }
-      if (started && !shown) style.step(seg(t, OMEN, OMEN + style.dur));
+      if (started && !shown) { style.step(seg(t, OMEN, OMEN + style.dur)); if (lead && t >= OMEN + style.dur - lead) act(); }
       if (t >= OMEN + style.dur) reveal();
       const q = ease.out(seg(t, 0, OMEN + style.dur + 0.6)), slide = ease.io(seg(t, OMEN + style.dur - 0.1, OMEN + style.dur + 0.6));
       const a = lerp(1.05, 0.4, q) - 0.12 * seg(t, OMEN + style.dur, total), d = dist * lerp(1.7, 1.12, q);
       p.set(at.x + Math.sin(a) * d, lerp(0.6, clamp(at.y * 1.05, 0.8, 2.6), q), at.z + Math.cos(a) * d);
-      l.copy(at); if (L.enter === 'bubble' || L.enter === 'drop') l.y += clamp(o.position.y, 0, 3) * 0.6 * (started ? 1 : 0);
+      l.copy(at); if (started && (L.enter === 'bubble' || L.enter === 'drop')) l.y += L.enter === 'drop' ? o.position.y * 0.75 : o.position.y * 0.6;
       const F = contain(B.arena, p, l, fov, 0.5), T = Math.tan((F * Math.PI) / 360), len = p.distanceTo(l);
       // Make room for the title: beside the subject on wide screens, below it on tall ones.
       f.subVectors(l, p).normalize(); right.crossVectors(f, V(0, 1, 0)).normalize(); up.crossVectors(right, f);
-      if (tall) l.addScaledVector(up, -0.3 * slide * T * len); else l.addScaledVector(right, -0.42 * slide * T * aspect * len);
+      if (tall) l.addScaledVector(up, -0.3 * slide * T * len); else l.addScaledVector(right, -room * slide * T * aspect * len);
       return F;
     }, { e: ease.lin, skip: true, focus: at, hand: 0.4 });
     reveal();

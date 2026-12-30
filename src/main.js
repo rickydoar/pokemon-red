@@ -172,7 +172,7 @@ function updFollower(dt) {
 }
 
 // wild roaming
-function rollWild(z) { const m = rollCommon(z); return G.showcase ? m : rollRare(z, m); }
+function rollWild(z, roam) { const m = rollCommon(z); return G.showcase ? m : rollRare(z, m, roam); }
 function rollCommon(z) { if (G.showcase) return makeMon('pidgey', randi(7, 9), { shiny: false }); const tot = z.enc.reduce((s, e) => s + e[3], 0); let r = Math.random() * tot; for (const e of z.enc) if ((r -= e[3]) <= 0) return makeMon(e[0], randi(e[1], e[2])); const e = z.enc[0]; return makeMon(e[0], e[1]); }
 const wildFight = (m, biome) => script(async () => { const rare = rareAlert(m); if (rare) await rare; else { sfx('alert'); play.emotes.show(P.h.obj, 'alert', 1.8, 0.6); await wait(0.25); } await G.fight({ foes: [m], biome }); });
 let spawnT = 0;
@@ -185,7 +185,7 @@ function updWilds(dt) {
     spawnT = 1.5; let x, z, zn;
     if (A.cave) { const q = pick(CAVE_ROAM); x = q[0] + rand(-3, 3); z = q[1] + rand(-3, 3); zn = ZONE.cave; }
     else if (A.id === 'world') { const cands = [...Object.values(ZONE), ...TRAIL_ENC].filter((q) => q.grass).flatMap((q) => q.grass.map((g) => [q, g])).filter(([, g]) => Math.hypot(g[0] - P.x, g[1] - P.z) < 60); if (cands.length) { const [q, g] = pick(cands); zn = q; const a = rand(0, 6.28), r = rand(0, g[2]); x = g[0] + Math.cos(a) * r; z = g[1] + Math.sin(a) * r; } }
-    if (zn) { const d = Math.hypot(x - P.x, z - P.z); if (d > 14 && !A.blocked(x, z, 0.8) && A.inside(x, z) && (A.id !== 'world' || zn.id !== 'route1' || flag('rival1'))) { const m = rollWild(zn); if (roamRare(m, zn, x, z)) {} else if (!creatureReady(m.id)) loadCreatures([m.id]); else { const c = makeCreature(m.id, m.shiny); c.obj.scale.multiplyScalar(1.25); A.scene.add(c.obj); const w = { m, c, x, z, hx: x, hz: z, yaw: rand(0, 6), t: 0, biome: ZONE[zn.id] === zn ? undefined : zn.biome }; pose(w); G.wilds.push(w); } } }
+    if (zn) { const d = Math.hypot(x - P.x, z - P.z); if (d > 14 && !A.blocked(x, z, 0.8) && A.inside(x, z) && (A.id !== 'world' || zn.id !== 'route1' || flag('rival1'))) { const m = rollWild(zn, true); if (roamRare(m, zn, x, z)) {} else if (!creatureReady(m.id)) loadCreatures([m.id]); else { const c = makeCreature(m.id, m.shiny); c.obj.scale.multiplyScalar(1.25); A.scene.add(c.obj); const w = { m, c, x, z, hx: x, hz: z, yaw: rand(0, 6), t: 0, biome: ZONE[zn.id] === zn ? undefined : zn.biome }; pose(w); G.wilds.push(w); } } }
   }
   for (const w of G.wilds) {
     w.t -= dt; if (w.t < 0) { w.t = rand(1.5, 4); w.go = rand() < 0.6 ? { x: w.hx + rand(-3.5, 3.5), z: w.hz + rand(-3.5, 3.5) } : null; }

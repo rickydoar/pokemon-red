@@ -45,7 +45,7 @@ import kabuto from './species/kabuto.js';
 const MODS = { squirtle, pidgey, charmander };
 for (const [id, m] of Object.entries({ bulbasaur, ivysaur, venusaur, charmeleon, charizard, wartortle, blastoise, caterpie, weedle, metapod, kakuna, butterfree, beedrill, pidgeotto, spearow, rattata, raticate, ekans, pikachu, sandshrew, nidoran, clefairy, jigglypuff, zubat, oddish, paras, mankey, psyduck, abra, geodude, onix, staryu, starmie, magikarp, gyarados, omanyte, kabuto })) if (m) MODS[id] = m;
 const ready = new Set(), loading = new Map();
-for (const [f, m] of Object.entries(import.meta.glob('./species/{mew,dratini,dragonair,dragonite,chansey,scyther,tauros}.js', { eager: true, import: 'default' }))) MODS[f.slice(10, -3)] = m;
+for (const [f, m] of Object.entries(import.meta.glob(['./species/mew.js', './species/dratini.js', './species/dragonair.js', './species/dragonite.js', './species/chansey.js', './species/scyther.js', './species/tauros.js'], { eager: true, import: 'default' }))) MODS[f.slice(10, -3)] = m;
 
 export function loadCreature(id) {
   const m = MODS[id]; if (!m || ready.has(id)) return Promise.resolve();

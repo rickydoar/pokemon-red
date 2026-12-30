@@ -4,7 +4,7 @@ import { DEX, MOVES, TYPES, effectiveness, movesAt, makeMon, catchChance, evoFor
 import { ZONE } from '../../src/map.js';
 import { rng } from '../../src/core.js';
 import { RARE_IDS, RARE_MOVES, isRare, addRareTypes, addRareMoves, rareEscaped } from '../../src/rare/data.js';
-import { ODDS, rareRoll, poolOf, habitatOf, speciesIn, sourcesIn, levelsOf, forceRare, keepRare, keyOf, clearKept, makeRare } from '../../src/rare/encounters.js';
+import { ODDS, rareRoll, poolOf, habitatOf, speciesIn, sourcesIn, levelsOf, forceRare, keepRare, keyOf, clearKept, makeRare, roamTravel, resetTravel, settleRoamer, ROAM_ROLL_DISTANCE } from '../../src/rare/encounters.js';
 import { RARE_LOOK, RARE_ICONS, RARE_FX } from '../../src/rare/look.js';
 
 const errs = [];
@@ -48,6 +48,15 @@ check(makeRare('mew', zone({ enc: [['x', 99, 100, 1]] })).lv === 100, 'level cap
 forceRare('tauros', { lv: 12 }); const f = rareRoll(ZONE.cave, common); check(f.id === 'tauros' && f.lv === 12, 'forced roll');
 check(rareRoll(ZONE.cave, common, () => 0.9) === common, 'forced roll is one-shot');
 keepRare(keyOf(ZONE.route1), f); check(rareRoll(ZONE.route1, common, () => 0.9) === f, 'kept roll'); clearKept();
+
+// Roamers get one roll per stretch of travel.
+const roam = (z = ZONE.route1) => settleRoamer(rareRoll(z, common, () => 0));
+resetTravel(); roamTravel('a', 0, 0);
+check(roam() === common, 'no free roamer roll');
+roamTravel('a', 0, ROAM_ROLL_DISTANCE + 1); check(roam().id === 'mew' && roam() === common, 'one roamer roll per stretch');
+roamTravel('b', 0, 0); roamTravel('b', 900, 0); check(roam() === common, 'warps earn no roamer roll');
+forceRare('tauros'); check(roam().id === 'tauros', 'forced roamer');
+keepRare(keyOf(ZONE.route1), f); check(roam() === f, 'kept roamer'); resetTravel();
 
 // Data.
 for (const id of RARE_IDS) {

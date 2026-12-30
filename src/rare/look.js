@@ -25,7 +25,7 @@ export const RARE_LOOK = {
 };
 export const lookOf = (id) => RARE_LOOK[id];
 export const rarityOf = (id) => (id === 'mew' ? 'Mythical' : 'Rare');
-export const rareLine = (id, name, shiny) => RARE_LOOK[id].msg(shiny ? 'shining ' + name : name);
+export const rareLine = (id, name, shiny) => RARE_LOOK[id].msg(shiny ? 'shiny ' + name : name);
 
 /** Minimap mark for a roaming rare, held at the rim when out of range. */
 export function rareDot(g, x, y, c, u) {

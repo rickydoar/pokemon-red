@@ -73,11 +73,11 @@ function dolly(C, dur, o = {}) {
   S.B.shift = 0; C.camOn = true;
   S.task(dur, (k) => { if (C.camOn) S.camLock(c0.clone().lerp(c1, ease.io(k)), C.at(C.dist * 0.55, 0, 1.4 + (o.ly || 0) + (C.surge ? 1.5 : 0)), 50); });
 }
-async function dash(C, spot, { w = 0.25, d = 0.22, hop = 0.4, pal }) {
+async function dash(C, spot, { w = 0.25, d = 0.22, hop = 0.4, pal, clip = d + 0.35 }) {
   const S = C.S; C.shot('chase');
   await C.windup(w, 0.6, (k) => C.A.c.flash(pal[1], k * 0.15)); C.A.c.flash();
   dust(S, C.o.position, 6, { r: 0.5, sp: 3, dir: C.dir.clone().negate() });
-  snd('whoosh'); C.play('attack', d + 0.35); C.A.c.move = 1;
+  snd('whoosh'); C.play('attack', clip); C.A.c.move = 1;
   const a = C.mid(), b = spot.clone().setY(C.A.cy + spot.y);
   for (let i = 0; i < 5; i++) { const o = V(rand(-0.8, 0.8), rand(-0.5, 0.7), 0); streak(S, a.clone().add(o), b.clone().add(o), { c1: a.clone().lerp(b, 0.5).add(o).add(V(0, hop * 2, 0)), pal, r: 0.1 * C.K, life: d + 0.25, len: 0.7, ease: ease.in }); }
   await C.moveTo(spot, d, { hop, e: ease.in, l1: 1.4 }); C.A.c.move = 0;
@@ -306,9 +306,12 @@ async function slashMove(C) {
 async function xscissor(C) {
   const S = C.S, G = C.surge, K = (G ? 1.6 : 1.15) * bodyK(C.D), pal = BUG;
   open(C, pal, 0.35);
-  await dash(C, C.meleeSpot(0.7, 1.2), { w: 0.25, d: 0.2, hop: 0.6, pal });
+  // Scyther's own clip crosses its blades late, after two single cuts.
+  const blades = C.A.c.hd && C.A.b?.m?.id === 'scyther';
+  await dash(C, C.meleeSpot(0.7, 1.2), { w: 0.25, d: 0.2, hop: 0.6, pal, clip: blades ? 0.7 : undefined });
   C.camD({ d: G ? 1.5 : 1.25 }); await C.wait(0.04);
   const p = C.target(), q = towardCam(S, p, 0.9);
+  if (blades) for (const s of [1, -1]) { snd('blade'); gash(S, q, s * 0.5, 1.8 * K, 0.8, pal, { life: 0.3 }); C.D.c.wobble = 0.6; await C.wait(0.14); }
   const cross = (rot, k, P) => {
     snd('blade');
     for (const [i, s] of [1, -1].entries()) {

@@ -11,7 +11,7 @@ import { POST } from '../hd/shared.js';
 import { Parts, propMesh, glow, beam, TAU } from '../hd/play/kit.js';
 import { isRare, RARE_IDS } from './data.js';
 import { lookOf } from './look.js';
-import { rareRoll, forceRare, keepRare, clearKept, sourcesIn, speciesIn, keyOf, setLaterAreas, ODDS } from './encounters.js';
+import { rareRoll, roamTravel, resetTravel, settleRoamer, forceRare, keepRare, clearKept, sourcesIn, speciesIn, keyOf, setLaterAreas, ODDS } from './encounters.js';
 
 let host = null, owner = null;
 const zoneOf = new WeakMap(), told = new WeakSet(), met = new WeakSet();
@@ -20,9 +20,10 @@ const quiet = () => clock.skip || G.noRender || G.trailer;
 /** host: { play, rollWild, wildFight, trailEnc, trails } from main.js. */
 export function initRare(h) { host = h; setLaterAreas(() => G.campaign?.AREAS); }
 
-export function rollRare(z, m) {
-  if (owner !== G.S) { owner = G.S; clearKept(); }
-  const r = rareRoll(z, m);
+export function rollRare(z, m, roam) {
+  if (owner !== G.S) { owner = G.S; clearKept(); resetTravel(); }
+  roamTravel(G.area, G.player.x, G.player.z);
+  let r = rareRoll(z, m); if (roam) r = settleRoamer(r);
   if (isRare(r.id)) zoneOf.set(r, keyOf(z));
   return r;
 }

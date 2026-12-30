@@ -142,6 +142,30 @@ export const keyOf = (z) => `${z.id}:${habitatOf(z)}`;
 export const keepRare = (key, m) => { if (!kept.has(key)) kept.set(key, m); };
 export const clearKept = () => kept.clear();
 
+// Roaming Pokémon spawn several times per wild battle and again on every visit to an area. A
+// beacon would make each rare among them a find, so roamers share one roll per stretch of travel,
+// roughly the distance between two wild battles.
+export const ROAM_ROLL_DISTANCE = 120;
+const ROAM_BANK = 2;
+let bank = 0, last = null;
+export function roamTravel(area, x, z) {
+  if (last && last.area === area) {
+    const d = Math.hypot(x - last.x, z - last.z);
+    if (d < 250) bank = Math.min(ROAM_BANK, bank + d / ROAM_ROLL_DISTANCE); // longer jumps are warps
+  }
+  last = { area, x, z };
+}
+export const resetTravel = () => { bank = 0; last = null; };
+
+const lucky = new WeakMap();
+/** Settles a fresh roll that is about to roam. Returns `m`, or the ordinary roll it replaced. */
+export function settleRoamer(m) {
+  const common = lucky.get(m); if (!common) return m;
+  lucky.delete(m);
+  if (bank < 1) return common;
+  bank -= 1; return m;
+}
+
 /** Wraps the result of a wild roll. */
 export function rareRoll(z, m, rnd = Math.random) {
   if (!z?.enc?.length || !m) return m;
@@ -153,9 +177,10 @@ export function rareRoll(z, m, rnd = Math.random) {
   if (isRare(m.id)) return m;
   if (kept.size && kept.has(keyOf(z))) { const k = kept.get(keyOf(z)); kept.delete(keyOf(z)); return k; }
   const r = rnd();
-  if (r < ODDS.mew) return makeRare('mew', z, {}, rnd);
-  if (r < ODDS.mew + oddsOf(z)) { const id = choose(poolOf(z), rnd); if (id) return makeRare(id, z, {}, rnd); }
-  return m;
+  const id = r < ODDS.mew ? 'mew' : r < ODDS.mew + oddsOf(z) ? choose(poolOf(z), rnd) : null;
+  if (!id) return m;
+  const rare = makeRare(id, z, {}, rnd); lucky.set(rare, m);
+  return rare;
 }
 
 // Areas of a later campaign, when present: [{ zoneList, patches: [{ table }], surfTable }].
