@@ -18,7 +18,7 @@ for (const [k, it] of Object.entries(ITEMS)) if (it.tm) check(learnersOf(it.tm).
 for (const d of Object.values(DEX)) {
   for (const [lv, mv] of d.learn) check(canLearn(d.id, mv), `${d.id}: level ${lv} move ${mv} is incompatible`);
   if (d.evo) for (const mv of learnableMoves(d.id)) check(canLearn(d.evo[1], mv), `${d.evo[1]} loses ${mv} from ${d.id}`);
-  for (let lv = 1; lv <= 60; lv++) check(movesAt(d.id, lv).some((mv) => MOVES[mv]?.pow), `${d.id}: no attack at level ${lv}`);
+  for (let lv = 1; lv <= 100; lv++) check(movesAt(d.id, lv).some((mv) => MOVES[mv]?.pow), `${d.id}: no attack at level ${lv}`);
 }
 
 // Authored movesets: ['species', level, ['move', ...]] and the showcase party.

@@ -1,4 +1,6 @@
 import { G, count, give, flag } from './state.js';
+import { MAX_LEVEL } from './data.js';
+import { stoneEvo } from './campaign/data/index.js';
 import { DEX, ITEMS, MOVES, STATNAMES, BADGES, TYPES, expFor, useItem, nameOf, evoFor, healMon, typeColor, effectiveness } from './data.js';
 import { modal, choose, say, toast, esc, types, statusTag, hpBar, monName, dexNo, fmt, icon, onUITick, topUI } from './ui.js';
 import { canUse, grantExp, learnMove, evolve } from './battle.js';
@@ -75,12 +77,12 @@ async function party(filter) {
   if (filter && chosen) await applyItem(chosen, filter);
 }
 const clampPct = (f) => Math.max(0, Math.min(100, f * 100));
-const usable = (m, id) => { const it = ITEMS[id]; if (it.candy) return m.hp > 0 && m.lv < 60; if (it.stone) return DEX[m.id].evo?.[0] === id && m.hp > 0; if (it.tm) return canTeach(m, it.tm); return canUse(m, id); };
+const usable = (m, id) => { const it = ITEMS[id]; if (it.candy) return m.hp > 0 && m.lv < MAX_LEVEL; if (it.stone) return !!stoneEvo(DEX[m.id], id) && m.hp > 0; if (it.tm) return canTeach(m, it.tm); return canUse(m, id); };
 async function applyItem(m, id) {
   const it = ITEMS[id];
   if (it.tm) { if (!canTeach(m, it.tm)) return refuseTeach(m, it.tm); if (!await learnMove(m, it.tm, tell)) return; }
   else if (it.candy) { give(id, -1); await grantExp(m, expFor(m.lv + 1) - m.exp, tell); const e = evoFor(m); if (e) await evolve(m, e); }
-  else if (it.stone) { give(id, -1); await evolve(m, DEX[m.id].evo[1]); }
+  else if (it.stone) { give(id, -1); await evolve(m, stoneEvo(DEX[m.id], id)); }
   else { give(id, -1); sfx('heal'); await tell(useItem(m, id)); }
   G.refreshHud();
 }

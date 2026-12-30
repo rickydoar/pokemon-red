@@ -6,6 +6,8 @@
 // of a Pokémon's own type are allowed; moves tied to a body part or a signature stay restricted.
 // This module imports nothing, so data.js can use it.
 
+import { addCompat } from './campaign/data/index.js';
+
 // Moves nobody can learn. Struggle is the fallback when every move is out of PP.
 export const UNLEARNABLE = ['struggle'];
 
@@ -63,6 +65,8 @@ for (const [id, [from, list]] of Object.entries(TABLE)) {
   if (from && !POOL[from]) throw new Error(`compat: ${from} must come before ${id}`);
   POOL[id] = new Set([...(POOL[from] || []), ...list.split(' ').filter(Boolean)]);
 }
+
+addCompat(POOL, TABLE);
 
 export const COMPAT_SPECIES = Object.keys(POOL);
 export const canLearn = (species, move) => !!POOL[species]?.has(move);

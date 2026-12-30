@@ -1,5 +1,6 @@
 import { clamp, rand, randi, pick } from './core.js';
 import { canLearn } from './compat.js';
+import { addTypes, addMoves, addSpecies, addItems, addBadges } from './campaign/data/index.js';
 
 export const TYPES = {
   normal: ['#b8b09a', { rock: 0.5, steel: 0.5 }],
@@ -18,6 +19,7 @@ export const TYPES = {
   steel: ['#a7b8cc', { fire: 0.5, water: 0.5, electric: 0.5, rock: 2, steel: 0.5, fairy: 2 }],
   fairy: ['#ff9ee0', { fire: 0.5, fighting: 2, poison: 0.5, dark: 2, steel: 0.5 }],
 };
+addTypes(TYPES);
 export const typeColor = (t) => TYPES[t][0];
 export const effectiveness = (atk, defs) => defs.reduce((m, d) => m * (TYPES[atk][1][d] ?? 1), 1);
 
@@ -92,6 +94,8 @@ mv('metalclaw', 'Metal Claw', 'steel', 'p', 60, 95, 35, 'slash');
 mv('fairywind', 'Fairy Wind', 'fairy', 's', 45, 100, 30, 'wind');
 mv('moonblast', 'Moonblast', 'fairy', 's', 95, 100, 15, 'bolt');
 
+addMoves(MOVES);
+
 // species: id, dex, name, types, [hp atk def spa spd spe], catch, exp, learnset "lvl:move", evo [lvl,'id'] or ['stone','id'], dex text
 export const DEX = {};
 const sp = (id, no, name, types, base, cr, exp, learn, evo, dex) => {
@@ -145,6 +149,8 @@ sp('gyarados', 130, 'Gyarados', 'water/flying', [95, 125, 79, 60, 100, 81], 45, 
 sp('omanyte', 138, 'Omanyte', 'rock/water', [35, 45, 100, 85, 55, 35], 45, 71, '1:tackle 1:withdraw 5:watergun 10:rockthrow 13:bite 15:waterpulse', null, 'Revived from an ancient spiral fossil. It drifts with ten waving arms.');
 sp('kabuto', 140, 'Kabuto', 'rock/water', [35, 80, 90, 50, 45, 55], 45, 71, '1:scratch 1:harden 5:absorb 8:aquajet 10:rockthrow 14:rocktomb', null, 'An ancient shell-dweller revived from a dome-shaped fossil.');
 
+addSpecies(DEX, MOVES);
+
 export const ITEMS = {
   pokeball: { name: 'Poké Ball', price: 200, ball: 1, icon: '🔴', desc: 'Catches wild Pokémon.' },
   greatball: { name: 'Great Ball', price: 600, ball: 1.6, icon: '🔵', desc: 'A better ball with a higher catch rate.', need: 1 },
@@ -165,6 +171,9 @@ export const ITEMS = {
   ticket: { name: 'S.S. Ticket', key: 1, icon: '🎫', desc: 'Passage aboard a cruise ship in Vermilion City.' },
 };
 
+addItems(ITEMS);
+
+export const MAX_LEVEL = 100;
 export const expFor = (l) => (l <= 1 ? 0 : l * l * l);
 // Generous curve: low-level members catch up fast, members far ahead gain less.
 export function expGain(foe, me, trainer, active) {
@@ -178,7 +187,7 @@ export const STATNAMES = { hp: 'HP', atk: 'Attack', def: 'Defense', spa: 'Sp. At
 // Raises a mon level by level. Returns list of {lv, learn:[ids], gain:{}}
 export function addExp(m, amt) {
   const ups = []; m.exp += amt;
-  while (m.lv < 60 && m.exp >= expFor(m.lv + 1)) {
+  while (m.lv < MAX_LEVEL && m.exp >= expFor(m.lv + 1)) {
     const old = m.stats; m.lv++; m.stats = calcStats(m);
     if (m.hp > 0) m.hp = Math.min(m.stats.hp, m.hp + m.stats.hp - old.hp + Math.round(m.stats.hp * 0.25)); // level-ups also patch up a quarter of max HP
     ups.push({ lv: m.lv, learn: learnable(m, m.lv), gain: Object.fromEntries(Object.keys(old).map((k) => [k, m.stats[k] - old[k]])) });
@@ -203,6 +212,7 @@ export function movesAt(id, lv) {
 export const mkMove = (id) => ({ id, pp: MOVES[id].pp });
 let uid = Date.now();
 export const BADGES = [['boulder', 'Boulder Badge', '#a8a29a'], ['cascade', 'Cascade Badge', '#4aa8ff']];
+addBadges(BADGES);
 export function makeMon(id, lv, o = {}) {
   const m = { uid: ++uid, id, lv, exp: expFor(lv), iv: Array.from({ length: 6 }, () => o.iv ?? randi(6, 31)), moves: (o.moves || movesAt(id, lv)).map(mkMove), status: null, slp: 0, shiny: o.shiny ?? Math.random() < 1 / 150, met: o.met || '' };
   m.stats = calcStats(m); m.hp = m.stats.hp;
@@ -256,6 +266,7 @@ export function aiChoose(a, d, smart) {
   return (ok.length ? pick(ok).x : scored[0].x);
 }
 export function catchChance(m, item) {
+  if (ITEMS[item].ball >= 255) return 1;
   const bonus = m.status === 'slp' ? 2 : m.status ? 1.5 : 1;
   const a = (((3 * m.stats.hp - 2 * m.hp) * DEX[m.id].cr * ITEMS[item].ball * bonus) / (3 * m.stats.hp));
   return clamp((a / 255) * 1.35 + 0.06, 0.05, 0.97);
