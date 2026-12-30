@@ -39,6 +39,9 @@ export function release(A) {
   return seen.size;
 }
 
+/** Forgets an area that will not be drawn again. */
+export function forget(A) { owned.delete(A); const i = recent.indexOf(A); if (i >= 0) recent.splice(i, 1); }
+
 /** Call while an area is in use. */
 export function touch(A) {
   if (recent[0] === A) return;

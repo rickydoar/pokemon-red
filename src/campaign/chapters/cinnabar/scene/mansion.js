@@ -11,7 +11,8 @@ function floor(fl, look, build, o) {
   return {
     shell: false, doors: false,
     build(ctx) {
-      R = createManor(ctx, fl, look);
+      const built = (R = createManor(ctx, fl, look));
+      ctx.A.onRelease = () => { if (R === built) R = null; };
       build(R);
       for (const d of R.plan.doors) if (d.kind) shutter(R, d, !!o.lab);
       statues(R, o.statues, o.stone);

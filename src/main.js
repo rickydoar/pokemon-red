@@ -31,7 +31,9 @@ import { createPlay, initNpc, initFollower } from './hd/play/index.js';
 import { FollowCam, canFollow } from './hd/play/controls.js';
 import { detour } from './hd/play/detour.js';
 import { createExplore, TRAIL_ENC, trailEnc, CAVE_ROAM, caveWild } from './hd/explore/index.js';
-import { createCampaign, isCampaign } from './campaign/runtime.js';
+import { createCampaign, isCampaign, loadArea, areaReady } from './campaign/runtime.js';
+import { holding, settled } from './lazy.js';
+import { residency, releaseIdle } from './hd/gfx/residency.js';
 import { debugStage } from './campaign/debug.js';
 
 // ================= renderer =================
@@ -112,7 +114,9 @@ function place(id, x, z, yaw) {
   G.view = worldView; G.refreshNpcs(); syncFollower(true); updateZone(); updateCam(1, true);
 }
 G.warp = async (id, x, z, yaw) => {
+  const code = G.areas[id] ? null : loadArea(id);
   sfx('door'); const through = !!play.walkDir, wiped = await play.doorOut(id); if (!wiped) { play.walkDir = null; await fade(1); }
+  if (code && !areaReady(id)) try { await code; } catch (e) { console.error(e); if (wiped) await play.doorIn(false); else await fade(0); toast('That area could not be loaded. Check your connection and reload the page.'); return; }
   const A = getArea(id); if (x === undefined) { const s = A.spawn || A.ends.west.spawn; x = s.x; z = s.z; yaw = A.camp?.yaw ?? Math.PI; }
   await loadCreatures(needs(id, x, z)); place(id, x, z, yaw); if (wiped) await play.doorIn(through); else await fade(0);
   const f = await onEnter(A); if (f) await f();
@@ -386,7 +390,9 @@ function enterQuietly() {
 }
 const trailer = () => { getArena('meadow'); return runTrailer({ world, cam: camera, time: () => clock.t, enter: enterQuietly, leave: () => { G.busy = false; G.toTitle(); } }); };
 async function start(S) {
+  const code = loadArea(S.area);
   await fade(1, '#000', 500); clearTitle(); G.S = S; G.mode = 'play'; G.busy = false; document.body.className = 'play';
+  if (!areaReady(S.area)) try { await code; } catch (e) { console.error(e); await showTitle(); await fade(0); toast('Your saved area could not be loaded. Check your connection and reload the page.'); return; }
   const A = getArea(S.area), p = S.pos && (A.navInside || A.inside)(S.pos.x, S.pos.z) ? S.pos : A.spawn || A.ends.west.spawn;
   await loadCreatures(needs(S.area, p.x, p.z));
   place(S.area, p.x, p.z, Math.PI); if (!A.indoor && S.pos) { C.yaw = S.yaw; P.yaw = S.yaw + Math.PI; } G.refreshHud(); updateCam(1, true); await fade(0, '#000', 500);
@@ -431,9 +437,9 @@ if (params.has('showcase') || params.has('trailer')) {
 if (params.has('debug')) {
   const flush = () => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); });
   const D = (window.DBG = {
-    gfx, settled: levelsReady,
-    G, clock, audio, flag, topUI, uiOpen, waypoint, findPath, makeMon, addMon, give, draw, POST, U, place, start, newState, popUI, get fol() { return fol; }, play, chase, talk: (id) => { interact(G.npcs.find((n) => n.id === id) || fol); }, run: (fn) => { script(fn); }, enterQuietly, trailer, shot: (name) => { G.trailer = true; G.trailerShot = name; document.body.className = 'cinematic'; playShot(world, camera, trailerShots().find((s) => s.name === name), () => clock.t).then(() => (G.trailerShot = 'done')); },
-    async adv(sec, dt = 0.05) { G.manual = true; for (let t = 0; t < sec; t += dt) { step(dt); await flush(); } },
+    gfx, settled: levelsReady, load: (id) => camp.load(id), residency, releaseIdle,
+    G, clock, audio, flag, topUI, uiOpen, waypoint, findPath, makeMon, addMon, give, draw, POST, U, place: (id, ...a) => { if (!G.areas[id] && !areaReady(id)) throw new Error(`DBG.place: await DBG.load('${id}') first`); return place(id, ...a); }, start, newState, popUI, get fol() { return fol; }, play, chase, talk: (id) => { interact(G.npcs.find((n) => n.id === id) || fol); }, run: (fn) => { script(fn); }, enterQuietly, trailer, shot: (name) => { G.trailer = true; G.trailerShot = name; document.body.className = 'cinematic'; playShot(world, camera, trailerShots().find((s) => s.name === name), () => clock.t).then(() => (G.trailerShot = 'done')); },
+    async adv(sec, dt = 0.05) { G.manual = true; for (let t = 0; t < sec; t += dt) { if (holding()) await settled(); step(dt); await flush(); } if (holding()) await settled(); },
     resume() { G.manual = false; },
     press(code) { input.pressed.add(code); },
     async skip(max = 2000) { for (let i = 0; i < max && G.busy && !topUI(); i++) await D.adv(0.05); },

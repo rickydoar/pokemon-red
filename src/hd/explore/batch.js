@@ -57,13 +57,13 @@ export function getBatch() {
     m.userData.noReflect = true; buf[key].meshes.push(m); group.add(m); return m;
   };
   const solid = mesh('solid', true), leaf = mesh('leaf', true), fx = mesh('fxs', false, 5);
-  const mats = new Map();
+  const mats = new WeakMap(); let plain = null;
   let live = [], dirty = false;
   shared = {
     slots, group,
     attach(scene, cave) {
       let M = mats.get(scene);
-      if (!M) { const cu = cave ? caveUniforms(scene) : null; M = cu ? createMats(slots, cu) : (mats.get(0) || createMats(slots)); if (!cu) mats.set(0, M); mats.set(scene, M); }
+      if (!M) { const cu = cave ? caveUniforms(scene) : null; M = cu ? createMats(slots, cu) : (plain ||= createMats(slots)); mats.set(scene, M); }
       solid.material = M.solid; solid.customDepthMaterial = M.solidD; leaf.material = M.leaf; leaf.customDepthMaterial = M.leafD; fx.material = M.fx;
       if (group.parent !== scene) scene.add(group);
     },

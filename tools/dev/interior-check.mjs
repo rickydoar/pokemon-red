@@ -15,7 +15,8 @@ export default async ({ eval: ev, step, shot }) => {
     document.getElementById('ui').style.visibility = 'hidden';
 
     const { define, AREAS } = await import('/src/campaign/registry.js');
-    const { SCENES } = await import('/src/campaign/scenes.js');
+    const { SCENES, loadScenes } = await import('/src/campaign/scenes.js');
+    await loadScenes();
     const { STYLES, roomShell, caveShell } = await import('/src/campaign/build/interior.js');
     const { Area } = await import('/src/map.js');
     const PI = Math.PI;

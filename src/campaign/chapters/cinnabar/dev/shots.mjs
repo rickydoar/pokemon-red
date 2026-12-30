@@ -27,6 +27,7 @@ export default async ({ eval: ev, step, shot, page }) => {
   if (!process.env.HUD) await page.addStyleTag({ content: '#ui{display:none!important}' });
   for (const [a, name, x, z, yaw, pitch, dist] of list) {
     const r = await ev(async ([a, x, z, yaw, pitch, dist, hide]) => {
+      await DBG.load?.(a);
       const G = DBG.G, t0 = performance.now(), fresh = !G.areas[a];
       DBG.place(a, x, z, yaw);
       const ms = Math.round(performance.now() - t0);

@@ -2,10 +2,12 @@
 // ?s=land&area=k_route5 previews a real campaign area instead.
 import { define, AREAS } from '/src/campaign/registry.js';
 import { buildArea } from '/src/campaign/build/index.js';
+import { loadScenes } from '/src/campaign/scenes.js';
 import { makeHuman } from '/src/models.js';
 import { SAMPLES } from './land-samples.js';
 
 export default async (lab) => {
+  await loadScenes();
   const red = makeHuman('red');
   let views = {};
   lab.samples = Object.keys(SAMPLES);

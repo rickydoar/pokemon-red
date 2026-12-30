@@ -8,6 +8,8 @@ node tools/dev/shot.mjs '?debug' /tmp/out script.mjs --w 960 --h 540
 ```
 
 - `node tools/dev/touch.mjs '?debug' /tmp/out tools/dev/touch-play.mjs [--w 844 --h 390]` runs a script in an emulated phone with real touch events. The other scripts are `touch-flow.mjs` (New Game through the first battle), `touch-menus.mjs` and `touch-battle.mjs`.
+- `node tools/dev/campaign-bench.mjs [--q high,low] [--ch vermilion] [--areas id,id] [--arenas]` measures draw calls and triangles across the later campaign and lists outliers. `--startup --against <url or dist dir>` compares startup and memory, `--tour [--fight]` follows memory over a long session, and `--dist dist` serves a production build.
+- `node tools/dev/touch.mjs '?debug' /tmp/out tools/dev/touch-campaign.mjs` smoke-tests campaign areas, prompts, menus, a gym battle and the ending by touch.
 - Scenes: `mon.js`, `vfx.js`, `room.js` and `world.js`. A custom scene is a module in this folder, loaded with `?s=<name>`.
 - `node tools/dev/bench.mjs` measures draw calls, triangles and CPU frame time. `node tools/dev/shot.mjs '?debug&pr=0.5' /tmp/gfx tools/dev/gfx-check.mjs` walks through the graphics menu, and `node tools/dev/gfx-touch.mjs /tmp/gfx-touch` does the same by touch on emulated phones.
 - A script exports `default async ({ eval, step, shot, page, out }) => {}`.

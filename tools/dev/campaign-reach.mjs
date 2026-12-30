@@ -10,6 +10,7 @@ export default async ({ eval: ev, step }) => {
     for (const D of Object.values(G.campaign.AREAS)) {
       if (D.standard || (ch && D.chapter !== ch) || (only && !only.split(',').includes(D.id))) continue;
       for (const b of D.blocks) G.S.flags[b.key] = 1;
+      await DBG.load?.(D.id);
       const t0 = performance.now(); DBG.place(D.id, D.start.x, D.start.z, 0); const A = G.area, ms = Math.round(performance.now() - t0);
       const bad = [];
       const chk = (what, x, z, tol = 2.5) => {

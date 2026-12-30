@@ -12,6 +12,7 @@ export const mirrorReach = () => (KNOBS.refl === 'low' ? 0.6 : 1);
 /** `built` false makes a reflection that stays off until the live setting asks for one. */
 export function createReflection(waterY, visible, built = true) {
   const rt = new THREE.WebGLRenderTarget(256, 256, { type: THREE.HalfFloatType, depthBuffer: true, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter });
+  rt.mirror = true; // redrawn every frame, so it may be freed while unused
   const cam = new THREE.PerspectiveCamera();
   cam.userData.waterReflection = true;
   const uniforms = { uRefl: { value: rt.texture }, uReflMat: { value: new THREE.Matrix4() }, uReflOn: { value: 0 } };

@@ -54,19 +54,22 @@ function single(m) {
   return [e[12], e[13], e[14]];
 }
 
-/** opts.ground: height fields under the scenery, used to bound shadow lengths. */
+/** opts.ground: height fields under the scenery, used to bound shadow lengths. 
+ * opts.floor: one height instead, for interiors; there nothing is dropped for distance alone. */
 export function createCulling(area, opts = {}) {
   const scene = area.scene, items = [], pending = [];
   const sun = area.light?.sun, shadow = sun?.shadow, shadowFar = shadow?.camera.far || 140;
   const nearCam = shadow?.getCamera?.(0);
   const cascades = shadow?.isSunLightShadow && shadow._cascadeData?.length === 2 ? [shadow.getFrustum(0), shadow.getFrustum(1)] : null;
   let floor = null, floorMade = false;
-  const ground = () => { if (!floorMade) { floorMade = true; floor = groundFloor(opts.ground || []); } return floor; };
+  const indoor = opts.floor !== undefined;
+  const ground = () => { if (!floorMade) { floorMade = true; floor = indoor ? () => opts.floor : groundFloor(opts.ground || []); } return floor; };
 
   /**
    * root: a subtree of scenery. o.lod: build coarser levels. o.far: draw distance for low scenery.
    * o.near: distance at which the middle level takes over.
    * o.group(geometry): optional function mapping a vertex to its own cell; o.each is the height of one such cell.
+   * o.cell: size of the cells a wide mesh is split into.
    */
   function add(root, o = {}) {
     root.updateMatrixWorld(true);
@@ -85,13 +88,13 @@ export function createCulling(area, opts = {}) {
       const it = { m, box, h, span, fixed, mask: m.layers.mask, cast: m.castShadow, lvl: 0, ranges: null, o, key, off: off || [0, 0, 0],
         fx: mat.transparent, far: o.far ? (h > 14 ? Math.max(o.far, 420) : h > 7 ? o.far * 1.3 : o.far) * QK : 0,
         // limit for scenery that has none, used only when the draw distance knob is lowered
-        low: !o.far && h <= 14 ? (h > 7 ? 400 : 300) * QK : 0,
+        low: !indoor && !o.far && h <= 14 ? (h > 7 ? 400 : 300) * QK : 0,
         refl: !m.userData.noReflect && h > (o.reflMin ?? 1.2),
         B: flat(box), pad: null, cells: null, lod: false, floor: null, fdir: null };
       const plain = fixed && g.index && !mat.transparent && !g.groups.length && !Object.keys(g.morphAttributes).length && g.drawRange.start === 0 && g.drawRange.count === Infinity;
       const depthOk = !m.customDepthMaterial || key === 'hd|cape-solid';
       it.lod = !!(o.lod && fixed && g.index && g.attributes.normal && g.attributes.color && solid(g, key) && !mat.transparent && depthOk && tris(g) > 1500 && !g.groups.length);
-      it.split = !!(plain && (o.group || (span >= SPLIT && tris(g) > 2000)));
+      it.split = !!(plain && (o.group || (span >= (o.cell ? o.cell * 1.75 : SPLIT) && tris(g) > 2000)));
       if (it.lod || it.split) pending.push(it);
       if (fixed) m.intersectsFrustum = (f) => test(it, f);
       items.push(it);
@@ -131,7 +134,7 @@ export function createCulling(area, opts = {}) {
       const R = reach(hi, it.key);
       if (R) {
         yield;
-        const C = buildCells(hi, lists, R, { size: CELL, off: it.off, parts: A, group: it.o.group?.(hi) || groupOf(hi) },
+        const C = buildCells(hi, lists, R, { size: it.o.cell || CELL, off: it.off, parts: A, group: it.o.group?.(hi) || groupOf(hi) },
           [VIEW, it.cast ? [0, L_SHADE] : null, it.cast && cascades ? [L_SHADE, L_ROUGH] : null, it.refl ? [1, 2, L_DISTANT] : null]);
         if (C) { it.cells = C; c = C.geometry; ranges = C.ranges; it.floor = it.fdir = null; }
       }
@@ -269,7 +272,7 @@ export function createCulling(area, opts = {}) {
 
   function castCells(it, C, i) {
     const B = C.box, p = C.passes[i + 1], sel = p.sel, F = floors(it);
-    const fine = i === 0 && it.lvl === 0 && it.d < 12 * sk, reachFine = 12 * sk * (it.o.group ? 1 : CELL_FINE), lim = sk < 1 || it.o.group ? reachOf(it) : 0;
+    const fine = i === 0 && it.lvl === 0 && it.d < 12 * sk, reachFine = 12 * sk * (it.o.group ? 1 : CELL_FINE), lim = !indoor && (sk < 1 || it.o.group) ? reachOf(it) : 0;
     for (let c = 0, o = 0; c < C.n; c++, o += 6) {
       if (!hits(lcut[i], B, o) || !casts(i, B, o, F[c], SLACK)) { sel[c] = -1; continue; }
       let l = i ? L_ROUGH : L_SHADE;
@@ -323,7 +326,7 @@ export function createCulling(area, opts = {}) {
         const l = level(d, nearOf(it), it.lvl);
         if (l !== it.lvl) { it.lvl = l; const q = it.ranges[VIEW[l]]; m.geometry.setDrawRange(q[0], q[1]); }
       }
-      if (it.cast) {
+      if (it.cast && !indoor) {
         let on = d < reachOf(it);
         if (on) {
           const len = (it.h + 3) / sy;

@@ -38,7 +38,7 @@ export function buildArea(D, standard) {
   A.spawn = { ...D.start };
   A.keepPockets = !!D.pockets;
 
-  const scene = SCENES[D.id] || {};
+  const scene = SCENES[D.id] || {}, models = D.blocks.map((b) => b.model);
   if (D.land) buildLand(A, D, scene); else buildInteriorShell(A, D, scene);
 
   for (const n of D.signs || []) buildSign(A, n.x, n.z, n.yaw, n.text);
@@ -56,5 +56,7 @@ export function buildArea(D, standard) {
   A.navBlocked = (x, z, r) => { for (const [ox, oz] of [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]]) for (const c of A.near(x + ox * r, z + oz * r)) if (!c.passable && A.hitTest(c, x, z, r)) return true; return false; };
   A.syncBlocks();
   if (D.tick) A.updaters.push((dt) => { if (G.area === A && G.mode === 'play') D.tick(G.campaign.api, dt, A); });
+  // models a scene hung on the shared definition would keep this build alive
+  A.unbuild = () => D.blocks.forEach((b, i) => { if (b.model !== models[i]) { if (models[i]) b.model = models[i]; else delete b.model; } });
   return guardArea(A);
 }

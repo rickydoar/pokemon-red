@@ -3,7 +3,8 @@ import { Batch, worldMats, rng, fbm, smooth, surface, glowTex, G as GEO } from '
 import { daylight, indoorLight, pointLight, mountains, waterMat, Foliage, wind, vegLib, inst, crystalMat } from './env.js';
 import { particles, textPlane, Area, fountain } from './world.js';
 import { addMat } from './fx.js';
-import { buildArena, MORE_ARENAS } from './hd/arenas/index.js';
+import { buildArena, MORE_ARENAS, arenaReady, loadArena } from './hd/arenas/index.js';
+import { reside } from './hd/gfx/residency.js';
 
 // Arena layouts. Combatants stand on the Z axis: the player at +Z, the foe at -Z.
 const BIOMES = {
@@ -17,7 +18,9 @@ const BIOMES = {
 };
 Object.assign(BIOMES, MORE_ARENAS);
 const cache = {};
-export function getArena(id) { id = BIOMES[id] ? id : 'meadow'; return (cache[id] ||= build(id, BIOMES[id])); }
+export { arenaReady, loadArena };
+const evict = (A) => { delete cache[A.biome]; };
+export function getArena(id) { id = BIOMES[id] ? id : 'meadow'; const A = (cache[id] ||= build(id, BIOMES[id])); reside(A, 'arena', evict); return A; }
 
 function build(id, B) {
   const A = new Area('arena-' + id), S = A.scene, R = rng(id.length * 131), r = (a = 0, b = 1) => a + R() * (b - a);

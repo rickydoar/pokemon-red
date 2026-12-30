@@ -3,12 +3,13 @@ import { clamp, smooth } from '../../core.js';
 // Shared geometry of a waterfall so the plunge churn on the water matches the falling sheet.
 
 const registry = [];
-export function registerField(F) { if (!registry.includes(F)) registry.push(F); if (registry.length > 4) registry.shift(); }
+// Held weakly, so fields of released areas can be collected.
+export function registerField(F) { if (!registry.some((r) => r.deref() === F)) registry.push(new WeakRef(F)); if (registry.length > 4) registry.shift(); }
 // The most recent field whose terrain actually carries this waterfall.
 export function fieldAt(x, z, top) {
   for (let i = registry.length - 1; i >= 0; i--) {
-    const F = registry[i];
-    if (F.contains(x, z) && [[4, 0], [-4, 0], [0, 4], [0, -4]].some(([a, b]) => Math.abs(F.height(x + a, z + b) - top) < 2.5)) return F;
+    const F = registry[i].deref();
+    if (F && F.contains(x, z) && [[4, 0], [-4, 0], [0, 4], [0, -4]].some(([a, b]) => Math.abs(F.height(x + a, z + b) - top) < 2.5)) return F;
   }
   return null;
 }
