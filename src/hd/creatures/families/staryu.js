@@ -1,3 +1,4 @@
+import { flatShiny } from '../../../shiny/palette.js';
 // Shared construction, shading, effects and motion for Staryu and Starmie.
 // Their crisp ridged stars, ribbed gold settings and cut gems are generated here as one
 // skinned mesh; the kit supplies the skeleton, clip playback and the public creature API.
@@ -716,6 +717,7 @@ function makeRig(S, name, bones, a0, a1, soft) {
  *        build(M, api), motion, anim }
  */
 export function starCreature(cfg) {
+  cfg.shinyPal = flatShiny(cfg.pal, cfg.shinyPal, cfg.id, 'body');
   const bones = [['root', null, [0, -cfg.cy, 0]], ['core', 'root', [0, 0, 0]]];
   const rigs = [makeRig(cfg.front, 'f', bones, ...(cfg.flex || [0.27, 0.37, 0.05]))];
   if (cfg.rear) rigs.push(makeRig(cfg.rear, 'b', bones, ...(cfg.flexRear || cfg.flex || [0.27, 0.37, 0.05])));
@@ -863,7 +865,7 @@ export function starCreature(cfg) {
 
   const mod = creature({
     id: cfg.id, size: cfg.size, hover: cfg.hover, height: top, center: cfg.cy, radius: cfg.radius || cfg.front.R * 0.8,
-    base: cfg.pal.body, res: 0.02, tris: 100, mouthBone: 'core', mouthAt: [0, cfg.cy, cfg.gem.z + cfg.gem.h + 0.04],
+    base: cfg.pal.body, ownShiny: true, res: 0.02, tris: 100, mouthBone: 'core', mouthAt: [0, cfg.cy, cfg.gem.z + cfg.gem.h + 0.04],
     build(S) {
       for (const [n, par, p] of bones.slice(1)) S.bone(n, par, [p[0], p[1] + cfg.cy, p[2]]);
       S.ball([0, cfg.cy, 0], 0.08, { bone: 'core' }); // placeholder; the real mesh is generated at load

@@ -319,7 +319,7 @@ export default make({
     skin: { c: 0xc08858, c2: 0xa87048, lo: 0, hi: 0.8 },
     nose: { c: 0xf8c8c8, c2: 0xe8a0a8 },
   },
-  shiny: { base: { c: 0xdcf0b8, c2: 0xbcd49a } },
+  shiny: { base: { c: 0xa8e0a0, c2: 0x86c888 }, skin: { c: 0x8a6a50, c2: 0x70543e } },
   line: 0x3a2018, lineCol: [0x6a4a38, 0x4a5a34], ao: 0xe0c0c0, glow: 0xff9060,
   shade: { rim: 0.4, soft: 0.22, ramp: -0.1, shade: 0xfff0f0 },
   glslHead: HEADGLSL, glsl: bodyGLSL(), build, parts, anim, rig,

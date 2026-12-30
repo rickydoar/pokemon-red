@@ -6,7 +6,7 @@ const v3 = (a) => (a.isVector3 ? `vec3(${f(a.x)},${f(a.y)},${f(a.z)})` : `vec3($
 
 export const PALETTES = {
   normal: { skin: 0xfa8430, skin2: 0xf06c28, belly: 0xffe6a6, belly2: 0xfbd48c, line: 0x4a160c, iris: 0x1c93b4, iris2: 0x6fe0dc, iris3: 0x0c3d63 },
-  shiny: { skin: 0xfbc52c, skin2: 0xf2a81e, belly: 0xfff3cc, belly2: 0xfbe6b0, line: 0x5c3006, iris: 0x2a7ccc, iris2: 0x7ccdf4, iris3: 0x12306a },
+  shiny: { skin: 0xffd21e, skin2: 0xf6b414, belly: 0xfff6dc, belly2: 0xfcecc0, line: 0x5c3a06, iris: 0x2a7ccc, iris2: 0x7ccdf4, iris3: 0x12306a },
 };
 
 function frame(n) {
@@ -230,7 +230,7 @@ export function makeSkin(meta, shiny) {
 
 // Thin inverted-hull outline, sized to match the other creatures.
 export function makeOutline(meta, shiny, skin) {
-  const m = new THREE.MeshBasicMaterial({ color: shiny ? 0x7a4a10 : 0x7a2a14, side: THREE.BackSide });
+  const m = new THREE.MeshBasicMaterial({ color: shiny ? 0x7a5410 : 0x7a2a14, side: THREE.BackSide });
   m.customProgramCacheKey = () => 'charmander-outline';
   m.onBeforeCompile = (s) => {
     s.uniforms.uFace = skin.userData.u.uFace;

@@ -44,7 +44,7 @@ const FACE = [
 
 const PAL = {
   normal: { brown: 0xb97c43, brownD: 0x8c5431, brownL: 0xd9a05e, cream: 0xf7e7b6, creamD: 0xdcc092, beak: 0xe6a3ad, beakD: 0xc07a8c, foot: 0xe6a2aa, footD: 0xbf788a, mask: 0x2c2230 },
-  shiny: { brown: 0xb3a23e, brownD: 0x7f7628, brownL: 0xd8c862, cream: 0xf8eebd, creamD: 0xdfcd92, beak: 0xe9cf68, beakD: 0xbf9f40, foot: 0xe6cb66, footD: 0xbb9c40, mask: 0x2e2a22 },
+  shiny: { brown: 0xe8b418, brownD: 0xb07e10, brownL: 0xfad850, cream: 0xe0ecf6, creamD: 0xacc0d8, beak: 0xf0a060, beakD: 0xc87840, foot: 0xf0a060, footD: 0xc87840, mask: 0x2e2a30 },
 };
 
 const VHEAD = `attribute vec4 aD; attribute vec4 aE; varying vec4 vD; varying vec4 vE; uniform vec4 uFluff;`;

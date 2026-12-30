@@ -511,7 +511,7 @@ export default turtle({
   setup: (c, an, B) => cannonJets(c, an, B, { muzzle: GL - 0.02, dir: GD, r: GR * 0.75, reach: 0.45 }), model, glsl,
   pal: {
     normal: { skin: 0x5f9ee6, deep: 0x3f74c8, shell: 0x9a6238, shell2: 0xb47c4a, groove: 0x4e2c18, rim: 0xf4f1e8, belly: 0xf0d898, bellyLine: 0xa88650, iris: 0x5a2a18, iris2: 0xa85a30, claw: 0xfbf8f0, acc: 0xf0dca8, acc2: 0xd8dee8, acc3: 0x9aa4b4, line: 0x1e2e60, lineShell: 0x44261a, line3: 0x3a4258 },
-    shiny: { skin: 0xa48ae0, deep: 0x7a62c0, shell: 0x6a8a50, shell2: 0x88a868, groove: 0x2e4222, belly: 0xf0dca8, line: 0x34286a, lineShell: 0x26381c },
+    shiny: { skin: 0xb06ad8, deep: 0x8444b4, shell: 0x5e8a48, shell2: 0x7eaa60, groove: 0x28401e, belly: 0xf6e2b4, acc: 0xf0c860, acc2: 0xf2d27a, acc3: 0xc09a40, line: 0x46186a, lineShell: 0x22381a, line3: 0x6a4c18 },
   },
   rig: { pivot: SC, armDir: AD, armBend: AB, maxEl: 0.3, maxYaw: 0.45, liftRelax: 0.1, jaw: 0.4, jawPow: 1.4, gunDir: GD, puff: 0.03, stretch: 1.12, shuffle: 0.07, liftOut: 0.02, wrist: 0.25, headTuck: [0, -0.05, -0.04], gunExt: 0.035, gunKick: 0.04, converge: 0.35, aimY: 0.12, aimComp: 0.6, wagRate: 10 },
   anim: { rest: { hy: -0.02, hup: -0.01, az: 0.5, el: -0.75, bd: 0.6, tw: 0.35 }, cadence: [6, 9], stiff: 0.8, jiggle: 0.6, look: 0.4, loco, clips, fidgets },

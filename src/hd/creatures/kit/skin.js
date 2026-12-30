@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { toon } from '../../shared.js';
+import { shinyOf, generatedEyes } from '../../../shiny/palette.js';
 
 const f = (v) => (+v).toFixed(5);
 const v3 = (a) => `vec3(${f(a[0] ?? a.x)},${f(a[1] ?? a.y)},${f(a[2] ?? a.z)})`;
@@ -159,24 +160,24 @@ function code(def, S, nl) {
 export function makeSkin(def, S, nl, shiny) {
   const C = (h) => new THREE.Color(h), z = () => ({ value: new THREE.Vector4() });
   const pal = [], pal2 = [], mat = [];
-  const over = shiny ? def.shiny || {} : {};
+  const look = shiny ? shinyOf(def) : null, over = look ? look.pal : {};
   const entries = [['base', def.base], ...S.layers.map((k) => [k, def.colors[k]])];
   for (let i = 0; i < 9; i++) {
     let [k, e] = entries[i] || ['', 0]; e = typeof e === 'object' ? e : { c: e };
     let o = over[k]; if (o !== undefined) e = { ...e, c2: undefined, ...(typeof o === 'object' ? o : { c: o }) };
     pal.push(C(e.c)); pal2.push(C(e.c2 ?? e.c)); mat.push(new THREE.Vector4(e.spec || 0, e.glow || 0, e.lo ?? 0, e.hi ?? 1));
   }
-  const E = { ...(S.face.eyes || {}), ...(shiny ? def.shinyEyes : null) }, M = S.face.mouth || {};
+  const E = { ...(S.face.eyes || {}), ...(look ? look.eyes || (look.generated ? generatedEyes(S.face.eyes, def) : null) : null) }, M = S.face.mouth || {};
   const iris = C(E.color ?? 0x6a3a20);
   const u = {
     uPal: { value: pal }, uPal2: { value: pal2 }, uMat: { value: mat },
     uIris: { value: iris }, uIris2: { value: E.color2 !== undefined ? C(E.color2) : iris.clone().lerp(C(0xffffff), 0.35) }, uIris3: { value: E.color3 !== undefined ? C(E.color3) : iris.clone().multiplyScalar(0.3) },
-    uWhite: { value: C(E.white ?? 0xfffcf6) }, uLine: { value: C(def.line ?? 0x3a1c18) }, uMouth: { value: C(M.inside ?? 0x8a2a30) }, uTongue: { value: C(M.tongue ?? 0xf08a88) },
-    uGlowC: { value: C(def.glow ?? 0xfff0c0) }, uAO: { value: C(def.ao ?? 0xc8a0b0) },
+    uWhite: { value: C(E.white ?? 0xfffcf6) }, uLine: { value: C(look?.line ?? def.line ?? 0x3a1c18) }, uMouth: { value: C(M.inside ?? 0x8a2a30) }, uTongue: { value: C(M.tongue ?? 0xf08a88) },
+    uGlowC: { value: C(look?.glow ?? def.glow ?? 0xfff0c0) }, uAO: { value: C(look?.ao ?? def.ao ?? 0xc8a0b0) },
     uEye: z(), uEye2: { value: new THREE.Vector4(0, 0, 0, 1) }, uFace: z(), uFlash: z(),
   };
   return toon({
-    character: true, rim: 0.5, ramp: -0.05, soft: 0.16, spec: 0.03, gloss: 16, shade: 0xfff4f4, amb: 1.3, ...(def.shade || {}),
+    character: true, rim: 0.5, ramp: -0.05, soft: 0.16, spec: 0.03, gloss: 16, shade: 0xfff4f4, amb: 1.3, ...(def.shade || {}), ...(look?.shade !== undefined ? { shade: look.shade } : {}),
     key: 'kit-' + def.id, uniforms: u,
     vhead: 'attribute vec4 aAux; attribute vec4 aP0; attribute vec4 aP1; varying vec4 vAux; varying vec4 vP0; varying vec4 vP1;',
     vert: 'vAux=aAux; vP0=aP0; vP1=aP1;', fhead: code(def, S, nl).fhead, frag: code(def, S, nl).frag, outc: OUTC,
@@ -187,8 +188,9 @@ const outlines = new Map();
 export function makeOutline(def, shiny) {
   const key = def.id + (shiny ? 's' : '');
   if (outlines.has(key)) return outlines.get(key);
-  const b = (shiny && def.shiny?.base) || def.base, c = new THREE.Color(def.outline ?? (typeof b === 'object' ? b.c : b));
-  if (def.outline === undefined) c.multiplyScalar(0.22);
+  const look = shiny ? shinyOf(def) : null, line = look ? look.outline : def.outline;
+  const b = (look && look.pal.base) || def.base, c = new THREE.Color(line ?? (typeof b === 'object' ? b.c : b));
+  if (line === undefined) c.multiplyScalar(0.22);
   const m = new THREE.MeshBasicMaterial({ color: c, side: THREE.BackSide });
   m.customProgramCacheKey = () => 'kit-outline';
   m.onBeforeCompile = (s) => {

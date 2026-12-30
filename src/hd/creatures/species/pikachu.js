@@ -378,9 +378,9 @@ export default mon({
   res: 0.0042, tris: 15000, floor: 0, blend: 0.04, skinSoft: 0.02,
   base: { c: 0xffdc2e, c2: 0xfdc722, lo: 0.05, hi: 0.7 },
   colors: { red: 0xf23c2c, brown: 0x93552a, dark: 0x2a2428, mask: 0xffdc2e },
-  shiny: { base: { c: 0xffbb2c, c2: 0xfaa020 }, red: 0xe8342a, brown: 0x7c3c1c, mask: 0xffbb2c },
-  face: { iris: [0x2c1c1a, 0x6a4434, 0x150e10] },
-  line: 0x4a2410, outline: 0x7a4410, outlineShiny: 0x7a3810, ao: 0xe2aa90, glow: 0xffe040,
+  shiny: { base: { c: 0x7cc8ff, c2: 0x58a8f0 }, red: 0xffc21a, brown: 0x34509a, mask: 0x7cc8ff },
+  face: { iris: [0x2c1c1a, 0x6a4434, 0x150e10], shinyIris: [0x1a1c34, 0x3a4478, 0x0c0e1c] },
+  line: 0x4a2410, outline: 0x7a4410, outlineShiny: 0x24447e, ao: 0xe2aa90, glow: 0xffe040,
   shade: { shade: 0xffe6d0, rim: 0.45 },
   build, skin, extra, rig,
   anim: {

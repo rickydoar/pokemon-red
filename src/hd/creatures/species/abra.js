@@ -334,7 +334,7 @@ const def = {
   res: 0.006, tris: 3000, skinSoft: 0.02, aoReach: 0.12, faceGroups: ['head'],
   base: { c: 0xf8c43a, c2: 0xeaa62a, lo: 0.1, hi: 0.8 },
   colors: { armor: { c: 0x9a7468, c2: 0x7c5a54 }, dark: 0x352a2c, cream: 0xfff0b8 },
-  shiny: { base: { c: 0xfbea7a, c2: 0xf4d060 }, armor: { c: 0x9c7466, c2: 0x7e5a52 }, cream: 0xfff8dc },
+  shiny: { base: { c: 0xf890c0, c2: 0xe86ca8 }, armor: { c: 0x7a5a9a, c2: 0x5e4480 }, cream: 0xffe4f0 },
   line: 0x3a2410, outline: 0x5a3a14, ao: 0xd8b0a0, glow: 0xff70d0, shade: { spec: 0 },
   build, surfaces, rig,
   anim: {

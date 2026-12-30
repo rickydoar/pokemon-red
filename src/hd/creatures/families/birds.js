@@ -1,3 +1,4 @@
+import { flatShiny } from '../../../shiny/palette.js';
 // Shared toolkit for the bird family (Pidgeotto, Spearow) and Zubat.
 // Bodies are sculpted with the creature kit. Layered plumage and folding wings need per-feather
 // bones and morph targets, which the kit lacks, so they are built here and baked by
@@ -567,7 +568,7 @@ const OUTC = `{
 }`;
 
 function makeMaterial(def, shiny, flash) {
-  const pal = { ...def.pal, ...(shiny ? def.shinyPal : null) }, keys = Object.keys(def.pal);
+  const pal = { ...def.pal, ...(shiny ? (def.shinyPal = flatShiny(def.pal, def.shinyPal, def.id)) : null) }, keys = Object.keys(def.pal);
   const cap = (k) => 'c' + k[0].toUpperCase() + k.slice(1);
   const uniforms = { uC: { value: keys.map((k) => new THREE.Color(pal[k])) }, uEye: { value: new THREE.Vector4() }, uEye2: { value: new THREE.Vector4(0, 0, 1, 0) }, uFluff: { value: new THREE.Vector4() }, uGlow: { value: new THREE.Color(0, 0, 0) }, uFlash: flash };
   const decl = keys.map((k, i) => `vec3 ${cap(k)}=uC[${i}];`).join('');

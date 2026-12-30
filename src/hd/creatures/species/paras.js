@@ -314,7 +314,7 @@ export default mon({
     cap: { c: 0xe8344a, c2: 0xc01e3c }, spot: 0xffc83a, stem: { c: 0xf6e6c8, c2: 0xf0c8a0 }, gill: 0xd8b48c,
     eye: { c: 0xeef4fc, c2: 0xa8bcdc }, dark: 0x2a1014, tooth: 0xfff8ec, seam: 0xa83a1c,
   },
-  shiny: { base: { c: 0xf68a44, c2: 0xe46c34 }, cap: { c: 0xf48aa0, c2: 0xdc6a88 }, spot: 0xfff23a, seam: 0xb0482a },
+  shiny: { base: { c: 0x9a6ae0, c2: 0x7a4cc4 }, cap: { c: 0xffb030, c2: 0xf08a20 }, spot: 0xfff4d0, seam: 0x4a2a80 },
   line: 0x4a1a10, outline: 0x5a2014, ao: 0xd0a0a0, glow: 0xffe070,
   build, surfaces, rig, glsl, glslHead,
   anim: {
