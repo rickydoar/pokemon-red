@@ -363,7 +363,7 @@ export function drawMinimap(cv) {
   else if (A.cave && A.caveD) g.drawImage(caveBase(A), tx(CV.x0), ty(CV.z0), CV.w * k, CV.h * k);
   drawSecretPaths(g, A.id, tx, ty, k, u, { x: P.x, z: P.z, r: 45 }); drawSecretMarks(g, A.id, tx, ty, 4.5 * u, u, 0, { x: P.x, z: P.z, r: 45 });
   if (G.wp) trail(g, G.path, tx, ty, 2.6 * u);
-  const vis = (x, z) => Math.abs(x - P.x) < 45 && Math.abs(z - P.z) < 45;
+  const vis = (x, z) => Math.abs(x - P.x) < 45 && Math.abs(z - P.z) < 45 && !(A.camp && G.campaign.concealed?.(A, x, z));
   for (const w of G.wilds || []) if (vis(w.x, w.z)) dot(g, tx(w.x), ty(w.z), 2.6 * u, '#ff9a5a');
   for (const n of G.npcs || []) {
     if (!vis(n.x, n.z)) continue;

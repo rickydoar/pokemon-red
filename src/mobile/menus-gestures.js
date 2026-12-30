@@ -142,13 +142,14 @@ export function wireMap(ov, h) {
       hold(g);
       // Keep the world point that was under the old midpoint under the new one.
       const [wx, wz] = world(m0.x, m0.y), r = rect();
-      mv.tz = clamp(mv.tz * (m.d / m0.d), 1, 4); mv.zoom = mv.tz;
+      mv.tz = clamp(mv.tz * (m.d / m0.d), 1, mv.maxZoom || 4); mv.zoom = mv.tz;
       const k = perPx();
       mv.tcx = wx - (m.x - (r.left + r.width / 2)) * k; mv.tcz = wz - (m.y - (r.top + r.height / 2)) * k;
       settle();
     },
     tap(e) {
       if (topUI() !== h) return;
+      if (mv.tap) return mv.tap(e);
       const b = pinAt(e.clientX, e.clientY);
       if (b) {
         const btn = travelBtn(b.to); if (!btn) return;

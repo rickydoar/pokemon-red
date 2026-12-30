@@ -9,7 +9,7 @@ import { portalsOf, held, WORLD_PORTALS } from './route.js';
 import { refusal, api } from './story.js';
 import { buildArea } from './build/index.js';
 import { makeMount, makeAnchor } from './build/props.js';
-import { drawAreaMap } from './map.js';
+import { drawAreaMap, prepareMap, visit, concealed } from './map.js';
 
 // Runtime side of campaign areas: portals, obstacles, surfing and encounters.
 
@@ -27,7 +27,7 @@ export function createCampaign({ play, P, C, script, snapCam }) {
   let mount = null, surfing = false, anchors = null, bumpT = 0;
 
   const R = (G.campaign = {
-    api, AREAS, drawMap: drawAreaMap,
+    api, AREAS, drawMap: drawAreaMap, concealed,
     build: (id, standard) => buildArea(AREAS[id], standard),
     get surfing() { return surfing; },
     place(x, z, yaw) { P.x = x; P.z = z; P.vx = P.vz = 0; if (yaw !== undefined) { P.yaw = yaw; C.yaw = yaw + Math.PI; } snapCam(); },
@@ -48,11 +48,12 @@ export function createCampaign({ play, P, C, script, snapCam }) {
       surfing = false; if (mount) mount.obj.visible = false;
       if (A.id === 'world' && !anchors && !G.showcase) { anchors = Object.values(WORLD_PORTALS).map((p) => makeAnchor(A, p)).filter(Boolean); }
       if (anchors) for (const a of anchors) a.visible = !G.showcase;
-      if (A.camp) { A.syncBlocks?.(); if (A.onWater(P.x, P.z)) setSurf(true); A.arrive?.(); }
+      if (A.camp) { A.syncBlocks?.(); prepareMap(A); if (A.onWater(P.x, P.z)) setSurf(true); A.arrive?.(); }
     },
 
     zone(A) { return A.camp.zoneAt(P.x, P.z); },
     onZone(z) {
+      visit(z);
       const c = z.center || CENTERS[z.id] || G.area.camp.center;
       if (c) { G.S.respawn = c; setFlag('v_' + c); }
     },
