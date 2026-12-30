@@ -1,7 +1,7 @@
 import { curve, sag, circlePts } from '../../../../../hd/town/kit.js';
 import { tuft, flower } from '../../../../../hd/town/parts.js';
 import { disc, sync } from '../../../../../hd/world/civic/common.js';
-import { C, FX, CFX, HI, LO, HP, PI, TAU, seg, count, mul, blk, soft, quad2, FESTIVE } from './util.js';
+import { C, FX, CFX, HI, LO, HP, TAU, seg, count, mul, blk, soft, quad2, FESTIVE } from './util.js';
 
 // Street furniture of Saffron. Each prop stands at the origin of K and faces +Z.
 
@@ -158,11 +158,11 @@ const R_POLYS = [
   [[0.21, 0.15], [0.14, 0.1], [0.14, -0.1], [0.3, -0.07], [0.4, 0.0], [0.44, 0.12]],
   [[-0.08, -0.1], [0.18, -0.5], [0.48, -0.5], [0.22, -0.08]],
 ];
-/** The red R on the XY plane. map(x, y) may place vertices itself. */
-export function rocketR(K, x, y, z, s, col = C.red, fx = 0, vert) {
-  K.mat(col, 'plain', fx);
+/** The red R on the XY plane. */
+export function rocketR(K, x, y, z, s) {
+  K.mat(C.red, 'plain');
   for (const P of R_POLYS) {
-    const ids = P.map(([a, b]) => (vert ? vert(x + a * s, y + b * s) : K.v(x + a * s, y + b * s, z, 0, 0, 1)));
+    const ids = P.map(([a, b]) => K.v(x + a * s, y + b * s, z, 0, 0, 1));
     for (let i = 1; i < ids.length - 1; i++) K.otri(ids[0], ids[i], ids[i + 1]);
   }
 }
@@ -236,20 +236,20 @@ export function awning(K, x, w, y, dep, drop, c1, c2 = 0xfff4e0) {
 
 /** Tall festival pole. */
 export function mast(K, h = 7) {
-  K.mat(C.stone, 'stone'); K.lathe(0, -0.05, 0, [[0.36, 0, 0.7], [0.36, 0.4], [0.28, 0.5], [0, 0.5]], 8);
-  K.mat(C.ivory, 'plain', CFX.enamel); K.lathe(0, 0.5, 0, [[0.12, 0], [0.08, h - 0.5]], 8);
+  K.mat(C.stone, 'stone'); K.lathe(0, -0.05, 0, [[0.32, 0, 0.7], [0.32, 0.35], [0.24, 0.45], [0, 0.45]], 12);
+  K.mat(C.ivory, 'plain', CFX.enamel); K.lathe(0, 0.4, 0, [[0.1, 0], [0.07, h - 0.4]], 10);
   K.mat(C.gilt, 'plain', FX.gloss); K.ball(0, h + 0.15, 0, 0.2, 0.2, 0.2, 8, 6);
   for (const y of [1.2, h - 1]) K.lathe(0, y, 0, [[0.14, 0], [0.14, 0.15]], 8);
 }
 
 export function cafeTable(K, col) {
-  K.mat(BRONZE, 'plain', FX.gloss); K.lathe(0, 0, 0, [[0.3, 0], [0.05, 0.08], [0.04, 2.5]], 6);
+  K.mat(BRONZE, 'plain', FX.gloss); K.lathe(0, 0, 0, [[0.3, 0], [0.05, 0.08], [0.04, 3.1]], 6);
   K.mat(C.ivory, 'stone'); K.cyl(0, 0.72, 0, 0.5, 0.5, 0.05, 12, { bottom: true });
   const n = 8;
   for (let i = 0; i < n; i++) {
     const a = (i / n) * TAU, b = ((i + 1) / n) * TAU;
     K.mat(i % 2 ? 0xfff4e0 : col, 'cloth');
-    quad2(K, [[0, 2.6, 0], [Math.cos(a) * 1.4, 2.15, Math.sin(a) * 1.4], [Math.cos(b) * 1.4, 2.15, Math.sin(b) * 1.4]], [Math.cos((a + b) / 2) * 0.3, 1, Math.sin((a + b) / 2) * 0.3]);
+    quad2(K, [[0, 3.2, 0], [Math.cos(a) * 1.4, 2.8, Math.sin(a) * 1.4], [Math.cos(b) * 1.4, 2.8, Math.sin(b) * 1.4]], [Math.cos((a + b) / 2) * 0.3, 1, Math.sin((a + b) / 2) * 0.3]);
   }
   for (const s of [-1, 1]) {
     K.push(s * 0.85, 0, 0, -s * HP);

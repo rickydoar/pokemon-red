@@ -1,6 +1,6 @@
 import { rng } from '../../../../../core.js';
 import { ST, cellOf, rectPlan, chamferPlan, roundPlan, ngonPlan, notchPlan, grow, scalePlan } from './facade.js';
-import { C, HI, LO, HP, TAU, seg, mix, mul } from './util.js';
+import { C, HI, LO, HP, TAU, seg, mix } from './util.js';
 
 // Tower archetypes of Saffron: stepped deco spires, glass slabs, rounded moderne corners,
 // Tokyo pencil blocks and domed banks. Each is built in a frame whose front faces +Z.
@@ -10,7 +10,7 @@ const GLASS = [0xc8a878, 0x78a8b0, 0x8098c0, 0xb89880, 0x90b0a0, 0xd0b890];
 const ROOF = 0x9a9088;
 
 /** Frame on one side of a rectangle: 0 front, 1 right, 2 back, 3 left. */
-export function side(K, i, hw, hd, fn) {
+function side(K, i, hw, hd, fn) {
   K.push(0, 0, 0, i * HP); K.push(0, 0, i % 2 ? hw : hd); fn(i % 2 ? hd : hw); K.pop(); K.pop();
 }
 
@@ -75,7 +75,7 @@ function podium(B) {
         for (let k = 0; k <= n; k++) K.blk(-w + k * bw, G - 0.7, 0.16, 0.72, 0.3, 0.44, { skip: 'z', under: true });
       });
       const p = K.world(0, 0, 0), e = K.M.elements;
-      B.X.anchors.fronts.push({ x: p.x, z: p.z, ry: Math.atan2(e[8], e[10]), w, n, bw, ground, seed: K.seed, i, lod: t.lod, tower: t });
+      B.X.anchors.fronts.push({ x: p.x, z: p.z, ry: Math.atan2(e[8], e[10]), w, n, bw, ground, lod: t.lod, tower: t });
     });
   }
 }
@@ -221,7 +221,7 @@ const BUILD = {
     // central fin
     K.s(ST.flat, B.trim); K.blk(0, G, hd - 0.2, Math.min(3, hw * 0.5), y1 - G + 4, 1.2);
     K.s(ST.metal, C.gilt); K.blk(0, G + 1, hd + 0.45, 0.5, y1 - G + 4.5, 0.3);
-    
+
     K.s(ST.flat, B.trim); K.ledge(P1, h - 0.2, 0.7, 0.5, { full: true });
     K.s(ST.metal, B.crown); K.prism(scalePlan(P1, 0.7), h + 0.5, h + 2.5, { top: scalePlan(P1, 0.55) });
     K.prism(scalePlan(P1, 0.4), h + 2.5, h + 4.2, { top: scalePlan(P1, 0.3) });
@@ -245,11 +245,11 @@ const BUILD = {
       });
     }
     if (r(0, 1) < 0.6) {
-      const w = Math.min(hw * 1.6, 12), z = hd - 1.2;
+      const w = Math.min(hw * 1.6, 10), bh = w / 2.5, z = hd - 1.2;
       K.s(ST.flat, 0x5a5460); for (const s of [-1, 1]) K.blk(s * w * 0.35, h, z - 0.4, 0.3, 2.5, 0.3);
-      K.blk(0, h + 2, z - 0.2, w + 0.4, 4.4, 0.4, { under: true });
-      if (B.far || B.mid) { K.s(ST.glow, pick([0xd89a50, 0x60a0b0, 0xd07060]), 1); K.panel(-w / 2, h + 2.2, w / 2, h + 6.2, z + 0.02); }
-      else { const p = K.world(0, h + 4.2, z + 0.03), e = K.M.elements; B.X.anchors.roofs.push({ x: p.x, y: p.y, z: p.z, ry: Math.atan2(e[8], e[10]), w, h: 4 }); }
+      K.blk(0, h + 2, z - 0.2, w + 0.4, bh + 0.4, 0.4, { under: true });
+      if (B.far || B.mid) { K.s(ST.glow, pick([0xd89a50, 0x60a0b0, 0xd07060]), 1); K.panel(-w / 2, h + 2.2, w / 2, h + 2.2 + bh, z + 0.02); }
+      else { const p = K.world(0, h + 2.2 + bh / 2, z + 0.03), e = K.M.elements; B.X.anchors.roofs.push({ x: p.x, y: p.y, z: p.z, ry: Math.atan2(e[8], e[10]), w }); }
     } else { rooftop(B, hw, hd, h); mast(B, -hw * 0.5, h, -hd * 0.4, 7); }
     rooftop(B, hw * 0.7, hd * 0.5, h);
   },

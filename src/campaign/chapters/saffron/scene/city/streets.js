@@ -1,6 +1,6 @@
 import { rng } from '../../../../../core.js';
 import { sign } from '../../../../../hd/world/civic/common.js';
-import { FOUNTAIN } from '../../layout/city.js';
+import { AT, FOUNTAIN } from '../../layout/city.js';
 import { ST } from './facade.js';
 import { FESTIVE_BANNERS } from './banners.js';
 import { C, FX, CFX, HP, PI, TAU, HI, blk, soft, face, BLOOMS, FESTIVE } from './util.js';
@@ -14,15 +14,15 @@ export function dresser(X) {
   let n = 0;
   const ok = (x, z, r) => X.clear(x, z, r);
   const D = {
-    ok,
     lamp(x, z, ry = 0, o = {}) {
       if (!o.force && !ok(x, z, 0.6)) return false;
       B.at(x, z, ry, (K) => streetLamp(K, o)); X.circ(x, z, 0.25); X.take(x, z, 1);
       const i = n++;
-      X.anchors.lamps.push([x, z]);
-      // pennants hang from every lamp in both states
-      F.at(x, z, ry + HP, (K, L) => { K.mat(C.brass, 'plain', FX.gloss); K.rod([0, 3.5, 0], [0, 3.5, 0.75], 0.025, 0.025, 4); K.push(0, 0, 0.42, HP); hangingBanner(L, 0, 3.5, 0, 0.55, 1.4, FESTIVE_BANNERS[i % 4]); K.pop(); });
-      if (i % 2 === 0) H.at(x, z, ry + HP, (K, L) => { K.mat(0x2a2a30); K.rod([0, 3.5, 0], [0, 3.5, 0.75], 0.025, 0.025, 4); K.push(0, 0, 0.42, HP); hangingBanner(L, 0, 3.5, 0, 0.55, 1.4, 'rocket'); K.pop(); });
+      const h = o.h ?? 4.4, y = h - 0.9;
+      X.anchors.lamps.push([x, z, o.single ? h + 0.5 : h]);
+      // pennants hang from the lamps in both states
+      F.at(x, z, ry + HP, (K, L) => { K.mat(C.brass, 'plain', FX.gloss); K.rod([0, y, 0], [0, y, 0.75], 0.025, 0.025, 4); K.push(0, 0, 0.42, HP); hangingBanner(L, 0, y, 0, 0.55, 1.4, FESTIVE_BANNERS[i % 4]); K.pop(); });
+      if (i % 2 === 0) H.at(x, z, ry + HP, (K, L) => { K.mat(0x2a2a30); K.rod([0, y, 0], [0, y, 0.75], 0.025, 0.025, 4); K.push(0, 0, 0.42, HP); hangingBanner(L, 0, y, 0, 0.55, 1.4, 'rocket'); K.pop(); });
       return true;
     },
     tree(x, z, s = 0.72, o = {}) {
@@ -82,34 +82,37 @@ export function dressStreets(X, D) {
   const { x: fx, z: fz } = FOUNTAIN;
 
   // ---------- plaza ----------
-  // festival masts ringing the fountain
-  const masts = [];
-  for (let i = 0; i < 8; i++) {
-    // pairs stand wide of the four approaches
-    const a = (Math.floor(i / 2) * HP) + HP / 2 + (i % 2 ? 0.36 : -0.36), r = 14.2, x = fx + Math.cos(a) * r, z = fz + Math.sin(a) * r;
-    if (!X.clear(x, z, 0.5)) continue;
-    B.at(x, z, 0, (K) => mast(K, 7.5)); X.circ(x, z, 0.4); X.take(x, z, 1);
-    masts.push([x, z, a]);
-    F.at(x, z, face(x, z, fx, fz), (K, L) => { hangingBanner(L, 0, 6.6, 0.25, 1.1, 3.0, FESTIVE_BANNERS[i % 4]); if (i % 2) balloons(L, 0.3, 0.6, 0.3, 4, 2.6); });
-    H.at(x, z, face(x, z, fx, fz), (K, L) => hangingBanner(L, 0, 6.8, 0.25, 1.3, 3.6, 'rocket'));
-  }
-  for (let i = 0; i < masts.length; i++) {
-    const a = masts[i], b = masts[(i + 1) % masts.length];
-    if (Math.hypot(a[0] - b[0], a[1] - b[1]) > 14) continue;
-    bunting(F, [a[0], 7.2, a[1]], [b[0], 7.2, b[1]], 1.0);
-    H.K.mat(0x2a2a30); H.K.rod([a[0], 7.0, a[1]], [b[0], 7.0, b[1]], 0.02, 0.02, 3, { top: false });
-    for (let k = 1; k < 5; k++) { H.K.mat(0xff3020, 'plain', CFX.pulse); H.K.phase = k * 0.2; H.K.ball(a[0] + ((b[0] - a[0]) * k) / 5, 6.85, a[1] + ((b[1] - a[1]) * k) / 5, 0.1, 0.12, 0.1, 6, 4); }
+  // four festival masts on the diagonals keep the approaches to the fountain open;
+  // strings run from each out to the facades around the plaza
+  for (const s of [-1, 1]) {
+    const south = [s * 13, 26.8], north = [s * 13.5, 3.2];
+    const strings = [
+      [south, [s * 27, 23], [s * 22, 31]],
+      [north, [s * 27, 2], [s * 27, -9]],
+    ];
+    strings.forEach(([[x, z], ...ends], j) => {
+      const i = j + (s > 0 ? 2 : 0);
+      B.at(x, z, 0, (K) => mast(K, 8)); X.circ(x, z, 0.4); X.take(x, z, 1);
+      F.at(x, z, face(x, z, fx, fz), (K, L) => { hangingBanner(L, 0, 7.2, 0.3, 1.1, 3.0, FESTIVE_BANNERS[i]); balloons(L, 0.3, 0.6, 0.3, 5, 2.6); });
+      H.at(x, z, face(x, z, fx, fz), (K, L) => hangingBanner(L, 0, 7.3, 0.3, 1.3, 3.6, 'rocket'));
+      for (const [ex, ez] of ends) {
+        bunting(F, [x, 7.8, z], [ex, 8.6, ez], 1.0, FESTIVE, 0.8);
+        H.K.mat(0x2a2a30); H.K.rod([x, 7.6, z], [ex, 8.4, ez], 0.02, 0.02, 3, { top: false });
+        for (let k = 1; k < 7; k++) { const t = k / 7; H.K.mat(0xff3020, 'plain', CFX.pulse); H.K.phase = k * 0.2; H.K.ball(x + (ex - x) * t, 7.45 + 0.8 * t, z + (ez - z) * t, 0.1, 0.12, 0.1, 6, 4); }
+      }
+    });
   }
 
   // ginkgo beds framing the plaza
   for (const s of [-1, 1]) {
-    for (const [x, z] of [[21.5, 3.5], [21.5, 27.3], [17, -10], [17, -22], [22, -37.5]]) D.tree(s * x, z, 0.85, { bed: 1.5 });
-    D.bench(s * 19.3, 3.5, -s * HP, { force: true });
+    for (const [x, z] of [[18.5, 3.5], [17, -10], [17, -22], [22, -37.5]]) D.tree(s * x, z, 0.85, { bed: 1.5 });
+    if (s > 0) { D.tree(23.5, 27.5, 0.85, { bed: 1.5 }); D.planter(25.2, 24, HP, 2.4); }
+    D.bench(s * 18.5, 1.3, PI, { force: true });
     for (const z of [-10, -22]) { D.bench(s * 17, z + 2.2, 0, { force: true }); D.bench(s * 17, z - 2.2, PI, { force: true }); }
     for (const z of [-4, -16, -28]) D.lamp(s * 24.6, z, HP);
-    D.lamp(s * 9, 28.8, 0); D.lamp(s * 12, -38.6, 0); D.lamp(s * 24.8, 21.5, HP);
-    D.planter(s * 25.2, -10, HP, 3); D.planter(s * 25.2, 24.5, HP, 3);
-    D.planter(s * 16.5, -38.8, 0, 3.5); D.planter(s * 12.5, 29.2, 0, 3);
+    D.lamp(s * 9, 29.2, 0); D.lamp(s * 12, -38.6, 0); D.lamp(s * 25, 21.2, HP);
+    D.planter(s * 25.2, -10, HP, 3);
+    D.planter(s * 16.5, -38.8, 0, 3.5); D.bench(s * 18, 29.2, PI); D.planter(s * 21.5, 29.3, 0, 2.6);
     D.cache(s * 24.8, -0.8, HP);
   }
   D.planter(-25.2, -25, HP, 3);
@@ -142,6 +145,9 @@ export function dressStreets(X, D) {
   for (const x of [43, 0, -40]) for (const q of [-1, 1]) keep(x, 50 + q * 4, x === 0 ? 6 : 3);
   keep(77, 18, 4); keep(-62, -21, 5); keep(38.5, -40, 4); keep(-38, 7, 5); keep(38, 7, 5); keep(0, -46, 8);
   keep(-56, 56, 8);
+  // nothing in front of the signposts
+  for (const [x, z] of [AT.signGym, AT.signDojo]) keep(x, z + 4, 3.5);
+  for (const [x, z] of [AT.signN, AT.signW, AT.signE]) keep(x, z, 3);
 
   run('x', 13, 4.7, -92, -34, 6.5); run('x', 13, 4.7, 34, 92, 6.5, 1);
   run('z', 0, 4.7, -92, -58, 6.5);
@@ -153,9 +159,11 @@ export function dressStreets(X, D) {
     const A = axis === 'x' ? [u, y, c - w] : [c - w, y, u], Bp = axis === 'x' ? [u, y, c + w] : [c + w, y, u];
     bunting(F, A, Bp, 1.4, FESTIVE, 0.9);
   };
-  for (const u of [36, 44, 70, 82]) { across('x', 13, u); across('x', 13, -u); }
+  for (const u of [28.5, 36, 44, 70, 82]) { across('x', 13, u, u < 30 ? 8.5 : 7.6, u < 30 ? 9 : 7.5); across('x', 13, -u, u < 30 ? 8.5 : 7.6, u < 30 ? 9 : 7.5); }
+  // one high string between the towers on either side of the plaza
+  bunting(F, [-27, 13, 24], [27, 13, 24], 2.5, FESTIVE, 1.1);
   for (const u of [-60, -70, -80]) across('z', 0, u);
-  across('z', 0, 37, 8, 7);
+  across('z', 0, 37, 8, 7); across('z', 0, 33, 8, 8);
   for (const u of [-30, 30, -14, 14]) across('x', 50, u, 7, 7);
   for (const u of [-28, -10, 30]) { across('z', -56, u, 7, 7); across('z', 56, u, 7, 7); }
 
@@ -164,7 +172,7 @@ export function dressStreets(X, D) {
     for (const z of [8.2, 17.8]) D.prop(s * 26.4, z, 0, 0.15, bollard);
     D.prop(s * 4.6, -40.4, 0, 0.15, bollard); D.prop(s * 4.6, 30.4, 0, 0.15, bollard);
   }
-  
+
 
   // small city fixtures
   D.prop(-45.5, 6.8, 0, 0.3, postBox); D.prop(45, 6.8, 0, 0.3, postBox); D.prop(-6.3, -62, HP, 0.3, postBox);
@@ -175,7 +183,7 @@ export function dressStreets(X, D) {
   for (const [x, z, r] of [[-40, 19.3, PI], [40, 19.3, PI], [-76, 19.3, PI], [70, 6.7, 0], [-6.3, -76, HP], [6.3, -62, -HP], [-61.3, 30, HP], [61.3, -20, -HP], [-20, 44.7, 0], [20, -40.7, PI]]) D.cache(x, z, r);
 
   // street clock at the mouth of the south link
-  D.prop(-6.2, 40, 0, 0.3, (K) => {
+  D.prop(6.2, 40, 0, 0.3, (K) => {
     K.mat(0x3e3a36, 'plain', FX.gloss); K.lathe(0, 0, 0, [[0.3, 0], [0.25, 0.4], [0.12, 0.6], [0.1, 3.4], [0.2, 3.6]], 8);
     K.mat(C.gilt, 'plain', FX.gloss); K.ball(0, 4.1, 0, 0.62, 0.62, 0.3, 14, 10); K.lathe(0, 4.65, 0, [[0.15, 0], [0, 0.5]], 6);
     clockFace(K, 0, 4.1, 0.18, 0.45); K.push(0, 0, 0, PI); clockFace(K, 0, 4.1, 0.18, 0.45); K.pop();
@@ -244,7 +252,7 @@ function dressFronts(X) {
       if (v > 0.6 && HI) F.at(f.x, f.z, f.ry, (K) => { for (const s of [-1, 1]) { const px = x + s * (f.bw / 2 - 0.6); K.mat(C.terra, 'clay'); K.lathe(px, 0, 0.45, [[0.2, 0], [0.28, 0.45]], 8); shrub(K, px, 0.6, 0.45, 0.3, C.leaf, { n: 5 }); blooms(K, px, 0.62, 0.45, 0.32, 0.26, 0.32, 5, BLOOMS[k % 4], 0.12); } });
     }
     // projecting blade signs, Tokyo style
-    if (f.w > 4 && f.tower.h > 16 && (f.tower.kind === 'tokyo' || R() < 0.3)) {
+    if (f.w > 4 && f.tower.h > 16 && !(Math.abs(f.x) < 9 && f.z > 30 && f.z < 44) && (f.tower.kind === 'tokyo' || R() < 0.3)) {
       const bi2 = bi++ % BLADES.length, t = BLADES[bi2], [bg] = SHOPCOLS[bi2 % SHOPCOLS.length], x = (R() < 0.5 ? -1 : 1) * (f.w - 1.2);
       B.at(f.x, f.z, f.ry, (K, L) => {
         K.mat(0x2e2a30, 'plain'); K.box(x, 10, 1.3, 0.3, 6.3, 1.5, { b: 0.03 });

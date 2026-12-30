@@ -234,7 +234,7 @@ const FRAG = /* glsl */`
     vec2 f = fract(g) - .5; float d = length(max(abs(f) - .22, 0.));
     float h = hdHash(floor(g));
     c = mix(vec3(.66, .52, .42), vec3(.74, .62, .50), h) * mix(mix(1.05, .7, smoothstep(.18, .28, d)), .92, smoothstep(.05, .2, aa));
-    vec2 q = p - vec2(-88., -21.); float r = length(q);
+    vec2 q = p - vec2(-88., -22.); float r = length(q);
     c = mix(c, mix(vec3(.80, .52, .55), IVORY, step(.5, fract(atan(q.y, q.x + 1e-5) / 6.28318 * 12.))), gBand(r, 3., 3.8, aa) * .8);
     c = mix(c, IVORY, (1. - smoothstep(3., 3. + aa, r)) * .5);
   } else if (gIn(p, vec4(25., -41., 42., -16.)) > .5) {

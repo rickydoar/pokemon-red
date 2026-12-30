@@ -1,6 +1,6 @@
 import { rng } from '../../../../../core.js';
 import { circlePts } from '../../../../../hd/town/kit.js';
-import { glass, windowUnit, door, hole, wall, gableRoof, gableFill, lantern, FLOWERS } from '../../../../../hd/town/parts.js';
+import { windowUnit, door, hole, wall, gableRoof, gableFill, lantern, FLOWERS } from '../../../../../hd/town/parts.js';
 import { clothGrid, sync, sign } from '../../../../../hd/world/civic/common.js';
 import { ST, rectPlan } from './facade.js';
 import { C, FX, CFX, HP, LO, HI, blk, soft, mul } from './util.js';
@@ -9,7 +9,7 @@ import { chochin } from './props.js';
 // Low buildings of the side districts. Each stands in a frame whose front faces +Z.
 
 /** Places a building over a world box with its front toward side f (0 S, 1 E, 2 N, 3 W). */
-export function frame([x0, z0, x1, z1], f) {
+function frame([x0, z0, x1, z1], f) {
   const w = (x1 - x0) / 2, d = (z1 - z0) / 2;
   return { x: (x0 + x1) / 2, z: (z0 + z1) / 2, hw: f % 2 ? d : w, hd: f % 2 ? w : d, ry: f * HP };
 }
@@ -95,7 +95,7 @@ export function machiya(X, b, f, seed, o = {}) {
     K.box(0, H - 0.1, hd - 0.4, hw * 2, 0.24, 0.2, { b: 0 });
     K.push(0, 0, -0.2); kawara(K, hw, hd - 0.2, H, Math.min(2.4, hd * 0.55), roof, { fill: plaster, gover: 0.25 }); K.pop();
 
-    const front = (main) => {
+    const front = () => {
       hisashi(K, hw + 0.1, h1 - 0.15, 1.0, roof);
       // upper windows
       const nw = Math.max(1, Math.floor((hw * 2) / 3));
@@ -104,7 +104,6 @@ export function machiya(X, b, f, seed, o = {}) {
         lit(K, cx - w, h1 + 1.35, cx + w, h1 + 2.25, -0.38, R() < 0.7 ? 0xffc880 : 0x8a7a70);
         lattice(K, cx - w, cx + w, h1 + 1.35, h1 + 2.25, -0.33, wood, 0.25);
       }
-      if (!main) { lit(K, -hw * 0.5, 1.0, hw * 0.5, 2.3, 0.02, 0xe8b070); lattice(K, -hw * 0.5, hw * 0.5, 1.0, 2.3, 0.08, wood); return; }
       // entrance and shop window
       const dx = (R() < 0.5 ? -1 : 1) * (hw - 1.5), dw = 0.9;
       lit(K, dx - dw, 0.3, dx + dw, 2.6, 0.02, 0xc88a50);
@@ -147,7 +146,7 @@ export function machiya(X, b, f, seed, o = {}) {
         chochin(F, dx + (dx > 0 ? -1.25 : 1.25), 2.35, 0.75, 1, 0x8a4030, false);
       });
     };
-    K.push(0, 0, hd); front(true); K.pop();
+    K.push(0, 0, hd); front(); K.pop();
     for (const s of o.sides || []) { // extra dressed faces: 1 right, 3 left, 2 back
       K.push(0, 0, 0, s * HP); K.push(0, 0, s % 2 ? hw : hd);
       const w = s % 2 ? hd : hw;
@@ -243,7 +242,7 @@ export function cottage(X, b, f, i, o = {}) {
     for (const [a, c] of [[-hw - 0.08, dx - 0.85], [dx + 0.85, hw + 0.08]]) blk(K, (a + c) / 2, -0.2, -0.1, c - a, 0.8, 0.36);
     K.mat(S.wall, 'plaster'); wall(K, -hw, hw, 0, H, [...wins, dh]);
     for (const s of [-1, 1]) K.face([[s * hw, 0, 0], [s * hw, 0, -0.3], [s * hw, H, -0.3], [s * hw, H, 0]], [s, 0, 0]);
-    wins.forEach((w, k) => windowUnit(K, w.x, w.y, w.w, w.h, { trim: S.trim, lit: (k + i) % 3 !== 0, shutter: w.y > 3 && HI ? S.shut : null, flowers: w.y < 3 || (k + i) % 2 ? fl : null, curtain: w.y > 3 ? 0xfff0e0 : null }));
+    wins.forEach((w, k) => windowUnit(K, w.x, w.y, w.w, w.h, { trim: S.trim, lit: (k + i) % 3 !== 0, shutter: w.y > 3 && HI ? S.shut : null, flowers: w.y < 3 || (k + i) % 3 === 0 ? fl : null, curtain: w.y > 3 ? 0xfff0e0 : null }));
     door(K, dx, 0.1, 1.3, 2.4, { col: S.door, frame: S.trim, wall: S.wall });
     K.mat(S.trim, 'wood'); K.box(0, 3.05, 0.06, hw * 2 + 0.1, 0.2, 0.14, { b: 0.02 });
     for (const s of [-1, 1]) K.box(s * (hw - 0.12), H / 2, 0.05, 0.26, H, 0.14, { b: 0.02 });
@@ -253,7 +252,7 @@ export function cottage(X, b, f, i, o = {}) {
     K.mat(0xc8b8a0, 'stone'); blk(K, dx, 0, 0.4, 2.0, 0.14, 0.8);
     lantern(K, dx + 1.15, 2.2, 0.25, 0.9);
     K.pop();
-    const R = gableRoof(K, { hl: hw, hd, y: H, rise: Math.min(3.2, hd * 0.8), over: 0.6, gover: 0.4, col: S.roof, alt: S.alt, trim: S.trim, barge: S.trim, lite: true, tw: 0.7, step: 0.5, rafters: false });
+    const R = gableRoof(K, { hl: hw, hd, y: H, rise: Math.min(3.2, hd * 0.8), over: 0.6, gover: 0.4, col: S.roof, alt: S.alt, trim: S.trim, barge: S.trim, lite: true, tw: 0.9, step: 0.6, rafters: false });
     for (const s of [-1, 1]) { K.push(s * hw, 0, 0, s * HP); K.mat(S.wall, 'plaster'); gableFill(K, R, hd, H, s * hw); K.pop(); }
     // chimney
     K.mat(0xc08a70, 'masonry'); blk(K, hw * 0.5, H, -hd * 0.4, 0.9, 3.6, 0.9);

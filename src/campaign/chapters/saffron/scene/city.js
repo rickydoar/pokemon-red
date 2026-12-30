@@ -51,7 +51,7 @@ export default {
       const G = (X.groups = X.finish());
       const conf = confetti(); G.free.add(conf.mesh);
       const warm = [], cold = [];
-      for (const [x, z] of X.anchors.lamps) { warm.push([x, 4.4, z, 1.6, 0.30, 0.2, 0.08]); cold.push([x, 4.4, z, 1.4, 0.22, 0.18, 0.14]); }
+      for (const [x, z, y] of X.anchors.lamps) { warm.push([x, y, z, 1.6, 0.30, 0.2, 0.08]); cold.push([x, y, z, 1.4, 0.22, 0.18, 0.14]); }
       for (let z = 61; z < 72; z += 4.5) warm.push([43, 4.2, z + 0.7, 3.5, 0.22, 0.1, 0.04]);
       for (let x = 48; x < 72; x += 5) warm.push([x + 0.7, 4.2, 75, 3.5, 0.22, 0.1, 0.04]);
       for (let z = 26; z < 72; z += 5) warm.push([77, 4.2, z + 0.7, 3.5, 0.22, 0.1, 0.04]);
@@ -72,12 +72,12 @@ export default {
       apply();
       A.arrive = () => {
         // the first walk out of a liberated Silph Co. waits a moment for the 'freed' event
-        hold = freed() && !has(F.freed) ? 3 : 0;
+        hold = freed() && !has(F.freed) ? 2 : 0;
         k = freed() && !hold ? 1 : 0; burst = 0;
         apply(); mail.sync();
       };
       A.onEvent = (name, arg) => {
-        if (name === 'freed') { hold = 0; if (k >= 1) k = 0.55; burst = 1; apply(); }
+        if (name === 'freed') { hold = 0; k = k >= 1 ? 0.6 : Math.max(k, 0.4); burst = 1; apply(); }
         else if (name === 'parcel') mail.take(arg);
       };
       ctx.part({
@@ -86,7 +86,7 @@ export default {
           if (hold > 0) hold -= dt;
           const want = freed() && hold <= 0 ? 1 : 0;
           if (k !== want || burst > 0) {
-            k = want > k ? Math.min(1, k + dt / 2.5) : 0;
+            k = want ? Math.min(1, k + dt / 2.5) : 0;
             burst = Math.max(0, burst - dt / 14);
             apply();
           }

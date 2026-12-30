@@ -1,5 +1,5 @@
 import { sign } from '../../../../../hd/world/civic/common.js';
-import { POSTS } from '../../layout/city.js';
+import { POSTS, FOUNTAIN } from '../../layout/city.js';
 import { C, FX, CFX, HP, PI, LO, blk, soft, mul, BLOOMS, FESTIVE } from './util.js';
 import { box, drum, sack, rocketCrate, rocketR, hangingBanner, balloons, shrub, blooms, awning, chochin } from './props.js';
 
@@ -21,6 +21,8 @@ const KINDS = [
 export function buildPosts(X) {
   POSTS.forEach(([x, z, ry], i) => {
     const [kind, name, col, held] = KINDS[i % KINDS.length];
+    // posts on the south side of the plaza turn to face the fountain, on the same footprint
+    if (ry === 0 && z > FOUNTAIN.z && z < 30) ry = PI;
     X.rect(x, z, 2, 1, ry);
     X.take(x, z, 3);
     X.free.at(x, z, ry, (K, L) => stall(K, L, kind, name, col, i));

@@ -8,7 +8,7 @@ import { HP, LO } from './util.js';
 // streets are packed automatically into whatever ground the districts leave free.
 
 /** Ground kept for landmarks, gates and the low districts. */
-export const KEEP = {
+const KEEP = {
   dojo: [-47, -78, -17, -52],
   gym: [15, -82, 49, -52],
   gateN: [-16, -200, 16, -97],
@@ -34,16 +34,15 @@ const INNER = [
   [42, -39, 49, -17, 52, 'deco', { acc: 1 }],
   [27, -16, 37, -5, 34, 'bank', { acc: 1 }],
   [38, -16, 49, -5, 27, 'slab', { acc: 2 }],
+  // The southern lots reach into the plaza, so their towers stop at its edge.
   // south-west block
-  [-49, 21, -36, 43, 34, 'stack', { acc: 1 }],
-  [-35, 21, -22, 33, 24, 'slab', { acc: 0 }],
-  [-35, 34, -22, 43, 40, 'glass', { acc: 0 }],
-  [-21, 21, -8, 43, 36, 'deco', { acc: 0, stone: 0xeac080 }],
+  [-49, 21, -38.5, 43, 34, 'stack', { acc: 1 }],
+  [-37.5, 21, -27, 43, 28, 'slab', { acc: 0 }],
+  [-26, 31, -8, 43, 38, 'deco', { acc: 0, stone: 0xeac080, face: 2 }],
   // south-east block
-  [8, 21, 21, 43, 32, 'moderne', { acc: 5, stone: 0xf4e2c0 }],
-  [22, 21, 35, 32, 22, 'bank', { acc: 1 }],
-  [22, 33, 35, 43, 42, 'deco', { acc: 2 }],
-  [36, 21, 49, 43, 40, 'glass', { acc: 5 }],
+  [8, 31, 26, 43, 32, 'moderne', { acc: 5, stone: 0xf4e2c0, face: 2 }],
+  [27, 21, 37.5, 43, 26, 'bank', { acc: 1 }],
+  [38.5, 21, 49, 43, 40, 'glass', { acc: 5 }],
 ];
 // low wings beside the Center and the Mart
 const WINGS = [
@@ -105,8 +104,8 @@ export function buildBlocks(X) {
     put([x0, z0, x1, z1], h, 'deco');
   }
   for (const [x0, z0, x1, z1, h, kind, o] of OUTER) put([x0, z0, x1, z1], h, kind, o);
-  for (const [x0, z0, x1, z1, h, kind] of WINGS) put([x0, z0, x1, z1], h, kind, { face: 0, wing: true });
-  return { put, exposure, R, r };
+  for (const [x0, z0, x1, z1, h, kind] of WINGS) put([x0, z0, x1, z1], h, kind, { face: 0 });
+  return { put, R, r };
 }
 
 /** Packs towers into the free ground outside the ring road. */
@@ -152,7 +151,7 @@ export function fillOuter(X, { put, R, r }) {
     if (!got) { occ[c] = 2; continue; }
     const [a, b, ww, hh] = got;
     const box = [X0 + a * S, Z0 + b * S, X0 + (a + ww) * S, Z0 + (b + hh) * S];
-    if (near0(d)) mark(box, 2); else mark([box[0] - 2, box[1] - 2, box[2] + 2, box[3] + 2], 2);
+    if (d < 8) mark(box, 2); else mark([box[0] - 2, box[1] - 2, box[2] + 2, box[3] + 2], 2);
     const cx = (box[0] + box[2]) / 2, cz = (box[1] + box[3]) / 2;
     let kind; do kind = KINDS[Math.floor(R() * KINDS.length)]; while (kind === last);
     last = kind;
@@ -183,5 +182,4 @@ export function fillOuter(X, { put, R, r }) {
   // close the view down each road out of town
   for (const [x, z, ry] of [[0, -250, 0], [-250, 13, HP], [250, 13, -HP]]) farTower(K, x, z, 16, 12, 50, R, ry);
 }
-const near0 = (d) => d < 8;
 const inKeep = (x, z, m) => Object.values(KEEP).some(([x0, z0, x1, z1]) => x > x0 - m && x < x1 + m && z > z0 - m && z < z1 + m);

@@ -292,7 +292,7 @@ const OUT = /* glsl */`
 `;
 
 let mat;
-export function facadeMat() {
+function facadeMat() {
   return (mat ||= toon({
     vertexColors: true, key: 'saffron-facade', soft: 0.16, ramp: 0.02, amb: 1.12, rim: 0.08,
     uniforms: { uFree },

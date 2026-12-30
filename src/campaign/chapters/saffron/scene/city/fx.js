@@ -41,7 +41,7 @@ export function confetti() {
         p.x += sin(uTime * 1.3 + a0.w * 40.) * .8 + k * 4.; p.z += cos(uTime * 1.1 + a0.y * 30.) * .8;
         float on = step(a0.w, .35 + uBurst * .65);
         float t = uTime * (3. + a0.w * 5.) + a0.y * 50.;
-        vec2 q = position.xy * vec2(.07, .045) * on * smoothstep(0., .05, k) * (1. - smoothstep(.95, 1., k));
+        vec2 q = position.xy * vec2(.07, .045) * on * smoothstep(0., .05, k) * (1. - smoothstep(.95, 1., k)) * smoothstep(1.5, 4., distance(p, cameraPosition));
         vec3 o = vec3(q.x * cos(t), q.y + q.x * sin(t) * .6, q.x * sin(t));
         o.xz = mat2(cos(a0.y * 9.), sin(a0.y * 9.), -sin(a0.y * 9.), cos(a0.y * 9.)) * o.xz;
         vW = p + o; vC = a1 * (.8 + .5 * abs(sin(t)));

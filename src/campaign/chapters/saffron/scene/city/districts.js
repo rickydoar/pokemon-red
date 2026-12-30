@@ -112,7 +112,7 @@ function park({ X, D, R, r, pick, B, K, F }) {
   }
   // stone lanterns mark the end of the path
   for (const s of [-1, 1]) D.prop(-45 + s * 2.6, 87.5, 0, 0.4, (P) => toro(P, 1.1));
-  bunting(F, [-37, 4.2, 60.5], [-47.5, 4.2, 72], 0.8); bunting(F, [-47.5, 4.2, 72], [-41.5, 4.2, 82], 0.8);
+  bunting(F, [-37, 4.0, 60.5], [-47.5, 4.0, 72], 0.6); bunting(F, [-47.5, 4.0, 72], [-41.5, 4.0, 82], 0.6);
 }
 
 // ---------------- South Market ----------------
@@ -148,7 +148,7 @@ function market({ X, D, B, K, F, H }) {
     P.mat(0xffc880, 'plain', CFX.lamp); P.box(0, 5.1, 0.28, 3.2, 0.8, 0.08, { b: 0 });
     P.mat(C.brass, 'plain', FX.gloss); P.box(0, 2.2, 0.35, 0.1, 4.4, 0.06, { b: 0 });
   });
-  H.at(cx, 80.5, PI, (P, L) => { hangingBanner(L, 0, 14.2, 0.8, 3.6, 7.5, 'rocket'); });
+  H.at(cx, 80.5, PI, (P, L) => { hangingBanner(L, 0, 14.2, 0.8, 2.6, 7.5, 'rocket'); });
   for (const s of [-1, 1]) flagPole(F, cx + s * 16, 12.8, 81.5, 5, 2.6, 1.6, [0xd8503a, 0xfff4e0, 0xf0c050]);
 
   // entrance arch from the south street
@@ -167,7 +167,7 @@ function market({ X, D, B, K, F, H }) {
   // masts and criss-crossing bunting
   const M = [[-6.8, 58.5], [24.8, 58.5], [-6.8, 70], [24.8, 70], [4, 79], [15.5, 79]];
   for (const [x, z] of M) { B.at(x, z, 0, (P) => mast(P, 7)); X.circ(x, z, 0.4); balloons(F, x + 0.3, 0.6, z, 5, 3); }
-  for (const [a, b] of [[0, 3], [1, 2], [2, 5], [3, 4], [0, 4], [1, 5]]) bunting(F, [M[a][0], 6.8, M[a][1]], [M[b][0], 6.8, M[b][1]], 1.3, FESTIVE, 0.9);
+  for (const [a, b] of [[0, 3], [1, 2], [2, 5], [3, 4]]) bunting(F, [M[a][0], 6.8, M[a][1]], [M[b][0], 6.8, M[b][1]], 1.1, FESTIVE, 0.8);
   for (const [a, b] of [[2, 3], [4, 5]]) lanternString(F.K, [M[a][0], 6.2, M[a][1]], [M[b][0], 6.2, M[b][1]], 1.0, a === 2 ? 16 : 7, [0xff7a40, 0xffc040, 0xff5a70], 1.1);
   // crates of produce stacked in the corners
   for (const [x, z] of [[-7, 79], [25, 79], [25, 61]]) {
@@ -384,7 +384,7 @@ function courtyard({ X, B, K, R, r, pick }) {
     const x = cx + (p[0] - cx) * 0.9, z = cz + (p[1] - cz) * 0.9, v = R();
     if (Math.hypot(x - 103, z - 33) < 2.5) continue;
     if (v < 0.45) X.tree('bush', x, z, r(0.7, 1.1)); else if (v < 0.8) X.tree('fern', x, z, r(1, 1.5)); else X.tree('rock', x, z, r(0.5, 0.9));
-    if (i % 4 === 0 && HI) B.at(p[0], p[1], face(p[0], p[1], cx, cz), (P) => { P.push(0, 0, 0.3); for (const o of [-0.6, 0, 0.6]) ivy(P, o, 0.2 + Math.abs(o), 2.2 - Math.abs(o), 1.3, o ? null : FLOWERS[2]); P.pop(); });
+    if (i % 4 === 0 && HI) B.at(p[0], p[1], face(p[0], p[1], cx, cz), (P) => { P.push(0, 0, 0.3); ivy(P, 0, 0.2, 2.2, 1.6, i % 8 ? null : FLOWERS[2]); P.pop(); });
   }
   for (let i = 0; i < count(16); i++) { const a = r(0, TAU), d = r(3, 6.3), x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d; if (Math.hypot(x - WELL[0], z - WELL[1]) > 2.2 && Math.hypot(x - 103, z - 33) > 1.5) X.tree(i % 6 ? 'flowers' : 'glowshroom', x, z, r(0.8, 1.1), { tint: i % 6 ? pick([3, 4, 0]) : undefined }); }
   for (const [x, z] of [[97.5, 31.5], [105, 37.5]]) { B.at(x, z, 0.3, (P) => toro(P, 1)); X.circ(x, z, 0.4); }
