@@ -25,7 +25,7 @@ export function install(api) {
     'Only former finalists train down here. Show me that title wasn\'t a fluke.', 'Not a fluke. Definitely not a fluke.', 'Whatever sleeps ahead, I turned back before I saw it.', o);
 
   K.legend({
-    area: A, key: 'lg_mewtwo', id: 'mewtwo', lv: 70, at: P.mewtwo, biome: 'psychic', wake: 'awaken', calm: 'calm',
+    area: A, key: 'lg_mewtwo', id: 'mewtwo', lv: 70, at: P.mewtwo, biome: 'psychic', wake: 'awaken', calm: 'calm', scale: 1.4, lift: 0.4,
     moves: 'psychic aurasphere shadowball icebeam',
     intro: ['The crystals fall silent. A pressure builds behind your eyes.', 'Mewtwo|So. The one they call Champion has come.', 'Mewtwo|Humans made me to be the strongest. Prove to me that strength means something more.'],
     prompt: 'Face Mewtwo?',

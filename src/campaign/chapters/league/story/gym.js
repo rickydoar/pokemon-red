@@ -23,7 +23,7 @@ export function install(api) {
         await api.anim(Math.max(0.12, d / 13), (k) => { p.x = x0 + (x - x0) * k; p.z = z0 + (z - z0) * k; }, api.ease.lin);
         if (gate && i === a.press) {
           api.sfx('rock'); await K.fx('switch', gate.flag, 1.5);
-          await K.open(K.block(A, gate.id), gate.flag);
+          mark(gate.flag);
         }
       }
     } finally { area.updaters.splice(area.updaters.indexOf(turn), 1); }
@@ -72,10 +72,10 @@ export function install(api) {
   const reveal = async () => {
     if (revealed || flag('giovanni')) return;
     revealed = true;
-    await K.fx('reveal', null, 2.5);
     await say('???', 'So. You have come all this way, back to where your journey began.');
-    K.face('giovanni'); await api.wait(0.4);
-    G.warpFlash('#ff6040'); api.sfx('bighit');
+    K.face('giovanni'); api.sfx('fire');
+    await K.fx('reveal', null, 3);
+    api.sfx('bighit');
     await say('', 'The lights rise on a man in a dark suit. The eighth Gym Leader is Giovanni, the boss of Team Rocket!');
   };
 
@@ -109,8 +109,9 @@ export function install(api) {
     if (flag('lg_disband')) return;
     K.act('giovanni', 'shake');
     await say('Giovanni', 'I cannot face my followers like this. An empire that falls to one trainer was never an empire at all.');
-    await K.fx('disband', null, 3);
-    await say('Giovanni', 'As of this moment, Team Rocket is disbanded. Forever.', 'I will start over and study what I failed to understand. Farewell, {name}.');
+    await say('Giovanni', 'As of this moment, Team Rocket is disbanded. Forever.');
+    api.sfx('bighit'); await K.fx('disband', null, 3);
+    await say('Giovanni', 'I will start over and study what I failed to understand. Farewell, {name}.');
     await api.fade(1, '#000', 500);
     for (const g of GYM.gates) if (!g.side) api.setFlag(g.flag);
     mark('lg_disband');
@@ -119,6 +120,7 @@ export function install(api) {
   }
 
   api.trigger(A, (q) => !revealed && !flag('giovanni') && dist(q, P.giovanni) < 8 && (async () => { K.look('giovanni'); await reveal(); }));
+  api.onEnter(A, () => { revealed = false; });
   // a save made between the badge and the farewell
   api.trigger(A, () => flag('giovanni') && !flag('lg_disband') && disband);
 
