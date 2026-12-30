@@ -152,7 +152,7 @@ function framer() {
 
       const tall = cam.aspect < 1, sun = o === S, gate = o.sigil === 'gate';
       const P = G.player;
-      const tz = (tall ? 1.35 : 1.08) * (sun ? 1.2 : o.rad < 6 ? 0.9 : gate ? 1.05 : 1);
+      const tz = (tall ? 1.25 : 0.92) * (sun ? (tall ? 1.25 : 1.45) : o.rad < 6 ? 0.9 : gate ? 1.05 : 1);
       const kx = sun ? 0.35 : 0.3, kz = sun ? 0.25 : 0.2;
       // near the exit the view eases back so the way out stays in frame
       const back = gate ? smooth(o.z + 2, o.z + 6.5, P.z) * (tall ? 1 : 1.8) : 0;
@@ -165,7 +165,7 @@ function framer() {
       const f = follow * user;
       // the rig eases its lens from whatever was written last, so this one is set outright
       const rigFov = lerp(50, 44, 1 - follow) * (tall ? 1.25 : 1) - push * 10;
-      let fov = lerp(rigFov, (tall ? 80 : 70) - push * 10, f);
+      let fov = lerp(rigFov, (tall ? 78 : 66) - push * 10, f);
       if (f > 0.001) {
         look.copy(cam.position).addScaledVector(fwd, len); look.x += shiftX * f; look.z += shiftZ * f;
         const pitch = Math.asin(clamp(-fwd.y, -1, 1)), yaw = Math.atan2(-fwd.x, -fwd.z);
