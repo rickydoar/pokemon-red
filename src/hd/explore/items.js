@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Parts, lathe, propMesh, glow, seg } from '../play/kit.js';
 import { makeHDBall } from '../play/ball.js';
 import { ITEM_TINT } from '../play/art.js';
+import { ITEM_MODELS, BALLS } from '../../campaign/ui/models.js';
 
 // Small models of the items that pop out of hiding spots. About 0.4 m tall, centered on the origin.
 
@@ -54,6 +55,7 @@ const BUILD = {
 };
 
 BUILD.tm_bomb = BUILD.tm_pulse = BUILD.disc;
+for (const id in ITEM_MODELS) BUILD[id] ||= ITEM_MODELS[id];
 
 export const itemColor = (id) => new THREE.Color(ITEM_TINT[id] || '#ffd060').getHex();
 
@@ -65,7 +67,7 @@ export function makeItem(id) {
   if (BUILD[id]) {
     geos[id] ||= (() => { const B = new Parts(); BUILD[id](B, col); return B.build(); })();
     m = propMesh(geos[id], { shadow: false });
-  } else m = makeHDBall(id === 'greatball' ? 'greatball' : id === 'pokeball' ? 'pokeball' : 'treasure', 0.18);
+  } else m = makeHDBall(id === 'greatball' ? 'greatball' : id === 'pokeball' || BALLS.includes(id) ? id : 'treasure', 0.18);
   m.traverse((o) => { o.castShadow = false; o.userData.noReflect = true; });
   body.add(m);
   const halo = glow('halo', new THREE.Color(col).lerp(new THREE.Color(0xffe8a0), 0.5), 0.75, { power: 1.4, a: 0.7 });

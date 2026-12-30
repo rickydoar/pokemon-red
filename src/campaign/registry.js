@@ -11,7 +11,7 @@ const KIND_SIZE = { center: [10, 8, 0xd8402e, 'POKÉMON CENTER'], mart: [8, 7, 0
 const norm = (list, f) => (list || []).map(f);
 const trailShape = (t) => ({ path: t.pts, w: t.w, sharp: t.sharp, trail: t });
 
-function define(id, raw) {
+export function define(id, raw) {
   const info = AREA_INFO[id];
   if (!info) throw new Error('campaign: unknown area ' + id);
   const D = { ...info, ...raw, id, chapter: info.chapter, kind: info.kind, name: raw.name || info.name };
