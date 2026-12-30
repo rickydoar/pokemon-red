@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Sculpt } from '../kit/sculpt.js';
-import { mon, V, f, gauss, clamp, lerp, smooth, frame, frameG, spline, controls, Spring, Limb, hull, lowest, placeAbout, euler, AY } from '../families/tentacruel.js';
+import { mon, V, f, gauss, clamp, lerp, smooth, frame, frameG, spline, controls, Spring, Limb, hull, lowest, modelXf, placeAbout, euler, AY } from '../families/tentacruel.js';
 
 // Kingler: a crowned crab with a fanged cream jaw, four spindly legs and one enormous pincer.
 
@@ -212,7 +212,7 @@ const cheer = { y: 0.14, tilt: -0.15, up: 0.9, open: 0.8, happy: 1, kick: 1 };
 const land = { crouch: 0.05, up: 0.3, open: -0.5, happy: 1 };
 const brace = { crouch: 0.07, tilt: 0.12, spin: -0.15, fwL: 0.7, inL: 0.0, upL: -0.6, tiltCL: 0.25, fwR: 0.9, inR: 0.6, upR: -0.1, splay: 0.4, open: -0.6, angry: 1, blink: 0.3, sheen: 1, glow: 0.2 };
 const roar = { tilt: -0.2, up: 0.9, in: -0.3, open: 0.8, angry: 1, charge: 0.5 };
-const ko = { down: 1, crouch: 0.1, roll: -0.22, tilt: 0.12, spin: 0.15, splay: 1, up: -1, fwL: 0.6, fwR: 0.3, in: -0.6, tiltCL: 1.3, tiltCR: 1.1, open: 0.2, blink: 1 };
+const ko = { down: 1, crouch: 0.1, roll: -0.22, tilt: 0.12, spin: 0.15, splay: 1, up: -0.8, fwL: 0.3, fwR: 0.3, in: -0.6, open: 0.2, blink: 1 };
 
 const atk = K.action(0.75, 0.55, wind, [[0.44, { ...smash, openL: 0.8 }, 'snap'], [0.52, smash, 'snap'], [0.72, { ...smash, z: 0.11 }]], 0.28);
 const sht = K.action(1.0, 0.8, inhale, [[0.4, exhale, 'snap'], [0.78, { ...exhale, z: 0.04, shake: 0.3 }]], 0.28);
@@ -225,7 +225,7 @@ const anim = {
     charge: K.clip(1.1, [[0, {}], [0.25, { crouch: 0.06, tilt: 0.15, up: 0.1, fw: 0.5, in: 0.4, open: -0.5, angry: 1, glow: 0.2, charge: 0.5, shake: 0.4, splay: 0.3 }, 'out'],
       [0.8, { crouch: 0.07, tilt: 0.05, up: 0.5, fw: 0.3, in: 0.2, open: 0.6, angry: 1, glow: 0.45, charge: 1.2, shake: 1, splay: 0.4 }], [1, {}]]),
     hit: K.clip(0.6, [[0, { ...ouch, z: -0.04 }], [0.2, ouch, 'out'], [0.55, { z: -0.02, tilt: 0.1, crouch: 0.03, angry: 0.7, blink: 0.4 }], [1, {}]], { scaled: true }),
-    faint: K.clip(1.2, [[0, ouch], [0.2, { ...ouch, hurt: 0.6, blink: 0.4, roll: 0.15, y: 0.04 }, 'out'], [0.42, { ...ko, down: 0.4, crouch: 0.04, roll: 0.05, blink: 0.6, up: -0.3, tiltC: 0.5 }],
+    faint: K.clip(1.2, [[0, ouch], [0.2, { ...ouch, hurt: 0.6, blink: 0.4, roll: 0.15, y: 0.04 }, 'out'], [0.42, { ...ko, down: 0.5, crouch: 0.04, roll: 0.05, blink: 0.6, up: -0.2, fwL: 0, in: -0.9 }],
       [0.68, ko, 'in'], [0.78, { ...ko, y: 0.03, crouch: 0.08 }, 'out'], [0.9, ko, 'in'], [1, ko]], { hold: true }),
     guard: K.clip(0.9, [[0, {}], [0.2, brace, 'back'], [0.75, { ...brace, shake: 0.2 }], [1, {}]]),
     happy: K.clip(1.4, [[0, {}], [0.12, land, 'out'], [0.3, { ...cheer, roll: 0.12 }, 'out'], [0.46, land, 'in'], [0.64, { ...cheer, roll: -0.12 }, 'out'], [0.8, land, 'in'], [1, {}]]),
@@ -255,13 +255,17 @@ function rig(ctx) {
   });
   for (const C of [BIG, SMALL]) {
     const A = new Limb(B['sh' + C.id], B['el' + C.id], B['claw' + C.id], [C.sg, -0.6, -0.5]);
-    const ay = V(-C.sg * 0.25, 0.3, 1).normalize(), ax = V(-C.sg, 0.6, 0); ax.addScaledVector(ay, -ax.dot(ay)).normalize();
-    const m0 = new THREE.Matrix4().makeBasis(C.X, C.Y, C.Z).invert(), m1 = new THREE.Matrix4().makeBasis(ax, ay, V().crossVectors(ax, ay));
-    A.aimQ = new THREE.Quaternion().setFromRotationMatrix(m1.multiply(m0));
+    const aimAt = (y, x) => {
+      const ay = y.normalize(), ax = x.addScaledVector(ay, -x.dot(ay)).normalize();
+      const m0 = new THREE.Matrix4().makeBasis(C.X, C.Y, C.Z).invert(), m1 = new THREE.Matrix4().makeBasis(ax, ay, V().crossVectors(ax, ay));
+      return new THREE.Quaternion().setFromRotationMatrix(m1.multiply(m0));
+    };
+    A.aimQ = aimAt(V(-C.sg * 0.25, 0.3, 1), V(-C.sg, 0.6, 0));
+    A.restQ = aimAt(V(C.sg * 0.8, 0, 0.7), V(-C.sg * 0.7, 0.6, 0.8));
     Object.assign(A, { C, sg: C.sg, fin: B['fin' + C.id], hull: hull(ctx, ['claw' + C.id, 'fin' + C.id]), lag: new Spring(120, 11, 0.5) });
     arms.push(A);
   }
-  const tgt = V(), Q = new THREE.Quaternion(), cq = new THREE.Quaternion(), tq = new THREE.Quaternion(), root = V(), pole = V();
+  const tgt = V(), Q = new THREE.Quaternion(), cq = new THREE.Quaternion(), tq = new THREE.Quaternion(), root = V(), pole = V(), axis = V();
   let gph = 0, kph = 0, sheen = 0, prevY = 0;
   return {
     pose(cx) {
@@ -315,12 +319,20 @@ function rig(ctx) {
         // thrust: the claw points ahead with its gape turned inward
         const aim = clamp(c['aim' + id], 0, 1);
         if (aim > 0) Q.slerp(A.aimQ, aim);
+        // fainted: the claws lie flat on the ground
+        if (down > 0) Q.slerp(A.restQ, down);
         pole.set(sg, -0.5, -0.6).applyQuaternion(H.quaternion).normalize();
         // opening swings the finger away from the fixed one
         const snip = Math.max(0, Math.sin(t * 1.3 + sg * 2)) ** 8 * Math.sin(t * 18) * 0.3 * alive;
         A.fin.quaternion.setFromAxisAngle(C.Z, -clamp(open + snip + idle * 0.08, -0.6, 1) * 0.36);
         A.solve(tgt, Q, pole);
-        for (let n = 0; n < 3; n++) { const l = lowest(A.hull); if (l >= 0.005) break; tgt.y += 0.006 - l; A.solve(tgt, Q, pole); }
+        modelXf(A.end, tgt, tq);
+        for (let n = 0; n < 4; n++) { const l = lowest(A.hull); if (l >= 0.005) break; tgt.y += 0.006 - l; A.solve(tgt, Q, pole); }
+        // out of reach: tip the claw back up off the floor
+        for (let n = 0; n < 12 && lowest(A.hull) < 0; n++) {
+          axis.copy(C.Y).applyQuaternion(Q).cross(AY); if (axis.lengthSq() < 1e-4) axis.set(-1, 0, 0);
+          Q.premultiply(tq.setFromAxisAngle(axis.normalize(), 0.08)); A.solve(tgt, Q, pole);
+        }
       }
     },
     face() { u.uFx.value.set(Math.max(0, c.charge), 0, clamp(c.sheen, 0, 1), sheen); },
