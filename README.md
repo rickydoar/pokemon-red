@@ -49,6 +49,7 @@ Every menu also works with the mouse.
 
 - Follow the objective in the top-left corner and the gold marker in the world.
 - Your party shares experience, and leveling up restores some HP. Wild Pokémon roam near tall grass, and others hide inside it.
+- Each Pokémon learns only the moves that suit it. Select a TM in the bag to see who in your party can learn it.
 - Surge charges as you fight. At 100%, arm it to make your next attack go first, never miss and deal 1.75× damage.
 - Pokémon Centers heal your team and store extras on the PC. Reaching a town unlocks its Center as a respawn and fast-travel point on the map.
 - Progress is saved in `localStorage`. The game autosaves after battles and at Pokémon Centers, and you can save from the menu.

@@ -8,6 +8,7 @@ import { hit } from './core.js';
 import { viewer, tickViewer, thumb } from './hd/play/viewer.js';
 import { MapView, worldPos } from './hd/play/map.js';
 import { badgeArt, itemArt, ITEM_TINT } from './hd/play/art.js';
+import { canTeach, teachTag, teachList, refuseTeach, partyCompat, dexCompat } from './compat-ui.js';
 
 export { drawMinimap, warmMap } from './hd/play/map.js';
 onUITick(tickViewer);
@@ -50,6 +51,7 @@ export async function openMenu() {
 // ---------- party ----------
 async function party(filter) {
   if (!G.S.party.length) return toast('You have no Pokémon yet.');
+  const tm = filter && ITEMS[filter].tm;
   const focus = (i, a) => {
     const m = G.S.party[+i]; if (!m) return;
     const d = a.body.querySelector('.pdetail'), xp = m.exp - expFor(m.lv), need = expFor(m.lv + 1) - expFor(m.lv), vals = STATS.map((k) => m.stats[k]);
@@ -58,12 +60,12 @@ async function party(filter) {
       <div class="plv"><span class="lv"><small>Lv</small> ${m.lv}</span><div class="xp"><i style="width:${clampPct(xp / need)}%"></i></div><small>${need - xp} Exp to next level</small></div>
       <div class="php big">${hpBar(m)}<span><b>${m.hp}</b> / ${m.stats.hp} HP</span></div>
       ${stats(vals, Math.max(...vals) * 1.15)}</div></div>
-      <div class="pmoves">${m.moves.map((x) => moveCard(x.id, x.pp)).join('')}</div>${m.met ? `<p class="met">${icon('pin')}Met at ${esc(m.met)}</p>` : ''}`;
+      <div class="pmoves">${m.moves.map((x) => moveCard(x.id, x.pp)).join('')}</div>${partyCompat(m, tm)}${m.met ? `<p class="met">${icon('pin')}Met at ${esc(m.met)}</p>` : ''}`;
     viewer().show(d.querySelector('.stage'), m.id, { shiny: m.shiny });
   };
-  const chosen = await modal(filter ? `Use ${ITEMS[filter].name}` : 'Pokémon', 'screen partym', () => `<div class="pcols"><div class="plist scroll">${G.S.party.map((m, i) => monCard(m, i, filter && !usable(m, filter), i === 0 ? '<em class="lead">Lead</em>' : '', i)).join('')}${filter ? '' : Array.from({ length: 6 - G.S.party.length }, () => `<div class="pslot">${icon('ball')}</div>`).join('')}</div><div class="pdetail scroll"></div></div>`, async (i, a) => {
+  const chosen = await modal(filter ? `Use ${ITEMS[filter].name}` : 'Pokémon', 'screen partym', () => `<div class="pcols"><div class="plist scroll">${G.S.party.map((m, i) => monCard(m, i, filter && !usable(m, filter), tm ? teachTag(m, tm) : i === 0 ? '<em class="lead">Lead</em>' : '', i)).join('')}${filter ? '' : Array.from({ length: 6 - G.S.party.length }, () => `<div class="pslot">${icon('ball')}</div>`).join('')}</div><div class="pdetail scroll"></div></div>`, async (i, a) => {
     const m = G.S.party[+i];
-    if (filter) { if (usable(m, filter)) a.close(m); return; }
+    if (filter) { if (usable(m, filter)) a.close(m); else if (tm) await refuseTeach(m, tm); return; }
     if (+i === 0) return toast(`${nameOf(m)} is already in the lead.`);
     const v = await choose('', `Move ${nameOf(m)} to the front of the party?`, [{ label: 'Make lead', value: 1 }, { label: 'Cancel', value: 0 }], { back: 0 });
     if (v) { G.S.party.splice(+i, 1); G.S.party.unshift(m); G.refreshHud(); topUI().i = 0; a.refresh(); }
@@ -71,10 +73,10 @@ async function party(filter) {
   if (filter && chosen) await applyItem(chosen, filter);
 }
 const clampPct = (f) => Math.max(0, Math.min(100, f * 100));
-const usable = (m, id) => { const it = ITEMS[id]; if (it.candy) return m.hp > 0 && m.lv < 60; if (it.stone) return DEX[m.id].evo?.[0] === id && m.hp > 0; if (it.tm) return !m.moves.some((x) => x.id === it.tm); return canUse(m, id); };
+const usable = (m, id) => { const it = ITEMS[id]; if (it.candy) return m.hp > 0 && m.lv < 60; if (it.stone) return DEX[m.id].evo?.[0] === id && m.hp > 0; if (it.tm) return canTeach(m, it.tm); return canUse(m, id); };
 async function applyItem(m, id) {
   const it = ITEMS[id];
-  if (it.tm) { if (!await learnMove(m, it.tm, tell)) return; }
+  if (it.tm) { if (!canTeach(m, it.tm)) return refuseTeach(m, it.tm); if (!await learnMove(m, it.tm, tell)) return; }
   else if (it.candy) { give(id, -1); await grantExp(m, expFor(m.lv + 1) - m.exp, tell); const e = evoFor(m); if (e) await evolve(m, e); }
   else if (it.stone) { give(id, -1); await evolve(m, DEX[m.id].evo[1]); }
   else { give(id, -1); sfx('heal'); await tell(useItem(m, id)); }
@@ -87,7 +89,7 @@ const pocketOf = (it) => POCKETS.slice(1).find((p) => p[3](it))?.[1] || 'Items';
 const itemTile = (k, right, off, n, start) => `<button data-i="${k}" class="itile ${off ? 'off' : ''} ${start ? 'start' : ''}" style="--c:${ITEM_TINT[k] || '#f6cf72'};--n:${Math.min(n, 12)}"><span class="iart">${itemArt(k)}</span><span class="iname"><b>${ITEMS[k].name}</b><small>${ITEMS[k].desc}</small></span><span class="iq">${right}</span></button>`;
 const itemDetail = (k, foot) => {
   const it = ITEMS[k];
-  return `<div class="ishow" style="--c:${ITEM_TINT[k] || '#f6cf72'}">${itemArt(k)}</div><span class="no">${pocketOf(it)}</span><h3>${it.name}</h3><p>${it.desc}</p>${it.tm ? moveCard(it.tm) : ''}<div class="ifacts">${it.heal ? `<span>Restores<b>${it.heal} HP</b></span>` : it.ball ? `<span>Catch rate<b>×${it.ball}</b></span>` : ''}${it.price ? `<span>${it.sellOnly ? 'Sells for' : 'Value'}<b>₽${it.price}</b></span>` : ''}</div><div class="ifoot">${foot}</div>`;
+  return `<div class="ishow" style="--c:${ITEM_TINT[k] || '#f6cf72'}">${itemArt(k)}</div><span class="no">${pocketOf(it)}</span><h3>${it.name}</h3><p>${it.desc}</p>${it.tm ? moveCard(it.tm) + teachList(it.tm) : ''}<div class="ifacts">${it.heal ? `<span>Restores<b>${it.heal} HP</b></span>` : it.ball ? `<span>Catch rate<b>×${it.ball}</b></span>` : ''}${it.price ? `<span>${it.sellOnly ? 'Sells for' : 'Value'}<b>₽${it.price}</b></span>` : ''}</div><div class="ifoot">${foot}</div>`;
 };
 const action = (it) => (it.ball ? 'Throw during a wild battle' : it.tm ? 'Teach' : it.key ? 'Carried for your journey' : it.sellOnly ? 'Sell at a Poké Mart' : 'Use');
 const passive = (it) => it.ball || (it.key && !it.tm) || it.sellOnly;
@@ -138,7 +140,7 @@ async function dex() {
       const evo = line.length > 1 ? `<h4>Evolution</h4><div class="devol">${line.map((e, i) => { const how = i ? DEX[line[i - 1]].evo[0] : null; return `${i ? `<span class="how">${typeof how === 'number' ? 'Lv ' + how : ITEMS[how]?.name || ''}</span>` : ''}<span class="ev ${e === id ? 'cur' : ''}" style="--c:${D[e] ? tint(e) : '#56607a'}">${D[e] ? DEX[e].name : '???'}</span>`; }).join('')}</div>` : '';
       const weak = full ? Object.keys(TYPES).filter((t) => effectiveness(t, d.types) > 1) : [];
       h.innerHTML = `<div class="dleft"><span class="bignum">${String(d.no).padStart(3, '0')}</span>${stage(s ? id : null, 'big')}<div class="dname"><span class="no">${dexNo(id)}${full ? ' · <i class="own"></i> Caught' : s ? ' · Seen' : ''}</span><h3>${s ? d.name : '???'}</h3><div class="ptags">${s ? types(d.types) : ''}</div></div></div>
-      <div class="dright scroll">${full ? `<p class="entry">${d.dex}</p><h4>Base stats <small>${d.base.reduce((x, y) => x + y, 0)}</small></h4>${stats(d.base, 150)}${weak.length ? `<h4>Weak to</h4><div class="ptags">${types(weak)}</div>` : ''}` : `<p class="entry dim">${s ? 'Catch this Pokémon to record its full entry.' : 'Not yet encountered. Keep exploring Kanto.'}</p>`}
+      <div class="dright scroll">${full ? `<p class="entry">${d.dex}</p><h4>Base stats <small>${d.base.reduce((x, y) => x + y, 0)}</small></h4>${stats(d.base, 150)}${weak.length ? `<h4>Weak to</h4><div class="ptags">${types(weak)}</div>` : ''}${dexCompat(id)}` : `<p class="entry dim">${s ? 'Catch this Pokémon to record its full entry.' : 'Not yet encountered. Keep exploring Kanto.'}</p>`}
       ${s ? `${evo}<h4>Habitat</h4><div class="hab">${(HABITAT[id] || []).map((n) => `<span>${icon('pin')}${n}</span>`).join('') || '<span class="dim">Not found in the wild</span>'}</div>` : ''}</div>`;
       viewer().show(h.querySelector('.stage'), id, { dark: !s });
     },

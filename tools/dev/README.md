@@ -11,3 +11,4 @@ node tools/dev/shot.mjs '?debug' /tmp/out script.mjs --w 960 --h 540
 - A script exports `default async ({ eval, step, shot, page, out }) => {}`.
 - Against `?debug`, `enter(api, { area, x, z, party })` from `game.mjs` drops into a mid-game state. Pass `x` and `z`.
 - `spots.md` lists fixed NPC, pickup and sign positions.
+- `node tools/dev/compat-check.mjs` checks move compatibility (`src/compat.js`) against the game data. Run it after adding a species, move or TM.

@@ -1,0 +1,56 @@
+/* Move compatibility in the bag, party and Pokédex menus. */
+.ctag, .cnote { --k: #3fbf7f; }
+.ctag.unable, .cnote.unable { --k: #e0524a; }
+.ctag.learned, .cnote.learned { --k: #5a8fe0; }
+
+.ctag { display: inline-flex; align-items: center; align-self: center; gap: 0.35em; flex: none; padding: 0.18em 0.75em 0.18em 0.6em; border-radius: 1em; font-style: normal; font-size: 0.66em; font-weight: 900; letter-spacing: 0.1em; text-transform: uppercase; white-space: nowrap; color: #fff; background: color-mix(in srgb, var(--k) 88%, #101830); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3); }
+.ctag .ico { width: 1.05em; height: 1.05em; }
+
+/* Target picker: dim the Pokémon, keep its status readable. */
+.ph .ctag { font-size: 0.6em; }
+.pcard.off:has(.ctag) { opacity: 1; }
+.pcard.off:has(.ctag) .por { filter: grayscale(0.85) brightness(0.8); }
+.pcard.off:has(.ctag) :is(.ph b, .ph .lv, .ptags, .php) { opacity: 0.55; }
+.pcard.off.focus:has(.ctag) :is(.ph b, .ph .lv, .ptags, .php) { opacity: 0.75; }
+.pcard.off:has(.ctag.learned) .por { filter: saturate(0.6); }
+.pcard.off:has(.ctag):not(.focus)::before { background: linear-gradient(90deg, color-mix(in srgb, var(--c) 14%, rgba(14, 22, 44, 0.8)), rgba(14, 22, 44, 0.6) 70%); box-shadow: inset 0.28em 0 0 color-mix(in srgb, var(--c) 45%, #333); }
+
+/* Bag detail pane */
+.idetail:has(.cwho) { gap: 0.35em; padding: 0.8em 1.4em 1.1em; }
+.idetail:has(.cwho) .ishow { width: 7em; height: 7em; min-height: 4.5em; padding: 1.1em; }
+.idetail:has(.cwho) .ishow::after { inset: 0.5em; }
+.idetail:has(.cwho) h3 { font-size: 1.7em; margin: 0; }
+.idetail:has(.cwho) .pmv { margin-top: 0.3em; flex: none; }
+.idetail:has(.cwho) .ifacts:empty { display: none; }
+.cwho { width: 100%; flex: none; text-align: left; }
+.screen .cwho h4 { margin: 0.7em 0 0.6em; }
+.cgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(13.5em, 100%), 1fr)); gap: 0.4em; }
+.crow { display: flex; align-items: center; gap: 0.5em; min-width: 0; padding: 0.3em 0.45em 0.3em 0.35em; border-radius: 2em; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.08); }
+.crow.able { background: linear-gradient(90deg, rgba(63, 191, 127, 0.22), rgba(63, 191, 127, 0.06)); border-color: rgba(63, 191, 127, 0.4); }
+.crow .por { width: 2em; height: 2em; box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.6); }
+.crow .ctag { font-size: 0.6em; letter-spacing: 0.06em; padding: 0.2em 0.65em 0.2em 0.55em; }
+.crow b { flex: 1; min-width: 0; font-size: 0.9em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.crow.unable .por { filter: grayscale(0.85) brightness(0.8); }
+.crow.unable b { opacity: 0.55; }
+.idetail .cnone { color: var(--mute); font-size: 0.9em; }
+
+/* Party and Pokédex */
+.ctms { flex: none; display: flex; align-items: center; gap: 1em; padding: 0 0.2em; }
+.screen .ctms h4 { margin: 0; flex: none; }
+.screen .ctms h4::after { display: none; }
+.ctms + .met { margin-top: -0.3em; }
+.cchips { display: flex; flex-wrap: wrap; gap: 0.45em; font-size: 0.85em; }
+.cchip { display: inline-flex; align-items: center; gap: 0.4em; padding: 0.25em 0.85em; border-radius: 2em; background: color-mix(in srgb, var(--c, #889) 22%, transparent); border: 1px solid color-mix(in srgb, var(--c, #889) 60%, transparent); }
+.cchip .ico { color: var(--c); }
+.cchip small { margin-left: 0.3em; font-size: 0.8em; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #a9c8ff; opacity: 1; }
+.cchip.none { background: rgba(255, 255, 255, 0.07); border-color: transparent; color: var(--mute); }
+.cnote { flex: none; display: flex; align-items: center; gap: 0.9em; padding: 0.6em 1em; border-radius: 0.8em; font-size: 0.95em; background: linear-gradient(90deg, color-mix(in srgb, var(--k) 26%, transparent), color-mix(in srgb, var(--k) 6%, transparent)); }
+.cnote .ctag { font-size: 0.72em; }
+
+@media (max-width: 900px) {
+  .ctms { flex-wrap: wrap; gap: 0.5em; }
+  .idetail:has(.cwho) { padding: 0.6em 0.8em 0.8em; }
+}
+@media (max-width: 900px), (max-height: 560px) {
+  .idetail:has(.cwho) .ishow { display: none; }
+}
