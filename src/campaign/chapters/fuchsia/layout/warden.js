@@ -20,7 +20,7 @@ export default {
   ],
   wide: true, pockets: true,
   shell: { floor: 0x9a7048, wall: 0xe0cca0, trim: 0x5a3c24 },
-  cam: { pitch: 0.62, dist: 11.5, minPitch: 0.42, maxYaw: 0.45, maxDist: 16 },
+  cam: { pitch: 0.6, dist: 12.5, minPitch: 0.42, maxYaw: 0.4, maxDist: 16 },
   blocks: [{ id: 'fuch_warden_rock', kind: 'strength', at: [8.6, 0], r: 1.3, box: [0.8, 1.9], push: [3, 0], scale: 0.9, text: 'A boulder plugs the doorway to the storeroom. The warden must have a very odd filing system.' }],
   finds: [{ id: 'fuch_f_store', at: [14, -1], item: 'rarecandy' }],
   at,

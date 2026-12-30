@@ -392,16 +392,16 @@ function gardens(D) {
     for (const y of [0.45, 0.62]) { K.rod([x0, y, zb - 0.2], [x0, y, -14.6], 0.03, 0.03, 5, { bottom: true }); K.rod([x0 + s * 0.2, y, zb], [x1, y, zb], 0.03, 0.03, 5, { bottom: true }); }
     for (let x = 0.2; x < w; x += 0.9) K.cyl(x0 + s * x, 0.2, zb, 0.04, 0.04, 0.5, 6);
     // pond
-    const px = s * 9.2, pz = -11.4;
+    const px = s * 9.5, pz = -11.6;
     K.mat(0x1a3a58, 'plain', X.water); K.push(px, 0.12, pz, 0, 0, 0, [1, 1, 1.4]); K.lathe(0, 0, 0, [[1.25, 0], [0, 0]], 20); K.pop();
     for (let i = 0; i < 16; i++) { const a = (i / 16) * 6.283; p.rock(K, px + Math.cos(a) * 1.3, 0.02, pz + Math.sin(a) * 1.8, K.rnd(0.2, 0.32), 0.6); }
     for (let i = 0; i < 4; i++) { K.mat(0x4a8a50, 'plain', X.leaf); K.cyl(px + Math.cos(i * 2) * 0.6, 0.1, pz + Math.sin(i * 2.3) * 0.9, 0.2, 0.2, 0.02, 10, { b: 0 }); }
     K.mat(0xff90c8, 'plain', X.glow); K.ball(px + 0.6, 0.18, pz, 0.08, 0.07, 0.08, 6, 4);
     // trees, lantern, bamboo
     D.at(s * 9.9, 0.05, -14.8, s > 0 ? 0.3 : -0.3, () => p.niwaki(K, 1.35, p.PLUM, -s));
-    D.at(s * 10.5, 0.05, -9.4, 0, () => p.toro(D, 0.9, C.warm, 1.1));
-    p.rock(K, s * 8.3, 0.05, -13.6, 0.55, 1.1); p.rock(K, s * 9.6, 0.05, -9.0, 0.3); p.rock(K, s * 8.4, 0.05, -15.8, 0.5, 1.3);
-    p.pad(K, s * 8.3, 0.35, -9.2, 0.5, p.PINE); p.pad(K, s * 10.7, 0.4, -13.2, 0.55, p.MAPLE);
+    D.at(s * 8.2, 0.05, -9.3, 0, () => p.toro(D, 0.85, C.warm, 1.1));
+    p.rock(K, s * 8.3, 0.05, -13.6, 0.55, 1.1); p.rock(K, s * 9.5, 0.05, -9.1, 0.3); p.rock(K, s * 8.4, 0.05, -15.8, 0.5, 1.3);
+    p.pad(K, s * 10.5, 0.35, -9.3, 0.55, p.PINE); p.pad(K, s * 10.7, 0.4, -13.2, 0.55, p.MAPLE);
     const nb = QUALITY.low ? 5 : 9;
     for (let i = 0; i < nb; i++) p.bamboo(K, s * (8.2 + (i / nb) * 2.8 + K.rnd(-0.2, 0.2)), 0, -16.7 + K.rnd(-0.4, 0.4), K.rnd(4.5, 6.5), 0.07);
     D.lamp(s * 9.3, 3, -13.5, 0xc8a0ff, 5, 0.5);
@@ -419,8 +419,8 @@ function entry(D) {
   }
   // west: training corner
   D.box(-10.6, 13.6, 2.4, 0.6, HP, () => p.weaponRack(K, 2.4, 1));
-  D.round(-8.3, 12.6, 0.45, 0.5, () => p.dummy(K));
-  D.round(-7.0, 14.6, 0.45, 0.2, () => p.dummy(K));
+  D.round(-8.3, 13.0, 0.45, 0.5, () => p.dummy(K));
+  D.round(-7.0, 14.4, 0.45, 0.2, () => p.dummy(K));
   D.round(-9.6, 15.9, 0.5, 0.6, () => p.target(D));
   // east: tea corner behind the guide
   D.box(8.6, 11.3, 3.6, 0.5, -0.25, () => p.byobu(D, 6, 0.65, 1.9));
@@ -429,12 +429,11 @@ function entry(D) {
   D.box(8.4, 13.9, 1.5, 0.9, 0, () => { p.lowTable(K, 1.5, 0.9); p.teaSet(K, 0.41); });
   for (const [x, z] of [[8.0, 13.0], [8.9, 14.85], [7.2, 13.9]]) p.zabuton(K, x, z, C.plum, (x % 1) * 0.3);
   D.round(10.3, 15.9, 0.7, -0.6, () => p.taiko(D));
-  D.round(7.4, 16.4, 0.4, 0, () => { p.jar(K, 0, 0, 0, 1.2, 0x5a3a7a); });
-  // shoe cubby by the door
-  D.box(-6.6, 16.6, 1.6, 0.4, Math.PI, () => {
-    wood(K, C.wood); K.box(0, 0.3, 0, 1.6, 0.6, 0.4);
-    for (let i = 0; i < 4; i++) { K.mat(C.ink); K.box(-0.6 + i * 0.4, 0.3, 0.2, 0.32, 0.4, 0.02, { b: 0 }); }
-  });
+  D.round(7.6, 16.4, 0.4, 0, () => { p.jar(K, 0, 0, 0, 1.2, 0x5a3a7a); p.jar(K, 0.75, 0, 0.1, 0.85, 0x3a5a5a); });
+  // training mat and a chest of gear
+  W.mat(0x5a2a78, 'cloth'); W.box(-7.7, 0.008, 13.9, 3.4, 0.016, 3.3, { b: 0, skip: 'y' });
+  for (let i = 0; i < 3; i++) { W.push(-7.7, 0, 13.9 + (i - 1) * 1.02, 0, 0, 0, [1.6, 1, 1.02]); tatami(W, 0, 0, false, 0xa89868, 0.02); W.pop(); }
+  D.box(-6.9, 16.5, 1.6, 0.55, 0, () => { p.chest(K, 1.6, 0.6, 0.55); K.push(-0.2, 0.6, 0); p.swordStand(K, 2); K.pop(); });
   D.lamp(0, 2.5, 15, 0xffb080, 6, 0.5);
 }
 
@@ -447,7 +446,7 @@ function outside(D) {
   stone(W, 0x4a4658); W.box(0, -0.3, 0, WX * 2 + 1.4, 0.5, 36.4, { b: 0.05 });
   for (let i = 0; i < 6; i++) { stone(W, W.vary(0x6e6880, 0.1)); W.box((i % 2) * 0.3 - 0.15, y + 0.05, SZ + 2.1 + i * 1.1, 2.6, 0.1, 0.9, { b: 0.04 }); }
   for (const s of [-1, 1]) {
-    for (let i = 0; i < 5; i++) p.pad(K, s * (3.4 + i * 1.9), y + 0.3, SZ + 1.5 + (i % 2) * 0.4, 0.7, i % 2 ? p.PINE : p.MAPLE);
+    for (let i = 0; i < 6; i++) p.pad(K, s * (3.6 + i * 1.6), y + 0.25, SZ + 1.4 + (i % 2) * 0.3, 0.6 + (i % 3) * 0.1, i === 2 ? p.MAPLE : p.PINE);
     for (let z = -12; z < 18; z += 4.5) { p.pad(K, s * 13.2, y + 0.35, z + K.rnd(-0.5, 0.5), 0.8, p.PINE); p.rock(K, s * 14.3, y, z + 1.5, 0.6, 0.9, 0x5a5670); }
     for (let i = 0; i < (QUALITY.low ? 4 : 8); i++) p.bamboo(K, s * K.rnd(14.5, 17), y, -14 + i * 4, K.rnd(5, 8), 0.09, 0x3e6a50);
     D.at(s * 2.6, y, SZ + 3.4, 0, () => p.toro(D, 0.8, C.warm, 0.8));

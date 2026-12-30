@@ -350,7 +350,6 @@ export function byobu(D, n = 6, pw = 0.75, h = 2.0) {
     for (let k = T.n - 4; k < T.n; k++) { const u = (T.T[k * 2] - u0) / (u1 - u0); T.T[k * 2] = u0 + ((i + u) / n) * (u1 - u0); }
     K.pop();
   }
-  return dz;
 }
 
 export function kakejiku(D, kind, x, y, w = 0.9, h = 2.2) {
