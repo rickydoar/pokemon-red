@@ -156,7 +156,7 @@ export function buildCity(W) {
   site.chunk(0, 0, 0, 0, (C) => {
     W.put(C, 25, -182.5, (x, z) => face(x, z, 20, -190), 2.0, (K, c) => masonYard(c), { r: 1.9, space: 2.8, reach: 5 });
     W.put(C, -22, -200, 0.6, 0.8, (K, c) => { obelisk(K, 4.5); rings(K, 0.9, 2.0); c.mow(0, 0, 1.8, 1.8); }, { r: 0.8, tall: 5, space: 2.4 });
-    W.put(C, 10.5, -213, 0, 0.8, (K) => obelisk(K, 4), { r: 0.8, space: 1.5 });
+    W.put(C, 5.5, -219.5, 0, 0.8, (K) => obelisk(K, 4), { r: 0.8, space: 1.5 });
     const planted = (kind, x, z, s) => { const p = W.put(C, x, z, 0, 1.4, (K) => planter(K, 1.4, 0.45, AUTUMN_FLOWERS, false), { r: 1.4, space: 2.6, reach: 5 }); if (p) { ctx.add(kind, p[0], p[1], s, { y: F.height(p[0], p[1]) + 0.45 }); trees.push(p); } };
     planted('maple', -9.5, -162.5, 1.1);
     planted('ginkgo', 12, -160, 0.95);
@@ -168,7 +168,7 @@ export function buildCity(W) {
     bench(C, -26, -197, 1.2);
     bench(C, 29, -184.5, 3.14);
     bench(C, 11.5, -166.5, -1.2);
-    for (const [x, z] of [[-15, -178], [-20, -171], [-25.5, -195], [30, -198], [11, -207], [-15, -207.5], [26, -178]]) W.put(C, x, z, 0, 0.45, (K) => stoneLantern(K, 1.6), { space: 0.8 });
+    for (const [x, z] of [[-15, -178], [-20, -171], [-25.5, -195], [30, -198], [13.6, -212], [-15, -207.5], [26, -178]]) W.put(C, x, z, 0, 0.45, (K) => stoneLantern(K, 1.6), { space: 0.8 });
     wallRun(W, C, arcPts(-24, -164, 6.2, -1.6, -0.1, 5), { h: 0.6, lamp: true });
     wallRun(W, C, [[-26, -204], [-21, -204.5], [-15, -205.5]], { h: 0.75, lamp: true });
     wallRun(W, C, [[-28, -178], [-26, -172], [-27, -169]], { h: 0.75 });
@@ -176,11 +176,11 @@ export function buildCity(W) {
     W.put(C, 25, -173, 0.4, 0.9, (K) => { P.crate(K, 0.85); K.push(0.1, 0.85, 0, 0.5); P.crate(K, 0.55); K.pop(); K.push(1.0, 0, 0.2); P.barrel(K); K.pop(); }, { r: 0.9 });
     W.put(C, 25, -207, 1.2, 1.6, (K, c) => { P.cart(K); c.rect(0.3, 0, 1.5, 0.9); }, { r: 0, reach: 4 });
     W.put(C, -8, -216, 0, 1.0, (K) => P.woodpile(K, 2), { r: 0.9 });
-    W.put(C, 4, -216.5, 0.3, 1.0, (K) => { P.hayBale(K); K.push(1.4, 0, 0.3, 0.8); P.hayBale(K); K.pop(); }, { r: 1.1 });
+    W.put(C, 0, -218.5, 0.3, 1.0, (K) => { P.hayBale(K); K.push(1.4, 0, 0.3, 0.8); P.hayBale(K); K.pop(); }, { r: 1.1 });
     W.put(C, 19, -161, 0, 0.5, (K) => cairn(K, 1.1));
   }, 160);
 
-  for (const [k, x, z, s] of [['maple', -27, -201, 1.25], ['autumn', -14, -214, 1.0], ['ginkgo', -29.5, -182, 1], ['autumn', 30, -204, 1.05], ['maple', -19, -177, 1.0], ['ginkgo', 21, -161.5, 0.9], ['maple', 12.5, -216, 1.1], ['ginkgo', -15, -161, 0.85], ['autumn', -22, -208, 1.0]]) tree(k, x, z, s);
+  for (const [k, x, z, s] of [['maple', -27, -201, 1.25], ['autumn', -14, -214, 1.0], ['ginkgo', -29.5, -182, 1], ['autumn', 30, -204, 1.05], ['maple', -19, -177, 1.0], ['ginkgo', 21, -161.5, 0.9], ['maple', 16.5, -214.5, 1.1], ['ginkgo', -15, -161, 0.85], ['autumn', -20, -216, 1.0]]) tree(k, x, z, s);
 
   // leaf litter under the town trees
   if (!PAINTED_GROUND) site.chunk(0, 0, 0, 0, (C) => {
@@ -189,11 +189,12 @@ export function buildCity(W) {
   }, 90);
 
   const tx = -33, tz = -238;
-  // ---- terraces stepping up the northern hillside ----
+  // ---- terraces stepping up the northern hillside, parted where the quarry path climbs through ----
   site.chunk(0, 0, 0, 0, (C) => {
-    for (const [a0, a1, r, h] of [[4.05, 4.6, 36, 2.2], [4.68, 5.2, 36, 2.2], [5.3, 5.75, 37, 2.0]]) {
+    for (const [a0, a1, r, h] of [[4.05, 4.6, 36, 2.2], [4.68, 4.88, 36, 2.2], [5.11, 5.24, 36, 2.2], [5.3, 5.75, 37, 2.0]]) {
       const top = terrace(W, C, cx, cz, r, a0, a1, h);
-      for (let i = 1; i < 4; i++) { const a = a0 + ((a1 - a0) * i) / 4, x = cx + Math.cos(a) * (r + 2.4), z = cz + Math.sin(a) * (r + 2.4), tall = i === 2 && Math.abs(x - cx - (tx - cx) * ((z - cz) / (tz - cz))) > 8; ctx.add(tall ? 'maple' : 'autumnbush', x, z, tall ? 1.0 : 1.3, { y: Math.max(top, F.height(x, z)) }); }
+      const m = a1 - a0 < 0.3 ? 2 : 4;
+      for (let i = 1; i < m; i++) { const a = a0 + ((a1 - a0) * i) / m, x = cx + Math.cos(a) * (r + 2.4), z = cz + Math.sin(a) * (r + 2.4), tall = i === 2 && Math.abs(x - cx - (tx - cx) * ((z - cz) / (tz - cz))) > 8; ctx.add(tall ? 'maple' : 'autumnbush', x, z, tall ? 1.0 : 1.3, { y: Math.max(top, F.height(x, z)) }); }
     }
   }, 260);
 

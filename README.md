@@ -57,6 +57,7 @@ Phones and tablets get touch controls automatically. Move with the stick on the 
 - Each Pokémon learns only the moves that suit it. Select a TM in the bag to see who in your party can learn it.
 - Surge charges as you fight. At 100%, arm it to make your next attack go first, never miss and deal 1.75× damage.
 - Pokémon Centers heal your team and store extras on the PC. Reaching a town unlocks its Center as a respawn and fast-travel point on the map.
+- Side paths branch off every route and inside Mt. Moon. Some loop back, some end at a reward, and a few lead to secret places. Search bushes, trees, rocks and other spots that glint for hidden items. The map keeps count of what you have found.
 - Progress is saved in `localStorage`. The game autosaves after battles and at Pokémon Centers, and you can save from the menu.
 
 ## Developer options
@@ -69,6 +70,7 @@ The code is plain JavaScript modules built with Vite and Three.js:
 - `src/world.js`, `src/interiors.js`, `src/env.js`: overworld and interior layout and collision
 - `src/story.js`, `src/nav.js`, `src/sight.js`: dialogue, trainers, objectives, pathfinding and trainer line of sight
 - `src/battle.js`, `src/arena.js`, `src/movefx.js`, `src/fx.js`: battle rules and the hooks into arenas and effects
+- `src/explore/`, `src/hd/explore/`, `src/hd/world/trails/`: side paths, hidden items and side quests. After editing `src/explore/areas/`, run `node tools/dev/check-trails.mjs` and `sh tools/bake/trails.sh --full`.
 - `src/data.js`, `src/models.js`, `src/audio.js`: game data, procedural models and sound
 - `src/ui.js`, `src/menus.js`, `src/state.js`: interface, menus and saves
 - `src/mobile/`: touch controls, phone layouts and mobile graphics defaults

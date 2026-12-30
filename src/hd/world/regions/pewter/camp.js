@@ -245,6 +245,9 @@ function lampLine(W, C, a, b, h = 4.6) {
   for (const t of [0.25, 0.5, 0.75]) { const p = sag(A, B, 0.8, 4)[t * 4]; lantern(K, p[0], p[1] - 0.75, p[2], 1.1); K.mat(PAL.iron); K.rod(p, [p[0], p[1] - 0.5, p[2]], 0.012, 0.012, 3); }
 }
 
+/** Props shared with the camps along the side trails. */
+export const CAMP = { ridgeTent, bellTent, campfire, pack, table, fish, tub, supplies, gearRack, lampLine };
+
 export function buildCamp(W) {
   const { site, ctx } = W, [kx, kz] = SPOTS.karpguy;
   site.chunk(0, 0, 0, 0, (C) => {

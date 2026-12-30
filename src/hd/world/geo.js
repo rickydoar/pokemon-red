@@ -2,6 +2,7 @@ import { clamp, lerp, smooth, fbm, noise } from '../../core.js';
 import { ZONES, ZONE, BUILDINGS, CAVES, RESERVED, zoneDist, zoneAt } from '../../map.js';
 import { makeField } from '../field.js';
 import * as SL from '../layout.js';
+import { TRAILS, TRAIL_GRASS, TRAIL_SPOTS, trailAt, trailDist, trailPathDist, slopeOf, outerTrailDist, fadeTrail } from '../../explore/trails.js';
 
 // Shared geography for the overworld north of Route 1. North is -Z, one unit is one meter.
 // The walkable corridors, buildings, caves and NPC spots match the original campaign map.
@@ -96,7 +97,7 @@ for (const b of BUILDINGS) {
 }
 /** Distance outside the nearest path (negative on it). */
 export function pathDist(x, z) {
-  let d = 1e9;
+  let d = trailPathDist(x, z);
   for (const p of PATHS) {
     const bb = p.bb || (p.bb = [Math.min(...p.pts.map((q) => q[0])), Math.min(...p.pts.map((q) => q[1])), Math.max(...p.pts.map((q) => q[0])), Math.max(...p.pts.map((q) => q[1]))]);
     if (x < bb[0] - 20 || x > bb[2] + 20 || z < bb[1] - 20 || z > bb[3] + 20) continue;
@@ -125,6 +126,8 @@ export function zoneInfo(x, z, o = info) {
     if (e < o.e) { o.e = e; o.zn = zn; }
     if (zn.town || zn.flat) o.town = Math.max(o.town, smooth(10, 0, e));
   }
+  const tr = trailAt(x, z);
+  if (tr.t && tr.d < o.e) { const zn = ZONE[tr.t.zone], d = tr.t.set === 'pallet' ? outerTrailDist(x, z) : tr.d; o.e = fadeTrail(o.e, d, d, 20, 40); o.zn = zn; }
   // broad, soft biome regions
   const wob = (fbm(x * 0.02 + 3, z * 0.02, 3) - 0.5) * 30;
   o.autumn = smooth(-150, -172, z + wob * 0.6) * smooth(200, 170, x + wob * 0.5);
@@ -132,7 +135,9 @@ export function zoneInfo(x, z, o = info) {
   o.rocky = Math.max(smooth(40, 80, x + wob) * smooth(-150, -175, z + wob) * smooth(250, 215, x + wob), smooth(-215, -240, z + wob) * smooth(200, 170, x));
   return o;
 }
-export const edgeDist = (x, z) => { let e = 1e9; for (const zn of ZONES) e = Math.min(e, zoneDist(zn, x, z) - zn.w); return e; };
+/** Distance outside the main corridors, ignoring side trails. */
+export const roadDist = (x, z) => { let e = 1e9; for (const zn of ZONES) e = Math.min(e, zoneDist(zn, x, z) - zn.w); return e; };
+export const edgeDist = (x, z) => Math.min(roadDist(x, z), trailDist(x, z));
 
 const FALL_LIST = Object.values(FALLS);
 function cliff(f, x, z, h, n) {
@@ -147,7 +152,13 @@ function cliff(f, x, z, h, n) {
 }
 
 export function height(x, z) {
-  const I = zoneInfo(x, z), e = I.e, town = I.town, rocky = I.rocky, forest = I.forest;
+  const I = zoneInfo(x, z), town = I.town, rocky = I.rocky, forest = I.forest;
+  let e = I.e;
+  const td = outerTrailDist(x, z);
+  if (td < 40) {
+    e = 1e9; for (const zn of ZONES) if (zn.id !== 'pallet') e = Math.min(e, zoneDist(zn, x, z) - zn.w);
+    e = fadeTrail(e, slopeOf(td), td, 12, 40);
+  }
   const wd = waterDist(x, z), pd = e < 20 ? pathDist(x, z) : 20;
   const n = fbm(x * 0.025 + 11, z * 0.025 + 3);
   let h = ((fbm(x * 0.045 + 7, z * 0.045) - 0.45) * 2.6) * (1 - town) * smooth(0, 7, pd) * smooth(0, 8, wd);
@@ -203,7 +214,7 @@ export function height(x, z) {
   return h;
 }
 
-const GRASS = ZONES.filter((q) => q.grass && q.id !== 'route1').flatMap((q) => q.grass);
+const GRASS = ZONES.filter((q) => q.grass && q.id !== 'route1').flatMap((q) => q.grass).concat(TRAIL_GRASS.filter((g) => g.z < 60).map((g) => [g.x, g.z, g.r]));
 export function tallAt(x, z) { let v = 0; for (const [gx, gz, r] of GRASS) { if (Math.abs(x - gx) > r + 4 || Math.abs(z - gz) > r + 4) continue; v = Math.max(v, smooth(r + 0.8, r - 1.2, Math.hypot(x - gx, z - gz) + (noise(x * 0.3, z * 0.3) - 0.5) * 3)); } return v; }
 
 export function sample(x, z, o, h, slope) {
@@ -229,15 +240,18 @@ export const nuggetY = (z) => { const a = clamp((z - (NUGGET.z0 + NUGGET.z1) / 2
 
 export function walkable(x, z) {
   for (const zn of ZONES) if (zoneDist(zn, x, z) < zn.w) return zn.bridge ? true : waterDist(x, z) > 0.6;
-  return false;
+  return trailDist(x, z) < 0 && waterDist(x, z) > 0.6;
 }
 
 /** True when a prop of radius m can stand here without blocking paths, doors, NPCs or grass. */
 export function clear(x, z, m = 1) {
   if (pathDist(x, z) < m + 0.8 || buildingDist(x, z) < m + 1 || waterDist(x, z) < m) return false;
   if (tallAt(x, z) > 0.02) return false;
+  // keep a lane open down every side trail
+  const tr = trailAt(x, z); if (tr.t && tr.c < m + Math.min(2.2, tr.c - tr.d - 0.4)) return false;
   for (const b of BUILDINGS) if (Math.hypot(b.door.x - x, b.door.z - z) < m + 3) return false;
   for (const k in CAVES) if (Math.hypot(CAVES[k].door.x - x, CAVES[k].door.z - z) < m + 6) return false;
+  for (const [a, b, r] of TRAIL_SPOTS) if (Math.hypot(a - x, b - z) < m + r) return false;
   for (const [a, b] of RESERVED) if (Math.hypot(a - x, b - z) < m + 2.5) return false;
   for (const f of FOUNTAINS) if (Math.hypot(f.x - x, f.z - z) < f.r + m + 2) return false;
   return true;
@@ -281,4 +295,4 @@ export function getWorldField() {
   const part = (i) => new Uint8Array(baked, n * 2 + i * n * 4, n * 4);
   return (worldF = makeField({ ...BOUNDS, step: STEP, waterY: WATER_Y, data: { H, A: part(0), B: part(1), C: part(2) } }));
 }
-export { ZONE, ZONES, BUILDINGS, CAVES, RESERVED, zoneAt, zoneDist, segDist };
+export { TRAILS, trailAt, trailDist, ZONE, ZONES, BUILDINGS, CAVES, RESERVED, zoneAt, zoneDist, segDist };

@@ -5,7 +5,9 @@ import { createTerrain } from './terrain.js';
 import { createGrass } from './grass.js';
 import { createNature, createAmbient } from './nature.js';
 import { createWater, createWaterfall } from './water.js';
-import { buildTown } from './town.js';
+import { buildTown, createSite } from './town.js';
+import { trailScenery, blocksTrail } from './world/trails/index.js';
+import { keepScatter } from './world/trails/pallet/scatter.js';
 
 export function scatter(seed, fn) {
   const R = rng(seed), items = [];
@@ -51,15 +53,28 @@ function placeNature(F, blocked) {
 export function buildSlice(area, { legacy, buildings }) {
   const F = L.getSliceField(legacy), root = new THREE.Group(); root.name = 'slice'; area.scene.add(root);
   const town = buildTown({ area, F, buildings, layout: L });
-  const items = placeNature(F, town.blocked || []);
+  const site = createSite({ area, F, layout: L, name: 'trails', seed: 900 }), extra = [], tparts = [], taken = L.KEEP_SPOTS.map((s) => [...s]);
+  const trails = trailScenery('pallet', {
+    id: 'pallet', area, F, R: rng(77), box: [-100, 60, 100, 230], site,
+    G: { ...L, waterDist: (x, z) => Math.min(L.freshDist(x, z), L.shoreZ(x) - z) },
+    owns: (x, z) => z > 60 && Math.abs(x) < 100,
+    free: (x, z, r) => !taken.some(([a, b, q]) => Math.hypot(a - x, b - z) < q + r) && !(town.blocked || []).some((b) => Math.hypot(b.x - x, b.z - z) < b.r + r),
+    take: (x, z, r) => taken.push([x, z, r]),
+    add(kind, x, z, s = 1, o = {}) { const { space, ...rest } = o; extra.push({ kind, x, y: F.height(x, z), z, s, r: (x * 7.1 + z * 3.3) % 6.283, ...rest }); if (space) taken.push([x, z, space]); },
+    part: (p) => tparts.push(p),
+  });
+  trails.reserve();
+  const items = keepScatter(F, legacy, (F0) => placeNature(F0, town.blocked || [])).filter((it) => it.kind === 'great' || !blocksTrail(it, L.roadDist));
+  for (const it of items) if (it.s > 0 && !/flowers|fern|lily/.test(it.kind)) taken.push([it.x, it.z, /tree|pine|blossom|great/.test(it.kind) ? 2 : 0.8]);
+  trails.dress(); items.push(...extra);
   for (const it of items) if (it.solid) area.circ(it.x, it.z, it.solid, 6);
-  const parts = [createGrass(F), createNature(items, { F }), createWater(F, { flow: L.RIVER, extent: 3000, falls: L.FALLS }), createWaterfall(L.FALLS), createAmbient(F), town];
+  const parts = [createGrass(F), createNature(items, { F }), createWater(F, { flow: L.RIVER, extent: 3000, falls: L.FALLS }), createWaterfall(L.FALLS), createAmbient(F), town, site.finish(), ...tparts];
   root.add(createTerrain(F));
   for (const p of parts) root.add(p.object);
   area.slice = { root, F, water: parts[2] };
   area.updaters.push((dt, t, cam) => {
     const near = cam.position.z > -60 && cam.position.x < 200;
-    for (const p of parts) if (near || p === parts[2]) p.update(dt, t, cam);
+    for (const p of parts) if (near || p === parts[2]) p.update?.(dt, t, cam);
     parts[0].object.visible = near; parts[4].object.visible = near;
   });
   return area.slice;

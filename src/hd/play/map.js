@@ -4,6 +4,9 @@ import { drawLane } from '../../sight.js';
 import * as WG from '../world/geo.js';
 import * as SL from '../layout.js';
 import { QUALITY } from '../shared.js';
+import { TRAILS, trailDist, mappedDist } from '../../explore/trails.js';
+import { drawSecretPaths, drawSecretMarks } from '../explore/maplayer.js';
+import { caveMapD } from '../explore/progress.js';
 
 // Illustrated map of Kanto painted from the baked terrain fields.
 
@@ -61,7 +64,7 @@ function* buildGrid() {
   for (let j = 0; j < eh; j++) {
     for (let i = 0; i < ew; i++) {
       const x = MAP.x0 + i * E, z = MAP.z0 + j * E, b = SL.blend(x, z), k = j * ew + i;
-      EG[k] = b >= 1 ? SL.edgeDist(x, z) : b <= 0 ? WG.edgeDist(x, z) : lerp(WG.edgeDist(x, z), SL.edgeDist(x, z), b);
+      EG[k] = Math.min(mappedDist(x, z), b >= 1 ? SL.roadDist(x, z) : b <= 0 ? WG.roadDist(x, z) : lerp(WG.roadDist(x, z), SL.roadDist(x, z), b));
       NG[k] = fbm(x * 0.015, z * 0.015, 3); FG[k] = fbm(x * 0.01 + 5, z * 0.01, 2);
     }
     if (j % 24 === 23) yield;
@@ -204,7 +207,7 @@ function* decorate(g) {
   const R = rng(7);
   // crisp center line over the painted paths
   g.strokeStyle = 'rgba(248,234,204,.85)';
-  for (const p of WG.PATHS) { g.lineWidth = p.w * 1.5; g.beginPath(); p.pts.forEach((q, i) => (i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]))); g.stroke(); }
+  for (const p of [...WG.PATHS, ...TRAILS.filter((t) => t.path && t.kind !== 'hidden' && t.map !== false).map((t) => ({ w: t.path + 0.3, pts: t.pts }))]) { g.lineWidth = p.w * 1.5; g.beginPath(); p.pts.forEach((q, i) => (i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]))); g.stroke(); }
   // wave marks on open water
   g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 0.7;
   for (let i = 0; i < 1400; i++) {
@@ -295,12 +298,12 @@ export function warmMap(n = 1) {
 export function mapBase() { while (!warmMap(50)); return base; }
 
 // ---------- cave ----------
-let caveCv; const CV = { x0: -40, z0: -70, w: 80, h: 140, s: 4 };
+const caveCvs = new Map(); const CV = { x0: -76, z0: -70, w: 158, h: 140, s: 3 };
 function caveBase(A) {
-  if (caveCv) return caveCv;
-  const W = CV.w * CV.s, H = CV.h * CV.s; caveCv = canvas(W, H); const g = caveCv.getContext('2d'), img = g.createImageData(W, H), D = img.data;
+  const dist = caveMapD(A); if (caveCvs.has(dist)) return caveCvs.get(dist);
+  const W = CV.w * CV.s, H = CV.h * CV.s, caveCv = canvas(W, H); caveCvs.set(dist, caveCv); const g = caveCv.getContext('2d'), img = g.createImageData(W, H), D = img.data;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const wx = CV.x0 + x / CV.s, wz = CV.z0 + y / CV.s, d = A.caveD(wx, wz), n = noise(wx * 0.3, wz * 0.3), p = (y * W + x) * 4;
+    const wx = CV.x0 + x / CV.s, wz = CV.z0 + y / CV.s, d = dist(wx, wz), n = noise(wx * 0.3, wz * 0.3), p = (y * W + x) * 4;
     let c;
     if (d < 0) { const k = smooth(0, -5, d) * 0.5 + n * 0.3; c = d > -0.5 ? [150, 160, 220] : [lerp(70, 120, k), lerp(66, 112, k), lerp(100, 150, k)]; }
     else { const k = smooth(8, 0, d); c = [lerp(16, 44, k), lerp(16, 40, k), lerp(32, 66, k)]; }
@@ -309,7 +312,7 @@ function caveBase(A) {
   g.putImageData(img, 0, 0);
   g.setTransform(CV.s, 0, 0, CV.s, -CV.x0 * CV.s, -CV.z0 * CV.s);
   g.fillStyle = 'rgba(30,28,50,.7)';
-  for (const c of A.cols) { g.beginPath(); if (c.r) g.arc(c.x, c.z, c.r, 0, 7); else g.rect(c.x - c.hw, c.z - c.hd, c.hw * 2, c.hd * 2); g.fill(); }
+  for (const c of A.cols) { if (dist(c.x, c.z) > 3) continue; g.beginPath(); if (c.r) g.arc(c.x, c.z, c.r, 0, 7); else g.rect(c.x - c.hw, c.z - c.hd, c.hw * 2, c.hd * 2); g.fill(); }
   return caveCv;
 }
 
@@ -357,6 +360,7 @@ export function drawMinimap(cv) {
     if (warmMap(G.manual ? 999 : 1)) g.drawImage(base, tx(MAP.x0), ty(MAP.z0), MAP.w * k, MAP.h * k);
     else { g.fillStyle = '#4a8a4e'; g.fillRect(0, 0, W, W); }
   } else if (A.cave && A.caveD) g.drawImage(caveBase(A), tx(CV.x0), ty(CV.z0), CV.w * k, CV.h * k);
+  drawSecretPaths(g, A.id, tx, ty, k, u, { x: P.x, z: P.z, r: 45 }); drawSecretMarks(g, A.id, tx, ty, 4.5 * u, u, 0, { x: P.x, z: P.z, r: 45 });
   if (G.wp) trail(g, G.path, tx, ty, 2.6 * u);
   const vis = (x, z) => Math.abs(x - P.x) < 45 && Math.abs(z - P.z) < 45;
   for (const w of G.wilds || []) if (vis(w.x, w.z)) dot(g, tx(w.x), ty(w.z), 2.6 * u, '#ff9a5a');
@@ -382,7 +386,7 @@ const LABELS = {
   pallet: [62, 160], route1: [34, 122], viridian: [86, 18], route22: [-70, 40], route2: [34, -36], forest: [-4, -90],
   pewter: [-10, -238], route3: [86, -228], moonfoot: [118, -170], route4: [240, -190], cerulean: [318, -168], route24: [352, -272], route25: [300, -336],
 };
-const VIEW = { x0: -150, z0: -358, w: 560, h: 580 };
+const VIEW = { x0: -155, z0: -385, w: 570, h: 610 };
 
 export class MapView {
   constructor(cv, { travel = [], onHover, onPick } = {}) {
@@ -405,7 +409,7 @@ export class MapView {
   toWorld(e) { const r = this.cv.getBoundingClientRect(), px = ((e.clientX - r.left) / r.width) * this.cv.width, py = ((e.clientY - r.top) / r.height) * this.cv.height; return [this.cx + (px - this.cv.width / 2) / this.scale, this.cz + (py - this.cv.height / 2) / this.scale]; }
   zoneAt(x, z) {
     if (Math.hypot((x - WG.MOON.x) / 1, (z - WG.MOON.z) / 1.6) < 22) return WG.ZONE.cave;
-    const zn = WG.zoneAt(x, z); return WG.zoneDist(zn, x, z) < zn.w + 10 ? zn : null;
+    const zn = WG.zoneAt(x, z); return WG.zoneDist(zn, x, z) < zn.w + 10 || trailDist(x, z) < 6 ? zn : null;
   }
   zoomBy(f, x = this.tcx, z = this.tcz) {
     const nz = clamp(this.tz * f, 1, 4), k = 1 - this.tz / nz;
@@ -440,11 +444,13 @@ export class MapView {
       else { g.strokeStyle = 'rgba(255,240,190,.22)'; g.lineWidth = Math.max(hz.w, 6) * 2 * s; g.stroke(); }
       g.restore();
     }
+    drawSecretPaths(g, 'world', tx, ty, s, u);
     if (G.area.id === 'world' && G.wp) trail(g, G.path, tx, ty, 3.2 * u);
 
     // vignette
     const vg = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.75); vg.addColorStop(0, 'rgba(10,16,36,0)'); vg.addColorStop(1, 'rgba(10,16,36,.5)'); g.fillStyle = vg; g.fillRect(0, 0, W, H);
 
+    drawSecretMarks(g, 'world', tx, ty, 6 * u, u, (this.zoom - 1.5) * 3);
     // travel points
     for (const b of this.travel) {
       const x = tx(b.x), y = ty(b.z), on = this.focus === b.to, r = (on ? 11 : 8) * u;

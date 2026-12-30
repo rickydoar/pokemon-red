@@ -129,7 +129,7 @@ export function canal(X, Cc, pts, o = {}) {
     });
   }
 
-  for (let i = 0; i < S.length; i += 2) { const p = S[i]; if (X.G.edgeDist(p.x, p.z) < 3 && !X.clear(p.x, p.z, p.w + WALL - 0.5)) X.skipped.push(['canal', +p.x.toFixed(1), +p.z.toFixed(1)]); }
+  for (let i = 0; i < S.length; i += 2) { const p = S[i]; if (X.G.edgeDist(p.x, p.z) < 3 && !inGap(p.s, 3) && !X.clear(p.x, p.z, p.w + WALL - 0.5)) X.skipped.push(['canal', +p.x.toFixed(1), +p.z.toFixed(1)]); }
   // collision, spacing, grass
   for (let i = 0; i < S.length - 1; i += 2) {
     const a = S[i], b = S[Math.min(S.length - 1, i + 2)], mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2, l = Math.hypot(b.x - a.x, b.z - a.z), ry = Math.atan2(b.x - a.x, b.z - a.z), ww = Math.max(a.w, b.w) + WALL;
@@ -214,7 +214,7 @@ export function basin(X, Cc, x, z, r, { lift = 0.3, jet = true } = {}) {
     X.water.drops(x, y + 2.6, z, 16, { up: 1.2, out: 0.8, floor: y + 1.3 });
   }
   X.water.disc(x, y, z, r + 0.02, { ring: jet ? [[1.1, 0.8, 0.4]] : null, petals: 0.6 });
-  for (let i = 0; i < 3; i++) { const a = i * 2.1 + x; X.add('lily', x + Math.cos(a) * r * 0.75, z + Math.sin(a) * r * 0.75, 0.65, { y }); }
+  for (let i = 0; i < 3; i++) { const a = i * 2.1 + x; X.add('lily', x + Math.cos(a) * r * 0.75, z + Math.sin(a) * r * 0.75, 0.65, { y, trail: true }); }
   for (let i = 0; i < 3; i++) X.water.koi(x, y, z, i * 2.1, r * 0.72, r * 0.72);
   X.area.circ(x, z, r + 0.45); X.take(x, z, r + 1); Cc.mow(x, z, r, r);
   return y;

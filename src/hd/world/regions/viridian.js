@@ -7,6 +7,7 @@ import { buildCity } from './viridian/city.js';
 import { buildLeagueGate, buildRouteGate } from './viridian/gates.js';
 import { buildRoutes } from './viridian/routes.js';
 import { buildNature } from './viridian/nature.js';
+import { dressTrails } from '../trails/viridian.js';
 
 // Dressing for the viridian region: Viridian City, Route 22 and Route 2. See ../index.js for the context passed in.
 export function build(ctx) {
@@ -22,6 +23,7 @@ export function build(ctx) {
   const gate = buildRouteGate(V);
   buildCity(V);
   buildRoutes(V, gate);
+  dressTrails(V);
   buildNature(V);
 
   for (const k of ['uFieldA', 'uFieldB']) if (ctx.F.uniforms?.[k]) ctx.F.uniforms[k].value.needsUpdate = true;

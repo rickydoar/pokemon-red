@@ -8,6 +8,7 @@ import { buildSlice } from './hd/overworld.js';
 import { buildWorld } from './hd/world/index.js';
 import { buildSign } from './hd/town.js';
 import { guardArea } from './nav.js';
+import { TRAIL_GRASS } from './explore/trails.js';
 
 export * from './map.js';
 export const WATER_Y = -0.9;
@@ -28,7 +29,7 @@ export function groundY(x, z) {
 
 export function groundSign(area, x, z, ry, text) { buildSign(area, x, z, ry, text); }
 
-export function inGrass(x, z, m = 0) { for (const zn of ZONES) if (zn.grass) for (const [gx, gz, r] of zn.grass) if (Math.hypot(x - gx, z - gz) < r + m + (noise(x * 0.3, z * 0.3) - 0.5) * 3) return true; return false; }
+export function inGrass(x, z, m = 0) { for (const zn of ZONES) if (zn.grass) for (const [gx, gz, r] of zn.grass) if (Math.hypot(x - gx, z - gz) < r + m + (noise(x * 0.3, z * 0.3) - 0.5) * 3) return true; for (const g of TRAIL_GRASS) if (Math.abs(x - g.x) < g.r + 2 + m && Math.hypot(x - g.x, z - g.z) < g.r + m + (noise(x * 0.3, z * 0.3) - 0.5) * 3) return true; return false; }
 
 export function buildOverworld() {
   const area = new Area('world');

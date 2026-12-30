@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { clamp } from './core.js';
 import * as SL from './hd/layout.js';
+import { trailAt } from './explore/trails.js';
 
 // =====================================================================
 // Layout
@@ -61,7 +62,7 @@ export const RESERVED = [];
 
 function segDist(x, z, a, b) { const dx = b[0] - a[0], dz = b[1] - a[1], l = dx * dx + dz * dz; const t = l ? clamp(((x - a[0]) * dx + (z - a[1]) * dz) / l, 0, 1) : 0; return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t); }
 export function zoneDist(zn, x, z) { if (zn.pts.length === 1) return segDist(x, z, zn.pts[0], zn.pts[0]); let d = 1e9; for (let i = 0; i < zn.pts.length - 1; i++) d = Math.min(d, segDist(x, z, zn.pts[i], zn.pts[i + 1])); return d; }
-export function zoneAt(x, z) { let best = 1e9, bz; for (const zn of ZONES) { const e = zoneDist(zn, x, z) - zn.w; if (e < best) { best = e; bz = zn; } } return bz; }
+export function zoneAt(x, z) { let best = 1e9, bz; for (const zn of ZONES) { const e = zoneDist(zn, x, z) - zn.w; if (e < best) { best = e; bz = zn; } } if (best > 0) { const t = trailAt(x, z); if (t.t && t.d < Math.min(best, 12)) return ZONE[t.t.zone]; } return bz; }
 // =====================================================================
 // Area: shared collision + entity container
 // =====================================================================

@@ -7,6 +7,7 @@ import { ZONES, ZONE, zoneAt, BUILDINGS } from './world.js';
 import { hit } from './core.js';
 import { openGraphics } from './hd/gfx/menu.js';
 import { viewer, tickViewer, thumb } from './hd/play/viewer.js';
+import { mapTally, mapLegend, zoneTally } from './hd/explore/ui.js';
 import { MapView, worldPos } from './hd/play/map.js';
 import { badgeArt, itemArt, ITEM_TINT } from './hd/play/art.js';
 import { canTeach, teachTag, teachList, refuseTeach, partyCompat, dexCompat } from './compat-ui.js';
@@ -168,8 +169,8 @@ async function map() {
   const p = worldPos(), o = G.objective || { t: '' }, here = G.area.cave ? ZONE.cave : zoneAt(p.x, p.z);
   const TP = ['v_center', 'p_center', 'm_center', 'c_center'].filter((k) => G.S.flags['v_' + k]).map((k) => BUILDINGS.find((q) => q.to === k));
   let mv, info;
-  const show = (zn) => { info.innerHTML = zoneInfo(zn || here, here); };
-  const go = await modal('Map of Kanto', 'screen mapm', () => `<div class="mcols"><div class="mapbox"><canvas class="bigmap"></canvas><div class="mzoom"><button data-z="in" aria-label="Zoom in">${icon('plus')}</button><button data-z="out" aria-label="Zoom out">${icon('minus')}</button><button data-z="me" aria-label="Find me">${icon('target')}</button></div><div class="legend"><span><i class="lg-me"></i>You</span><span><i class="lg-o"></i>Objective</span><span><i class="own"></i>Fast travel</span></div></div>
+  const show = (zn) => { info.innerHTML = zoneInfo(zn || here, here) + zoneTally(zn || here); };
+  const go = await modal('Map of Kanto', 'screen mapm', () => `<div class="mcols"><div class="mapbox"><canvas class="bigmap"></canvas>${mapTally()}<div class="mzoom"><button data-z="in" aria-label="Zoom in">${icon('plus')}</button><button data-z="out" aria-label="Zoom out">${icon('minus')}</button><button data-z="me" aria-label="Find me">${icon('target')}</button></div><div class="legend"><span><i class="lg-me"></i>You</span><span><i class="lg-o"></i>Objective</span><span><i class="own"></i>Fast travel</span>${mapLegend()}</div></div>
     <div class="mside"><div class="minfo"></div><div class="mobj">${icon('diamond')}<div><small>Objective</small><b>${esc(fmt(o.t))}</b></div></div><h4>Fast travel</h4><div class="mtravel scroll">${TP.map((b, n) => `<button data-i="${b.to}" class="mcmd" style="--c:#ec4a3c;--n:${n}"><span>${icon('heal')}</span>${zoneAt(b.x, b.z).name}</button>`).join('') || '<p class="dim">Visit a Pokémon Center to unlock fast travel.</p>'}</div><button data-i="close" class="act quiet">Close</button></div></div>`, (i, a) => a.close(i), {
     ico: 'map', kicker: 'Region', foot: [['Wheel', 'Zoom'], ['Drag', 'Pan'], ['C', 'Find me'], BACK],
     onFocus: (i) => { if (!mv) return; const b = TP.find((q) => q.to === i); mv.focus = b ? i : null; mv.sel = b ? zoneAt(b.x, b.z) : null; show(mv.sel); },

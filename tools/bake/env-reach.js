@@ -8,6 +8,8 @@ import * as THREE from 'three';
 import { ctx, installFog } from '/src/hd/shared.js';
 import { setRenderer } from '/src/env.js';
 import { G } from '/src/state.js';
+import { TRAILS, WORLD_BOX, alongTrail } from '/src/explore/trails.js';
+import { CAVE_BOX } from '/src/hd/cave/path.js';
 
 const d = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 function freeSpot(area, x, z, r = 0.6) {
@@ -69,6 +71,7 @@ async function check() {
     let starts;
     if (id === 'world') {
       for (const b of BUILDINGS) add('door:' + (b.id || `${b.x},${b.z}`), b.door.x, b.door.z, b.to ? 1.0 : 2.4, 'door');
+      for (const t of TRAILS) { const S = alongTrail(t, 12), e = t.pts[t.pts.length - 1]; for (const p of [...S, { x: e[0], z: e[1] }]) add('trail:' + t.id, p.x, p.z, 2, 'trail'); }
       for (const k in CAVES) add('cave:' + k, CAVES[k].door.x, CAVES[k].door.z, 1.9, 'cave');
       const h = BUILDINGS[0], e = CAVES.east;
       starts = [{ x: h.door.x + h.fx * 1.2, z: h.door.z + h.fz * 1.2 }, { x: e.door.x + Math.sin(e.ry) * 2, z: e.door.z + Math.cos(e.ry) * 2 }];
@@ -77,8 +80,19 @@ async function check() {
     } else if (A.cave) { starts = [A.ends.west.spawn]; for (const k in A.ends) add('end:' + k, A.ends[k].x, A.ends[k].z, 2.9, 'exit'); }
     else { starts = [A.spawn]; add('exit', A.exit.x, A.exit.z, 0.75, 'exit'); }
     for (const s of starts) if (!A.inside(s.x, s.z) || A.blocked(s.x, s.z, 0.4)) out.fails.push(`${id} spawn blocked`);
-    const box = id === 'world' ? [-115, -330, 375, 200] : A.cave ? [-26, -56, 26, 48] : [-A.hw, -A.hd, A.hw, A.hd];
+    const box = id === 'world' ? WORLD_BOX : A.cave ? CAVE_BOX : [-A.hw, -A.hd, A.hw, A.hd];
     const F = starts.map((s) => flood(A, s, box, id === 'world' ? 0.5 : 0.1));
+    if (id === 'world') {
+      if (F[0](starts[1], 2) < 2) out.fails.push('the two sides of Mt. Moon are joined on foot');
+      // story gates must not be bypassable
+      const shut = (closed) => Object.create(A, { inside: { value: (x, z) => A.inside(x, z) && !closed(x, z) } });
+      const gates = [['brock', 0, (x, z) => x > 36 && z < -150 && x < 170, (x, z) => x > 120 && z > -150], ['misty', 1, (x, z) => z < -248 && x > 270, (x, z) => z < -290], ['nbr', 1, (x, z) => (z < -305 ? x > 200 : z < -285 && x > 200 && x < 284), (x, z) => x < 280 && z < -290]];
+      for (const [g, si, closed, beyond] of gates) {
+        const H = flood(shut(closed), starts[si], box, 0.5);
+        const leak = TRAILS.flatMap((t) => alongTrail(t, 4).map((p) => ({ ...p, id: t.id }))).find((p) => beyond(p.x, p.z) && H(p, 2) < 2);
+        if (leak) out.fails.push(`story gate ${g} can be bypassed on trail ${leak.id}`);
+      }
+    }
     for (const t of targets) {
       out.count++;
       const si = id === 'world' && t.x > 183 ? 1 : 0, s = starts[si];
