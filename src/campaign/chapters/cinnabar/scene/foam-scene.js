@@ -10,14 +10,14 @@ import * as FX from '../../../../hd/cave/fx.js';
 import { createReflection } from '../../../../hd/water/reflect.js';
 import { iceMat, gemMat, reflUniforms } from './foam-mat.js';
 import * as F from './foam-fx.js';
-import { drift, lump, icicle, V, ICE } from './foam-forms.js';
+import { lump, icicle, V, ICE } from './foam-forms.js';
 
 export const SHAFT_DIR = V(0.22, 1, -0.18).normalize();
 
 /** Collects geometry, baked light and effects. Offers the calls the Mt. Moon prop kit expects. */
 export class FoamScene {
   constructor(A, S, box, waterY) {
-    this.A = A; this.S = S; this.R = rng(144); this.ground = S.floor; this.rock = ICE.blue;
+    this.A = A; this.S = S; this.R = rng(144); this.ground = S.floor;
     this.shell = new Mesh3(32768); this.floor = new Mesh3(16384); this.ice = new Mesh3(32768); this.solid = new Mesh3(8192); this.small = new Mesh3(8192); this.gems = new Mesh3(8192);
     this.K = new Kit(145);
     this.bake = new LightBake({ ...box, s: QUALITY.low ? 2 : 1.5 }); this.bake.occlude = S.occlude;
@@ -95,7 +95,6 @@ export class FoamScene {
       icicle(this.ice, px, this.S.ceil(px, pz), pz, l, 0.1 + l * 0.08, { glow: 0.6 });
     }
     this.skyAt = (this.skyAt || []).concat([[T.x, T.z, r + 2]]);
-    if (o.drift) drift(this.ice, x, y, z, r * 1.2, 0.5, r, this.r(0, 3));
   }
 
   finish(extra = []) {

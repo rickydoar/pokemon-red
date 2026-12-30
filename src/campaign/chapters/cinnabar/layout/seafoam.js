@@ -32,7 +32,7 @@ export default {
   name: 'Seafoam Islands', sub: 'Caves of ancient ice', cave: true, biome: 'ice', music: 'cave', habitat: 'cave',
   shell: { floor: 0x9cc4dc, wall: 0x5a86b0, trim: 0x3a5a80, bg: 0x0a1830 },
   env: { sunDir: [0.35, 0.9, 0.3], sunColor: 0xc8e0ff, sunPower: 1.4, ambSky: [0.2, 0.28, 0.52], ambGround: [0.1, 0.15, 0.32], zenith: 0x1a3a80, horizon: 0x4a80c8, fog: 0x14306a, fogDensity: 0.012, charFill: [0.5, 0.55, 0.68], bloom: 1.15, vignette: 0.1, grade: 0.8, far: 50 },
-  cam: { pitch: 0.2, dist: 9, minPitch: 0.1, maxDist: 12 },
+  cam: { pitch: 0.17, dist: 9, minPitch: 0.1, maxDist: 12 },
   ground: [
     { path: [[0, 52], [0, 40]], w: 4 },
     { oval: [0, 40, 9, 7] },

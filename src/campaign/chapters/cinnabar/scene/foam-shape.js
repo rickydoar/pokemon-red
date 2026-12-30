@@ -129,7 +129,7 @@ export function makeShape(D) {
   const snow = (x, z) => {
     let d = poolD(x, z);
     for (const p of PANS) d = Math.min(d, ell(x, z, p));
-    d = Math.min(d, Math.hypot(x - gx - 1, z - gz) - 7.5);
+    d = Math.min(d, Math.hypot(x - gx - 1, z - gz) - 10);
     d = Math.min(d, pitD(x, z) - 0.8);
     let s = smooth(-1, 1.2, d);
     s = Math.max(s, smooth(0.5, 2.5, walkD(x, z)) * smooth(0, 1.5, poolD(x, z)) * (1 - grottoK(x, z)));
@@ -171,5 +171,5 @@ export function makeShape(D) {
     for (let i = 1; i < n; i++) { const t = i / n, w = W.at(ax + (bx - ax) * t, az + (bz - az) * t); if (w > 2 && L * (1 - t) > 2.5) deep = Math.max(deep, w); }
     return 1 - smooth(2, 4.5, deep);
   };
-  return { W, H, mainD, sideD, walkD, poolD, pitD, floor, floorRaw, snow, sdf, cast, ceil, occlude, grottoK, flatK };
+  return { W, H, mainD, sideD, walkD, poolD, pitD, floor, floorRaw, snow, sdf, cast, ceil, occlude, grottoK };
 }

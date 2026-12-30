@@ -315,7 +315,7 @@ export function gemMat(U) {
         // frost at the root
         c = mix(c, vec3(.55,.7,.95)*(.6+.5*facet), (1.-smoothstep(0.,.12,h+(t.a-.5)*.15))*.5*step(vD.z,1.));
         float k = (.9+.1*sin(uTime*1.4+seed*6.283))*uCvGem;
-        float roost = 1.-smoothstep(16.,26.,distance(vW.xz,uDais.xy));
+        float roost = (1.-smoothstep(16.,26.,distance(vW.xz,uDais.xy)));
         k *= mix(1., .45+.55*uDais.w, roost);
         if (uFlare.w > 0.) k += uFlare.w*exp(-distance(vW,uFlare.xyz)*.1)*1.5;
         c *= k;

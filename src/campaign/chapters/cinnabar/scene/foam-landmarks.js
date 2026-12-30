@@ -4,7 +4,7 @@ import { FX, rgb, mix } from '../../../../hd/town/kit.js';
 import { crystal, cluster } from '../../../../hd/cave/forms.js';
 import * as P from '../../../../hd/cave/props.js';
 import { FOAM } from '../layout/seafoam.js';
-import { ICE, GEM, V, seg, body, icicle, spike, pillar, drift, lump, slab, seracs, frozenFall, arch, blade } from './foam-forms.js';
+import { ICE, GEM, V, seg, dress, body, icicle, spike, pillar, drift, lump, slab, seracs, frozenFall, arch, blade } from './foam-forms.js';
 import { WATER_Y, MOUTH_Z, PITS, PIT_R, FALL_X, OUT_X, channelD } from './foam-shape.js';
 import { FALL_TOP, ROCKS } from './foam-torrent.js';
 import { count, seaView, aurora } from './foam-fx.js';
@@ -63,7 +63,7 @@ function entrance(C, extra) {
 
   // the guide's camp
   P.tent(C, 12.5, 43, -1.9, 0xe8643c);
-  P.campfire(C, 10.2, 39.6);
+  const v0 = C.small.n; P.campfire(C, 10.2, 39.6); dress(C.small, v0, { snow: 0.3, flow: -1 });
   P.supplies(C, 13.8, 38.6, -1.2);
   P.lampPost(C, 8.6, 45.6, Math.PI);
   P.lampPost(C, -5.2, 49.5, 0);
@@ -155,7 +155,7 @@ function firstHall(C) {
     C.gemsAt(bx + s * 5.6, 0.2, bz + 2.6, 1.5, GEM.ice, [s * 0.3, 1, 0.5], { n: 5, power: 1 });
     C.claim(bx + s * 4, bz + 1.5, 2.5);
   }
-  for (let i = 0, n = count(18); i < n; i++) { const x = C.r(-2.4, 2.4), z = C.r(-3, 4), c = C.S.ceil(x, z), l = Math.min(c - 4.6, C.r(0.5, 1.6)); if (l > 0.3) icicle(C.ice, x, c, z, l, 0.08 + l * 0.08); }
+  for (let i = 0, n = count(26); i < n; i++) { const x = C.r(-2.4, 2.4), z = C.r(-3, 4), c = C.S.ceil(x, z), l = Math.min(c - 4.6, C.r(0.5, 1.6)); if (l > 0.3) icicle(C.ice, x, c, z, l, 0.08 + l * 0.08); }
   C.lightAt(0, 4, 3, 0x60b0ff, 0.8, 9);
 }
 
@@ -415,14 +415,14 @@ function grotto(C) {
   C.lightAt(24, 2.5, -38, 0x9080ff, 0.5, 7);
 
   // ring of prismatic clusters
-  const ring = [[-2.0, 3.6], [-1.35, 5], [-0.65, 7], [0.05, 4.6], [0.7, 5.2], [1.3, 3.4], [1.9, 2.8]];
+  const ring = [[-2.1, 3.6], [-1.7, 2.6], [-1.35, 5], [-1.0, 3], [-0.65, 7], [-0.3, 3.2], [0.05, 4.8], [0.4, 3], [0.7, 5.2], [1.0, 2.6], [1.3, 3.6], [1.9, 2.8]];
   ring.forEach(([a, s], i) => {
     const ca = Math.cos(a), sa = Math.sin(a);
-    const [wx, wz] = S.cast(gx, 2, gz, ca, sa), d = Math.max(6.8 + s * 0.4, Math.hypot(wx - gx, wz - gz) - 1.4);
-    hero(C, gx + ca * d, gz + sa * d, s, PRISM[i % 4], [-ca * 0.45, 1, -sa * 0.45], { n: 12, alt: PRISM[4], power: 1.3, reach: 12, glow: 0.16 });
+    const [wx, wz] = S.cast(gx, 2, gz, ca, sa), d = Math.max(6.8 + s * 0.4, Math.min(Math.hypot(wx - gx, wz - gz) - 1.4, 8 + s * 0.4));
+    hero(C, gx + ca * d, gz + sa * d, s, PRISM[i % 4], [-ca * 0.45, 1, -sa * 0.45], { n: 12, alt: PRISM[4], power: s > 3.3 ? 1.2 : 0.5, reach: 11, glow: 0.16 });
   });
   // crystals set in the walls and hanging from the dome
-  for (let i = 0, n = count(18); i < n; i++) {
+  for (let i = 0, n = count(26); i < n; i++) {
     const a = C.r(-2.4, 2.4), ca = Math.cos(a), sa = Math.sin(a), y = C.r(4, 9);
     const [wx, wz] = S.cast(gx, y, gz, ca, sa, 16);
     cluster(C.gems, R, V(wx + ca * 0.2, y, wz + sa * 0.2), V(-ca, C.r(-0.4, 0.4), -sa), C.r(0.9, 2), PRISM[i % 6], 5);
@@ -436,8 +436,8 @@ function grotto(C) {
   C.halo(gx + 1, cy - 2.5, gz, 6, 0xb0a0ff, 0.2);
   C.lightAt(gx + 1, 6, gz, 0xa0a0ff, 0.9, 14, { through: true });
   C.shards(gx + 1, 5.5, gz, 5, 14, 0.8, PRISM);
-  for (let i = 0, n = count(30); i < n; i++) {
-    const a = C.r(0, 6.28), d = C.r(6.4, 10), px = gx + Math.cos(a) * d, pz = gz + Math.sin(a) * d;
+  for (let i = 0, n = count(50); i < n; i++) {
+    const a = C.r(0, 6.28), d = C.r(6.4, 11), px = gx + Math.cos(a) * d, pz = gz + Math.sin(a) * d;
     if (S.walkD(px, pz) < 0.4 || S.W.at(px, pz) > 0) continue;
     cluster(C.gems, R, V(px, S.floor(px, pz), pz), V(-Math.cos(a) * 0.4, 1, -Math.sin(a) * 0.4), C.r(0.4, 1.1), PRISM[i % 6], 5);
   }

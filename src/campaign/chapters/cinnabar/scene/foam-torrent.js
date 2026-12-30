@@ -128,13 +128,13 @@ function waterMat(U) {
           vec3 refl = mirror(vW, g*vec2(.03,.06)*(.3+tb), ${glc(0x2a5aa8)}+irr*.3);
           c = mix(body, refl, clamp(fres*.8+.12,0.,.9)*(1.-tb*.5));
           // white water
-          float streak = smoothstep(.58,.64,n1*.5+n2*.4+n3*.1);
+          float streak = smoothstep(.6,.66,n1*.45+n2*.4+n3*.15);
           float lace = smoothstep(.35,.8,cl.r)*smoothstep(.4,.6,n2);
           float edge = 1.-smoothstep(.05,.2+n2*.45,dep);
           float src = 1.-smoothstep(${(FALL_X + 2).toFixed(1)}, ${(FALL_X + 12).toFixed(1)}, p.x+(n1-.5)*6.);
           float wake = smoothstep(.25,.6,vK+(n2-.5)*.8+(n3-.5)*.4);
           float surge = uFlow.w*smoothstep(.4,.6,n2);
-          float foam = max(max(streak*.7, lace*.45), max(max(edge, src), max(wake, surge)));
+          float foam = max(max(streak*.6, lace*.5), max(max(edge, src), max(wake, surge)));
           foam = max(foam*smoothstep(.05,.5,tb), (1.-smoothstep(.03,.1,dep))*.5);
           c = mix(c, foamC*(.7+.3*n3), clamp(foam,0.,1.)*.85);
           float spk = step(.985, hdHash(floor(vec2(p.x-sp,p.y)*6.)))*tb;

@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { clamp, lerp, smooth, damp, fbm, anim, ease, rng } from '../../../../core.js';
+import { clamp, lerp, smooth, damp, fbm, anim, ease } from '../../../../core.js';
 import { G } from '../../../../state.js';
 import { QUALITY, POST } from '../../../../hd/shared.js';
 import { rgb, mix } from '../../../../hd/town/kit.js';
-import { surfaceNets, heightGrid, f3, Mesh3 } from '../../../../hd/cave/geo.js';
+import { surfaceNets, heightGrid, f3 } from '../../../../hd/cave/geo.js';
 import { paint } from '../../../../hd/cave/scene.js';
-import { crystal, cluster } from '../../../../hd/cave/forms.js';
+import { cluster } from '../../../../hd/cave/forms.js';
 import { FOAM } from '../layout/seafoam.js';
 import { has } from '../util.js';
 import { BOX, WATER_Y, PITS, PIT_R, makeShape, channelD, runnelD } from './foam-shape.js';
@@ -14,7 +14,7 @@ import { landmarks } from './foam-landmarks.js';
 import { ICE, GEM, V, icicle, spike, drift, lump, seracs, slab } from './foam-forms.js';
 import { makeTorrent } from './foam-torrent.js';
 import { iceMat } from './foam-mat.js';
-import { count } from './foam-fx.js';
+import { count, feather } from './foam-fx.js';
 import { frostBoulder, pushPose } from './foam-boulder.js';
 
 // Seafoam Islands: an enclosed glacial cavern seen from a low follow camera. See ../scene.js.
@@ -146,18 +146,6 @@ function scatter(C) {
   for (const [x, z] of [[-22, -4], [22, -13], [20, 27], [0, -32], [-20, -21], [20, -21], [0, 34]]) C.lightAt(x, 5, z, zoneAt(x, z).bounce, 0.45, 12, { through: true });
 }
 
-/** A single feather left on the dais once Articuno has gone. */
-function feather(C) {
-  const M = new Mesh3(256), R = rng(5);
-  crystal(M, R, V(0, 0, 0), V(0, 1, 0), 1.8, 0.06, GEM.silver, 0.3, { both: true });
-  for (let i = 0; i < 14; i++) for (const s of [-1, 1]) {
-    const t = i / 13, l = 0.5 * Math.sin((0.15 + t * 0.8) * Math.PI) * (s > 0 ? 1 : 0.75);
-    crystal(M, R, V(0, -0.5 + t * 1.2, 0), V(s * 0.8, 1, 0), l, 0.07, mix(GEM.azure, GEM.ice, t), 0.3);
-  }
-  const m = new THREE.Mesh(M.geometry(), C.gemMat); m.position.set(FOAM.dais[0], 1.5, FOAM.dais[1]); m.rotation.z = 0.35;
-  return m;
-}
-
 function build(ctx) {
   const { A, D } = ctx;
   const S = makeShape(D), C = new FoamScene(A, S, BOX, WATER_Y);
@@ -170,7 +158,8 @@ function build(ctx) {
   C.finish(extra);
   const torrent = makeTorrent(C.U, S, { gem: C.gemMat, ice: (vert) => iceMat(C.U, { key: '-rise', vhead: 'attribute vec4 aF; uniform float uRise;', vert }) });
   C.root.add(torrent.group);
-  const quill = feather(C); C.root.add(quill);
+  // a feather left on the dais once Articuno has gone
+  const quill = feather(C.U); quill.position.set(FOAM.dais[0], 1.6, FOAM.dais[1]); C.root.add(quill);
   A.scene.add(new THREE.HemisphereLight(0xc8dcff, 0x5870a0, 1.6));
 
   // boulders lodged in the pits
@@ -202,6 +191,7 @@ function build(ctx) {
     st.age = 0; st.flare = flare; C.burst.visible = true;
   };
   sync();
+  let fresh = true;
   // Pushed boulders drop into their pits instead of shrinking away.
   const hook = () => {
     for (const [b, v] of A.blockViews || []) {
@@ -210,9 +200,9 @@ function build(ctx) {
       v.clear = async () => { await anim(1.3, (k) => pushPose(v.obj, b, k, b.scale || 1, true), ease.lin); v.obj.visible = false; lodged[pitOf(b)].visible = true; };
     }
   };
-  A.arrive = () => { hook(); sync(); };
+  A.arrive = () => { hook(); sync(); fresh = true; };
   ctx.foam = {
-    C, S, torrent, sync,
+    C,
     dam(n) {
       const p = pits(), i = p[0] !== p[1] ? (p[0] ? 0 : 1) : G.player && G.player.x > 0 ? 1 : 0;
       burst(PITS[i][0], 0, PITS[i][1], n >= 2 ? 9 : 6, 0.6, 4, n >= 2 ? 1.6 : 1.1);
@@ -234,7 +224,7 @@ function build(ctx) {
   A.caveD = (x, z) => Math.max(Math.min(S.walkD(x, z), S.W.at(x, z) + 1.5), -solidAt(x, z));
   C.reflectAlso = () => G.player?.h?.obj;
   U.uCvFollowC.value.setRGB(0.16, 0.2, 0.28);
-  let pull = 1;
+  let pull = 1, tilt = 0;
   const dir = new THREE.Vector3(), cut = U.uCvCut.value, fol = U.uCvFollow.value;
 
   A.updaters.push((dt, t, cam) => {
@@ -245,7 +235,7 @@ function build(ctx) {
     const gone = has('cin_articuno');
     st.roost = damp(st.roost, gone ? 0 : 1, 1.5, dt);
     quill.visible = gone;
-    if (gone) { quill.rotation.y = t * 0.8; quill.position.y = 1.5 + Math.sin(t * 1.5) * 0.12; }
+    if (gone) quill.position.y = 1.6 + Math.sin(t * 1.5) * 0.12;
     st.gust = Math.max(0, st.gust - dt * 0.3);
     if (st.age >= 0) {
       st.age += dt; U.uBurst.value.w = st.age; U.uFlare.value.w = st.flare * Math.max(0, 1 - st.age / 2.2) ** 2;
@@ -279,6 +269,11 @@ function build(ctx) {
     const want = Math.min(1, free / len);
     pull = want < pull || dt <= 0 ? want : damp(pull, want, 2.5, dt);
     if (pull < 0.999) { cam.position.copy(L).addScaledVector(dir, len * pull); cam.updateMatrixWorld(); }
+    // in the great halls the view lifts a little to take in the vault
+    const hall = Math.max(1 - smooth(12, 22, Math.hypot(P0.x - FOAM.dais[0], P0.z - FOAM.dais[1])), 0.6 * (1 - smooth(14, 24, Math.hypot(P0.x - FOAM.pillar[0], P0.z - FOAM.pillar[1]))));
+    const lift = POST.focus > 0 || G.busy ? 0 : hall * 0.09 * (1 - smooth(0.3, 0.6, rig.pitch));
+    tilt = fresh || dt <= 0 ? lift : damp(tilt, lift, 2, dt); fresh = false;
+    if (tilt > 0.001) { cam.rotateX(tilt); cam.updateMatrixWorld(); }
   });
 }
 

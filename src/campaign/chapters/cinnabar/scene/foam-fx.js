@@ -148,7 +148,7 @@ export function aurora(U, list) {
       void main(){ vec3 p = position; float s = aD.x*aD.w; p.x += sin(s*.3+uTime*.3+aD.z)*.8*(.5+aD.y); p.z += cos(s*.25+uTime*.25+aD.z)*.8; vD = aD; vW = p; gl_Position = projectionMatrix*viewMatrix*vec4(p,1.); }`,
     fragmentShader: /* glsl */`uniform float uAurora; varying vec4 vD; varying vec3 vW;
       void main(){
-        float s = vD.x*vD.w, v = vD.y;
+        float s = vD.x*vD.w, v = clamp(vD.y,0.,1.);
         float r1 = texture2D(uNoise, vec2(s*.06+uTime*.01+vD.z, vD.z*.1)).r;
         float r2 = texture2D(uNoise, vec2(s*.25-uTime*.02, v*.05+vD.z)).g;
         float rays = smoothstep(.3,.8,r1*.6+r2*.5);
@@ -231,5 +231,36 @@ export function glows(U, list) {
       }`,
     fragmentShader: /* glsl */`varying vec2 vQ; varying vec3 vC;
       void main(){ float a = max(1.-length(vQ),0.); a = a*a*(.6+.4*a); gl_FragColor = vec4(hdDim(vC*a),1.); }`,
+  }), 12);
+}
+
+/** A single glowing feather, drawn on a card that always faces the camera. */
+export function feather(U, size = 1.6) {
+  const g = quads(1, () => ({ p: [0, 0, 0], d: [size, 0] }));
+  return fxMesh(g, shader({
+    uniforms: U, transparent: true, depthWrite: false,
+    vertexShader: /* glsl */`attribute vec4 aD; varying vec2 vQ;
+      void main(){ vec4 mv = modelViewMatrix*vec4(position,1.); mv.xy += aD.xy*aD.z; vQ = aD.xy; gl_Position = projectionMatrix*mv; }`,
+    fragmentShader: /* glsl */`varying vec2 vQ;
+      void main(){
+        float an = .4+.12*sin(uTime*.9), ca = cos(an), sa = sin(an);
+        vec2 q = mat2(ca,-sa,sa,ca)*vQ*1.35;
+        float t = q.y*.5+.5, tc = clamp(t,0.,1.);
+        float x = q.x - .16*sin(tc*3.14)+.08;
+        float v = clamp((tc-.2)/.8,0.,1.);
+        float w = .3*pow(sin(3.14159*pow(v,.8)),.7)*(x > 0. ? 1. : .8);
+        float barb = (q.y-abs(x)*.9)*9.;
+        float notch = step(.72,fract(sin(floor(barb*.5)+sign(x)*7.)*43.7))*smoothstep(.4,1.,abs(x)/max(w,.01));
+        w *= 1.-.45*notch;
+        float vane = (1.-smoothstep(w-.015,w+.015,abs(x)))*step(.2,t)*step(t,1.);
+        float shaft = (1.-smoothstep(.012,.028,abs(x)+tc*.012))*step(0.,t)*step(t,.97);
+        float line = .5+.5*sin(barb*6.283);
+        vec3 c = mix(vec3(.35,.75,1.7), vec3(1.5,1.8,2.1), smoothstep(.1,1.,abs(x)/max(w,.01))*.8+line*.2);
+        c = mix(c, vec3(1.8,2.,2.2), shaft);
+        float a = max(vane, shaft);
+        float r = length(vQ), halo = max(1.-r,0.); halo *= halo*.7*(.9+.1*sin(uTime*1.7));
+        vec3 hc = vec3(.3,.65,1.4);
+        gl_FragColor = vec4(hdDim(mix(hc, c, a)), max(a, halo));
+      }`,
   }), 12);
 }
