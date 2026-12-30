@@ -141,7 +141,7 @@ function topFloor(api) {
       await say('Ghost', 'Leave… Leave this place…');
       await say('', 'The Silph Scope grows warm in your hands. You raise it to your eye…');
       api.sfx('surge'); G.warpFlash('#c8f0ff'); api.event('reveal');
-      api.mark(F.revealed); hauntBody(); await api.wait(1);
+      api.mark(F.revealed); hauntBody(); await api.wait(1.6);
       api.cry(api.DEX.marowak.no); spirit()?.play?.('wail');
       await say('', 'The shadow peels away. The ghost was the restless spirit of Cubone\'s mother, Marowak!');
     }
@@ -153,10 +153,12 @@ function topFloor(api) {
     if (r !== true && r !== 'caught') return false;
     api.sfx('heal'); hauntBody(); spirit()?.play?.('calm');
     await say('', 'Marowak lowers her club. The fury drains out of her, and she bows her head.');
+    await say('', 'She gazes down toward the little house where her child is safe.');
     api.event('calm');
-    await say('', 'She gazes down toward the little house where her child is safe. Then, at peace, her spirit drifts away.');
-    G.warpFlash('#f4ecff');
+    const o = api.live('lav_spirit')?.obj;
+    if (o) { const s0 = o.scale.x, y0 = o.position.y; await api.anim(1.4, (k) => { o.position.y = y0 + k * 1.6; o.scale.setScalar(Math.max(0.01, s0 * (1 - k))); }, api.ease.in); }
     api.mark(F.marowak);
+    await say('', 'At peace at last, her spirit drifts away into the light.');
     return true;
   };
 
