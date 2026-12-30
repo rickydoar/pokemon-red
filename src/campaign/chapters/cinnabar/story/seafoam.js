@@ -48,7 +48,7 @@ export function story(api) {
   // a defeated Articuno returns once the player is Champion
   const present = () => !flag('cin_articuno') || (flag('cin_articuno_fled') && flag('champion'));
   api.mon(A, 'cin_articuno', 'articuno', FOAM.articuno, { r: 5, scale: 2, solid: 1.4, when: present, talk: async () => {
-    api.cry(api.DEX.articuno.no); api.event('articuno'); api.G.warpFlash('#c8f0ff');
+    api.cry(api.DEX.articuno.no); api.event('articuno');
     await say('', 'The great bird of ice unfolds its wings, and snow whirls through the cavern.');
     if (!await api.ask('', 'Face Articuno?')) return;
     const r = await api.wild('articuno', 50, { biome: 'ice', mon: { iv: 28, moves: ['icebeam', 'blizzard', 'airslash', 'agility'] } });

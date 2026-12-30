@@ -1,10 +1,11 @@
 import * as THREE from 'three';
-import { clamp, lerp, smooth, damp, fbm, anim, ease } from '../../../../core.js';
+import { clamp, lerp, smooth, damp, fbm, anim, ease, angDiff } from '../../../../core.js';
 import { G } from '../../../../state.js';
 import { QUALITY, POST } from '../../../../hd/shared.js';
 import { rgb, mix } from '../../../../hd/town/kit.js';
 import { surfaceNets, heightGrid, f3 } from '../../../../hd/cave/geo.js';
 import { paint } from '../../../../hd/cave/scene.js';
+import { CameraRig } from '../../../../hd/play/camera.js';
 import { cluster } from '../../../../hd/cave/forms.js';
 import { FOAM } from '../layout/seafoam.js';
 import { has } from '../util.js';
@@ -21,6 +22,18 @@ import { frostBoulder, pushPose } from './foam-boulder.js';
 
 const PIT_KEYS = ['b_cin_ice_w', 'b_cin_ice_e'];
 const pitOf = (b) => PIT_KEYS.indexOf(b.key);
+
+// The usual side-on conversation shot crops a bird this size, so Articuno gets a wide one over the player's shoulder.
+const converse = CameraRig.prototype.converse;
+CameraRig.prototype.converse = function (A, n, again) {
+  if (n.id !== 'cin_articuno') return converse.call(this, A, n, again);
+  if (this.shot?.n === n && !again) return;
+  const P = this.P, back = Math.atan2(P.x - n.x, P.z - n.z), side = Math.sign(angDiff(back, this.yaw)) || 1;
+  // keep the throne behind the bird whichever way the player came from
+  const yaw = clamp(angDiff(0, back) * 0.6 + side * 0.4, -0.8, 0.8);
+  const mid = new THREE.Vector3(lerp(n.x, P.x, 0.3), 1.1, lerp(n.z, P.z, 0.3));
+  this.setShot({ n, mid, yaw, pitch: 0.1, dist: this.cam.aspect < 1 ? 14 : 12.5, fov: 50, dof: 0.12, drift: 0.04 });
+};
 
 // Per-region colour: [x, z, reach, wall, crystal, bounce]
 const ZONES = [

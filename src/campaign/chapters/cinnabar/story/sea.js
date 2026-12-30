@@ -37,8 +37,8 @@ export function story(api) {
   api.talker(A, 'cin_salvager', 'Salvager Pike', 'sailor2', SEA.wreckFolk, ['This old trawler ran aground the night the Cinnabar mansion burned. Captain swore the sky turned violet.', 'I come out here for the quiet. And for whatever the tide leaves in the barrels.']);
   api.mon(A, 'cin_covemon', 'lapras', SEA.coveMon, { when: () => !flag('cin_covemon'), talk: async () => {
     api.cry(api.DEX.lapras.no);
-    if (!await api.ask('', 'A Lapras glides through the hidden lagoon, singing softly. Approach it?')) return;
+    if (!await api.ask('', 'A Lapras rests in the hidden cove, singing softly. Approach it?')) return;
     const r = await api.wild('lapras', 40, { biome: 'sea' });
-    if (r === true || r === 'caught') { api.mark('cin_covemon'); if (r === true) await say('', 'The song fades over the water. The lagoon is still.'); }
+    if (r === true || r === 'caught') { api.mark('cin_covemon'); if (r === true) await say('', 'The song fades over the water. The cove is still.'); }
   } });
 }
