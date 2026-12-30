@@ -1,5 +1,8 @@
 // Validates src/explore/areas without a browser: node tools/dev/check-trails.mjs
-import { TRAILS, FINDS, FOLK, alongTrail } from '../../src/explore/trails.js';
+import * as T from '../../src/explore/trails.js';
+const { TRAILS, alongTrail } = T;
+// Later areas are covered by campaign-check.mjs.
+const FINDS = T.FINDS.filter((f) => f.set !== 'campaign'), FOLK = T.FOLK.filter((f) => f.set !== 'campaign');
 import { SPOTS } from '../../src/explore/spots.js';
 import { DEX, ITEMS } from '../../src/data.js';
 import { ZONE } from '../../src/map.js';
