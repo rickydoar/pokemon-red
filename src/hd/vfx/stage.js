@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { anim, wait, ease, clamp, lerp, rand } from '../../core.js';
 import { U, POST, QUALITY } from '../shared.js';
-import { arenaWaterDist, arenaHeight, WATER_Y } from '../layout.js';
-import { getMat, freeMat } from './mats.js';
+import { getMat, freeMat, GRADE } from './mats.js';
 import { GEO } from './geo.js';
 import { Particles, SH } from './particles.js';
+import { contain } from '../battle/framing.js';
 
 export const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 export const UP = V(0, 1, 0);
@@ -94,7 +94,24 @@ class Fx {
 }
 const _d = V();
 
+// Any other object living on the stage for a while. fn(f, k, dt); end(f) runs once on removal.
+class Prop {
+  constructor(stage, obj, o) {
+    this.st = stage; this.mesh = obj; this.t = 0; this.life = o.life ?? 1; this.fn = o.fn; this.end = o.end; this.dead = false; this.speed = 1;
+    this.u = { uEro: { value: { z: 0 } } };
+    stage.root.add(obj); stage.list.push(this);
+  }
+  kill() { if (this.dead) return; this.dead = true; this.mesh.removeFromParent(); try { this.end?.(this); } catch (e) { console.error(e); } }
+}
+
 export const CARD = { ring: 0, star: 1, flare: 2, glow: 3, sigil: 4, puddle: 5, scorch: 6, crack: 7, chevron: 9, patch: 10, caustic: 11, arc: 12 };
+
+// How effects adapt to each arena's light. body: contrast on pale backdrops. calm: glow restraint in the dark.
+// veil: backdrop dimming held while an effect plays. dimK: scale on requested dimming.
+const LOOKS = {
+  water: { body: 1, veil: 0.38 },
+  cave: { calm: 0.2, dimK: 0.65 },
+};
 
 export class Stage {
   constructor(B) {
@@ -102,6 +119,7 @@ export class Stage {
     this.list = []; this.tasks = []; this.P = new Particles(this.root);
     this.dim = 0; this.dimT = 0; this.dimK = 6; this.wave = null; this.time = 0; this.vig0 = POST.vignette; this.vigT = this.vig0; this.ownVig = false;
     this.indoor = !!(B.arena?.gym || B.arena?.biome === 'cave');
+    this.look = (B.arena?.hd && LOOKS[B.arena.biome]) || {}; this.veil = 0; this.busy = 0; this.linger = 0;
     this.dustC = new THREE.Color(B.arena?.dust ?? 0xb8a888).lerp(new THREE.Color(0xf0e2c8), this.indoor ? 0.3 : 0.7).getHex();
   }
   get cam() { return this.B.camera; }
@@ -111,6 +129,7 @@ export class Stage {
   band(kind, o) { return this._go(new Fx(this, kind, GEO.band(), { mode: o.face === false ? 2 : 3, ...o })); }
   shape(kind, geo, o) { return this._go(new Fx(this, kind, geo, { mode: 0, ...o })); }
   card(k, o) { return this._go(new Fx(this, 'card', GEO.quad(), { k, ...o })); }
+  prop(obj, o = {}) { return this._go(new Prop(this, obj, o)); }
   _go(f) { f.fn?.(f, 0, 0); return f; }
   // Run fn(k, dt, t) for dur seconds without blocking.
   task(dur, fn, end) { const t = { t: 0, dur, fn, end }; this.tasks.push(t); fn?.(0, 0, 0); return t; }
@@ -120,6 +139,11 @@ export class Stage {
 
   // ---- global state ----
   setDim(v, k = 6) { this.dimT = v; this.dimK = k; }
+  // Hold the arena's backdrop veil while `p` runs.
+  during(p) {
+    if (!this.look.veil || !p?.finally) return p;
+    this.busy++; return p.finally(() => { this.busy = Math.max(0, this.busy - 1); });
+  }
   setVig(v) { this.vigT = v; this.ownVig = true; }
   grassWave(p, r = 10, dur = 0.9) { this.wave = { x: p.x, z: p.z, r, dur, t: 0 }; }
   ripple(p, s = 1) {
@@ -127,7 +151,7 @@ export class Stage {
     try {
       w.ripple(p.x, p.z, s);
       // carry the disturbance out to the lake shore behind the arena
-      if (this.B.arena.hd) { let z = p.z; for (let i = 0; i < 30 && arenaWaterDist(p.x - 4, z) > -3; i++) z -= 1.5; w.ripple(p.x - 4, z, s); }
+      const wd = this.B.arena.waterDist; if (wd && this.B.arena.waterCarry !== false) { let z = p.z; for (let i = 0; i < 30 && wd(p.x - 4, z) > -3; i++) z -= 1.5; w.ripple(p.x - 4, z, s); }
     } catch (e) { /* optional hook */ }
   }
   screen(p) { const v = p.clone().project(this.cam); return [clamp(v.x * 0.5 + 0.5, 0.1, 0.9), clamp(v.y * 0.5 + 0.5, 0.1, 0.9)]; }
@@ -148,7 +172,7 @@ export class Stage {
     if (B.director?.hd) {
       const asp = B.camera.aspect || 1.78;
       if (asp < 1.6) B.tFov = Math.min(80, (2 * Math.atan(Math.tan((fov * Math.PI) / 360) * (1.6 / asp) ** 0.75) * 180) / Math.PI);
-      if (Math.hypot(pos.x, pos.z) > 15) B.tPos.y = Math.max(B.tPos.y, Math.max(WATER_Y, arenaHeight(pos.x, pos.z)) + 0.8);
+      B.tFov = contain(B.arena, B.tPos, B.tLook, B.tFov, 0.8);
       if (cut) B.shift = 0;
     }
     if (cut) { B.shift = 0; B.camPos.copy(B.tPos); B.camLook.copy(B.tLook); B.fov = B.tFov; const c = B.camera; if (c) { c.position.copy(B.camPos); c.lookAt(B.camLook); c.updateMatrixWorld(); } }
@@ -158,10 +182,16 @@ export class Stage {
 
   update(dt) {
     this.time += dt;
-    if (this.dim !== this.dimT || this.dim > 0) {
+    GRADE.value.set(this.look.body || 0, this.look.calm || 0);
+    // Short beats leave effects trailing, so the veil outlasts them a little.
+    this.linger = this.busy ? 0.5 : Math.max(0, this.linger - dt);
+    const vt = this.linger > 0 ? this.look.veil : 0;
+    if (this.dim !== this.dimT || this.dim > 0 || this.veil !== vt || this.veil > 0) {
       this.dim += (this.dimT - this.dim) * (1 - Math.exp(-this.dimK * dt));
       if (Math.abs(this.dim - this.dimT) < 0.004) this.dim = this.dimT;
-      U.uDim.value = this.dim;
+      this.veil += (vt - this.veil) * (1 - Math.exp(-(vt ? 8 : 4) * dt));
+      if (Math.abs(this.veil - vt) < 0.004) this.veil = vt;
+      U.uDim.value = Math.max(this.dim * (this.look.dimK ?? 1), this.veil);
     }
     if (this.ownVig) { POST.vignette += (this.vigT - POST.vignette) * (1 - Math.exp(-5 * dt)); if (this.vigT === this.vig0 && Math.abs(POST.vignette - this.vig0) < 0.003) { POST.vignette = this.vig0; this.ownVig = false; } }
     if (this.wave) {
@@ -187,12 +217,12 @@ export class Stage {
     this.list = live.concat(this.list);
     this.P.update(dt);
   }
-  restore() { this.dim = this.dimT = 0; U.uDim.value = 0; this.wave = null; U.uWave.value.set(0, 0, 0, 0); if (this.ownVig) { POST.vignette = this.vigT = this.vig0; this.ownVig = false; } }
+  restore() { this.dim = this.dimT = this.veil = this.linger = 0; U.uDim.value = 0; this.wave = null; U.uWave.value.set(0, 0, 0, 0); if (this.ownVig) { POST.vignette = this.vigT = this.vig0; this.ownVig = false; } }
   dispose() { for (const f of this.list) f.kill(); this.list = []; this.tasks = []; this.P.clear(); this.P.dispose(); this.root.removeFromParent(); this.restore(); }
 }
 
 const stages = new WeakMap();
-export function stageOf(B) { let s = stages.get(B); if (!s) { s = new Stage(B); stages.set(B, s); } return s; }
+export function stageOf(B) { let s = stages.get(B); if (!s) { s = new Stage(B); stages.set(B, s); GRADE.value.set(s.look.body || 0, s.look.calm || 0); } return s; }
 export const peekStage = (B) => stages.get(B);
-export function dropStage(B) { const s = stages.get(B); if (s) { s.dispose(); stages.delete(B); } }
+export function dropStage(B) { const s = stages.get(B); if (s) { s.dispose(); stages.delete(B); GRADE.value.set(0, 0); } }
 

@@ -67,6 +67,7 @@ export const U = {
   uWind: { value: new THREE.Vector3(0.8, 0.6, 1) }, // xz direction in xy, strength in z
   uDim: { value: 0 }, // 0..1 darkens the world (not characters) during big attacks
   uCloudShadow: { value: 0.35 },
+  uCharFill: { value: new THREE.Color(0, 0, 0) }, // extra ambient on characters so they read in dark scenes
   // Up to 4 actors that push grass aside: xyz position, w radius (0 = unused).
   uPushers: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, 0)) },
   // Expanding shockwave that flattens grass: xyz center, w current radius (0 = off).
@@ -104,7 +105,7 @@ export const GLSL = /* glsl */`
 #define HD_GLSL
 uniform float uTime; uniform sampler2D uNoise; uniform vec3 uSunDir; uniform vec3 uSunCol;
 uniform vec3 uAmbSky; uniform vec3 uAmbGround; uniform vec3 uSkyZenith; uniform vec3 uSkyHorizon;
-uniform vec3 uFogCol; uniform float uFogDensity; uniform vec3 uWind; uniform float uDim; uniform float uCloudShadow;
+uniform vec3 uFogCol; uniform float uFogDensity; uniform vec3 uWind; uniform float uDim; uniform float uCloudShadow; uniform vec3 uCharFill;
 uniform vec4 uPushers[4]; uniform vec4 uWave; uniform vec4 uCut;
 float hdHash(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p,p+45.32); return fract(p.x*p.y); }
 float hdIGN(vec2 p){ return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715)))); }
@@ -147,6 +148,7 @@ void RE_IndirectDiffuse_HD( const in vec3 irradiance, const in vec3 P, const in 
     vec3 amb = hdAmbient(wn);
     vec3 alb = m.diffuseColor;
     o.indirectDiffuse += mix(alb, alb*alb*1.6, .25*(1.-hdLit)) * amb * uHdShade * uHdB.w;
+    if (uHdB.z > .5) o.indirectDiffuse += alb * uCharFill * (.75 + .25*wn.y);
   #else
     o.indirectDiffuse += m.diffuseColor * irradiance * RECIPROCAL_PI;
   #endif
@@ -198,6 +200,8 @@ export function toon(o = {}) {
       .replace('#include <color_fragment>', `#include <color_fragment>\n${frag}`)
       .replace('#include <normal_fragment_maps>', `${keepNormal ? 'normal = normalize(vNormal);' : ''}\n#include <normal_fragment_maps>\n${fnorm}`)
       .replace('#include <opaque_fragment>', `${outc}\n#if NUM_SUN_LIGHTS > 0\nif (uHdB.z < .5) outgoingLight = hdDim(outgoingLight);\n#endif\n#include <opaque_fragment>`);
+    s.fragmentShader = s.fragmentShader.replace('#include <fog_fragment>', HD_FOG_FRAG);
+    s.hdFog = HD_FOG_FRAG;
   };
   return m;
 }
@@ -206,6 +210,19 @@ export function toon(o = {}) {
 export function shader({ uniforms = {}, vertexShader, fragmentShader, ...rest }) {
   return new THREE.ShaderMaterial({ uniforms: { ...U, ...uniforms }, vertexShader: GLSL + vertexShader, fragmentShader: GLSL + fragmentShader, ...rest });
 }
+
+// toon() fog follows the live per-scene uniforms.
+const HD_FOG_FRAG = `#ifdef USE_FOG
+  #ifdef FOG_EXP2
+  float hdD = length(vHdFogV); float fogFactor = 1.-exp(-hdD*fogDensity*1.1);
+  fogFactor *= mix(1., .55, smoothstep(0.,260.,cameraPosition.y+vHdFogV.y));
+  float hdS = pow(max(dot(vHdFogV/max(hdD,1e-3), uSunDir),0.),6.);
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor + uSunCol*hdS*.25, fogFactor);
+  #else
+  float fogFactor = smoothstep(fogNear, fogFar, vFogDepth);
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, fogFactor);
+  #endif
+#endif`;
 
 // Give every fogged material the same aerial perspective as hdFog().
 export function installFog() {

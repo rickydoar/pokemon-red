@@ -34,6 +34,7 @@ export function createReflection(waterY, visible) {
   function render(renderer, scene, camera, self) {
     if (busy) return false;
     uniforms.uReflOn.value = 0;
+    if (api.share) api.share.uReflOn.value = 0;
     if (broken || !api.enabled || !camera?.isPerspectiveCamera || scene.overrideMaterial || renderer.xr?.isPresenting) return false;
     if (renderer.capabilities.reversedDepthBuffer) return false;
     pos.setFromMatrixPosition(camera.matrixWorld);
@@ -69,6 +70,8 @@ export function createReflection(waterY, visible) {
     const sh = renderer.shadowMap.autoUpdate, shN = renderer.shadowMap.needsUpdate, xr = renderer.xr.enabled, cut = U.uCut.value.w, auto = renderer.autoClear;
     busy = true; self.visible = false;
     for (const o of skip) if (o.visible) { o.visible = false; hidden.push(o); }
+    const gate = scene.userData.mirror;
+    gate?.begin(pos);
     try {
       renderer.xr.enabled = false; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = false; U.uCut.value.w = 0;
       renderer.autoClear = true;
@@ -76,12 +79,14 @@ export function createReflection(waterY, visible) {
       renderer.state.buffers.depth.setMask(true);
       renderer.render(scene, cam);
       uniforms.uReflOn.value = 1;
+      if (api.share) { api.share.uRefl.value = rt.texture; api.share.uReflMat.value = uniforms.uReflMat.value; api.share.uReflOn.value = 1; }
     } catch (err) {
       broken = true; console.warn('water reflection disabled:', err);
     } finally {
       renderer.xr.enabled = xr; renderer.shadowMap.autoUpdate = sh; renderer.shadowMap.needsUpdate = shN; U.uCut.value.w = cut; renderer.autoClear = auto;
       renderer.setRenderTarget(prev);
       if (camera.viewport !== undefined) renderer.state.viewport(camera.viewport);
+      gate?.end();
       for (const o of hidden) o.visible = true; hidden.length = 0;
       self.visible = true; busy = false;
     }
@@ -110,6 +115,6 @@ export function createReflection(waterY, visible) {
       prev.call(this, r, sc, camera, ...rest);
     };
   }
-  const api = { enabled: true, uniforms, render, attach, dispose: () => { hooked = null; rt.dispose(); } };
+  const api = { enabled: true, uniforms, render, attach, share: null, dispose: () => { hooked = null; rt.dispose(); } };
   return api;
 }

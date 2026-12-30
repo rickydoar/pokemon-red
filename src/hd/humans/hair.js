@@ -1,15 +1,17 @@
 import { K, clamp, lerp, ss, TAU, add, mad, norm, mix3, bez, prof1, tint, col, rng } from './geo.js';
 import { B } from './rig.js';
 import { HC, CAP } from './head.js';
+import { buildStyle, buildBeard } from './styles.js';
+import { hatClip } from './hats.js';
 
 // scalp ellipsoid
-const SC = [0, HC[1] + 0.012, HC[2] - 0.012], SR = [0.138, 0.152, 0.150];
+export const SC = [0, HC[1] + 0.012, HC[2] - 0.012], SR = [0.138, 0.152, 0.150];
 export const scalp = (az, el, r = 1) => {
   const c = Math.cos(el);
   const cz = Math.cos(az);
   return [SC[0] + Math.sin(az) * c * SR[0] * r, SC[1] + Math.sin(el) * SR[1] * r, SC[2] + cz * c * (cz > 0 ? 0.162 : SR[2]) * r];
 };
-const out = (p) => norm([(p[0] - SC[0]) / SR[0], (p[1] - SC[1]) / SR[1], (p[2] - SC[2]) / SR[2]]);
+export const out = (p) => norm([(p[0] - SC[0]) / SR[0], (p[1] - SC[1]) / SR[1], (p[2] - SC[2]) / SR[2]]);
 
 function hairBone(p) {
   const x = p[0], y = p[1] - SC[1], z = p[2] - SC[2];
@@ -33,13 +35,14 @@ export function hairKit(b, L) {
       const sway = o.sway ?? 1, sharp = o.sharp ?? 1, full = o.full ?? 0.25, shade = o.shade ?? 1;
       const upf = o.up ? (typeof o.up === 'function' ? o.up : () => o.up) : (t, p) => out(p);
       const clip = kit.clip;
-      b.sweep((t) => bez(p0, p1, p2, p3, t), (t) => {
+      b.sweep(o.path || ((t) => bez(p0, p1, p2, p3, t)), (t) => {
         const grow = lerp(o.root ?? 0.75, 1, ss(0, full, t));
         const x = clamp((t - full * 0.7) / (1 - full * 0.7));
         const tp = Math.pow(Math.max(0, 1 - Math.pow(x, 1.5)), sharp);
+        if (o.sec) return o.sec(t);
         return [w * grow * tp, th * grow * Math.pow(tp, 0.8)];
       }, {
-        nu: lo ? 6 : 8, nv: o.nv ?? (lo ? 6 : 8), up: upf, shape: lens, twist: o.twist,
+        nu: o.nu ?? (lo ? 6 : 8), nv: o.nv ?? (lo ? 6 : 8), up: upf, shape: lens, twist: o.twist,
         c: tint(o.c ?? base, shade), c2: tint(o.c2 ?? tip, shade), k: K.hair, e: seed, line: o.line ?? 0.9,
         fn: (u, v, q, s) => {
           const f = ss(0.2, 1, v) * sway;
@@ -105,9 +108,13 @@ export function buildHair(b, L) {
       const s = lim / r, ny = ly > 0 ? ly * s : ly, nz = lz * s;
       return [p[0] * s, CAP.c[1] + ny * ca - nz * sa, CAP.c[2] + ny * sa + nz * ca];
     };
+  } else if (L.cast) {
+    H.clip = hatClip(L);
   } else if (L.hatStyle === 'straw') {
     H.clip = (p) => { const y = p[1] - (HC[1] + 0.07) + (p[2]) * 0.1; if (y < -0.01) return p; const r = Math.hypot(p[0], p[2] + 0.005); const lim = lerp(0.3, 0.14, ss(-0.01, 0.01, y)); return r > lim ? [(p[0] * lim) / r, p[1], (p[2] * lim) / r] : p; };
   }
+
+  if (L.cast && buildStyle(b, L, H, st, !!H.clip)) { if (L.beardStyle) { H.clip = null; buildBeard(b, L, H); } return; }
 
   if (st === 'red') {
     const lowR = prof1([[0, 0.26], [0.7, 0.2], [1.05, -0.05], [1.25, -0.35], [1.4, -0.1], [1.75, -0.12], [2.1, -0.55], [2.6, -0.75], [3.15, -0.8]]);

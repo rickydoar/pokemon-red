@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { BONES, B } from './rig.js';
 import { U } from '../shared.js';
+import { CLIPS, ALIASES, STANCES, GRIPS, chatter } from './clips.js';
+import { makeJumpLayer } from './jump.js';
 
 const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v);
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -116,6 +118,9 @@ const THROW = [
   [1.00, 0.0, 0.0, 0.0, 0.0, 0.08, -0.40, 0.05, 0.3, 0, -1, 0.3, 0],
 ];
 const DUR = { throw: 0.9, wave: 1.8, cheer: 1.6, point: 1.3 };
+for (const n in CLIPS) DUR[n] = CLIPS[n].dur;
+export const ANIMATIONS = Object.keys(DUR);
+const POSE_KEYS = ['hx', 'hy', 'hz', 'hipYaw', 'hipRoll', 'hipPitch', 'chYaw', 'chPitch', 'chRoll', 'hdPitch', 'hdYaw', 'hdRoll', 'mouth', 'happy', 'brow', 'smile', 'wide', 'squeeze', 'gloom', 'shut', 'focus', 'lookX', 'lookY'];
 
 let seedN = 1;
 
@@ -130,25 +135,43 @@ export function makeAnimator(h, L, bones, u) {
   head.scale.setScalar(L.headScale || 1);
   const armOut = L.armOut || 0;
   if (armOut) for (const S of sides) S.arm.position.x += S.s * armOut;
+  const prop = bn('prop'), grip = L.prop ? GRIPS[L.prop] : null;
+  prop.position.x += armOut;
+  const propUp = new THREE.Vector3(), propZ = new THREE.Vector3(), propX = new THREE.Vector3(), qBody = new THREE.Quaternion();
+  if (grip) { propUp.set(...grip.up).normalize(); propZ.set(0, 0, 1); if (grip.face) propZ.set(-0.2, 0.4, 1); propX.crossVectors(propUp, propZ).normalize(); propZ.crossVectors(propX, propUp); }
+  const qProp = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(propX, propUp, propZ));
+  let talk = 0, focus = 0;
+  let jump = null;
 
   const seed = (seedN++ * 0.618) % 1;
   let t = seed * 20, ph = 0.15, v = 0, mv = 0, reach = 0, cheer = 0, cheerT = 0;
   let blinkT = 1 + seed * 3, blink = 0, lookT = 2, lookYaw = 0, lookPitch = 0, curYaw = 0, curPitch = 0;
-  let act = null, lastYaw = h.obj.rotation.y, yawRate = 0, accel = 0, prevV = 0, prevHipY = 0, hipVel = 0, rnd = seed * 100 + 1;
+  let act = null, prev = null, lastYaw = h.obj.rotation.y, yawRate = 0, accel = 0, prevV = 0, prevHipY = 0, hipVel = 0, rnd = seed * 100 + 1;
   const rand = () => { rnd = (rnd * 16807) % 2147483647; return (rnd / 2147483647); };
   rnd = Math.floor(rnd * 1000) + 7;
   const G = new Array(9).fill(0), tmp = armPose(), tmp2 = armPose(), tr = new Array(12).fill(0);
   const sHair = new Spring(160, 11), sHair2 = new Spring(90, 8), sPack = new Spring(220, 14), sCharm = new Spring(60, 4), sHem = new Spring(120, 12);
   const F = L.face, baseOpen = F.open ?? 0, baseBrow = F.brow ?? 0;
-  const stance = L.stance, wide = (L.build === 'stout' ? 0.2 : L.build === 'man' ? 0.08 : 0);
+  const stance = L.stance, wide = (L.build === 'stout' ? 0.2 : L.build === 'man' ? 0.08 : L.build === 'athletic' ? 0.1 : 0);
   const qHip = new THREE.Quaternion(), qHipInv = new THREE.Quaternion(), qTmp = new THREE.Quaternion();
   const hipJ = new THREE.Vector3(), dir = new THREE.Vector3(), pole = new THREE.Vector3(), knee = new THREE.Vector3(), tgt = new THREE.Vector3(), ud = new THREE.Vector3(), fd = new THREE.Vector3(), bd = new THREE.Vector3(), pd = new THREE.Vector3();
   let shift = 0;
 
+  const bulkZ = L.build === 'stout' ? 0.05 : L.build === 'man' || L.build === 'athletic' ? 0.015 : 0;
+  const pose = { L: AL, R: AR, sides, skirt: !!L.outfit.skirt,
+    ik(S, x, y, z, pole, palm, g, w, clav = 0) { if (w <= 0.001) return; ikArm(tmp, x, y, z > 0 ? z + bulkZ : z, pole[0], pole[1], pole[2], palm, g); tmp.clav = clav; mixArm(S.A, tmp, w); },
+    set(S, u, f, palm, g, w, point = 0) { if (w <= 0.001) return; setArm(tmp, u, f, palm, g, point, 0.1, 0.1); mixArm(S.A, tmp, w); } };
+  const stanceFn = STANCES[stance];
+
   function play(name, o) {
-    if (!DUR[name]) return 0;
+    name = Object.hasOwn(ALIASES, name) ? ALIASES[name] : name;
+    if (name === 'stop') { if (act && (act.loop || act.hold)) act.out = 0.001; else if (act) act.t = Math.max(act.t, act.dur * 0.82); return 0; }
+    if (!Object.hasOwn(DUR, name)) return 0;
     const dur = o.dur > 0 ? o.dur : DUR[name];
-    act = { name, t: 0, dur };
+    const keep = !!CLIPS[name];
+    // Rise smoothly out of a held pose instead of snapping.
+    if (act && act.w > 0.01 && CLIPS[act.name].hold) prev = { ...act, w0: act.w, fade: 0 };
+    act = { name, t: 0, dur, loop: keep && !!o.loop, hold: keep && !!o.hold && !o.loop, out: 0 };
     return dur;
   }
 
@@ -172,11 +195,19 @@ export function makeAnimator(h, L, bones, u) {
     // advance phase with the true ground speed so planted feet stay put
     const adv = sp > 0.05 ? sp : v;
     if (mv > 0.001) ph = (ph + (adv * dt) / S) % 1;
+    if (h.jump && !jump) jump = makeJumpLayer({ fkArm, mixArm, tmp, LX });
+    if (jump) { const r = jump.step(h.jump, dt, ph); if (r >= 0) ph = r; }
     const travel = duty * S;
 
     // ---------- action envelopes ----------
     let aW = 0, aK = 0, aN = '';
-    if (act) { act.t += dt; aK = act.t / act.dur; aN = act.name; if (aK >= 1) { act = null; aN = ''; } else aW = ss(0, 0.15, aK) * ss(1, 0.82, aK); }
+    if (act && (act.loop || act.hold)) {
+      act.t += dt; aN = act.name; aK = act.t / act.dur;
+      aK = act.loop ? (CLIPS[aN].loop ? aK % 1 : 0.2 + 0.6 * (1 - Math.abs(((aK % 1) * 2) - 1))) : Math.min(aK, 0.6);
+      if (act.out) act.out += dt;
+      aW = act.w = ss(0, 0.3, act.t) * (act.out ? 1 - ss(0, 0.35, act.out) : 1); act.k = aK;
+      if (act.out > 0.35) { act = null; aN = ''; aW = 0; }
+    } else if (act) { act.t += dt; aK = act.t / act.dur; aN = act.name; if (aK >= 1) { act = null; aN = ''; } else aW = ss(0, 0.15, aK) * ss(1, 0.82, aK); }
     const cheerA = Math.max(cheer, aN === 'cheer' ? aW : 0);
     const cT = aN === 'cheer' ? act.t : cheerT;
 
@@ -204,7 +235,7 @@ export function makeAnimator(h, L, bones, u) {
     // idle look
     lookT -= dt;
     if (lookT < 0) { lookT = 1.8 + rand() * 3.5; const c = rand() < 0.4; lookYaw = c ? 0 : (rand() - 0.5) * 1.1; lookPitch = c ? 0 : (rand() - 0.5) * 0.2; }
-    let wy = lookYaw * idle, wp = lookPitch * idle;
+    let wy = lookYaw * idle * (1 - focus), wp = lookPitch * idle * (1 - focus);
     if (h.lookAt) {
       h.obj.updateMatrixWorld(); tgt.copy(h.lookAt); h.obj.worldToLocal(tgt);
       wy = clamp(Math.atan2(tgt.x, tgt.z), -1.2, 1.2); wp = clamp(-Math.atan2(tgt.y - 1.4, Math.hypot(tgt.x, tgt.z)), -0.5, 0.5);
@@ -267,14 +298,30 @@ export function makeAnimator(h, L, bones, u) {
         for (const Sd of sides) { ikArm(tmp, -0.1, -0.36, 0.13, 1, 0, -0.5, [-1, 0, 0], 0.4); if (L.clasp) mixArm(Sd.A, tmp, idle); }
         hdRoll += 0.05 * shift * idle;
       } else if (stance === 'cross') {
-        ikArm(tmp, -0.24, -0.2, 0.19, 0.6, -1, 0.2, [0, 0.3, -1], 0.6); mixArm(AL.A, tmp, idle);
-        ikArm(tmp2, -0.24, -0.17, 0.22, 0.6, -1, 0.2, [0, 0.3, -1], 0.6); mixArm(AR.A, tmp2, idle);
+        if (L.cast) {
+          // forearms stacked flat across the chest, hands tucked at the elbows
+          ikArm(tmp, -0.23, -0.2, 0.165 + bulkZ, 0.8, -1, 0.1, [0, 0.2, -1], 0.9); mixArm(AL.A, tmp, idle);
+          ikArm(tmp2, -0.23, -0.165, 0.205 + bulkZ, 0.8, -1, 0.1, [0, 0.2, -1], 0.9); mixArm(AR.A, tmp2, idle);
+          AL.foot3.x += 0.04 * idle; AR.foot3.x -= 0.04 * idle; chPitch -= 0.04 * idle;
+        } else {
+          ikArm(tmp, -0.24, -0.2, 0.19, 0.6, -1, 0.2, [0, 0.3, -1], 0.6); mixArm(AL.A, tmp, idle);
+          ikArm(tmp2, -0.24, -0.17, 0.22, 0.6, -1, 0.2, [0, 0.3, -1], 0.6); mixArm(AR.A, tmp2, idle);
+        }
       } else if (stance === 'hero') {
         chPitch -= 0.02 * idle;
+      } else if (stanceFn) {
+        Object.assign(pose, { hx, hy, hz, hipYaw, hipRoll, hipPitch, chYaw, chPitch, chRoll, hdPitch, hdYaw, hdRoll });
+        stanceFn(pose, idle, t);
+        ({ hx, hy, hz, hipYaw, hipRoll, hipPitch, chYaw, chPitch, chRoll, hdPitch, hdYaw, hdRoll } = pose);
       }
+    }
+    if (grip) {
+      ikArm(tmp, grip.at[0], grip.at[1], grip.at[2] + bulkZ, 0.5, -1, -0.6, grip.palm, grip.face ? 0.6 : 1);
+      mixArm(AL.A, tmp, 1 - 0.3 * run * mv);
     }
 
     let mouth = baseOpen, happy = 0, brow = baseBrow;
+    for (const k of POSE_KEYS) pose[k] = 0;
 
     // ---------- reach ----------
     const rch = Math.max(reach, aN === 'point' ? aW : 0);
@@ -305,6 +352,7 @@ export function makeAnimator(h, L, bones, u) {
       const w = Math.sin(act.t * 13);
       setArm(tmp, [0.85, 0.25, 0.3], [0.25 + 0.45 * w, 1, 0.15], [0, 0, 1], 0.05, 0, 0.15, 0.05);
       mixArm(AR.A, tmp, aW);
+      if (L.cast && stance === 'cross') { fkArm(tmp2, 0.02, 0.13 + wide, 0.25, 0.02, 0.4); mixArm(AL.A, tmp2, aW); }
       chRoll -= 0.05 * aW; hdRoll -= 0.1 * aW; chYaw += 0.1 * aW;
       mouth = Math.max(mouth, 0.7 * aW); brow -= 0.1 * aW;
     }
@@ -320,6 +368,29 @@ export function makeAnimator(h, L, bones, u) {
       setArm(tmp2, [0.3, 0.1, 1], [0.1, 0.3, 1], [-1, 0, 0], 0.4); mixArm(AL.A, tmp2, oa);
       fkArm(tmp2, -0.6, 0.4, 0.5, 0, 0.6); mixArm(AL.A, tmp2, clamp(ln * 3) * w);
       brow += 0.25 * w; mouth = Math.max(mouth, 0.8 * ss(0.45, 0.52, aK) * ss(0.8, 0.65, aK));
+    }
+
+    // ---------- gestures ----------
+    talk = damp(talk, h.talking ? 1 : 0, 10, dt);
+    const clip = aN && CLIPS[aN];
+    if (prev && (prev.fade += dt) > 0.4) prev = null;
+    if (clip || prev || talk > 0.01) {
+      Object.assign(pose, { hx, hy, hz, hipYaw, hipRoll, hipPitch, chYaw, chPitch, chRoll, hdPitch, hdYaw, hdRoll, mouth, happy, brow });
+      if (prev) { const pc = CLIPS[prev.name]; pc.fn(pose, prev.k, prev.t, prev.w0 * (1 - ss(0, 0.4, prev.fade)) * (pc.hold ? 1 - mv : 1)); }
+      if (talk > 0.01 && !clip) CLIPS.talk.fn(pose, 0.5, t, talk * (1 - mv));
+      if (clip) clip.fn(pose, aK, act.t, aW * (clip.hold ? 1 - mv : 1));
+      if (talk > 0.01 && clip) pose.mouth = Math.max(pose.mouth, chatter(t) * 0.7 * talk);
+      ({ hx, hy, hz, hipYaw, hipRoll, hipPitch, chYaw, chPitch, chRoll, hdPitch, hdYaw, hdRoll, mouth, happy, brow } = pose);
+      // gestures own the left arm only partly while it carries something
+      if (grip) { ikArm(tmp, grip.at[0], grip.at[1], grip.at[2] + bulkZ, 0.5, -1, -0.6, grip.palm, grip.face ? 0.6 : 1); mixArm(AL.A, tmp, 0.85); }
+    } else if (grip && (rch > 0.001 || cheerA > 0.001 || aN === 'throw')) {
+      ikArm(tmp, grip.at[0], grip.at[1] + 0.12 * cheerA, grip.at[2] + bulkZ, 0.5, -1, -0.6, grip.palm, 1); mixArm(AL.A, tmp, 1);
+    }
+    focus = pose.focus;
+    if (jump?.active) {
+      Object.assign(pose, { hx, hy, hz, hipYaw, hipRoll, hipPitch, chYaw, chPitch, chRoll, hdPitch, hdYaw, mouth, brow });
+      jump.apply(pose, sides);
+      ({ hx, hy, hz, hipYaw, hipRoll, hipPitch, chYaw, chPitch, chRoll, hdPitch, hdYaw, mouth, brow } = pose);
     }
 
     // ---------- solve legs ----------
@@ -393,15 +464,21 @@ export function makeAnimator(h, L, bones, u) {
       const curl = A.grip * 1.5;
       Sd.fing.rotation.z = -s * curl; Sd.idx.rotation.z = -s * curl * (1 - A.point);
       eul(Sd.thumb.quaternion, 0.5 * A.grip, 0, -s * 0.5 * A.grip);
+      if (grip && s > 0) {
+        // keep the prop upright in body space whatever the wrist does
+        qBody.copy(qHip).multiply(spine.quaternion).multiply(chest.quaternion).multiply(Sd.q2).multiply(Sd.hand.quaternion).invert();
+        prop.quaternion.copy(qBody).multiply(qProp);
+      }
     }
 
     // ---------- secondary motion ----------
     if (dt > 0) { hipVel = damp(hipVel, (hy - prevHipY) / dt, 20, dt); prevHipY = hy; }
+    const jLag = jump ? jump.lag : 0;
     const wind = Math.sin(t * 2.3) * 0.5 + Math.sin(t * 3.7 + 1) * 0.3;
     const drag = clamp(v / 11, 0, 1.2);
     // x: pitch back (positive = trailing backward), y: vertical lag, z: lateral
-    const hs = sHair.step(drag * 0.35 + accel * 0.012 + wind * 0.03 * (U.uWind.value.z || 0), clamp(-hipVel * 0.5, -0.4, 0.4), yawRate * 0.06 - hx * 2, dt, 0.6);
-    const hs2 = sHair2.step(drag * 0.5 + accel * 0.015 + wind * 0.04, clamp(-hipVel * 0.4, -0.4, 0.4), yawRate * 0.08 + wind * 0.03, dt, 0.8);
+    const hs = sHair.step(drag * 0.35 + accel * 0.012 + wind * 0.03 * (U.uWind.value.z || 0), clamp(-hipVel * 0.5 + jLag, -0.4, 0.4), yawRate * 0.06 - hx * 2, dt, 0.6);
+    const hs2 = sHair2.step(drag * 0.5 + accel * 0.015 + wind * 0.04, clamp(-hipVel * 0.4 + jLag, -0.4, 0.4), yawRate * 0.08 + wind * 0.03, dt, 0.8);
     // rotating +X moves a point below the pivot toward -Z
     eul(hairB.quaternion, hs.x * 0.8 - hs.y * 0.8, 0, hs.z);
     eul(hairT.quaternion, -hs.x * 0.6 + hs.y * 0.4, 0, -hs.z * 0.6);
@@ -409,7 +486,7 @@ export function makeAnimator(h, L, bones, u) {
     eul(hairL.quaternion, hs.x * 0.8, 0, hs.z + Math.max(0, -hs.y) * 0.6 + 0.05);
     eul(hairR.quaternion, hs.x * 0.8, 0, hs.z - Math.max(0, -hs.y) * 0.6 - 0.05);
     eul(hairX.quaternion, Math.max(-0.05, hs2.x - chPitch * 0.5 - hdPitch) - hs2.y * 0.3, 0, hs2.z);
-    const ps = sPack.step(drag * 0.03 + accel * 0.004, clamp(-hipVel * 0.04, -0.02, 0.02), yawRate * 0.02 - chYaw * 0.1, dt, 0.2);
+    const ps = sPack.step(drag * 0.03 + accel * 0.004, clamp(-hipVel * 0.04 + jLag * 0.04, -0.02, 0.02), yawRate * 0.02 - chYaw * 0.1, dt, 0.2);
     eul(pack.quaternion, Math.min(0.12, Math.max(-0.02, ps.x) + Math.max(0, -ps.y) * 2), ps.z, ps.z * 0.8);
     pack.position.y = packRest.y + ps.y * 0.5;
     const cs = sCharm.step(drag * 0.8 + accel * 0.04, 0, yawRate * 0.15 + Math.sin(cyc) * 0.3 * mv + wind * 0.05, dt, 1.2);
@@ -427,8 +504,10 @@ export function makeAnimator(h, L, bones, u) {
     blinkT -= dt;
     if (blinkT < 0) { blink = Math.sin(clamp(-blinkT / 0.16) * Math.PI); if (blinkT < -0.16) { blink = 0; blinkT = rand() < 0.15 ? 0.12 : 2 + rand() * 3.5; } }
     if (h.blink != null) blink = h.blink;
-    u.uFace.value.set(blink, mouth, happy, brow);
-    u.uFace2.value.x = clamp((wy - curYaw) * 2, -1, 1);
+    u.uFace.value.set(Math.max(blink, pose.shut), clamp(mouth), clamp(happy), brow);
+    u.uFace2.value.x = clamp((wy - curYaw) * 2 + pose.lookX, -1, 1);
+    u.uFace2.value.y = pose.lookY;
+    u.uFace3.value.set(pose.smile, clamp(pose.wide), clamp(pose.squeeze), clamp(pose.gloom));
   }
-  return { update, play };
+  return { update, play, get current() { return act ? act.name : null; } };
 }

@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { clamp, rand } from './core.js';
 import { makeHDCreature } from './hd/creatures/index.js';
+export { loadCreatures, creatureReady } from './hd/creatures/index.js';
 import { makeHDHuman } from './hd/humans.js';
+import { makeHDBall } from './hd/play/ball.js';
 
 const SPH = new THREE.SphereGeometry(1, 24, 16);
 const HALF = new THREE.SphereGeometry(1, 24, 10, 0, Math.PI * 2, 0, Math.PI * 0.5);
@@ -276,18 +278,7 @@ export function makeCreature(id, shiny = false) {
 export const CREATURE_IDS = Object.keys(B);
 
 export function makeBall(kind = 'pokeball', r = 0.12) {
-  const g = new THREE.Group();
-  const M = (c, o = {}) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.2, clearcoat: 1, ...o });
-  const top = new THREE.Group(); g.add(top);
-  const tm = new THREE.Mesh(HALF, M(kind === 'greatball' ? 0x2266dd : 0xe02020)); tm.scale.setScalar(r); top.add(tm);
-  if (kind === 'greatball') for (const s of [-1, 1]) { const st = new THREE.Mesh(SPH, M(0xe02020)); st.scale.set(r * 0.2, r * 0.5, r * 0.6); st.position.set(s * r * 0.6, r * 0.5, 0); st.rotation.z = -s * 0.8; top.add(st); }
-  const bm = new THREE.Mesh(HALF, M(0xf4f4f4)); bm.scale.setScalar(r); bm.rotation.x = Math.PI; g.add(bm);
-  const band = new THREE.Mesh(CYL, M(0x151515)); band.scale.set(r * 1.02, r * 0.14, r * 1.02); g.add(band);
-  const btnM = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.3 });
-  const b1 = new THREE.Mesh(CYL, M(0x151515)); b1.scale.set(r * 0.3, r * 0.2, r * 0.3); b1.rotation.x = Math.PI / 2; b1.position.z = r * 0.95;
-  const b2 = new THREE.Mesh(CYL, btnM); b2.scale.set(r * 0.18, r * 0.24, r * 0.18); b2.rotation.x = Math.PI / 2; b2.position.z = r * 0.98; g.add(b1, b2);
-  g.traverse((o) => (o.castShadow = true)); g.userData = { top, btn: btnM };
-  return g;
+  return makeHDBall(kind, r);
 }
 
 // ---------- humans ----------

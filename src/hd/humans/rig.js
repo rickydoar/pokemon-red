@@ -39,6 +39,8 @@ add('hemF', 'hips', 0, 0.86, 0.06);
 add('hemB', 'hips', 0, 0.86, -0.06);
 add('hemL', 'hips', 0.10, 0.86, 0);
 add('hemR', 'hips', -0.10, 0.86, 0);
+// Held prop in the left fist. Authored upright (+Y) about this grip point.
+add('prop', 'handL', D.shX - 0.022, 0.655, 0.004);
 
 export const BONES = list;
 export const B = Object.fromEntries(list.map((b, i) => [b.n, i]));

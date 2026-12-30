@@ -10,11 +10,34 @@ import { makeSign } from './sign.js';
 import { QUALITY } from '../shared.js';
 
 export function buildTown({ area, F, buildings = [], layout }) {
-  const object = new THREE.Group(); object.name = 'town';
+  const S = createSite({ area, F, layout });
+  for (const b of buildings) {
+    const y = F.height(b.x, b.z);
+    S.chunk(b.x, y, b.z, b.ry, (C) => { buildBuilding(C, b); C.block(0, 0, Math.hypot(b.w, b.d) / 2 + 1); });
+  }
+  const chunk = S.chunk;
+  buildYards(chunk);
+  buildDock(chunk, layout, F);
+  buildBridge(chunk, layout, F);
+  buildGate(chunk, layout, F);
+  buildWindmill(chunk, layout, F);
+  buildRoute(chunk);
+  // keep the view of the windmill from the route open
+  for (const [dx, dz] of [[-8, 12], [-14, 20], [-4, 18]]) S.blocked.push({ x: layout.WINDMILL.x + dx, z: layout.WINDMILL.z + dz, r: 6 });
+  return S.finish();
+}
+
+/**
+ * Reusable construction site for merged static geometry built with the town Kit.
+ * site.chunk(x, y, z, ry, (C) => {...}, far) records one culled mesh. C carries K (Kit), W (cloth Kit),
+ * circ/rect colliders, block, mow, gy, label, add, anim and put. site.finish() returns { object, update, blocked }.
+ */
+export function createSite({ area, F, layout, name = 'town', seed: seed0 = 10 }) {
+  const object = new THREE.Group(); object.name = name;
   const blocked = [], anims = [], smoke = [], chunks = [];
   const T = new Kit(1), W = new Kit(2), atlas = new SignAtlas();
   const skipped = [];
-  let seed = 10; const labels = {};
+  let seed = seed0; const labels = {};
   // Thin the short grass under solid props; grass is generated after the town.
   const mow = (x, z, hw, hd, ry = 0, keep = 0) => {
     if (!F.B) return;
@@ -59,20 +82,7 @@ export function buildTown({ area, F, buildings = [], layout }) {
     if (K.n) { const m = mesh(K); m.matrixAutoUpdate = false; object.add(m); chunks.push({ m, far: far * (0.6 + 0.4 * QUALITY.k) }); }
   };
 
-  for (const b of buildings) {
-    const y = F.height(b.x, b.z);
-    chunk(b.x, y, b.z, b.ry, (C) => { buildBuilding(C, b); C.block(0, 0, Math.hypot(b.w, b.d) / 2 + 1); });
-  }
-
-  buildYards(chunk);
-  buildDock(chunk, layout, F);
-  buildBridge(chunk, layout, F);
-  buildGate(chunk, layout, F);
-  buildWindmill(chunk, layout, F);
-  buildRoute(chunk);
-  // keep the view of the windmill from the route open
-  for (const [dx, dz] of [[-8, 12], [-14, 20], [-4, 18]]) blocked.push({ x: layout.WINDMILL.x + dx, z: layout.WINDMILL.z + dz, r: 6 });
-
+  const finish = () => {
   if (F.uniforms?.uFieldB) F.uniforms.uFieldB.value.needsUpdate = true;
   if (T.n) object.add(mesh(T, signMat(atlas.texture()), { cast: false }));
   if (W.n) object.add(mesh(W, clothMat()));
@@ -86,6 +96,8 @@ export function buildTown({ area, F, buildings = [], layout }) {
   update(0, 0);
   object.userData.skipped = skipped;
   return { object, update, blocked };
+  };
+  return { chunk, finish, blocked, object };
 }
 export function buildSign(area, x, z, ry, text) {
   const s = makeSign(String(text ?? ''), Math.abs(Math.round(x * 7 + z * 13)));

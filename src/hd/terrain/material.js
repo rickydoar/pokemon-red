@@ -1,6 +1,10 @@
 import { toon } from '../shared.js';
 import { GROUND_GLSL, glc } from './ground.js';
 import { detailTextures } from './bake.js';
+import { biomeGround } from './biome.js';
+import { biomeTexture } from './biome-tex.js';
+import * as BG from './biome-glsl.js';
+import * as MG from './massif-glsl.js';
 
 export const GROUND_LIGHT = { ramp: 0.0, soft: 0.3, shade: 0xf4f0ff };
 
@@ -265,8 +269,64 @@ const OUT = /* glsl */`
 }
 `;
 
+let biomeSrc;
+function biomeSource() {
+  if (biomeSrc) return biomeSrc;
+  const ins = (s, at, code, after = true) => { if (!s.includes(at)) throw new Error('terrain: ' + at); return s.replace(at, after ? at + code : code + at); };
+  let f = FRAG;
+  f = ins(f, 'tN = N0; tGloss = 0.; tCaust = 0.;', BG.BIOME_PRE);
+  f = ins(f, '(1.-smoothstep(.15,.4,max(A.r,max(A.g,A.b))));', '\n    bare *= 1.-gFar;');
+  f = ins(f, 'float gust = groundGust(xz);', BG.BIOME_MEADOW, false);
+  f = ins(f, 'col = mix(col, s, w.y);', BG.BIOME_SAND, false);
+  f = ins(f, 'col = mix(col, d, w.x);', BG.BIOME_PATH, false);
+  f = ins(f, 'float side = 1.-top;', BG.BIOME_ROCK, false);
+  f = ins(f, 'moss -= (1.-smoothstep(.3,1.5,above))*4.;', BG.BIOME_MOSS, false);
+  f = ins(f, 'rc = mix(rc, mc, mm);', BG.BIOME_MOSSC, false);
+  f = ins(f, '// submerged ground', BG.BIOME_PAVE, false);
+  return (biomeSrc = { head: biomeGround(HEAD) + 'uniform float gFar;\n' + BG.BIOME_HEAD, frag: f });
+}
+
+const LOD_N = '{ vec2 q = D.rg*2.-1.; N0 = normalize(vec3(q.x, sqrt(max(1.-dot(q,q),.02)), q.y)); }\n  tN = N0;';
+
+/** Variant of the biome material for chunks that carry a massif (see massif.js). */
+export function massifMaterial(G, M) {
+  const T = detailTextures(), S = biomeSource();
+  const ins = (s, at, code) => { if (!s.includes(at)) throw new Error('terrain: ' + at); return s.replace(at, code); };
+  let f = ins(S.frag, 'tN = N0;', LOD_N);
+  f = ins(f, 'float near = 1.-smoothstep(18., 45., dist);', MG.MASSIF_PRE + 'float near = 1.-smoothstep(18., 45., dist);');
+  // the ordinary cliff pattern is only needed where the massif fades out
+  f = ins(f, 'if (wi < .01) continue;', 'if (wi < .01 || mK > .99) continue;');
+  f = ins(f, 'if (top > .01) {', 'if (top > .01 && mK <= .99) {');
+  f = ins(f, 'col *= mix(.62, 1., smoothstep(.4,1.,A.a)) * (1. + clamp(cav,-1.,.5)*.18);', 'cav *= 1.-mW;\n  col *= mix(.62, 1., smoothstep(.4,1.,A.a)) * (1. + clamp(cav,-1.,.5)*.18);');
+  f = ins(f, 'col = mix(col, rc, w.z);', MG.MASSIF_ROCK + 'col = mix(col, rc, w.z);');
+  f = ins(f, 'mm*.7)), w.z));', 'mm*.7)), w.z));\n    tN = normalize(mix(tN, mN, mK*w.z));');
+  return toon({
+    ...GROUND_LIGHT, key: 'env-terrain-massif',
+    uniforms: { ...G.uniforms, ...M.uniforms, uPaint: { value: T.paint }, uRock: { value: T.rock }, uLitter: { value: biomeTexture() }, gFar: { value: G.far ? 1 : 0 } },
+    vhead: 'varying vec3 vTN;', vert: 'vTN = normalize(mat3(modelMatrix)*objectNormal);',
+    fhead: S.head + MG.MASSIF_HEAD, frag: f,
+    fnorm: 'normal = normalize((viewMatrix*vec4(tN,0.)).xyz);',
+    outc: 'outgoingLight -= reflectedLight.directDiffuse*(1.-bDapple*mShade);\noutgoingLight += mFill*(1.-hdLit*.8);\noutgoingLight = mix(outgoingLight, mix(vec3(dot(outgoingLight,vec3(.3,.55,.15))), outgoingLight, .55)*vec3(1.04,1.02,.98), mW*(1.-hdLit));\n' + OUT,
+  });
+}
+
 export function terrainMaterial(G) {
   const T = detailTextures();
+  if (G.biome) {
+    const S = biomeSource();
+    return toon({
+      ...GROUND_LIGHT,
+      key: 'env-terrain-biome' + (G.lod ? '-lod' : ''),
+      uniforms: { ...G.uniforms, uPaint: { value: T.paint }, uRock: { value: T.rock }, uLitter: { value: biomeTexture() }, gFar: { value: G.far ? 1 : 0 } },
+      vhead: 'varying vec3 vTN;',
+      vert: 'vTN = normalize(mat3(modelMatrix)*objectNormal);',
+      fhead: S.head,
+      // coarse chunks keep the full-resolution normals stored per texel
+      frag: G.lod ? S.frag.replace('tN = N0;', LOD_N) : S.frag,
+      fnorm: 'normal = normalize((viewMatrix*vec4(tN,0.)).xyz);',
+      outc: 'outgoingLight -= reflectedLight.directDiffuse*(1.-bDapple);\n' + OUT,
+    });
+  }
   return toon({
     ...GROUND_LIGHT,
     key: 'terrain-v1',
