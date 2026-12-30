@@ -11,7 +11,7 @@ world rival22 blue -50 12
 world league clerk -101 12
 world f1 bug -24.2 -95.1
 world f2 bug -3.2 -109.8
-world f3 bug 20.2 -150.0
+world f3 bug 19.7 -149.2
 world p1 kid -8 -182
 world p2 nerd 6 -198
 world p3 hiker 8 -180

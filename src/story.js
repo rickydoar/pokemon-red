@@ -7,6 +7,7 @@ import { wait } from './core.js';
 import { addExploration } from './explore/story.js';
 import { installCampaign, campaignTrigger, campaignEnter, campaignObjective, campaignWaypoint } from './campaign/story.js';
 import { installBlocks } from './campaign/runtime.js';
+import { sevenBadges } from './campaign/world.js';
 
 const healed = () => { G.S.party.forEach(healMon); G.refreshHud(); };
 const gotBadge = async (id, name) => { if (await G.celebrate?.('badge', id)) return; sfx('badge'); await say('', `You earned the ${name} Badge!`); };
@@ -82,7 +83,7 @@ talker('world', 't3', 'Scout', 'scout', ...xz(along('route1', 0.3, 0), 5), 'Pok�
 function xz(p, dx = 0, dz = 0) { return [p.x + dx, p.z + dz]; }
 
 // ---------------- Viridian ----------------
-talker('world', 'v1', 'Coach', 'coach', 6, 18, () => (flag('giovanni') ? 'All eight badges! The League gate waits at the end of Route 22. Go show them what Viridian\'s challengers are made of.' : flag('blaine') ? 'The Gym up in the north-west corner has finally opened! Its leader favors Ground types, so bring Water, Grass or Ice.' : 'The Gym in this town has been shut for months. Head west to Route 22 if you want to catch Mankey or Nidoran. Both can handle rocky foes.'), { yaw: -1.2 });
+talker('world', 'v1', 'Coach', 'coach', 6, 18, () => (flag('giovanni') ? 'All eight badges! The League gate waits at the end of Route 22. Go show them what Viridian\'s challengers are made of.' : sevenBadges(G.S.flags) ? 'The Gym up in the north-west corner has finally opened! Its leader favors Ground types, so bring Water, Grass or Ice.' : 'The Gym in this town has been shut for months. Head west to Route 22 if you want to catch Mankey or Nidoran. Both can handle rocky foes.'), { yaw: -1.2 });
 talker('world', 'v2', 'Gardener', 'gardener', -5, 22, 'A tip from the roadside: your whole team shares experience, so nobody falls far behind.', { yaw: 1, wander: 2 });
 talker('world', 'v3', 'Camper', 'camper', 22, 18, 'Stock up on Poké Balls before the forest. They say a yellow spark darts between the trees in there.', { yaw: -1.5 });
 async function parcel() {
@@ -97,7 +98,7 @@ talker('world', 'league', 'Gate Guard', 'guard', -101, 12, () => (flag('champion
 // ---------------- Forest ----------------
 route('forest', 0.3, 5, 'f1', 'Bug Catcher Pip', 'bug', [['weedle', 6], ['caterpie', 6]], 'Freeze! You nearly stepped on my best catch. Battle me for it!', 'Squashed flat…', 'Catching a Caterpie pays off. It becomes a Butterfree by level 10.');
 route('forest', 0.52, -4.5, 'f2', 'Bug Catcher Oren', 'bug2', [['metapod', 8]], 'I\'ve camped here three days waiting for a challenger!', 'Three days for that?', 'I should go home. Which way was home?');
-route('forest', 0.89, 6, 'f3', 'Bug Catcher Wren', 'bug3', [['caterpie', 7], ['kakuna', 8], ['weedle', 8]], 'My swarm and I rule this trail!', 'My swarm has filed a complaint.', 'Pewter City is just past those trees.', { heal: 1 });
+route('forest', 0.89, 5, 'f3', 'Bug Catcher Wren', 'bug3', [['caterpie', 7], ['kakuna', 8], ['weedle', 8]], 'My swarm and I rule this trail!', 'My swarm has filed a complaint.', 'Pewter City is just past those trees.', { heal: 1 });
 
 // ---------------- Pewter ----------------
 talker('world', 'p1', 'Guide', 'guide', -8, -182, 'Brock\'s rock Pokémon shrug off plain tackles. Water and Grass melt them, and Fighting or Steel moves crack them open.', { yaw: 1.5 });

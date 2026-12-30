@@ -97,7 +97,7 @@ export function createCampaign({ play, P, C, script, snapCam }) {
     },
     /** Walking into a portal. Returns { near, fn }. */
     auto(A, mx, mz) {
-      const out = { near: false, fn: null };
+      const out = { near: false, fn: null, free: !!A.camp };
       if (G.showcase) return out;
       const ps = portalsOf(A.id);
       for (const k in ps) {
@@ -105,6 +105,8 @@ export function createCampaign({ play, P, C, script, snapCam }) {
         const d = Math.hypot(p.x - P.x, p.z - P.z);
         if (d > p.r + 1) continue;
         out.near = true;
+        // arrivals stand inside this margin, so the lock lifts as soon as the player is clear of the trigger itself
+        if (p.any || d < p.r + 0.05) out.free = false;
         if (T.through(p, mx, mz, d)) out.fn = () => go(p);
       }
       return out;

@@ -108,8 +108,10 @@ const DOORS = {
 };
 for (const [a, list] of Object.entries(DOORS)) for (const b of list) LINKS.push({ id: b, a, b, door: true });
 export const LINK = Object.fromEntries(LINKS.map((l) => [l.id, l]));
-// Links whose far side is cut off by an obstacle until a step is done. Routing avoids them until then.
-for (const id of ['route15', 'route18']) LINK[id].via = 'snorlax';
+// Links whose far side is cut off by an obstacle until a flag is set. Routing avoids them until then.
+// Each road has its own Snorlax, so the guide prefers the one already cleared.
+LINK.route15.via = 'snorlax'; LINK.route15.clear = 'b_fuch_lax_e'; LINK.route15.alt = 'b_fuch_lax_w';
+LINK.route18.via = 'snorlax'; LINK.route18.clear = 'b_fuch_lax_w'; LINK.route18.alt = 'b_fuch_lax_e';
 for (const l of LINKS) {
   const c = AREA_INFO[l.b], p = AREA_INFO[l.a];
   if (c && !c.parent && l.a !== 'world') c.parent = l.a;
@@ -145,3 +147,6 @@ export const STEPS = [
   { flag: 'lance', chapter: 'league', lv: 58, t: 'Defeat Lance' },
   { flag: 'champion', chapter: 'league', lv: 60, t: 'Defeat the Champion' },
 ];
+
+/** True once every badge before the Earth Badge is won. They can be earned out of order. */
+export const sevenBadges = (flags) => !!flags && STEPS.every((s) => !s.badge || s.flag === 'giovanni' || flags[s.flag]);

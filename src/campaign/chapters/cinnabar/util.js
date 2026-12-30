@@ -1,5 +1,6 @@
 import { G } from '../../../state.js';
 import { shapeSet, face, along, bakeGrid } from '../../geo.js';
+import { sevenBadges } from '../../world.js';
 
 // Shared, Node-safe helpers for the Cinnabar chapter.
 
@@ -10,6 +11,8 @@ export { face, along, shapeSet };
 export const has = (k) => !!G.S?.flags?.[k];
 export const held = (k) => has(k) || !!G.S?.bag?.[k];
 export const here = () => G.area?.id;
+/** Whether the Viridian Gym has opened. */
+export const lastGymOpen = () => sevenBadges(G.S?.flags);
 /** [x, z, yaw] at (x, z) facing (tx, tz). */
 export const toward = (x, z, tx, tz) => [x, z, face(x, z, tx, tz)];
 export const goal = (t, area, [x, z], o = {}) => ({ t, area, x, z, ...o });

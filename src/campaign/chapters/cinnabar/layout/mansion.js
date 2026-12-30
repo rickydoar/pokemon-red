@@ -131,7 +131,13 @@ function plan(fl) {
   }
   for (const [x, z] of Object.values(F.statues)) solids.push([x, z, 0.8]);
   for (const [f, x, z] of MANOR.diaries) if (f === fl) solids.push([x, z, 1.0, 0.6]);
-  return { ground, blocks, solids };
+  // goals outside the mansion: point at the statue that opens the way back
+  const via = (w, p) => {
+    if (!w.portal || released()) return null;
+    const st = nextStatue(fl, roomAt(fl, p.x, p.z), roomAt(fl, w.x, w.z));
+    return st && { area: fl, x: st[0], z: st[1] };
+  };
+  return { ground, blocks, solids, via };
 }
 
 const common = {

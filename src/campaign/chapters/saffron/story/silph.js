@@ -130,7 +130,7 @@ export default function silphStory(api) {
     when: () => !flag(F.giovanni) && held(),
     team: [['nidoking', 37, ['earthpower', 'poisonjab', 'icebeam', 'rockslide']], ['kangaskhan', 37, ['bodyslam', 'crunch', 'brickbreak', 'rockslide']], ['rhyhorn', 37, ['earthquake', 'rockslide', 'megahorn', 'takedown']], ['nidoqueen', 39, ['earthpower', 'sludgebomb', 'crunch', 'flamethrower']]],
     intro: ['So. The child who has been meddling in my affairs finally arrives.', 'The president and I are discussing a merger. Silph Co. builds the future, and Team Rocket will own it.', 'You have spirit. Spirit is cheap. Allow me to show you what power costs.'],
-    win: ['…Defeated. Again, by the same child.', 'Keep this tower. Team Rocket does not cling to lost investments.', 'Remember my name, {name}. Our next meeting will be on my terms.'],
+    get win() { return [flag('cel_boss') || flag('scope') ? '…Defeated. Again, by the same child.' : '…Defeated. By a mere child.', 'Keep this tower. Team Rocket does not cling to lost investments.', 'Remember my name, {name}. Our next meeting will be on my terms.']; },
     then: async () => { api.G.warpFlash('#301010'); api.sfx('whoosh'); await say('', 'Giovanni straightens his coat and walks out without looking back.'); await reward(); },
   });
   api.npc('silph3', 'saff_president', 'President', 'president', AT3.president, { r: 3.4, talk: reward });
