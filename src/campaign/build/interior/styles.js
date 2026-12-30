@@ -100,7 +100,7 @@ export function resolveStyle(kind, S, D) {
   const woody = o.kind === 'room' || o.kind === 'ship' || o.kind === 'mansion';
   if (over.wall !== undefined && !woody) set('wains', shade(over.wall, 0.6));
   if (over.trim !== undefined) {
-    set('cap', shade(over.trim, hsl(over.trim).l > 0.6 ? 0.35 : 0.7));
+    { const l = hsl(over.trim).l; set('cap', l > 0.42 ? shade(blend(over.trim, over.wall ?? base.wall, 0.45), 0.3) : shade(over.trim, 0.7)); }
     if ((o.kind === 'gym' || o.kind === 'office' || o.kind === 'hideout') && vivid(over.trim)) {
       if (o.kind === 'gym' && hsl(over.trim).h > 0.08 && hsl(over.trim).h < 0.17 && o.emblem !== 'bolt') set('accent2', over.trim); else set('accent', over.trim);
     }

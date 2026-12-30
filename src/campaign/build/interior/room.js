@@ -86,6 +86,21 @@ export function buildRoom(ctx, { doors: withDoors = true, defer = false, bare = 
     e.share = !cutOn || e.low ? 0 : !fixed ? 1 : gap < 14 ? 1 : 0;
     e.taken = []; e.holes = [];
   }
+  if (fixed && !plan.exact && cutOn) {
+    // on curves, lower the whole camera-facing arc and let the cutaway handle what is left standing
+    for (const e of plan.edges) {
+      if (e.len >= 3.5) continue;
+      e.low = e.nz < -0.3 && S.cutFront !== false;
+      e.share = e.low ? 0 : 1;
+    }
+    const seen = new Set();
+    for (const e0 of plan.edges) {
+      if (seen.has(e0) || e0.low === e0.prev.low) continue;
+      const run = []; let len = 0, e = e0;
+      while (e.low === e0.low && !seen.has(e)) { seen.add(e); run.push(e); len += e.len; e = e.next; }
+      if (len < 2.5 && run.every((q) => q.len < 3.5) && S.cutFront !== false) for (const q of run) { q.low = !e0.low; q.share = q.low ? 0 : 1; }
+    }
+  }
   if (fixed && S.cutFront !== false) {
     // short jambs of a passage through a front wall stay low with it
     const jambs = plan.edges.filter((e) => !e.low && e.len < 2.6 && ((e.turnA < -0.5 && e.prev.low) || (e.turnB < -0.5 && e.next.low)));
@@ -98,6 +113,25 @@ export function buildRoom(ctx, { doors: withDoors = true, defer = false, bare = 
   // the showpiece wall keeps one wide block in its middle
   const heroEdge = DR.hero && S.hero !== false ? plan.edges.filter((e) => !e.low && e.len >= 8 && (!fixed || e.nz > 0.7)).sort((a, b) => b.len - a.len)[0] : null;
   if (heroEdge?.share) { const n = Math.max(1, Math.floor(heroEdge.len / 7.6)); heroEdge.nb = n % 2 ? n : n - 1; if (heroEdge.nb === 1 && heroEdge.len > 16) heroEdge.nb = 3; heroEdge.bl = heroEdge.len / heroEdge.nb; }
+  // facets of a curve drop together in blocks about a bay long
+  if (!plan.exact) {
+    const done = new Set();
+    for (const e0 of plan.edges) {
+      if (done.has(e0) || !e0.share || e0.len >= 3) continue;
+      let s = e0; for (let i = 0; i < 400 && s.prev !== e0 && s.prev.share && s.prev.len < 3; i++) s = s.prev;
+      let grp = [], len = 0;
+      const flush = () => {
+        if (!grp.length) return;
+        const m = grp[grp.length >> 1]; let nx = 0, nz = 0;
+        for (const q of grp) { nx += q.nx * q.len; nz += q.nz * q.len; }
+        const l = Math.hypot(nx, nz), pin = [m.ax + m.tx * m.len / 2, m.az + m.tz * m.len / 2], n = l > len * 0.5 ? [nx / l, nz / l] : [0, 0];
+        for (const q of grp) { q.pin = pin; q.pinN = n; }
+        grp = []; len = 0;
+      };
+      for (let e = s; e.share && e.len < 3 && !done.has(e); e = e.next) { done.add(e); grp.push(e); len += e.len; if (len >= bay) flush(); }
+      flush();
+    }
+  }
   // solid pillars carved out of the floor get a lid and drop as one piece
   const pillars = [];
   plan.loops.forEach((l, li) => {
@@ -106,10 +140,10 @@ export function buildRoom(ctx, { doors: withDoors = true, defer = false, bare = 
     let ar = 0, cx = 0, cz = 0;
     l.forEach((p, i) => { const q = l[(i + 1) % l.length]; ar += (p[0] * q[1] - q[0] * p[1]) / 2; cx += p[0] / l.length; cz += p[1] / l.length; });
     if (-ar > 60 || (fixed && es.some((q) => q.low))) return;
-    if (cutOn) for (const q of es) { q.pin = [cx, cz]; q.share = 1; q.nb = 1; q.bl = q.len; }
+    if (cutOn) for (const q of es) { q.pin = [cx, cz]; q.pinN = [0, 0]; q.share = 1; q.nb = 1; q.bl = q.len; }
     pillars.push({ l, e: es[0] });
   });
-  const cutN = (e) => (e.pin ? [0, 0] : [e.nx, e.nz]);
+  const cutN = (e) => e.pinN || [e.nx, e.nz];
   const blockAt = (e, t) => { if (e.pin) return e.pin; const m = (clamp(Math.floor(t / e.bl), 0, e.nb - 1) + 0.5) * e.bl; return [e.ax + e.tx * m, e.az + e.tz * m]; };
 
   // ---------------------------------------------------------------- portals
@@ -248,7 +282,7 @@ export function buildRoom(ctx, { doors: withDoors = true, defer = false, bare = 
     const lock = gated ? new IKit(seed + 9) : null;
     const up = s.kind === 'up';
     const [ax, az] = e ? blockAt(e, s.t) : [s.x, s.z];
-    const anchor = () => (s.kind === 'down' || s.kind === 'exit' ? B.free(s.y) : B.anchor(ax, az, s.y, e && !e.pin ? nx : 0, e && !e.pin ? nz : 0, up ? 3 : 2, up ? 0.45 : 3, share));
+    const anchor = () => (s.kind === 'down' || s.kind === 'exit' ? B.free(s.y) : B.anchor(ax, az, s.y, ...(e ? e.pinN || [nx, nz] : [0, 0]), up ? 3 : 2, up ? 0.45 : 3, share));
     anchor();
     if (lock) lock.tag = [...B.K.tag];
     const main = B.K, mainT = B.T;
@@ -256,7 +290,7 @@ export function buildRoom(ctx, { doors: withDoors = true, defer = false, bare = 
     if (p.hidden) { own = [new IKit(seed + 11), new IKit(seed + 12)]; own[1].m(0xffffff); for (const k of own) k.tag = [...main.tag]; B.K = own[0]; B.T = own[1]; B.kits = [B.W, own[0], own[1], B.G]; }
     B.at(s.x, s.y, s.z, s.ry, () => {
       lock?.push(s.x, s.y, s.z, s.ry);
-      const o = { H, out: s.out, reach: s.reach, lock, low, th: e?.th ?? th, z0: s.z0, z1: s.z1, w: s.w, wall: !!e, squat: !!e?.low, ground: -0.5, label: p.sign, upper: () => { B.K.tag = [ax, az, s.y, share ? 2 : 0, e && !e.pin ? nx : 0, e && !e.pin ? nz : 0, H, share]; } };
+      const o = { H, out: s.out, reach: s.reach, lock, low, th: e?.th ?? th, z0: s.z0, z1: s.z1, w: s.w, wall: !!e, squat: !!e?.low, ground: -0.5, label: p.sign, upper: () => { B.K.tag = [ax, az, s.y, share ? 2 : 0, ...(e ? e.pinN || [nx, nz] : [0, 0]), H, share]; } };
       if (s.kind === 'up') doors.stairsUp(B, S, o);
       else if (s.kind === 'down') doors.stairsDown(B, S, o);
       else if (s.kind === 'exit') doors.threshold(B, S, o);
@@ -455,7 +489,7 @@ export function buildRoom(ctx, { doors: withDoors = true, defer = false, bare = 
         const idx = fi;
         const fw = f.w * scale;
         place(e, lt, 2, Math.min(f.top, H / scale - 0.3), () => {
-          if (off > 0.05 && !f.deep) { B.K.m(mul(S.wall, 0.92), 0, S.wallTex); B.K.box(0, (H / scale - 0.4) / 2, -off / scale / 2 - 0.1, f.w, H / scale - 0.4, off / scale + 0.2, { b: 0.03, skip: 'z' }); }
+          if (off > 0.05 && !f.deep) { B.K.m(mul(S.wall, 0.92), 0, S.wallTex); B.K.box(0, (H / scale - 0.4) / 2, -off / scale / 2 - 0.02, f.w, H / scale - 0.4, off / scale + 0.04, { b: 0.02, skip: 'z' }); }
           f.fn(B, S, { H: H / scale, w: w / scale, i: idx, deep });
         }, off, scale);
         // a lone bay still gets a lamp beside it
