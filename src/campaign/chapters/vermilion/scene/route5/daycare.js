@@ -13,7 +13,7 @@ const STONES = [0xc2b49e, 0xcdbb9e, 0xb0a89c, 0xd4c4a8];
 const TOYS = [0xe8503e, 0xf6c445, 0x4a90d8, 0x6ab86a, 0xf08ab0];
 
 /** Speckled egg standing on y. */
-export function egg(K, x, y, z, r, col = 0xfff4dc, spot = 0x6ab86a) {
+function egg(K, x, y, z, r, col = 0xfff4dc, spot = 0x6ab86a) {
   const prof = [];
   for (let i = 0; i <= 8; i++) { const t = i / 8, a = t * Math.PI; prof.push([i === 0 || i === 8 ? 0 : Math.sin(a) * r * (1.08 - t * 0.3), (1 - Math.cos(a)) * r * 1.3]); }
   K.mat(col, 'plain', FX.gloss); K.lathe(x, y, z, prof, r > 0.3 ? 16 : 10, { crease: 0 });
@@ -248,7 +248,7 @@ export function buildPaddock(W) {
         K.mat(WOOD, 'wood'); K.box(s * half, 1.9, 0, 0.32, 4.4, 0.32, { b: 0.04, ao: 0.3 });
         K.mat(STONES[0], 'stone'); K.box(s * half, 0.2, 0, 0.6, 0.7, 0.6, { b: 0.06 });
         // open gate leaf
-        K.push(s * half, 0, 0, s * 1.9);
+        K.push(s * half, 0, 0, s * 2.6);
         K.mat(WHITE, 'wood'); for (const h of [0.35, 1.1]) K.box(-s * 1.0, h, 0, 1.9, 0.1, 0.07, { b: 0.01 });
         for (let i = 0; i < 8; i++) K.box(-s * (0.2 + i * 0.23), 0.7, 0.05, 0.12, 1.0, 0.04, { b: 0 });
         K.pop();
@@ -287,15 +287,15 @@ export function buildPaddock(W) {
     // yard outside the pen
     const yard = (x, z, ry, r, fn, o) => W.prop(C, x, z, ry, r, fn, o);
     yard(52.5, -81.5, 0.4, 0, (K, F) => P.well(F), { ext: 1.4 });
-    yard(33.5, -88.5, 0.3, 0, (K) => { P.hayBale(K); K.push(1.5, 0, 0.3, 0.7); P.hayBale(K); K.pop(); K.push(0.7, 1.0, 0.1, 0.2); P.hayBale(K); K.pop(); }, { box: [1.3, 0.8], ext: 1.6 });
+    yard(31.5, -92.5, 0.3, 0, (K) => { P.hayBale(K); K.push(1.5, 0, 0.3, 0.7); P.hayBale(K); K.pop(); K.push(0.7, 1.0, 0.1, 0.2); P.hayBale(K); K.pop(); }, { box: [1.3, 0.8], ext: 1.6 });
     yard(58.5, -84, -1.2, 0, (K) => P.cart(K), { box: [1.4, 0.9], ext: 1.8 });
     yard(61, -92, -HP, 0, (K, F) => P.vegPatch(F, 5, 3.6), { ext: 3 });
-    yard(35.5, -85.2, -0.6, 0.2, (K) => P.mailbox(K, GREEN));
+    yard(30.5, -85.8, -0.6, 0.2, (K) => P.mailbox(K, GREEN));
     yard(47.5, -81.2, -0.4, 0.25, (K) => P.wateringCan(K), { ext: 0.3 });
     P.laundry(C, [57, -80], [60.5, -75.5]);
     for (let i = 0; i < 7; i++) C.put(56.5 + (i % 2) * 0.6, -98 + i * 1.1, -1.2, (F) => P.sunflower(F.K, 1.7 + (i % 3) * 0.25));
     // stepping stones from the keeper to the gate
-    for (let i = 0; i < 4; i++) { const t = 0.35 + i * 0.17, x = kx + (gx - kx) * t + (i % 2 ? 0.3 : -0.3), z = kz + (gz - kz) * t; K.mat(K.vary(0xcfc4ae, 0.08), 'stone'); K.lathe(x, W.H(x, z) - 0.08, z, [[0.5, 0], [0.5, 0.12], [0.42, 0.15], [0, 0.16]], 9); }
+    for (let i = 0; i < 4; i++) { const t = 0.35 + i * 0.17, x = kx + (gx - kx) * t + (i % 2 ? 0.3 : -0.3), z = kz + (gz - kz) * t; K.mat(K.vary(0xcfc4ae, 0.08), 'stone'); K.lathe(x, W.H(x, z) - 0.08, z, [[0.5, 0], [0.5, 0.12], [0.42, 0.15], [0, 0.16]], 9); W.mow(x, z, 0.6, 0.6); }
   }, { name: 'paddock' });
   W.take(cx, cz, 9);
   for (let i = 0; i < 12; i++) { const [x, z] = E((i / 12) * TAU, 1.05); W.take(x, z, 2.5); }

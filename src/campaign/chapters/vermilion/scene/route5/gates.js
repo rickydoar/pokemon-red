@@ -182,11 +182,13 @@ function vermilionGate(W, p, x, y, z) {
       K.push(px, 0, 1.5); archWindow(K, 0, 2.0, 1.2, 2.0, { trim: navy, lit: true, flowers: FLOWERS[1] }); K.pop();
       K.push(px - s * 1.3, 0, 0, -s * HP); lifeRing(K, 0, 3.0, 0.12, 0.55); K.pop();
       K.push(px, 0, 0); goldHip(K, 1.9, 2.1, 5.2, 2.2, { col: red, rib: 0xa83a22, trim: cream, gap: 0.7, tex: 'shingle' }); finial(K, 0, 7.3, 0, 0.8); K.pop();
-      // striped mast
-      for (let i = 0; i < 6; i++) { K.mat(i % 2 ? cream : red, 'plain', CFX.enamel); K.cyl(s * (hw + 0.1), 1 + i * 1.2 - (i ? 0 : 1.5), 1.9, 0.28, 0.28, i ? 1.2 : 2.7, 10, { top: false }); }
-      K.mat(navy, 'plain', FX.gloss); K.cyl(s * (hw + 0.1), -0.5, 1.9, 0.4, 0.36, 1.4, 10);
-      lantern(K, s * (hw + 0.1), 8.7, 1.9, 2.2, navy);
-      C.rect(px, 0, 1.5, 1.7, 0, 7); C.circ(s * (hw + 0.1), 1.9, 0.4);
+      // striped mooring posts carrying lanterns
+      const mx = s * (hw + 0.4), mz = 2.6;
+      for (let i = 0; i < 4; i++) { K.mat(i % 2 ? cream : red, 'plain', CFX.enamel); K.cyl(mx, 0.6 + i * 0.6, mz, 0.2, 0.2, 0.6, 10, { top: false }); }
+      K.mat(navy, 'plain', FX.gloss); K.cyl(mx, -0.5, mz, 0.34, 0.3, 1.15, 10); K.cyl(mx, 3.0, mz, 0.28, 0.2, 0.2, 10);
+      K.mat(0xdcc08a, 'rope'); K.cyl(mx, 1.0, mz, 0.23, 0.23, 0.3, 10);
+      lantern(K, mx, 3.6, mz, 1.8, navy);
+      C.rect(px, 0, 1.5, 1.7, 0, 7); C.circ(mx, mz, 0.35);
     }
     // truss bridge
     K.mat(navy, 'plain', CFX.enamel);
@@ -194,7 +196,7 @@ function vermilionGate(W, p, x, y, z) {
       K.box(0, H, f, hw * 2 + 3, 0.4, 0.3); K.box(0, H + 1.8, f, hw * 2 + 3, 0.35, 0.3);
       for (let i = 0; i < 10; i++) { const a = -hw - 1 + i * 1.04; K.beam([a, H + (i % 2 ? 1.8 : 0), f], [a + 1.04, H + (i % 2 ? 0 : 1.8), f], 0.14, 0.14, { b: 0 }); }
     }
-    for (const s of [-1, 1]) K.box(s * (hw + 0.6), H - 0.6, 0, 0.5, 1.4, 1.4);
+    for (const s of [-1, 1]) { K.box(s * (hw + 0.3), H - 0.6, 0, 0.6, 1.4, 1.5); K.beam([s * hw, H - 1.4, 0], [s * (hw - 1.3), H, 0], 0.25, 0.25); }
     K.mat(wood, 'planks'); K.box(0, H + 2.05, 0, hw * 2 + 3.4, 0.2, 1.8);
     for (const f of [0, Math.PI]) {
       K.push(0, 0, 0, f);
@@ -202,14 +204,19 @@ function vermilionGate(W, p, x, y, z) {
       K.pop();
     }
     // anchor crest
-    K.push(0, H + 3.4, 0);
-    K.mat(GOLD.trim, 'plain', FX.gloss);
-    K.box(0, 0, 0, 0.25, 2.4, 0.25); K.box(0, 0.6, 0, 1.5, 0.2, 0.22); K.torus(0, 1.4, 0, 0.3, 0.08, 12, 5);
-    K.push(0, 0.1, 0, 0, 0, Math.PI); K.torus(0, 0, 0, 1.1, 0.13, 12, 6, Math.PI); K.pop();
-    for (const s of [-1, 1]) K.extrude([[s * 0.8, 0.05], [s * 1.4, 0.05], [s * 1.1, 0.6]], -0.1, 0.1, { b: 0 });
+    K.push(0, H + 3.5, 0);
+    K.mat(navy, 'plain', CFX.enamel); c.disc(K, 0, 0, -0.15, 1.6, 0.3, 28, 0.04);
+    K.mat(GOLD.trim, 'plain', FX.gloss); K.torus(0, 0, 0, 1.6, 0.14, 28, 6);
+    for (const f of [0, Math.PI]) {
+      K.push(0, -0.05, 0, f, 0, 0, 0.85);
+      K.box(0, 0, 0.22, 0.24, 2.0, 0.16); K.box(0, 0.55, 0.22, 1.3, 0.2, 0.16); K.torus(0, 1.15, 0.24, 0.24, 0.07, 12, 5);
+      K.push(0, 0.1, 0.24, 0, 0, Math.PI); K.torus(0, 0, 0, 1.05, 0.12, 12, 6, Math.PI); K.pop();
+      for (const s of [-1, 1]) K.extrude([[s * 0.75, 0.0], [s * 1.35, 0.0], [s * 1.05, 0.55]], 0.16, 0.32, { b: 0 });
+      K.pop();
+    }
     K.pop();
     // signal flags
-    for (const s of [-1, 1]) c.bunting(C, [s * 5.4, H + 2, 0.9], [s * (hw + 9), 3.6, 0.5], 0.6, 9, [red, 0xf6c445, navy, cream]);
+    for (const s of [-1, 1]) c.bunting(C, [s * 5.6, H + 2, 0.9], [s * (hw + 11.8), C.gy(s * (hw + 10.3), 0) + 3.5, 0.5], 0.6, 9, [red, 0xf6c445, navy, cream]);
     wings(C, K, hw + 2.8, hw + 10, (s, x0, gy) => {
       K.mat(wood, 'wood');
       for (const k of [0, 1.5]) K.cyl(x0 + s * (k + 1.5), gy - 0.5, 0.5, 0.18, 0.16, k ? 4.1 * (x0 * s > hw + 7 ? 1 : 0.45) : 1.8, 8);
@@ -259,7 +266,8 @@ function celadonGate(W, p, x, y, z) {
 }
 
 export function buildGate(W, p) {
-  const x = p.x - Math.sin(p.yaw) * 1.5, z = p.z - Math.cos(p.yaw) * 1.5, y = W.A.ground(p.x, p.z);
+  // stand back so the camera behind an arriving player clears the arch
+  const back = 3.5, x = p.x - Math.sin(p.yaw) * back, z = p.z - Math.cos(p.yaw) * back, y = W.A.ground(p.x, p.z);
   if (p.link === 'saffron_n') gatehouse(W, p);
   else if (p.link === 'south') ceruleanGate(W, p, x, y, z);
   else if (p.link === 'route6') vermilionGate(W, p, x, y, z);

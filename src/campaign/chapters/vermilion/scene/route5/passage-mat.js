@@ -8,7 +8,7 @@ import { surfaceArray } from '../../../../../hd/town/tex.js';
 export const TILE = { floor: 20, wall: 21, brick: 22, mosaic: 23, flag: 24 };
 
 let mat;
-export function passageMat() {
+function passageMat() {
   return (mat ||= toon({
     vertexColors: true, key: 'r5-passage', soft: 0.2, ramp: 0.02, amb: 1.0,
     uniforms: { uSurf: { value: surfaceArray() } },
@@ -36,13 +36,13 @@ export function passageMat() {
           vec3 t = r5cell(vec2(q.x+q.y, q.x-q.y)*.7071, vec2(.75), 0., aa);
           vec2 g = floor(vec2(q.x+q.y, q.x-q.y)*.7071/.75);
           float chk = mod(g.x+g.y, 2.);
-          col = mix(vec3(.62,.50,.36), vec3(.50,.36,.25), chk)*(.9+.2*t.x);
+          col = mix(vec3(.56,.46,.35), vec3(.47,.37,.28), chk)*(.92+.16*t.x);
           float mask = t.y;
           if (e < 1.9) {
             vec3 u = r5cell(q, vec2(.95), 0., aa);
             vec2 f = fract(q/.95)-.5;
-            float dia = 1.-smoothstep(.28, .30+aa, abs(f.x)+abs(f.y));
-            col = mix(vec3(.70,.60,.46)*(.92+.14*u.x), vec3(.55,.20,.12), dia*.85);
+            float dia = 1.-smoothstep(.24, .26+aa, abs(f.x)+abs(f.y));
+            col = mix(vec3(.64,.55,.43)*(.92+.14*u.x), vec3(.52,.24,.15), dia*.7);
             mask = u.y;
           }
           if (e > 1.9 && e < 2.35) { vec3 u = r5cell(q, vec2(.45), 0., aa); col = vec3(.16,.26,.30)*(.85+.3*u.x); mask = u.y; }
@@ -55,13 +55,13 @@ export function passageMat() {
           r5gloss = t.y*.8;
         } else if (ly < 22.5) {
           vec3 t = r5cell(q, vec2(.9, .42), .5, aa);
-          col = alb*(.8+.36*t.x)*(.85+.15*t.z)*(.9+.2*nz.g);
-          col = mix(vec3(.42,.36,.30)*.8, col, t.y);
+          col = alb*(.84+.3*t.x)*(.88+.12*t.z)*(.9+.2*nz.g);
+          col = mix(alb*.55+vec3(.06,.05,.04), col, t.y);
         } else if (ly < 23.5) {
           float r = length(q), a = atan(q.y, q.x+1e-5);
-          float row = floor(r/.8), n = max(8., floor(r*8.));
+          float row = floor(r/.8), n = max(8., floor((row+.5)*.8*7.));
           vec2 g = vec2((a/6.2832+.5)*n + mod(row,2.)*.5, r/.8);
-          vec2 f = fract(g); float d = min(min(f.x,1.-f.x)*6.2832*r/n, min(f.y,1.-f.y)*.8);
+          vec2 f = fract(g); float d = min(min(f.x,1.-f.x)*6.2832*(row+.5)*.8/n, min(f.y,1.-f.y)*.8);
           float h = hdHash(vec2(mod(floor(g.x),n), row));
           col = mix(vec3(.66,.55,.40), vec3(.52,.40,.29), h);
           float k = (a/6.2832+.5)*12., st = abs(fract(k)-.5)*2.;
@@ -69,7 +69,7 @@ export function passageMat() {
           col = mix(col, fract(k)>.5 ? vec3(.75,.48,.12) : vec3(.55,.20,.12), star);
           if (r < 1.5) col = vec3(.80,.55,.15);
           if ((r > 5.6 && r < 6.4) || (r > 8.0 && r < 8.8)) col = vec3(.16,.26,.30)*(.85+.3*h);
-          float mask = mix(1., smoothstep(.012,.04+aa,d), (1.-smoothstep(.05,.3,aa))*(1.-star*.7));
+          float mask = mix(1., smoothstep(.012,.04+aa,d), (1.-smoothstep(.04,.2,aa))*(1.-star*.8));
           col *= mix(.55,1.,mask)*(.9+.16*nz.r);
           r5gloss = mask;
         } else {
@@ -87,7 +87,7 @@ export function passageMat() {
       vec3 Nw = transformDirectionByInverseViewMatrix(normal, viewMatrix);
       float fl = .96 + .04*sin(uTime*5. + vHdW.x*.7 + vHdW.z*.5);
       // vL.a: how enclosed this point is
-      outgoingLight = outgoingLight*mix(1., .62, vL.a) + diffuseColor.rgb*vL.rgb*fl;
+      outgoingLight = outgoingLight*mix(1., .4, vL.a) + diffuseColor.rgb*vL.rgb*fl;
       if (r5gloss > 0.) {
         float fr = pow(1.-max(dot(Nw,Vw),0.), 3.);
         outgoingLight += vL.rgb*fr*.35*r5gloss;
@@ -113,11 +113,11 @@ export function passageMat() {
 
 /**
  * Turns a kit into a mesh with lamplight baked per vertex.
- * lamps: [[x, y, z, power, radius, col?]]. enclose(x, y, z) -> 0..1.
+ * lamps: [[x, y, z, power, radius, col?]]. enclose(x, z) -> 0..1.
  */
 export function litMesh(K, lamps, enclose, o = {}) {
   const g = K.geometry(), n = K.n, P = K.P, N = K.N, L = new Float32Array(n * 4);
-  const amb = o.amb || [0.2, 0.15, 0.13];
+  const amb = o.amb || [0.16, 0.12, 0.12];
   // bucket lamps along z
   const cache = new Map();
   for (let i = 0; i < n; i++) {
@@ -131,7 +131,7 @@ export function litMesh(K, lamps, enclose, o = {}) {
       const dy = l[1] - y, d2 = dx * dx + dy * dy + dz * dz;
       if (d2 > R * R) continue;
       const d = Math.sqrt(d2) || 1e-3, f = 1 - d / R, w = Math.max(0, (dx * nx + dy * ny + dz * nz) / d) * 0.75 + 0.25;
-      const k = l[3] * f * f * w, c = l[5];
+      const k = l[3] * f * f * (1.5 - 0.5 * f) * w, c = l[5];
       if (c) { r += c[0] * k; gg += c[1] * k; b += c[2] * k; } else { r += k; gg += k * 0.62; b += k * 0.3; }
     }
     L[i * 4] = r; L[i * 4 + 1] = gg; L[i * 4 + 2] = b; L[i * 4 + 3] = e;

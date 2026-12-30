@@ -7,24 +7,25 @@ import { buildCity } from './route5/city.js';
 import { buildGate } from './route5/gates.js';
 import { buildPassage } from './route5/passage.js';
 import { daycare, buildPaddock } from './route5/daycare.js';
+import { buildRoutes } from './route5/routes.js';
 
 // Scenery of Route 5, walled Saffron, the Underground Path, Route 6 and Route 7.
 
 const worlds = new WeakMap();
-const worldOf = (A, ctx) => { let W = worlds.get(A); if (!W) worlds.set(A, (W = makeWorld(ctx))); return W; };
 
-const UNDER = { ...DAY, sunPower: 1.9, ambSky: [0.46, 0.38, 0.36], ambGround: [0.4, 0.3, 0.24], charFill: [0.2, 0.14, 0.09], fog: 0x6a5040, fogDensity: 0.006, cloudShadow: 0, bloom: 1.35, vignette: 0.2, wind: 0.3, tint: [1.05, 0.99, 0.93] };
+const UNDER = { ...DAY, sunPower: 2.0, ambSky: [0.4, 0.33, 0.33], ambGround: [0.36, 0.27, 0.22], charFill: [0.24, 0.16, 0.1], fog: 0x6a5040, fogDensity: 0.006, cloudShadow: 0, bloom: 1.35, vignette: 0.2, wind: 0.3, tint: [1.05, 0.99, 0.93] };
 const SOUTH = { ...DAY, sunColor: 0xfff4e4, ambSky: [0.42, 0.53, 0.68], zenith: 0x1478e0, horizon: 0xc8f0f6, fog: 0xb0e0ee, wind: 1.3 };
 
 export default {
   buildings: { daycare },
   gate(K, C, portal) { (C.area.r5gates ||= []).push(portal); },
   build(ctx) {
-    const W = worldOf(ctx.A, ctx);
+    const W = makeWorld(ctx); worlds.set(ctx.A, W);
     for (const p of ctx.A.r5gates || []) buildGate(W, p);
     buildCity(W);
     W.enclose = buildPassage(W);
     buildPaddock(W);
+    buildRoutes(W);
     W.finish();
   },
   after({ A }) {

@@ -1,4 +1,4 @@
-import { shapeSet, curve, bakeGrid } from '../../../geo.js';
+import { shapeSet, curve } from '../../../geo.js';
 import layout, { SAFFRON, UNDER, R6, R7, POND, DAYCARE } from '../layout/route5.js';
 
 // Shared shape of Route 5's land: the plateau under Saffron, the sunken Underground Path and the
@@ -23,7 +23,7 @@ export function cityD(x, z) {
   const qx = Math.max(SAFFRON.x0 - x, x - SAFFRON.x1), qz = Math.max(SAFFRON.z0 - z, z - SAFFRON.z1);
   return Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0);
 }
-export function pondD(x, z) {
+function pondD(x, z) {
   const [cx, cz, rx, rz] = POND, k = Math.hypot((x - cx) / rx, (z - cz) / rz);
   return k < 1e-6 ? -rz : ((k - 1) * Math.hypot(x - cx, z - cz)) / k;
 }
@@ -62,7 +62,7 @@ export function sample(P, s) {
   return o;
 }
 /** Nearest point: { s, d, side } with side > 0 on the left. */
-export function nearest(P, x, z, stride = 1) {
+function nearest(P, x, z, stride = 1) {
   let best = 1e18, bs = 0, side = 0;
   for (let i = 0; i < P.length - 1; i += stride) {
     const a = P[i], b = P[Math.min(P.length - 1, i + stride)], dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz || 1e-9;
@@ -76,8 +76,15 @@ export function nearest(P, x, z, stride = 1) {
 const LEAD = 12; // approach east of UNDER's first point
 const raw = [[UNDER[0][0] + LEAD, UNDER[0][1]], ...UNDER, [R6[1][0], R6[1][1]]];
 const corridor = shapeSet([{ path: [[16, -50], UNDER[0]], w: 6 }, { path: UNDER, w: 5.5, sharp: true }, { disc: [-44, 0, 9] }]);
-const walk = shapeSet([...layout.ground, ...layout.trails.map((t) => ({ path: t.pts, w: t.w }))]);
-export const walkD = (x, z, lim = 40) => walk.d(x, z, lim);
+/** Distance to the painted roads: the main roads plus narrow footpaths along the side trails. */
+const paths = shapeSet([
+  ...layout.roads,
+  // the footpath fades out in the grass of Picnic Hollow
+  ...layout.trails.map((t) => ({ path: curve(t.pts, t.w).map(([x, z, r]) => [x, z, t.id === 'verm_r6_loop' ? 1.15 - 4 * smooth(4.4, 5.2, r) : 1.15]), sharp: true })),
+  { path: [[12, 81.5], [20, 80.8], [27, 80.2]], w: 0.8 },
+  { disc: [62, -50, 2.6] },
+], 6);
+export const pathD = (x, z) => paths.d(x, z, 6);
 
 function relax(P, r, passes) {
   for (let k = 0; k < passes; k++) {
@@ -116,8 +123,8 @@ for (const k of ['l', 'r']) {
 }
 
 /** Floor height along the passage. */
-export const SOUTH_Y = 1.5;
-export function floorAt(s) {
+const SOUTH_Y = 1.5;
+function floorAt(s) {
   return FLOOR + (CITY_Y - FLOOR) * (1 - smooth(1, S_N + 17, s)) + (SOUTH_Y - FLOOR) * smooth(S_S - 16, S_S + 8, s);
 }
 for (const p of PASS) p.y = floorAt(p.s);
@@ -125,7 +132,7 @@ for (const p of PASS) p.y = floorAt(p.s);
 /** The branch climbing west out of the junction. */
 export const WEST = line(curve(R7, 7), 1);
 export const W_0 = 8, W_1 = 30; // ramp along WEST
-export const WEST_Y = 1.8;
+const WEST_Y = 1.8;
 export const westFloor = (s) => lerp(FLOOR, WEST_Y, smooth(W_0, W_1, s));
 export const W_HALF = 7.6;
 
@@ -175,12 +182,8 @@ export function cut(x, z, out = {}) {
   return out;
 }
 
-let edgeGrid;
-const EDGE_BOX = [-180, -200, 150, 200];
-export function edgeAt(x, z) { return (edgeGrid ||= bakeGrid(EDGE_BOX, 2, (a, b) => walk.d(a, b, 90)))(x, z); }
-
 /** Roads carried on past the exits, purely for show. */
-export const BEYOND = [
+const BEYOND = [
   [[16, -112], [16, -130], [12, -150], [18, -190]],
   [[10, 112], [10, 130], [16, 150], [12, 190]],
   [[-92, 0], [-110, 0], [-130, -6], [-170, -2]],
@@ -197,11 +200,11 @@ export function shape(x, z, h0, e) {
   const calm = smooth(2, 26, cd);
   const bd = beyondD(x, z);
   relief *= calm * lerp(0.0, 1, smooth(0, 22, bd)) * 0.8;
-  if (wd < 16) relief = Math.max(0, e > 0 ? smooth(1, 14, e) * 1.2 + smooth(4, 60, e) * 8 : 0);
+  if (wd < 34) relief = lerp(relief, e > 0 ? smooth(1, 14, e) * 1.2 + smooth(4, 60, e) * 8 : relief, smooth(34, 12, wd));
   let h = b + relief;
   // level forecourt, orchard and yard
   const flat = Math.min(Math.hypot((x - 16) / 1.2, z + 46) - 14, Math.hypot((x - 52) / 1.8, z + 46) - 9, Math.hypot(x - DAYCARE.x, (z + 80) / 1.3) - 13);
-  h = lerp(b, h, smooth(0, 10, flat));
+  h = lerp(b, h, smooth(0, 28, flat));
   // a knoll inside Clover Bend and a dip for Picnic Hollow
   h += 1.6 * smooth(13, 2, Math.hypot(x + 15, z + 85));
   h -= 0.5 * smooth(14, 3, Math.hypot(x + 34, z - 84));

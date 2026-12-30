@@ -1,15 +1,16 @@
 import * as THREE from 'three';
 import { rng } from '../../../../../core.js';
 import { QUALITY } from '../../../../../hd/shared.js';
-import { Kit, FX, mix, mul, rgb, chamferRect, roundRect, archPts, circlePts, sag, curve } from '../../../../../hd/town/kit.js';
+import { Kit, FX, mix, mul, chamferRect, archPts, sag, curve } from '../../../../../hd/town/kit.js';
 import { mesh, clothMat, makeSmoke } from '../../../../../hd/town/mat.js';
 import { label } from '../../../../../hd/town/parts.js';
 import { CFX, civicMat, RigidKit, waveMesh, Atlas } from '../../../../../hd/world/civic/mat.js';
 import { Foliage } from '../../../../../hd/world/regions/viridian/foliage.js';
+import { spotsIn } from '../../../../build/land/people.js';
 import { AT } from '../../layout/route5.js';
-import { cut, cityD, beyondD } from '../../look/route5-plan.js';
+import { beyondD, pathD } from '../../look/route5-plan.js';
 
-export { Kit, FX, CFX, mix, mul, rgb, chamferRect, roundRect, archPts, circlePts, sag, curve };
+export { Kit, FX, CFX, mix, mul, chamferRect, archPts, sag, curve };
 export const HP = Math.PI / 2, TAU = Math.PI * 2;
 export const Q = QUALITY.k;
 /** Decoration count scaled by quality. */
@@ -18,19 +19,20 @@ export const face = (x, z, tx, tz) => Math.atan2(tx - x, tz - z);
 /** Rotation that lays local +X along (dx, dz). */
 export const along = (dx, dz) => Math.atan2(-dz, dx);
 
-export const GOLD = { roof: 0xe9a92c, roof2: 0xf6c548, deep: 0xc27a1c, trim: 0xf0b840, stone: 0xe6d3ae, stone2: 0xd8c29a, stone3: 0xeedfc0, dark: 0xb39a78, cream: 0xf8ecd2, wine: 0xa8323c, navy: 0x2f4a7a, teal: 0x3f8f8a, iron: 0x3a3a48 };
+export const GOLD = { roof: 0xe89a1c, roof2: 0xf4b83a, deep: 0xb86a14, trim: 0xf0b030, stone: 0xdcc49a, stone2: 0xcbb088, stone3: 0xe8d4ae, dark: 0xa88c6c, cream: 0xf4e4c4, wine: 0xa8323c, navy: 0x2f4a7a, teal: 0x3f8f8a, iron: 0x3a3a48 };
 
 /** Everything the builders of this area share. */
 export function makeWorld(ctx) {
   const { A, D, F } = ctx;
   const R = rng(5150), root = new THREE.Group(); root.name = 'route5-scenery';
   const W = new Kit(21), F2 = new Kit(22), T = new Kit(23), rigid = new RigidKit(), atlas = new Atlas(2048, 1024);
-  const smoke = [], anims = [], culls = [], skipped = [];
+  const smoke = [], anims = [], culls = [];
   const fol = new Foliage(F.height);
   const H = F.height;
 
   // spots that must stay open
   const keep = Object.entries(AT).map(([k, [x, z, yaw]]) => ({ k, x, z, yaw, r: 2.3, lane: /^t\d/.test(k) ? 11 : 0 }));
+  for (const [x, z] of spotsIn(D.id)) if (!keep.some((q) => Math.hypot(q.x - x, q.z - z) < 0.5)) keep.push({ k: 'npc', x, z, r: 2.3, lane: 0 });
   for (const f of [...D.finds, ...D.folk, ...D.blocks]) keep.push({ k: f.id, x: f.at[0], z: f.at[1], r: 2.6, lane: 0 });
   for (const p of Object.values(D.portals)) keep.push({ k: p.link, x: p.x, z: p.z, r: 3.4, lane: 0 }, { k: p.link, x: p.spawn.x, z: p.spawn.z, r: 3, lane: 0 });
   for (const b of D.buildings) keep.push({ k: b.id, x: b.door.x, z: b.door.z, r: 2.4, lane: 0 });
@@ -49,7 +51,7 @@ export function makeWorld(ctx) {
   };
   const grass = (x, z, m = 0) => D.patches.some((g) => Math.hypot(x - g.x, z - g.z) < g.r + m);
   const edge = (x, z) => D.walk.d(x, z, 30);
-  const road = (x, z) => Math.min(D.roadSet.d(x, z, 10), beyondD(x, z));
+  const road = (x, z) => Math.min(pathD(x, z), beyondD(x, z));
 
   const mow = (x, z, hw, hd, ry = 0, k0 = 0) => {
     const c = Math.cos(ry), s = Math.sin(ry), e = Math.hypot(hw, hd) + 0.5;
@@ -91,15 +93,13 @@ export function makeWorld(ctx) {
   const chunk = (fn, o = {}) => {
     const K = new Kit(seed++), x = o.x || 0, y = o.y || 0, z = o.z || 0, ry = o.ry || 0;
     K.push(x, y, z, ry); W.push(x, y, z, ry);
-    if (o.shade) K.shade = o.shade;
     const C = frameC(K, x, y, z, ry);
     fn(C, K);
     W.pop();
     let m = null;
     if (K.n) {
-      m = o.mesh ? o.mesh(K) : mesh(K, o.mat || civicMat(), { cast: o.cast ?? true });
+      m = mesh(K, civicMat(), { cast: true });
       m.matrixAutoUpdate = false; m.name = o.name || 'route5';
-      if (o.noReflect) m.userData.noReflect = true;
       root.add(m); culls.push([m, o.cull || { lod: true, far: 200 }]);
     }
     K.release();
@@ -107,7 +107,7 @@ export function makeWorld(ctx) {
   };
 
   const W5 = {
-    ctx, A, D, F, R, H, root, fol, culls, clear, grass, edge, road, mow, chunk, frameC, keep, skipped, anims,
+    ctx, A, D, F, R, H, root, fol, culls, clear, grass, edge, road, mow, chunk, frameC, anims,
     rnd: (a = 0, b = 1) => a + (b - a) * R(),
     pick: (l) => l[Math.floor(R() * l.length)],
     free: ctx.free, take: ctx.take,
@@ -117,7 +117,7 @@ export function makeWorld(ctx) {
     /** Place a prop in chunk C. r: collider radius. o.force skips the clearance test. */
     prop(C, x, z, ry, r, fn, o = {}) {
       const ext = o.ext ?? Math.max(r, 0.4);
-      if (!o.force && !W5.ok(x, z, ext, o.m ?? 1)) { skipped.push([x, z]); return false; }
+      if (!o.force && !W5.ok(x, z, ext, o.m ?? 1)) return false;
       C.put(x, z, ry, (c) => {
         fn(c.K, c);
         if (r) c.circ(0, 0, r, o.tall || 0);
@@ -145,8 +145,6 @@ export function makeWorld(ctx) {
       }
     },
     part(p) { if (p?.isObject3D) root.add(p); else if (p) { root.add(p.object); if (p.update) anims.push(p.update); } },
-    inCut: (x, z, m = 0) => { const c = cut(x, z); return c.d < m && (c.w ? c.ws < 30 : c.s < 152); },
-    cityD,
     finish() {
       if (F.uniforms?.uFieldB) F.uniforms.uFieldB.value.needsUpdate = true;
       if (T.n) { const m = mesh(T, atlas.material(), { cast: false }); m.matrixAutoUpdate = false; root.add(m); culls.push([m, { far: 260 }]); }
@@ -155,7 +153,6 @@ export function makeWorld(ctx) {
       if (smoke.length) root.add(makeSmoke(smoke, Math.round(9 * Math.max(0.6, Q))));
       for (const k of [T, W, F2, rigid]) k.release();
       W5.part(fol.build());
-      root.userData.skipped = skipped;
       ctx.part({ object: root, update(dt, t, cam) { for (const f of anims) f(dt, t || 0, cam); } });
     },
   };

@@ -16,7 +16,7 @@ import { masonry } from './city.js';
 // height where the vault leaves the walls; the junction hall stands taller
 const springOf = (p) => 6.4 + 1.8 * smooth(HUB_HALF + 4, HUB_HALF, Math.abs(p.s - S_MID));
 const riseOf = (half) => 3.0 + (half - 6.5) * 0.35;
-const STONE = 0xc9a882, STONE2 = 0xdcc3a0, DARK = 0x8f7460, BRICK = 0xb8704e, TEAL = 0x3f7f86, IRON = 0x3a3236;
+const STONE = 0xc9a882, STONE2 = 0xdcc3a0, DARK = 0x8f7460, BRICK = 0xb07a5c, TEAL = 0x4a8088, IRON = 0x3a3236;
 
 const H0 = S_MID - HUB_HALF, H1 = S_MID + HUB_HALF;
 // Stretches of roof. 'vault' is closed, 'arcade' keeps only ribs and purlins.
@@ -60,7 +60,7 @@ function sconce(K, x, y, lamps, glow, power = 1.5) {
   K.tube(curve([[x, y - 0.1, 0.05], [x, y + 0.5, 0.3], [x, y + 0.6, 0.75], [x, y + 0.4, 0.85]], 6), 0.04, 5);
   lantern(K, x, y - 0.05, 0.85, 2.0, IRON);
   const w = K.world(x, y - 0.1, 1.1);
-  lamps.push([w.x, w.y, w.z, power, 11]); glow.push([w.x, w.y, w.z, 1.7]);
+  lamps.push([w.x, w.y, w.z, power * 1.5, 10]); glow.push([w.x, w.y, w.z, 2.0]);
 }
 
 function chandelier(K, x, y, z, top, lamps, glow, r = 1.3) {
@@ -72,7 +72,7 @@ function chandelier(K, x, y, z, top, lamps, glow, r = 1.3) {
   const n = Math.round(r * 5);
   for (let i = 0; i < n; i++) { const a = (i / n) * TAU; K.ball(x + Math.cos(a) * r, y + 0.22, z + Math.sin(a) * r, 0.13, 0.18, 0.13, 6, 4); }
   const w = K.world(x, y, z);
-  lamps.push([w.x, w.y - 0.5, w.z, 1.5, 13]); glow.push([w.x, w.y, w.z, 3]);
+  lamps.push([w.x, w.y - 0.5, w.z, 2.0, 13]); glow.push([w.x, w.y, w.z, 3]);
 }
 
 // ---------------- shell ----------------
@@ -80,6 +80,15 @@ function floor(K, a, b) {
   surf(K, 0xffffff, TILE.floor);
   const st = stations(a, b, 1.5);
   strip(K, st, 8, (p, j) => { const u = j / 8, o = lerp(-p.r - 0.3, p.l + 0.3, u); return [...P3(p, o, 0.06), p.s, o, 0.8 + 0.2 * Math.sin(u * Math.PI)]; }, () => [0, 1, 0]);
+}
+
+/** Rounded end of the paving. */
+function apron(K, s, dir) {
+  const p = at(s), mid = (p.l - p.r) / 2, half = (p.l + p.r) / 2;
+  surf(K, 0xffffff, TILE.floor);
+  const pt = (a, k) => { const o = mid + Math.cos(a) * half * k, f = Math.sin(a) * 3.5 * k * dir; return K.v(p.x + p.nx * o + p.tx * f, p.y + 0.06, p.z + p.nz * o + p.tz * f, 0, 1, 0, s + f, o, 0.95); };
+  const c0 = pt(0, 0); let prev = pt(0, 1);
+  for (let i = 1; i <= 16; i++) { const v = pt((i / 16) * Math.PI, 1); K.otri(c0, prev, v); prev = v; }
 }
 
 function sideWall(K, a, b, sg) {
@@ -90,8 +99,10 @@ function sideWall(K, a, b, sg) {
   };
   const ledge = (y, out, col, h = 0.25) => {
     K.mat(col, 'stone');
-    const path = st.map((p) => P3(p, sg * (halfOf(p, sg) - out / 2), Y(y, p)));
-    K.sweep(path, [[-out / 2 - 0.1, -h / 2], [out / 2 + 0.1, -h / 2], [out / 2 + 0.1, h / 2], [-out / 2 - 0.1, h / 2]], { cap: false });
+    const f = out + 0.1, q = (p, o, dy, k) => [...P3(p, sg * (halfOf(p, sg) - o), Y(y, p) + dy), p.s, o + dy, k];
+    strip(K, st, 1, (p, j) => q(p, f, j ? h / 2 : -h / 2, 0.95), nrm);
+    strip(K, st, 1, (p, j) => q(p, j ? f : -0.1, h / 2, 1.05), () => [0, 1, 0]);
+    strip(K, st, 1, (p, j) => q(p, j ? f : -0.1, -h / 2, 0.7), () => [0, -1, 0]);
   };
   band(-0.5, 0.7, 0.18, DARK, TILE.flag, 0.7, 1);
   ledge(0.75, 0.3, STONE2, 0.16);
@@ -113,14 +124,28 @@ function pier(K, s, sg) {
   });
 }
 
-function rib(K, s, w = 0.9, t = 0.45, col = STONE2) {
-  const p = at(s), n = 14, path = [];
-  for (let i = 0; i <= n; i++) path.push(vaultA(p, (i / n) * Math.PI, -t / 2 + 0.05));
-  K.mat(col, 'stone');
-  K.sweep(path, [[-w / 2, -t / 2], [w / 2, -t / 2], [w / 2, t / 2], [-w / 2, t / 2]], { smooth: 0.3 });
-  // keystone
+/** Box-section band following the vault between two angles. */
+function band(K, s, a0, a1, w, e0, e1, n = 16) {
+  const p = at(s), A = at(s - w / 2), B = at(s + w / 2);
+  const angs = Array.from({ length: n + 1 }, (_, i) => lerp(a0, a1, i / n));
+  const rad = (an, k) => [p.nx * Math.cos(an) * k, Math.sin(an) * k, p.nz * Math.cos(an) * k];
+  strip(K, angs, 1, (an, j) => [...vaultA(j ? B : A, an, e0), an * 6, j * w, 0.85], (an) => rad(an, -1));
+  strip(K, angs, 1, (an, j) => [...vaultA(j ? B : A, an, e1), an * 6, j * w, 1], (an) => rad(an, 1));
+  for (const [q, d] of [[A, -1], [B, 1]]) strip(K, angs, 1, (an, j) => [...vaultA(q, an, j ? e1 : e0), an * 6, j * 0.5, 0.95], () => [p.tx * d, 0, p.tz * d]);
+}
+/** Box-section beam running along the vault at one angle. */
+function purlin(K, a, b, an, w, e0, e1) {
+  const st = stations(a, b, 1.5), da = w / 14;
+  const rad = (p, k) => [p.nx * Math.cos(an) * k, Math.sin(an) * k, p.nz * Math.cos(an) * k];
+  strip(K, st, 1, (p, j) => [...vaultA(p, an + (j ? da : -da), e0), p.s, j * w, 0.85], (p) => rad(p, -1));
+  strip(K, st, 1, (p, j) => [...vaultA(p, an + (j ? da : -da), e1), p.s, j * w, 1], (p) => rad(p, 1));
+  for (const d of [-1, 1]) strip(K, st, 1, (p, j) => [...vaultA(p, an + d * da, j ? e1 : e0), p.s, j * 0.5, 0.95], (p) => [-p.nx * Math.sin(an) * d, Math.cos(an) * d, -p.nz * Math.sin(an) * d]);
+}
+function rib(K, s, w = 0.9, t = 0.45, col = STONE2, out = 0.05) {
+  const p = at(s);
+  K.mat(col, 'stone'); band(K, s, 0, Math.PI, w, -t, out);
   const k = vaultA(p, HP, -t);
-  K.mat(GOLD.trim, 'plain', FX.gloss); K.push(k[0], k[1], k[2], Math.atan2(p.tx, p.tz)); K.box(0, 0.05, 0, 0.8, 0.5, w + 0.2, { b: 0.06 }); K.pop();
+  K.mat(GOLD.trim, 'plain', FX.gloss); K.push(k[0], k[1], k[2], Math.atan2(p.tx, p.tz)); K.box(0, 0.1, 0, 0.8, 0.5, w + 0.2, { b: 0.06 }); K.pop();
 }
 
 function vaultShell(K, a, b, a0 = 0, a1 = Math.PI) {
@@ -155,31 +180,42 @@ function niche(K, s, sg, kind) {
   onWall(K, s, sg, () => {
     if (kind === 0) {
       // blind arch with a painted panel
-      K.mat(0x5a4034, 'plaster'); archFlat(K, 0, 0.8, 3.2, 4.4, 0.04, 1.6, 10, 0.8);
-      K.mat(STONE2, 'stone'); archBand(K, 1.6, 3.6, 1.6, 0.35, 0, 0.25, 10);
-      for (const q of [-1, 1]) K.box(q * 1.78, 2.2, 0.12, 0.35, 2.8, 0.26, { b: 0.03 });
-      K.mat(0x2f4a7a); archFlat(K, 0, 1.3, 2.5, 3.5, 0.07, 1.25, 10);
-      sunMark(K, 0, 3.4, 0.08, 0.9, GOLD.trim, 0.06);
-      K.mat(0x6a9a58); for (let i = 0; i < 5; i++) K.face([[-1.25 + i * 0.5, 1.3, 0.1], [-0.75 + i * 0.5, 1.3, 0.1], [-1.0 + i * 0.5, 1.9 + (i % 2) * 0.5, 0.1]], [0, 0, 1]);
+      K.push(0, 0, 0.25);
+      K.mat(0x5a4034, 'plaster'); K.extrude(archPts(3.2, 4.4, 1.6, 10).map(([u, v]) => [u, v + 0.8]), -0.8, 0, { b: 0, back: false });
+      K.mat(STONE2, 'stone'); archBand(K, 1.6, 3.6, 1.6, 0.35, -0.8, 0.2, 10, { back: false });
+      for (const q of [-1, 1]) K.box(q * 1.78, 2.2, -0.3, 0.35, 2.8, 1.0, { b: 0.03, skip: 'z' });
+      K.mat(0x34507e); archFlat(K, 0, 1.3, 2.5, 3.5, 0.03, 1.25, 10);
+      sunMark(K, 0, 3.85, 0.04, 0.7, GOLD.trim, 0.06);
+      // a little skyline
+      [[-1.05, 0.6], [-0.62, 0.95], [-0.2, 1.25], [0.22, 0.8], [0.64, 1.0]].forEach(([u, h], i) => {
+        K.mat(i % 2 ? 0xe8d4ae : 0xd8bc90); K.face([[u, 1.3, 0.06], [u + 0.4, 1.3, 0.06], [u + 0.4, 1.3 + h, 0.06], [u, 1.3 + h, 0.06]], [0, 0, 1]);
+        K.mat(GOLD.roof); K.face([[u - 0.05, 1.3 + h, 0.07], [u + 0.45, 1.3 + h, 0.07], [u + 0.2, 1.65 + h, 0.07]], [0, 0, 1]);
+      });
+      K.pop();
     } else if (kind === 1) {
       // pipes
-      for (const [y, r, col] of [[4.3, 0.16, 0xb87333], [4.8, 0.1, 0x6a8a80]]) { K.mat(col, 'plain', FX.gloss); K.rod([-3.2, y, 0.3], [3.2, y, 0.3], r, r, 8); }
-      K.mat(IRON, 'plain', FX.gloss); for (const x of [-2, 0, 2]) K.box(x, 4.55, 0.2, 0.12, 0.9, 0.4, { b: 0 });
+      for (const [y, r, col] of [[4.3, 0.16, 0xb87333], [4.8, 0.1, 0x6a8a80]]) {
+        K.mat(col, 'plain', FX.gloss); K.rod([-2.6, y, 0.3], [2.6, y, 0.3], r, r, 8);
+        for (const q of [-2.6, 2.6]) { K.ball(q, y, 0.3, r * 1.25, r * 1.25, r * 1.25, 8, 5); K.rod([q, y, 0.3], [q, y, -0.6], r, r, 8); }
+      }
+      K.mat(IRON, 'plain', FX.gloss); for (const x of [-1.6, 0, 1.8]) K.box(x, 4.55, 0, 0.12, 0.9, 0.8, { b: 0 });
       K.mat(0xb87333, 'plain', FX.gloss); K.rod([1, 0.8, 0.3], [1, 4.3, 0.3], 0.12, 0.12, 8);
       K.mat(0xc8402e, 'plain', FX.gloss); K.torus(1, 2.0, 0.55, 0.28, 0.04, 12, 4); K.box(1, 2.0, 0.55, 0.56, 0.05, 0.05, { b: 0 }); K.box(1, 2.0, 0.55, 0.05, 0.56, 0.05, { b: 0 });
     } else if (kind === 2) {
-      // framed posters
-      const cols = [[0xe8d8b0, 0xc8503a], [0xd8e8f0, 0x3a78c0]];
-      cols.forEach(([bg, fg], i) => {
-        const x = i ? 1.1 : -1.1;
-        K.mat(0x6a4430, 'wood'); K.box(x, 3.0 + 1.2, 0.08, 1.7, 2.0, 0.14, { b: 0.03 });
-        K.mat(bg); K.face([[x - 0.72, 3.33, 0.16], [x + 0.72, 3.33, 0.16], [x + 0.72, 5.07, 0.16], [x - 0.72, 5.07, 0.16]], [0, 0, 1]);
-        K.mat(fg); c.disc(K, x, 4.45, 0.16, 0.4, 0.02, 14, 0);
-        K.mat(0x4a3a34); for (let k = 0; k < 3; k++) blk(K, x, 3.85 - k * 0.16, 0.17, 1.0 - k * 0.2, 0.06, 0.01);
-      });
+      // framed travel posters
+      const sets = [[0x8ac8e8, 0x5aa05a, 0xf6c445], [0xf6b880, 0x3a78c0, 0xfff0c0], [0xa8d8b0, 0x3f7a58, 0xe8604a]];
+      for (let i = 0; i < 2; i++) {
+        const x = i ? 1.15 : -1.15, [sky, land, sun] = sets[(Math.floor(s) + i) % 3], y = 3.45;
+        K.mat(0x6a4430, 'wood'); K.box(x, y + 0.9, -0.05, 1.8, 2.1, 0.5, { b: 0.03 });
+        const quad = (x0, y0, x1, y1, z, col) => { K.mat(col); K.face([[x + x0, y + y0, z], [x + x1, y + y0, z], [x + x1, y + y1, z], [x + x0, y + y1, z]], [0, 0, 1]); };
+        quad(-0.76, -0.02, 0.76, 1.82, 0.21, 0xfff4dc); quad(-0.66, 0.4, 0.66, 1.72, 0.22, sky);
+        K.mat(sun); c.disc(K, x + (i ? 0.3 : -0.3), y + 1.35, 0.22, 0.2, 0.02, 12, 0);
+        K.mat(land); K.face([[x - 0.66, y + 0.4, 0.25], [x + 0.66, y + 0.4, 0.25], [x + 0.66, y + 0.8, 0.25], [x + 0.1, y + 1.15, 0.25], [x - 0.66, y + 0.7, 0.25]], [0, 0, 1]);
+        quad(-0.5, 0.2, 0.5, 0.3, 0.22, 0x5a4034); quad(-0.35, 0.07, 0.35, 0.13, 0.22, 0x8a7060);
+      }
     } else {
       // drinking fountain
-      K.mat(STONE2, 'stone'); K.extrude(archPts(2.4, 3.6, 1.2, 10), 0, 0.2, { b: 0.04, back: false });
+      K.mat(STONE2, 'stone'); K.extrude(archPts(2.4, 3.6, 1.2, 10), -0.6, 0.2, { b: 0.04, back: false });
       K.mat(TEAL); archFlat(K, 0, 0.9, 1.8, 2.4, 0.22, 0.9, 10);
       K.mat(STONE2, 'stone'); K.box(0, 0.5, 0.45, 2.0, 1.0, 0.7, { b: 0.06 });
       K.mat(0x4ab0d0, 'plain', CFX.water); K.face([[-0.85, 1.01, 0.2], [0.85, 1.01, 0.2], [0.85, 1.01, 0.7], [-0.85, 1.01, 0.7]], [0, 1, 0]);
@@ -190,7 +226,7 @@ function niche(K, s, sg, kind) {
 }
 
 function waySign(C, K, s, sg, text, y = 4.6) {
-  onWall(K, s, sg, () => c.sign(C, text, 0, y, 0.05, 4.4, 0.9, { bg: '#24485a', fg: '#ffe8b0', edge: '#e8b44a', frame: 0x6a4430, tex: 'wood', px: 96 }));
+  onWall(K, s, sg, () => c.sign(C, text, 0, y, -0.3, 4.4, 0.9, { bg: '#24485a', fg: '#ffe8b0', edge: '#e8b44a', frame: 0x6a4430, tex: 'wood', px: 96, d: 0.6 }));
 }
 
 // ---------------- gatehouses ----------------
@@ -246,6 +282,8 @@ function cutting(K, pts, o = {}) {
   strip(K, pts, 2, (q, j, i) => [q.x, lerp(q.y - 0.6, q.top, j / 2), q.z, L[i] * 0.7, lerp(q.y - 0.6, q.top, j / 2) * 0.7, 0.7 + 0.15 * j], (q) => [q.nx, 0, q.nz]);
   K.mat(GOLD.stone3, 'stone');
   K.sweep(pts.map((q) => [q.x - q.nx * 1.2, q.top + 0.1, q.z - q.nz * 1.2]), [[-1.4, -0.15], [1.4, -0.15], [1.4, 0.15], [-1.4, 0.15]]);
+  // piers break up the run
+  pts.forEach((q, i) => { if (i % 3 !== 1) return; K.push(q.x, q.y, q.z, Math.atan2(q.nx, q.nz)); const h = q.top - q.y; K.mat(GOLD.stone3, 'stone'); K.box(0, h / 2 - 0.2, 0.05, 0.8, h + 0.9, 0.5, { b: 0.05, ao: 0.3 }); K.box(0, h + 0.35, -0.1, 1.0, 0.25, 1.0, { b: 0.05 }); K.pop(); });
   masonry(K, o.col ?? 0xcbb48e, 0.7);
   strip(K, pts, 1, (q, j, i) => [q.x - q.nx * 2.5, j ? q.top : q.top - 2.5, q.z - q.nz * 2.5, L[i] * 0.7, j * 1.7, 0.85], (q) => [-q.nx, 0, -q.nz]);
   for (const [q, sg] of [[pts[0], -1], [pts[pts.length - 1], 1]]) {
@@ -270,7 +308,7 @@ export function buildPassage(W) {
     const r = runAt(q.s); if (!r) return 0;
     const depth = smooth(0, 10, Math.min(q.s - S_N, S_S - q.s));
     const open = smooth(40, 50, q.s) * smooth(H0 + 2, H0 - 8, q.s);
-    return depth * lerp(1, 0.25, open) * (r[2] === 'hall' ? 0.7 : 1);
+    return depth * lerp(1, 0.3, open) * (r[2] === 'hall' ? 0.75 : 1);
   };
   const jobs = [];
   const lit = (fn, name) => { const K = new Kit(700 + jobs.length); fn(W.frameC(K, 0, 0, 0, 0), K); jobs.push([K, name]); };
@@ -289,7 +327,8 @@ export function buildPassage(W) {
   const groups = [bays.filter((b) => b.b <= H0), bays.filter((b) => b.a >= H1)];
   let bi = 0;
   groups.forEach((list, gi) => lit((C, K) => {
-    floor(K, gi ? H1 + 4 : 3, gi ? S_S + 3 : H0 - 4);
+    floor(K, gi ? H1 + 4 : 3, gi ? S_S + 4 : H0 - 4);
+    apron(K, gi ? S_S + 4 : 3, gi ? 1 : -1);
     for (const B of list) {
       const m = (B.a + B.b) / 2, idx = bi++;
       const sky = B.kind === 'vault' && B.i === (B.n > 3 ? 2 : 1);
@@ -297,7 +336,7 @@ export function buildPassage(W) {
         sideWall(K, B.a, B.b, sg);
         pier(K, B.a, sg);
         if (B.i === B.n - 1) pier(K, B.b, sg);
-        if ((idx + (sg > 0 ? 0 : 1)) % 2 === 0 || B.kind === 'vault') onWall(K, B.a + 0.01, sg, () => sconce(K, 0, 3.9, lamps, glow, B.kind === 'vault' ? 1.5 : 0.9), 0.5);
+        if ((idx + (sg > 0 ? 0 : 1)) % 2 === 0) onWall(K, B.a + 0.01, sg, () => sconce(K, 0, 3.9, lamps, glow, B.kind === 'vault' ? 1.5 : 0.9), 0.5);
         const sg2 = signs[idx];
         if (sg2 && sg2[1] === sg) waySign(C, K, m, sg, sg2[0]);
         else niche(K, m, sg, (idx * 3 + (sg > 0 ? 1 : 0) + (idx >> 1)) % 4);
@@ -314,13 +353,13 @@ export function buildPassage(W) {
           for (let k = 1; k < 5; k++) { const r = at(lerp(B.a + 1.8, B.b - 1.8, k / 5)); K.tube([1.15, 1.4, HP, 1.74, Math.PI - 1.15].map((an) => vaultA(r, an, 0.2)), 0.05, 4); }
         } else {
           vaultShell(K, B.a, B.b);
-          if (B.i % 2 === 1) { const q = vault(p, 0); chandelier(K, q[0], p.y + 7.3, q[2], q[1], lamps, glow); }
+          if (B.i % 2 === 0 && B.i > 0) { const q = vault(p, 0); chandelier(K, q[0], p.y + 7.3, q[2], q[1], lamps, glow); }
         }
       } else {
         // arcade: purlins and a low shell on the outer haunch
         vaultShell(K, B.a, B.b, Math.PI - 0.75, Math.PI);
         K.mat(STONE, 'stone');
-        for (const an of [0.7, HP, Math.PI - 0.75]) K.sweep(stations(B.a, B.b, 2).map((r) => vaultA(r, an, 0.1)), [[-0.25, -0.25], [0.25, -0.25], [0.25, 0.25], [-0.25, 0.25]], { cap: false });
+        for (const an of [0.7, HP, Math.PI - 0.75]) purlin(K, B.a, B.b, an, 0.5, -0.2, 0.4);
         const q = vault(p, 0); if (B.i % 2 === 0) beam(q[0], q[1], q[2], 2.2);
         // hanging greenery
         for (let k = 0; k < qn(3); k++) { const r = at(lerp(B.a + 1, B.b - 1, K.R())), v = vaultA(r, Math.PI - 0.75, -0.1); W.fol.vine(v[0], v[1], v[2], r.nx, r.nz, 1.6, 1.2 + K.R() * 0.8, { out: 0.2 }); }
@@ -342,7 +381,7 @@ export function buildPassage(W) {
     floor(K, a, b);
     // mosaic
     surf(K, 0xffffff, TILE.mosaic);
-    const N = 40, R = 9.4, ctr = K.v(HUB.x, FLOOR + 0.1, HUB.z, 0, 1, 0, 0, 0);
+    const N = 48, R = 9.4, ctr = K.v(HUB.x, FLOOR + 0.1, HUB.z, 0, 1, 0, 0, 0);
     let prev = null;
     for (let ring = 1; ring <= 5; ring++) {
       const row = [];
@@ -381,20 +420,22 @@ export function buildPassage(W) {
     for (const s of [O0, O1]) onWall(K, s, -1, () => sconce(K, 0, 3.9, lamps, glow, 1.6), 0.5);
     for (const s of [H0 + 1.5, H1 - 1.5]) { const q = vault(at(s), 0); chandelier(K, q[0], FLOOR + 7.6, q[2], q[1], lamps, glow, 1.6); }
     niche(K, S_MID - 5, 1, 3);
-    waySign(C, K, S_MID + 4, 1, 'SAFFRON UNDERPASS', 5.2);
+    waySign(C, K, S_MID + 4, 1, 'SAFFRON UNDERPASS', 6.4);
   }, 'passage-hall');
 
   // vendor stall beside the vendor, against the inner wall of the hall
   lit((C) => {
-    const [vx, vz] = AT.vendor, x = vx + 4.4, z = vz - 4.0;
+    const [vx, vz] = AT.vendor, x = vx + 3.6, z = vz - 3.9;
     C.put(x, z, -HP, (F) => {
+      F.K.push(0, 0, 0, 0, 0, 0, 1.2); F.W.push(0, 0, 0, 0, 0, 0, 1.2);
       stall(F, 0xd8503e, 'goods', 'SUPPLIES');
-      F.rect(-0.2, 0, 2.0, 1.0);
-      F.K.push(2.5, 0, 0.1, 0.3); sacks(F.K); F.K.pop(); F.circ(2.5, 0.1, 0.8);
+      F.K.pop(); F.W.pop();
+      F.rect(-0.3, 0, 2.4, 1.2);
+      F.K.push(3.0, 0, -0.2, 0.3); sacks(F.K); F.K.pop(); F.circ(3.0, -0.2, 0.8);
     }, FLOOR + 0.08);
-    lamps.push([x - 1.8, FLOOR + 2.6, z, 1.7, 8]); glow.push([x - 0.9, FLOOR + 2.2, z + 1.25, 1.3]);
-    C.put(HUB.x + 8.4, -2.6, -HP, (F) => { produceStack(F.K); F.circ(0, 0.2, 0.9); }, FLOOR + 0.08);
-    C.put(HUB.x + 8.7, -7.6, -HP, (F) => { bench(F.K); F.rect(0, 0, 1, 0.35); }, FLOOR + 0.08);
+    lamps.push([x - 2.4, FLOOR + 3, z, 2.2, 9]); glow.push([x - 1.1, FLOOR + 2.65, z + 1.5, 1.4]);
+    C.put(HUB.x + 8.4, -1.2, -HP, (F) => { produceStack(F.K); F.circ(0, 0.2, 0.9); }, FLOOR + 0.08);
+    C.put(HUB.x + 8.7, -7.8, -HP, (F) => { bench(F.K); F.rect(0, 0, 1, 0.35); }, FLOOR + 0.08);
   }, 'passage-stall');
 
   // exterior
@@ -411,7 +452,7 @@ export function buildPassage(W) {
         } else vaultSkin(K, B.a, B.b);
       } else {
         vaultSkin(K, B.a, B.b, Math.PI - 0.75, Math.PI);
-        rib(K, B.a, 1.0, 0.5, GOLD.stone3);
+        K.mat(GOLD.stone3, 'stone'); band(K, B.a, 0, Math.PI, 0.9, 0.05, 0.5);
       }
     }
     outerWall(K, S_N, S_S, 1);
@@ -483,7 +524,6 @@ export function buildPassage(W) {
 /** Stone curb around a skylight. */
 function curb(K, a, b, a0) {
   K.mat(GOLD.stone3, 'stone');
-  const prof = [[-0.3, -0.5], [0.3, -0.5], [0.3, 0.6], [-0.3, 0.6]];
-  for (const an of [a0, Math.PI - a0]) K.sweep(stations(a, b, 2).map((p) => vaultA(p, an, 0.4)), prof);
-  for (const s of [a, b]) { const p = at(s); K.sweep([0, 1, 2, 3, 4, 5, 6].map((i) => vaultA(p, lerp(a0, Math.PI - a0, i / 6), 0.4)), prof); }
+  for (const an of [a0, Math.PI - a0]) purlin(K, a, b, an, 0.6, -0.15, 1.2);
+  for (const s of [a, b]) band(K, s, a0, Math.PI - a0, 0.6, -0.15, 1.2, 8);
 }

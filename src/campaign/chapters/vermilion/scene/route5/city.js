@@ -6,10 +6,11 @@ import { FX, CFX, HP, TAU, Q, GOLD, mul, panel, pane, archPane, archFlat, blk, a
 
 // Saffron City seen from outside: curtain walls, towers and a gilded skyline around Silph Co.
 
-export const WALL_H = 11;
+const WALL_H = 11;
 const IN = 1.6;
 export const WALL = { x0: SAFFRON.x0 + IN, z0: SAFFRON.z0 + IN, x1: SAFFRON.x1 - IN, z1: SAFFRON.z1 - IN };
-export const GATE_X = 16, GATE_HALF = 12;
+const GATE_X = 16;
+export const GATE_HALF = 12;
 const FAR = { lod: true, near: 90, far: 600 };
 
 /** Big dressed blocks, scaled up for city walls. */
@@ -120,7 +121,7 @@ function pennant(C, x, y, z, s = 1, cols = [GOLD.wine, GOLD.trim, GOLD.wine]) {
 }
 
 // ---------------- skyline ----------------
-const WALLS = [0xf6e6c4, 0xf2dcb4, 0xf8eedc, 0xecd2a8, 0xf4e0cc, 0xe8dcc8];
+const WALLS = [0xf2dcb0, 0xeac898, 0xf6e8cc, 0xe2bc8c, 0xf0d0b4, 0xdcd0bc];
 
 /** Rows of windows on the four faces of a block. */
 function windows(K, hw, hd, y0, y1, o = {}) {
@@ -208,8 +209,8 @@ function roundTower(C, K, r, h, col, o = {}) {
     c.dome(K, 0, h + 3.6, 0, q * 0.95, q * 1.5, { col: GOLD.roof, ribs: 10, rib: GOLD.deep, rw: 0.12, onion: 0.18, point: 0.35, seg: 16 });
     finial(K, 0, h + 3.4 + q * 1.45, 0, 1.8);
   } else {
-    spire(K, 0, h + 0.6, 0, q + 0.6, r * 3.4, { seg: n, flare: 0.5, ribs: 7, fin: 1.6 });
-    if (o.flag) pennant(C, 0, h + r * 3.4 + 2.5, 0, 1.1, [GOLD.navy, GOLD.trim, GOLD.navy]);
+    spire(K, 0, h + 0.6, 0, q + 0.6, r * 3.0, { seg: n, flare: 0.5, ribs: 7, fin: 1.6 });
+    if (o.flag) pennant(C, 0, h + r * 3.0 + 2.5, 0, 1.1, [GOLD.navy, GOLD.trim, GOLD.navy]);
   }
 }
 
@@ -270,11 +271,12 @@ function silph(C, K) {
     });
     K.mat(white, 'plain', CFX.enamel); c.roundBody(K, hw + 0.6, hd + 0.6, r + 0.6, y1 - 0.4, y1 + 1.0, { rows: [[0, 0.8, -0.6], [0.1, 0.95], [1, 1.05]], cap: true });
   };
-  tier(13, 10, 0, 22, 3);
-  tier(10.5, 8.5, 22, 52, 3);
+  tier(13, 10, 0, 20, 3);
+  K.push(0, -12, 0);
+  tier(10.5, 8.5, 32, 52, 3);
   // golden corner fins
   for (const a of [-1, 1]) for (const b of [-1, 1]) {
-    K.mat(GOLD.roof, 'plain', CFX.enamel); K.cyl(a * 9.4, 22, b * 7.4, 1.3, 1.1, 34, 10);
+    K.mat(GOLD.roof, 'plain', CFX.enamel); K.cyl(a * 9.4, 32, b * 7.4, 1.3, 1.1, 24, 10);
     spire(K, a * 9.4, 56, b * 7.4, 1.3, 5, { seg: 10, fin: 0.8, rows: 4 });
   }
   // crown with the company name
@@ -285,14 +287,21 @@ function silph(C, K) {
     c.sign(C, 'SILPH CO.', 0, 56.7, 0.02, sw, sw / 4.2, { bg: '#f4f1ea', fg: '#d23a34', style: 'round', f: 0, px: 160, shadow: null, size: 0.8 });
   });
   tier(7, 5.5, 60, 68, 2);
+  c.allSides(K, 7, 5.5, () => c.ballBadge(K, 0, 64.5, 0.4, 2.4, { d: 0.4 }));
   K.mat(GOLD.roof, 'plain', CFX.enamel);
   goldHip(K, 6.6, 5.1, 69, 7, { run: 3.6, flare: 0.3, gap: 1.3 });
   K.mat(white, 'plain', CFX.enamel); K.cyl(0, 75.5, 0, 2.2, 1.6, 3, 12);
   K.mat(grey, 'plain', FX.gloss); K.cyl(0, 78, 0, 0.5, 0.12, 14, 8);
   for (const y of [82, 86]) { K.mat(red, 'plain', CFX.enamel); K.cyl(0, y, 0, 0.45 - (y - 78) * 0.027, 0.42 - (y - 78) * 0.027, 1.5, 8); }
   K.mat(0xff4030, 'plain', CFX.pulse); K.ball(0, 92.3, 0, 0.6, 0.6, 0.6, 8, 6);
-  // emblem on the shaft
-  c.allSides(K, 10.5, 8.5, () => { c.ballBadge(K, 0, 46.5, 0.4, 2.6, { d: 0.4 }); });
+  // the name again lower down, where the follow camera sees it from the routes
+  c.allSides(K, 10.5, 8.5, (w) => {
+    const sw = Math.min(13, w * 2 - 6.4);
+    K.mat(red, 'plain', CFX.enamel); blk(K, 0, 41.5, 0.4, sw + 1.2, 4.6, 0.8);
+    K.mat(white, 'plain', CFX.enamel); blk(K, 0, 41.5, 0.5, sw + 0.4, 3.8, 0.8);
+    c.sign(C, 'SILPH CO.', 0, 41.5, 0.92, sw, 3.4, { bg: '#f4f1ea', fg: '#d23a34', style: 'round', f: 0, px: 160, shadow: null, size: 0.8 });
+  });
+  K.pop();
 }
 
 export function buildCity(W) {
@@ -335,20 +344,20 @@ export function buildCity(W) {
   // skyline
   W.chunk((C, K) => {
     const at = (x, z, ry, fn) => C.put(x, z, ry, (F) => fn(F, F.K), CITY_Y);
-    at(38, 3, 0, silph);
-    at(-6, 4, 0, (F, K) => domedHall(K, 8, 17, WALLS[0]));
-    at(16, 14, 0, (F, K) => spireTower(F, K, 3.6, 30, WALLS[2], { clock: true, flag: true, rh: 15 }));
-    at(-19, -14, 0, (F, K) => roundTower(F, K, 3.6, 27, WALLS[1], { flag: true }));
-    at(-19, 20, 0, (F, K) => spireTower(F, K, 3.2, 25, WALLS[3], { rh: 13 }));
-    at(62, -12, 0, (F, K) => steppedTower(F, K, 6, 40, WALLS[2]));
-    at(64, 16, 0, (F, K) => roundTower(F, K, 4, 30, WALLS[4], { dome: true }));
+    at(40, 2, 0, silph);
+    at(-6, 4, 0, (F, K) => domedHall(K, 8, 15, WALLS[0]));
+    at(16, 14, 0, (F, K) => spireTower(F, K, 3.6, 26, WALLS[2], { clock: true, flag: true, rh: 13 }));
+    at(-19, -14, 0, (F, K) => roundTower(F, K, 3.6, 23, WALLS[1], { flag: true }));
+    at(-19, 20, 0, (F, K) => spireTower(F, K, 3.2, 22, WALLS[3], { rh: 11 }));
+    at(62, -12, 0, (F, K) => steppedTower(F, K, 6, 34, WALLS[2]));
+    at(64, 16, 0, (F, K) => roundTower(F, K, 4, 26, WALLS[4], { dome: true }));
     at(82, 2, 0, (F, K) => domedHall(K, 6.5, 15, WALLS[1]));
-    at(88, -18, 0, (F, K) => spireTower(F, K, 3, 24, WALLS[5], { flag: true }));
-    at(4, -17, 0, (F, K) => roundTower(F, K, 3, 22, WALLS[4], { dome: true }));
-    at(2, 22, 0, (F, K) => steppedTower(F, K, 4.5, 30, WALLS[5]));
-    at(88, 21, 0, (F, K) => roundTower(F, K, 3.2, 23, WALLS[0], { flag: true }));
-    const blocks = [[-8, -20, 4, 3.5, 17, 0], [30, -19, 5, 4, 18, 2], [44, -19, 5, 4, 20, 1], [74, -20, 4.5, 3.5, 17, 0], 
-      [12, -2, 4, 4, 21, 2], [28, 22, 5, 3.5, 18, 1], [42, 22, 5, 3.5, 20, 2], [53, 22, 3.5, 3.5, 16, 0], [75, 22, 4, 3.5, 17, 1],
+    at(88, -18, 0, (F, K) => spireTower(F, K, 3, 21, WALLS[5], { flag: true }));
+    at(4, -17, 0, (F, K) => roundTower(F, K, 3, 19, WALLS[4], { dome: true }));
+    at(2, 22, 0, (F, K) => steppedTower(F, K, 4.5, 27, WALLS[5]));
+    at(88, 21, 0, (F, K) => roundTower(F, K, 3.2, 21, WALLS[0], { flag: true }));
+    const blocks = [[-8, -20, 4, 3.5, 17, 0], [30, -19, 5, 4, 18, 2], [44, -19, 5, 4, 16, 1], [74, -20, 4.5, 3.5, 17, 0], 
+      [12, -2, 4, 4, 21, 2], [28, 22, 5, 3.5, 18, 1], [42, 22, 5, 3.5, 16, 2], [53, 22, 3.5, 3.5, 16, 0], [75, 22, 4, 3.5, 17, 1],
       [-22, 3, 3, 5, 18, 2], [53, -21, 3, 3, 15, 1], [16, 25, 4, 2.5, 14, 0]];
     blocks.forEach(([x, z, hw, hd, h, k], i) => { at(x, z, 0, (F, K) => blockHouse(K, hw, hd, h, WALLS[i % WALLS.length], k)); });
     // low roofs filling the gaps
