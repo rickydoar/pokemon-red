@@ -7,7 +7,7 @@ import { solid, has } from './common.js';
 // islands: { name: [[x0, z0, x1, z1], ...] }
 // rides:   [[from, to, [x, z], [[x, z], ...]], ...]
 
-export const RAIL = 0.25;
+const RAIL = 0.25;
 /** The spinner floors power down once Team Rocket has fled. */
 export const powered = () => !has('scope');
 

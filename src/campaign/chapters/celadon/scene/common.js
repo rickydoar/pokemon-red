@@ -1,5 +1,5 @@
 import { G } from '../../../../state.js';
-import { Kit, FX } from '../../../../hd/town/kit.js';
+import { Kit } from '../../../../hd/town/kit.js';
 import { mesh } from '../../../../hd/town/mat.js';
 
 // Plumbing shared by every Celadon scene. Layout `solids` become colliders here, before any
@@ -19,25 +19,6 @@ export function showWhen(ctx, obj, test) {
   const up = () => { obj.visible = !!G.S && !!test(); };
   up(); ctx.part({ object: obj, update: up });
   return obj;
-}
-
-/** Merges many static props into a few chunks, one per `size` metre cell. */
-export function batcher(ctx, size = 40, far = 220) {
-  const cells = new Map();
-  return {
-    add(x, z, ry, fn, y) {
-      const k = Math.floor(x / size) + ',' + Math.floor(z / size);
-      if (!cells.has(k)) cells.set(k, []);
-      cells.get(k).push([x, z, ry, fn, y]);
-    },
-    done() {
-      for (const [k, list] of cells) {
-        const [i, j] = k.split(',').map(Number), cx = (i + 0.5) * size, cz = (j + 0.5) * size;
-        ctx.site.chunk(cx, 0, cz, 0, (C) => { for (const [x, z, ry, fn, y] of list) C.put(x - cx, z - cz, ry, (c) => fn(c.K, c), y); }, far);
-      }
-      cells.clear();
-    },
-  };
 }
 
 const held = (k) => !!(k && (G.S?.flags[k] || G.S?.bag[k]));
@@ -80,24 +61,11 @@ function lockCam(A) {
   A.updaters.push(() => { if (G.area === A && G.cam && !G.freeCam) G.cam.yaw = Math.max(-m, Math.min(m, G.cam.yaw)); });
 }
 
-// Stand-in dressing until an area has its own.
-const TINT = { hedge: 0x3f7a3a, pool: 0x3a90c0, rail: 0xd04030, cabinets: 0x6a4a9a, fountain: 0xa0b8c8, fountain_s: 0xa0b8c8 };
-function placeholder(ctx) {
-  const { D } = ctx, b = batcher(ctx, 200);
-  for (const s of D.solids || []) b.add(s.x, s.z, s.ry || 0, (K) => {
-    const h = s.kind === 'rail' ? 0.4 : s.kind === 'pool' ? 0.3 : s.kind === 'hedge' ? 1.6 : 1.1;
-    K.mat(TINT[s.kind] || 0x8a6a50, 'plain');
-    if (s.r) K.cyl(0, 0, 0, s.r, s.r, h, 16); else K.box(0, h / 2, 0, s.hw * 2, h, s.hd * 2);
-  });
-  for (const s of D.slides || []) b.add(s.at[0], s.at[1], 0, (K) => { K.mat(0xffc040, 'plain', FX.glow); K.cyl(0, 0, 0, 0.8, 0.8, 0.05, 12); });
-  b.done();
-}
-
 /** Wraps an area's scene with the shared plumbing. */
 export function wrap(scene = {}) {
   return {
     ...scene,
-    build(ctx) { colliders(ctx); (scene.build || placeholder)(ctx); },
+    build(ctx) { colliders(ctx); scene.build?.(ctx); },
     after(ctx) { scene.after?.(ctx); if (ctx.D.blocks.length || ctx.A.switches.length) navRefresh(ctx.A); lockCam(ctx.A); },
   };
 }

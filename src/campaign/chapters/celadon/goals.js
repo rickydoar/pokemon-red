@@ -7,7 +7,7 @@ import * as h1 from './layout/hideout1.js';
 import * as h2 from './layout/hideout2.js';
 
 export const blooms = () => [0, 1, 2].filter((i) => has(F.bloom + i)).length;
-export function side() {
+function side() {
   if (has(F.quest) && !has(F.questDone)) return blooms() < 3 ? `Optional: gather rare blooms (${blooms()}/3)` : 'Optional: return to the perfumer';
   if (has('tea') && !has(F.eevee)) return 'Optional: something stirs in the mansion\'s back room';
   return '';
@@ -22,7 +22,7 @@ function steer(g) {
   return g;
 }
 
-export function scopeGoal() {
+function scopeGoal() {
   if (!has(F.poster)) {
     if (!has('t_cel_guard')) return goal('gamecorner', corner.AT.grunt, 'Investigate the Game Corner');
     return goal('gamecorner', corner.AT.poster, 'Check the poster in the Game Corner');

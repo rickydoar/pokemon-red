@@ -9,7 +9,7 @@ import hideout1 from './scene/hideout1.js';
 import hideout2 from './scene/hideout2.js';
 
 export default {
-  k_celadon: wrap({ ...city, buildings: { ...buildings, ...city.buildings } }),
+  k_celadon: wrap({ ...city, buildings }),
   cel_mansion: wrap(mansion), cel_mart: wrap(store), cel_gym: wrap(gym), gamecorner: wrap(gamecorner),
   hideout1: wrap(hideout1), hideout2: wrap(hideout2),
 };
