@@ -191,3 +191,5 @@ export function makePebbles(idx, lod) {
   }
   return { wood: G.build() };
 }
+
+export { pebble as cragPebble };

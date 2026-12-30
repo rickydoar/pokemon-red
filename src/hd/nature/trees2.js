@@ -384,3 +384,5 @@ export function makeAncient(idx, lod) {
   drape(L, hangs, rng(seed + 5), lod, sway, 0.6, 4.0);
   return out(W, L);
 }
+
+export { canopy as fillCanopy, hang as hangStrip };

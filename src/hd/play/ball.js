@@ -71,8 +71,12 @@ function shellMat(kind) {
           float d = max(.11-abs(ax-.42), (.1-abs(p.z))*step(ax,.42));
           c = mix(c, uAcc, pbEdge(d));
         } else if (uPat > 2.5) {
-          float d = .2-length(vec2(ax-.55, p.z-.05));
+          float d = .24-length(p - normalize(vec3(sign(p.x)*.62, .62, .3)));
+          c = mix(c, vec3(.03,.02,.06), pbEdge(d+.035));
           c = mix(c, uAcc, pbEdge(d));
+          vec2 q = vec2(ax, p.y-.64)*1.15; float leg = max(abs(q.x-.15)-.045, abs(q.y)-.15);
+          float vee = max(abs(q.y - (q.x*.9-.02))-.06, q.x-.15);
+          c = mix(c, vec3(.9), pbEdge(-min(leg,vee))*step(0.,p.z));
         }
       }
       if (vPart > .5) c = vPart < 1.5 ? vec3(.025,.028,.045) : vPart < 2.5 ? vec3(.62,.68,.8) : vec3(.3,.32,.38);
