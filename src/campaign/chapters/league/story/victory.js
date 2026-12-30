@@ -4,6 +4,14 @@ import { stage } from './kit.js';
 import { pennant } from './quest.js';
 
 const A = 'victoryroad', P = VICTORY.spots;
+const DIRS = { north: [0, -1], east: [1, 0], south: [0, 1], west: [-1, 0] };
+
+/** Names a compass direction as the player sees it on screen. */
+function seen(dir, yaw) {
+  const [x, z] = DIRS[dir], c = Math.cos(yaw), s = Math.sin(yaw);
+  const right = x * c - z * s, ahead = -(x * s + z * c);
+  return Math.abs(ahead) >= Math.abs(right) ? (ahead > 0 ? 'ahead' : 'back') : right > 0 ? 'right' : 'left';
+}
 
 export function install(api) {
   const { G, say, flag, mark } = api, K = stage(api);
@@ -40,8 +48,7 @@ export function install(api) {
         if (!api.count('hm_strength')) await lendStrength('Sapper Dunn');
         let dir = b.ways?.[0];
         if (b.ways && !api.auto) {
-          // offer the directions in compass order so the answer is not always first
-          const opts = ['north', 'east', 'south', 'west'].filter((w) => b.ways.includes(w)).map((w) => ({ label: 'Push ' + w, value: w }));
+          const opts = ['ahead', 'left', 'right', 'back'].flatMap((l) => b.ways.filter((w) => seen(w, G.cam.yaw) === l).map((w) => ({ label: 'Push ' + l, value: w })));
           dir = await api.choose('', 'Grooves run out from this boulder. Which way will you push?', [...opts, { label: 'Leave it', value: null }], { back: null });
           if (!dir) return;
         } else if (!api.auto && !await api.ask('', 'A groove runs from this boulder to a floor switch. Use Strength?')) return;
@@ -51,7 +58,7 @@ export function install(api) {
         if (b.ways && dir !== b.ways[0]) {
           await K.fx('nudge', { id: b.id, dir }, 2);
           api.sfx('rock');
-          return say('', `The boulder rolls ${dir}, hits a heap of rubble and rocks back into place. That groove is a dead end.`);
+          return say('', 'The boulder rolls into a heap of rubble and rocks back into place. That groove is a dead end.');
         }
         await K.fx('push', { id: b.id, to: b.to }, 3);
         mark(b.id); api.sfx('rock');
