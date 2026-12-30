@@ -4,6 +4,9 @@ import { AT as CITY } from '../layout/vermilion.js';
 import { AT as GYM, BARRIER } from '../layout/gym.js';
 import { barrierOpen, nextCan, firstFound } from './gym.js';
 
+/** Where the road south leaves Route 6. */
+export const ARRIVE = [10, 108];
+
 const goal = (t, area, [x, z], side = '') => ({ t, area, x, z, side });
 
 function side() {
@@ -16,7 +19,9 @@ function side() {
 export default {
   cut: () => {
     const here = G.area?.id;
-    if (here !== 'ssanne' && !flag('verm_boarded')) return goal(here === 'k_vermilion' ? 'Board the S.S. Anne in the harbor' : 'Travel south to Vermilion City', 'ssanne', SHIP.rival, side());
+    if (!flag('verm_boarded') && !flag('verm_arrived') && !flag('v_verm_center') && (here === 'k_route5' || here === 'world' || !here || !G.campaign?.AREAS[here]))
+      return { ...goal('Travel south to Vermilion City', 'k_route5', ARRIVE), r: 5 };
+    if (here !== 'ssanne' && !flag('verm_boarded')) return goal('Board the S.S. Anne in the harbor', 'ssanne', SHIP.rival, side());
     if (!flag('verm_rival')) return goal('Find the captain at the bow of the S.S. Anne', 'ssanne', SHIP.rival, side());
     return goal('Check on the seasick captain', 'ssanne', SHIP.captain, side());
   },

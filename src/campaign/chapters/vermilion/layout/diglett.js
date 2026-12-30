@@ -26,7 +26,7 @@ export default {
   ],
   exits: {
     dig_e: { at: [51.5, 14], yaw: W, label: 'Leave for Route 11' },
-    dig_w: { at: [-54, -12.5], yaw: E, gate: 'surge', label: 'Leave for Route 2', locked: 'Loose earth chokes the way out to Route 2. A crew notice reads: "Clearing in progress. Back after the Vermilion Gym inspection."' },
+    dig_w: { at: [-54, -12.5], yaw: E, gate: 'surge', label: 'Leave for Route 2', locked: 'Loose earth chokes the way out to Route 2. A crew notice reads: "Clearing in progress. Lt. Surge\'s engineers will finish once his Gym challenge is over."' },
   },
   enc: [['diglett', 17, 21, 92], ['dugtrio', 26, 28, 8]],
   wild: (x, z) => x < 38 && Math.hypot(x - CAMP[0], z - CAMP[1]) > 9 && x > -47,

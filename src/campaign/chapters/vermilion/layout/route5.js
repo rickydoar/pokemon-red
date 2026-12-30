@@ -65,7 +65,7 @@ export default {
   exits: {
     south: { at: [16, -116], yaw: S, label: 'Return to Cerulean City' },
     route6: { at: [10, 116], yaw: N, label: 'Travel to Vermilion City' },
-    route7: { at: [-95, 0], yaw: E, label: 'Travel to Celadon City', locked: 'Road crews are clearing a landslide on the way to Celadon. The foreman says it will be open once the Vermilion Gym has a new challenger\'s badge on its wall.' },
+    route7: { at: [-95, 0], yaw: E, label: 'Travel to Celadon City', locked: 'Road crews are clearing a landslide on the way to Celadon. A note adds: "Lt. Surge\'s crew is on it. Expect delays until his next Gym match is settled."' },
     saffron_n: { at: [16, -35], yaw: N, label: 'Enter Saffron City', locked: 'The gate guard wipes his brow. "No entry. I\'m parched and the whole city is on edge. Come back when you have something cold to drink."' },
   },
   buildings: [

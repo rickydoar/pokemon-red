@@ -17,7 +17,7 @@ export default function story(api) {
   api.npc(A, 'verm_aide', K, 'aide', AT.aide, { r: 3.2, talk: async () => {
     if (api.count('hm_flash')) return say(K, flag('surge')
       ? flag('lavender') ? 'I hope Flash lit your way through Rock Tunnel!' : 'The way out to Route 2 is clear. Flash will serve you well in Rock Tunnel, east of Cerulean.'
-      : 'The crew says this exit will open once Lt. Surge signs off on the inspection. Beat him and it\'s a shortcut to Route 2!');
+      : 'Lt. Surge\'s engineers are clearing this exit after his next Gym match. Beat him and it\'s a shortcut to Route 2!');
     act(api, 'verm_aide', 'wave');
     const seen = Object.values(G.S.dex).filter((v) => v >= 2).length;
     await say(K, `Oh! You must be {name}. I'm one of Professor Oak's aides.`, `He asked me to pass this along. ${seen} kinds of Pokémon caught so far? He'll be delighted.`);

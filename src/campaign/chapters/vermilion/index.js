@@ -10,7 +10,7 @@ import ssanneLook from './look/ssanne.js';
 import gymLook from './look/gym.js';
 import fanclubLook from './look/fanclub.js';
 import diglettLook from './look/diglett.js';
-import route5Story from './story/route5.js';
+import route5Story, { shareTea } from './story/route5.js';
 import vermilionStory, { board } from './story/vermilion.js';
 import ssanneStory from './story/ssanne.js';
 import gymStory from './story/gym.js';
@@ -28,6 +28,7 @@ const merge = (a, b) => {
 
 let story = null;
 vermilion.exits.harbor.before = () => board(story);
+route5.exits.saffron_n.before = () => shareTea(story);
 
 export default {
   areas: {

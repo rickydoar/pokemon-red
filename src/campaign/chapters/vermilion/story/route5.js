@@ -1,14 +1,27 @@
 import { nameOf } from '../../../../data.js';
 import { AT } from '../layout/route5.js';
 import { N, E } from '../layout/util.js';
+import { ARRIVE } from './goals.js';
 import { act, pet, fighters, live } from './util.js';
 
 const A = 'k_route5';
 const CAP = 30; // the Day Care won't train past this level
 
+/** The guard accepts a drink and opens the Saffron gate. */
+export async function shareTea(api) {
+  if (api.flag('verm_tea')) return;
+  act(api, 'verm_guard', 'surprise');
+  await api.say('Gate Guard', 'Is that… fresh tea? For me?', '|The guard drains a cup in one long gulp.');
+  act(api, 'verm_guard', 'salute');
+  await api.say('Gate Guard', 'Ahh! That hit the spot. Go on through, friend. I\'ll radio the other gates to let you pass.');
+  api.mark('verm_tea');
+}
+
 export default function story(api) {
   const { say, flag, G } = api;
   const fight = fighters(api, A);
+
+  api.trigger(A, (p) => { if (p.z > ARRIVE[1] - 8 && !flag('verm_arrived')) { api.setFlag('verm_arrived'); G.dirty = true; } return null; });
 
   api.talker(A, 'verm_greeter5', 'Jogger Tamsin', 'cyclist', AT.greeter, () => flag('surge')
     ? ['Is that the Thunder Badge? Nice! The road west to Celadon has finally reopened.']
@@ -21,17 +34,10 @@ export default function story(api) {
     if (flag('surge')) await say('Gate Guard', 'They say the old lady in Celadon brews the finest tea in Kanto. Ah, forget I said anything.');
     else await say('Gate Guard', 'Head west through the Underground Path if you want Vermilion.');
   };
-  const share = async () => {
-    act(api, 'verm_guard', 'surprise');
-    await say('Gate Guard', 'Is that… fresh tea? For me?', '|The guard drains the cup in one long gulp.');
-    act(api, 'verm_guard', 'salute');
-    await say('Gate Guard', 'Ahh! That hit the spot. Go on through, friend. I\'ll radio the other gates to let you pass.');
-    api.mark('verm_tea');
-  };
   api.gate('saffron_n', A, () => (api.held('tea') ? null : thirsty));
   api.npc(A, 'verm_guard', 'Gate Guard', 'guard', AT.guard, { talk: async () => {
     if (!api.held('tea')) return thirsty();
-    if (!flag('verm_tea')) return share();
+    if (!flag('verm_tea')) return shareTea(api);
     await say('Gate Guard', 'Gate\'s open for you. Thanks again for the tea!');
   } });
 
