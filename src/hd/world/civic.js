@@ -3,6 +3,7 @@ import { Kit } from '../town/kit.js';
 import { mesh } from '../town/mat.js';
 import { label } from '../town/parts.js';
 import { QUALITY } from '../shared.js';
+import { KNOBS } from '../gfx/knobs.js';
 import { record, simplify, coarse } from './civic/lod.js';
 import { civicMat, RigidKit, waveMesh, Atlas } from './civic/mat.js';
 import { center, mart, lodge } from './civic/services.js';
@@ -62,12 +63,15 @@ export function buildCivic({ area, F, buildings, G }) {
     m.userData.lod = l; lods.push(l);
   });
   if (T.n) { const m = mesh(T, atlas.material(), { cast: false }); m.matrixAutoUpdate = false; site.object.add(m); }
+  T.release();
   const moving = [], far = 180 * (0.6 + 0.4 * QUALITY.k);
   for (const g of groups.values()) for (const m of [g.rigid.build(), waveMesh(g.cloth)]) if (m) { m.matrixAutoUpdate = false; site.object.add(m); moving.push(m); }
+  for (const g of groups.values()) { g.rigid.release(); g.cloth.release(); }
   const update = (dt, t, cam) => {
     site.update(dt, t, cam);
     if (!cam) return;
-    for (const m of moving) { const s = m.geometry.boundingSphere; m.visible = s.center.distanceTo(cam.position) - s.radius < far; }
+    const reach = far * (KNOBS.dist > 0 ? KNOBS.dist : 1);
+    for (const m of moving) { const s = m.geometry.boundingSphere; m.visible = s.center.distanceTo(cam.position) - s.radius < reach; }
     for (const l of lods) {
       if (l.m.geometry !== l.hi && l.m.geometry !== l.lo) continue; // driven by the world culler
       const s = l.hi.boundingSphere, d = s.center.distanceTo(cam.position) - s.radius * 0.5, low = d > near + (l.low ? -3 : 3);

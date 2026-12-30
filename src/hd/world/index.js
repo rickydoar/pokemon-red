@@ -120,7 +120,7 @@ export function buildWorld(area) {
   for (const p of [...always, ...cascades]) root.add(p.object);
   const mood = createMood(area, F);
 
-  const cull = createCulling(area);
+  const cull = createCulling(area, { ground: [F, area.slice?.F] });
   for (const g of groups) for (const p of g.parts) cull.add(p.object, g.id === 'civic' ? { lod: true, near: 50 } : { lod: true, far: REACH[g.id] });
   cull.onMirror(terrain.userData.mirror);
   if (area.slice) {
