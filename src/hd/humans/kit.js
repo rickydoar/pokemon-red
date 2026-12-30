@@ -135,7 +135,7 @@ export function buildKit(b, body, L) {
     b.sweep((t) => add(c, [lerp(-0.21, 0.21, t), 0.3, -0.04]), (t) => { const r = 0.065 * Math.min(1, Math.min(t, 1 - t) * 12); return [r, r]; }, { nu: 14, nv: 14, c: L.bigPack, c2: 0x5a3a28, k: K.stripe, e: 3, w: B.chest });
     b.blob(add(c, [-0.19, 0.02, -0.05]), [0.015, 0.07, 0.07], { c: 0x9aa0b0, k: K.metal, w: B.chest, nu: 12, nv: 8 });
   }
-  if (L.prop) PROPS[L.prop](propKit(b, body), L);
+  if (L.prop) (L.heroProp || PROPS[L.prop])(propKit(b, body), L);
 }
 
 // Props are authored upright around the left grip point.
