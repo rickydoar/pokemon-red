@@ -3,6 +3,7 @@
 import fs from 'fs';
 import { DEX, MOVES, ITEMS, movesAt, learnable, makeMon } from '../../src/data.js';
 import { COMPAT_SPECIES, UNLEARNABLE, canLearn, learnableMoves, learnersOf, teachState } from '../../src/compat.js';
+import { checkCampaign } from './campaign-dex.mjs';
 
 const errs = [];
 const check = (ok, msg) => { if (!ok) errs.push(msg); };
@@ -31,6 +32,9 @@ if (show) authored.push(['squirtle', ids(show[1])]);
 check(authored.length >= 8, `found only ${authored.length} authored movesets`);
 for (const [id, list] of authored) for (const mv of list) check(canLearn(id, mv), `authored ${id} can't learn ${mv}`);
 
+// Boss, rival and trainer teams of the later campaign, and whether every species can be obtained.
+const campaign = await checkCampaign(check);
+
 // Expectations and enforcement.
 check(!canLearn('charmeleon', 'waterpulse'), 'charmeleon should not learn waterpulse');
 check(canLearn('charizard', 'rocktomb') && canLearn('nidoran', 'waterpulse') && canLearn('charmander', 'metalclaw'), 'expected coverage is missing');
@@ -44,4 +48,4 @@ c.moves[0] = { id: 'waterpulse', pp: 20 };
 check(teachState(c, 'waterpulse') === 'learned', 'a known move should read as learned');
 
 if (errs.length) { console.error(errs.join('\n')); process.exit(1); }
-console.log(`ok: ${COMPAT_SPECIES.length} species, ${Object.keys(MOVES).length} moves, ${authored.length} authored movesets`);
+console.log(`ok: ${COMPAT_SPECIES.length} species, ${Object.keys(MOVES).length} moves, ${authored.length} authored movesets; ${campaign}`);

@@ -73,7 +73,7 @@ export default function silphStory(api) {
     if (flag(F.rival)) return;
     act(api, 'saff_rival', 'taunt');
     await say('{rival}', 'Took you long enough, {name}. I\'ve been waiting in this hallway so long I nearly applied for a job.', 'I heard Team Rocket\'s boss is upstairs. Figured I\'d check whether you\'re even worth sending up there.');
-    if (await api.rival(rivalTeam(), { biome: 'office' }) !== true) return;
+    if (await api.rival(rivalTeam(), { biome: 'office', tr: { soft: 0.8 } }) !== true) return;
     api.setFlag(F.rival);
     await say('{rival}', 'Tch. Not bad. You\'ve actually been training.', 'Go on, then. The boss is all yours. I\'ve got a League to get ready for. Try to keep up!');
     mark(F.rival);
