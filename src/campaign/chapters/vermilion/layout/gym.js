@@ -33,13 +33,10 @@ export default {
   ],
 };
 
-// Contract between story/gym.js and scene/gym.js.
-// scene/common.js already adds a collider of radius CAN_R under every can; the scene only draws them.
+// Events from story/gym.js to scene/gym.js. scene/common.js adds the colliders under the cans.
 // The barrier is open when G.S.flags.b_verm_barrier or G.S.flags.surge is set.
-// The scene assigns `b.model = (A, b) => Object3D` on D.blocks[0] in build().
 // A.onEvent(name, arg):
 //   'search'  i          can i is being rummaged (shake, lid pops)
 //   'lock1'   i          first switch found in can i: that can and the first lock lamp light up
 //   'reset'   i          wrong second can i: sparks, lamps go dark
 //   'open'    i          second switch found in can i: both lamps lit, barrier powers down
-// On A.arrive() and every frame the scene should reflect the saved state above (no switch found unless open).

@@ -22,5 +22,5 @@ export default {
   cam: { pitch: 0.62, dist: 11.5, minPitch: 0.45, maxYaw: 0.45, maxDist: 15 },
 };
 
-// scene/common.js already adds the collider for TABLE. AT.board is an inspection point on the west wall.
+// scene/common.js adds the collider for TABLE. AT.board is an inspection point on the west wall.
 // A.onEvent(name): 'ramble' when the chairman starts his story.

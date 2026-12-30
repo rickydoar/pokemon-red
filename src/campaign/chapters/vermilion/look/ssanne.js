@@ -1,5 +1,4 @@
-// Look of this area, merged over ../layout/ssanne.js: theme, look, terrain, env, horizon, waterLook,
-// ambient, scatter, shell, cam and similar fields. Owned by whoever builds the scenery.
+// Look of the S.S. Anne, merged over ../layout/ssanne.js.
 
 const SUN = [-0.5, 0.78, 0.42];
 

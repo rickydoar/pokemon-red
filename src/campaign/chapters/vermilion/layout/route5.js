@@ -12,6 +12,7 @@ export const R6 = [[-8, 50], [8, 56], [14, 72], [4, 90], [10, 112]];
 export const R7 = [[-44, 0], [-66, -4], [-92, 0]];
 
 export const POND = [40, 80, 13, 10];
+/** The farmhouse and its fenced paddock [x, z, rx, rz]. */
 export const DAYCARE = { x: 46, z: -92, pen: [44, -70, 11, 8] };
 
 export const AT = {
@@ -93,5 +94,3 @@ export default {
     { id: 'verm_w_farfetchd', at: [60, -47], yaw: W, wild: ['farfetchd', 19], text: 'A Farfetch\'d is guarding its favorite leek patch.' },
   ],
 };
-
-// DAYCARE.pen [x, z, rx, rz] is the fenced paddock holding AT.penMon1..3; leave an opening toward AT.keeper.

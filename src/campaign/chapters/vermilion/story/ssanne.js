@@ -11,7 +11,6 @@ export default function story(api) {
   api.talker(A, 'verm_purser', 'Purser Cleo', 'beauty2', AT.purser, () => flag('cut')
     ? ['We\'re docked for repairs, so the party goes on indefinitely. The guests are thrilled. The cook, less so.']
     : ['Welcome aboard the S.S. Anne! Cabins line the main hall, the lounge is just beyond, and the captain\'s quarters are at the bow.', 'If you\'re tired, the guest cabin at the far end of the hall on the left has a free bed.']);
-  api.talker(A, 'verm_steward', 'Steward Pip', 'kid4', AT.steward, 'A spiky-haired trainer stormed through here a minute ago. Said he\'d already beaten everyone worth beating.');
 
   // ---------- cabins and galley ----------
   api.talker(A, 'verm_guest', 'Passenger Odile', 'granny', AT.guest, ['I\'ve sailed on this ship eleven times. I still get lost between my cabin and the buffet.', 'The promenade on the starboard side is a lovely way around to the lounge.']);

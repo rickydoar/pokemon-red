@@ -1,5 +1,4 @@
-// Look of this area, merged over ../layout/diglett.js: theme, look, terrain, env, horizon, waterLook,
-// ambient, scatter, shell, cam and similar fields. Owned by whoever builds the scenery.
+// Look of Diglett's Cave, merged over ../layout/diglett.js.
 
 const BG = 0x1c110c;
 

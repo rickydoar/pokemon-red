@@ -81,4 +81,3 @@ export default {
 };
 
 // A.onEvent(name): 'rub' while the player rubs the captain's back, 'cured' when he recovers.
-// G.S.flags.cut is set once HM Cut is received. AT.restBed is a bed the player can rest in.

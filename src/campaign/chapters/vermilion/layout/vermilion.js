@@ -113,6 +113,3 @@ export default {
     { id: 'verm_f_pylon', at: [88, -41], item: 'thunderstone', hide: 'crate', text: 'A toolbox left by the line crew. Inside, something crackles…' },
   ],
 };
-
-// AT.tree is the cut tree in the 4 m wide gap between town and YARD. Enclose YARD with hedge or fence.
-// The boarding point is the south end of PIER; a gangway should lead from there onto SHIP.
