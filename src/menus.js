@@ -5,6 +5,7 @@ import { canUse, grantExp, learnMove, evolve } from './battle.js';
 import { sfx, audio } from './audio.js';
 import { ZONES, ZONE, zoneAt, BUILDINGS } from './world.js';
 import { hit } from './core.js';
+import { openGraphics } from './hd/gfx/menu.js';
 import { viewer, tickViewer, thumb } from './hd/play/viewer.js';
 import { MapView, worldPos } from './hd/play/map.js';
 import { badgeArt, itemArt, ITEM_TINT } from './hd/play/art.js';
@@ -35,8 +36,8 @@ export async function openMenu() {
   let last = 'team';
   for (;;) {
     const S = G.S;
-    const entries = [['team', 'Pokémon', 'P', 'ball', '#2fae72'], ['bag', 'Bag', 'B', 'bag', '#e39a1e'], ...(flag('dex') ? [['dex', 'Pokédex', 'X', 'dex', '#ec4a3c']] : []), ['map', 'Map', 'M', 'map', '#3b82e0'], ['card', 'Trainer Card', '', 'medal', '#9a6ae0'], ...(G.showcase ? [] : [['save', 'Save', '', 'save', '#4aa8b8']]), ['mute', audio.muted ? 'Unmute' : 'Mute', 'N', audio.muted ? 'mute' : 'sound', '#7a88a8'], ['help', 'Controls', 'H', 'help', '#7a88a8'], ['title', G.showcase ? 'Leave Showcase' : 'Save & Quit', '', 'run', '#7a88a8']];
-    const v = await modal(esc(S.name), 'screen mainmenu', () => `<div class="mhead">${money(S.money)}<span class="mbadges">${BADGES.map(([k]) => `<i class="${S.badges.includes(k) ? 'has' : ''}">${badgeArt(k)}</i>`).join('')}</span></div><div class="mcmds">${entries.map(([k, l, h, ic, c], n) => `<button data-i="${k}" class="mcmd ${k === last ? 'start' : ''} ${n > 4 || ['mute', 'help', 'title'].includes(k) ? 'minor' : ''}" style="--c:${c};--n:${n}"><span>${icon(ic)}</span>${l}<kbd>${h}</kbd></button>`).join('')}</div>`,
+    const entries = [['team', 'Pokémon', 'P', 'ball', '#2fae72'], ['bag', 'Bag', 'B', 'bag', '#e39a1e'], ...(flag('dex') ? [['dex', 'Pokédex', 'X', 'dex', '#ec4a3c']] : []), ['map', 'Map', 'M', 'map', '#3b82e0'], ['card', 'Trainer Card', '', 'medal', '#9a6ae0'], ...(G.showcase ? [] : [['save', 'Save', '', 'save', '#4aa8b8']]), ['gfx', 'Graphics', 'G', 'gear', '#7a88a8'], ['mute', audio.muted ? 'Unmute' : 'Mute', 'N', audio.muted ? 'mute' : 'sound', '#7a88a8'], ['help', 'Controls', 'H', 'help', '#7a88a8'], ['title', G.showcase ? 'Leave Showcase' : 'Save & Quit', '', 'run', '#7a88a8']];
+    const v = await modal(esc(S.name), 'screen mainmenu', () => `<div class="mhead">${money(S.money)}<span class="mbadges">${BADGES.map(([k]) => `<i class="${S.badges.includes(k) ? 'has' : ''}">${badgeArt(k)}</i>`).join('')}</span></div><div class="mcmds">${entries.map(([k, l, h, ic, c], n) => `<button data-i="${k}" class="mcmd ${k === last ? 'start' : ''} ${n > 4 || ['gfx', 'mute', 'help', 'title'].includes(k) ? 'minor' : ''}" style="--c:${c};--n:${n}"><span>${icon(ic)}</span>${l}<kbd>${h}</kbd></button>`).join('')}</div>`,
       (i, a) => a.close(i), { ico: 'menu', kicker: esc(G.zone?.name || 'Kanto'), keys: (n, a) => { if (hit('Tab')) { a.close(); return true; } for (const [k, , h] of entries) if (h && hit('Key' + h)) { a.close(k); return true; } } });
     if (!v) return;
     last = v;
@@ -215,4 +216,4 @@ export async function openShop() {
 }
 const price = (k, mode) => (mode === 'buy' || ITEMS[k].sellOnly ? ITEMS[k].price : ITEMS[k].price / 2);
 
-export const MENUS = { team: () => party(), bag, dex, map, card, help };
+export const MENUS = { team: () => party(), bag, dex, map, card, help, gfx: openGraphics };

@@ -7,9 +7,12 @@ import { applyEnv } from './light.js';
 const TIERS = {
   low: { msaa: 0, fxaa: true, ao: 0, dof: 16, mips: 4, shafts: 0, cheap: true },
   medium: { msaa: 2, fxaa: true, ao: 8, dof: 24, mips: 5, shafts: 12, cheap: true },
+  balanced: { msaa: 2, fxaa: true, ao: 8, dof: 28, mips: 5, shafts: 16, cheap: false },
   high: { msaa: 4, fxaa: true, ao: 12, dof: 36, mips: 6, shafts: 20, cheap: false },
   ultra: { msaa: 4, fxaa: true, ao: 16, dof: 48, mips: 6, shafts: 28, cheap: false },
+  off: { msaa: 0, fxaa: true, ao: 0, dof: 0, mips: 0, shafts: 0, cheap: true },
 };
+const AA = { off: [0, false], fxaa: [0, true], '2x': [2, true], '4x': [4, true] };
 
 const num = (v, d = 0) => (Number.isFinite(v) ? v : d);
 const sat = (v) => Math.min(1, Math.max(0, num(v)));
@@ -26,7 +29,7 @@ function decay(dt) {
 // Owns the frame. setSize takes CSS pixels and a pixel ratio.
 export function createPipeline(renderer) {
   renderer.toneMapping = THREE.NeutralToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
-  const T = TIERS[QUALITY.level] || TIERS.high;
+  let T = { ...(TIERS[QUALITY.level] || TIERS.high) };
   const hdr = renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float');
   const type = hdr ? THREE.HalfFloatType : THREE.UnsignedByteType;
 
@@ -46,41 +49,63 @@ export function createPipeline(renderer) {
   const depth = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType);
   const sceneRT = new THREE.WebGLRenderTarget(4, 4, { type, samples: Math.min(T.msaa, renderer.capabilities.maxSamples), depthTexture: depth });
   const targets = [sceneRT];
-  const rt = (div, o = {}) => { const t = new THREE.WebGLRenderTarget(4, 4, { type, depthBuffer: false, ...o }); t.div = div; targets.push(t); return t; };
+  const rt = (div, o = {}) => { const t = new THREE.WebGLRenderTarget(4, 4, { type, depthBuffer: false, ...o }); t.div = div; targets.push(t); if (W) fit(t); return t; };
+  const fit = (t) => { const d = t.div || 1; t.setSize(Math.max(1, Math.round(W / d)), Math.max(1, Math.round(H / d))); };
+  let W = 0, H = 0, time = 0;
+  // One material per sample count, so switching quality back and forth reuses programs.
+  const cache = new Map();
+  const cached = (key, make) => { let m = cache.get(key); if (!m) cache.set(key, (m = make())); return m; };
 
   const uDepth = shared(depth), uProj = shared(new THREE.Vector4()), uSrc = shared(sceneRT.texture), uFull = shared(V2()), uHalf = shared(V2());
 
   // AO
   let aoA, aoB, pAO, pAOB;
-  if (T.ao && hdr) {
-    const o = { format: THREE.RGFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter };
-    aoA = rt(2, o); aoB = rt(2, o);
-    pAO = pass(S.AO, { tDepth: uDepth, uProj, uTexel: uHalf, uAO: new THREE.Vector2(0.9, 70) }, { SAMPLES: T.ao });
-    pAOB = pass(S.AO_BLUR, { tSrc: null, uDir: V2() });
-  }
   // DOF
-  const dofDiv = QUALITY.low ? 3 : 2;
-  const dofA = rt(dofDiv), dofB = rt(dofDiv), dofT = rt(dofDiv * 6), uDof = shared(new THREE.Vector3()), uDofTx = shared(V2());
+  const dofA = rt(2), dofB = rt(2), dofT = rt(12), uDof = shared(new THREE.Vector3()), uDofTx = shared(V2());
   const pPre = pass(S.DOF_PRE, { tSrc: uSrc, tDepth: uDepth, uProj, uDof, uTexel: uFull });
   const pTile = pass(S.DOF_TILE, { tSrc: dofA.texture, uStep: V2() });
-  const pGather = pass(S.DOF_GATHER, { tSrc: dofA.texture, tTile: dofT.texture, uDof, uTexel: uDofTx }, { SAMPLES: T.dof });
+  let pGather;
   const pFill = pass(S.DOF_FILL, { tSrc: dofB.texture, uTexel: uDofTx });
   // Bloom
   const down = [], up = [];
-  for (let i = 0; i < T.mips; i++) { down.push(rt(2 << i)); if (i < T.mips - 1) up.push(rt(2 << i)); }
   const pBP = pass(S.BLOOM_PRE, { tSrc: null, uTexel: uFull, uThr: new THREE.Vector3(1.4, 0.5, 1) });
-  const pBD = pass(S.BLOOM_DOWN, { tSrc: null, uTexel: V2() }, T.cheap ? { CHEAP: 1 } : {});
+  let pBD;
   const pBU = pass(S.BLOOM_UP, { tSrc: null, tBase: null, uTexel: V2(), uMix: 0.62 });
   // Shafts
   let shA, shB, pSM, pSB; const uSun = shared(new THREE.Vector3());
-  if (T.shafts) {
-    shA = rt(4); shB = rt(4);
-    pSM = pass(S.SHAFT_MASK, { tSrc: uSrc, tDepth: uDepth, uProj, uSun });
-    pSB = pass(S.SHAFT_BLUR, { tSrc: null, uSun, uLen: 0.5 }, { SAMPLES: T.shafts });
+  // FXAA
+  let ldr, pFX;
+
+  function build() {
+    if (T.ao && hdr) {
+      if (!aoA) {
+        const o = { format: THREE.RGFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter };
+        aoA = rt(2, o); aoB = rt(2, o);
+        pAOB = pass(S.AO_BLUR, { tSrc: null, uDir: V2() });
+      }
+      pAO = cached('ao' + T.ao, () => pass(S.AO, { tDepth: uDepth, uProj, uTexel: uHalf, uAO: new THREE.Vector2(0.9, 70) }, { SAMPLES: T.ao }));
+    } else pAO = null;
+    const dofDiv = T.dof && T.dof <= 16 ? 3 : 2;
+    dofA.div = dofB.div = dofDiv; dofT.div = dofDiv * 6;
+    if (W) { fit(dofA); fit(dofB); fit(dofT); }
+    pGather = T.dof ? cached('dof' + T.dof, () => pass(S.DOF_GATHER, { tSrc: dofA.texture, tTile: dofT.texture, uDof, uTexel: uDofTx }, { SAMPLES: T.dof })) : null;
+    for (let i = 0; i < T.mips; i++) { down[i] ||= rt(2 << i); if (i < T.mips - 1) up[i] ||= rt(2 << i); }
+    pBD = cached('bd' + T.cheap, () => pass(S.BLOOM_DOWN, { tSrc: null, uTexel: V2() }, T.cheap ? { CHEAP: 1 } : {}));
+    if (T.shafts) {
+      if (!shA) { shA = rt(4); shB = rt(4); pSM = pass(S.SHAFT_MASK, { tSrc: uSrc, tDepth: uDepth, uProj, uSun }); }
+      pSB = cached('sh' + T.shafts, () => pass(S.SHAFT_BLUR, { tSrc: null, uSun, uLen: 0.5 }, { SAMPLES: T.shafts }));
+    } else pSB = null;
+    if (T.fxaa && !ldr) { ldr = rt(1, { type: THREE.UnsignedByteType }); pFX = pass(S.FXAA, { tSrc: ldr.texture, uTexel: uFull }); }
+    if (W) texels();
   }
+  function texels() {
+    if (aoA) uHalf.value.set(1 / aoA.width, 1 / aoA.height);
+    uDofTx.value.set(1 / dofA.width, 1 / dofA.height);
+  }
+  build();
   // Composite, one variant per feature set sharing uniforms
   const cu = {
-    tSrc: uSrc, tDepth: uDepth, uProj, tAO: shared(aoA ? aoA.texture : null), tDof: shared(dofA.texture), tBloom: shared(up[0].texture), tShaft: shared(shA ? shA.texture : null),
+    tSrc: uSrc, tDepth: uDepth, uProj, tAO: shared(aoA ? aoA.texture : null), tDof: shared(dofA.texture), tBloom: shared(up[0] ? up[0].texture : null), tShaft: shared(shA ? shA.texture : null),
     uRes: shared(V2()), uAmt: shared(new THREE.Vector4()), uFx: shared(new THREE.Vector4()), uFx2: shared(new THREE.Vector4()), uMisc: shared(new THREE.Vector4()),
     uCenter: shared(V2()), uTint: shared(new THREE.Color()), uFlash: shared(new THREE.Color()), uSunCol: shared(new THREE.Color(1, 0.9, 0.75)),
   };
@@ -90,10 +115,7 @@ export function createPipeline(renderer) {
     if (!m) { const d = {}; ['USE_AO', 'USE_DOF', 'USE_SHAFTS', 'USE_FX'].forEach((k, i) => { if (bits & (1 << i)) d[k] = 1; }); variants.set(bits, (m = pass(S.COMPOSITE, cu, d))); }
     return m;
   };
-  const ldr = T.fxaa ? rt(1, { type: THREE.UnsignedByteType }) : null;
-  const pFX = T.fxaa ? pass(S.FXAA, { tSrc: ldr.texture, uTexel: uFull }) : null;
 
-  let W = 0, H = 0, time = 0;
   const tmp = new THREE.Vector3(), fwd = new THREE.Vector3(), size = V2();
 
   function alloc() {
@@ -101,19 +123,23 @@ export function createPipeline(renderer) {
     const w = Math.max(1, Math.floor(size.x)), h = Math.max(1, Math.floor(size.y));
     if (w === W && h === H) return;
     W = w; H = h;
-    for (const t of targets) { const d = t.div || 1; t.setSize(Math.max(1, Math.round(w / d)), Math.max(1, Math.round(h / d))); }
+    for (const t of targets) fit(t);
     uFull.value.set(1 / w, 1 / h); cu.uRes.value.set(w, h);
-    if (aoA) uHalf.value.set(1 / aoA.width, 1 / aoA.height);
-    uDofTx.value.set(1 / dofA.width, 1 / dofA.height);
+    texels();
   }
 
+  // Programs depend on whether they draw offscreen, so compile against the target they will use.
+  function compileFor(target, obj, cam, scene) {
+    const prev = renderer.getRenderTarget(); renderer.setRenderTarget(target);
+    try { return renderer.compile(obj, cam, scene); } finally { renderer.setRenderTarget(prev); }
+  }
   // Compile the effect variants up front so the first hit does not hitch.
   let warmed = false;
   function warm() {
     warmed = true;
-    const base = aoA ? 1 : 0;
-    for (const b of [base, base | 8, base | 2, base | 10]) renderer.compile(new THREE.Mesh(geo, variant(b)), qcam);
-    for (const m of [pPre, pTile, pGather, pFill]) renderer.compile(new THREE.Mesh(geo, m), qcam);
+    const base = pAO ? 1 : 0, dof = pGather ? 2 : 0;
+    for (const b of new Set([base, base | 8, base | dof, base | dof | 8])) compileFor(T.fxaa ? ldr : null, new THREE.Mesh(geo, variant(b)), qcam);
+    if (pGather) for (const m of [pPre, pTile, pGather, pFill]) compileFor(dofA, new THREE.Mesh(geo, m), qcam);
   }
 
   const api = {
@@ -122,6 +148,18 @@ export function createPipeline(renderer) {
     setSize(w, h, pr = renderer.getPixelRatio()) {
       renderer.setPixelRatio(pr); renderer.setSize(w, h); alloc();
     },
+    // Live quality. tier: off|low|medium|balanced|high|ultra. aa: off|fxaa|2x|4x.
+    configure(tier, aa) {
+      const next = { ...(TIERS[tier] || TIERS.high) };
+      if (AA[aa]) [next.msaa, next.fxaa] = AA[aa];
+      if (Object.keys(next).every((k) => next[k] === T[k])) return;
+      T = next; build(); warmed = false;
+      cu.tAO.value = aoA ? aoA.texture : null; cu.tShaft.value = shA ? shA.texture : null; cu.tBloom.value = up[0] ? up[0].texture : null;
+      const n = Math.min(T.msaa, renderer.capabilities.maxSamples);
+      if (n !== sceneRT.samples) { sceneRT.dispose(); sceneRT.samples = n; }
+    },
+    // Compile materials of `obj` as they will be drawn inside `scene`.
+    compile(obj, camera, scene = obj) { return compileFor(sceneRT, obj, camera, scene); },
     render(scene, camera, dt = 0) {
       dt = Math.max(0, num(dt)); time += dt;
       alloc();
@@ -140,7 +178,7 @@ export function createPipeline(renderer) {
       const exposure = Math.max(0, num(POST.exposure, 1)) * (env ? env.exposure : 1);
       let bits = 0;
 
-      if (aoA && persp && cfg.ao > 0) {
+      if (pAO && persp && cfg.ao > 0) {
         pAO.uniforms.uAO.value.set(out ? 1.0 : 0.7, out ? 60 : 50);
         draw(pAO, aoA);
         pAOB.uniforms.tSrc.value = aoA.texture; pAOB.uniforms.uDir.value.set(uHalf.value.x * 1.5, 0); draw(pAOB, aoB);
@@ -149,7 +187,7 @@ export function createPipeline(renderer) {
       }
 
       const focus = num(POST.focus), ap = sat(POST.aperture);
-      if (persp && focus > 0 && ap > 0.001) {
+      if (pGather && persp && focus > 0 && ap > 0.001) {
         // part of the strength widens the in-focus falloff, part grows the disc
         const R = Math.max(1, dofA.height * cfg.dofScale * (0.45 + 0.55 * ap));
         uDof.value.set(focus, Math.min(1.6, ap * 1.8), R);
@@ -158,14 +196,16 @@ export function createPipeline(renderer) {
         bits |= 2;
       }
 
-      pBP.uniforms.tSrc.value = sceneRT.texture; pBP.uniforms.uThr.value.set(out ? cfg.threshold : Math.max(cfg.threshold, 1.6), 0.5, exposure);
-      draw(pBP, down[0]);
-      for (let i = 1; i < down.length; i++) { pBD.uniforms.tSrc.value = down[i - 1].texture; pBD.uniforms.uTexel.value.set(1 / down[i - 1].width, 1 / down[i - 1].height); draw(pBD, down[i]); }
-      let src = down[down.length - 1];
-      for (let i = up.length - 1; i >= 0; i--) { const u = pBU.uniforms; u.tSrc.value = src.texture; u.tBase.value = down[i].texture; u.uTexel.value.set(1 / src.width, 1 / src.height); draw(pBU, up[i]); src = up[i]; }
+      if (T.mips) {
+        pBP.uniforms.tSrc.value = sceneRT.texture; pBP.uniforms.uThr.value.set(out ? cfg.threshold : Math.max(cfg.threshold, 1.6), 0.5, exposure);
+        draw(pBP, down[0]);
+        for (let i = 1; i < T.mips; i++) { pBD.uniforms.tSrc.value = down[i - 1].texture; pBD.uniforms.uTexel.value.set(1 / down[i - 1].width, 1 / down[i - 1].height); draw(pBD, down[i]); }
+        let src = down[T.mips - 1];
+        for (let i = T.mips - 2; i >= 0; i--) { const u = pBU.uniforms; u.tSrc.value = src.texture; u.tBase.value = down[i].texture; u.uTexel.value.set(1 / src.width, 1 / src.height); draw(pBU, up[i]); src = up[i]; }
+      }
 
       let shaft = 0;
-      if (shA && out && persp && cfg.shafts > 0 && (!env || env.shafts > 0)) {
+      if (pSB && out && persp && cfg.shafts > 0 && (!env || env.shafts > 0)) {
         const sd = U.uSunDir.value; camera.getWorldDirection(fwd);
         const facing = fwd.dot(sd);
         shaft = THREE.MathUtils.smoothstep(facing, 0.35, 0.8) * (1 - sat(U.uDim.value)) * (1 - sat(out.mist ? out.mist() : 0) * 0.5);
@@ -183,14 +223,14 @@ export function createPipeline(renderer) {
       const sh = POST.shock || {}, st = Math.min(1, Math.max(0, num(sh.t, 1)));
       const fx2 = cu.uFx2.value.set(Math.pow(sat(POST.wet), 0.8), st, st < 1 ? Math.min(2, Math.max(0, num(sh.strength))) : 0, time % 1000);
       if (fx.x + fx.y + fx.z + fx.w + fx2.x + fx2.z > 0.001) bits |= 8;
-      cu.uAmt.value.set(cfg.ao * (out ? 1 : 0.8) * (env ? env.ao : 1), cfg.bloom * (env ? env.bloom : 1), cfg.shafts * shaft * (env ? env.shafts : 1), outdoor);
+      cu.uAmt.value.set(cfg.ao * (out ? 1 : 0.8) * (env ? env.ao : 1), T.mips ? cfg.bloom * (env ? env.bloom : 1) : 0, cfg.shafts * shaft * (env ? env.shafts : 1), outdoor);
       cu.uMisc.value.set(Math.max(0, num(POST.vignette, 0.25)) + (env ? env.vignette : 0), exposure, 0, 0);
       if (POST.center) cu.uCenter.value.set(num(POST.center.x, 0.5), num(POST.center.y, 0.5));
       if (POST.tint) cu.uTint.value.copy(POST.tint);
       if (env) cu.uTint.value.multiply(env.tint);
       if (POST.flashColor) cu.uFlash.value.copy(POST.flashColor);
 
-      if (ldr) { draw(variant(bits), ldr); draw(pFX, null); } else draw(variant(bits), null);
+      if (T.fxaa) { draw(variant(bits), ldr); draw(pFX, null); } else draw(variant(bits), null);
       renderer.autoClear = prevAuto;
       decay(dt);
     },

@@ -1,0 +1,63 @@
+/* Graphics settings. Docked to the right like the main menu so changes show in the world behind. */
+.overlay:has(.screen.gfxm) { place-items: center end; background: linear-gradient(270deg, rgba(8, 14, 32, 0.92), rgba(8, 14, 32, 0.78) 34%, transparent 62%); backdrop-filter: none; -webkit-backdrop-filter: none; }
+#ui:has(.gfxm) .titlescreen { opacity: 0; }
+.titlescreen { transition: opacity 0.25s; }
+.modal.screen.gfxm { width: min(36em, 96vw); height: min(50em, 94vh); margin-right: 2.5vw; }
+.gfxm .body { gap: 0.6em; padding: 0.8em 0.2em 0.4em; }
+.gfxm .gfx-stat { letter-spacing: 0.14em; }
+.gfx-top { padding: 0.2em 0.8em 0.2em 0.6em; flex: none; }
+.gfx-list { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 0.3em; }
+.gfxm h4 { margin: 0.7em 0 0.2em; flex: none; }
+.gfx-list h4:first-child { margin-top: 0.1em; }
+
+.gfx-row { --c: #5b8def; position: relative; isolation: isolate; display: flex; align-items: center; gap: 0.6em; min-height: 2.75em; padding: 0.15em 0.4em 0.25em 1.2em; background: none; border: 0; border-radius: 0; font-weight: 700; flex: none; touch-action: manipulation; }
+.gfx-row::before { content: ''; position: absolute; inset: 0; z-index: -1; transform: skewX(-6deg); border-radius: 0.5em; background: linear-gradient(90deg, rgba(30, 44, 80, 0.88), rgba(14, 22, 44, 0.72) 70%); border: 1px solid rgba(255, 255, 255, 0.12); box-shadow: inset 0.25em 0 0 var(--c); transition: box-shadow 0.15s; }
+.gfx-row.focus { background: none; color: var(--ink); transform: translateX(-0.3em); box-shadow: none; }
+.gfx-row.focus::before { background: linear-gradient(90deg, var(--ivory) 55%, color-mix(in srgb, var(--c) 28%, var(--ivory))); border-color: #fff; box-shadow: inset 0.35em 0 0 var(--c), 0 0.3em 1.2em color-mix(in srgb, var(--c) 45%, transparent); }
+.gfx-row.gfx-main { --c: #e8483a; min-height: 3.8em; font-size: 1.15em; }
+.gfx-main:not(.focus)::before { background: linear-gradient(90deg, color-mix(in srgb, var(--c) 40%, rgba(14, 22, 44, 0.9)), rgba(14, 22, 44, 0.8) 70%); }
+.gfx-l { flex: 1; min-width: 0; line-height: 1.2; }
+.gfx-l em { display: block; width: max-content; margin-top: 0.2em; padding: 0 0.5em; border-radius: 1em; font-style: normal; font-size: 0.7em; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; background: rgba(128, 140, 170, 0.3); }
+.gfx-l em.due { background: #ffb347; color: var(--ink); }
+.gfx-c { display: flex; align-items: center; flex: none; }
+.gfx-arr { display: grid; place-items: center; width: 2.5em; height: 2.4em; border-radius: 50%; color: var(--gold); }
+.gfx-arr:hover { background: rgba(128, 140, 170, 0.28); }
+.gfx-row.focus .gfx-arr { color: #d8402f; }
+.gfx-arr .ico { width: 1em; height: 1em; pointer-events: none; }
+.gfx-arr .flip { transform: scaleX(-1); }
+.gfx-v { display: flex; flex-direction: column; align-items: center; gap: 0.3em; width: 8.6em; text-align: center; line-height: 1.1; }
+.gfx-v b { white-space: nowrap; }
+.gfx-pips { display: flex; gap: 2px; width: 100%; }
+.gfx-pips i { flex: 1; height: 0.3em; border-radius: 1px; background: rgba(128, 140, 170, 0.4); position: relative; }
+.gfx-pips i::after { content: ''; position: absolute; inset: -0.35em -1px; }
+.gfx-pips i.on { background: var(--gold); }
+.gfx-row.focus .gfx-pips i.on { background: var(--c); }
+
+.gfx-reset { margin: 0.8em 0 0.2em; }
+.gfx-help { min-height: 2.8em; padding: 0 0.8em; color: var(--mute); font-size: 0.92em; font-weight: 500; flex: none; }
+.gfx-note { flex: none; justify-content: space-between; background: rgba(60, 38, 20, 0.85); margin: 0 0.6em; }
+.gfx-note .act { min-width: 0; padding: 0.6em 1.3em; white-space: nowrap; }
+
+#ui > .gfx-fps { position: fixed; left: 0.8em; bottom: 0.8em; z-index: 30; pointer-events: none; padding: 0.25em 0.8em; border-radius: 2em; font-size: 0.8em; font-weight: 700; background: rgba(10, 16, 32, 0.72); color: #9be7a8; white-space: nowrap; }
+#ui > .gfx-fps[data-k='mid'] { color: var(--gold); }
+#ui > .gfx-fps[data-k='bad'] { color: #ff8f80; }
+
+@media (pointer: coarse) { .gfx-row { min-height: 44px; } .gfx-arr { width: 44px; height: 40px; } }
+@media (max-width: 700px) {
+  .overlay:has(.screen.gfxm) { place-items: end center; background: linear-gradient(0deg, rgba(8, 14, 32, 0.95) 60%, rgba(8, 14, 32, 0.5) 80%, transparent); }
+  .modal.screen.gfxm { width: 96vw; height: 78vh; margin: 0 0 1vh; }
+  .gfx-v { width: 7em; } .gfx-arr { width: 2.6em; }
+  .gfx-note { flex-wrap: wrap; }
+}
+@media (max-height: 560px) and (min-width: 560px) {
+  .overlay:has(.screen.gfxm) { place-items: center end; background: linear-gradient(270deg, rgba(8, 14, 32, 0.94), rgba(8, 14, 32, 0.8) 45%, transparent 75%); }
+  .modal.screen.gfxm { width: min(34em, 70vw); height: 96vh; margin-right: 2vw; }
+  .gfxm .body { gap: 0.3em; padding-top: 0.4em; } .gfxm header { padding-bottom: 0.4em; }
+  .gfx-help { min-height: 1.4em; font-size: 0.85em; }
+}
+
+/* Make room for the extra title entry. */
+.tbox:has(.tmenu [data-i='gfx']) h2 { margin-bottom: 1.6em; }
+.tmenu:has([data-i='cont']):has([data-i='gfx']) { gap: 0.15em; }
+.tmenu:has([data-i='cont']):has([data-i='gfx']) button { padding-block: 0.45em; }
+@media (max-height: 460px) and (min-width: 560px) { .tbox:has(.tmenu [data-i='gfx']) h2 { margin-bottom: 0.6em; } }

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { bootQuality } from './gfx/presets.js';
 import { rng, noise } from '../core.js';
 
 // Shared contract for the upgraded graphics. Every module under src/hd builds on this.
@@ -7,7 +8,7 @@ const params = new URLSearchParams(typeof location === 'undefined' ? '' : locati
 const LEVELS = { low: 0.4, medium: 0.7, high: 1, ultra: 1.4 };
 const level = params.has('low') ? 'low' : LEVELS[params.get('q')] ? params.get('q') : 'high';
 // k scales counts and distances: 0.4 low, 0.7 medium, 1 high, 1.4 ultra.
-export const QUALITY = { level, k: LEVELS[level], low: level === 'low' };
+export const QUALITY = bootQuality(params, { level, k: LEVELS[level], low: level === 'low' }); // `level` is the device default; see gfx/presets.js
 
 export const ctx = { renderer: null };
 
