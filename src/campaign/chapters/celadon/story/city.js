@@ -71,7 +71,7 @@ export default function story(api) {
   }, { when: () => !flag(F.bloom + i) }));
 
   // ---------- townsfolk ----------
-  talker(A, 'cel_shopper', 'Shopper', 'elle', AT.shopper, 'Five floors of shopping and I still spend an hour choosing a Poké Ball.');
+  talker(A, 'cel_shopper', 'Shopper', 'elle', AT.shopper, 'A whole department store of wonders and I still spend an hour choosing a Poké Ball.');
   talker(A, 'cel_stroller', 'Stroller', 'gentleman', AT.stroller, 'On bright mornings a rainbow hangs over this fountain. That is how the city earned its nickname.', { wander: 3 });
   talker(A, 'cel_gossip', 'Gossip', 'coral', AT.gossip, () => (flag('scope') ? 'Did you hear? A whole secret base under the Game Corner! I always said the carpet was suspicious.' : 'Have you noticed? Coins go into that Game Corner and never come out. Something fishy is going on.'));
   talker(A, 'cel_lookout', 'Shady Character', 'rocket2', AT.lookout, 'What are you staring at? This is a perfectly ordinary arcade. Keep walking.', { when: () => !flag('scope') });

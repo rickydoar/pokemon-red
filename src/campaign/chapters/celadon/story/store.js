@@ -21,7 +21,7 @@ export default function story(api) {
     }
     await counter(api, 'Gem Dealer', 'Stones to unlock hidden potential.', [['waterstone', 2100], ['thunderstone', 2100], ['firestone', 2100], ['leafstone', 2100], ['moonstone', 2100]]);
   } });
-  api.npc(A, 'cel_tms', 'TM Specialist', 'nerd2', AT.tms, { r: 3.8, talk: () => counter(api, 'TM Specialist', 'Rare techniques, freshly imported. Each one works forever.', [['tm_brickbreak', 6000], ['tm_shadowball', 8000]]) });
+  api.npc(A, 'cel_tms', 'TM Specialist', 'nerd2', AT.tms, { r: 3.8, talk: () => counter(api, 'TM Specialist', 'Techniques you may have missed on the road. Each disc works forever.', [['tm_brickbreak', 8000], ['tm_shadowball', 10000], ['tm_swordsdance', 10000]]) });
   api.npc(A, 'cel_drinks', 'Soda Jerk', 'kid3', AT.drinks, { r: 3.8, talk: () => counter(api, 'Soda Jerk', 'Ice-cold bundles from the rooftop machines!', [['superpotion', 1800, 3], ['hyperpotion', 3000, 3], ['fullheal', 600, 3], ['ether', 1400, 2]]) });
   api.talker(A, 'cel_shop1', 'Shopper', 'beauty', AT.shopper1, 'I came in for one Potion. I am leaving with six hats. This store is dangerous.');
   api.talker(A, 'cel_shop2', 'Collector', 'oldman', AT.shopper2, ['A Leaf Stone turns Gloom into Vileplume and Weepinbell into Victreebel.', 'Erika keeps a whole drawer of them. Or so the rumour goes.']);

@@ -167,7 +167,7 @@ export default {
     { id: 'cel_f_orchard', at: [80, -58], item: 'leafstone', hide: 'tree', text: 'You shake the oldest tree in the orchard. Something green tumbles down…' },
     { id: 'cel_f_gazebo', at: [100, 39], item: 'hyperpotion', n: 2, hide: 'flowers' },
     { id: 'cel_f_isle', at: [-69, 11], item: 'rarecandy', n: 2, hide: 'stump', text: 'You reach into the stump on the little island…' },
-    { id: 'cel_f_shrine', at: [-25, -74], item: 'tm_swordsdance', hide: 'rock', text: 'Behind the mossy garden stone lies a lacquered box…' },
+    { id: 'cel_f_shrine', at: [-25, -74], item: 'thunderstone', hide: 'rock', text: 'Behind the mossy garden stone lies a lacquered box…' },
     { id: 'cel_f_rest', at: [-117, 41], item: 'nugget', hide: 'crate' },
     { id: 'cel_f_garden', at: [-36, 50], item: 'revive', n: 2, hide: 'bush' },
     { id: 'cel_f_store', at: [-66, -57], item: 'ether', hide: 'barrel', text: 'A delivery barrel behind the Department Store. Inside…' },

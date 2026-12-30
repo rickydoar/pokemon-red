@@ -41,7 +41,7 @@ export default function story(api) {
 
   api.talker(A, 'cel_designer', 'Game Designer', 'nerd', AT.designer, () => (flag('scope')
     ? ['You took down Team Rocket? Incredible. I\'m writing that into the next chapter.']
-    : ['We make games up here! Well, down here. The stairs are being redesigned.', 'My advice as a designer: if a Rocket grunt guards a poster, look behind the poster.']));
+    : ['We make games in here! Rent is cheap and the landlady brings tea.', 'My advice as a designer: if a Rocket grunt guards a poster, look behind the poster.']));
   api.talker(A, 'cel_artist', 'Graphic Artist', 'lass2', AT.artist, ['I drew every tree in this city. Then the director asked for "a few more blossoms."', 'There are now four hundred. I counted.']);
   api.npc(A, 'cel_director', 'Director', 'gentleman', AT.director, { talk: async () => {
     const n = Object.values(api.G.S.dex).filter((v) => v === 2).length;
