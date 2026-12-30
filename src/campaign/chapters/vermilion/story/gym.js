@@ -38,6 +38,9 @@ export default function story(api) {
       'The second switch is always in a can right next to the first: left, right, in front or behind. Guess wrong and both locks reset!'];
   });
 
+  // the scenery starts dark on every visit
+  api.onEnter(A, (area) => { const l = state(); if (l.found && !barrierOpen()) area.onEvent?.('lock1', l.first); });
+
   const search = async (i) => {
     const l = state();
     if (barrierOpen()) return say('', 'Just ordinary trash now.');
@@ -55,10 +58,9 @@ export default function story(api) {
     if (i === l.first) return say('', 'The first switch is already on. The other one is in a can right beside this one.');
     if (i === l.second) {
       api.event('open', i); api.sfx('surge'); G.warpFlash('#fff2a0');
-      await say('', 'Click! The second electric lock opened!');
-      const b = G.area.camp.blocks[0], v = G.area.blockViews?.get(b);
-      if (v) await v.clear(); else await api.wait(0.8);
       api.mark(OPEN);
+      await say('', 'Click! The second electric lock opened!');
+      await api.wait(1);
       return say('', 'The barrier powered down. The way to Lt. Surge is open!');
     }
     l.misses++;
