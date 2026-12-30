@@ -45,8 +45,8 @@ export async function triumph(B, L, G, { S, drive, card, CREST }) {
   // Frame the pair above the caption, in the lens the director will really use.
   const left = (me ? me.obj.position.x : -1) - 0.7, right = e ? P.c.obj.position.x + w * 0.9 : 0.5, cx = (left + right) / 2;
   const top = Math.max(2.3, e ? Math.min(e.hi, 5) : 0), tv = Math.tan(((B.director.fit?.(38) ?? 38) * Math.PI) / 360);
-  const span = Math.max(top / (port ? 0.45 : 0.62), (right - left) / (port ? 1.05 : 0.85) / aspect, 4), d = span / (2 * tv);
-  const ly = top * 0.5 - span * (port ? 0.08 : 0.1), at = V(cx, 1.3, 0.4);
+  const span = Math.max(top / (port ? 0.45 : 0.56), (right - left) / (port ? 1.05 : 0.85) / aspect, 4), d = span / (2 * tv);
+  const ly = top * 0.5 - span * (port ? 0.08 : 0.09), at = V(cx, 1.3, 0.4);
   const c = card(B, 'award c-' + L.rank, `<small>${esc(L.won.kick)}</small><h1>${esc(L.won.title)}</h1>${CREST}<p>${esc(champ ? `${G.S.name} is the Champion of Kanto!` : L.won.line)}</p>${L.seat ? seats(L.seat, true) : ''}`, L.col || '#' + pal[1].toString(16).padStart(6, '0'));
   (G.log ||= []).push(L.won.line);
   snd(champ ? 'badge' : 'level'); B.cheer?.(1.5);

@@ -1,5 +1,4 @@
 // Procedural music and sound effects. All melodies are original.
-import { campaignTick, campaignSfx, hasCampaignMusic } from './campaign/ui/music.js';
 let ctx, master, musicBus, sfxBus, noiseBuf, current = null, step = 0, nextT = 0;
 export const audio = { muted: false, silent: false };
 
@@ -102,6 +101,7 @@ function schedule() {
 }
 
 // Later campaign tracks and effects live in campaign/ui/music.js.
+import { campaignTick, campaignSfx, hasCampaignMusic } from './campaign/ui/music.js';
 for (const [k, f] of Object.entries(campaignSfx(() => ctx, () => sfxBus))) SFX[k] ||= f;
 export const currentMusic = () => current ?? null;
 export const hasMusic = (name) => Object.hasOwn(SONGS, name) || hasCampaignMusic(name);
