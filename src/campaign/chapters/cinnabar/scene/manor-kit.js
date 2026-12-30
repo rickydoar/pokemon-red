@@ -23,7 +23,7 @@ const NONE = [0, 0, 0, 0];
 const CIVIC = { 2: F.metal, 6: F.soft, 7: F.pulse, 8: F.marble, 9: 0 };
 
 export class MKit extends CKit {
-  constructor(seed) { super(seed); this.cut = NONE; this.marks = []; this.age = null; }
+  constructor(seed) { super(seed); this.cut = NONE; this.marks = []; }
   /** Everything built from here on follows this cutaway anchor. */
   tag(c = NONE) { this.cut = c; this.marks.push([this.n, c]); return this; }
   m(c, fx = 0, layer = 'plain') { this.mat(c, layer, CIVIC[fx] ?? fx); return this; }
@@ -150,23 +150,22 @@ export function createManor(ctx, fl, o) {
   g.setTransform(ppm, 0, 0, ppm, -box[0] * ppm, -box[1] * ppm);
 
   const group = new THREE.Group(); group.name = 'manor-' + fl;
-  const beams = [], anims = [], movers = [], pending = [];
+  const beams = [], anims = [], pending = [];
   let cur = NONE;
 
   const R = {
-    A, D, fl, plan, rects, K, S, T, G, DK, O, FL, flora, atlas, motes, bake, g, group, beams, edge, R: rng(seed * 7 + 1), H: o.H || 4, o,
+    A, D, fl, plan, used: [], K, S, T, G, DK, O, FL, flora, atlas, motes, bake, g, group, beams, edge, R: rng(seed * 7 + 1), H: o.H || 4, o,
     rnd: (a = 0, c = 1) => a + (c - a) * R.R(),
     pick: (l) => l[Math.floor(R.R() * l.length)],
     world: (x, y, z) => K.world(x, y, z).toArray(),
     at(x, y, z, ry, fn, rx = 0, rz = 0, s = 1) { for (const k of kits) k.push(x, y, z, ry, rx, rz, s); fn(); for (const k of kits) k.pop(); },
     tag(c = NONE) { cur = c; for (const k of [K, S, T, G]) k.tag(c); flora.tag(c); },
-    get cut() { return cur; },
 
     /** Work on a wall of the current room. `w` is the world coordinate along that wall. */
     wall(side, w, fn, off = 0, mode = 2) {
       const f = sideFrame(plan.rooms[R.room], side), lx = f.at(w);
       const c = Math.cos(f.ry), s = Math.sin(f.ry), x = f.x + lx * c, z = f.z - lx * s;
-      const prev = cur;
+      const prev = cur; R.used.push([x, z]);
       R.tag(mode ? [x, z, f.nx * mode, f.nz * mode] : NONE);
       R.at(x + f.nx * off, 0, z + f.nz * off, f.ry, fn);
       R.tag(prev);
@@ -175,7 +174,7 @@ export function createManor(ctx, fl, o) {
     against(side, w, width, depth, fn, opt = {}) {
       const f = sideFrame(plan.rooms[R.room], side), lx = f.at(w), c = Math.cos(f.ry), s = Math.sin(f.ry);
       const off = depth / 2 + (opt.gap ?? 0.05), x = f.x + lx * c + f.nx * off, z = f.z - lx * s + f.nz * off;
-      const prev = cur;
+      const prev = cur; R.used.push([x - f.nx * off, z - f.nz * off]);
       if (opt.tall !== false) R.tag([x - f.nx * off, z - f.nz * off, f.nx * 2, f.nz * 2]);
       R.put(x, z, f.ry + (opt.turn || 0), width, depth, fn, opt);
       R.tag(prev);
@@ -214,8 +213,7 @@ export function createManor(ctx, fl, o) {
     light(x, z, col, power = 1, r = 6, through) { const p = K.world(x, 0, z); bake.light(p.x, p.z, col, power, r, through); },
     lamp(x, y, z, col, r = 3, k = 0.5) { R.light(x, z, col, k * 1.6, r * 1.5); },
     glow(x, y, z, col = 0xffb060, size = 0.8, k = 0.35, flick = 0.05, grp = 0) { motes.add(0, R.world(x, y, z), col, size, { k, a: flick, grp, cut: cur }); },
-    sprite(kind, x, y, z, col, size, opt = {}) { motes.add(kind === 3 ? 0 : kind === 7 ? 2 : kind === 1 ? 5 : kind === 2 ? 4 : 3, R.world(x, y, z), col, size, { ...opt, cut: cur }); },
-    many(kind, n, x, y, z, col, size, opt = {}) { motes.many(kind === 2 ? 4 : kind === 1 ? 5 : 3, n, R.world(x, y, z), col, size, { ...opt, cut: cur }); },
+    many(kind, n, x, y, z, col, size, opt = {}) { motes.many(3, n, R.world(x, y, z), col, size, { ...opt, cut: cur }); },
     fx(kind, n, x, y, z, col, size, opt = {}) { motes.many(kind, n, R.world(x, y, z), col, size, { ...opt, cut: cur }); },
     /** Dusty sunlight through a hole in the roof, landing at (x, z). */
     shaft(x, z, r = 2, k = 1, col = o.shaftCol || 0xffc888) {
@@ -277,15 +275,8 @@ export function createManor(ctx, fl, o) {
       FL.fx = style; FL.phase = wear; FL.c = [1, 1, 1];
       for (const i of FL.flat(x0, z0, x1, z1, y)) FL.rawUV(i, (FL.P[i * 3] - box[0]) / (box[2] - box[0]), 1 - (FL.P[i * 3 + 2] - box[1]) / (box[3] - box[1]));
     },
-    /** Cozy movers are baked in place; pass live to animate one. */
-    mover(x, y, z, build, fn, live) {
-      if (!live) { K.push(x, y, z); build(K); K.pop(); return null; }
-      const k = new MKit(seed + 40 + movers.length); build(k);
-      const piv = new THREE.Group(); K.M.decompose(piv.position, piv.quaternion, piv.scale);
-      const m = new THREE.Mesh(k.geometry()); m.position.set(x, y, z); m.receiveShadow = true; piv.add(m); group.add(piv); movers.push(m);
-      if (fn) anims.push((dt, t) => fn(m, t, dt));
-      return m;
-    },
+    /** Cozy movers are baked in place to save draw calls. */
+    mover(x, y, z, build) { K.push(x, y, z); build(K); K.pop(); return null; },
     anim: (f) => anims.push(f),
     later: (f) => pending.push(f),
 
@@ -299,7 +290,6 @@ export function createManor(ctx, fl, o) {
       split(S, mat, false, 0);
       split(O, mat, false, 0);
       if (DK.n) { const me = add(DK.geometry(), mat, true); me.customDepthMaterial = doorDepth(u); me.frustumCulled = false; }
-      for (const m of movers) m.material = mat;
       if (T.n) add(T.geometry(), artMat(u, atlas.texture()), false);
       const fg = flora.build();
       if (fg) { const lm = leafMat(u, o.leaf ?? 1); add(fg, lm, false); }

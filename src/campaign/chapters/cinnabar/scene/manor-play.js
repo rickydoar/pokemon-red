@@ -36,7 +36,7 @@ export function shutter(R, d, lab) {
       R.glow(x, H + 0.9, 0, 0xffffff, 1.3, 0.55, 0.05, A ? 2 : 3);
     }
     // threshold
-    K.s(0x24222a, 'stone'); K.flat(-hw, -half, hw, half, 0.015);
+    K.s(0x3a3640, 'stone'); K.flat(-hw, -half, hw, half, 0.015);
     K.lit([0.4, 0.4, 0.4], 1, glow);
     for (const z of [-1, 1]) {
       K.flat(-hw + 0.1, z * (half - 0.05), hw - 0.1, z * (half + 0.12), 0.03);
@@ -94,10 +94,10 @@ function diary(R, i, y, z = 0.05, tilt = 0.25) {
     K.s(0x7a2a2a, 'cloth'); K.box(0, 0.02, 0, 1.16, 0.05, 0.8, { b: 0.015 });
     K.s(C.gold, 'plain', F.metal); for (const a of [-1, 1]) for (const b of [-1, 1]) K.box(a * 0.54, 0.03, b * 0.36, 0.1, 0.06, 0.1, { b: 0 });
     K.s(0xe8dcc0); K.box(0, 0.07, 0, 1.06, 0.07, 0.72, { b: 0.01 });
-    R.cloth('diary', PAINT.diary, 1.45, 10, 1, (u, v) => [(u - 0.5) * 1.04, 0.11 + Math.sin(Math.abs(u - 0.5) * 2 * PI * 0.8) * 0.05, (0.5 - v) * 0.7], { mode: 1, k: 1.15, px: 256 });
+    R.cloth('diary', PAINT.diary, 1.45, 10, 1, (u, v) => [(u - 0.5) * 1.04, 0.11 + Math.sin(Math.abs(u - 0.5) * 2 * PI * 0.8) * 0.05, (0.5 - v) * 0.7], { mode: 1, k: 0.85, px: 256 });
     K.s(0xc83a3a, 'cloth'); K.box(0.08, 0.12, 0.3, 0.06, 0.01, 0.5, { b: 0 });
   }, tilt);
-  R.glow(0, y + 0.3, z, 0xffe0a0, 1.3, 0.4, 0.1, 6 + i);
+  R.glow(0, y + 0.3, z, 0xffe0a0, 1.2, 0.25, 0.1, 6 + i);
   R.fx(3, 10, 0, y + 0.2, z, 0xffe8b0, 0.09, { a: 1.6, b: 0.5, k: 2.2, grp: 6 + i });
   R.light(0, 0.4, 0xffd8a0, 1.1, 4.5);
 }
@@ -163,7 +163,7 @@ export function drive(R, o = {}) {
     switch(on) {
       const P = G.player; let best = [P.x, P.z], bd = 1e9;
       for (const s of R.statues) { const d = Math.hypot(s[0] - P.x, s[1] - P.z); if (d < bd) { bd = d; best = s; } }
-      burst(best[0], 2.2, best[1], (on ?? switched()) ? DOOR_COL.b : DOOR_COL.a, 2.2);
+      burst(best[0], 2.2, best[1], (on ?? switched()) ? DOOR_COL.b : DOOR_COL.a, 1.6);
     },
     release() { burst(G.player.x, 1.2, G.player.z, 0xffd890, 3); POST.flash = Math.max(POST.flash, 0.25); POST.flashColor.set(0xffe0b0); },
   };
@@ -186,6 +186,8 @@ export function drive(R, o = {}) {
       const ts = st.found || d < 4.2 ? 1 : 0.06, tv = st.found ? 1 : d < 4.2 ? 0.35 : 0;
       st.s = snap ? ts : toward(st.s, ts, dt * 1.6); st.rev = snap ? tv : damp(st.rev, tv, 3, dt);
       u.uMnReveal.value = st.rev;
+      // whoever waits inside stays out of sight until the vault is found
+      if (st.rev < 0.5 && G.area === A) for (const n of G.npcs) if (n.obj && n.x < S.rect[2] && n.z > S.rect[1] && n.z < S.rect[3]) n.obj.visible = false;
     }
     u.uMnDoor.value.set(ease.io(st.a), ease.io(st.b), ease.io(st.s), st.rel);
     if (st.wave > 0) { st.wave += dt; if (st.wave > 1.8) st.wave = 0; }

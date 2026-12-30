@@ -1,6 +1,6 @@
 import { F, mul, mix, HP, TAU, seg } from './manor-kit.js';
 import { PAINT } from './manor-art.js';
-import { f, sci, curve, sag } from './manor-props.js';
+import { f, sci, curve } from './manor-props.js';
 
 // Equipment of the sealed research wing. Pieces stand at the origin facing +Z.
 
@@ -9,24 +9,22 @@ const metal = (K, c = L.mid) => K.s(c, 'plain', F.metal);
 const enamel = (K, c = L.enamel) => K.s(c, 'plain', F.gloss);
 
 export function glassCyl(R, x, y, z, r, h, col = 0xbfe8ff, a = 0.05) { const G = R.G; G.mat(col, 'plain', a); G.phase = 0; G.lathe(x, y, z, [[r, 0], [r, h]], seg(18, 10)); }
-export function glassBox(R, x, y, z, w, h, d, col = 0xbfe8ff, a = 0.05) { const G = R.G; G.mat(col, 'plain', a); G.phase = 0; G.box(x, y, z, w, h, d, { b: 0, skip: 'y' }); }
 
 export function fluid(R, x, y, z, r, h, col, k = 1) { const G = R.G; G.mat(mul(col, k), 'plain', 0); G.phase = -1; G.cyl(x, y, z, r, r, h, seg(18, 10), { b: 0 }); G.phase = 0; }
 
 /** Jagged ring of broken glass. keep(a) -> height 0..1 left standing at angle a. */
-export function brokenGlass(R, x, y, z, r, h, keep, col = 0xc8b0ff, hang = false, rim = 0) {
-  const G = R.G, K = R.K, n = Math.max(9, Math.round(r * (rim ? 6 : 9))), dir = hang ? -1 : 1;
+export function brokenGlass(R, x, y, z, r, h, keep, col = 0xc8b0ff, hang = false) {
+  const G = R.G, n = Math.max(9, Math.round(r * 9)), dir = hang ? -1 : 1;
   const P = (a, t, o = 0) => [x + Math.cos(a) * (r + o), y + dir * t * h, z + Math.sin(a) * (r + o)];
   for (let i = 0; i < n; i++) {
     const a0 = (i / n) * TAU, a1 = ((i + 1) / n) * TAU, am = a0 + (a1 - a0) * R.rnd(0.25, 0.75);
     const k = Math.min(1, keep(am) * R.rnd(0.55, 1.3)), base = Math.min(k, 0.04 + k * R.rnd(0.2, 0.5));
     if (k < 0.03) continue;
-    G.mat(col, 'plain', rim ? 0.22 : 0.16); G.phase = 1;
+    G.mat(col, 'plain', 0.16); G.phase = 1;
     const v = (a, t, e, o = 0) => G.rawUV(G.v(...P(a, t, o), Math.cos(a), 0, Math.sin(a)), a * r, e);
     const o = R.rnd(0, 0.12) * r * (1 - Math.min(1, k));
     const A = v(a0, 0, 0), B = v(a1, 0, 0), C = v(a1, base, 0.5), D = v(a0, base, 0.5), T = v(am, k, 1, o);
     G.quad(A, B, C, D); G.otri(D, C, T);
-    if (rim) { K.lit(col, rim, F.soft); K.rod(P(a0, base), P(am, k, o), 0.03, 0.015, 3); K.rod(P(am, k, o), P(a1, base), 0.015, 0.03, 3); }
   }
   G.phase = 0;
 }
@@ -278,4 +276,3 @@ export function officeDesk(R, col = L.teal, mode = 2) {
   f.paperStack(K, 0.6, 0.94, 0, 5); f.mug(K, 0.9, 0.94, 0.3, 0xc8c0b0);
   R.light(0, 0.8, col, 0.7, 4.5);
 }
-export function hanging(K, a, b, drop = 0.8, n = 3) { for (let i = 0; i < n; i++) { K.s(i % 2 ? 0x3a2a40 : 0x22242c, 'plain', F.gloss); K.tube(sag([a[0], a[1] - i * 0.08, a[2]], [b[0], b[1] - i * 0.05, b[2]], drop + i * 0.25, 10), 0.035, 4); } }

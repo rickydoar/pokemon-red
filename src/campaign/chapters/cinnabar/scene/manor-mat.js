@@ -8,7 +8,7 @@ import { rng, clamp } from '../../../../core.js';
 // Surfaces, baked light and effects of the Pokémon Mansion.
 
 // 0..17 match the cozy interior kit, so its furniture drops straight in.
-export const F = { ...CF, eye: 20, doorA: 21, doorB: 22, ember: 23, marble: 24, panel: 25, soft: 26, char: 27, paintA: 28, paintB: 29, flicker: 30, scorch: 31, stripe: 32, hazard: 33, damask: 34, moss: 35, grate: 36, holo: 37, void: 38, key: 39 };
+export const F = { ...CF, eye: 20, doorA: 21, doorB: 22, ember: 23, marble: 24, panel: 25, soft: 26, char: 27, paintA: 28, paintB: 29, flicker: 30, scorch: 31, stripe: 32, hazard: 33, damask: 34, holo: 37, void: 38, key: 39 };
 
 // `a` shutters stand open while the eyes glow dimly, `b` shutters while they blaze.
 export const DOOR_COL = { a: 0x2f8cff, b: 0xff5a1e };
@@ -111,7 +111,7 @@ export function manorUniforms(bake, o = {}) {
 }
 
 // Walls and tall furniture between the camera and the player sink to a low curb.
-// aC: anchor xz, inward normal * mode (0 none, 1 wall body, 2 wall dressing, 3 free-standing).
+// aC: anchor xz, inward normal * mode (0 none, 1 wall body, 2 wall dressing, 3 free-standing, 4 landmark, 5 door posts).
 const CUT = /* glsl */`
 uniform vec4 uMnFocus; uniform vec4 uMnView;
 float mnCut(vec4 c){
@@ -293,8 +293,8 @@ if (fx == 10. || fx == 32. || fx == 34. || fx == 31.) {
   alb0 *= mix(.7, 1., smoothstep(.03, .1, min(e.x, e.y))) * (.92 + .14 * h);
   float n1 = texture2D(uNoise, wq * vec2(.12, .1)).g, n2 = texture2D(uNoise, wq * vec2(.5, .14)).a;
   float sc = n1 * .8 + n2 * .35 + (P.y - 1.8) * .14 + (vS.w - .5) * .7;
-  if (h > .93 && n1 > .45) alb0 = vec3(.16, .14, .14) * (.7 + n2 * .6);
-  alb0 = mix(alb0, vec3(.04, .035, .04), smoothstep(.72, .95, sc) * .9);
+  if (h > .96 && n1 > .5) alb0 = vec3(.2, .17, .16) * (.7 + n2 * .6);
+  alb0 = mix(alb0, alb0 * vec3(.25, .2, .2), smoothstep(.7, 1.05, sc) * .85);
 } else if (fx == 15.) {
   vec2 g = vec2(wu / .5, P.y / .24); g.x += mod(floor(g.y), 2.) * .5;
   vec2 f = fract(g); vec2 e = min(f, 1. - f) * vec2(2., 1.);
@@ -337,13 +337,6 @@ if (fx == 10. || fx == 32. || fx == 34. || fx == 31.) {
 } else if (fx == 33.) {
   float s = step(.5, fract((P.x + P.z) * 1.6 + P.y * 1.6));
   alb0 = mix(vec3(.04, .04, .05), alb0, s);
-} else if (fx == 35.) {
-  float n = texture2D(uNoise, P.xz * .3 + P.y * .25).r;
-  float up = smoothstep(.1, .7, vN0.y + (n - .5) * 1.2);
-  alb0 = mix(alb0, vec3(.12, .22, .05) * (.7 + .6 * n), up * .85);
-} else if (fx == 36.) {
-  vec2 g = fract(vT * 6.);
-  alb0 *= mix(.25, 1., step(.3, g.x) * step(.3, g.y));
 }
 diffuseColor.rgb = alb0;
 `;
@@ -406,8 +399,8 @@ export function surfaceMat(u) {
   return toon({
     vertexColors: true, key: 'manor-surf', fog: false,
     uniforms: { uSurf: { value: surfaceArray() }, ...u },
-    vhead: SURF_V + 'varying vec3 vN0;', vert: SURF_VERT + 'vN0 = objectNormal;',
-    fhead: `uniform highp sampler2DArray uSurf; varying vec4 vS; varying vec2 vT; varying float vCut; varying float vY0; varying vec3 vN0; ${LIGHT}`,
+    vhead: SURF_V, vert: SURF_VERT,
+    fhead: `uniform highp sampler2DArray uSurf; varying vec4 vS; varying vec2 vT; varying float vCut; varying float vY0; ${LIGHT}`,
     frag: SURF_FRAG, outc: SURF_OUT,
   });
 }
@@ -439,10 +432,11 @@ export function artMat(u, map) {
         float n = texture2D(uNoise, vHdW.xz * .13).r * .65 + texture2D(uNoise, vHdW.xz * .45).a * .35;
         vec2 q = vec2(-vS.x - 1., vS.y), e = min(q, 1. - q);
         float edge = min(e.x, e.y);
-        float t = n - (vS.w - .5) * .3 - (1. - smoothstep(0., .05, edge)) * .08;
-        if (t < .16) discard;
-        diffuseColor.rgb *= mix(vec3(.15, .1, .09), vec3(1.), smoothstep(.16, .3, t));
-        diffuseColor.rgb *= .85 + .25 * texture2D(uNoise, vHdW.xz * .05).g;
+        float t = n - (vS.w - .5) * .2 - (1. - smoothstep(0., .06, edge)) * .12;
+        if (t < .2) discard;
+        diffuseColor.rgb *= mix(vec3(.12, .09, .08), vec3(1.), smoothstep(.2, .36, t));
+        float worn = texture2D(uNoise, vHdW.xz * .07 + .2).g;
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(.33))) * vec3(1.1, 1., .9), .25) * (.6 + .5 * worn);
       }`,
     outc: /* glsl */`
       mnSh = hdShadow;
@@ -461,7 +455,7 @@ export function artMat(u, map) {
 }
 
 /**
- * Floor. `map` holds the painted layout; aS.z is the pattern, aS.w its wear, aS.xy the room-local offset.
+ * Floor. `map` holds the painted layout; aS.z is the pattern, aS.w its wear.
  * 0 planks, 1 parquet, 2 checker marble, 3 flagstone, 4 small tiles, 5 lab tiles, 6 metal plate, 7 concrete, 8 crosswise planks
  */
 export function floorMat(u, map) {
@@ -577,7 +571,7 @@ export function glassMat(u) {
     uniforms: { ...u }, vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide,
     vertexShader: `attribute vec4 aS; attribute vec4 aC; varying vec3 vW; varying vec3 vN; varying vec3 vC; varying vec4 vS; varying vec2 vU; varying float vCut; ${CUT}
       void main(){ vW = position; vN = normal; vC = color; vS = aS; vU = uv; float k = mnCut(aC); vCut = k > 0. ? mnCutH(k) : 100.; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }`,
-    fragmentShader: `uniform vec3 uMnSky; uniform float uEvent; varying vec3 vW; varying vec3 vN; varying vec3 vC; varying vec4 vS; varying vec2 vU; varying float vCut;
+    fragmentShader: `uniform float uEvent; varying vec3 vW; varying vec3 vN; varying vec3 vC; varying vec4 vS; varying vec2 vU; varying float vCut;
       void main(){
         if (vW.y > vCut) discard;
         vec3 V = normalize(cameraPosition - vW), N = normalize(vN);
@@ -734,7 +728,7 @@ export class Motes {
           else if (grp > 4.5) al *= 1. - uMnDoor.w;
           float ck = mnCut(aC); if (ck > 0.) al *= 1. - ck * step(1., position.y);
           vec2 e = max(uMnHide.xy - position.xz, position.xz - uMnHide.zw);
-          al *= mix(uMnReveal, 1., smoothstep(-.2, .6, max(e.x, e.y)));
+          al *= mix(uMnReveal * uMnReveal, 1., smoothstep(-.2, .6, max(e.x, e.y)));
           vec3 toC = cameraPosition - p; float d = length(toC);
           al *= 1. - smoothstep(uMnFogR.x, uMnFogR.y, d);
           if (kind < .5) p += toC / max(d, 1e-3) * min(size * .4, .8);

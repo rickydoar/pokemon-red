@@ -4,7 +4,8 @@ import { F, mul, mix, PI, HP, TAU, cnt, seg, Q, ART } from './manor-kit.js';
 import { buildShell, blot, runs } from './manor-shell.js';
 import { PAINT } from './manor-art.js';
 import * as P from './manor-props.js';
-import { f, sci, curve, sag } from './manor-props.js';
+import { sag, curve } from '../../../../hd/town/kit.js';
+import { f, sci } from './manor-props.js';
 import * as E from './manor-lab.js';
 import { L } from './manor-lab.js';
 
@@ -175,7 +176,7 @@ function cells(R, K) {
   R.against('e', -21, 2.6, 1.0, () => E.console_(R, 2.6, L.violet, 1, { dead: 0 }), low);
   boardW(R, 'e', -21, 'holo1', PAINT.holo(1), 3.1, 2.4, 1.4, { lit: true, light: L.violet });
   R.against('s', -25, 2.4, 0.9, () => E.mainframe(R, 2.2, 2.6, L.violet, 2));
-  claws(R, 'n', -13.5, 2.2); claws(R, 'n', -23.6, 2.4);
+  claws(R, 'n', -13.8, 2.2); claws(R, 'w', -21.5, 2.4);
   // restraint chair
   R.put(-14.2, -12.9, -2.2, 1.2, 1.2, () => {
     K.s(L.dark, 'plain', F.metal); K.cyl(0, 0, 0, 0.5, 0.3, 0.5, 10); K.box(0, 0.6, 0, 0.9, 0.15, 0.9, { b: 0.04 }); K.rbox(0, 1.3, -0.45, 0.9, 1.4, 0.15, -0.15, 0, 0, { b: 0.04 });
@@ -184,6 +185,12 @@ function cells(R, K) {
   });
   E.cable(K, [[-14.2, -12.9], [-13, -12.6], [-12.2, -12.8]]);
   lampW(R, 'n', -16.5, L.violet, true);
+  R.put(-22.5, -10.5, 0.5, 2.2, 1.0, () => E.gurney(R, false));
+  for (const [x, z] of [[-27.3, -23.3], [-12.8, -23.3]]) R.round(x, z, 0.4, () => E.canister(R, L.violet));
+  E.puddle(R, -23.3, -12.8, 1.2, L.teal, 0.3);
+  K.s(L.dark, 'plain', F.metal); for (let i = 0; i < 5; i++) { K.push(-22.5 + i * 0.5, 0.06, -14.5 + Math.sin(i) * 0.6, i * 1.3); K.rod([-0.8, 0, 0], [0.8, 0, 0.2], 0.04, 0.04, 5); K.pop(); }
+  R.wall('s', -25, () => E.sign(R, 'HOLDING', 3.4, 2.4, '#b080ff'));
+  pipesW(R, 'e', -16, 14, 3.95);
   R.light(-19, -16, 0x7050c0, 0.7, 10);
   R.fx(6, 5, -20, 0.6, -16, 0x8060ff, 3, { k: 0.12, spread: [4, 0, 4] });
   P.debris(K, -22, -13, 2.5, 14, [0x6a6e7c, 0x4a4e5a]);
@@ -233,13 +240,47 @@ function greatTank(R) {
   K.lit(L.violet, 1.1, F.flow); K.cyl(0, 0.52, 0, 2.1, 2.09, 0.12, n, { top: false });
   for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; K.s(L.mid, 'plain', F.metal); K.rbox(Math.cos(a) * 2.2, 0.45, Math.sin(a) * 2.2, 0.3, 0.7, 0.3, 0, -a, 0); }
   // remaining fluid
-  K.lit(L.violet, 0.75, F.liquid); K.cyl(0, y0, 0, r * 0.97, r * 0.97, 0.3, n, { b: 0 });
-  // most of the glass is blown out; a crown of shards survives at the back
-  const back = (a) => 0.12 + 0.7 * smooth(0.3, -0.9, Math.cos(a - HP));
-  E.brokenGlass(R, 0, y0, 0, r, h, back, 0x9a80f0, false, 0.9);
-  E.brokenGlass(R, 0, y1, 0, r, h, (a) => 0.08 + 0.2 * smooth(0.5, -0.9, Math.cos(a - HP)), 0x9a80f0, true, 0.7);
+  K.lit(L.violet, 0.55, F.liquid); K.cyl(0, y0, 0, r * 0.97, r * 0.97, 0.2, n, { b: 0 });
+  // the back half survives around a blast hole; the front is gone but for stubs
+  {
+    const G = R.G, n = 22, col = 0x8a78e8, J = Array.from({ length: n }, (_, i) => (i % 2 ? 1 : -0.6) * R.rnd(0.02, 0.16)), J2 = Array.from({ length: n }, (_, i) => (i % 2 ? -1 : 0.6) * R.rnd(0.02, 0.14));
+    const lo = [], hi = [];
+    for (let i = 0; i <= n; i++) {
+      const a = (i / n) * TAU, d = Math.cos(a - HP), j = i % n, tooth = J[j];
+      const hole = smooth(-0.75, 0.2, d + 0.25 * Math.sin(a * 2 + 1));
+      lo.push(Math.max(0.03, Math.min(0.6, 0.55 - hole * 0.5 + tooth)));
+      hi.push(Math.min(0.98, Math.max(0.45, 0.5 + hole * 0.45 + J2[j])));
+    }
+    const P = (i, t) => { const a = (i / n) * TAU; return [Math.cos(a) * r, y0 + t * h, Math.sin(a) * r]; };
+    G.mat(col, 'plain', 0.2); G.phase = 1;
+    const v = (i, t, e) => { const a = (i / n) * TAU; return G.rawUV(G.v(...P(i, t), Math.cos(a), 0, Math.sin(a)), i * 0.3, e); };
+    for (let i = 0; i < n; i++) {
+      G.quad(v(i, 0, 0), v(i + 1, 0, 0), v(i + 1, lo[i + 1], 1), v(i, lo[i], 1));
+      G.quad(v(i, 1, 0), v(i + 1, 1, 0), v(i + 1, hi[i + 1], 1), v(i, hi[i], 1));
+    }
+    G.phase = 0;
+    K.lit(0xb0a0ff, 1.1, F.soft);
+    for (let i = 0; i < n; i++) { K.rod(P(i, lo[i]), P(i + 1, lo[i + 1]), 0.028, 0.028, 4); K.rod(P(i, hi[i]), P(i + 1, hi[i + 1]), 0.025, 0.025, 4); }
+    // long splinters
+    for (const [a, t0, t1] of [[0.3, 0, 0.55], [2.7, 0, 0.7], [1.0, 0, 0.3], [2.1, 0, 0.38], [0.9, 1, 0.6], [2.3, 1, 0.68]]) {
+      const q = (da, t, o = 0) => [Math.cos(a + da) * (r + o), y0 + t * h, Math.sin(a + da) * (r + o)];
+      const pts = [q(-0.16, t0), q(0.16, t0), q(0.03, t1, 0.35)];
+      G.mat(col, 'plain', 0.3); G.phase = 1;
+      G.otri(...pts.map((p, i) => G.rawUV(G.v(...p, Math.cos(a), 0, Math.sin(a)), i, i === 2 ? 1 : 0.3))); G.phase = 0;
+      K.rod(pts[0], pts[2], 0.035, 0.015, 4); K.rod(pts[1], pts[2], 0.035, 0.015, 4);
+    }
+  }
+  // big panes thrown clear of the base
+  for (const [a, d, s] of [[0.25, 3.1, 0.9], [2.9, 3.2, 1.0], [2.4, 3.0, 0.6], [0.7, 3.3, 0.55]]) {
+    K.push(Math.cos(a) * d, 0.05, Math.sin(a) * d, a * 3, 0.12);
+    const pts = [[-0.6 * s, 0, -0.4 * s], [0.7 * s, 0.1, -0.2 * s], [0.1 * s, 0.05, 0.8 * s]];
+    R.G.mat(0x9a80f0, 'plain', 0.3); R.G.phase = 1;
+    const ids = pts.map((p, i) => R.G.rawUV(R.G.v(...p, 0, 1, 0), i, i === 2 ? 1 : 0.6)); R.G.otri(...ids); R.G.phase = 0;
+    K.lit(0x9a80f0, 0.7, F.soft); for (let i = 0; i < 3; i++) K.rod(pts[i], pts[(i + 1) % 3], 0.02, 0.02, 3);
+    K.pop();
+  }
   // cap, knocked askew
-  K.push(0.15, y1, -0.1, 0, -0.08, 0.07);
+  K.push(0.2, y1 - 0.1, 0, 0, 0.1, -0.1);
   K.s(L.dark, 'plain', F.metal); K.lathe(0, 0, 0, [[0, 0], [1.95, 0], [2.15, 0.2], [2.15, 0.7], [1.5, 1.2], [0.8, 1.4], [0.7, 2.0], [0, 2.0]], n);
   K.lit(L.violet, 1.1, F.flow); K.cyl(0, 0.38, 0, 2.17, 2.17, 0.12, n, { top: false });
   K.lit(0xc8a0ff, 1.2); K.cyl(0, -0.05, 0, 1.2, 1.2, 0.05, n, { bottom: true });
@@ -270,10 +311,9 @@ function sanctum(R, K) {
   for (let i = 0; i < 14; i++) { let a = (i / 14) * PI - 0.1 + R.rnd(0, 0.2), x = tx + Math.cos(a) * 2.2, z = tz + Math.sin(a) * 2.2; g.beginPath(); g.moveTo(x, z); for (let j = 0; j < 8; j++) { a += R.rnd(-0.7, 0.7); x += Math.cos(a) * 0.7; z += Math.sin(a) * 0.7; g.lineTo(x, z); } g.stroke(); }
   R.tall(tx, tz, () => R.round(tx, tz, 2.2, () => greatTank(R), { solid: false, age: 0 }), true);
   R.A.rect(tx, -25.3, 3.1, 0.7);
-  R.glow(tx, 2.6, tz, L.violet, 5, 0.35, 0.06); R.glow(tx, 1.3, tz + 0.5, L.pink, 2.5, 0.35, 0.1);
+  R.glow(tx, 2.6, tz - 0.5, L.violet, 4.5, 0.22, 0.06); R.glow(tx, 1.3, tz + 0.5, L.pink, 2.2, 0.2, 0.1);
   R.light(tx, tz + 2.5, L.violet, 2.2, 15); R.light(tx, tz + 1, L.pink, 1.2, 6);
-  R.beam([tx, 5.5, tz], [tx, 1.0, tz], 0.6, 1.0, L.violet, 0.15);
-  R.fx(3, 40, tx, 1.2, tz, [0xc090ff, 0xff90e0, 0x80f0ff], 0.1, { a: 4, b: 1.8, k: 2 });
+  R.fx(3, 28, tx, 1.2, tz, [0xc090ff, 0xff90e0, 0x80f0ff], 0.1, { a: 4, b: 1.8, k: 2 });
   R.fx(6, 8, tx, 0.5, tz + 4, 0x9060ff, 3.2, { k: 0.14, spread: [5, 0, 3] });
   // spill and shrapnel fanning toward the room, kept flat around the key
   K.lit(L.violet, 0.32, F.liquid); K.patch(tx - 1.6, 0.03, tz + 3.2, 1.8, 1.3, 14, 0.3, 1, 0.4); K.patch(tx + 2.2, 0.03, tz + 3.0, 1.3, 1.0, 12, 0.3, 1, 0.4); K.patch(tx + 0.6, 0.03, tz + 5.6, 1.2, 0.7, 12, 0.3, 0.8, 0.3);

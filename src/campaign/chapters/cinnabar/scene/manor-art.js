@@ -1,5 +1,3 @@
-import { ART } from '../../../../hd/rooms/cozy/art.js';
-
 // Painted pictures for the mansion: portraits, views through broken windows, notes and lab charts.
 
 const FONT = '"Georgia", "DejaVu Serif", serif', SANS = '"Trebuchet MS", "DejaVu Sans", Arial, sans-serif';
@@ -181,7 +179,6 @@ export const PAINT = {
     mew(g, w * 0.72, h * 0.68, h * 0.2, '#d86a98', '#3a4a80');
     halo(g, w, h, h * 0.4, 'rgba(60,30,10,.8)', 'rgba(60,30,10,0)');
   },
-  page: (g, w, h, R) => { bg(g, w, h, '#e8dcc0'); scribble(g, w * 0.12, h * 0.15, w * 0.76, 7, h * 0.11, '#8a7a70', R); halo(g, 0, h, h * 0.5, 'rgba(70,40,20,.6)', 'rgba(70,40,20,0)'); },
   runner: (a, b, c) => (g, w, h, R) => {
     bg(g, w, h, a); const m = w;
     for (const x of [0.08, 0.92]) rect(g, m * x - m * 0.015, 0, m * 0.03, h, b);
@@ -210,7 +207,6 @@ export const PAINT = {
     circ(g, c, c, c * 0.16, '#5a4a48');
   },
   keys: (g, w, h) => { bg(g, w, h, '#f0e8d8'); const n = 28, k = w / n; for (let i = 0; i < n; i++) { rect(g, i * k, 0, 1.5, h, '#8a8078'); if ([0, 1, 3, 4, 5].includes(i % 7)) rect(g, (i + 0.7) * k, 0, k * 0.6, h * 0.6, '#1e1a20'); } },
-  clock: ART.clock,
 
   // ---- research wing ----
   chalk: (g, w, h, R) => {
@@ -257,7 +253,6 @@ export const PAINT = {
     poly(g, [[c, h * 0.12], [w * 0.9, h * 0.85], [w * 0.1, h * 0.85]], '#22202a'); poly(g, [[c, h * 0.24], [w * 0.8, h * 0.79], [w * 0.2, h * 0.79]], '#e8c048');
     rect(g, c - w * 0.035, h * 0.42, w * 0.07, h * 0.2, '#22202a'); circ(g, c, h * 0.7, w * 0.04, '#22202a');
   },
-  claws: (g, w, h) => { bg(g, w, h, '#5a6070'); for (let i = 0; i < 3; i++) { const x = w * (0.25 + i * 0.2); poly(g, [[x + w * 0.15, h * 0.1], [x + w * 0.04, h * 0.5], [x - w * 0.15, h * 0.9], [x - w * 0.04, h * 0.48]], '#14121c'); } },
   tally: (g, w, h, R) => { bg(g, w, h, '#6a6e7a'); for (let k = 0; k < 8; k++) { const x = w * (0.08 + (k % 4) * 0.23), y = h * (0.15 + Math.floor(k / 4) * 0.42); for (let i = 0; i < 4; i++) line(g, [[x + i * 9, y], [x + i * 9 + R() * 3, y + h * 0.28]], '#d8d8d0', 3); line(g, [[x - 5, y + h * 0.24], [x + 33, y + 4]], '#d8d8d0', 3); } },
   board: (g, w, h, R) => {
     bg(g, w, h, '#8a6a4a'); for (let i = 0; i < 300; i++) rect(g, R() * w, R() * h, 3, 3, 'rgba(50,30,10,.25)');

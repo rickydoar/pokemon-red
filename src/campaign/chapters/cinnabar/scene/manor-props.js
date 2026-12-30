@@ -1,10 +1,8 @@
-import * as THREE from 'three';
-import { curve, archPts, sag, roundRect } from '../../../../hd/town/kit.js';
-import { TILE } from '../../../../hd/nature/atlas.js';
+import { curve, archPts } from '../../../../hd/town/kit.js';
 import * as f from '../../../../hd/rooms/cozy/furn.js';
 import * as sci from '../../../../hd/rooms/cozy/science.js';
 import { barrel, crate } from '../../../../hd/town/props.js';
-import { F, mix, mul, rgb, PI, HP, TAU, cnt, seg, Q, ART } from './manor-kit.js';
+import { F, mul, HP, TAU, cnt, seg, Q, ART } from './manor-kit.js';
 import { PAINT } from './manor-art.js';
 import { blot } from './manor-shell.js';
 
@@ -13,10 +11,9 @@ import { blot } from './manor-shell.js';
 export const C = {
   wood: 0x7a4a32, woodD: 0x55342a, woodL: 0x9a6a44, char: 0x3e3438, charD: 0x2a2428,
   stone: 0xb8ae9e, stoneD: 0x8a8078, plaster: 0xc8b49a, brick: 0xa8644a, brass: 0xc89a48, gold: 0xe0b050, copper: 0xb87050, iron: 0x4a4c5c,
-  red: 0x8e2e3a, redD: 0x5e2232, green: 0x3e6a50, blue: 0x3a5078, cream: 0xe8dcc0, linen: 0xb8aa94,
+  red: 0x8e2e3a, green: 0x3e6a50, blue: 0x3a5078, cream: 0xe8dcc0, linen: 0xb8aa94,
 };
 export const BOOKS = [0x8a3a34, 0x3a5a80, 0x3e6a48, 0xa8803a, 0x6a4a78, 0x3a6a68, 0x7a5a40, 0xb8a888];
-const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 // ---------------------------------------------------------------- wreckage
 export function timber(K, a, b, w = 0.3, hot = false) {
@@ -83,20 +80,20 @@ export function embers(R, x, z, r = 1, o = {}) {
   for (let i = 0, m = cnt(10); i < m; i++) { const a = K.R() * TAU, d = K.R() * r * 0.8; K.lit(K.pick([0xff5a18, 0xff8a20, 0xd83a10]), 0.9, F.pulse, K.R()); K.chunky(x + Math.cos(a) * d, 0.16, z + Math.sin(a) * d, 0.1, 0.06, 0.09); }
   K.phase = 0;
   fire(R, x, 0.25, z, r * 0.8, o.k ?? 1);
-  if (o.solid !== false) R.A.circ(x, z, r * 0.85);
+  R.A.circ(x, z, r * 0.85);
 }
 export function fire(R, x, y, z, s = 1, k = 1, light = true) {
   R.fx(7, 14, x, y, z, 0xffa040, 0.32 * s, { a: 0.9 * s, b: 0.7 * s, k: 1.6 * k });
   R.fx(2, 16, x, y, z, 0xffa040, 0.045, { a: 4.5, b: 1.2 * s, k: 3 });
   R.fx(5, 5, x, y + 0.8 * s, z, 0x4a4048, 0.8 * s, { a: 4, b: 0.35, k: 1 });
-  R.glow(x, y + 0.3, z, 0xff7020, 1.8 * s, 0.4 * k, 0.2);
-  if (light) R.light(x, z, 0xff7a30, 1.8 * k, 7 * Math.max(0.7, s));
+  R.glow(x, y + 0.3, z, 0xff7020, 1.6 * s, (light ? 0.35 : 0.15) * k, 0.2);
+  if (light) R.light(x, z, 0xff7a30, 1.4 * k, 6.5 * Math.max(0.7, s));
 }
 
 // ---------------------------------------------------------------- overgrowth
 export function growth(R, x, z, r = 1, o = {}) {
   const Fl = R.flora, pal = o.pal || 'green';
-  if (o.paint !== false) blot(R.g, x, z, r * 2, '60,90,30', 0.6, R);
+  blot(R.g, x, z, r * 2, '60,90,30', 0.6, R);
   Fl.fern(x, 0, z, r * 1.1, o.fern || 'fern');
   for (let i = 0, n = cnt(3); i < n; i++) { const a = R.R() * TAU, d = r * R.rnd(0.5, 1.1); Fl.clump(x + Math.cos(a) * d, 0.2 * r, z + Math.sin(a) * d, r * 0.5, r * 0.38, r * 0.5, { pal, size: 0.4, minY: -0.3, flowers: o.flowers, nf: 3, fs: 0.28 }); }
   for (let i = 0, n = cnt(6); i < n; i++) { const a = R.R() * TAU, d = r * R.rnd(0.6, 1.7); Fl.grass(x + Math.cos(a) * d, 0, z + Math.sin(a) * d, R.rnd(0.35, 0.7), o.grass || 'warm'); }
@@ -254,7 +251,7 @@ export function floorCandelabra(R, light = 1.2) {
 }
 
 export function fireplace(R, o = {}) {
-  const K = R.K, w = o.w || 3, col = o.col || C.stone, H = R.H;
+  const K = R.K, w = o.w || 3, col = o.col || 0x8e8478, H = R.H;
   K.s(mul(col, 0.8), 'stone'); K.box(0, 0.08, 0.25, w + 0.6, 0.16, 1.3, { b: 0.03 });
   K.s(col, 'plain', F.marble);
   for (const s of [-1, 1]) { K.box(s * (w / 2 - 0.35), 0.85, 0, 0.7, 1.5, 0.8, { b: 0.04, ao: 0.2 }); K.s(mul(col, 0.9), 'plain', F.marble); K.box(s * (w / 2 - 0.35), 0.85, 0.42, 0.36, 1.1, 0.08, { b: 0.03 }); K.s(col, 'plain', F.marble); }
@@ -265,7 +262,7 @@ export function fireplace(R, o = {}) {
   K.mat(o.breast || C.brick, 'stone', F.brick); K.phase = 0.6; K.box(0, (1.86 + H) / 2, -0.15, w - 0.5, H - 1.86, 0.5, { b: 0, skip: 'y' }); K.phase = 0;
   K.s(C.charD, 'stone'); K.box(0, H, -0.15, w - 0.4, 0.1, 0.6, { b: 0 });
   timber(K, [-0.6, 0.3, 0.1], [0.6, 0.35, 0.0], 0.2, true); timber(K, [-0.4, 0.45, -0.05], [0.5, 0.3, 0.2], 0.18, true);
-  fire(R, 0, 0.4, 0.15, 0.9, 1.1, false); R.light(0, 1.2, 0xff7a30, 2.2, 8);
+  fire(R, 0, 0.4, 0.15, 0.8, 0.9, false); R.light(0, 2.2, 0xff7a30, 1.2, 7);
   if (o.pic) portrait(R, o.pic[0], o.pic[1], 2.85, 1.3, 1.2, { z: 0.1 });
   candle(R, -w / 2 + 0.3, 1.86, 0.2); candle(R, w / 2 - 0.3, 1.86, 0.2, 0.3);
 }
@@ -336,13 +333,12 @@ export function bust(K, y, col = 0xd8d0c4) {
   K.ball(0, y + 0.72, 0.02, 0.15, 0.19, 0.17, 10, 8); K.ball(0, y + 0.7, 0.19, 0.03, 0.05, 0.04, 6, 4);
   K.s(mul(col, 0.85), 'plain', F.marble); K.ball(0, y + 0.8, -0.03, 0.165, 0.14, 0.17, 10, 6);
 }
-export function pottedFern(R, s = 1.3, col = 0x9a5a40) { f.planter(R.K, s, col, 0); R.flora.fern(0, 0.48 * s, 0, s * 0.95); }
 export function pottedPalm(R, s = 1.4, col = 0x6a7a8a) {
   f.planter(R.K, s, col, 2);
   for (let i = 0; i < 9; i++) { R.flora.use(i % 2 ? 'fern' : 'green'); const l = 1.5 * s * R.rnd(0.8, 1.1); R.flora.frond(0, 0.5 * s + (i % 3) * 0.25, 0, i * 2.4, l, l * 0.28, 1.3, 1.7); }
 }
 /** Dust sheet thrown over furniture. */
-export function sheeted(K, w, h, d, col = 0xc8c0b0) {
+export function sheeted(K, w, h, d, col = 0x9a9288) {
   K.s(col, 'cloth', F.cloth);
   const ph = K.R() * 6;
   K.grid(20, 8, (u, v) => {
@@ -399,4 +395,4 @@ export function globeStand(R) {
   K.s(C.brass, 'plain', F.metal); K.torus(0, 0, 0, 0.5, 0.02, 20, 4); K.pop();
 }
 
-export { f, sci, barrel, crate, curve, archPts, sag, roundRect, mix, rgb, V, TILE };
+export { f, sci, barrel, crate, curve };

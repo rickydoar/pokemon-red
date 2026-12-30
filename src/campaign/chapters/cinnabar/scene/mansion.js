@@ -18,7 +18,6 @@ function floor(fl, look, build, o) {
       diaries(R, !!o.lab);
       drive(R, o.drive?.(R) || {});
       R.finish();
-      ctx.A.manor = R;
     },
     model: () => new THREE.Group(),
     events: { switch: (on) => R?.events.switch(on), release: () => R?.events.release() },

@@ -4,7 +4,8 @@ import { F, mul, mix, PI, HP, TAU, cnt, seg, ART, Q } from './manor-kit.js';
 import { buildShell, blot, runs } from './manor-shell.js';
 import { PAINT } from './manor-art.js';
 import * as P from './manor-props.js';
-import { C, f, sci, curve, sag } from './manor-props.js';
+import { sag } from '../../../../hd/town/kit.js';
+import { C, f, sci, curve } from './manor-props.js';
 
 // The main house: a grand estate gutted by fire and taken back by the jungle.
 
@@ -15,7 +16,7 @@ const STYLES = {
   foyer: { floor: 0x85766c, pat: 2, wall: 0x9a5a50, wallFx: F.damask, burn: 0.45, paint: border('rgba(90,40,30,.5)') },
   atrium: { floor: 0x8a7c70, pat: 2, wall: 0xb8a488, wallFx: F.scorch, burn: 0.5, dado: 0x8a7c70, dadoTex: 'stone', trim: 0x6a5e58, trimTex: 'stone', wear: 0.8 },
   dining: { floor: 0x8a5a3c, pat: 1, wall: 0x4e6a58, wallFx: F.damask, burn: 0.5 },
-  kitchen: { floor: 0x968e82, pat: 4, wall: 0xc8c0a8, wallFx: F.bead, burn: 0.55, dado: 0x5a7a78, dadoH: 1.0 },
+  kitchen: { floor: 0x968e82, pat: 4, wall: 0xb4a890, wallFx: F.bead, burn: 0.55, dado: 0x5a7a78, dadoH: 1.0 },
   study: { floor: 0x6e4630, pat: 8, wall: 0x4a5a78, wallFx: F.stripe, burn: 0.4 },
   gallery: { floor: 0x94684a, pat: 1, wall: 0x7a3440, wallFx: F.damask, burn: 0.35, trim: 0x4a2e24 },
   stairs: { floor: 0x8a8078, pat: 3, wall: 0x8a7a70, wallFx: F.scorch, burn: 0.65, dado: 0x6a5e58, dadoTex: 'stone' },
@@ -113,7 +114,7 @@ function chandelier(R) {
   // cracked crater
   K.s(0x5a4e4a, 'stone'); K.patch(0, 0.03, 0, 2.6, 2.6, 16, 0.2, 0.5, 1);
   for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; K.s(K.vary(0xa89888, 0.1), 'stone'); K.push(Math.cos(a) * 2.2, 0.05, Math.sin(a) * 2.2, -a, 0, 0.25 + K.R() * 0.2); K.box(0, 0, 0, 0.6, 0.12, 0.7, { b: 0.03 }); K.pop(); }
-  K.push(0, 0.75, 0, 0.4, 0.32, 0.12);
+  K.push(0, 0.95, 0, 0.4, 0.42, 0.15, 1.15);
   const gold = () => K.s(brass, 'plain', F.metal);
   gold(); K.lathe(0, -0.7, 0, [[0, 0], [0.15, 0.15], [0.4, 0.4], [0.45, 0.6], [0.2, 0.8], [0.12, 1.2], [0.25, 1.5], [0.1, 1.8], [0.08, 2.4], [0.18, 2.5], [0, 2.6]], seg(14));
   const tiers = [[1.9, 0, 12], [1.25, 0.8, 8], [0.65, 1.5, 6]];
@@ -146,7 +147,7 @@ function atrium(R, K) {
   const [x, z] = MANOR.chandelier;
   R.rug('mosaic', PAINT.mosaic, x, z, 11, 11, 0.4, { round: true, px: 512, k: 0.6 });
   blot(R.g, x, z, 5, '30,20,15', 0.5, R);
-  R.round(x, z, 2.1, () => chandelier(R), { age: 0.05, soot: 0.15 });
+  R.round(x, z, 2.3, () => chandelier(R), { age: 0.05, soot: 0.15 });
   R.light(x, z, 0xffb060, 0.6, 7);
   R.glow(x, 1.6, z, 0xffc080, 2.2, 0.12, 0.1);
   R.fx(3, 14, x, 0.3, z, 0xd8ecff, 0.08, { a: 2, b: 2.5, k: 1.5 });
@@ -270,7 +271,7 @@ function kitchen(R, K) {
   R.wall('n', 13.4, () => { f.wallShelf(K, 0, 2.1, 3.2, C.wood, 0.4); for (let i = 0; i < 6; i++) { K.push(-1.3 + i * 0.52, 2.35, 0.15, 0, 1.35); f.plate(K, 0, 0, 0, 0.22, i % 2 ? 0xc8d4e8 : 0xe8e0d0); K.pop(); } });
   win(R, 'n', 22.6, { w: 1.6, h: 1.9, y: 1.5, broken: true });
   // pantry shelves and sacks around the hidden barrel
-  R.against('n', 22.6, 3, 0.9, () => {
+  R.against('n', 22.8, 3, 0.9, () => {
     f.cabinet(K, 3, 1.0, 0.9, 0x5a7a78, { top: 0xb8a080 });
     K.s(0xd8d4c8, 'plain', F.gloss); K.box(0, 1.05, 0, 1.2, 0.14, 0.7, { b: 0.04 }); K.s(0x4a5a58); K.box(0, 1.125, 0, 1.0, 0.01, 0.5, { b: 0 });
     K.s(C.brass, 'plain', F.metal); K.tube(curve([[0, 1.1, -0.35], [0, 1.5, -0.35], [0, 1.45, -0.1]], 6), 0.03, 5);
@@ -279,17 +280,28 @@ function kitchen(R, K) {
   for (const [x, z, s] of [[11.7, 17.6, 1.1], [11.8, 21.4, 1], [16.3, 21.3, 1.1]]) R.round(x, z, 0.45, () => P.barrel(K, s, 0x8a5a3a));
   R.round(17.6, 21.3, 0.6, () => { for (let i = 0; i < 3; i++) { K.s(K.vary(0xb8a078), 'cloth', F.cloth); K.push((i - 1) * 0.4, 0.3 + (i === 1 ? 0.35 : 0), 0, i); K.puff(0, 0, 0, 0.6, 0.6, 0.5, 0.6, 10); K.pop(); } });
   // butcher's block
-  R.put(15.6, 15.2, 0.05, 2.2, 1.2, () => {
+  R.put(14.6, 14.6, 0.05, 2.2, 1.2, () => {
     f.table(K, 2.2, 1.2, 0.95, C.woodL, { leg: 0.1 });
     K.s(0xc89a68, 'wood'); K.box(0, 1.02, 0, 2.2, 0.14, 1.2, { b: 0.03 });
     f.fruitBowl(K, -0.5, 1.09, 0); pot(K, 0.5, 1.09, -0.1, 0.25);
     K.s(0xc0c4cc, 'plain', F.metal); K.rbox(0.1, 1.1, 0.35, 0.35, 0.02, 0.12, 0, 0.4, 0, { b: 0 });
   });
   R.round(24, 20.6, 0.8, () => { P.crate(K, 1, 0x9a7048); K.push(0.1, 1, 0, 0.4); P.crate(K, 0.7, 0x8a6440); K.pop(); });
-  R.round(24.2, 11, 0.6, () => P.barrel(K, 1.2, 0x8a5a3a));
+  
   P.embers(R, 23.8, 18.6, 0.7, { k: 0.8 });
+  // wine rack and hanging herbs on the south wall
+  R.wall('s', 20.5, () => {
+    K.s(C.woodD, 'wood'); K.box(0, 2.3, 0.1, 3.2, 1.8, 0.2, { b: 0.03 }); for (let j = 0; j < 5; j++) K.box(0, 1.52 + j * 0.4, 0.25, 3.2, 0.05, 0.3, { b: 0 });
+    for (let i = 0; i < 8; i++) for (let j = 0; j < 4; j++) { if (K.R() < 0.3) continue; K.push(-1.3 + i * 0.37, 1.7 + j * 0.4, 0.15, 0, HP); K.s(K.pick([0x3a5a40, 0x6a3040, 0x6a5a3a]), 'plain', F.gloss); K.lathe(0, 0, 0, [[0.12, 0], [0.12, 0.15], [0.05, 0.25], [0.05, 0.38], [0, 0.38]], 8); K.pop(); }
+  });
+  R.wall('e', 20, () => {
+    K.s(C.woodD, 'wood'); K.box(0, 3.2, 0.3, 3, 0.1, 0.1);
+    for (let i = 0; i < 7; i++) { const x = -1.3 + i * 0.43; K.s(0x8a7a50, 'rope'); K.rod([x, 3.2, 0.3], [x, 2.8, 0.3], 0.01, 0.01, 3); if (i % 2) { K.s(0xd8c8a0); for (let j = 0; j < 4; j++) K.ball(x + (j % 2) * 0.06, 2.75 - j * 0.14, 0.3, 0.09); } else { K.s(K.pick([0x6a7a40, 0x8a6a40, 0x9a4a30]), 'leaf'); K.lathe(x, 2.2, 0.3, [[0.05, 0], [0.16, 0.15], [0.04, 0.6]], 6); } }
+  });
+  R.wall('s', 15, () => { f.wallShelf(K, 0, 2.2, 3, C.wood, 0.45); for (let i = 0; i < 4; i++) pot(K, -1.1 + i * 0.75, 2.23, 0.24, 0.2 + (i % 2) * 0.06); });
+  R.against('e', 12.4, 1.2, 0.8, () => { K.s(0x8a9a90, 'plain', F.gloss); K.box(0, 1.1, 0, 1.1, 2.2, 0.8, { b: 0.1 }); K.s(C.iron); K.box(0, 1.5, 0.41, 1.0, 0.03, 0.02, { b: 0 }); K.s(0xc0c4cc, 'plain', F.metal); K.box(0.35, 1.2, 0.45, 0.05, 0.4, 0.06); K.box(0.35, 1.8, 0.45, 0.05, 0.3, 0.06); });
   blot(R.g, 23, 15.5, 4, '20,14,12', 0.6, R);
-  creepW(R, 'e', 12.3); P.growth(R, 11.8, 10.9, 0.8);
+  creepW(R, 'w', 11.2); P.growth(R, 11.8, 10.9, 0.8);
   R.shaft(19.5, 15, 2);
   P.shards(K, 18, 17, 2, 14, 0xe0d8c8);
 }
@@ -521,7 +533,13 @@ function scatter(R) {
         if (k < 0.3) P.debris(K, x, z, 0.8, 6);
         else if (k < 0.45) P.planks(K, x, z, 0.6, 3);
         else if (k < 0.7) { for (let i = 0; i < cnt(4); i++) R.flora.grass(x + R.rnd(-0.6, 0.6), 0, z + R.rnd(-0.6, 0.6), R.rnd(0.3, 0.6)); blot(R.g, x, z, 1.3, '60,90,30', 0.45); }
-        else if (k < 0.82) { R.tag([x - fr.nx * 0.5, z - fr.nz * 0.5, fr.nx * 2, fr.nz * 2]); R.at(x - fr.nx * 0.5, 0, z - fr.nz * 0.5, fr.ry, () => P.ivy(R, 0, R.H - 0.1, 1.6, R.rnd(1.5, 3))); R.tag(); }
+        else if (k < 0.8 && id !== 'library' && id !== 'kitchen' && id !== 'gallery' && l > a + 1.5 && l < b - 1.5 && !R.A.blocked(x, z, 1.6) && !R.used.some(([ux, uz]) => Math.hypot(ux - x, uz - z) < 3.4)) {
+          const wx = x - fr.nx * 0.5, wz = z - fr.nz * 0.5, v = Math.floor(R.R() * 4);
+          R.tag([wx, wz, fr.nx * 2, fr.nz * 2]);
+          R.at(wx, 0, wz, fr.ry, () => P.portrait(R, 'gen' + v, [PAINT.old(ART.meadow, 0.7), PAINT.beast(4, 0.8), PAINT.old(ART.sunset, 0.7), PAINT.person(5, 0.8)][v], 2.5, 1.1, 1.3, { tilt: R.rnd(-0.15, 0.15), px: 192 }));
+          R.tag(); l += 2;
+        }
+        else if (k < 0.92) { R.tag([x - fr.nx * 0.5, z - fr.nz * 0.5, fr.nx * 2, fr.nz * 2]); R.at(x - fr.nx * 0.5, 0, z - fr.nz * 0.5, fr.ry, () => P.ivy(R, 0, R.H - 0.1, 1.6, R.rnd(1.5, 3))); R.tag(); }
       }
     }
     for (let i = 0; i < 3; i++) P.debris(K, R.rnd(x0 + 3, x1 - 3), R.rnd(z0 + 3, z1 - 3), 2, 5);
@@ -532,11 +550,11 @@ function scatter(R) {
 /** Overgrown grounds falling away into the dusk around the house. */
 function grounds(R) {
   const O = R.O, n = Q < 0.6 ? 50 : 80, S = 70;
-  O.s(0xffffff, 'leaf'); O.us = 0.15;
+  O.s(0xffffff, 'soil'); O.us = 0.15;
   const dist = (x, z) => Math.max(0, R.edge(x, z));
   O.grid(n, n, (u, v) => { const x = -6 + (u - 0.5) * 2 * S, z = (v - 0.5) * 2 * S; return [x, -0.6 + smooth(3, 20, dist(x, z)) * (fbm(x * 0.05, z * 0.05, 2) - 0.3) * 3, z]; }, {
     flip: true, su: S * 2, sv: S * 2,
-    col: (u, v) => { const x = -6 + (u - 0.5) * 2 * S, z = (v - 0.5) * 2 * S, d = dist(x, z), q = fbm(x * 0.08 + 5, z * 0.08, 2); return mul(mix(mix(0x4a4038, 0x34482e, smooth(1, 5, d + q * 3)), 0x4a5030, q * 0.6), 0.5 * (1 - smooth(2, 20, d)) + 0.02); },
+    col: (u, v) => { const x = -6 + (u - 0.5) * 2 * S, z = (v - 0.5) * 2 * S, d = dist(x, z), q = fbm(x * 0.08 + 5, z * 0.08, 2); return mul(mix(mix(0x4a4038, 0x34482e, smooth(1, 5, d + q * 3)), 0x4a5030, q * 0.6), 0.32 * (1 - smooth(2, 18, d)) + 0.02); },
   });
   // path from the front door
   O.s(0x6a6058, 'stone'); O.box(0, -0.62, 40, 4, 0.1, 22, { b: 0 });

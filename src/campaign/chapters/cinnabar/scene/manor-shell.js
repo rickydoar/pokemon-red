@@ -1,5 +1,4 @@
 import { mul, F, sideFrame, passageOf } from './manor-kit.js';
-import { noise } from '../util.js';
 
 // Floors, walls and doorways generated from the floor plan.
 
@@ -63,10 +62,9 @@ export function buildShell(R, styles, common) {
           const n = Math.max(1, Math.round((b0 - a0) / 2)), w = (b0 - a0) / n;
           for (let i = 0; i < n; i++) {
             const l = a0 + i * w, m = l + w / 2, [wx, wz] = toW(m);
-            const h = (st.H || H) - (st.ruin ? Math.max(0, noise(wx * 0.35 + 9, wz * 0.35) - 0.45) * st.ruin * 4 : 0);
+            const h = st.H || H;
             R.tag([wx, wz, f.nx, f.nz]);
             wallPiece(S, l, w, h, st, i === 0, i === n - 1, a, b);
-            if (st.dress && i % 2 === 0 && w > 1.2 && l > a - 0.01) st.dress(R, l + 0.1, h, side);
           }
         }
         R.tag();
@@ -116,12 +114,12 @@ function wallPiece(S, l, w, h, st, first, last, a, b) {
     S.box(cm, 0.12, 0.06, cw, 0.24, 0.1, { b: 0, skip: 'yz' });
     S.box(cm, dado, 0.07, cw, 0.1, 0.14, { b: 0.02, skip: 'z' });
     S.box(cm, top - 0.05, 0.08, cw, 0.22, 0.18, { b: 0.03, skip: 'z' });
-    if (st.panels !== false && cw > 0.9) {
+    if (cw > 0.9) {
       const np = Math.max(1, Math.round(cw / 1.1)), pw = cw / np;
       S.s(mul(st.dado || 0x5a3a2a, 1.25), st.dadoTex || 'wood', st.dadoFx || 0);
       for (let i = 0; i < np; i++) S.box(cl + (i + 0.5) * pw, dado / 2 + 0.08, 0.05, pw - 0.24, dado - 0.5, 0.04, { b: 0.015, skip: 'z' });
     }
-    if (st.band) { S.lit(st.band, st.bandK ?? 0.8, F.soft); S.box(cm, st.bandY ?? dado + 0.12, 0.03, cw, 0.06, 0.05, { b: 0, skip: 'z' }); }
+    if (st.band) { S.lit(st.band, st.bandK ?? 0.8, F.soft); S.box(cm, dado + 0.12, 0.03, cw, 0.06, 0.05, { b: 0, skip: 'z' }); }
   }
   // cap
   S.s(st.cap || 0x2a2224, 'stone'); S.box(m, h - 0.12, -TH / 2 + 0.03, w + 0.002, 0.3, TH + 0.14, { b: 0, skip: 'y' + (first ? '' : 'x') + (last ? '' : 'X') });
@@ -174,4 +172,3 @@ export function blot(g, x, z, r, col = '20,12,10', a = 0.6, R) {
     g.fillStyle = gr; g.fillRect(x + ox - rr, z + oz - rr, rr * 2, rr * 2);
   }
 }
-export { css };
