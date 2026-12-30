@@ -1,1 +1,3 @@
-Later battle arenas, one module per biome id. Put helpers in subfolders.
+Later battle arenas. `./<id>.js` registers biome `<id>` and follows the contract in `../index.js`.
+Put helpers in a subfolder. Export `build(A)` (return true) and optionally `meta = { gym: 1, dust: 0x... }`.
+Set `A.enclosed = true` for indoor or dark arenas that are not gyms, and `A.vfxLook` for effect tuning (see `LOOKS` in `../../vfx/stage.js`).

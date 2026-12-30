@@ -118,8 +118,8 @@ export class Stage {
     this.B = B; this.root = new THREE.Group(); this.root.name = 'hd-vfx'; B.scene.add(this.root);
     this.list = []; this.tasks = []; this.P = new Particles(this.root);
     this.dim = 0; this.dimT = 0; this.dimK = 6; this.wave = null; this.time = 0; this.vig0 = POST.vignette; this.vigT = this.vig0; this.ownVig = false;
-    this.indoor = !!(B.arena?.gym || B.arena?.biome === 'cave');
-    this.look = (B.arena?.hd && LOOKS[B.arena.biome]) || {}; this.veil = 0; this.busy = 0; this.linger = 0;
+    this.indoor = !!(B.arena?.gym || B.arena?.biome === 'cave' || B.arena?.enclosed);
+    this.look = (B.arena?.hd && (LOOKS[B.arena.biome] || B.arena.vfxLook)) || {}; this.veil = 0; this.busy = 0; this.linger = 0;
     this.dustC = new THREE.Color(B.arena?.dust ?? 0xb8a888).lerp(new THREE.Color(0xf0e2c8), this.indoor ? 0.3 : 0.7).getHex();
   }
   get cam() { return this.B.camera; }
