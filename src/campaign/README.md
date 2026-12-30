@@ -46,14 +46,14 @@ Shapes are described in `geo.js`: `{ path, w }`, `{ disc }`, `{ oval }`, `{ rect
 | `tick(api, dt, A)` | Per-frame logic |
 | `water`, `surf`, `surfEnc`, `decks` | Land only. `water` shapes carve lakes and sea; `surf` shapes are where Surf works (overlap the shore by a few metres); `decks` are walkable shapes with `y` |
 | `theme`, `look`, `terrain`, `env`, `horizon`, `waterLook`, `ambient`, `scatter`, `style` | Land look. See `THEMES` in `build/land.js`. `terrain: { base(x,z), hills, roll, flats: [[x,z,r,y]], shape(x,z,h,e), paint(x,z,o,e,wd), margin, depth }`. `env` takes `makeEnv` options. `style` picks civic building styling (`viridian`, `pewter`, `cerulean`) |
-| `cave`, `style`, `shell`, `cam`, `floorY`, `wide` | Interiors. See `STYLES` in `build/interior.js` |
+| `cave`, `style`, `shell`, `cam`, `floorY`, `wide` | Interiors. See `STYLES` in `build/interior.js` and the optional `shell` fields in `build/interior/README.md`. `shell: { decor: false }` drops the automatic dressing. Exits take `stairs: true`, `'up'` or `'down'` |
 | `speed`, `spotLook`, `spawn`, `center` | Movement multiplier, hiding-spot look, default arrival `[x, z, yaw]`, respawn Center |
 
 ## Scene module
 
 `export default { areaId: { reserve(ctx), build(ctx), after(ctx), buildings: { style: (C, b, town) => height }, gate(K, C, portal), shell: false, doors: false } }`
 
-`ctx` has `A` (Area), `D` (definition), `R` (seeded rng), `site`, `free`, `take`, `edge(x, z)`, `put(x, z, ry, (K, C) => {}, { r, box, y, space, far })`, `part({ object, update })`. Land adds `F`, `add(kind, x, z, s, o)`, `each`, `water`, `road`, `height`, `scatter`. Set `A.onEvent = (name, arg) => {}` to answer `api.event(name, arg)` and `A.arrive` for arrival.
+`ctx` has `A` (Area), `D` (definition), `R` (seeded rng), `site`, `free`, `take`, `edge(x, z)`, `put(x, z, ry, (K, C) => {}, { r, box, y, space, far })`, `part({ object, update })`. Land adds `F`, `add(kind, x, z, s, o)`, `each`, `water`, `road`, `height`, `scatter`. Interiors add `ctx.shell` with `clear(x, z, r)` and `light(x, y, z, col, power, r)`. Set `A.onEvent = (name, arg) => {}` to answer `api.event(name, arg)` and `A.arrive` for arrival.
 
 Custom buildings use the civic kit (`src/hd/world/civic/`), door on local +Z.
 

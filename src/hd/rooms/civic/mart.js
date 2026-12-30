@@ -2,6 +2,7 @@ import { Build, F, PI, TAU, Q, seg, cached, part, mesh, mount, setupRoom, floorT
 import { C, ball, ballGeo, emblem, planter, frame, shell, surroundings } from './props.js';
 import * as P from './paint.js';
 import { particles } from './fx.js';
+import { townTheme, buildTownMart } from './towns.js';
 
 const HW = 7, HD = 5.5, H = 4.8, LIFT = 0.22;
 const BLUE = 0x3478dc, BLUE2 = 0x2a58b0, SKY = 0x8cc4f4, WHITE = 0xf6f6f2, GOLD = 0xffc040;
@@ -268,6 +269,7 @@ function local(id, T) {
 }
 
 export function buildMart(A) {
+  const town = townTheme(A.id, 'mart'); if (town) return buildTownMart(A, town, () => cached('mart', layout));
   const id = THEMES[A.id] ? A.id : 'v_mart', T = THEMES[id];
   const R = setupRoom(A, { sunDir: [0.3, 1.1, 0.6], sunColor: 0xfff6ea, sunPower: 1.95, ambSky: [0.54, 0.56, 0.68], ambGround: [0.44, 0.42, 0.46], charFill: [0.06, 0.06, 0.07] }, {
     pal: T.pal, haze: 0x9cc4d8, hazeRange: [3, 20], hazeK: 0.85,
