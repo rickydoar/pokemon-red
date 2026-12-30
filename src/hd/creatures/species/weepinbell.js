@@ -1,6 +1,6 @@
 // Weepinbell: a hovering bell with a gaping mouth, wide round eyes, leaf wings and a hooked stem.
 import * as THREE from 'three';
-import { mon, K, V, A, add, path, on, chain, toward, tube, taper, bell, leafDef, leafMesh, plantColors, plantCode, spots, eyeCode, HEAD, LeafRig, Sway, body, gape, rot, ground, plantAnim, clip, clamp, lerp, smooth } from '../families/victreebel.js';
+import { mon, K, V, A, add, path, chain, toward, tube, taper, bell, leafDef, leafMesh, plantColors, plantCode, spots, eyeCode, HEAD, LeafRig, Sway, body, gape, rot, ground, plantAnim, clip, clamp, smooth } from '../families/victreebel.js';
 
 const HOVER = 0.14;
 const TOP = [0, 0.76, -0.27];
@@ -19,7 +19,7 @@ const BELL = bell({
 
 const back = A(BELL.frame(0).T.clone().negate());
 const topAt = (s) => add(TOP, back, s);
-const COLLAR = path([topAt(-0.05), topAt(-0.015), topAt(0.015), topAt(0.035)]);
+const COLLAR = path([topAt(-0.05), topAt(-0.02), topAt(0.005), topAt(0.025)]);
 const H0 = topAt(0.02);
 const HOOK = path([H0, add(H0, [0, 0.08, -0.06]), add(H0, [0, 0.13, -0.15]), add(H0, [0, 0.125, -0.25]), add(H0, [0, 0.07, -0.31]), add(H0, [0, 0.0, -0.315])]);
 const hook = chain('hk', HOOK, [0.05, 0.4, 0.7], 0.15);
@@ -27,8 +27,8 @@ const hook = chain('hk', HOOK, [0.05, 0.4, 0.7], 0.15);
 const ROOT = BELL.at(0.58, 1.7, -0.05);
 const LEAF = leafDef({
   name: 'lfL', mirror: true, w: 0.21, thick: 0.022, fold: 0.16, curl: 0.12, seg: 28, nu: 8,
-  pts: [ROOT, add(ROOT, [0.11, -0.02, 0.03]), add(ROOT, [0.25, 0.03, 0.02]), add(ROOT, [0.37, 0.12, -0.02]), add(ROOT, [0.47, 0.21, -0.06]), add(ROOT, [0.58, 0.25, -0.1])],
-  up: [-0.3, 0.5, 1], twist: 0.3,
+  pts: [ROOT, add(ROOT, [0.11, -0.02, 0.03]), add(ROOT, [0.25, 0.03, 0.0]), add(ROOT, [0.36, 0.12, -0.07]), add(ROOT, [0.45, 0.21, -0.14]), add(ROOT, [0.54, 0.25, -0.21])],
+  up: [-0.45, 0.55, 1], twist: 0.5,
   prof: (t) => Math.max(0.15 * (1 - t), Math.pow(Math.sin(Math.PI * Math.pow(t, 0.55)), 0.8) * (1 - 0.35 * smooth(0.4, 1, t))),
   prof2: (t) => Math.max(0.15 * (1 - t), 1.05 * Math.pow(Math.sin(Math.PI * Math.pow(t, 0.52)), 0.75) * (1 - 0.45 * smooth(0.35, 1, t))),
 });
@@ -53,7 +53,7 @@ function mesh(G) {
     const g = clamp(0.45 - Math.cos(a) * 0.75, 0, 1) * k;
     return toward(toward(base, 'lip', k), 'gape', g);
   }, { nu: 48, seg: 34, lipSeg: 12, inSeg: 10, tuck: 0.8, ao: (t, a) => 1 - 0.3 * Math.exp(-(((t - 0.52) / 0.1) ** 2)) * Math.exp(-(((Math.abs(Math.sin(a)) - 1) / 0.15) ** 2)) });
-  tube(G, COLLAR, taper([[0, 0.1], [0.4, 0.1], [0.7, 0.088], [1, 0.06]], 0, 0.25), 'hips', { seg: 12, nu: 28, kind: K.BUD, ao: (t) => 0.6 + 0.4 * smooth(0.2, 0.6, t) });
+  tube(G, COLLAR, taper([[0, 0.105], [0.45, 0.1], [0.75, 0.085], [1, 0.055]], 0, 0.2), 'hips', { seg: 12, nu: 28, kind: K.BUD, ao: (t) => 0.6 + 0.4 * smooth(0.2, 0.6, t) });
   tube(G, HOOK, taper([[0, 0.05], [0.3, 0.046], [0.6, 0.036], [0.85, 0.02], [1, 0.008]], 0, 0.05), (t) => toward(hook.w(t), 'hips', 1 - smooth(0, 0.15, t)), { seg: 24, nu: 12 });
   leafMesh(G, LEAF);
 }
@@ -90,8 +90,8 @@ export default mon({
     inner: 0xa85a7c, deep: 0x1e1018,
   }),
   shiny: {
-    base: { c: 0xb8e060, c2: 0x8cc048 },
-    leaf: { c: 0xe8e040, c2: 0xb8b828 }, sheen: { c: 0xfafaa0, c2: 0xe0e090 }, rib: 0x8a8a18,
+    base: { c: 0xc4e462, c2: 0x9cc84a },
+    leaf: { c: 0xe6e04a, c2: 0xb4bc2c }, sheen: { c: 0xfafaa0, c2: 0xe0e090 }, rib: 0x86901c,
     lip: { c: 0xe8b0f0, c2: 0xc088d8 }, stem: { c: 0xb0a090, c2: 0x908070 }, spot: 0x5a9a30, inner: 0x7a5090,
   },
   line: 0x2e2a14, outline: 0x34321a, ao: 0xc0b8a0, glow: 0xd8ff80,
@@ -104,8 +104,8 @@ export default mon({
   }),
   glslFace: eyeCode({ at: EYE, n: EYE_N, w: 0.076, h: 0.078, pupil: 0.52, look: [-0.2, -0.08], line: 0.08, depth: 0.09, blush: false }),
   anim: plantAnim({
-    wind: { z: -0.1, y: 0.06 },
-    strike: { z: 0.16, y: -0.04, lean: 0.3 },
+    wind: { z: -0.1, y: 0.06, fwL: 0.2 },
+    strike: { z: 0.16, y: -0.04, lean: 0.3, fwR: 0.75, upR: 0.6, bend: 0.1 },
     hold: { z: 0.1 },
     inhale: { y: 0.06 },
     exhale: { lean: 0.1, hp: -0.3 },

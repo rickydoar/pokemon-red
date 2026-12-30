@@ -1,6 +1,6 @@
 // Bellsprout: a yellow bell head on a whippy stem, with two broad leaves and splayed root feet.
 import * as THREE from 'three';
-import { mon, K, V, A, add, mix3, path, on, chain, skin, toward, tube, taper, bell, leafDef, leafMesh, plantColors, plantCode, eyeCode, HEAD, LeafRig, Sway, Limb, body, gape, rot, turn, AX, ground, plantAnim, clip, clamp, lerp, smooth, curve } from '../families/victreebel.js';
+import { mon, V, A, add, path, on, chain, skin, toward, tube, taper, bell, leafDef, leafMesh, plantColors, plantCode, eyeCode, HEAD, LeafRig, Sway, Limb, body, gape, rot, AX, ground, plantAnim, clip, clamp, smooth } from '../families/victreebel.js';
 
 const BACK = [0, 0.9, -0.25], DIR = V([0, -0.4, 0.916]).normalize(), LEN = 0.46;
 const along = (s) => add(BACK, A(DIR), s);
@@ -11,16 +11,16 @@ const BELL = bell({
   mouth: (a) => [Math.sin(a) * 1.08, Math.cos(a) * 0.96], reach: 0.3,
   lip: { tube: 0.026, out: 0.0, fwd: 0.012, flat: 0.9 }, depth: 0.16, wall: 0.7,
 });
-const NECK = BELL.at(0.3, Math.PI, -0.04);
+const NECK = BELL.at(0.3, Math.PI, -0.05), UNDER = BELL.at(0.3, Math.PI, 0.0);
 const FORK = [0, 0.16, 0.0];
-const STEM = path([FORK, [0.012, 0.25, 0.06], [0.01, 0.37, 0.07], [-0.004, 0.49, 0.02], [-0.006, 0.6, -0.06], BELL.at(0.3, Math.PI, 0.05), NECK]);
+const STEM = path([FORK, [0.012, 0.25, 0.06], [0.01, 0.37, 0.07], [-0.004, 0.47, 0.02], [-0.006, 0.55, -0.07], add(UNDER, [0, -0.05, 0.03]), NECK]);
 const stem = chain('st', STEM, [0.08, 0.3, 0.52, 0.74], 0.11);
 const NODE = on(STEM, 0.4); NODE[0] = 0;
 
 const LEAF = leafDef({
   name: 'lfL', mirror: true, w: 0.16, thick: 0.016, fold: 0.18, curl: 0.06, seg: 26, nu: 7,
   pts: [add(NODE, [-0.005, 0, 0]), add(NODE, [0.1, 0.05, 0.0]), add(NODE, [0.23, 0.08, 0.02]), add(NODE, [0.36, 0.065, 0.05]), add(NODE, [0.47, 0.0, 0.08])],
-  up: [0, 0.8, 0.6], twist: 0.15,
+  up: [0, 0.85, 0.55], twist: 0.35,
   prof: (t) => Math.max(0.08 * (1 - t), Math.pow(Math.sin(Math.PI * Math.pow(t, 0.8)), 0.85)),
 });
 
@@ -121,6 +121,7 @@ export default mon({
     hit: { fyL: 0.05, fzL: 0.05, up: 0.5, fw: 0.2 },
     charge: { up: 0.2, fw: -0.1 },
     pop: { fw: -0.4 },
+    roar: { up: 0.6, fw: -0.5, bend: 0 },
   }, {
     fidgets: [clip(2.0, [[0, {}], [0.2, { side: 0.35, hr: 0.3, up: 0.4, happy: 1 }], [0.45, { side: -0.35, hr: -0.3, up: 0.4, happy: 1 }], [0.7, { side: 0.3, hr: 0.25, up: 0.3, happy: 1 }], [1, {}]])],
   }),

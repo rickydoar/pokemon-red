@@ -1,7 +1,7 @@
 // Victreebel: a spotted pitcher plant with a fanged, gaping mouth under a lobed leaf lid,
 // two great side leaves and a long vine ending in a bud.
 import * as THREE from 'three';
-import { mon, K, V, A, add, mix3, path, on, chain, skin, toward, tube, taper, bell, leafDef, leafMesh, fanMesh, plantColors, plantCode, spots, eyeCode, HEAD, LeafRig, Sway, body, gape, rot, turn, AX, AY, AZ, ground, plantAnim, strikeClips, clip, clamp, lerp, smooth, curve, f, v3 } from '../families/victreebel.js';
+import { mon, K, V, A, add, path, on, chain, skin, toward, tube, taper, bell, leafDef, leafMesh, fanMesh, plantColors, plantCode, spots, eyeCode, HEAD, LeafRig, Sway, body, gape, rot, turn, AX, ground, plantAnim, clip, clamp, lerp, smooth } from '../families/victreebel.js';
 
 const BELL = bell({
   spine: [[0, 0.0, -0.01], [0, 0.15, -0.015], [0, 0.32, -0.03], [0, 0.48, -0.04], [0, 0.6, -0.02], [0, 0.7, 0.04]],
@@ -38,14 +38,11 @@ const lidH = (x, y) => {
   return 0.08 * lobe + 0.02 * Math.exp(-((x / 0.25) ** 2) - (((y - 0.1) / 0.2) ** 2)) - 0.015 * Math.exp(-((x / 0.022) ** 2))
     - 1.1 * Math.max(0, y - 0.2) ** 2 - 1.3 * Math.max(0, ax - 0.16) ** 2;
 };
-const lidW = (x, y) => {
-  const w = toward([['lid', 1]], 'lidF', smooth(0.12, 0.32, y));
-  return w;
-};
+const lidW = (y) => toward([['lid', 1]], 'lidF', smooth(0.12, 0.32, y));
 
 // ---------- vine ----------
 const V0 = lidPt(0, 0.02, 0.03);
-const VINE = path([V0, lidPt(0.0, -0.02, 0.11), [0.05, 0.96, -0.18], [0.13, 0.9, -0.29], [0.2, 0.72, -0.35], [0.21, 0.5, -0.37], [0.15, 0.28, -0.38], [0.0, 0.12, -0.38], [-0.2, 0.06, -0.33], [-0.38, 0.05, -0.2], [-0.5, 0.07, -0.02], [-0.56, 0.12, 0.12]]);
+const VINE = path([V0, [0, 0.93, -0.04], [0.02, 0.975, -0.11], [0.06, 0.97, -0.2], [0.12, 0.92, -0.28], [0.17, 0.83, -0.34], [0.2, 0.7, -0.37], [0.21, 0.5, -0.38], [0.15, 0.28, -0.39], [0.0, 0.12, -0.38], [-0.2, 0.06, -0.33], [-0.38, 0.05, -0.2], [-0.5, 0.07, -0.02], [-0.56, 0.12, 0.12]]);
 const VJ = [0, 0.1, 0.22, 0.36, 0.5, 0.64, 0.78, 0.9];
 const vine = chain('vn', VINE, VJ, 0.06);
 const TIP = on(VINE, 1), TDIR = VINE.getTangentAt(0.999);
@@ -57,8 +54,8 @@ const BUD = path([budAt(-0.02), budAt(0.04), budAt(0.1, 0.005), budAt(0.16, 0.02
 const ROOT = BELL.at(0.3, 1.5, -0.05);
 const LEAF = leafDef({
   name: 'lfL', mirror: true, w: 0.205, thick: 0.022, fold: 0.2, curl: 0.12, seg: 28, nu: 8,
-  pts: [ROOT, add(ROOT, [0.1, -0.01, 0.01]), add(ROOT, [0.22, 0.05, 0.01]), add(ROOT, [0.3, 0.16, -0.01]), add(ROOT, [0.36, 0.27, -0.03]), add(ROOT, [0.44, 0.35, -0.05]), add(ROOT, [0.53, 0.38, -0.07])],
-  up: [-0.35, 0.45, 1], twist: 0.3,
+  pts: [ROOT, add(ROOT, [0.1, -0.01, 0.02]), add(ROOT, [0.22, 0.05, 0.02]), add(ROOT, [0.3, 0.16, -0.01]), add(ROOT, [0.36, 0.27, -0.06]), add(ROOT, [0.43, 0.35, -0.11]), add(ROOT, [0.51, 0.38, -0.16])],
+  up: [-0.5, 0.5, 1], twist: 0.5,
   prof: (t) => Math.max(0.15 * (1 - t), 0.9 * Math.pow(Math.sin(Math.PI * Math.pow(t, 0.58)), 0.8) * (1 - 0.35 * smooth(0.45, 1, t))),
   prof2: (t) => Math.max(0.15 * (1 - t), 1.05 * Math.pow(Math.sin(Math.PI * Math.pow(t, 0.52)), 0.72) * (1 - 0.5 * smooth(0.4, 1, t))),
 });
@@ -103,7 +100,7 @@ function mesh(G) {
       const th = 0.016 * Math.sqrt(Math.max(0, 1 - v ** 4));
       return lidPt(x, y, lidH(x, y) + sd * th * (sd > 0 ? 1 : 0.6));
     },
-    attr: (u, v, sd) => { const [rx, ry] = rimAt(u), x = lerp(lidC[0], rx, v), y = lerp(lidC[1], ry, v); return { w: lidW(x, y), uv: [x, y, sd, K.LID] }; },
+    attr: (u, v, sd) => { const [rx, ry] = rimAt(u), x = lerp(lidC[0], rx, v), y = lerp(lidC[1], ry, v); return { w: lidW(y), uv: [x, y, sd, K.LID] }; },
   });
   // knob where the vine meets the lid
   G.ball(lidPt(0, 0.0, 0.05), [0.05, 0.04, 0.05], () => ({ w: 'lid', uv: [0.1, 0.5, 0, K.STEM] }), { nu: 14, seg: 10 });
