@@ -45,7 +45,6 @@ export default {
   },
 
   build(ctx) {
-    const t0 = performance.now();
     const { A, D, F } = ctx, T = F.height, site = makeSite(T);
     const [dx, dz, dr] = PLANT.dais, daisH = 0.3;
     const floor = (x, z) => (site.covers(x, z) ? site.y(x, z) : T(x, z));
@@ -106,7 +105,7 @@ export default {
     // nature on the shore; tall trees only where they frame the hall
     const R = rng(404);
     for (const [k, x, z, s] of [['pine', 86, -50, 1.0], ['tree', 129.5, -46, 0.9], ['pine', 131.5, -36, 1.0], ['birch', 82, -26, 0.7], ['pine', 131.5, -5, 0.8], ['tree', 128, -53, 0.8]]) if (free(x, z, 1.5)) ctx.add(k, x, z, s);
-    for (let i = 0; i < 160 * Math.max(0.5, Q); i++) {
+    for (let i = 0; i < 110 * Math.max(0.5, Q); i++) {
       const x = ix + (R() * 2 - 1) * (ihw + 2), z = iz + (R() * 2 - 1) * (ihd + 2), w = D.waterSet.d(x, z, 10);
       if (Math.abs(z - PLANT.landing[1]) < 9 && x < 92) continue;
       if (w > -1.5 && w < 1.5) ctx.add(R() < 0.6 ? 'reeds' : 'rock', x, z, 0.8 + R() * 0.8);
@@ -123,21 +122,18 @@ export default {
     U2.uYard.value.set(...PLANT.yard);
     P.machines.slice(0, 6).forEach((m, i) => U2.uOcc.value[i].set(m.x, m.z, m.hw, m.hd));
     const mat = plantMat(U2), root = new THREE.Group(); root.name = 'power-plant';
-    let tris = 0;
     const add = (K, m, cast = true, refl = true) => {
       if (!K.n) return;
-      tris += K.ni / 3;
       const me = new THREE.Mesh(K.geometry(), m); me.castShadow = cast; me.receiveShadow = true; me.matrixAutoUpdate = false;
       if (!refl) me.userData.noReflect = true;
       root.add(me); K.release();
     };
-    add(kits.hall, mat); add(kits.mach, mat); add(kits.out, mat); add(kits.yard, mat, true, false); add(Fk, mat, false, false);
+    add(kits.hall, mat); add(kits.mach, mat, true, false); add(kits.out, mat); add(kits.yard, mat, true, false); add(Fk, mat, false, false);
     add(M, fenceMat(), false, false); add(S, signMat(signs.tex), false, false);
     A.scene.add(root);
     const fx = makeFx(P, U2, zapdosHere);
     ctx.part({ object: fx.object, update: fx.update });
     built = { A, root, fx };
-    A.plant = { tris, ms: Math.round(performance.now() - t0), charge: () => U2.uCharge.value, burst: () => U2.uBurst.value };
   },
 
   // Hooked last so handlers from the rest of the route keep working.

@@ -1,4 +1,4 @@
-import { C, PX, PI, HP, TAU, Q, seg, cnt, conc, paint, steel, glow, plain, bx, strut, ring, disc, alongX, quadZ, boltPts, insulator, cable, pipe, valve, gauge, girder, ivy, vine, clump, shrub, weeds, drum, mul } from './kit.js';
+import { C, PX, PI, HP, TAU, Q, seg, cnt, conc, paint, steel, glow, plain, bx, strut, ring, disc, alongX, quadZ, insulator, cable, pipe, valve, gauge, girder, ivy, vine, clump, shrub, weeds, drum, mul } from './kit.js';
 
 // Machinery filling the cut-outs of the yard. Each builder works in a frame centred on its footprint.
 

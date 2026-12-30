@@ -185,7 +185,7 @@ function run(P, a, b, o = {}) {
     }
     // pier
     if (i % 2 === 0) { conc(K, C.concrete); K.box(-L, hmax * 0.6, 0, 0.6, hmax * 1.2 + 0.3, 0.7, { b: 0.05 }); conc(K, C.stone); K.box(-L, hmax * 1.2 + 0.2, 0, 0.75, 0.14, 0.85, { b: 0.03 }); }
-    for (let j = 0; j < cnt(3); j++) weeds(K, K.rnd(-L, L), 0, 0.45 + K.R() * 0.5, K.rnd(0.8, 1.4), 6, j === 0);
+    for (let j = 0; j < cnt(2); j++) weeds(K, K.rnd(-L, L), 0, 0.45 + K.R() * 0.5, K.rnd(0.8, 1.4), 6, j === 0);
     K.pop(); K.pop();
   }
 }
@@ -312,7 +312,7 @@ export function buildClutter(P) {
     const along = Math.abs(Math.sin(ry)) > 0.5;
     A.rect(x, z, along ? 0.35 : n * 0.53, along ? n * 0.53 : 0.35);
   };
-  cabinet(x0 + 0.5, -18, HP, 3); cabinet(x1 - 0.5, -17, -HP, 3); cabinet(x1 - 0.5, -1, -HP, 2); cabinet(112.5, z1 - 0.5, PI, 2);
+  cabinet(x0 + 0.5, -16, HP, 3); cabinet(x1 - 0.5, -17, -HP, 3); cabinet(x1 - 0.5, -1, -HP, 2);
 
   // flat debris anyone can walk over
   for (let i = 0; i < cnt(110); i++) {
@@ -363,7 +363,7 @@ export function buildOutside(P, gate) {
   if (coilTop) P.arcs.push({ a: [coilTop[0], coilTop[1] + 2, coilTop[2]], b: P.masts[2].top, rate: 0.12, w: 0.12, col: C.arc });
 
   // switchyard on the west strip
-  for (const zz of [-24, -27.5, -8]) {
+  for (const zz of [-25, -28.5, -36]) {
     const x = 86.5, y = T(x, zz);
     conc(K, C.concreteDark); K.box(x, y, zz, 2.2, 1.0, 2.2, { b: 0.05 });
     paint(K, 0x7d8c86, 0.7); K.box(x, y + 1.3, zz, 1.4, 1.6, 1.4, { b: 0.06 });
@@ -395,14 +395,14 @@ export function buildOutside(P, gate) {
     K.pop();
   }
   // overgrowth reclaiming the strip around the walls
-  const keep = [[80.5, -52, 4], [84.5, -17, 4], [131.5, -20, 3.5], [131.5, 6, 3.5], [85.5, gate[1] - 8.2, 3.5], [86.5, -24, 2], [86.5, -27.5, 2], [86.5, -8, 2]];
+  const keep = [[80.5, -52, 4], [84.5, -17, 4], [131.5, -20, 3.5], [131.5, 6, 3.5], [85.5, gate[1] - 8.2, 3.5], [86.5, -25, 2], [86.5, -28.5, 2], [86.5, -36, 2]];
   const free = (x, z, r) => P.D.walk.d(x, z, 10) > r && P.D.waterSet.d(x, z, 10) > r && keep.every(([a, b, q]) => Math.hypot(a - x, b - z) > q + r * 0.5)
     && !(Math.abs(x - P.hall.x) < P.hall.w / 2 + r && Math.abs(z - P.hall.z) < P.hall.d / 2 + r);
-  for (let i = 0; i < cnt(46); i++) {
+  for (let i = 0; i < cnt(36); i++) {
     const x = K.rnd(79, 134), z = K.rnd(-60, 21);
     if (free(x, z, 1.2)) shrub(K, x, T(x, z) - 0.1, z, K.rnd(0.7, 1.4), K.rnd(0.25, 0.55));
   }
-  for (const [x, z, h] of [[87.5, -41, 4.5], [87.5, -33, 3.5], [130.5, -40, 5.5], [130.5, -3, 4.5], [124, 19, 3.6], [86, 13.5, 3.4], [128.5, -50, 6]]) if (free(x, z, 0.8)) sapling(K, x, T(x, z), z, h, K.rnd(0.35, 0.6));
+  for (const [x, z, h] of [[87.5, -41, 4.5], [83, -32, 3.5], [130.5, -40, 5.5], [130.5, -3, 4.5], [124, 19, 3.6], [86, 13.5, 3.4], [128.5, -50, 6]]) if (free(x, z, 0.8)) sapling(K, x, T(x, z), z, h, K.rnd(0.35, 0.6));
   return free;
 }
 

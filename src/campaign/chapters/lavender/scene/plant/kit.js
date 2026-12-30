@@ -149,7 +149,7 @@ export function pylon(K, x, y, z, h, ry = 0, o = {}) {
       strut(K, P(i, t0), P(i, t1), th * 1.5);
       strut(K, P(i, t1), P(j, t1), th * 0.8);
       strut(K, P(i, t0), P(j, t1), th * 0.7);
-      if (Q > 0.5 || l % 2) strut(K, P(j, t0), P(i, t1), th * 0.7);
+      if (l % 2 || l < 3) strut(K, P(j, t0), P(i, t1), th * 0.7);
     }
   }
   for (let i = 0; i < 4; i++) strut(K, P(i, 1), [0, h, 0], th);
@@ -195,7 +195,7 @@ function blade(K, x, y, z, a, len, wid, lean, col, sway = 0.08) {
 /** Clump of weeds. */
 export function weeds(K, x, y, z, s = 1, n = 7, bloom = false) {
   K.mat(C.leaf, 'plain', PX.leaf); K.phase = K.R();
-  const m = Math.max(3, Math.round(n * Math.max(0.6, Q))), dry = K.R() < 0.2;
+  const m = Math.max(3, Math.round(n * 0.8 * Math.max(0.6, Q))), dry = K.R() < 0.2;
   for (let i = 0; i < m; i++) {
     const a = (i / m) * TAU + K.R(), r = K.R() * 0.18 * s;
     const col = dry ? K.vary(mix(0x8a7a40, 0xc8b060, K.R()), 0.1) : greens(K, K.rnd(0.25, 0.85));
@@ -221,7 +221,7 @@ export function clump(K, x, y, z, rx, ry = rx * 0.8, rz = rx, tone = 0.45, o = {
   const big = Math.max(rx, ry, rz);
   K.ball(x, y, z, rx * 0.88, ry * 0.88, rz * 0.88, big > 1 ? 9 : 7, big > 1 ? 6 : 4, { ao: 0.5, wob: 0.12, top: 0.15 });
   K.layer = 0; K.sway = sw;
-  const n = Math.round((o.n ?? Math.min(40, 8 + big * 22)) * Math.max(0.5, Q)), sz = Math.min(0.5, Math.max(0.16, big * 0.38));
+  const n = Math.round((o.n ?? Math.min(28, 7 + big * 15)) * Math.max(0.5, Q)), sz = Math.min(0.5, Math.max(0.16, big * 0.38));
   for (let i = 0; i < n; i++) {
     const e = Math.asin(1 - (1.45 * (i + 0.5)) / n), a = i * 2.4 + K.R() * 0.8;
     const dx = Math.cos(a) * Math.cos(e), dy = Math.sin(e), dz = Math.sin(a) * Math.cos(e);
@@ -254,7 +254,7 @@ function ivyLeaf(K, x, y, z, s, col, k = 1) {
 
 /** Ivy climbing a wall (local XY plane, facing +Z). */
 export function ivy(K, x, y, h, w = 2, z = 0.05, o = {}) {
-  const s = o.s ?? 0.32, dens = (o.d ?? 9) * Math.max(0.5, Q), n = Math.round(h * w * dens * 0.6);
+  const s = o.s ?? 0.32, dens = (o.d ?? 9) * 0.8 * Math.max(0.5, Q), n = Math.round(h * w * dens * 0.6);
   const ph = K.R() * 9, autumn = o.autumn ?? 0;
   // backing mass so the patch reads from afar
   K.mat(mix(C.leafDark, C.leaf, 0.3), 'leaf', PX.leaf); K.phase = 0;

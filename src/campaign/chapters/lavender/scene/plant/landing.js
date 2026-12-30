@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { rng } from '../../../../../core.js';
-import { C, PX, PI, conc, paint, steel, glow, plain, bx, strut, ring, boltPts, dangle, weeds, ivy, rubble, drum, spool, curve } from './kit.js';
+import { C, PX, conc, paint, steel, glow, plain, bx, strut, ring, boltPts, dangle, weeds, ivy, rubble, drum, spool, curve } from './kit.js';
 
 // The ruined landing on the west shore, the notice board, and every painted sign of the plant.
 
@@ -60,12 +60,17 @@ export function buildLanding(P, [lx, lz]) {
   jetty(K, r.x0 - 3, r.z0 - 1.6, wy + 0.9, 7, 2.2, wy);
   jetty(K, r.x0 - 3, r.z1 + 1.8, wy + 0.8, 4.5, 2.0, wy);
   for (const [dx, dz, h] of [[-12, -7.5, 1.2], [-13.5, -5.6, 0.6], [-10, 7.6, 0.9], [-15, 8.5, 0.5], [-11, -10, 1.6]]) piling(K, r.x0 + dx, lz + dz, wy + h, wy, K.rnd(-0.4, 0.4));
-  // half-sunken rowing boat
-  K.push(r.x0 - 7, wy - 0.1, r.z1 + 5, 0.7, 0.12, 0.3);
-  paint(K, 0xb85a40, 0.8);
-  K.grid(10, 6, (u, v) => { const a = (v - 0.5) * PI, w = Math.sin(u * PI) ** 0.7 * 0.8 + 0.02; return [(u - 0.5) * 4, 0.6 - Math.cos(a) * 0.7 * (0.5 + 0.5 * Math.sin(u * PI)), Math.sin(a) * w]; }, { two: true });
-  wood(K); for (const x of [-0.8, 0.3]) bx(K, x, 0.4, 0, 0.3, 0.06, 1.4);
-  K.pop();
+  // drifting planks and a channel buoy
+  for (let i = 0; i < 5; i++) { wood(K); K.rbox(r.x0 - K.rnd(6, 11), wy + 0.03, lz + (i % 2 ? 1 : -1) * K.rnd(6, 10), 0.35, 0.07, K.rnd(1.2, 2.2), 0, K.R() * 3, 0, { b: 0 }); }
+  {
+    const x = r.x0 - 8, z = r.z1 + 5.5;
+    paint(K, C.red, 0.8); K.push(x, wy, z, 0, 0.15, 0.1);
+    K.lathe(0, -0.3, 0, [[0.5, 0], [0.6, 0.4], [0.5, 0.7], [0.15, 1.0]], 10);
+    K.mat(C.ochre, 'plain', PX.hazard); K.cyl(0, 0.6, 0, 0.16, 0.12, 0.9, 8, { b: 0 }); K.phase = 0;
+    glow(K, 0xff6040, PX.flicker, 0.83); K.ball(0, 1.65, 0, 0.16, 0.16, 0.16, 8, 6); K.phase = 0;
+    P.lamps.push({ p: K.world(0, 1.65, 0).toArray(), ph: 0.83, col: 0xff6040, size: 1.4 });
+    K.pop();
+  }
   // beacon marking the way in
   const bxp = r.x0 - 2.2, bzp = r.z0 - 0.3, by = Math.max(site.y(r.x0, lz - 4.5), wy + 0.3) + 0.2;
   steel(K, C.iron, 0.8); K.cyl(bxp, by, bzp, 0.12, 0.08, 3.4, 8, { b: 0 });
