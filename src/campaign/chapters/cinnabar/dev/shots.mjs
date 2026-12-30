@@ -20,24 +20,24 @@ export default async ({ eval: ev, step, shot, page }) => {
   else for (const a of (process.env.VIEWS || Object.keys(VIEWS).join(',')).split(',')) for (const v of VIEWS[a]) list.push([a, ...v]);
   await ev(async ([a, , x, z, , flags]) => {
     Object.assign(DBG.G, { noEnc: true, autoDialog: true });
-    DBG.stage('secretkey', { area: a, x, z, flags });
+    DBG.stage('secretkey', { area: a, x, z, flags, party: [['blastoise', 44], ['charizard', 44]] });
     for (let i = 0; i < 200 && (DBG.G.mode !== 'play' || !DBG.G.area); i++) { await DBG.adv(0.1); await new Promise((q) => setTimeout(q, 20)); }
     await DBG.adv(1);
   }, [...list[0].slice(0, 5), flags]);
   if (!process.env.HUD) await page.addStyleTag({ content: '#ui{display:none!important}' });
   for (const [a, name, x, z, yaw, pitch, dist] of list) {
-    const r = await ev(async ([a, x, z, yaw, pitch, dist]) => {
+    const r = await ev(async ([a, x, z, yaw, pitch, dist, hide]) => {
       const G = DBG.G, t0 = performance.now(), fresh = !G.areas[a];
       DBG.place(a, x, z, yaw);
       const ms = Math.round(performance.now() - t0);
       G.npcs.forEach((n) => (n.sight = 0));
       if (pitch) G.cam.pitch = pitch; if (dist) G.cam.dist = dist;
       await DBG.adv(1.2);
-      DBG.draw(); await DBG.settled?.(); await DBG.adv(0.2); DBG.draw();
+      DBG.draw(); await DBG.settled?.(); await DBG.adv(0.2); if (hide) DBG.play.beacon.obj.removeFromParent(); DBG.draw();
       const info = G.renderer.info, keep = info.autoReset; info.autoReset = false; info.reset(); DBG.draw();
       const out = { calls: info.render.calls, tris: info.render.triangles }; info.autoReset = keep;
       return { ...(fresh ? { ms } : {}), ...out, err: G.errors };
-    }, [a, x, z, yaw, pitch, dist]);
+    }, [a, x, z, yaw, pitch, dist, !process.env.HUD]);
     console.log(a, name, JSON.stringify(r));
     await shot(`${a}-${name}`);
   }

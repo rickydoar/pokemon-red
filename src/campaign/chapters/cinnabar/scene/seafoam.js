@@ -171,6 +171,7 @@ function build(ctx) {
   // ---------- state ----------
   const U = C.U, st = { roost: 1, flare: 0, gust: 0, age: -1 };
   const pits = () => PIT_KEYS.map(has);
+  const flown = () => has('cin_articuno') && !(has('cin_articuno_fled') && has('champion'));
   const dammed = () => has('cin_dammed') || has('b_cin_torrent');
   const apply = () => {
     const f = U.uFlow.value;
@@ -181,8 +182,8 @@ function build(ctx) {
   const sync = () => {
     const p = pits(); torrent.snap(dammed(), p);
     lodged.forEach((o, i) => { if (o) o.visible = p[i]; });
-    st.roost = has('cin_articuno') ? 0 : 1; st.flare = st.gust = 0; st.age = -1;
-    quill.visible = has('cin_articuno');
+    st.roost = flown() ? 0 : 1; st.flare = st.gust = 0; st.age = -1;
+    quill.visible = flown();
     U.uBurst.value.w = -1; U.uFlare.value.w = 0; C.burst.visible = false;
     apply();
   };
@@ -232,7 +233,7 @@ function build(ctx) {
     hook();
     torrent.update(dt, dammed(), p);
     lodged.forEach((o, i) => { if (o) o.visible = p[i]; });
-    const gone = has('cin_articuno');
+    const gone = flown();
     st.roost = damp(st.roost, gone ? 0 : 1, 1.5, dt);
     quill.visible = gone;
     if (gone) quill.position.y = 1.6 + Math.sin(t * 1.5) * 0.12;

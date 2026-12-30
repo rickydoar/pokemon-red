@@ -10,7 +10,7 @@ export function story(api) {
   const { say, flag } = api;
 
   const calm = async () => {
-    api.sfx('bighit'); api.mark('cin_dammed'); api.event('dam', 2); await api.wait(1);
+    api.sfx('bighit'); api.mark('cin_dammed'); api.event('dam', 2); await api.wait(2);
     await say('', 'With both channels plugged, the roar of the torrent dies away. Ice creeps across the still water.');
   };
   hooks.dam = async () => {
@@ -47,7 +47,7 @@ export function story(api) {
 
   // a defeated Articuno returns once the player is Champion
   const present = () => !flag('cin_articuno') || (flag('cin_articuno_fled') && flag('champion'));
-  api.mon(A, 'cin_articuno', 'articuno', FOAM.articuno, { r: 4.5, scale: 1.5, solid: 1.2, when: present, talk: async () => {
+  api.mon(A, 'cin_articuno', 'articuno', FOAM.articuno, { r: 5, scale: 2, solid: 1.4, when: present, talk: async () => {
     api.cry(api.DEX.articuno.no); api.event('articuno'); api.G.warpFlash('#c8f0ff');
     await say('', 'The great bird of ice unfolds its wings, and snow whirls through the cavern.');
     if (!await api.ask('', 'Face Articuno?')) return;
