@@ -103,6 +103,7 @@ const enc16 = [['raticate', 22, 25, 4], ['fearow', 22, 25, 4], ['grimer', 22, 24
 export default {
   sub: 'The city of rainbow dreams', biome: 'meadow', theme: 'city', style: 'viridian', music: 'city',
   look: { woods: 0.8, hills: 9 },
+  env: { sunDir: [0.55, 0.75, 0.45], sunColor: 0xfff0d8, sunPower: 2.7 },
   terrain: {
     hills: 9, roll: 0.35, margin: 60, depth: 2.6,
     flats: [[-20, -10, 16, 0], [-20, 58, 22, 0], [-20, -30, 8, 0], [96, 34, 8, 0], [-20, -74, 8, 0]],
@@ -128,7 +129,7 @@ export default {
   surf: [{ oval: [-66, 12, 20, 17] }, { disc: [-69, 11, 2], cut: true }],
   surfEnc: [['slowpoke', 24, 28, 4], ['grimer', 24, 28, 4], ['psyduck', 24, 28, 3], ['magikarp', 22, 26, 3], ['muk', 32, 34, 0.5]],
   surfBiome: 'river',
-  decks: [{ rect: [-52, 12, 5, 1.6], y: 0.1 }],
+  decks: [{ rect: [-52, 12, 5, 1.6], y: 0.1, bare: true }],
   roads: [{ path: ROUTE7, w: 2.6 }, { path: [[118, -14], [130, -4], [148, 4]], w: 2.4 }, { path: ROUTE16, w: 3 }, { path: [[-46, 32], [-50, 36]], w: 3 }],
   paving: roads,
   zones: [

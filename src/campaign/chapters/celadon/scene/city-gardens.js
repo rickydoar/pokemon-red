@@ -55,13 +55,13 @@ function meadow(X, cx, cz, r, n, fl = 2) {
 }
 
 /** Lines both sides of a straight street with trees, lamps and benches. */
-function avenue(X, a, b, w, { every = 9, kinds = ['tree'], s = 0.8, start = 3, sides = [-1, 1], fl = 'rose', off = 1.6, benches = true, variant = 2 } = {}) {
+function avenue(X, a, b, w, { every = 9, kinds = ['tree'], s = 0.8, start = 3, sides = [-1, 1], fl = 'rose', off = 1.6, benches = true, variant = 2, skip } = {}) {
   const len = Math.hypot(b[0] - a[0], b[1] - a[1]), dx = (b[0] - a[0]) / len, dz = (b[1] - a[1]) / len;
   let i = 0;
   for (let d = start; d < len - 1; d += every, i++) for (const k of sides) {
     const nx = -dz * k, nz = dx * k, at = (t, o) => [a[0] + dx * t + nx * (w + o), a[1] + dz * t + nz * (w + o)];
     const [tx, tz] = at(d, off), kind = kinds[i % kinds.length];
-    if (X.tree(kind, tx, tz, s, { variant: kind === 'tree' ? variant : 1, fit: 0.6, ok: { house: 2.2, pave: 0.6 } })) {
+    if (!skip?.(tx, tz) && X.tree(kind, tx, tz, s, { variant: kind === 'tree' ? variant : 1, fit: 0.6, ok: { house: 2.2, pave: 0.6 } })) {
       X.world(tx, tz, (K) => { stone(K, COL.stone); K.lathe(tx, X.h(tx, tz) - 0.2, tz, [[1.0, 0, 0.8], [1.0, 0.38], [0.82, 0.4], [0.8, 0.3, 0.7]], 14); });
       for (let j = 0; j < 6; j++) { const [fx, fz] = polar(tx, tz, 0.62, (j / 6) * TAU); X.flora.mound(fx, X.h(fx, fz) + 0.22, fz, 0.32, 0.24, 0.32, fl); }
     }
@@ -120,7 +120,7 @@ function streets(X) {
   avenue(X, [-42, -6], [-42, 28], 2.6, { every: 8, start: 3, kinds: ['tree'], sides: [-1], fl: 'lilac', s: 0.75 });
   avenue(X, [0, -6], [0, 28], 2.6, { every: 8, start: 3, kinds: ['tree'], fl: 'sun', s: 0.75 });
   avenue(X, [32, -6], [32, 28], 2.2, { every: 8, start: 2, kinds: ['birch', 'tree'], sides: [-1], fl: 'sky', s: 0.8, benches: false });
-  avenue(X, [-42, 32], [4, 32], 3, { every: 9, start: 2, kinds: ['tree', 'blossom'], sides: [1], fl: 'coral', s: 0.75 });
+  avenue(X, [-42, 32], [4, 32], 3, { every: 9, start: 2, kinds: ['tree', 'blossom'], sides: [1], fl: 'coral', s: 0.75, skip: (x) => Math.abs(x + 20) < 8 });
   avenue(X, [-82, -28], [30, -28], 2.6, { every: 10, start: 2, kinds: ['tree'], sides: [-1], fl: 'ivory', s: 0.75, off: 1.8 });
   // mansion approach
   for (const k of [-1, 1]) {
@@ -343,7 +343,7 @@ function fill(X) {
   let n = 0;
   for (let i = 0; i < 900 && n < 26; i++) {
     const x = X.rnd(-88, 40), z = X.rnd(-64, 74);
-    if (!X.ok(x, z, 3.2, { house: 3, pave: 1.5, shore: 4, road: 2 })) continue;
+    if (!X.ok(x, z, 3.2, { house: 3, pave: 1.5, shore: 4, road: 2 }) || (Math.abs(x + 20) < 10 && z > 30 && z < 44)) continue;
     const fl = SCHEMES[n % SCHEMES.length];
     if (n % 3 === 0) { X.flora.bed(x, z, 1.8, 1.4, fl, { inner: 'ivory' }); X.take(x, z, 2); }
     else if (n % 3 === 1) { X.tree(n % 2 ? 'blossom' : 'tree', x, z, X.rnd(0.75, 0.95)); meadow(X, x, z, 3, 5, WILD[fl]); }

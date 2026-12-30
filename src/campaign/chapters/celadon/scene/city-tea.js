@@ -130,9 +130,10 @@ export function buildTeaGarden(X) {
   const g = along(t.pts, 0.42);
   X.put(g.x, g.z, g.fwd, (K) => {
     stone(K, 0xc8c4b4); K.push(0, 1.3, 0, 0, 0, -0.55); K.torus(0, 0, 0, 2.3, 0.28, 28, 6, Math.PI + 1.1); K.pop();
+    // low wing walls, so the follow camera passes over them
     K.mat(0xe8e0cc, 'plaster');
-    for (const s of [-1, 1]) K.box(s * 3.5, 1.2, 0, 2.4, 3.2, 0.4, { b: 0.03, ao: 0.2 });
-    K.mat(LACQUER, 'shingle'); for (const s of [-1, 1]) K.box(s * 3.3, 2.9, 0, 3.0, 0.2, 0.8, { b: 0.04 });
+    for (const s of [-1, 1]) K.box(s * 3.5, 0.3, 0, 2.4, 1.4, 0.4, { b: 0.03, ao: 0.2 });
+    K.mat(LACQUER, 'shingle'); for (const s of [-1, 1]) K.box(s * 3.5, 1.08, 0, 2.6, 0.18, 0.7, { b: 0.04 });
   });
   for (const s of [-1, 1]) X.circ(g.x + Math.cos(g.fwd) * s * 2.4, g.z - Math.sin(g.fwd) * s * 2.4, 0.35);
 
