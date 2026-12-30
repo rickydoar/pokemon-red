@@ -7,6 +7,7 @@ import * as P from './paint.js';
 import { particles, beam, wave, setA } from './fx.js';
 import { gem, ammonite } from './exhibits.js';
 import { clamp, smooth, ease, rng } from '../../../core.js';
+import { townTheme, townRoom, townFloor, townLayout, townLocal, townFx } from './towns.js';
 
 const HW = 8, HD = 6, H = 5.2;
 const MX = -1.68, MY = 0.1, MZ = -4.6, MRY = 0.12, LIFT = 0.36, CZ = -0.25; // healing machine
@@ -336,19 +337,21 @@ function local(id, T) {
 
 // ---------------------------------------------------------------- assembly
 export function buildCenter(A) {
-  const id = THEMES[A.id] ? A.id : 'v_center', T = THEMES[id];
-  const R = setupRoom(A, { sunDir: [0.5, 0.95, 0.6], sunColor: 0xfff0dc, sunPower: 1.9, ambSky: [0.5, 0.5, 0.64], ambGround: [0.44, 0.37, 0.4], charFill: [0.06, 0.05, 0.05] }, {
+  const town = townTheme(A.id, 'center');
+  const id = town ? A.id : THEMES[A.id] ? A.id : 'v_center', T = town || THEMES[id];
+  const R = (town ? townRoom(town) : setupRoom)(A, { sunDir: [0.5, 0.95, 0.6], sunColor: 0xfff0dc, sunPower: 1.9, ambSky: [0.5, 0.5, 0.64], ambGround: [0.44, 0.37, 0.4], charFill: [0.06, 0.05, 0.05] }, {
     pal: T.pal, haze: 0x9cc4c8, hazeRange: [3, 20], hazeK: 0.85, pulse: 0xff70a0,
     lights: [[0, 3.2, -3.5, 6, 0xffd8b0, 0.25], [6, 1.8, -4.3, 3, 0x60a0ff, 0.35], [-7, 2, -0.9, 3.2, 0xffb060, 0.35], [7, 2, -0.9, 3.2, 0xffb060, 0.35]],
   });
-  const tex = cached('cfloor' + id, () => floorTex(HW, HD, (g) => {
+  const tex = town ? townFloor(town) : cached('cfloor' + id, () => floorTex(HW, HD, (g) => {
     g.fillStyle = T.floor; g.fillRect(-HW, -HD, 16, 12);
     g.strokeStyle = '#e8a898'; g.lineWidth = 0.5; g.strokeRect(-7.2, -5.2, 14.4, 10.4);
     g.fillStyle = '#f0b8a8'; g.fillRect(-1.3, 3, 2.6, 3); g.fillRect(-1.3, -2.9, 2.6, 1.9); g.fillStyle = '#e88a7c'; for (const s of [-1.3, 1.15]) { g.fillRect(s, 3, 0.15, 3); g.fillRect(s, -2.9, 0.15, 1.9); }
   }, 48));
-  addFloor(A, R, tex, { style: 1, tile: 1, sheen: 0.1, grout: 0.1 });
-  mount(A, cached('center', layout), R);
-  mount(A, cached('center:' + id, () => local(id, T)), R);
+  addFloor(A, R, tex, town ? town.floorOpts : { style: 1, tile: 1, sheen: 0.1, grout: 0.1 });
+  mount(A, town ? townLayout(town, cached('center', layout)) : cached('center', layout), R);
+  mount(A, cached('center:' + id, () => (town ? townLocal(town) : local(id, T))), R);
+  if (town) townFx(A, R, town);
   A.pcSpot = { x: 6, z: -4 };
   A.ground = (x, z) => (Math.abs(x) < 3 && z < -3.3 ? LIFT : 0);
   A.cam = { pitch: 0.62, dist: 11, minPitch: 0.45, maxYaw: 0.4, maxDist: 15 };
