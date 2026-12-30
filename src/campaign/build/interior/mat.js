@@ -356,11 +356,13 @@ export function glowMat(u) {
 
 /** Props a chapter built with the town kit pick up the baked light and dissolve in front of the player. */
 export function adoptProps(u, base, { cut, key }) {
-  const m = base.clone();
+  // cloning serializes userData, textures included
+  const keep = base.userData; base.userData = {};
+  const m = base.clone(); base.userData = keep;
   const prev = base.onBeforeCompile, ck = base.customProgramCacheKey() + '|in' + (cut ? 'c' : '');
   m.customProgramCacheKey = () => ck;
   const own = { ...u, uInPK: { value: key } };
-  m.userData.u = own;
+  m.userData = { ...keep, u: { ...keep.u, ...own } };
   m.onBeforeCompile = (s, r) => {
     prev(s, r);
     Object.assign(s.uniforms, own);

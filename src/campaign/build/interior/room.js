@@ -278,7 +278,7 @@ export function buildRoom(ctx, { doors: withDoors = true, defer = false, bare = 
   for (const s of spots) {
     const p = s.p, e = s.e, share = e ? e.share : cutOn && !fixed ? 1 : 0;
     const nx = Math.sin(s.ry), nz = Math.cos(s.ry);
-    const gated = !!(p.gate || p.open || p.locked || (LINK[p.link]?.gate && LINK[p.link].a === p.area));
+    const gated = !!(p.gate || p.open || p.locked || portalLocked(p) || (LINK[p.link]?.gate && LINK[p.link].a === p.area));
     const lock = gated ? new IKit(seed + 9) : null;
     const up = s.kind === 'up';
     const [ax, az] = e ? blockAt(e, s.t) : [s.x, s.z];
