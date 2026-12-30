@@ -32,13 +32,13 @@ function rootArch(B, x, z, ry, hw, h, o = {}) {
     K.mat(0x78a848, 'leaf', FX.leaf); K.ball(q * (hw + 0.3), 0.5, 0.3, 0.5, 0.3, 0.45, 8, 4, { wob: 0.25 });
   }
   K.pop();
-  for (let i = 0; i <= 8; i++) {
+  for (let i = 1; i <= 7; i++) {
     const t = i / 8, a = (t * 2 - 1) * (hw + 1.2), up = h * (1 - 0.25 * (t * 2 - 1) ** 2) + 0.5;
     const p = W(a, (i % 2 ? 0.4 : -0.4), up);
-    F.topiary(p[0], p[1], p[2], 1.15, { h: 0.8, pal: o.pal ?? 7, flowers: o.flowers, every: 4, bs: 0.36, size: 0.7 });
+    F.topiary(p[0], p[1] + 0.2, p[2], 1.0, { h: 0.65, pal: o.pal ?? 7, flowers: o.flowers, every: 4, bs: 0.36, size: 0.7 });
   }
   const a = W(-hw, 0, 0), b = W(hw, 0, 0);
-  curtain(F, [a[0], a[2]], [b[0], b[2]], (t) => y + h * (1 - 0.3 * (t * 2 - 1) ** 2), (t) => (o.drop ?? 1.2) + Math.abs(t * 2 - 1) ** 2 * 1.5, { flowers: o.flowers, gap: o.gap ?? 0, dens: o.dens ?? 1 });
+  curtain(F, [a[0], a[2]], [b[0], b[2]], (t) => y + h * (1 - 0.3 * (t * 2 - 1) ** 2), (t) => (o.drop ?? 1.2) + Math.abs(t * 2 - 1) ** 3 * 1.5, { flowers: o.flowers, gap: o.gap ?? 0, dens: o.dens ?? 1 });
   if (o.pods) {
     for (let i = 0; i < 5; i++) {
       const t = (i + 0.5) / 5, p = W((t * 2 - 1) * hw * 0.8, 0.3, h * (1 - 0.2 * (t * 2 - 1) ** 2) - 0.2), l = 0.5 + (i % 3) * 0.3;
@@ -93,25 +93,24 @@ export function buildGrove(B) {
     }
   }
   // one telltale leek and a few petals at the gap
-  { const [x, z] = side(t0 - 0.04, 1.7); B.put(x, z, 0, (K) => leeks(K, 3, 1.1), { space: 0.3 }); }
+  { const [x, z] = side(t0 - 0.06, 2.3); B.put(x, z, 0, (K) => leeks(K, 3, 1.0), { space: 0.3 }); }
 
   // ---- the way in ----
   for (let t = t0 + 0.06; t < 0.62; t += 0.035) for (const s of [-1, 1]) {
-    const w = 1.8 + Math.max(0, t - 0.45) * 12, [x, z] = side(t, s * (w + B.rnd(0.5, 1.2)));
+    const w = 1.8 + Math.max(0, t - 0.42) * 14, [x, z] = side(t, s * (w + B.rnd(1.0, 1.8)));
     if (!B.free(x, z, 0.5) || B.walk(x, z) < 0.2) continue;
     const r = B.roll();
-    if (r < 0.35) B.plant('bush', x, z, B.rnd(1, 1.5), { space: 1 });
+    if (r < 0.25) B.plant('bush', x, z, B.rnd(0.9, 1.2), { space: 1 });
     else if (r < 0.75) B.plant('fern', x, z, B.rnd(1.1, 1.7), { space: 0.6 });
     else B.plant('glowshroom', x, z, B.rnd(1.2, 1.8), { space: 0.5 });
   }
   // stepping stones appear only once inside
-  for (let t = t0 + 0.1; t < 0.8; t += 0.05) {
-    const p = along(T.pts, t, B.rnd(-0.3, 0.3)), K = B.K(p.x, p.z);
-    K.mat(K.vary(0x8e8a7c, 0.12), 'stone'); K.push(p.x, B.h(p.x, p.z), p.z, B.rnd(0, 3), 0, 0, [1.15, 1, 0.9]);
-    K.lathe(0, -0.12, 0, [[0.42, 0, 0.7], [0.42, 0.15], [0.35, 0.19], [0, 0.2]], 9); K.pop();
+  for (let t = t0 + 0.1; t < 0.8; t += 0.06) {
+    const p = along(T.pts, t, B.rnd(-0.3, 0.3));
+    B.plant('flagstones', p.x, p.z, 1.1, { variant: 0 });
     B.mow(p.x, p.z, 0.5, 0.5, 0, 0); B.take(p.x, p.z, 0.9);
   }
-  { const p = onTrail(0.56); rootArch(B, p.x, p.z, p.fwd, 4.2, 4.6, { flowers: VIOLET, pods: true, drop: 1.0, gap: 0.5 }); }
+  { const p = onTrail(0.5); rootArch(B, p.x, p.z, p.fwd, 4.6, 6.4, { flowers: VIOLET, pods: true, drop: 0.8, gap: 0.7, dens: 0.6 }); }
 
   // ---- the glade ----
   const around = (a, r) => [gx + Math.cos(a) * r, gz + Math.sin(a) * r];
@@ -120,7 +119,7 @@ export function buildGrove(B) {
 
   // an ancient tree watches over the far side
   { const [x, z] = around(-1.75, 12.5); B.plant('ancient', x, z, 0.85, { space: 5 }); }
-  for (const [a, r, k, s] of [[-0.85, 11.5, 'blossom', 1.15], [-2.35, 12, 'blossom', 1.1], [2.2, 11, 'blossom', 1.2], [1.75, 12, 'birch', 1.0], [-2.9, 22, 'willow', 1.2], [2.75, 16, 'willow', 1.1], [0.0, 13, 'birch', 1.1], [-1.25, 16, 'canopy', 0.9], [2.5, 19, 'canopy', 1], [-2.2, 19, 'canopy', 1]]) {
+  for (const [a, r, k, s] of [[-0.85, 11.5, 'blossom', 1.15], [-2.35, 12, 'blossom', 1.1], [2.2, 11, 'blossom', 1.2], [1.75, 12, 'birch', 1.0], [-2.6, 21, 'willow', 1.1], [3.0, 21, 'willow', 1.0], [0.0, 13, 'birch', 1.1], [-1.25, 16, 'canopy', 0.9], [2.5, 19, 'canopy', 1], [-2.2, 19, 'canopy', 1]]) {
     const [x, z] = around(a, r); if (!inPond(x, z, 1.5)) B.plant(k, x, z, s, { space: 2.5 });
   }
   { const [x, z] = around(-0.25, 9.3); B.put(x, z, face(x, z, gx, gz), (K, C) => shrine(C), { space: 2.4 }); B.glow(x, B.h(x, z) + 1.3, z, 2.2, [0.05, 0.14, 0.08], 10); }
@@ -131,6 +130,7 @@ export function buildGrove(B) {
   for (let i = 0; i < 26; i++) {
     const a = (i / 26) * TAU, x = px + Math.cos(a) * (prx + 0.6), z = pz + Math.sin(a) * (prz + 0.6);
     if (B.walk(x, z) < 0.3) continue;
+    if (Math.cos(a - 0.4) > 0.6 && i % 2) continue; // keep the near bank open
     if (i % 3 === 0) { const g = B.h(x, z); B.rocks.block(x, z, g - 0.6, g + B.rnd(0.3, 0.7), B.rnd(0.5, 0.9), { ground: g, moss: 0.8 }); }
     else if (i % 3 === 1) B.plant('reeds', x, z, B.rnd(0.9, 1.3));
     else if (i % 6 === 2) B.put(x, z, 0, (K) => cattails(K, 5, 1.5));
@@ -143,14 +143,13 @@ export function buildGrove(B) {
     B.plant('fern', sx, sz, 1.6, { y: g + 2.4 });
     B.put(sx + 0.6, sz + 2.4, 0, (K) => bigShroom(K, 0.9, 0.55, 0x50c8c0, true), { y: g + 1.3, space: 0 });
     B.glow(sx + 0.6, g + 2.2, sz + 2.4, 1.6, [0.04, 0.16, 0.15], 8);
-    B.foam.ellipse(px, pz, prx * 0.8, prz * 0.8, 0.8, 0, 0.4);
     B.take(sx, sz, 3.5);
   }
-  B.take(px, pz, prx + 1);
+  B.take(px, pz, prx + 2); B.take(gx - 7, gz - 3, 3.5);
 
   // Farfetch'd's leek patch
-  for (const [a, r] of [[-1.3, 7.6], [-1.55, 8.4], [-1.05, 8.6], [-1.9, 7.8], [2.0, 7.8]]) { const [x, z] = around(a, r); B.put(x, z, a, (K) => leeks(K, 7, 1.4), { space: 0.8 }); }
-  { const [x, z] = around(2.35, 8.6); B.put(x, z, armTo(x, z, gx, gz) + HP, (K) => { log(K, 3.4, 0.4); mushrooms(K, 0.6, 0, 0.6, 1.3); }, { space: 1.8 }); }
+  for (const [a, r] of [[-1.3, 7.6], [-1.55, 8.4], [-1.15, 8.8], [-1.8, 7.8], [1.85, 8.0]]) { const [x, z] = around(a, r); B.put(x, z, a, (K) => leeks(K, 7, 1.4), { space: 0.8 }); }
+  { const [x, z] = around(2.2, 8.8); B.put(x, z, armTo(x, z, gx, gz) + HP, (K) => { log(K, 3.4, 0.4); mushrooms(K, 0.6, 0, 0.6, 1.3); }, { space: 1.8 }); }
   { const [x, z] = around(1.6, 8.6); B.put(x, z, 0, (K) => stump(K, 0.6), { space: 1 }); }
 
   // great mushrooms and flower spires
@@ -161,24 +160,25 @@ export function buildGrove(B) {
   }
   for (let i = 0; i < count(26); i++) {
     const a = B.rnd(0, TAU), [x, z] = around(a, B.rnd(7.3, 10));
-    if (nearEntry(a) || inPond(x, z) || !B.free(x, z, 0.3)) continue;
+    if (nearEntry(a) || inPond(x, z, 2.5) || !B.free(x, z, 0.3)) continue;
     B.put(x, z, 0, (K) => spire(K, B.rnd(0.9, 1.5), B.pick([...VIOLET, ...BLOSSOM])), { space: 0.3 });
   }
   for (let i = 0; i < 14; i++) {
     const a = (i / 14) * TAU + 0.2, [x, z] = around(a, 9.6 + (i % 2));
-    if (nearEntry(a) || inPond(x, z, 0.8) || !B.free(x, z, 0.6)) continue;
+    if (nearEntry(a) || inPond(x, z, 3) || !B.free(x, z, 0.6)) continue;
     B.L(x, z).topiary(x, B.h(x, z) + 0.5, z, 1.0, { h: 0.8, pal: 7, flowers: i % 2 ? BLOSSOM : VIOLET, every: 3, bs: 0.36 }); B.take(x, z, 1);
   }
   for (let i = 0; i < count(60); i++) {
     const a = B.rnd(0, TAU), r = B.rnd(5, 11), [x, z] = around(a, r);
-    if (!B.free(x, z, 0.5) || !B.clear(x, z, 2.5) || inPond(x, z)) continue;
+    if (!B.free(x, z, 0.5) || !B.clear(x, z, 2.5) || inPond(x, z, 2.5) || Math.abs(Math.atan2(Math.sin(a + 2.75), Math.cos(a + 2.75))) < 0.45) continue;
     const k = B.roll();
     if (k < 0.6) B.plant('flowers', x, z, B.rnd(0.9, 1.4), { tint: B.pick([2, 3, 4, 7, 0]), space: 0.6 });
-    else if (k < 0.85) B.plant('fern', x, z, B.rnd(0.9, 1.4), { space: 0.6 });
-    else B.plant('glowshroom', x, z, B.rnd(1.2, 2), { space: 0.5 });
+    else if (k < 0.8) B.plant('fern', x, z, B.rnd(0.9, 1.4), { space: 0.6 });
+    else if (k < 0.88 && r > 7.5) B.plant('monstera', x, z, 1.1, { variant: 0, space: 0.8 });
+    else B.plant('glowshroom', x, z, B.rnd(0.9, 1.4), { space: 0.5 });
   }
   // a fairy ring on the glade floor
-  for (let i = 0; i < 9; i++) { const a = (i / 9) * TAU; B.plant('glowshroom', gx - 1 + Math.cos(a) * 2, gz + 2.5 + Math.sin(a) * 2, 0.7 + (i % 3) * 0.15, { variant: i % 2 }); }
+  for (let i = 0; i < 9; i++) { const a = (i / 9) * TAU; B.plant('glowshroom', gx - 1 + Math.cos(a) * 2, gz + 2.5 + Math.sin(a) * 2, 0.5 + (i % 3) * 0.1, { variant: i % 2 }); }
 
   // wisteria and lanterns strung over the glade
   {

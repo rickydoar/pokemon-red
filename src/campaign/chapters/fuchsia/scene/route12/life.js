@@ -84,10 +84,16 @@ export function butterflies(spots, cols) {
   return m;
 }
 
-/** A startled flock that bursts outward from a point; drive `uT` from 0 upward. */
-export function flock(x, y, z, n = 14) {
+/** A startled flock of gulls that bursts outward from a point. */
+export function flock(x, y, z, n = 18) {
   const R = rng(12), P = [], C = [], A = [], S = [];
-  for (const s of [-1, 1]) for (const v of [[0, 0, 0.2], [s * 0.9, 0, -0.1], [0, 0, -0.2]]) { P.push(...v); C.push(Math.abs(v[0]), 0, 0); }
+  const tri = (...vs) => { for (const v of vs) { P.push(...v); C.push(Math.abs(v[0]), 0, 0); } };
+  for (const s of [-1, 1]) {
+    const a = [0, 0, 0.22], b = [s * 0.5, 0.1, 0.2], c = [s * 0.5, 0.1, -0.18], d = [0, 0, -0.2], e = [s, 0, -0.25];
+    tri(a, b, c); tri(a, c, d); tri(b, e, c);
+    tri([0, 0, 0.5], [s * 0.12, 0, 0], [0, 0.13, 0]); tri([0, 0, -0.5], [s * 0.12, 0, 0], [0, 0.13, 0]);
+    tri([0, 0, 0.5], [s * 0.12, 0, 0], [0, -0.12, 0]); tri([0, 0, -0.5], [s * 0.12, 0, 0], [0, -0.12, 0]);
+  }
   for (let i = 0; i < n; i++) { A.push(x, y, z, (i / n) * 6.283 + R() * 0.4); S.push(R(), 6 + R() * 6, 0.6 + R() * 0.5, R() * 0.6); }
   const uT = { value: -1 };
   const m = new THREE.Mesh(instanced(P, C, A, S), shader({
@@ -96,9 +102,9 @@ export function flock(x, y, z, n = 14) {
     void main(){
       float t = max(uT - aB.w, 0.), a = aA.w + t * .25;
       vec3 fw = vec3(cos(a), 0., sin(a)), rt = vec3(-fw.z, 0., fw.x);
-      vec3 c = aA.xyz + fw * (3. + t * aB.y) + vec3(0., 1. + (1. - exp(-t * .7)) * (8. + aB.x * 8.), 0.);
-      float f = sin(uTime * 14. + aB.x * 20.) * .7, k = aB.z * smoothstep(0., .2, t) * (1. - smoothstep(5., 7., t));
-      vW = c + (rt * position.x * cos(f) + vec3(0., abs(position.x) * sin(f), 0.) + fw * position.z) * k;
+      vec3 c = aA.xyz + fw * (3. + t * aB.y * .5) + vec3(0., 1.5 + (1. - exp(-t * .6)) * (4. + aB.x * 5.), 0.);
+      float f = .25 + sin(uTime * 12. + aB.x * 20.) * .75, k = aB.z * smoothstep(0., .2, t) * (1. - smoothstep(5., 7., t));
+      vW = c + (rt * position.x * cos(f) + vec3(0., position.y + abs(position.x) * sin(f), 0.) + fw * position.z) * k;
       vC = mix(vec3(1.), vec3(.3, .32, .38), smoothstep(.6, 1., aC.x));
       gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.);
     }`,

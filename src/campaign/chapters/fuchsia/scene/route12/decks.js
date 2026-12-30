@@ -30,7 +30,7 @@ function subtract(r, c) {
 }
 
 /** Splits the deck shapes into non-overlapping panels. `along` is the walking axis. */
-export function panels(decks) {
+function panels(decks) {
   const docks = [], corners = [], runs = [], ends = [];
   decks.forEach((d, i) => {
     const style = d.rect ? 'dock' : d.w >= 2.6 ? 'main' : 'side';
@@ -205,9 +205,9 @@ export function buildDecks(B) {
   const post = (x, z, kind, e) => {
     const k = Math.round(x * 4) + ',' + Math.round(z * 4);
     let p = posts.get(k);
-    if (!p) posts.set(k, (p = { x, z, kind, nx: 0, nz: 0, n: 0, style: e.style }));
+    if (!p) posts.set(k, (p = { x, z, kind, nx: 0, nz: 0, style: e.style }));
     else if (kind === 'end' || (kind === 'corner' && p.kind === 'mid')) p.kind = kind;
-    p.nx += e.nx; p.nz += e.nz; p.n++;
+    p.nx += e.nx; p.nz += e.nz;
     return p;
   };
 
@@ -248,10 +248,11 @@ export function buildDecks(B) {
   }
 
   // posts: corners and run ends carry lanterns, with more spaced along long stretches
-  const lamps = [];
+  // the arches at both ends of the bridge carry their own lamps
+  const lamps = [{ x: 70, z: -101.5 }, { x: 64, z: 40 }];
   const far = (p, d) => lamps.every((q) => Math.hypot(q.x - p.x, q.z - p.z) > d);
   const list = [...posts.values()];
-  for (const p of list) if (p.kind === 'end' && !nearLax(p.x, p.z) && far(p, 3)) { p.lamp = true; lamps.push(p); }
+  for (const p of list) if (p.kind === 'end' && !nearLax(p.x, p.z) && far(p, 3) && Math.hypot(p.x - 70, p.z + 101.5) > 6 && Math.hypot(p.x - 64, p.z - 40) > 6) { p.lamp = true; lamps.push(p); }
   for (const p of list) if (p.kind === 'corner' && far(p, 5)) { p.lamp = true; lamps.push(p); }
   for (const p of list) if (p.kind === 'mid' && !nearLax(p.x, p.z) && Math.hypot(p.x - lax[0], p.z - lax[1]) > 6 && far(p, 13)) { p.lamp = true; lamps.push(p); }
 
@@ -267,7 +268,6 @@ export function buildDecks(B) {
       wrap(K, x, Y + 0.8, z, 0.2, 3); wrap(K, x, top - 0.5, z, 0.2, 2);
       const lp = crook(K, x, top + 0.1, z, armTo(x, z, x - ox, z - oz));
       B.glow(lp[0], lp[1], lp[2], 1.1, [0.16, 0.09, 0.03]);
-      p.top = top;
     } else if (p.style === 'side') {
       pile(K, x, z, y0, Y + 1.05, 0.15, wy);
       wrap(K, x, Y + 0.8, z, 0.15, 2);
@@ -325,9 +325,9 @@ export function buildDecks(B) {
   for (const e of P.ends) {
     const x = e.x + e.dx * e.w, z = e.z + e.dz * e.w, K = B.K(x, z), g = B.h(x + e.dx, z + e.dz);
     K.push(x, Y, z, Math.atan2(e.dx, e.dz));
-    const drop = Math.max(0.12, Y - g);
+    const drop = Math.max(0.1, Y - g);
     for (let i = 0; i < 2; i++) {
-      const t = -drop * (0.45 + i * 0.4);
+      const t = -drop * (0.4 + i * 0.4);
       K.mat(tone(K, x, z), 'wood'); K.box(0, t - 0.15, 0.25 + i * 0.42, e.w * 2 - i * 0.3, 0.3, 0.44, { b: 0.03, grain: 0 });
     }
     K.pop();
@@ -335,5 +335,5 @@ export function buildDecks(B) {
   }
   for (const p of P.list) B.mow((p.x0 + p.x1) / 2, (p.z0 + p.z1) / 2, (p.x1 - p.x0) / 2, (p.z1 - p.z0) / 2);
 
-  return { P, bays: bays.filter((b) => !b.skip), posts: list };
+  return { P, bays: bays.filter((b) => !b.skip) };
 }

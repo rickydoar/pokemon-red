@@ -75,7 +75,8 @@ function edging(B) {
         const px = x + (gx / l) * o, pz = z + (gz / l) * o;
         if (!B.free(px, pz, 0.4) || B.roll() > 0.6 * Math.min(1, Q + 0.2)) continue;
         const tints = r.kind === 'white' ? [2, 7, 2, 4] : r.kind === 'split' ? [1, 0, 5] : [0, 1, 3, 6, 5];
-        if (B.roll() < 0.18) B.plant('bush', px + (gx / l), pz + (gz / l), B.rnd(0.8, 1.2), { space: 1 });
+        if (B.roll() < 0.18) B.plant(r.kind === 'white' ? 'hibiscus' : 'bush', px + (gx / l), pz + (gz / l), B.rnd(0.8, 1.2), { space: 1, variant: 0 });
+        else if (B.roll() < 0.25) B.plant(x < -8 && x > -48 ? 'drygrass' : 'tuft', px, pz, B.rnd(1, 1.4), { space: 0.5 });
         else B.plant('flowers', px, pz, B.rnd(0.9, 1.4), { tint: tints[Math.floor(noise(px * 0.1, pz * 0.1) * 9) % tints.length], space: 0.6 });
       }
     }
@@ -166,12 +167,14 @@ function route13(B) {
   B.put(39, 104.5, Math.PI, (K, C) => vegPatch(C, 6, 4), { space: 4 });
   B.put(47, 104, 0.4, (K, C) => well(C), { space: 2 });
   B.put(22, 103, 0.3, (K) => cart(K), { space: 1.8 });
-  for (let i = 0; i < count(16); i++) B.put(25 + i * 1.1 * (16 / count(16)), 101.6 + (i % 2) * 0.3, Math.PI + B.rnd(-0.3, 0.3), (K) => sunflower(K, B.rnd(2.4, 3)), { space: 0.3 });
+  for (let i = 0; i < count(16); i++) B.put(27 + i * 1.1 * (16 / count(16)), 101.6 + (i % 2) * 0.3, Math.PI + B.rnd(-0.3, 0.3), (K) => sunflower(K, B.rnd(2.4, 3)), { space: 0.3 });
   // garden enclosed by the maze
   B.put(26, 88.5, 0, (K) => sundial(K), { space: 1 });
-  for (const [x, z] of [[21, 87.5], [22.5, 89.8], [31, 88]]) B.put(x, z, B.rnd(0, 3), (K) => hive(K), { space: 0.8 });
-  for (const [x, z] of [[19.5, 90.5], [33, 90.5]]) B.L(x, z).topiary(x, B.h(x, z), z, 0.8, { cone: true, h: 3.2, pal: 2 });
-  for (const [x, z] of [[62.6, 80], [62.6, 90], [53.4, 86], [46, 100.6], [26, 100.6], [9.4, 100.6], [62.6, 100.6]]) { const y = B.h(x, z); B.L(x, z).topiary(x, y + 2.5, z, 0.75, { pal: 2 }); }
+  for (const [x, z] of [[21, 89.5], [23, 90.2], [31, 87.5]]) B.put(x, z, B.rnd(0, 3), (K) => hive(K), { space: 0.8 });
+  for (const [x, z] of [[19.6, 87], [29, 87]]) B.L(x, z).topiary(x, B.h(x, z), z, 0.8, { cone: true, h: 3.2, pal: 2 });
+  for (const [x, z] of [[64, 78], [64, 88], [52, 84], [48, 102], [24, 102], [8, 96], [8, 88]]) B.plant('cypress', x, z, 0.6, { variant: 1, space: 1.2 });
+  // inner maze walls in the enclosed garden
+  for (const [x, z, r] of [[22, 86.6, 0], [25.4, 86.6, 0], [28.8, 90.4, 0], [32, 90.4, 0]]) B.plant('hedge', x, z, 1.1, { r, variant: 1, space: 1.2 });
   // arches over the maze
   B.put(58, 72, 0, (K, C) => arbor(C, 3.3, FLOWERS[1]), { space: 0 });
   B.put(14, 89, 0, (K, C) => arbor(C, 3.3, FLOWERS[0]), { space: 0 });
@@ -209,18 +212,18 @@ function route14(B) {
   const [mx, mz] = MEADOW, around = (a, r) => [mx + Math.cos(a) * r, mz + Math.sin(a) * r];
   const g1 = pole(B, -19, 96, 5.6, 'f1'), g2 = pole(B, -19, 104, 5.6, 'f2');
   B.banners.bunting(g1, g2, 0.6, 12);
-  { const [x, z] = around(-1.2, 9.6), top = B.put(x, z, face(x, z, mx, mz), (K) => kiteStall(K), { space: 2.8 }); B.banners.pennant('f3', top, 2.4, 0.8, 0.4); B.banners.kite('kite', top, 12, 9, 1.8, 3); }
+  { const [x, z] = around(-1.2, 9.6), top = B.put(x, z, face(x, z, mx, mz), (K) => kiteStall(K), { space: 2.8 }); B.banners.pennant('f3', top, 2.4, 0.8, 0.4); B.banners.kite('kite', top, 16, 5, 1.8, 3); }
   { const [x, z] = around(0.75, 10.5); B.put(x, z, face(x, z, mx, mz), (K) => tent(K, 0xe8863a, 0xfff0d4), { space: 2.6 }); }
   { const [x, z] = around(1.45, 9.2); B.put(x, z, 0, (K) => campfire(K), { space: 1.6 }); const y = B.h(x, z); B.fire(x, y + 0.15, z, 1.1); B.smoke(x, y + 2.2, z);
     B.put(x - 2.2, z + 0.3, HP + 0.2, (K) => logSeat(K)); B.put(x + 0.4, z + 2.2, 0.1, (K) => logSeat(K)); }
   { const [x, z] = around(2.05, 9.4); B.put(x, z, face(x, z, mx, mz), (K) => campTable(K), { space: 1.3 }); B.put(x - 1.8, z - 0.6, 0.5, (K) => supplies(K), { space: 1.2 }); }
   { const [x, z] = around(-0.35, 9.5); B.put(x, z, face(x, z, mx, mz) + 0.4, (K, C) => picnic(K, C.gy), { space: 2 }); }
   B.put(at.camper[0] + 1.3, at.camper[1] + 1.2, -2.2, (K) => pack(K, 0x4a8a5a), { space: 0.4 });
-  kite(B, at.camper[0] + 1.6, at.camper[1] - 0.6, 'kite2', 10, 9, 1.5, -2);
-  kite(B, ...around(-2.1, 8.5), 'kite', 14, 13, 2.1, -5);
-  kite(B, ...around(0.2, 8.6), 'kite2', 12, 16, 2.2, 6);
-  kite(B, ...around(2.5, 9), 'kite', 12, 14, 1.7, 7);
-  kite(B, -42, 97.5, 'kite', 12, 17, 2.2, -3);
+  kite(B, at.camper[0] + 1.6, at.camper[1] - 0.6, 'kite2', 14, 7, 1.5, -2);
+  kite(B, ...around(-2.1, 8.5), 'kite', 20, 10, 2.1, -5);
+  kite(B, ...around(0.2, 8.6), 'kite2', 18, 11, 2.2, 6);
+  kite(B, ...around(2.5, 9), 'kite', 16, 9, 1.7, 7);
+  kite(B, -42, 97.5, 'kite', 18, 14, 2.2, -3);
   const m1 = pole(B, ...around(-1.9, 9.5), 6, 'sock'), m2 = pole(B, ...around(-0.7, 10.5), 6, 'f2'), m3 = pole(B, ...around(0.35, 10), 6, 'f3');
   B.banners.bunting(m1, m2, 0.8, 16); B.banners.bunting(m2, m3, 0.8, 14);
   for (let i = 0; i < count(18); i++) { const [x, z] = around(-2.6 + i * (5.2 / count(18)), B.rnd(7.6, 8.8)); if (B.free(x, z, 0.3)) B.put(x, z, face(x, z, mx, mz) + B.rnd(-0.4, 0.4), (K) => pinwheel(K, i, B.rnd(1.1, 1.7)), { space: 0.3 }); }
@@ -251,6 +254,7 @@ function route15(B) {
     if (B.free(x, z, 0.8)) { B.L(x, z).topiary(x, B.h(x, z) + 0.5, z, 0.9, { h: 0.75, flowers: PINK, pal: 7, every: 3, bs: 0.34 }); B.take(x, z, 1); }
   }
   B.put(-110, 90.5, 0, (K, C) => marker(C, 'FUCHSIA CITY'), { space: 1 });
+  for (const s of [-1, 1]) for (const x of [-106, -116]) B.plant('cypress', x, 100 + s * 12, 0.8, { variant: 0, space: 1.5 });
   seat(B, -86, 110.2, -84, 100, 0xe88aa8);
 }
 

@@ -6,7 +6,7 @@ import { buildDecks } from './route12/decks.js';
 import { buildBay } from './route12/bay.js';
 import { buildLanes } from './route12/lanes.js';
 import { buildGrove } from './route12/grove.js';
-import { buildWoods, farLand } from './route12/woods.js';
+import { buildWoods } from './route12/woods.js';
 import { gate } from './route12/gates.js';
 import { flock } from './route12/life.js';
 
@@ -18,7 +18,7 @@ export default {
   gate,
 
   build(ctx) {
-    const t0 = performance.now(), B = makeCtx(ctx);
+    const B = makeCtx(ctx);
     state.set(ctx.A, B);
     const deck = buildDecks(B);
     buildBay(B, deck);
@@ -32,15 +32,11 @@ export default {
     ctx.on('wake', () => { birds.start(); for (const s of [-1, 1]) ctx.A.water?.ripple?.(x + s * 3.5, z, 1.5); });
     ctx.on('flute', () => { for (const s of [-1, 1]) ctx.A.water?.ripple?.(x + s * 3, z, 0.8); });
     B.done();
-    ctx.A.r12 = { ms: Math.round(performance.now() - t0), bays: deck.bays.length };
   },
 
   after(ctx) {
     const { A, D } = ctx, B = state.get(A);
     A.world.cull.add(B.root, { lod: true, far: 260 });
-    // turn the open side of the horizon toward the eastern sea
-    const hz = A.scene.getObjectByName('horizon'); if (hz) hz.rotation.y = Math.PI / 2;
-    A.scene.add(farLand(ctx.F));
 
     // light shifts from the cool north shore to the bright bay and the shaded grove
     const env = A.light.env, base = makeEnv(D.env), out = makeEnv(D.env);

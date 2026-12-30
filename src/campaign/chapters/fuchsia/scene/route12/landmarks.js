@@ -121,7 +121,7 @@ export function lighthouse(B, x, z) {
   R.block(x, z, wy - 5, top, 12, { kind: 'table', tilt: 0, moss: 0.55, sx: 1.1, ry: 0.3 });
   for (let i = 0; i < 13; i++) { const a = (i / 13) * TAU + R.rnd(-0.15, 0.15), d = R.rnd(10, 11.5); R.block(x + Math.cos(a) * d * 1.1, z + Math.sin(a) * d, wy - 4, wy + R.rnd(2, 5.2), R.rnd(3, 4.5), { moss: 0.45, tilt: 0.15 }); }
   for (let i = 0; i < 9; i++) { const a = R.R() * TAU, d = R.rnd(15, 18), q = R.rnd(1, 2.2); R.block(x + Math.cos(a) * d * 1.1, z + Math.sin(a) * d, wy - q, wy + q * R.rnd(0.7, 1.2), q, { moss: 0.35, tilt: 0.25 }); }
-  { const [px, pz] = W(-6, -7); R.block(px, pz, wy - 4, top + 3.5, 4.5, { kind: 'round', moss: 0.5, tilt: 0.05 }); B.plant('pine', px, pz, 1.0, { y: top + 2.6 }); }
+  { const [px, pz] = W(-6, -7); R.block(px, pz, wy - 4, top + 3.5, 4.5, { kind: 'round', moss: 0.5, tilt: 0.05 }); B.plant('pine', px, pz, 1.0, { y: top + 1.8 }); }
   B.foam.ellipse(x, z, 15, 13.5, 3.5, 0, 1.1);
 
   B.chunk((K) => {

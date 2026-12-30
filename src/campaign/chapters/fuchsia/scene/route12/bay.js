@@ -7,7 +7,7 @@ import { gulls } from '../../../../../hd/world/regions/cape/fx.js';
 import { telescope } from '../../../../../hd/world/regions/cape/coast.js';
 import { netRack, castRod, bucket, stool, gull, gullPost, beachSet, towel } from '../../../../../hd/world/trails/cerulean/props.js';
 import { ropeCoil, mast } from '../../../../../hd/world/trails/cape/props.js';
-import { fishRack, driftwood, starfish, sandcastle, shelter } from '../../../../../hd/world/trails/pallet/props.js';
+import { fishRack, sandcastle, shelter } from '../../../../../hd/world/trails/pallet/props.js';
 import { SITES } from '../../layout/route12.js';
 import { Q, HP, TAU, count, sphere } from './ctx.js';
 import { WOOD, PAINT, BRIGHTS, pile, wrap, crook, fish, crabPot, potStack, cargo, netPile, net, anglerSpot, bollard, dolphin, floatBall, plankBench, canopy, lampString, cattails } from './props.js';
@@ -24,7 +24,6 @@ function moor(B, x, z, ry, i, tie) {
     if (i % 2) { K.push(0.1, -0.1, -0.8, 0, 0, 0, 0.8); bucket(K, BRIGHTS[(i + 2) % 6]); K.pop(); }
     else { K.push(0, -0.1, 0.6, 0, 0, 0, 0.7); netPile(K, 0.45); K.pop(); }
   }, { amp: 0.05, lift: 0.08 });
-  B.foam.ellipse(x, z, 0.8, 1.9, 0.7, ry, 0.5);
   if (tie) {
     const K = B.K(x, z), fx = Math.sin(ry), fz = Math.cos(ry);
     K.mat(PAL.rope, 'rope');
@@ -63,8 +62,8 @@ function dressDecks(B, deck) {
   onDeck(B, 75.6, -71.2, -HP, (K) => cargo(K, 0), { r: 1.0 });
   onDeck(B, 64.6, -63.4, 2.4, (K) => cargo(K, 1), { r: 1.0 });
   onDeck(B, 66.5, -62.8, Math.PI, (K) => plankBench(K), { box: [1, 0.3] });
-  onDeck(B, 74, -62.6, 0, (K) => anglerSpot(K, wy - Y, 1, { stool: true, box: true }));
-  onDeck(B, 76.4, -69.4, HP, (K) => anglerSpot(K, wy - Y, 3, { twin: true }));
+  onDeck(B, 73.6, -62.6, 0, (K) => anglerSpot(K, wy - Y, 1, { stool: true, box: true }));
+  onDeck(B, 76.4, -62.9, HP, (K) => anglerSpot(K, wy - Y, 3));
   onDeck(B, 68.4, -62.5, 0, (K) => bollard(K)); onDeck(B, 71.6, -62.5, 0, (K) => bollard(K));
   {
     const tops = [[63.2, -73.8], [76.8, -73.8], [76.8, -62.2], [63.2, -62.2]].map(([x, z], i) => {
@@ -77,12 +76,11 @@ function dressDecks(B, deck) {
 
   // ---- Angler's End ----
   onDeck(B, 119.6, -51.4, -2.3, (K) => cargo(K, 2), { r: 1.0 });
-  onDeck(B, 112.3, -44.3, 0.8, (K) => cargo(K, 1), { r: 0.9 });
   onDeck(B, 120.4, -48.5, HP, (K) => telescope(K), { r: 0.3 });
   onDeck(B, 116.2, -52.4, Math.PI, (K) => anglerSpot(K, wy - Y, 0, { stool: true, box: true }));
   onDeck(B, 112.4, -52.4, Math.PI, (K) => anglerSpot(K, wy - Y, 4, { twin: true }));
-  onDeck(B, 117.5, -43.6, 0, (K) => { bollard(K); K.push(0.6, 0, -0.3); ropeCoil(K); K.pop(); });
-  onDeck(B, 113.5, -46, 0.3, (K, C) => { canopy(K, C.W, 1.3, 1.0, 2.6, PAINT.teal); K.push(0, 0, -0.5); plankBench(K); K.pop(); }, { box: [1.1, 0.6] });
+  onDeck(B, 117.6, -43.5, 0, (K) => { bollard(K); K.push(0.6, 0, -0.3); ropeCoil(K); K.pop(); });
+  onDeck(B, 112.8, -44.4, Math.PI, (K, C) => { canopy(K, C.W, 1.2, 0.9, 2.6, PAINT.teal); K.push(0, 0, -0.4); plankBench(K); K.pop(); }, { box: [1.1, 0.6] });
   B.put(120.8, -52.8, 0, (K) => { const t = mast(K, 6); B.banners.sock(t, 2.2, 0.32); }, { y: Y, space: 0 });
 
   // ---- second landing ----
@@ -90,8 +88,7 @@ function dressDecks(B, deck) {
   onDeck(B, 68.6, 27.6, -2.4, (K) => cargo(K, 2), { r: 1.0 });
   onDeck(B, 59.6, 27.6, 2.3, (K) => potStack(K), { r: 0.8 });
   onDeck(B, 68.5, 19.6, Math.PI, (K) => anglerSpot(K, wy - Y, 2, { stool: true }));
-  onDeck(B, 58.6, 21.9, -HP, (K) => anglerSpot(K, wy - Y, 5, { twin: true }));
-  onDeck(B, 58.6, 26, -HP, (K) => anglerSpot(K, wy - Y, 1, { box: true }));
+    onDeck(B, 58.6, 25.9, -HP, (K) => anglerSpot(K, wy - Y, 1, { box: true }));
   {
     const K = B.K(64, 24), tops = [[58.2, 19.2], [69.8, 19.2], [69.8, 28.8], [58.2, 28.8]].map(([x, z]) => { K.mat(WOOD.dark, 'wood'); K.cyl(x, Y, z, 0.12, 0.08, 4.8, 7); return [x, Y + 4.6, z]; });
     lampString(K, tops[0], tops[2], 0.9, 9); lampString(K, tops[1], tops[3], 0.9, 9);
@@ -148,7 +145,6 @@ function fleet(B) {
   // boats riding at anchor
   const anchor = (x, z, ry, fn, s = 1, len = 3.5) => {
     F.moor(x, z, ry, fn, { s, amp: 0.07, lift: 0.1, r: 5 });
-    B.foam.ellipse(x, z, 1.2 * s, len * s, 1.2, ry, 0.6);
     const bx = x + Math.sin(ry) * (len * s + 2.5), bz = z + Math.cos(ry) * (len * s + 2.5);
     F.moor(bx, bz, 0, (K) => floatBall(K, PAINT.white), { amp: 0.06, lift: 0 });
     const K = B.K(x, z); K.mat(PAL.rope, 'rope'); K.tube(sag([x + Math.sin(ry) * len * s, wy + 1.1 * s, z + Math.cos(ry) * len * s], [bx, wy + 0.3, bz], 0.3, 6), 0.025, 3);
@@ -209,7 +205,7 @@ function shores(B) {
 
   // ---- first islet ----
   B.plant('willow', 77.5, -24, 1.15, { space: 2 });
-  B.plant('tree', 80.5, -14.8, 0.8, { space: 2 });
+  B.plant('palm', 80.5, -14.8, 1.0, { space: 2 });
   B.plant('boulder', 99, -19, 0.9, { space: 2 }); B.plant('rock', 98.5, -25, 1.3); B.plant('rock', 81, -28.5, 1.1);
   B.put(80, -21, HP, (K) => plankBench(K), { box: [1, 0.3], space: 1.2 });
   B.put(76.8, -19.5, 0.3, (K) => { K.push(0, 0.55, 0, 0, 0, Math.PI); rowboat(K, PAINT.red); K.pop(); }, { space: 2 });
@@ -231,12 +227,14 @@ function shores(B) {
   for (let i = 0; i < count(16); i++) { const [x, z] = ring(I2, B.rnd(0, TAU), B.rnd(-6, -3)); if (ok(x, z, 2) && B.F.mask('tall', x, z) < 0.1 && B.F.mask('grass', x, z) > 0.6 && B.clear(x, z, 2.5)) B.plant(i % 3 ? 'flowers' : 'fern', x, z, B.rnd(0.9, 1.3), { tint: i % 3 ? B.pick([1, 3, 6]) : undefined, space: 0.8 }); }
 
   // ---- Driftwood Bar ----
-  for (const [a, o, l] of [[0.3, -1.5, 3.4], [1.4, -1.8, 2.6], [2.6, -1.6, 3], [3.6, -1.5, 2.4], [4.6, -1.7, 3.6], [5.6, -1.4, 2.2]]) { const [x, z] = ring(I3, a, o); B.put(x, z, -a + HP + 0.3, (K) => driftwood(K, l, 0.24)); }
+  for (const [a, o, l] of [[0.3, -1.5, 3.4], [1.4, -1.8, 2.6], [2.6, -1.6, 3], [3.6, -1.5, 2.4], [4.6, -1.7, 3.6], [5.6, -1.4, 2.2]]) { const [x, z] = ring(I3, a, o); B.plant('driftwood', x, z, l / 2.6, { r: -a + HP + 0.3, space: 1.2 }); }
   B.put(118.3, 10, -2, (K) => beachSet(K, PAINT.orange), { space: 1.8 });
   B.put(109.5, 15.5, 0.9, (K) => towel(K, PAINT.teal), { y: B.h(109.5, 15.5) + 0.02 });
   B.put(108, 10, 0.5, (K) => sandcastle(K));
-  B.put(113, 20.5, 0, (K) => gullPost(K, 1.5)); B.put(105.5, 17, 0, (K) => gullPost(K, 1.1));
-  { const K = B.K(112, 14); for (let i = 0; i < 9; i++) { const [x, z] = ring(I3, i * 0.7 + 0.2, -1 - (i % 3)); if (B.clear(x, z, 2)) starfish(K, x, B.h(x, z) + 0.03, z, 0.22, [0xf07a50, 0xe85a7a, 0xf0b040][i % 3]); } }
+  B.put(113, 20.5, 0, (K) => gullPost(K, 1.5)); B.put(104, 11, 0, (K) => gullPost(K, 1.1));
+  for (let i = 0; i < 12; i++) { const [x, z] = ring(I3, i * 0.55 + 0.2, -1.2 - (i % 4)); if (B.clear(x, z, 2)) B.plant('shells', x, z, 1.4); }
+  for (const [a, s] of [[5.3, 1.05], [5.8, 0.85]]) { const [x, z] = ring(I3, a, -2.6); B.plant('palm', x, z, s, { r: Math.atan2(-Math.sin(a), Math.cos(a)) }); }
+  for (let i = 0; i < 8; i++) { const [x, z] = ring(I3, 4.8 + i * 0.2, -2.4 - (i % 2) * 0.6); B.plant('dunegrass', x, z, 1.2); }
   B.rocks.block(121, 15, wy - 1, wy + 1.6, 1.6, { moss: 0.3 }); B.rocks.block(122.5, 17.5, wy - 1, wy + 0.8, 1.1); B.foam.ellipse(121.5, 16, 2, 2.6, 1.5);
 
   // ---- north shore ----
@@ -266,6 +264,16 @@ function shores(B) {
       else if (f < 0.4 && B.roll() < 0.5) B.plant(B.roll() < 0.2 ? 'boulder' : 'rock', x, z, B.rnd(0.7, 1.5), { space: 1.2 });
     } else if (w < -2 && f > 0.52 && x < 60) B.plant('lily', x, z, B.rnd(1.1, 1.8), { y: wy + 0.03, space: 0.8 });
   }
+  // dune grass, driftwood and a few palms on the beaches
+  for (let i = 0; i < count(1800); i++) {
+    const x = B.rnd(10, 130), z = B.rnd(-112, 90), w = B.ctx.water(x, z);
+    if (w < 1.5 || w > 12 || B.walk(x, z) < 1.5 || !ok(x, z, 3) || D.plan.ISLETS.some((I) => Math.hypot((x - I[0]) / I[2], (z - I[1]) / I[3]) < 1.3)) continue;
+    const r = B.roll(), sand = B.F.mask('sand', x, z) > 0.4;
+    if (sand && r < 0.5) B.plant('dunegrass', x, z, B.rnd(0.9, 1.5), { space: 0.6 });
+    else if (sand && r < 0.6) B.plant('shells', x, z, 1.3);
+    else if (sand && r < 0.65 && B.free(x, z, 1.5)) B.plant('driftwood', x, z, 1, { space: 1.5 });
+    else if (z > 30 && w > 4 && r > 0.95 && B.free(x, z, 4)) B.plant('palm', x, z, B.rnd(0.9, 1.3), { space: 3 });
+  }
 }
 
 function openSea(B) {
@@ -289,7 +297,7 @@ function openSea(B) {
   // a low sandy key to the south-east
   const K = B.kit(), I = islet(B, K, 150, 110, 16, 3, { sx: 1.3, seed: 4, flat: 0.3 });
   I.shore(5, 1.3);
-  for (const [a, f, k, s] of [[0.5, 0.3, 'pine', 1.2], [2.5, 0.4, 'tree', 1.1], [4, 0.35, 'pine', 1], [1.5, 0.6, 'bush', 1.5], [3.3, 0.65, 'bush', 1.4], [5.5, 0.6, 'bush', 1.3]]) I.put(k, a, f, s);
+  for (const [a, f, k, s] of [[0.5, 0.3, 'palm', 1.5], [2.5, 0.4, 'palm', 1.3], [4, 0.35, 'palm', 1.4], [3.2, 0.15, 'palm', 1.6], [1.5, 0.6, 'palmlet', 1.5], [3.3, 0.65, 'bush', 1.4], [5.5, 0.6, 'palmlet', 1.3]]) I.put(k, a, f, s);
   B.add(K, { far: 600 });
 }
 

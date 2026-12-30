@@ -51,23 +51,23 @@ export function makeCtx(ctx) {
     /** Foliage batch for the cell around (x, z). */
     L(x, z) { const k = key(x, z); let L = leaves.get(k); if (!L) leaves.set(k, (L = new Foliage())); return L; },
     /**
-     * Builds a prop in its own frame. o: { y, r (round collider), box [hw, hd], tall, space, s, mow }.
+     * Builds a prop in its own frame. o: { y, r (round collider), box [hw, hd], space, s }.
      * fn(K, C) gets an adapter for the town props.
      */
     put(x, z, ry, fn, o = {}) {
-      const K = o.K || B.K(x, z), y = o.y ?? F.height(x, z), s = o.s || 1;
-      K.push(x, y, z, ry, o.rx || 0, o.rz || 0, s);
+      const K = B.K(x, z), y = o.y ?? F.height(x, z), s = o.s || 1;
+      K.push(x, y, z, ry, 0, 0, s);
       const C = B.town(K, x, y, z, ry);
       C.label = (...a) => B.label(K, ...a);
       C.W = B.cloth;
-      B.cloth.push(x, y, z, ry, o.rx || 0, o.rz || 0, s);
+      B.cloth.push(x, y, z, ry, 0, 0, s);
       const out = fn(K, C);
       K.pop(); B.cloth.pop();
-      if (o.r) A.circ(x, z, o.r, o.tall || 0);
-      if (o.box) A.rect(x, z, o.box[0], o.box[1], ry, o.tall || 0);
+      if (o.r) A.circ(x, z, o.r);
+      if (o.box) A.rect(x, z, o.box[0], o.box[1], ry);
       const sp = o.space ?? Math.max(o.r || 0, o.box ? Math.max(...o.box) : 0, 0.4);
       if (sp > 0) ctx.take(x, z, sp);
-      if (o.mow ?? (sp > 0.7 && o.y === undefined)) B.mow(x, z, o.box ? o.box[0] : sp * 0.6, o.box ? o.box[1] : sp * 0.6, ry, 0.2);
+      if (sp > 0.7 && o.y === undefined) B.mow(x, z, o.box ? o.box[0] : sp * 0.6, o.box ? o.box[1] : sp * 0.6, ry, 0.2);
       return out;
     },
     /** Lettering in K's current frame. */

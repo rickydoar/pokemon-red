@@ -244,10 +244,10 @@ export function cattails(K, n = 7, h = 1.7) {
 /** Clump of wild leeks, Farfetch'd's favourite. */
 export function leeks(K, n = 5, s = 1) {
   for (let i = 0; i < n; i++) {
-    const a = i * 2.4, r = i ? 0.25 * s + (i % 3) * 0.12 : 0, x = Math.cos(a) * r, z = Math.sin(a) * r, h = K.rnd(0.35, 0.5) * s;
-    K.mat(0xf2f0dc, 'plain', FX.gloss); K.cyl(x, -0.05, z, 0.05 * s, 0.045 * s, h, 6, { top: false });
-    K.mat(0xb8d880); K.cyl(x, h - 0.05, z, 0.045 * s, 0.04 * s, 0.15 * s, 6, { top: false });
-    for (let k = 0; k < 3; k++) leaf(K, x, h + 0.08 * s, z, a + k * 2.1, 0.45 * s, 0.11 * s, 2.0, 1.0, 0x4f9a44, 0.05);
+    const a = i * 2.4, r = i ? 0.25 * s + (i % 3) * 0.12 : 0, x = Math.cos(a) * r, z = Math.sin(a) * r, h = K.rnd(0.28, 0.38) * s;
+    K.mat(0xf2f0dc, 'plain', FX.gloss); K.cyl(x, -0.05, z, 0.06 * s, 0.055 * s, h, 6, { top: false });
+    K.mat(0xb8d880); K.cyl(x, h - 0.05, z, 0.055 * s, 0.05 * s, 0.14 * s, 6, { top: false });
+    for (let k = 0; k < 4; k++) leaf(K, x, h + 0.05 * s, z, a + k * 1.57, 0.5 * s, 0.16 * s, 1.7, 1.0, 0x4f9a44, 0.05);
   }
 }
 
