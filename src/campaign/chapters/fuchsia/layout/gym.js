@@ -27,7 +27,9 @@ export default {
   name: 'Fuchsia Gym', sub: 'Leader Koga, master of shadows', biome: 'dojo', style: 'gym',
   size: [22, 34],
   shell: { floor: 0x8a7458, wall: 0x4a3e58, trim: 0x2a2034, bg: 0x120c18, tex: 'planks', height: 5 },
-  cam: { pitch: 0.78, dist: 13, minPitch: 0.5, maxYaw: 0.45, maxDist: 18 },
+  cam: { pitch: 0.68, dist: 14, minPitch: 0.48, maxYaw: 0.4, maxDist: 18 },
+  env: { sunDir: [-0.4, 0.85, 0.45], sunColor: 0xd8d0ff, sunPower: 1.7, ambSky: [0.46, 0.42, 0.66], ambGround: [0.36, 0.28, 0.38], charFill: [0.16, 0.14, 0.2],
+    fog: 0x1c1230, fogDensity: 0.006, background: 0x140c20, bloom: 1.2, vignette: 0.14, grade: 0.7, wind: 0.3 },
   at,
   // walls: [x0, z0, x1, z1] segments of invisible wall
   plan: { walls, CELL, X0, Z0, H, V, dais: [0, -12, 5, 3], incense: [-4, -5.2],
