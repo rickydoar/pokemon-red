@@ -66,8 +66,8 @@ export const api = {
   /** Starts a battle. Resolves true on a win, 'caught' or 'run' for wild ones, false on a loss. */
   fight: (o) => G.fight(o),
   rival(team, o = {}) { return G.fight({ team, trainer: { name: G.S.rival, look: 'blue', smart: 0.65, boss: true, surge: true, prize: team[team.length - 1][1] * 100, ...o.tr }, biome: o.biome, noWhiteout: o.noWhiteout }); },
-  /** A one-off wild battle. */
-  wild(id, lv, o = {}) { return G.fight({ foes: [makeMon(id, lv, { iv: 24, ...o.mon })], biome: o.biome, ...o.opts }); },
+  /** A one-off wild battle. Never shiny, so it matches the model standing in the world. */
+  wild(id, lv, o = {}) { return G.fight({ foes: [makeMon(id, lv, { iv: 24, shiny: false, ...o.mon })], biome: o.biome, ...o.opts }); },
 
   /**
    * A gym leader. spec: { area, id (flag and look), name, at, team, biome, badge, tm, intro, win, after, gift, when, smart, look }.

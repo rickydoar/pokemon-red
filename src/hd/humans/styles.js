@@ -12,7 +12,7 @@ const lowHigh = prof1([[0, 0.46], [0.5, 0.46], [0.9, 0.28], [1.15, -0.3], [1.4, 
 
 // Hair styles for the wider cast. Returns false when `st` is not one of them.
 export function buildStyle(b, L, H, st, capped) {
-  const fn = STYLES[st];
+  const fn = L.heroHair || STYLES[st];
   if (!fn) return false;
   const R = H.R, j = (a) => (R() - 0.5) * 2 * a, lo = b.q < 0.8;
   const tie = L.tie ?? 0x3060c0;

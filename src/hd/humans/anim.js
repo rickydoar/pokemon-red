@@ -467,6 +467,8 @@ export function makeAnimator(h, L, bones, u) {
       if (grip && s > 0) {
         // keep the prop upright in body space whatever the wrist does
         qBody.copy(qHip).multiply(spine.quaternion).multiply(chest.quaternion).multiply(Sd.q2).multiply(Sd.hand.quaternion).invert();
+        // Grips marked `level` also cancel the forearm's half of the wrist twist.
+        if (grip.level) qBody.copy(Sd.q2).multiply(Sd.hand.quaternion).multiply(Sd.hand.quaternion).invert();
         prop.quaternion.copy(qBody).multiply(qProp);
       }
     }
