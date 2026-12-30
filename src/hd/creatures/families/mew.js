@@ -265,6 +265,7 @@ export class Twitch {
 
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _s = new THREE.Vector3();
 const _X = new THREE.Vector3(), _Y = new THREE.Vector3(), _Z = new THREE.Vector3();
+const _e = new THREE.Vector3(), _g = new THREE.Vector3(), _h = new THREE.Vector3();
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4();
 
 /** Quaternion whose +Y runs along dir and whose +Z leans toward pole. */
@@ -321,12 +322,13 @@ export function tailUps(P, up, face) {
  * Shapes are lists of n+1 points in bind space. Each frame the caller blends shapes into `goal`.
  */
 export class Tail {
-  constructor(ctx, bones, bind, up, { stiff = [200, 30], drag = 0.6, follow = 0.4, radius = () => 0.015, face = null } = {}) {
+  constructor(ctx, bones, bind, up, { stiff = [200, 30], drag = 0.6, follow = 0.4, radius = () => 0.015, face = null, bend = () => 0.8 } = {}) {
     Object.assign(this, { ctx, bones, stiff, drag, follow, face });
     const n = (this.n = bones.length);
     this.len = []; for (let i = 0; i < n; i++) this.len.push(bind[i].distanceTo(bind[i + 1]));
     this.P = bind.map(V); this.O = bind.map(() => new THREE.Vector3()); this.vel = bind.map(() => new THREE.Vector3()); this.T = bind.map(V); this.T0 = bind.map(V); this.goal = bind.map(V);
     this.rad = bind.map((_, i) => radius(i / n));
+    this.bend = bind.map((_, i) => bend(i / n));
     this.inv = []; this.up = V(up).normalize();
     const ups = tailUps(bind, this.up, face);
     for (let i = 0; i < n; i++) this.inv.push(frameQ(new THREE.Quaternion(), _a.subVectors(bind[i + 1], bind[i]), ups[i]).invert());
@@ -372,7 +374,21 @@ export class Tail {
    */
   step(M, dt, { carry = this.follow, drift = null, floor = 0.0, gain = 1, settle = 0 } = {}) {
     const { n, P, vel, T, T0, O, goal, len } = this;
-    for (let i = 0; i <= n; i++) { T[i].copy(goal[i]).applyMatrix4(M); const fl = floor + this.rad[i]; if (settle > 0 && i > 1) T[i].y = lerp(T[i].y, fl, settle * smooth(1, 5, i)); if (T[i].y < fl && i > 0) T[i].y = fl; }
+    for (let i = 0; i <= n; i++) T[i].copy(goal[i]).applyMatrix4(M);
+    if (settle > 0) {
+      for (let i = 2; i <= n; i++) T[i].y = lerp(T[i].y, floor + this.rad[i], settle * smooth(1, 5, i));
+      for (let i = 1; i <= n; i++) T[i].y = Math.max(T[i].y, floor + this.rad[i]);
+    } else {
+      // a goal that would dip under the floor is flattened upward as a whole, keeping its length
+      const y0 = T[0].y; let k = 1;
+      for (let i = 1; i <= n; i++) { const fl = floor + this.rad[i] + 0.08; if (T[i].y < fl && y0 > fl) k = Math.min(k, (y0 - fl) / (y0 - T[i].y)); }
+      if (k < 1) {
+        for (let i = 1; i <= n; i++) if (T[i].y < y0) T[i].y = y0 + (T[i].y - y0) * k;
+        _c.copy(T[0]);
+        for (let i = 1; i <= n; i++) { _a.subVectors(T[i], _c).normalize(); _c.copy(T[i]); T[i].copy(T[i - 1]).addScaledVector(_a, len[i - 1]); }
+      }
+      for (let i = 1; i <= n; i++) T[i].y = Math.max(T[i].y, floor + this.rad[i]);
+    }
     if (this.fresh || T[0].distanceToSquared(T0[0]) > 1) {
       for (let i = 0; i <= n; i++) { T0[i].copy(T[i]); O[i].set(0, 0, 0); vel[i].set(0, 0, 0); }
       this.fresh = false;
@@ -395,6 +411,7 @@ export class Tail {
           _a.addVectors(O[i - 1], O[i + 1]).multiplyScalar(0.5); O[i].lerp(_a, 0.3);
           _a.addVectors(vel[i - 1], vel[i + 1]).multiplyScalar(0.5); vel[i].lerp(_a, 0.3);
         }
+        O[n].lerp(O[n - 1], 0.3); vel[n].lerp(vel[n - 1], 0.3);
       }
       for (let i = 1; i <= n; i++) O[i].clampLength(0, 0.03 + 0.3 * (i / n));
     }
@@ -402,18 +419,38 @@ export class Tail {
     // rebuild the chain from the goal's directions, leaning toward the offset points
     P[0].copy(T[0]);
     for (let i = 1; i <= n; i++) {
-      _a.subVectors(T[i], T[i - 1]).normalize().multiplyScalar(len[i - 1]);
-      _b.addVectors(T[i], O[i]).sub(P[i - 1]).sub(_a);
-      _a.addScaledVector(_b, 0.35).normalize();
-      P[i].copy(P[i - 1]).addScaledVector(_a, len[i - 1]);
-      if (this.collide(i)) { _a.subVectors(P[i], P[i - 1]).normalize(); P[i].copy(P[i - 1]).addScaledVector(_a, len[i - 1]); }
-      const fl = floor + this.rad[i];
-      if (P[i].y < fl) {
-        const dy = clamp(fl - P[i - 1].y, -len[i - 1], len[i - 1]), hl = Math.sqrt(Math.max(0, len[i - 1] ** 2 - dy * dy)), l = Math.hypot(_a.x, _a.z) || 1;
-        P[i].set(P[i - 1].x + (_a.x / l) * hl, Math.max(fl, P[i - 1].y + dy), P[i - 1].z + (_a.z / l) * hl);
+      const L = len[i - 1];
+      _g.subVectors(T[i], T[i - 1]).normalize();
+      _b.addVectors(T[i], O[i]).sub(P[i - 1]).addScaledVector(_g, -L).multiplyScalar(0.35).clampLength(0, L * 0.7);
+      if (_b.y < 0 && settle <= 0) _b.y *= smooth(0.02, 0.2, P[i - 1].y - floor - this.rad[i]);
+      _a.copy(_g).multiplyScalar(L).add(_b).normalize();
+      let lim = this.bend[i - 1];
+      if (i > 1) { _e.subVectors(P[i - 1], P[i - 2]).normalize(); if (settle > 0) lim = Math.max(lim, _h.subVectors(T[i - 1], T[i - 2]).angleTo(_g)); this.limit(lim); }
+      P[i].copy(P[i - 1]).addScaledVector(_a, L);
+      if (this.collide(i)) {
+        _a.subVectors(P[i], P[i - 1]).normalize();
+        if (i > 1) this.limit(lim);
+        P[i].copy(P[i - 1]).addScaledVector(_a, L);
       }
+      this.ground(P, i, floor + this.rad[i]);
     }
     this.place(M);
+  }
+  /** Lay link i, running along _a, onto the floor if its end dips below. */
+  ground(P, i, fl) {
+    if (P[i].y >= fl) return;
+    const L = this.len[i - 1], o = P[i - 1];
+    const dy = clamp(fl - o.y, -L, L), hl = Math.sqrt(Math.max(0, L * L - dy * dy));
+    let x = _a.x, z = _a.z;
+    if (i > 1) { x += (o.x - P[i - 2].x) / L * 0.5; z += (o.z - P[i - 2].z) / L * 0.5; }
+    const l = Math.hypot(x, z) || 1;
+    P[i].set(o.x + (x / l) * hl, Math.max(fl, o.y + dy), o.z + (z / l) * hl);
+  }
+  /** Keep the direction _a within `lim` radians of the previous link _e. */
+  limit(lim) {
+    const ang = _e.angleTo(_a);
+    if (ang <= lim) return;
+    _q.setFromUnitVectors(_e, _a); _q2.identity().slerp(_q, lim / ang); _a.copy(_e).applyQuaternion(_q2);
   }
   collide(i) {
     if (i < 3) return false; const p = this.P[i], r = this.rad[i]; let hit = false;

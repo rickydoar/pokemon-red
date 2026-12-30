@@ -434,7 +434,7 @@ function rig(ctx) {
       th: B['thigh' + s], paw: B['paw' + s], toe: B['toe' + s], ear: B['ear' + s],
       lag: new Spring(sg > 0 ? 70 : 60, 7, 0.8), ep: new Spring(150, 9, 0.6), er: new Spring(130, 9, 0.6) };
   });
-  const tail = new Tail(ctx, TB.map((n) => B[n]), SHAPES.rest, TUP, { stiff: [200, 30], drag: 0.55, follow: 0.4, radius: (t) => tailW(t) * 0.7 + 0.006, face: TFACE });
+  const tail = new Tail(ctx, TB.map((n) => B[n]), SHAPES.rest, TUP, { stiff: [200, 30], drag: 0.55, follow: 0.4, radius: (t) => tailW(t) * 0.7 + 0.006, face: TFACE, bend: (t) => lerp(0.8, 0.45, smooth(0.7, TIP0, t)) });
   const col = (bone, at, r) => ({ bone: B[bone], at: V(at).sub(B[bone].userData.bind), c: new THREE.Vector3(), r });
   tail.colliders = [col('head', HC, 0.17), col('chest', [0, 0.52, 0], 0.1), col('hips', [0, 0.36, 0.01], 0.15), col('pawL', [0.11, 0.16, 0.01], 0.065), col('pawR', [-0.11, 0.16, 0.01], 0.065)];
   const fx = ctx.shiny ? makeFx([0.45, 0.95, 1.6], [0.8, 0.75, 1.7]) : makeFx([1.6, 0.6, 1.15], [1.05, 0.7, 1.7]);
@@ -446,14 +446,14 @@ function rig(ctx) {
   const q = new THREE.Quaternion(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), eul = new THREE.Euler(0, 0, 0, 'YXZ');
   const wPrev = new THREE.Vector3(), wNow = new THREE.Vector3(), drift = new THREE.Vector3(), wq = new THREE.Quaternion();
   const lagZ = new Spring(60, 7, 0.8), lagX = new Spring(60, 7, 0.8);
-  let act = 0, fly = 0, ph = Math.random() * 6, kickPh = 0, psy = 0, spark = 0, bub = 0, cst = 0, fresh = true, wInit = false, lastId = -1, spinK = 0;
+  let act = 0, fly = 0, ph = Math.random() * 6, kickPh = 0, psy = 0, spark = 0, bub = 0, cst = 0, fresh = true, wInit = false, lastId = -1, spinK = 0, lash = 0;
 
   return {
     pose(c) {
       const { t, dt, bat } = c;
       if (c.playId !== lastId) { if (c.clip === 'intro') { fresh = true; tail.fresh = true; } lastId = c.playId; }
       act = damp(act, c.clip && c.clip !== 'fidget' ? 1 : 0, 12, dt);
-      fly = damp(fly, c.mv * (1 - act * 0.8), 5, dt);
+      fly = damp(fly, c.mv * (1 - act * 0.8), 4, dt);
       const mv = fly, dn = clamp(o.down), live = 1 - dn;
       const tuck = clamp(g('tuck')), clasp = clamp(g('clasp')), kick = clamp(g('kick'), 0, 1.5);
 
@@ -566,13 +566,15 @@ function rig(ctx) {
       tail.mix(SHAPES.low, clamp(-lift));
       tail.mix(SHAPES.coil, clamp(o.tCurl));
       tail.mix(SHAPES.play, clamp(g('toy')), 0.5);
-      tail.mix(SHAPES.lash, clamp(g('lash')), 0.4);
-      tail.mix(SHAPES.trail, clamp(mv * 0.9), 0.6);
+      // the long tail whips round at a limited pace
+      lash = dt > 0 ? lash + clamp(clamp(g('lash')) - lash, -4.5 * dt, 4.5 * dt) : clamp(g('lash'));
+      tail.mix(SHAPES.lash, lash, 0.25);
+      tail.mix(SHAPES.trail, clamp(mv));
       tail.mix(SHAPES.slack, dn, 0.5);
-      tail.wave(ph, (0.13 + 0.1 * clamp(o.wag, 0, 2) + 0.1 * mv) * live * (1 - clamp(o.tCurl) * 0.7));
+      tail.wave(ph, (0.13 + 0.1 * clamp(o.wag, 0, 2) + 0.1 * mv) * live * (1 - clamp(o.tCurl) * 0.7) * (1 - 0.7 * Math.sin(Math.PI * clamp(mv))));
       spinK = damp(spinK, c.cur?.turns ? 1 : 0, 8, dt);
       tmp.copy(drift).multiplyScalar(0.3);
-      tail.step(M, dt, { carry: lerp(0.45, 0.85, spinK), drift: tmp, floor: 0.004, settle: smooth(0.5, 1, dn), gain: 1 + clamp(g('lash')) * 1.5 + spinK });
+      tail.step(M, dt, { carry: lerp(0.45, 0.85, spinK), drift: tmp, floor: 0.004, settle: smooth(0.5, 1, dn), gain: 1 + lash * 1.5 + spinK });
 
       // effects
       psy = damp(psy, clamp(g('psy')) * live, 14, dt);
