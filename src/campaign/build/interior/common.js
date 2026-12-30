@@ -8,6 +8,8 @@ import { refusal } from '../../story.js';
 /** 1 for stairs up, -1 for stairs down, 0 for no stairs. */
 export function stairDir(p) {
   const s = p.stairs;
+  // the way back down a staircase link
+  if (s === undefined && /_up/.test(p.link || '') && LINK[p.link]?.b === p.area) return -1;
   if (!s) return 0;
   if (s === 'down' || s === -1) return -1;
   if (s === 'up') return 1;
