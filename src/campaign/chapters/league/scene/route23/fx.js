@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { rng, smooth, anim, ease, wait } from '../../../../../core.js';
+import { rng, smooth, anim, ease, wait, clock } from '../../../../../core.js';
 import { G } from '../../../../../state.js';
 import { shader, U, POST } from '../../../../../hd/shared.js';
 import { makeEnv, mixEnv } from '../../../../../hd/light.js';
@@ -116,7 +116,7 @@ export function createDrift(mode, x = 0, y = 0, z = 0) {
 }
 
 // ---------------- events ----------------
-const quick = () => G.noRender || G.auto;
+const quick = () => G.noRender || G.auto || clock.skip;
 
 export function installEvents(B) {
   const { A, D } = B, burst = createBurst();
@@ -140,6 +140,7 @@ export function installEvents(B) {
       s.set = (open) => { s.opening = null; swing(0); reset(open); };
       s.swing = (dur = 1.1) => {
         if (s.opening) return s.opening;
+        if (clock.skip) { if (isOpen() || s.held) s.set(true); return Promise.resolve(); }
         reset(false);
         const run = (s.opening = anim(dur, (k) => { if (s.opening === run) swing(k); }, ease.io).then(() => {
           if (s.opening !== run) return;
