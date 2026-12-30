@@ -61,12 +61,13 @@ export function build(A) {
         for (const y of [2.6, 5.2]) S.box(0, y, -1, ww, 0.18, 0.3, { b: 0 });
         G.add(S, gothic(ww, wh, rise), -1.1, ww, wh, i % 2, 0, 1);
         if (beamBays.has(i)) {
-          const dir = [i < 5 ? -0.25 : 0.6, -0.62, 1];
-          B.beam(0, 0, -1, ww, wh, dir, { bars: 2, rows: 4, k: 1, len: 40 });
-          const L = 1 / 0.62;
-          for (const [ox, oy, w] of [[-1.3, 6.5, 1.5], [1.3, 5, 1.5], [0, 8.5, 1.2]]) {
+          // on the left the light slants across the idle view
+          const dir = i < 5 ? [-0.25, -0.62, 1] : [1.0, -0.8, 1];
+          B.beam(0, 0, -1, ww, wh, dir, { bars: 2, rows: 4, k: 1, len: 45 });
+          const L = -1 / dir[1];
+          for (const [ox, oy, w] of [[-1.3, 6.5, 1.5], [1.3, 5, 1.5], [0, 8.5, 1.2], [-0.4, 3.5, 1.0]]) {
             const t = (y0 + oy + 1) * L;
-            B.shaft([ox, oy, -1], [ox + dir[0] * t, oy + dir[1] * t, -1 + t], w * 0.8, w * 1.4, T.moon, 0.3);
+            B.shaft([ox, oy, -1], [ox + dir[0] * t, oy + dir[1] * t, -1 + t], w * 0.7, w * 1.5, T.moon, i < 5 ? 0.3 : 0.4);
           }
           for (let k = 0; k < count(14); k++) { const t = rnd(3, 14); B.mote(rnd(-2, 2) + dir[0] * t, rnd(2, 8) + dir[1] * t, t, 0.05, 0xb8c8ff, 1.6, { rise: 2, sp: 0.08, drift: 0.8 }); }
         }
@@ -183,7 +184,7 @@ export function build(A) {
     // moonlight pouring through
     const dir = [0.1, -0.42, 1];
     B.beam(0, GY + 3, -2, GW, GH - 3, dir, { bars: 3, rows: 3, k: 1.0, len: 60 });
-    for (const [x, y, w, k] of [[-5.5, 9, 2.2, 0.2], [5.5, 8, 2.2, 0.2], [-2.5, 13, 2.4, 0.16], [3, 12, 2.0, 0.16], [0, 15, 3, 0.12]]) {
+    for (const [x, y, w, k] of [[-6, 9, 2.2, 0.3], [6, 8, 2.2, 0.3], [-2.5, 13, 2.4, 0.16], [3, 12, 2.0, 0.16], [0, 15, 3, 0.12]]) {
       const t = (y + 1) / 0.42;
       B.shaft([x, y, -1.5], [x + dir[0] * t, y + dir[1] * t, -1.5 + t], w * 0.8, w * 1.5, T.moon, k);
     }
