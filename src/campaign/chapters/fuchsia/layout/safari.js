@@ -1,4 +1,5 @@
-import { N, S, E, W, look, smooth, wave } from '../common.js';
+import { N, S, E, W, look } from '../common.js';
+import { LOOK } from '../scene/safari/look.js';
 
 // The Safari Zone: four savanna ranges around a central lake.
 // Center (entrance, south) -> East (rocky rise) -> North (high grass) -> West (marsh and the Secret House).
@@ -45,22 +46,7 @@ const zone = (id, name, sub, c, r, e, grass) => ({ id, name, sub, at: c, r, enc:
 export default {
   name: 'Safari Zone', sub: 'Where the rare ones roam', biome: 'savanna', music: 'safari', habitat: 'safari', theme: 'savanna', style: 'viridian', spotLook: 'autumn',
   center: 'fuch_center',
-  look: { hills: 14, woods: 0.3, trees: ['tree', 'ginkgo'], bush: 'autumnbush', rocks: 1.4, biome: { autumn: 0.6 } },
-  env: { sunColor: 0xffe2b0, fog: 0xe8d8b8 },
-  waterLook: { palette: [0x6ab8a0, 0x2a7a80], waves: 0.5 },
-  terrain: {
-    roll: 0.9, margin: 60,
-    base: (x, z) => 4 * smooth(40, 80, x) * smooth(60, 20, z) + 3 * smooth(-30, -70, z),
-    paint(x, z, o, e, wd) {
-      // dry golden grass with dusty clearings; greener toward the western marsh
-      const n = wave(x, z), west = smooth(-40, -70, x);
-      o.autumn = 0.75 - west * 0.5 + (n - 0.5) * 0.3;
-      o.forest = west * 0.35;
-      if (x > 50) o.rock = Math.max(o.rock, smooth(0.62, 0.8, n) * 0.6 * (1 - o.tall));
-      if (e < 0 && !o.tall) o.path = Math.max(o.path, smooth(0.7, 0.9, wave(x * 1.7 + 50, z * 1.7)) * 0.5 * (1 - west));
-      o.grass *= 1 - smooth(0.15, 0.6, Math.max(o.path, o.rock));
-    },
-  },
+  ...LOOK,
   ground: [
     { path: [[0, 104], [0, 70]], w: 5 }, { oval: [0, 86, 11, 8] },
     { oval: [...CENTER, 32, 24] }, { disc: [22, 40, 16] }, { disc: [-20, 66, 15] }, { oval: [0, 30, 20, 14] },
