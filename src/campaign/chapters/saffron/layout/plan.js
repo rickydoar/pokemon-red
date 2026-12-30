@@ -43,8 +43,23 @@ export function plan(rooms, halls = []) {
   }
   const list = Object.values(R);
   const dist = (o, x, z) => (o.rad ? Math.hypot(x - o.x, z - o.z) - o.rad : Math.max(o.b[0] - x, x - o.b[2], o.b[1] - z, z - o.b[3]));
-  const roomAt = (x, z) => { let best = list[0], d = 1e9; for (const o of list) { const e = dist(o, x, z); if (e < d) { d = e; best = o; } } return best; };
+  // Each corridor belongs to the room at one of its ends.
+  const ends = halls.map((h) => {
+    const [x0, z0, x1, z1] = h;
+    return [h, list.find((o) => ((o.b[2] === x0 || o.b[0] === x1) && o.b[1] <= z0 && o.b[3] >= z1) || ((o.b[3] === z0 || o.b[1] === z1) && o.b[0] <= x0 && o.b[2] >= x1))];
+  });
+  const roomAt = (x, z) => {
+    let best = list[0], d = 1e9;
+    for (const o of list) { const e = dist(o, x, z); if (e < d) { d = e; best = o; } }
+    if (d > 0) for (const [[x0, z0, x1, z1], o] of ends) if (o && x >= x0 && x <= x1 && z >= z0 && z <= z1) return o;
+    return best;
+  };
   const pads = [];
+  // A corridor reaches a metre into the rooms at both ends, so the floor is continuous across the joint.
+  const hall = ([x0, z0, x1, z1]) => {
+    const ew = list.some((o) => o.b[2] === x0 && o.b[1] <= z0 && o.b[3] >= z1);
+    return ew ? box(x0 - 1, z0, x1 + 1, z1, { hall: true }) : box(x0, z0 - 1, x1, z1 + 1, { hall: true });
+  };
 
   // Landing spot beside a pad, toward the middle of its room.
   const land = (p) => {
@@ -81,17 +96,32 @@ export function plan(rooms, halls = []) {
 
   return {
     rooms: R, list, pads, roomAt, one, pair, next,
-    ground: [...list.map((o) => o.shape), ...halls.map((h) => box(...h, { hall: true }))],
+    ground: [...list.map((o) => o.shape), ...halls.map(hall)],
     /** Hook for the objective arrow: point at the next pad when the target lies on another isle. */
     via(w, p) {
+      syncNav(G.area);
       const pad = next(p, w); if (!pad) return null;
       return (pad.wp ||= { area: G.area.id, x: pad.at[0], z: pad.at[1], r: 0.6 });
     },
   };
 }
 
-/** A security shutter across a corridor 4 m wide. `axis` 'x' means the corridor runs east-west. */
+export const doorOpen = (b) => has('b_' + b.id) || freed();
+
+/** Keeps the navigation grid in step with the doors: it is cached, and closed doors cut it. */
+export function syncNav(A) {
+  if (!A || A.saffNav || !A.camp?.blocks.length) return;
+  A.saffNav = true;
+  A.navKey = () => A.camp.blocks.reduce((k, b, i) => k | (doorOpen(b) ? 1 << i : 0), 0);
+}
+
+/** Where to stand to use each door from its near side: id -> [x, z]. */
+export const DOORS = {};
+
+/** A security shutter across a corridor 4 m wide. `axis` 'x' means the corridor runs east-west.
+ *  The near side is south, or west for 'x'. */
 export function cardDoor(id, x, z, axis = 'z') {
+  DOORS[id] = axis === 'x' ? [x - 2, z] : [x, z + 2];
   return {
     id, kind: 'gate', card: true, at: [x, z], r: 2.2, box: [2.6, 0.5], yaw: axis === 'x' ? E : 0, until: 'silph', bump: true,
     name: 'Security door', label: 'Use card reader',

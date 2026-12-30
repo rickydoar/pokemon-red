@@ -1,4 +1,4 @@
-import { F, has, hasKey, freed } from '../layout/plan.js';
+import { F, DOORS, has, hasKey, freed } from '../layout/plan.js';
 import { AT1, AT2, AT3, P2 } from '../layout/silph.js';
 import { goal, act } from './util.js';
 
@@ -10,10 +10,10 @@ const open = (id) => has('b_' + id) || freed();
 export function silphGoal() {
   if (has(F.giovanni)) return goal('Speak with the Silph president', 'silph3', AT3.president);
   if (!hasKey()) return goal('Find the Card Key in Silph Co.', 'silph1', AT1.cardkey, { side: 'A warp pad in the west office leads to security' });
-  if (!open('saff_door1')) return goal('Unlock the way upstairs', 'silph1', [21, -7]);
+  if (!open('saff_door1')) return goal('Unlock the way upstairs', 'silph1', DOORS.saff_door1, { r: 0.8 });
   if (!has(F.rival)) return goal('Climb the Silph Co. tower', 'silph2', AT2.rival);
-  if (!open('saff_door4')) return goal('Unlock the way to the top floor', 'silph2', [21, -14]);
-  if (!open('saff_door5')) return goal('Reach the executive floor', 'silph3', [-11, 0]);
+  if (!open('saff_door4')) return goal('Unlock the way to the top floor', 'silph2', DOORS.saff_door4, { r: 0.8 });
+  if (!open('saff_door5')) return goal('Reach the executive floor', 'silph3', DOORS.saff_door5, { r: 0.8 });
   return goal('Stop Giovanni and free the president', 'silph3', AT3.giovanni);
 }
 
@@ -23,6 +23,12 @@ export default function silphStory(api) {
   const sci = (a, id, name, look, at, team, pre, post, after, o = {}) => api.trainer(a, id, name, look, at, team, pre, post, after, { sight: 6, turn: false, ...o });
   const staff = (a, id, name, look, at, before, after, o = {}) => api.talker(a, id, name, look, at, () => (freed() ? after : before), o);
 
+  // The autopilot stops just short of a door; let it swipe the key there.
+  for (const [area, id] of [['silph1', 'saff_door1'], ['silph2', 'saff_door4'], ['silph3', 'saff_door5']]) {
+    const [x, z] = DOORS[id];
+    api.trigger(area, (p) => api.auto && hasKey() && !open(id) && Math.hypot(p.x - x, p.z - z) < 1.2 && (() => api.G.campaign.useBlock(api.G.area.camp.blocks.find((b) => b.id === id))));
+  }
+
   // ---------- lower floors ----------
   staff('silph1', 'saff_desk', 'Receptionist', 'clerk', AT1.desk,
     ['Welcome to Silph Co. Please keep your voice down and your hands where the men in black can see them.', 'They sealed the stairs with our own security shutters. The spare Card Key is in the security office, but that room only has a warp pad now. Try the west office.'],
@@ -30,7 +36,7 @@ export default function silphStory(api) {
   api.spot('silph1', 'saff_board', 'Read directory', AT1.board, () => say('', 'SILPH CO. DIRECTORY. Lower floors: reception, sales, canteen, archives. Middle floors: research and care. Top floor: executive suites.', freed() ? 'A fresh note is pinned below: "Thank you, {name}!"' : 'Someone has scrawled "UNDER NEW MANAGEMENT" across it in red marker.'));
   grunt('silph1', 'saff_g1', AT1.grunt1, [['raticate', 34], ['golbat', 35]], 'Visitor? Sign in here. Under "purpose of visit" write "losing".', 'I\'m putting this down as a scheduling conflict.', { must: 7 });
   grunt('silph1', 'saff_g2', AT1.grunt2, [['arbok', 34], ['machoke', 35]], 'This hallway is Rocket property. So is the carpet. Especially the carpet.', 'Fine. Walk on the carpet. See if I care.', { look: 'rocket2' });
-  sci('silph1', 'saff_s1', 'Researcher Pell', 'researcher', AT1.sci1, [['magneton', 35], ['electrode', 35]], 'Team Rocket doubled my research budget! Ethics were a line item anyway.', 'My hypothesis was… flawed.', 'I\'ve gone back to honest work. The coffee is worse, but I sleep better.', { heal: 1, must: 5 });
+  sci('silph1', 'saff_s1', 'Researcher Pell', 'researcher', AT1.sci1, [['magneton', 35], ['electrode', 35]], 'Team Rocket doubled my research budget! Ethics were a line item anyway.', 'My hypothesis was… flawed.', 'I\'ve gone back to honest work. The coffee is worse, but I sleep better.', { heal: 1, must: 9 });
   staff('silph1', 'saff_w1', 'Sales Clerk', 'gentleman', AT1.worker1,
     ['They made me sell them forty Ultra Balls at a hundred percent discount.', 'That glowing pad in the corner goes to security. I\'d go myself, but I bruise easily.'],
     'Sales are through the roof! Turns out people buy more Poké Balls when nobody is threatening them.');
@@ -94,8 +100,8 @@ export default function silphStory(api) {
   staff('silph3', 'saff_w5', 'Accountant', 'oldman', AT3.worker5,
     ['They asked me to launder money. I told them I only do spreadsheets.'],
     'Replacing every window those Rockets broke will cost a fortune. Worth it.');
-  grunt('silph3', 'saff_g5', AT3.grunt5, [['weezing', 36], ['arbok', 36], ['machoke', 37]], 'Executive floor. Executives only. Do you look like an executive?', 'You… might look a little like an executive.', { must: 6 });
-  sci('silph3', 'saff_s3', 'Chief Researcher Oren', 'researcher', AT3.sci3, [['magneton', 36], ['electrode', 36], ['hypno', 37]], 'I built the prototype they\'re after. I won\'t let a child ruin the deal of a lifetime!', 'Impossible. The numbers were perfect.', 'I owe the president an apology. Several, actually. I\'ve drafted a chart.', { must: 7, heal: 1 });
+  grunt('silph3', 'saff_g5', AT3.grunt5, [['weezing', 36], ['arbok', 36], ['machoke', 37]], 'Executive floor. Executives only. Do you look like an executive?', 'You… might look a little like an executive.', { must: 8 });
+  sci('silph3', 'saff_s3', 'Chief Researcher Oren', 'researcher', AT3.sci3, [['magneton', 36], ['electrode', 36], ['hypno', 37]], 'I built the prototype they\'re after. I won\'t let a child ruin the deal of a lifetime!', 'Impossible. The numbers were perfect.', 'I owe the president an apology. Several, actually. I\'ve drafted a chart.', { must: 10, heal: 1 });
 
   const reward = async () => {
     if (freed()) return say('President', 'Silph Co. owes you everything, {name}. Use that Master Ball on something truly special.');
@@ -106,8 +112,11 @@ export default function silphStory(api) {
     if (!hasKey()) api.give('cardkey');
     await api.item('masterball');
     api.event('freed');
-    await say('President', 'I would rather it went to someone who protects Pokémon than to someone who would cage them.', 'The express lift by the entrance to this floor will take you straight down to the city. I expect Saffron has a celebration waiting.');
+    await say('President', 'I would rather it went to someone who protects Pokémon than to someone who would cage them.');
+    if (await ask('President', 'I expect Saffron has a celebration waiting. Shall I have my private lift take you down to the street?')) await rideDown();
+    else await say('President', 'Take your time. The express lift by this floor\'s entrance runs whenever you need it.');
   };
+  const rideDown = () => { const p = api.G.campaign.AREAS.k_saffron.portals.silph1; return api.warp('k_saffron', p.spawn.x, p.spawn.z + 1.5, 0); };
 
   api.boss({
     area: 'silph3', id: 'saff_giovanni', flag: F.giovanni, name: 'Giovanni', title: 'Rocket Boss Giovanni', look: 'giovanni', at: AT3.giovanni, biome: 'office', must: 8,
@@ -122,7 +131,6 @@ export default function silphStory(api) {
   api.spot('silph3', 'saff_lift', 'Take express lift', AT3.liftHome, async () => {
     if (!freed()) return say('', 'The express lift is locked down. A red light reads "SECURITY HOLD".');
     if (!await ask('', 'Ride the express lift down to the street?')) return;
-    const p = api.G.campaign.AREAS.k_saffron.portals.silph1;
-    await api.warp('k_saffron', p.spawn.x, p.spawn.z + 1, 0);
+    await rideDown();
   });
 }
