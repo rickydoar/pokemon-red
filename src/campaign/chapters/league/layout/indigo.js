@@ -1,0 +1,83 @@
+import { smooth, clamp } from '../../../../core.js';
+import { N, S, E, W, keepClear } from '../shared.js';
+
+// Indigo Plateau: a high table of land above the clouds. A ceremonial avenue climbs from the
+// Victory Road exit in the south to the Pokémon League in the north.
+
+export const INDIGO = {
+  league: { x: 0, z: -52, w: 44, d: 24 },   // door at (0, -38.8)
+  center: { x: -30, z: -6, ry: E },          // door at (-24.8, -6)
+  stall: { x: 26, z: -4, ry: W },            // supply stall; the clerk stands in front of it
+  avenue: [[0, 70], [0, 30], [0, 0], [0, -38]],
+  plaza: [0, -8, 18],
+  // eight plinths for the badges, lining the avenue
+  plinths: [0, 1, 2, 3].flatMap((i) => [[-9, 40 - i * 7], [9, 40 - i * 7]]),
+  // ornamental basins, cut out of the walkable ground
+  ponds: [[-26, 22, 7, 5], [26, 22, 7, 5]],
+  spots: {
+    herald: [5, 48, -0.8],
+    clerk: [23.5, -4, W],
+    warden: [-4.5, -35, 0.4],
+    rivalfan: [10, -14, -1.2],
+    veteran: [-12, -16, 1.0],
+    keeper: [44, 36, -2.0],
+    painter: [-49, 15, 2.4],
+    sign: [-5, 54, 0.4],
+  },
+};
+
+// The avenue rises gently toward the League.
+export const rise = (z) => smooth(58, 36, z) * 4 + smooth(-16, -30, z) * 2;
+
+const { league: LG, center: C } = INDIGO;
+
+export default {
+  name: 'Indigo Plateau', sub: 'Seat of the Pokémon League', biome: 'league', music: 'league', habitat: 'mountain',
+  theme: 'city', style: 'pewter',
+  look: { hills: 0, woods: 0.5, trees: ['pine', 'blossom', 'ginkgo', 'pine'], bush: 'bush', rocks: 0.6, biome: { rocky: 0.2 } },
+  ground: [
+    { path: [[0, 60], [0, -30]], w: 12, sharp: true },
+    { disc: [0, -8, 24] },
+    { rect: [0, -30, 30, 10, 0, 4] },
+    { rect: [0, -6, 30, 10, 0, 4] },
+    { oval: [-26, 22, 16, 13] },
+    { oval: [26, 22, 16, 13] },
+    { disc: [0, 54, 10] },
+    ...INDIGO.ponds.map((p) => ({ oval: p, cut: true })),
+  ],
+  roads: [{ path: INDIGO.avenue, w: 4 }, { path: [[-24, -6], [0, -6], [22, -4]], w: 2.5 }],
+  zones: [{ id: 'indigo', name: 'Indigo Plateau', sub: 'Seat of the Pokémon League', town: 1, ground: [{ rect: [0, 10, 6, 62] }, { disc: [0, -8, 17] }, { rect: [0, -33, 26, 8] }, { rect: [0, -6, 26, 3.5] }], pave: 1, paveInset: 0 }],
+  buildings: [
+    { id: 'lg_league', kind: 'league', style: 'league', name: 'Pokémon League', label: 'POKÉMON LEAGUE', x: LG.x, z: LG.z, w: LG.w, d: LG.d, ry: 0, roof: 0x4a3a9a, wall: 0xece4d4, to: 'e4_1' },
+    { id: 'lg_center', kind: 'center', name: 'Pokémon Center', x: C.x, z: C.z, ry: C.ry, to: 'lobby' },
+  ],
+  exits: {
+    victory_n: { at: [0, 69], yaw: N, back: 5, r: 2.4, label: 'Descend into Victory Road' },
+    e4_1: { label: 'Enter the Pokémon League', r: 1.8, back: 2.5, reach: 3.2 },
+  },
+  trails: [
+    { id: 'lg_indloop', kind: 'loop', w: 3.5, pts: [[10, 50], [28, 48], [44, 36], [48, 14], [40, -2], [26, -10]], name: 'Sunrise Walk', sub: 'The whole of Kanto lies below' },
+    { id: 'lg_indlook', kind: 'spur', w: 3.2, pts: [[-36, 18], [-44, 15], [-50, 12, 6]], name: 'Painters\' Ledge', sub: 'The best view on the plateau' },
+  ],
+  finds: [
+    { id: 'lg_f_walk', at: [49, 16], item: 'maxrevive', hide: 'bush' },
+    { id: 'lg_f_ledge', at: [-52, 10], item: 'nugget', n: 2, hide: 'rock' },
+  ],
+  keep: keepClear(INDIGO.spots, 3),
+  terrain: {
+    base: (x, z) => rise(z),
+    roll: 0.25, hills: 0, margin: 90,
+    flats: [[0, -50, 26, 6], [-30, -6, 9, 4], [26, -4, 6, 4]],
+    shape(x, z, h, e) {
+      // Beyond the rim the ground falls away; behind the League a peak rises.
+      const behind = smooth(-40, -70, z) * smooth(70, 30, Math.abs(x));
+      const drop = smooth(8, 30, e) * 45 * (1 - behind);
+      const peak = behind * smooth(20, 80, e) * 30;
+      const south = smooth(68, 84, z) * smooth(30, 10, Math.abs(x)) * smooth(0, 10, e) * 14;
+      return h - drop * (1 - clamp(south / 6, 0, 1)) + peak + south;
+    },
+    paint(x, z, o, e) {
+      if (e > 10) { o.rock = Math.max(o.rock, smooth(10, 18, e)); o.grass *= 1 - smooth(10, 18, e); }
+    },
+  },
+};
