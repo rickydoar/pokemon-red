@@ -64,3 +64,8 @@ Custom buildings use the civic kit (`src/hd/world/civic/`), door on local +Z.
 - `FROM=<step> TO=<step> node tools/dev/shot.mjs '?debug' /tmp/ct tools/dev/campaign-test.mjs --w 480 --h 270`
 - In the page: `DBG.stage('<step>', { area, x, z, party, flags })`.
 - Optional land fields (palettes, sea, gate and deck styles, new plants) are listed in `build/land/README.md`.
+- `node tools/dev/shot.mjs '?debug' /tmp/map tools/dev/campaign-map.mjs --w 1280 --h 720` (or with `tools/dev/touch.mjs`) exercises the map.
+
+## Map
+
+`map.js` and `atlas/` draw the region map and the minimap from the area data. Hidden trails, and small indoor rooms around a hidden place, stay off the map until found. Optional: `map: false` on a shape, trail, place, exit, building, block or pad leaves it off; `secret: true` on a shape with an `id` hides it until `xd_<id>` is set; `mapPaint(g, { tree, building, A, D })` on an area draws extra detail in world units.
