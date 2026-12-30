@@ -1,5 +1,6 @@
 import { G, count, give, flag } from './state.js';
 import { MAX_LEVEL } from './data.js';
+import { regionMap, habitats } from './campaign/map.js';
 import { stoneEvo } from './campaign/data/index.js';
 import { DEX, ITEMS, MOVES, STATNAMES, BADGES, TYPES, expFor, useItem, nameOf, evoFor, healMon, typeColor, effectiveness } from './data.js';
 import { modal, choose, say, toast, esc, types, statusTag, hpBar, monName, dexNo, fmt, icon, onUITick, topUI } from './ui.js';
@@ -129,6 +130,7 @@ async function bag() {
 const DEXLIST = Object.values(DEX).sort((a, b) => a.no - b.no);
 const PRE = {}; for (const d of DEXLIST) if (d.evo) PRE[d.evo[1]] = d.id;
 const HABITAT = {}; for (const z of [...ZONES, ZONE.cave]) for (const [id] of z.enc || []) (HABITAT[id] ||= []).push(z.name);
+for (const z of habitats()) for (const [id] of z.enc) if (!(HABITAT[id] ||= []).includes(z.name)) HABITAT[id].push(z.name);
 const evoLine = (id) => { let r = id; while (PRE[r]) r = PRE[r]; const out = [r]; while (DEX[out[out.length - 1]].evo) out.push(DEX[out[out.length - 1]].evo[1]); return out; };
 
 async function dex() {
@@ -168,6 +170,7 @@ function zoneInfo(zn, here) {
   return `<span class="no">${zn === here ? 'You are here' : zn.town ? 'Town' : zn.id === 'cave' ? 'Cave' : 'Route'}</span><h3>${esc(zn.name)}</h3><p class="sub">${esc(zn.sub || '')}</p>${enc.length ? `<h4>Wild Pokémon <small>Lv ${Math.min(...enc.map((e) => e[1]))}–${Math.max(...enc.map((e) => e[2]))}</small></h4><div class="hab">${enc.map(([id]) => (D[id] ? `<span style="--c:${tint(id)}">${icon(DEX[id].types[0])}${DEX[id].name}${D[id] === 2 ? '<i class="own"></i>' : ''}</span>` : '<span class="dim">???</span>')).join('')}</div>` : ''}`;
 }
 async function map() {
+  if (G.area.camp || (flag('ending') && !G.showcase)) return regionMap(zoneInfo);
   const p = worldPos(), o = G.objective || { t: '' }, here = G.area.cave ? ZONE.cave : zoneAt(p.x, p.z);
   const TP = ['v_center', 'p_center', 'm_center', 'c_center'].filter((k) => G.S.flags['v_' + k]).map((k) => BUILDINGS.find((q) => q.to === k));
   let mv, info;

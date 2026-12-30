@@ -29,6 +29,7 @@ export function clearance(A, o, dx, dy, dz, want, min = 2.2) {
   for (let d = 1; d <= want + 0.4; d += 0.35) {
     const x = o.x + dx * d, z = o.z + dz * d, h = o.y + dy * d;
     if (h < A.ground(x, z) + 0.5) return Math.max(min, Math.min(want, d - 0.7));
+    if (A.camp) { if (A.camBlock(x, h, z)) return Math.max(min, Math.min(want, d - 0.7)); continue; }
     if (A.blocked(x, z, 0.35, true)) {
       for (const b of BUILDINGS) if (inBuilding(b, x, z, 1.2)) return Math.max(min, Math.min(want, d - 0.7));
       for (const k in CAVES) if (Math.hypot(CAVES[k].x - x, CAVES[k].z - z) < 16) return Math.max(min, Math.min(want, d - 0.7));
@@ -119,7 +120,7 @@ export class CameraRig {
     // look a little way into the direction of travel
     const lk = A.indoor ? 0.06 : 0.07;
     this.lead.x = damp(this.lead.x, P.vx * lk, 2.5, dt); this.lead.z = damp(this.lead.z, P.vz * lk, 2.5, dt);
-    const tx = (room ? P.x * 0.7 : P.x) + this.lead.x, tz = (room ? P.z - 1.2 : P.z) + this.lead.z;
+    const tx = (room && !A.wide ? P.x * 0.7 : P.x) + this.lead.x, tz = (room ? P.z - 1.2 : P.z) + this.lead.z;
     this.sprint = snap ? 0 : damp(this.sprint, A.indoor ? 0 : clamp((sp - 6.5) / 4.5, 0, 1), 2.5, dt);
     if (snap) { C.look.set(tx, y, tz); this.yaw = C.yaw; this.pitch = C.pitch; }
     else {
