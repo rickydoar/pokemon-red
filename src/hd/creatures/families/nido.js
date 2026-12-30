@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { ranges, diffuse } from './diffuse.js';
 import { add, sub, mul, mix, norm, cross, dot, len, clamp, lerp, smooth, pulse, f, v2, v3, eyes, clipSet, clip, rot, Spring, pivotAbout, Limb, stepCycle, bez, make } from './sandshrew.js';
 
 // Shared helpers for Nidorina, Nidoqueen and Nidoking, layered on the helpers Nidoran♀ uses:
@@ -164,17 +165,15 @@ function splitIso(m, fn, region) {
 }
 
 function relax(m, nb, iters) {
-  const n = m.n, W = new Float32Array(n * nb), T = new Float32Array(n * nb), deg = new Float32Array(n), I = m.idx;
+  const n = m.n, I = m.idx, deg = new Int32Array(n + 1), adj = new Int32Array(I.length * 2);
+  let W = new Float32Array(n * nb), T = new Float32Array(n * nb);
   for (let v = 0; v < n; v++) for (const [b, x] of m.w[v]) W[v * nb + b] = x;
-  for (let i = 0; i < I.length; i++) deg[I[i]] += 2;
-  for (let it = 0; it < iters; it++) {
-    T.fill(0);
-    for (let i = 0; i < I.length; i += 3) for (let e = 0; e < 3; e++) {
-      const a = I[i + e] * nb, b = I[i + ((e + 1) % 3)] * nb;
-      for (let j = 0; j < nb; j++) { T[a + j] += W[b + j]; T[b + j] += W[a + j]; }
-    }
-    for (let v = 0; v < n; v++) { if (!deg[v]) continue; const o = v * nb, inv = 0.6 / deg[v]; for (let j = 0; j < nb; j++) W[o + j] = W[o + j] * 0.4 + T[o + j] * inv; }
-  }
+  for (let i = 0; i < I.length; i++) deg[I[i] + 1] += 2;
+  for (let v = 0; v < n; v++) deg[v + 1] += deg[v];
+  const fill = deg.slice(0, n);
+  for (let i = 0; i < I.length; i += 3) for (let e = 0; e < 3; e++) { const a = I[i + e], b = I[i + ((e + 1) % 3)]; adj[fill[a]++] = b; adj[fill[b]++] = a; }
+  let R = ranges(W, n, nb), Q = new Int32Array(n * 2);
+  for (let it = 0; it < iters; it++) { diffuse(W, T, R, Q, n, nb, deg, adj, 0.4, 0.6); [W, T] = [T, W]; [R, Q] = [Q, R]; }
   for (let v = 0; v < n; v++) { const w = new Map(); for (let j = 0; j < nb; j++) if (W[v * nb + j] > 0.005) w.set(j, W[v * nb + j]); m.w[v] = w; }
 }
 
