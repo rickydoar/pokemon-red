@@ -9,6 +9,7 @@ import { AREA_INFO, LINKS, LINK, CENTERS, STEPS } from '../world.js';
 import { GOALS } from '../chapters/index.js';
 import { ANCHORS } from '../anchors.js';
 import { held, portalsOf, portalOpen } from '../route.js';
+import { canTravel, guardHint } from '../guards/rules.js';
 import { SITES, OLD_SITES } from './layout.js';
 import { rootOf, siteAt, roadsOf } from './geo2d.js';
 import { lineAt, lineLen } from './kit.js';
@@ -224,7 +225,7 @@ export function zoneVisited(p, z) {
 }
 
 const GATE_TEXT = { ending: 'Finish your errand for Bill first.', surge: 'Earn the Thunder Badge to pass.', giovanni: 'Earn all eight badges to pass.', champion: 'Only a League Champion may enter.', blaine: 'The door is locked.' };
-const gateText = (g) => GATE_TEXT[g] || (ITEMS[g] ? `Needs ${ITEMS[g].name.replace('HM: ', '')}.` : STEPS.find((s) => s.flag === g) ? `First: ${STEPS.find((s) => s.flag === g).t}.` : 'The way is closed for now.');
+const gateText = (g) => GATE_TEXT[g] || (g.startsWith('!') ? g.slice(1) : null) || (ITEMS[g] ? `Needs ${ITEMS[g].name.replace('HM: ', '')}.` : STEPS.find((s) => s.flag === g) ? `First: ${STEPS.find((s) => s.flag === g).t}.` : 'The way is closed for now.');
 
 /** What keeps the player from following link l out of place `from`, or null. */
 function shutBy(from, l) {
@@ -232,6 +233,7 @@ function shutBy(from, l) {
   const fwd = L.a === 'world' ? !!from.old : placeOf(L.a) === from;
   if (fwd && L.gate && !held(L.gate)) return L.gate;
   const q = portalsOf(fwd ? L.a : L.b)[L.id];
+  if (q && guardHint(q)) return '!' + guardHint(q);
   if (q && safe(() => portalOpen(q)) === false) return q.gate && !held(q.gate) ? q.gate : '?';
   return null;
 }
@@ -307,7 +309,7 @@ function findZone(f) {
 
 export const badgeOf = (p) => { const b = p.badge && BADGES.find((q) => q[0] === p.badge); return b ? { id: b[0], name: b[1], color: b[2], won: !!G.S.badges?.includes(b[0]) } : null; };
 
-export const travelSpots = () => places().flatMap((p) => p.centers).filter((c) => has('v_' + c.id));
+export const travelSpots = () => places().flatMap((p) => p.centers).filter((c) => has('v_' + c.id) && canTravel(c.id));
 
 /** The way across the region from one place to another, as a polyline. */
 export function wayBetween(a, b) {

@@ -3,6 +3,7 @@ import { BUILDINGS, CAVES } from '../map.js';
 import { LINKS, LINK, sevenBadges } from './world.js';
 import { AREAS } from './registry.js';
 import { ANCHORS } from './anchors.js';
+import { guardAllows } from './guards/rules.js';
 
 // Finds the way between areas.
 
@@ -21,6 +22,7 @@ export function portalOpen(p) {
   const L = LINK[p.link];
   if (p.gate && !held(p.gate)) return false;
   if (p.open && !p.open()) return false;
+  if (!guardAllows(p)) return false;
   return !(L.gate && L.a === p.area && !held(L.gate));
 }
 

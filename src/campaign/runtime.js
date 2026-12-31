@@ -7,6 +7,7 @@ import { AREAS } from './registry.js';
 import { CENTERS } from './world.js';
 import { portalsOf, portalOpen, held, WORLD_PORTALS } from './route.js';
 import { refusal, api } from './story.js';
+import { createGuards } from './guards/live.js';
 import { buildArea } from './build/index.js';
 import { loadScenes, sceneReady } from './scenes.js';
 import { hold } from '../lazy.js';
@@ -44,6 +45,7 @@ export function createCampaign({ play, P, C, script, snapCam }) {
   let surfing = false, anchors = null, bumpT = 0;
   const T = createTraversal({ play, P, C, setSurf, isOn: () => surfing });
   const canSurf = () => held('hm_surf');
+  const guards = createGuards({ play, P, script });
 
   const R = (G.campaign = {
     api, AREAS, drawMap: drawAreaMap, concealed,
@@ -68,7 +70,7 @@ export function createCampaign({ play, P, C, script, snapCam }) {
       surfing = false;
       if (A.id === 'world' && !anchors && !G.showcase) { anchors = Object.values(WORLD_PORTALS).map((p) => makeAnchor(A, p)).filter(Boolean); }
       if (anchors) for (const a of anchors) a.visible = !G.showcase;
-      T.enter(A);
+      T.enter(A); guards.enter(A);
       if (A.camp) { reside(A, A.camp.land ? 'land' : 'indoor', evict); A.syncBlocks?.(); prepareMap(A); A.arrive?.(); }
       // fetch the scenery behind nearby doors ahead of time
       if (!G.showcase && !G.noRender && (A.camp || flag('ending'))) for (const p of Object.values(portalsOf(A.id))) if (AREAS[p.to] && portalOpen(p)) loadScenes(p.to).catch(() => {});
@@ -163,6 +165,7 @@ export function createCampaign({ play, P, C, script, snapCam }) {
   }
 
   async function go(p) {
+    if (await guards.stops(p)) return;
     const no = refusal(p);
     if (no) { if (typeof no === 'function') await no(); else await say('', no); G.nudge(Math.sin(p.yaw) * 2, Math.cos(p.yaw) * 2); return; }
     if (p.before && (await p.before()) === false) return;
