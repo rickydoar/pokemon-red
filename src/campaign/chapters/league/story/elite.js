@@ -52,7 +52,7 @@ export function install(api) {
       if (!flag('champion') || api.auto) return fight();
       if (!await api.ask(F.name, 'Back for another match, Champion?')) return say(F.name, F.after);
       const team = F.team(api).map(([s, lv, mv]) => [s, lv + 8, mv]);
-      if (await api.fight({ team, biome: R.biome, trainer: { name: 'Elite Four ' + F.name, look: id, boss: true, prize: 8000, ...tr } }) === true) { api.heal(); await say(F.name, 'Still the Champion. Well fought!'); }
+      if (await api.fight({ team, biome: R.biome, trainer: { name: 'Elite Four ' + F.name, look: id, boss: true, surge: true, prize: 8000, ...tr } }) === true) { api.heal(); await say(F.name, 'Still the Champion. Well fought!'); }
     };
     api.trigger(R.area, (q) => !flag(id) && dist(q, R.boss) < 5 && (async () => { K.look(id); await n.talk(); }));
   }

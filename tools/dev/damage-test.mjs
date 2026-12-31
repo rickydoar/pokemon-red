@@ -10,7 +10,7 @@ const CASES = [
   { name: 'Trainer battle before any badge', id: 'squirtle', lv: 12, move: 'tackle', badges: [], trainer: { name: 'Lass Maren', look: 'lass' } },
   { name: 'Trainer battle after two badges', id: 'snorlax', lv: 50, move: 'headbutt', trainer: { name: 'Lass Maren', look: 'lass' } },
   { name: 'Boss battle', id: 'blastoise', lv: 60, move: 'headbutt', trainer: { name: 'Leader Misty', look: 'misty', boss: true, smart: 0.55 } },
-  { name: 'Boss battle, both sides use Surge', id: 'blastoise', lv: 60, move: 'headbutt', surge: true, trainer: { name: 'Leader Misty', look: 'misty', boss: true, smart: 0.55 } },
+  { name: 'Boss battle, both sides use Surge', id: 'blastoise', lv: 60, move: 'headbutt', surge: true, trainer: { name: 'Leader Misty', look: 'misty', boss: true, smart: 0.55, surge: true } },
 ];
 
 export default async (api) => {
@@ -71,17 +71,21 @@ export default async (api) => {
   }
 
   if (!LIVE) {
-    // Both gauges fill alike and the opponent can Surge more than once.
-    await open(CASES[2]);
-    await ev(() => { DBG.G.battle.foeSurge = 0; });
-    let same = true, surges = 0;
-    for (let i = 0; i < 8; i++) {
-      const full = await ev(() => { const B = DBG.G.battle; for (const s of [B.P, B.E]) s.b.m.hp = s.b.m.stats.hp; return DBG.G.S.surge >= 100; });
-      const hits = await turn(full); surges += hits.filter((h) => h.side === 'opponent' && h.surge).length;
-      same &&= hits[0].surge === hits[1].surge && (await ev(() => DBG.G.S.surge === DBG.G.battle.foeSurge));
-    }
-    check(same && surges >= 2, 'an opposing trainer builds and spends Surge like the player', { same, surges });
-    await close();
+    // A boss's gauge starts at 40 and gains 25 a turn, so it Surges on turn 4 and never again. Other trainers never do.
+    const surgesOver = async (c, n) => {
+      await open({ ...c, surge: false });
+      const gauges = [await ev(() => DBG.G.battle.foeSurge)], at = [];
+      for (let i = 1; i <= n; i++) {
+        await ev(() => { const B = DBG.G.battle; for (const s of [B.P, B.E]) s.b.m.hp = s.b.m.stats.hp; });
+        if ((await turn(false)).some((h) => h.side === 'opponent' && h.surge)) at.push(i);
+        gauges.push(await ev(() => DBG.G.battle.foeSurge));
+      }
+      await close(); return { gauges, at };
+    };
+    const boss = await surgesOver(CASES[4], 8);
+    check(boss.at.join() === '4' && boss.gauges.join() === '40,65,90,100,-1,-1,-1,-1,-1', 'a boss uses Surge once, on turn 4', boss);
+    const plain = await surgesOver(CASES[2], 5);
+    check(!plain.at.length, 'an ordinary trainer never uses Surge', plain);
 
     // Trainer teams roll their individual values like any other Pokémon.
     const ivs = await ev(async () => {

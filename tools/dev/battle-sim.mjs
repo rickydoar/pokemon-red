@@ -1,6 +1,6 @@
 // Headless copy of the turn rules in src/battle.js, for measuring difficulty. Keep in step with that file.
 import { clamp, rand, randi } from '../../src/core.js';
-import { DEX, MOVES, ITEMS, effectiveness, useItem, battler, speedOf, calcDamage, aiChoose, PARALYSIS_CHANCE, hitChance, SURGE, addSurge, surgeForHit, surgeForHurt, priorityOf, foeSurges, expGain, addExp, evoFor, setSpecies, makeMon } from '../../src/data.js';
+import { DEX, MOVES, ITEMS, effectiveness, useItem, battler, speedOf, calcDamage, aiChoose, PARALYSIS_CHANCE, hitChance, priorityOf, expGain, addExp, evoFor, setSpecies, makeMon } from '../../src/data.js';
 
 const est = (a, d, id) => (MOVES[id].pow ? calcDamage(a, d, MOVES[id], false, true).dmg : 0);
 const best = (a, d) => Math.max(0, ...a.m.moves.map((x) => (x.pp > 0 ? est(a, d, x.id) : 0)));
@@ -12,8 +12,6 @@ export function matchup(m, E) {
   const b = battler(m), a = best(b, E) / E.m.stats.hp, d = Math.max(1, best(E, b));
   return Math.min(a, 1) * (m.hp / d);
 }
-
-const charge = (S, mine, v) => { const k = mine ? 'surge' : 'foeSurge'; S[k] = addSurge(S[k], v); };
 
 function useMove(S, mine, A, D, slot, surge) {
   const m = A.m, mv = MOVES[slot.id], types = DEX[D.m.id].types;
@@ -29,7 +27,8 @@ function useMove(S, mine, A, D, slot, surge) {
   if (mv.pow) {
     const res = calcDamage(A, D, mv, surge);
     const dealt = hurt(D.m, res.dmg);
-    charge(S, !mine, surgeForHurt(dealt, D.m)); charge(S, mine, surgeForHit(res, surge));
+    if (!mine) S.surge = clamp(S.surge + Math.min(30, (dealt / D.m.stats.hp) * 60), 0, 100);
+    else if (!surge) S.surge = clamp(S.surge + (res.eff > 1 || res.crit ? 15 : 5), 0, 100);
     if (mv.drain) mend(m, Math.max(1, Math.floor(dealt * mv.drain)));
     if (mv.recoil) hurt(m, Math.max(1, Math.floor(dealt * mv.recoil)));
   }
@@ -75,8 +74,7 @@ function choose(S, P, E) {
 export function fight(S, team, tr) {
   S.tr = tr; S.bag ||= {}; S.surge ??= 50;
   const foes = team.map(([id, lv, moves]) => makeMon(id, lv, { shiny: false, moves }));
-  S.foeSurge = SURGE.start;
-  let E = battler(foes[0]), used = 0, kos = 0;
+  let E = battler(foes[0]), foeSurge = tr?.surge ? 40 : -1, used = 0, kos = 0;
   let P = battler(S.lead ? pickBest(S.party, null, E) : S.party.find((m) => m.hp > 0));
   S.since = 2;
   for (let turn = 0; turn < 300; turn++) {
@@ -84,7 +82,7 @@ export function fight(S, team, tr) {
     let acted = true; S.since++;
     if (act.sw) { P = battler(act.sw); acted = false; S.since = 0; }
     else if (act.item) { S.bag[act.item]--; used++; useItem(act.target, act.item); acted = false; }
-    if (tr && foeSurges(S.foeSurge, E, P, eAct.mv.id)) { eAct.surge = true; S.foeSurge = 0; }
+    if (foeSurge >= 100 && MOVES[eAct.mv.id].pow) { eAct.surge = true; foeSurge = -1; }
     if (act.surge) S.surge = 0;
     let order = [[false, eAct]];
     if (acted) {
@@ -98,8 +96,8 @@ export function fight(S, team, tr) {
       if (P.m.hp <= 0 || E.m.hp <= 0) break;
       if (s.m.status === 'psn' || s.m.status === 'brn') hurt(s.m, Math.max(1, Math.floor(s.m.stats.hp / 12)));
     }
-    if (!act.surge) charge(S, true, SURGE.turn);
-    if (!eAct.surge) charge(S, false, SURGE.turn);
+    if (!act.surge) S.surge = clamp(S.surge + 20, 0, 100);
+    if (foeSurge >= 0) foeSurge = Math.min(100, foeSurge + 25);
     if (E.m.hp <= 0) {
       if (S.exp) for (const m of S.party) if (m.hp > 0 && addExp(m, expGain(E.m, m, !!tr, m === P.m)).length) S.exp(m);
       const next = foes.find((f) => f.hp > 0);

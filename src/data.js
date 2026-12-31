@@ -267,16 +267,8 @@ export function calcDamage(a, d, mv, surge = false, fixed = false) {
 export const PARALYSIS_CHANCE = 0.25;
 export const hitChance = (a, mv) => (mv.acc / 100) * (mv.always || mv.self ? 1 : clamp(stageMul(a.st.acc) * 0.5 + 0.5, 0.6, 1.3));
 
-// Surge follows the same rules for the player and for every opposing trainer.
-export const SURGE = { start: 30, turn: 20, priority: 3 };
-export const addSurge = (v, gain) => clamp(v + gain, 0, 100);
-/** Charge earned by landing a hit, and by taking one. */
-export const surgeForHit = (res, surge) => (surge ? 0 : res.eff > 1 || res.crit ? 15 : 5);
-export const surgeForHurt = (dealt, m) => Math.min(30, (dealt / m.stats.hp) * 60);
-export const priorityOf = ({ mv, surge }) => (MOVES[mv.id].pri || 0) + (surge ? SURGE.priority : 0);
-/** An opposing trainer spends a full gauge on its next attack that can hurt the target. */
-export const foeSurges = (gauge, a, d, id) => gauge >= 100 && !!MOVES[id].pow && calcDamage(a, d, MOVES[id], true, true).dmg > 0;
-
+// A Surge attack goes first and hits equally hard on either side.
+export const priorityOf = ({ mv, surge }) => (MOVES[mv.id].pri || 0) + (surge ? 3 : 0);
 export function aiChoose(a, d, smart) {
   const avail = a.m.moves.filter((x) => x.pp > 0);
   if (!avail.length) return { id: 'struggle', pp: 1 };
