@@ -11,6 +11,7 @@ import { TRAILS, FOLK } from '../../src/explore/trails.js';
 import { AREAS } from '../../src/campaign/registry.js';
 import { G, newState, give, count, saveGame, loadGame } from '../../src/state.js';
 import { MISSINGNO, dexTotal } from '../../src/missingno/data.js';
+import * as onMap from '../../src/missingno/map.js';
 import { FLAGS, LEVEL, MOVES as SET, AREA, OLDMAN, SPOT, LAUNCH, eligible, choices, infinite, makeInfinite, lurking, owed, keepInfinite } from '../../src/missingno/rules.js';
 
 const store = {};
@@ -50,6 +51,11 @@ for (const k of ['parcel', 'ticket', 'hm_surf', 'tm_psychic', 'helix', 'nugget',
 
 // story
 const man = story.NPCS.find((n) => n.id === OLDMAN.id), mon = story.NPCS.find((n) => n.id === SPOT.id), cache = story.NPCS.find((n) => n.id === SPOT.cache);
+// The maps mark only people, pickups and trainers.
+for (const n of [mon, cache]) assert.ok(['mon', 'none'].includes(n.prop) && !n.look && !n.trainer && !n.trigger, n.id + ' would show on the map');
+assert.deepEqual(Object.keys(onMap), ['missingnoOnMap']);
+assert.ok(!D.places.some((p) => Math.hypot(p.at[0] - SPOT.x, p.at[1] - SPOT.z) < 12));
+
 let answer = true, result = true, fights = 0, pickWith = (ids) => ids[0];
 globalThis.__story.choose = (opts, o) => (o.ask ? answer : opts[0].value);
 const noop = () => {};
@@ -65,10 +71,12 @@ assert.equal(trigger('world', OLDMAN), null);
 G.S.flags.dex = 1;
 assert.equal(trigger('world', OLDMAN), null, 'the old man must not trigger by himself');
 assert.ok(!mon.when());
+assert.equal(onMap.missingnoOnMap(AREA).length, 0);
 G.area = { id: AREA, camp: D };
 assert.equal(missingnoTrigger(AREA, SPOT), null);
 answer = false; await man.talk(); answer = true; // declining the demo still counts
 assert.ok(lurking() && mon.when());
+assert.equal(onMap.missingnoOnMap(AREA)[0][0][0], MISSINGNO);
 assert.ok(JSON.parse(store['pokemon-red-3d-save-v1']).flags[FLAGS.met]);
 G.S.flags.ending = 1;
 assert.match(campaignObjective().side || '', /east pier/);

@@ -36,6 +36,24 @@ export default async ({ eval: ev, step, shot }) => {
       },
       async near(id, d = 2) { const n = T.npc(id), x = n.x - d, z = n.z + 0.5, a = Math.atan2(n.x - x, n.z - z); DBG.tp(x, z, a + Math.PI); G.player.yaw = a; await DBG.adv(0.4); return G.target?.id; },
       async fight() { await T.until(T.asked); await T.key('Enter'); return T.until(T.menu); },
+      /** Whether the minimap and the atlas's area view look the same with and without entity `id`. */
+      async unmarked(id) {
+        const { drawMinimap } = await import('/src/hd/play/map.js'), { AtlasView } = await import('/src/campaign/atlas/view.js');
+        const n = T.npc(id); if (!n) return false;
+        const cv = Object.assign(document.createElement('canvas'), { width: 320, height: 320 });
+        const big = Object.assign(document.createElement('canvas'), { width: 640, height: 480 });
+        big.style.cssText = 'position:fixed;left:0;top:0;width:640px;height:480px'; document.body.append(big);
+        const view = new AtlasView(big); view.setMode('local');
+        const paint = () => { drawMinimap(cv); view.draw(0); return cv.toDataURL() + big.toDataURL(); };
+        const all = G.npcs, wilds = G.wilds; G.wilds = [];
+        try {
+          paint(); const shown = paint();
+          G.npcs = all.filter((q) => q !== n); const gone = paint();
+          // the same comparison must notice an ordinary marker
+          G.npcs = [...G.npcs, { id: 'probe', prop: 'item', x: n.x, z: n.z }]; const probe = paint();
+          return shown === gone && probe !== gone;
+        } finally { G.npcs = all; G.wilds = wilds; big.remove(); }
+      },
       async flee() { for (let i = 0; i < 6 && G.battle; i++) { await T.until(T.menu); if (G.battle) await T.key('Digit4'); await T.until(() => T.menu() || !G.battle); } await T.until(); },
     });
   });
@@ -61,6 +79,7 @@ export default async ({ eval: ev, step, shot }) => {
   await ev(async () => { DBG.warp('k_cinnabar', T.R.LAUNCH.x, T.R.LAUNCH.z, 2.0); await T.until(); await DBG.adv(1); await T.until(); });
   check(await ev(() => !!T.npc('mno_wild')?.c && DBG.G.area.scene.getObjectByName('missingno-rift').visible), 'MissingNo. and the disturbance appear');
   check(await ev(() => /east pier/.test(DBG.G.objective.side || '')), 'objective hints at it');
+  check(await ev(() => T.unmarked('mno_wild')), 'maps do not mark MissingNo.');
   await snap('shore');
   await ev(async () => { await T.key('KeyM', 0.8); });
   check(await ev(() => /On the water\s*Lv 32–48/i.test(document.querySelector('.minfo')?.textContent || '')), 'map lists the encounter');
@@ -104,6 +123,7 @@ export default async ({ eval: ev, step, shot }) => {
   // dismiss, reload, reopen from the bag
   await ev(async () => { await T.key('Escape'); await T.until(); });
   check(await ev(() => !T.picker() && !DBG.G.S.flags.mno_item && !!T.npc('mno_cache')), 'dismissing keeps the reward');
+  check(await ev(() => T.unmarked('mno_cache')), 'maps do not mark the unclaimed reward');
   await ev(async () => { await T.reload(); await DBG.adv(1.5); await T.until(T.picker); });
   check(await ev(() => T.picker()), 'reward returns after reloading');
   await ev(async () => { await T.key('Escape'); await T.until(); await T.key('KeyB'); await T.until(T.picker); });

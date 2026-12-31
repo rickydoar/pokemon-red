@@ -6,7 +6,6 @@ import { CAVE_BOX } from '../../hd/cave/path.js';
 import { shapeSet } from '../geo.js';
 import { AREAS } from '../registry.js';
 import { held } from '../route.js';
-import { drawMissingnoMark } from '../../missingno/map.js';
 import { refusal } from '../story.js';
 import { THEMES, themeOf } from '../build/land/themes.js';
 import { PAL, hex, rgb, mixc, shade, toRGB, ink, fnoise, grid, stampShapes, fieldOf, stampLine, canvas, seedOf, tree, building, wave, trace } from './kit.js';
@@ -638,7 +637,6 @@ export function drawService(g, kind, x, y, s) {
 /** The discovered hidden trails of an area, as a mint thread over the floor. */
 export function drawFound(g, A, tx, ty, k, u) {
   const D = A.camp; if (!D) return;
-  drawMissingnoMark(g, A, tx, ty, k, u);
   const list = D.trails.filter((t) => t.kind === 'hidden' && t.map !== false && found(t.id)); if (!list.length) return;
   g.save(); g.lineCap = g.lineJoin = 'round';
   const w = Math.max(1.1 * k, 1.8 * u);

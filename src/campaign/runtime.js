@@ -67,10 +67,10 @@ export function createCampaign({ play, P, C, script, snapCam }) {
 
     enter(A) {
       surfing = false;
+      enterMissingno(A);
       if (A.id === 'world' && !anchors && !G.showcase) { anchors = Object.values(WORLD_PORTALS).map((p) => makeAnchor(A, p)).filter(Boolean); }
       if (anchors) for (const a of anchors) a.visible = !G.showcase;
       T.enter(A);
-      enterMissingno(A);
       if (A.camp) { reside(A, A.camp.land ? 'land' : 'indoor', evict); A.syncBlocks?.(); prepareMap(A); A.arrive?.(); }
       // fetch the scenery behind nearby doors ahead of time
       if (!G.showcase && !G.noRender && (A.camp || flag('ending'))) for (const p of Object.values(portalsOf(A.id))) if (AREAS[p.to] && portalOpen(p)) loadScenes(p.to).catch(() => {});

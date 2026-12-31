@@ -116,6 +116,7 @@ export async function claimReward() {
 
 export function addMissingnoStory({ npc }) {
   npc('world', OLDMAN.id, WHO, 'oldman', OLDMAN.x, OLDMAN.z, { yaw: OLDMAN.yaw, when: () => !G.showcase, talk: talkToOldMan });
+  // Props without a person, pickup or trainer get no marker on the maps.
   npc(AREA, SPOT.id, NAME, null, SPOT.x, SPOT.z, { prop: 'mon', mon: MISSINGNO, ground: true, lift: 0.3, scale: 2, solid: 2, r: 8, still: true, yaw: -1.9, label: 'Approach the glitch', when: lurking, talk: encounter });
   npc(AREA, SPOT.cache, 'Stray data', null, SPOT.x, SPOT.z, { prop: 'none', r: 7, label: 'Choose an infinite item', when: owed, talk: claimReward });
 }
