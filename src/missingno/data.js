@@ -22,3 +22,6 @@ export function addMissingno(DEX) {
 export function addMissingnoCompat(POOL) {
   POOL[MISSINGNO] = new Set([...learn().map(([, m]) => m), ...MORE.split(' ')]);
 }
+
+/** Species counted in the Pokédex total. MissingNo. joins only once it has been met. */
+export const dexTotal = (DEX, seen) => Object.keys(DEX).length - (DEX[MISSINGNO] && !seen?.[MISSINGNO] ? 1 : 0);

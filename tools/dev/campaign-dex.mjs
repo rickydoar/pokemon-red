@@ -7,6 +7,7 @@ import { fileURLToPath } from 'url';
 import { DEX, MOVES, ITEMS, movesAt } from '../../src/data.js';
 import { canLearn } from '../../src/compat.js';
 import { ZONE } from '../../src/map.js';
+import { missingnoSources } from './missingno-dex.mjs';
 import { TRAILS, FOLK } from '../../src/explore/trails.js';
 import { AREAS } from '../../src/campaign/registry.js';
 import { STEPS } from '../../src/campaign/world.js';
@@ -91,6 +92,8 @@ export async function checkCampaign(report) {
   }
   for (const s of STEPS) if (s.badge || s.chapter === 'league') check(bosses.has(s.flag) || (s.flag === 'champion' && bosses.has('lg_champ')), `no boss fight found for step ${s.flag}`);
   for (const n of story.NPCS) if (n.trainer && AREAS[n.area]) check(fought.has(n.area + '/' + n.id), `trainer ${n.area}/${n.id} was never fought`);
+
+  for (const id of await missingnoSources(story, report)) add(id, 'missingno');
 
   // Follow evolutions.
   const todo = Object.keys(from);

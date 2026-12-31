@@ -10,6 +10,7 @@ import { canUse, grantExp, learnMove, evolve } from './battle.js';
 import { sfx, audio } from './audio.js';
 import { ZONES, ZONE, zoneAt, BUILDINGS } from './world.js';
 import { hit } from './core.js';
+import { refuseTrade, withReward, withGlitchDex } from './missingno/ui.js';
 import { openGraphics } from './hd/gfx/menu.js';
 import { viewer, tickViewer, thumb } from './hd/play/viewer.js';
 import { mapTally, mapLegend, zoneTally } from './hd/explore/ui.js';
@@ -215,6 +216,7 @@ export async function openShop() {
     const S = G.S, ks = mode === 'buy' ? Object.keys(ITEMS).filter((k) => ITEMS[k].price && !ITEMS[k].sellOnly && (ITEMS[k].need || 0) <= S.badges.length) : Object.keys(S.bag).filter((k) => ITEMS[k].price);
     return `<div class="tabs">${[['buy', 'Buy', 'bag'], ['sell', 'Sell', 'coin']].map(([k, l, ic]) => `<button class="ptab ${mode === k ? 'on' : ''}" data-tab="${k}">${icon(ic)}${l}</button>`).join('')}${money(S.money)}</div><div class="icols"><div class="ilist scroll">${ks.map((k, n) => { const pr = price(k, mode); return itemTile(k, `₽${pr}<small>have ${count(k)}</small>`, mode === 'buy' && pr > S.money, n); }).join('') || `<div class="empty">${icon('coin')}<p>Nothing to sell.</p></div>`}</div><div class="idetail"></div></div>`;
   }, async (i, a) => {
+    if (refuseTrade(i, mode)) return;
     const S = G.S, pr = price(i, mode), max = mode === 'buy' ? Math.floor(S.money / pr) : count(i); if (max < 1) return toast('Not enough money.');
     const n = await choose('Clerk', `How many ${ITEMS[i].name}?`, [...[1, 5, 10].filter((q) => q <= max).map((q) => ({ label: `${q} for ₽${q * pr}`, value: q })), { label: 'Cancel', value: 0 }], { back: 0 });
     if (!n) return; const sg = mode === 'buy' ? 1 : -1; S.money -= sg * n * pr; give(i, sg * n); sfx('coin'); a.refresh(); G.refreshHud();
@@ -227,4 +229,4 @@ export async function openShop() {
 }
 const price = (k, mode) => (mode === 'buy' || ITEMS[k].sellOnly ? ITEMS[k].price : ITEMS[k].price / 2);
 
-export const MENUS = { team: () => party(), bag, dex: withRareDex(dex, HABITAT), map, card, help, gfx: openGraphics };
+export const MENUS = { team: () => party(), bag: withReward(bag), dex: withGlitchDex(withRareDex(dex, HABITAT), DEXLIST, HABITAT), map, card, help, gfx: openGraphics };

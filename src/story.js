@@ -4,6 +4,7 @@ import { say, ask, choose, toast } from './ui.js';
 import { sfx, music } from './audio.js';
 import { ZONE, BUILDING, CAVES, RESERVED } from './world.js';
 import { wait } from './core.js';
+import { addMissingnoStory, missingnoTrigger } from './missingno/story.js';
 import { addExploration } from './explore/story.js';
 import { installCampaign, campaignTrigger, campaignEnter, campaignObjective, campaignWaypoint } from './campaign/story.js';
 import { installBlocks } from './campaign/runtime.js';
@@ -199,6 +200,7 @@ export const PICKUPS = [['i1', 'world', ...xz(along('route1', 0.55), -8), 'potio
 for (const [id, area, x, z, it, n] of PICKUPS) npc(area, id, 'Item', null, x, z, { prop: 'item', r: 2.4, when: () => !flag(id), talk: async () => { setFlag(id); G.refreshNpcs(); await gotItem(it, n); } });
 for (const [id, x, z, yaw, t, txt] of [['s1', 7, 128, 0, 'ROUTE 1', 'North to Viridian City.'], ['s2', 7, 42, 0, 'VIRIDIAN CITY', 'Viridian City. Green in every season.'], ['s3', -28, 18, 0.8, 'ROUTE 22', 'West to the Pokémon League gate.'], ['s4', 8, -162, 0, 'PEWTER CITY', 'Pewter City, carved from the mountain.'], ['s5', 270, -203, -1.4, 'CERULEAN CITY', 'Cerulean City, where blossoms meet the water.'], ['s6', 154, -206, -1.2, 'MT. MOON', 'Mt. Moon tunnel. Exit on the far side leads to Cerulean.']]) npc('world', id, 'Sign', null, x, z, { prop: 'sign', text: t, yaw, talk: () => say('', txt) });
 
+addMissingnoStory({ npc });
 addExploration({ npc, trainer, gotItem });
 installCampaign({ npc, trainer, gotItem, gotBadge });
 installBlocks(npc, () => G.campaign);
@@ -223,7 +225,7 @@ export function trigger(area, p) {
     if (!flag('fossil') && p.z < -43) return async () => { await say('Collector Nils', 'Wait! Pick a fossil before you head out!'); G.nudge(0, 4); };
   }
   if (area === 'lab' && G.S.starter && !flag('rival1') && p.z > 2.5) return rival1;
-  return campaignTrigger(area, p);
+  return campaignTrigger(area, p) || missingnoTrigger(area, p);
 }
 export async function onEnter(area) {
   if (area.out?.kind === 'center') G.S.respawn = area.id;
