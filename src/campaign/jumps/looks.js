@@ -261,7 +261,7 @@ const LOOKS = {
     C.add(mist(S, S.floor + 1.4, 0x1a0e0a, 0.7));
     wings(S, 1.8, (x) => { const r = K.rnd(0.9, 1.3); boulder(K, x, g(x, 0) + r * 0.6, K.rnd(-0.5, 0.5), r * 1.2, r * 1.1, r, K.pick(cols)); });
     lips(S, 3.4, (u, v) => { const r = K.rnd(0.4, 0.8); boulder(K, u + K.rnd(-0.8, 0.8), g(u, v) + r * 0.3, v, r * 1.2, r * 0.9, r, K.pick(cols)); }, { skip: S.w + 1.5, out: 2.4 });
-    // warning posts strung with pennants
+    // warning posts flying pennants
     for (const sg of [-1, 1]) {
       const z = sg * (S.hd + 1.3), tops = [];
       for (const sd of [-1, 1]) {
@@ -278,13 +278,15 @@ const LOOKS = {
           K.mat(PAL.rope, 'rope'); K.tube(sag(prev, [px, py + 0.9, z], 0.25, 6), 0.03, 4); prev = [px, py + 0.9, z];
         }
       }
-      if (sg < 0) { for (const [x, y, zz] of tops) { K.mat(0xd8503a, 'plain', CFX.enamel); K.ball(x, y + 0.15, zz, 0.16, 0.16, 0.16); } continue; }
-      const line = sag(tops[0], tops[1], 0.5, 12);
-      K.mat(PAL.rope, 'rope'); K.tube(line, 0.02, 3);
-      for (let i = 1; i < 12; i++) {
-        const [x, y, zz] = line[i]; K.mat([0xd8503a, 0xf0c040, 0x3f8ab0][i % 3], 'cloth', FX.cloth);
-        for (const f of [1, -1]) K.face([[x - 0.2, y, zz], [x + 0.2, y, zz], [x, y - 0.45, zz]], [0, 0, f]);
-      }
+      // pennants fly outward from each post, clear of the camera
+      tops.forEach(([x, y, zz], k) => {
+        const sd = k ? 1 : -1;
+        K.mat(0xd8503a, 'plain', CFX.enamel); K.ball(x, y + 0.15, zz, 0.16, 0.16, 0.16);
+        K.mat(k ? 0xf0c040 : 0xd8503a, 'cloth', FX.cloth);
+        const prev = K.swayFn; K.swayFn = (a) => Math.abs(a - x) * 0.1;
+        K.grid(5, 1, (s, t) => [x + sd * s * 1.3, y - 0.05 - t * 0.7 * (1 - s) - s * 0.35, zz + Math.sin(s * 5) * 0.06], { two: true });
+        K.swayFn = prev;
+      });
     }
   },
   // Cycling Road: a washed-out boardwalk over a gully
