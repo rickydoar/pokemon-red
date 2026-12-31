@@ -21,7 +21,7 @@ export default async ({ eval: ev, step }) => {
 
     // before the ghost
     await stage('ghost', 'tower_1f', { flags: { lav_rival: 1 } });
-    ok(G.wp?.portal?.to === 'tower1', 'before the ghost the arrow points up the stairs');
+    ok(G.wp?.portal?.to === 'tower1', 'before the ghost the waypoint points up the stairs');
     const desk = G.npcs.find((n) => n.id === 'lav_fl_t_desk');
     ok(desk && Math.hypot(desk.x - F1.spots.reception[0], desk.z - F1.spots.reception[1]) < 0.5, 'receptionist stands behind the counter');
     DBG.tp(desk.x, F1.desk[3] + 0.6); await DBG.adv(0.2);
@@ -51,21 +51,21 @@ export default async ({ eval: ev, step }) => {
     for (let i = 0; i < 10 && !G.S.flags.ghost; i++) { await DBG.auto(5); await settle(); }
     ok(!!G.S.flags.ghost, 'ghost met on 7F');
     await go('tower_6f', F6.up[0], F6.up[1] + 3.5);
-    ok(G.wp && !G.wp.portal && G.wp.x === F6.spots.gate[0], 'after the ghost the arrow points at the keepers\' stair');
+    ok(G.wp && !G.wp.portal && G.wp.x === F6.spots.gate[0], 'after the ghost the waypoint points at the keepers\' stair');
     for (let i = 0; i < 6 && G.area.id === 'tower_6f'; i++) { await DBG.auto(8); await settle(); }
     ok(G.area.id === 'tower_1f', 'autopilot takes the stair down to 1F');
 
     // second climb
     await stage('flute', 'tower_1f');
-    ok(G.wp && !G.wp.portal && G.wp.x === F1.spots.gate[0], 'on the second climb the arrow points at the keepers\' stair');
+    ok(G.wp && !G.wp.portal && G.wp.x === F1.spots.gate[0], 'on the second climb the waypoint points at the keepers\' stair');
     await talk('lav_fl_t_gate1');
     ok(G.area.id === 'tower_6f' && Math.hypot(G.player.x - F6.arrive[0], G.player.z - F6.arrive[1]) < 1, 'stair arrives on 6F');
-    ok(G.wp?.portal?.to === 'tower3', 'from 6F the arrow leads on to 7F');
+    ok(G.wp?.portal?.to === 'tower3', 'from 6F the waypoint leads on to 7F');
     await go('tower3');
     const b = G.campaign.AREAS.tower3.blocks.find((q) => q.id === 'lav_ghost');
     ok(b && !G.S.flags[b.key] && !G.S.flags.lav_marowak && G.player.z > b.z, 'the ghost still bars 7F after the shortcut');
 
-    // both climbs from the front door, by the objective arrow alone
+    // both climbs from the front door, by the objective waypoints alone
     for (const st of ['ghost', 'flute']) {
       await stage(st, 'tower_1f'); const seen = [];
       for (let i = 0; i < 80 && !G.S.flags[st]; i++) { if (seen.at(-1) !== G.area.id) seen.push(G.area.id); DBG.heal(); await DBG.auto(10); await settle(); }

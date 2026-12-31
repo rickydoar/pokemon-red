@@ -21,7 +21,7 @@ export function story(api) {
     ? ['The tunnel to the west has gone quiet. You caught it, didn\'t you?', 'I waited eleven years with my binoculars. Worth it? …Ask me tomorrow.']
     : ['Shh! Do you hear that crackling? It comes from the tunnel to the west.', 'Something enormous roosts at the end of it. I only came to look. My knees agree with that plan.']));
   api.spot(A, 'lg_fl_cairn', 'Read the marker', P.cairn, () => say('',
-    'A builders\' marker, blackened with soot: "Second floor. The old kilns lie east. Do not follow the warm wind west."',
+    'A builders\' marker, blackened with soot: "Second floor. The stair up lies north, through the trial hall. The old kilns lie east. Do not follow the warm wind west."',
     'Someone has scratched underneath: "I followed it. I do not recommend it."'));
   K.trainer(A, 'lg_fl_v1', 'Black Belt Daichi', 'blackbelt', P.t1, [mon('primeape', 46), mon('machoke', 47)],
     'I train beside the kiln to temper my spirit. Hiyah!', 'My spirit needs more tempering.', 'The heat in here is nothing next to the roost out west. Even my Machoke refused to go.', o);
@@ -30,7 +30,7 @@ export function story(api) {
   api.spot(B, 'lg_fl_spring', 'Inspect the fountain', Q.spring, () => say('',
     'Snowmelt trickles into an old carved fountain. Coins glint at the bottom, tossed in by challengers hoping for luck.'), { r: 3.4 });
   api.talker(B, 'lg_fl_keeper', 'Hoist Keeper Tobin', 'hiker2', Q.keeper, [
-    'Top floor! Smell that? Fresh air. The plateau is just past the last hall.',
+    'Top floor! Smell that? Fresh air. Follow the paved road north through the last hall and you\'re on the plateau.',
     'If you need to head back down, the builders\' hoist beside the stair drops straight to the first floor. It\'ll carry you up again too.',
     'Running low on supplies? Someone left a stash by the old fountain, off to the west just up the path.',
   ]);

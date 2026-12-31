@@ -35,6 +35,7 @@ export function story(api) {
   const a = SPOTS[F1];
   api.talker(F1, 'cin_fl_s_guide', 'Surveyor Maren', 'researcher', a.guide, () => [
     'Welcome to the Seafoam Islands! Four floors of ice lie under this one, and each is colder than the last.',
+    'Either path around the tide pool leads to the stairs down, at the far end of this grotto.',
     api.held('hm_strength') ? 'You know Strength? Good. The boulders at the very bottom have kept most of my team out for years.'
       : 'Have a look around. You can go quite far without Strength, but the boulders in the deepest cave won\'t budge without it.',
     flag(HOIST) ? 'I heard the old hoist running again. That was you, wasn\'t it? Thank you!' : 'My colleague Hilde has a camp on B2F. Pack plenty of medicine before you go down. It\'s a long way to the bottom.',
@@ -58,6 +59,7 @@ export function story(api) {
   }
   api.talker(B1, 'cin_fl_s_listener', 'Hiker Oddvar', 'hiker2', b.listener, [
     'Shh. Hear that? When the wind comes through, the icicles sing.',
+    'If you\'re headed down, keep to the main tunnel past the great spire. The stairs are at its far end.',
     'The slick run north of the bend will whisk you straight across, and back again if you like. And somewhere west of here the singing gets louder…',
   ]);
   api.trainer(B1, 'cin_fl_s_t1', 'Skater Liv', 'beauty2', b.trainer, [['seel', 39], ['golduck', 40]],
@@ -72,6 +74,7 @@ export function story(api) {
   ]);
   api.talker(B2, 'cin_fl_s_mason', 'Stonemason Bram', 'mason', c.mason, () => [
     'See those grooves in the floor ahead? Boulders have been rolled across this shelf for longer than anyone remembers.',
+    'Cross the shelf and take the narrow passage on its far side to reach B3F.',
     api.held('hm_strength') ? 'The way through is clear today. Enjoy it while it lasts.' : 'The way through is clear for now. If you want to shift stones like these yourself, ask the Safari warden in Fuchsia.',
   ]);
   look(B2, 'cin_fl_s_pit', 'Peer into the pit', c.pit, 'A boulder sits wedged in the bottom of the pit. Far beneath it, water gurgles through the rock.');
@@ -82,6 +85,7 @@ export function story(api) {
   api.talker(B3, 'cin_fl_s_angler', 'Angler Fenn', 'angler', d.angler, [
     'All this water drains down to B4F, where it turns into a real torrent. Here it\'s slow enough to freeze over.',
     'I drilled a hole to fish through. It froze shut before I could bait the hook.',
+    'The way to B4F crosses the ice bridge and goes on through the chamber beyond.',
   ]);
   api.trainer(B3, 'cin_fl_s_t2', 'Ace Trainer Kestrel', 'cooltrainer', d.trainer, [['cloyster', 41], ['slowbro', 42]],
     'Made it this deep? Then you\'re worth thawing out for.', 'Cold hands, colder judgment. Well played.', 'There\'s an old hoist somewhere past the narrow passage. I never got around to fixing it.', fight);

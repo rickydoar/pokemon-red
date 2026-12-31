@@ -64,7 +64,7 @@ export default async ({ eval: ev, step }) => {
         if (L.maze.where(G.player.x, G.player.z) !== s.to || Math.hypot(G.player.x - e[0], G.player.z - e[1]) > 0.5) ok(false, `${id}: ride ${s.from} -> ${s.to}`);
       }
       ok(true, `${id}: ${L.maze.slides.length} rides checked`);
-      // the prize pad and back, by the arrow
+      // the prize pad and back, by the waypoint
       const [px, pz] = A[id].finds[0].at, keep = GOALS.scope;
       GOALS.scope = () => L.maze.steer({ t: 'test', area: id, x: px, z: pz, r: 1.5 }, 'start', L.regionOf);
       await go(id, A[id].start.x, A[id].start.z);

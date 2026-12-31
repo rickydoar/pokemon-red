@@ -76,7 +76,7 @@ export function story(api) {
   } });
 
   // ---------- 3F ----------
-  api.once(B, 'cin_fl_m_in3', [13, 10], 5, () => say('', 'Dust hangs under the rafters. A low hum rises through the floor from somewhere deep below the house.'), () => !flag('secretkey'));
+  api.once(B, 'cin_fl_m_in3', [13, 10], 5, () => say('', 'Dust hangs under the rafters. A low hum rises through the floor from somewhere deep below the house.', 'A draught slips under the shutter on the north side of the loft.'), () => !flag('secretkey'));
   api.trainer(B, 'cin_fl_m_t2', 'Scientist Marlow', 'researcher', f3.trainer, [['magneton', 40], ['kadabra', 41]], 'Don\'t touch those samples! Do you have any idea what they\'re worth?', 'Hypothesis disproven. Painfully.', 'The stairwell in the west room drops all the way to the basement. I never had the nerve to use it.', o);
   note(B, 'cin_fl_m_note3', 'Read research notes', f3.note,
     'Loose research notes cover the desk. "May 11. The sponsors have funded a laboratory beneath the foundations. Its only stair begins here, behind my study."',

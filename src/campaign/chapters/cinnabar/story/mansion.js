@@ -10,7 +10,7 @@ export const goals = {
     const fl = here(), side = sideHint();
     if (!FLOORS[fl]) return goal(fl === 'k_cinnabar' || fl?.startsWith('cin_') || fl?.startsWith('mansion') ? 'Search the Pokémon Mansion for the Gym key' : 'Cross the sea to Cinnabar Island', 'mansion2', MANOR.key, { side });
     const F = FLOORS[fl], st = nextStatue(fl, roomAt(fl, G.player.x, G.player.z), F.exit);
-    if (st) return goal('Find a statue switch to shift the doors', fl, st, { side });
+    if (st) return goal('Find a statue switch to shift the doors', fl, st, { side: F.way || side });
     if (F.hint) return goal(F.hint, 'mansion2', MANOR.key, { side });
     if (fl === 'mansion1') return goal('Find the stairs up to the guest wing', 'mansion2', MANOR.key, { side });
     return goal('Take the Secret Key', 'mansion2', MANOR.key, { side });

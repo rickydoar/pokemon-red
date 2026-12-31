@@ -37,6 +37,8 @@ function leagueGoal() {
       if (b) return goal(id === 'victoryroad' ? 'Push the boulder onto the switch' : 'Cross Victory Road', 'victoryroad', b.at);
     }
   }
+  if (id === 'victoryroad' || id === 'victoryroad_2f') return goal(`Climb to ${id === 'victoryroad' ? '2F' : '3F'} of Victory Road`, 'e4_lorelei', ELITE.lorelei.boss, { side: '' });
+  if (id === 'victoryroad_3f') return goal('Cross 3F to Indigo Plateau', 'e4_lorelei', ELITE.lorelei.boss, { side: '' });
   return goal(id?.startsWith('e4_') ? 'Defeat Lorelei' : 'Challenge the Elite Four', 'e4_lorelei', ELITE.lorelei.boss, { side: id === 'k_indigo' ? 'Rest at the Center and stock up first' : '' });
 }
 

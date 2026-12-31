@@ -19,7 +19,7 @@ const withSide = (fn) => () => { const g = fn(), side = townSide(); return side 
 export const goals = {
   lavender: withSide(() => (!has(F.mouth) && !beyond(G.area?.id)
     ? goal('k_route9', ROUTE.spots.goal, 'Follow Route 9 to Rock Tunnel', { r: 10 })
-    : goal('k_lavender', TOWN.spots.goal, 'Cross Rock Tunnel to Lavender Town', { r: 8 }))),
+    : goal('k_lavender', TOWN.spots.goal, G.area?.id === 'rocktunnel' ? 'Find the steps down to Rock Tunnel B1F' : G.area?.id === 'rocktunnel_b1' ? 'Cross B1F to the exit for Lavender Town' : 'Cross Rock Tunnel to Lavender Town', { r: 8 }))),
   ghost: withSide(ghostGoal),
   flute: withSide(fluteGoal),
 };

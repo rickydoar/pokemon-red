@@ -1,6 +1,6 @@
 import { DUNGEONS, FLOORS } from '../../../../dungeons/floors.js';
 import { arrival, mend } from '../../../../dungeons/kit.js';
-import { freed } from '../../layout/plan.js';
+import { F, has, freed } from '../../layout/plan.js';
 import { AT1, AT2, AT3 } from '../../layout/silph.js';
 import { AREAS } from './floors.js';
 import { ID, autoDoor } from './plan.js';
@@ -13,7 +13,7 @@ const NOTE = { silph_9f: ' (Pokémon care)' };
 
 /** The building directory, top floor first, three floors to a line. */
 export function directory() {
-  const l = [...DUNGEONS.silph.floors].reverse().map((f) => `${f.floor} ${f.title}${NOTE[f.id] || ''}`), out = [];
+  const l = [...DUNGEONS.silph.floors].reverse().map((f) => `${f.floor} ${f.title}${freed() ? '' : NOTE[f.id] || ''}`), out = [];
   for (let i = 0; i < l.length; i += 3) out.push(l.slice(i, i + 3).join(' · '));
   out[0] = 'SILPH CO. DIRECTORY. ' + out[0];
   return out;
@@ -93,7 +93,7 @@ export function story(api) {
 
   const f5 = on(5);
   f5.staff('tech', 'Technician', 'engineer2',
-    ['Every prototype on this line was meant for trainers. Now they\'re being crated up for Team Rocket.', 'The test chamber to the east needs a Card Key. The stairs are in there.'],
+    ['Every prototype on this line was meant for trainers. Now they\'re being crated up for Team Rocket.', 'The stairs up are in the test chamber, behind the Card Key shutter to the east. That warp pad in the corner only goes to storage.'],
     'Production is back on. We found forty Poké Balls with an R painted on. They\'re going in the recycling.');
   f5.sci('Researcher Quill', 'researcher', [['magnemite', 34], ['magneton', 35]], 'These rejects are mine now! A ball that explodes is still a kind of success.', 'Another failed experiment.', 'I\'m working on a ball that opens politely. Progress is slow.');
 
@@ -112,19 +112,20 @@ export function story(api) {
   f8.grunt([['machoke', 35], ['persian', 36]], 'Look at this office! Leather chair, corner view. I\'m management now.', 'I\'ve been downsized…', { look: 'rocket2' });
 
   const f9 = on(9);
-  // The one free heal in the tower, as in the original game.
+  // The one free heal in the tower. As in the original game, it ends once Giovanni is beaten.
   api.npc(f9.id, f9.D.key('heal'), 'Ms. Aoki', 'clerk2', f9.D.at.heal, { r: 3, talk: async () => {
-    await say('Ms. Aoki', freed() ? 'Back again? Sit down a moment while I see to your team.' : 'You look exhausted. This is where the staff come to nap. Let me take care of your Pokémon.');
+    if (freed() || has(F.giovanni)) return say('Ms. Aoki', 'Thank you for everything you did for us. The nap room is finally quiet again.');
+    await say('Ms. Aoki', 'You look exhausted. This is where the staff come to nap. Let me take care of your Pokémon.');
     api.event('heal'); api.G.warpFlash('#fff6e0'); api.heal();
-    await say('Ms. Aoki', freed() ? 'There. Everyone is rested and ready.' : 'There, your team is fully healed. Don\'t give up now!');
+    await say('Ms. Aoki', 'There, your team is fully healed. Don\'t give up now!');
   } });
   f9.staff('barista', 'Barista', 'merchant',
-    ['I\'ve been hiding behind the espresso machine. It hisses louder than they shout.', 'Ms. Aoki is hiding in the nap room to the west. She\'ll heal your team before you head up to security.'],
+    ['I\'ve been hiding behind the espresso machine. It hisses louder than they shout.', 'Ms. Aoki is hiding in the nap room to the west. She\'ll heal your team before you take the stairs on the north side of the garden.'],
     'One victory latte, on the house! I drew a little Poké Ball in the foam.');
 
   const f10 = on(10);
   f10.staff('guard', 'Security Guard', 'guard',
-    ['They took my badge, my keys and my lunch. Mostly I miss the lunch.', 'Past that shutter is the command room, and the last flight of stairs to 11F.'],
+    ['They took my badge, my keys and my lunch. Mostly I miss the lunch.', 'Past the Card Key shutter to the north is the command room, and the last flight of stairs to 11F.'],
     'Back on duty. I\'m checking every ID twice now. Except yours. You\'re fine.');
   f10.grunt([['arbok', 36], ['weezing', 37]], 'Checkpoint! Nobody reaches the boss without going through me.', 'The boss is going to hear about this. From you, apparently.', { must: 7 });
   f10.look('Check the monitors', 'Every camera in the tower feeds this table. On the 11F feed, a man in a dark suit paces the boardroom.', 'Every camera in the tower feeds this table. On 2F, someone is dancing in the showroom.');

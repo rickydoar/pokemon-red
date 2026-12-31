@@ -1,4 +1,4 @@
-// Walks every added dungeon floor in both directions with the autopilot, following the objective arrow.
+// Walks every added dungeon floor in both directions with the autopilot, following the objective waypoint.
 // D=silph,tower (default all) [ALL=1 also walks the older floors] [STEP=...]
 //   node tools/dev/shot.mjs '?debug' /tmp/dw tools/dev/dungeons-walk.mjs --w 480 --h 270
 const STEP = { rocktunnel: 'ghost', powerplant: 'silph', tower: 'flute', hideout: 'scope', silph: 'silph', mansion: 'secretkey', seafoam: 'secretkey', victoryroad: 'lorelei', ceruleancave: 'after' };

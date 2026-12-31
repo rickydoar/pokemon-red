@@ -56,7 +56,7 @@ function candles(api) {
     ['You came back down in a hurry.', 'Whatever you met upstairs, it shook wax off every candle on this floor.'],
     'Every flame burns straight and still. For once I get to write "nothing unusual" in the ledger.'));
   api.spot(A, 'lav_fl_t_pyramid', 'Inspect candles', P.pyramid, () => say('', 'Hundreds of candles climb the stone tiers. Each one was lit by someone who remembered.'));
-  talker(A, 'lav_fl_t_m4', 'Mourner', 'granny', P.mourner, 'I light one candle for each year my Meowth spent napping on my newspaper. That\'s fourteen candles.');
+  talker(A, 'lav_fl_t_m4', 'Mourner', 'granny', P.mourner, ['I light one candle for each year my Meowth spent napping on my newspaper. That\'s fourteen candles.', 'Going up, dear? The stairs to 4F are in the northwest corner.']);
   api.trainer(A, 'lav_fl_t_ch1', 'Channeler Ember', 'channeler', P.trainer, [['gastly', 22], ['gastly', 23]],
     'The flames… want… company…', 'Oh! I nearly singed my sleeves.',
     'I came in here to fetch more candles. How long was I staring at that wall?', OPTIONAL);
@@ -69,7 +69,7 @@ function rows(api) {
     : 'Faint voices slip between the stones. "…up… higher… she is waiting…" A cold draught tugs from the northwest corner.'));
   api.spot(A, 'lav_fl_t_cryptst', 'Read old stone', P.crypt, () => say('', '"The first stone laid in this tower. May every friend who rests here be remembered by name." The names below have worn smooth.'));
   talker(A, 'lav_fl_t_m5', 'Lost Visitor', 'nerd', P.visitor, mood(
-    'I\'ve walked past this same grave four times. Or four graves that look the same. I\'d rather it were the second.',
+    ['I\'ve walked past this same grave four times. Or four graves that look the same. I\'d rather it were the second.', 'Someone told me the stairs to 5F are in the northeast corner. I\'ve been circling toward them ever since.'],
     'Did you hear that wail from upstairs? I\'m going to stand very still until it forgets me.',
     'Found my way at last! It helps when the mist stops rearranging itself.'));
   api.trainer(A, 'lav_fl_t_ch2', 'Channeler Sable', 'channeler2', P.trainer, [['gastly', 23], ['gastly', 24]],

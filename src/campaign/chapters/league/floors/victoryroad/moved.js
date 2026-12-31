@@ -7,13 +7,12 @@ const MOVED = {
   lg_v6: { at: VR3.spots.t6 },
 };
 
-/** The story api, with the moved trainers registered on 3F and without post-battle heals. */
+/** The story api, with the moved trainers registered on 3F. */
 export function movingUp(api) {
   const trainer = (area, id, name, look, at, team, pre, post, after, o = {}) => {
     const m = MOVED[id];
     if (!m) return api.trainer(area, id, name, look, at, team, pre, post, after, o);
-    const { heal, ...rest } = o;
-    return api.trainer(VR3.id, id, name, look, m.at, team, pre, post, m.after ?? after, rest);
+    return api.trainer(VR3.id, id, name, look, m.at, team, pre, post, m.after ?? after, o);
   };
   return Object.create(api, { trainer: { value: trainer } });
 }

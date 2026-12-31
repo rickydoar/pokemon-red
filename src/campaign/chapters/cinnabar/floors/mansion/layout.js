@@ -9,7 +9,7 @@ import { toward } from '../../util.js';
 export const UPPER = {
   // 2F: blue shutter into the guest suite, then orange up to the attic stairs.
   mansion_2f: {
-    tag: '2', hint: 'Find the stairs up to the attic',
+    tag: '2', hint: 'Find the attic stairs past the east bedroom', way: 'The attic stairs lie past the east bedroom',
     rooms: {
       landing: [-6, 6, 6, 16],
       hall: [-7, -8, 7, 4],
@@ -33,7 +33,7 @@ export const UPPER = {
   },
   // 3F: orange shutter into the study, then blue to the long stairwell down to the laboratory.
   mansion_3f: {
-    tag: '3', hint: 'Take the hidden stairwell down to the laboratory',
+    tag: '3', hint: 'Take the stairwell west of the study down to B1F', way: 'The way down lies west of the founder\'s study',
     rooms: {
       landing: [8, 4, 18, 14],
       loft: [-8, 4, 6, 14],

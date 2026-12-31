@@ -1,3 +1,4 @@
+import { G } from '../../../../state.js';
 import { MOVES } from '../../../../data.js';
 import { T1, T2, T3, ghostHook } from '../layout/tower.js';
 import { F, ghostState } from '../layout/flags.js';
@@ -9,11 +10,11 @@ const gruntDone = (id) => has('t_' + id) || has(F.flute);
 
 export function ghostGoal() {
   if (!rivalDone()) return goal('tower1', T1.spots.rival, 'Investigate Pokémon Tower');
-  return goal('tower3', T3.ghost, 'Climb to the top of Pokémon Tower');
+  return goal('tower3', T3.ghost, 'Climb to 7F of Pokémon Tower');
 }
 export function fluteGoal() {
   if (!rivalDone()) return goal('tower1', T1.spots.rival, 'Return to Pokémon Tower');
-  if (!calmed()) return goal('tower3', T3.ghost, has(F.revealed) ? 'Calm the spirit of Marowak' : 'Unmask the ghost in Pokémon Tower');
+  if (!calmed()) return goal('tower3', T3.ghost, has(F.revealed) ? 'Calm the spirit of Marowak' : 'Unmask the ghost on 7F of Pokémon Tower', G.area?.id === 'tower_1f' ? { side: 'The keepers\' stair in the east waiting room leads to 6F' } : {});
   const i = GRUNTS.findIndex((id) => !gruntDone(id));
   if (i >= 0) return goal('tower3', T3.spots['g' + (i + 1)], 'Drive Team Rocket out of the tower');
   return goal('tower3', T3.spots.fuji, 'Rescue Mr. Fuji');

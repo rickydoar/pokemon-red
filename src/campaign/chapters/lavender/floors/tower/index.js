@@ -16,7 +16,7 @@ const inside = ([x0, z0, x1, z1], x, z) => x > x0 && x < x1 && z > z0 && z < z1;
 /** Wild Pokémon keep away from the stairs and from quiet rooms. */
 const haunts = (T, ...quiet) => (x, z) => [T.down, T.up].every(([a, b]) => Math.hypot(x - a, z - b) > 8) && !quiet.some((r) => inside(r, x, z));
 
-/** Points the objective arrow at the keepers' stair when it saves the long walk. */
+/** Sends the autopilot to the keepers' stair when it saves the long walk. */
 const guide = (id, T, wanted) => {
   const w = { area: id, x: T.spots.gate[0], z: T.spots.gate[1] };
   return (wp) => {

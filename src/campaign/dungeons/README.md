@@ -37,7 +37,7 @@ The long dungeons have close to their classic number of floors. The floors that 
 
 ## Healing
 
-As in the original, the only free heal on the added floors comes from the employee on Silph Co. 9F. Pokémon Tower 5F keeps its warded circle. Elsewhere the added floors offer ordinary healing items.
+As in the original, the only free heal on the added floors comes from the employee on Silph Co. 9F, until Giovanni is beaten. Pokémon Tower 5F keeps its warded circle. Elsewhere the added floors offer ordinary healing items.
 
 ## Map and saves
 
