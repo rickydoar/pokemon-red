@@ -72,8 +72,8 @@ function voice(A) {
 }
 
 /** Register a sound: defineSound('sig-x', (v) => { v.boom(); v.tone(...); v.noise(...); }). */
-export const SOUNDS = [];
-export function defineSound(name, fn) { SOUNDS.push(name); addSfx(name, (A) => fn(voice(A))); }
+
+export function defineSound(name, fn) { addSfx(name, (A) => fn(voice(A))); }
 export function play(name) { try { sfx(name); } catch (e) { console.warn('sound', name, e); } }
 
 defineSound('sig-rise', (v) => v.rise(1.0));

@@ -162,6 +162,35 @@ async function watergun(C) {
   await C.back(0.2);
 }
 
+// ---------- Hydro Pump ----------
+async function hydropump(C) {
+  if (C.surge) return torrent(C, { r: 1.5, lift: 1.6 });
+  const S = C.S, A = C.A; S.setDim(0.45); C.camA({ d: 1.3, h: -0.3, fov: 44, ly: 0.3 });
+  C.play('charge', 0.6);
+  const m = orb(S, 0.45, { glow: 0.8 }); m.fn = (f, k, dt) => { f.mesh.position.copy(C.mouth()).addScaledVector(C.dir, 0.3); f.mesh.rotation.y += dt * 8; };
+  const hs = [0, 1].map((i) => { const h = halo(S, { th: 0.06 }); h.s = 0; h.fn = (f) => { f.mesh.position.copy(m.mesh.position); f.mesh.scale.setScalar(Math.max(0.01, f.s)); f.mesh.rotation.set(f.t * 6 + i * 1.5, f.t * 4 + i * 2, 0); }; return h; });
+  vortex(S, C.home, A.r + 0.6, A.h + 0.4, 0.8, { w: 0.1, n: 2, turns: 0.8 });
+  feed(S, C.mouth(), 4, 2.2, 0.6, { r: 0.1 });
+  gather(S, () => C.mouth(), 30, 2.5, { over: 0.35 });
+  puddle(S, C.home, 2.4, 3);
+  await C.windup(0.6, 0.5, (k) => { m.mesh.scale.setScalar(0.02 + 0.42 * k); hs.forEach((h, i) => (h.s = (0.75 + i * 0.25) * k)); S.shake(0.08); });
+  m.kill(); hs.forEach((h) => h.kill());
+  C.play('shoot', 1.3); snd('water'); C.lunge(1.2);
+  const c0 = C.at(-3.5, 7.5 * C.sz, 2.2 * C.sz), c1 = C.at(C.dist * 0.3, 12 * C.sz, 2.6 * C.sz);
+  let on = true; S.B.shift = 0;
+  S.task(1.5, (k) => { if (on) S.camLock(c0.clone().lerp(c1, ease.io(k)), C.at(C.dist * lerp(0.45, 0.55, k), 0, 1.3), 50); });
+  S.post({ blur: 0.5, flash: 0.15, col: 0xaee4ff, at: C.mouth() });
+  const core = jet(C, { r: 0.62, dur: 1.2, travel: 0.16, strands: 3, sheath: true, glow: 0.55, spread: 1.6 });
+  for (let i = 0; i < 5; i++) S.after(i * 0.2, () => ring(S, core.at(0.1 + (i % 3) * 0.3), 2.3, { pal: W, face: C.dir, life: 0.4 }));
+  crown(S, C.home, 2, 0.9);
+  await C.tw(0.15, (k) => C.o.position.copy(C.home).addScaledVector(C.dir, -0.5 - 0.5 * k), ease.out);
+  waterHit(C, 1.7); S.post({ blur: 0.5, wet: 0.7, at: C.target() }); S.shake(0.8);
+  wetAfter(C, 3.4);
+  await C.tw(1.0, (k, t) => { S.shake(0.25); C.o.position.copy(C.home).addScaledVector(C.dir, -1 + Math.sin(t * 80) * 0.03); }, ease.lin);
+  S.setDim(0, 4); on = false;
+  await C.back(0.35);
+}
+
 // ---------- Bubble ----------
 function pop(S, p, r, pal = W) {
   ring(S, p, r * 2.2, { pal, face: 'cam', life: 0.22, w: 0.18, r0: 0.45, glow: 0.7 });
@@ -366,5 +395,5 @@ async function surf(C) {
   glints(S, C.target().setY(2), 16, 4, { pal, over: 1 });
 }
 
-export const WATER_MOVES = { watergun, bubble: bubbleMove, waterpulse, aquajet, surf };
+export const WATER_MOVES = { watergun, bubble: bubbleMove, waterpulse, aquajet, surf, hydropump };
 export { vortex, orb, halo, feed };
