@@ -91,13 +91,13 @@ export function install(api) {
   K.trainer(A, 'lg_v2', 'Juggler Pell', 'juggler', P.t2, [['hypno', 46], ['mrmime', 46], ['electrode', 47]],
     'Step right up! Watch the balls, watch the balls…', 'I dropped every single one.', 'I juggle to stay calm in the dark. It was working until you showed up.', o);
   K.trainer(A, 'lg_v3', 'Tamer Rhea', 'tamer2', P.t3, [['arcanine', 47], ['rhydon', 47]],
-    'My partners can smell a challenger from a mile off.', 'Heel, both of you. Heel!', 'There\'s a boulder choking a side tunnel to the west. I heard something clink behind it.', { ...o, heal: 1 });
+    'My partners can smell a challenger from a mile off.', 'Heel, both of you. Heel!', 'There\'s a boulder choking a side tunnel to the west. I heard something clink behind it.', o);
   K.trainer(A, 'lg_v4', 'Hiker Boulder', 'hiker', P.t4, [['golem', 46], ['onix', 47]],
     'They call me Boulder! Want to guess why?', 'Eroded…', 'My mother named me Gerald. Don\'t tell anyone.', o);
   K.trainer(A, 'lg_v5', 'Ace Trainer Cass', 'cooltrainer', P.t5, [['cloyster', 47], ['gengar', 47], ['blastoise', 48]],
-    'Feel that draft? That\'s daylight. You\'ll have to earn it.', 'Go on, then. Into the light.', 'Warm air drifts in from the west, back by the second barrier. Strange for a cave.', { ...o, heal: 1 });
+    'Feel that draft? That\'s daylight. You\'ll have to earn it.', 'Go on, then. Into the light.', 'Warm air drifts in from the west, back by the second barrier. Strange for a cave.', o);
   K.trainer(A, 'lg_v6', 'Ace Trainer Idris', 'cooltrainer2', P.t6, [['magneton', 47], ['alakazam', 48], ['charizard', 48]],
-    'I am the last trainer before the plateau. Show me you belong up there!', 'You belong up there.', 'The Elite Four fight back to back. Stock up before you go in.', { ...o, must: 6, heal: 1 });
+    'I am the last trainer before the plateau. Show me you belong up there!', 'You belong up there.', 'The Elite Four fight back to back. Stock up before you go in.', { ...o, must: 6 });
 
   pennant(api, 2);
   api.npc(A, 'lg_scout', 'Scout Fen', 'scout', P.scout, { talk: async () => {

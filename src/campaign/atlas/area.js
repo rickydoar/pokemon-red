@@ -1,7 +1,7 @@
 import { clamp, lerp, smooth, rng } from '../../core.js';
 import { G } from '../../state.js';
 import { QUALITY } from '../../hd/shared.js';
-import { caveMapD } from '../../hd/explore/progress.js';
+import { caveMapD, inSecret } from '../../hd/explore/progress.js';
 import { CAVE_BOX } from '../../hd/cave/path.js';
 import { shapeSet } from '../geo.js';
 import { AREAS } from '../registry.js';
@@ -59,7 +59,7 @@ const shown = (q) => !q.off && found(q.id);
 
 /** True when a point lies in a secret the player has not found. */
 export function concealed(A, x, z) {
-  const D = A?.camp; if (!D) return false;
+  const D = A?.camp; if (!D) return !!A && inSecret(A, x, z);
   const s = secretsOf(D);
   if (!s.list.length && !s.spots.length) return false;
   for (const p of s.spots) if (!found(p.id) && Math.hypot(p.at[0] - x, p.at[1] - z) < (p.r || 5)) return true;

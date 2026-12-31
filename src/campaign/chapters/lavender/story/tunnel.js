@@ -74,7 +74,7 @@ export function tunnelStory(api) {
   trainer(A, 'lav_t8', 'Picnicker Ivy', 'lass2', P.t_picnicker, [['meowth', 23], ['gloom', 24]],
     'A picnic in a cave seemed romantic this morning. Now I just want to battle someone.',
     'Even my sandwiches lost.',
-    'Here, have the leftovers. I packed for twelve.', { heal: 1 });
+    'I packed sandwiches for twelve. Next time I\'ll picnic somewhere with a sky.');
   trainer(A, 'lav_t9', 'Black Belt Rocco', 'blackbelt', P.t_blackbelt, [['mankey', 24], ['machop', 25]],
     'I train in the dark to sharpen my spirit! Hiyah!',
     'My spirit needs sharpening.',

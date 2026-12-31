@@ -132,7 +132,7 @@ function raft(B) {
     for (let i = 0; i < 3; i++) { gloss(K, [0xb070e0, 0x60b0f0, 0xf0c040][i]); K.lathe(0.4 + i * 0.3, 1.09, bz - 0.2, [[0.08, 0], [0.09, 0.2], [0.04, 0.28], [0.05, 0.36], [0, 0.36]], 8); }
     K.push(1.6, 0, bz + 0.6, 0.3); cooler(K, C.pink); K.pop();
     K.push(-1.6, 0, bz + 0.5); barrel(K, 0.8); K.pop();
-    board(B, K, 'REST STOP', 0, 3.35, 0.95, 2.4, 0.6, { frame: C.white, back: true, style: { bg: '#f0708a', fg: '#ffffff', icon: true } });
+    board(B, K, 'HALFWAY', 0, 3.35, 0.95, 2.4, 0.6, { frame: C.white, back: true, style: { bg: '#f0708a', fg: '#ffffff', icon: true } });
     flagPole(K, B.W, 0, 5.2, -2.6, 1.8, 1.5, 0.8, [0xf0708a, C.white, 0xf0708a]);
     for (const s of [-1, 1]) lantern(K, s * 2.2, 2.45, -1.3, 1.2);
     // lantern posts at the front corners and bunting

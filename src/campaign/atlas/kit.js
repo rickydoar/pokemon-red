@@ -254,14 +254,6 @@ export function viewCone(g, x, y, yaw, r) {
   const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
   g.fillStyle = gr; g.beginPath(); g.moveTo(x, y); g.arc(x, y, r, a - 0.6, a + 0.6); g.closePath(); g.fill();
 }
-export function dotted(g, path, tx, ty, w, t, col = '#ffe08a', edge = 'rgba(60,36,6,.6)') {
-  if (!path || path.length < 2) return;
-  g.save(); g.lineCap = g.lineJoin = 'round'; g.beginPath();
-  path.forEach((p, i) => { const x = tx(p.x ?? p[0]), y = ty(p.z ?? p[1]); if (i) g.lineTo(x, y); else g.moveTo(x, y); });
-  g.setLineDash([0.1, w * 2.6]); g.lineDashOffset = -t * w * 4;
-  g.strokeStyle = edge; g.lineWidth = w * 1.7; g.stroke();
-  g.strokeStyle = col; g.lineWidth = w; g.stroke(); g.restore();
-}
 export function ball(g, x, y, r, u) {
   g.save(); g.shadowColor = 'rgba(0,0,0,.5)'; g.shadowBlur = 6 * u; g.fillStyle = '#fffaf0'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.restore();
   g.fillStyle = '#ef4b3f'; g.beginPath(); g.arc(x, y, r, Math.PI, 0); g.fill();

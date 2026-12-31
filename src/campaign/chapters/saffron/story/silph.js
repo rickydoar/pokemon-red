@@ -54,7 +54,7 @@ export default function silphStory(api) {
   api.spot('silph1', 'saff_board', 'Read directory', AT1.board, () => say('', ...directory(), freed() ? 'A fresh note is pinned below: "Thank you, {name}!"' : 'Someone has scrawled "UNDER NEW MANAGEMENT" across it in red marker.'));
   grunt('silph1', 'saff_g1', AT1.grunt1, [['raticate', 34], ['golbat', 35]], 'Visitor? Sign in here. Under "purpose of visit" write "losing".', 'I\'m putting this down as a scheduling conflict.', { must: 7 });
   grunt('silph1', 'saff_g2', AT1.grunt2, [['arbok', 34], ['machoke', 35]], 'This hallway is Rocket property. So is the carpet. Especially the carpet.', 'Fine. Walk on the carpet. See if I care.', { look: 'rocket2' });
-  sci('silph1', 'saff_s1', 'Researcher Pell', 'researcher', AT1.sci1, [['magneton', 35], ['electrode', 35]], 'Team Rocket doubled my research budget! Ethics were a line item anyway.', 'My hypothesis was… flawed.', 'I\'ve gone back to honest work. The coffee is worse, but I sleep better.', { heal: 1, must: 9 });
+  sci('silph1', 'saff_s1', 'Researcher Pell', 'researcher', AT1.sci1, [['magneton', 35], ['electrode', 35]], 'Team Rocket doubled my research budget! Ethics were a line item anyway.', 'My hypothesis was… flawed.', 'I\'ve gone back to honest work. The coffee is worse, but I sleep better.', { must: 9 });
   staff('silph1', 'saff_w1', 'Sales Clerk', 'gentleman', AT1.worker1,
     ['They made me sell them forty Ultra Balls at a hundred percent discount.', 'That glowing pad in the corner goes to security. I\'d go myself, but I bruise easily.'],
     'Sales are through the roof! Turns out people buy more Poké Balls when nobody is threatening them.');
@@ -85,12 +85,11 @@ export default function silphStory(api) {
     if (flag(F.rival)) return;
     act(api, 'saff_rival', 'taunt');
     await say('{rival}', 'Took you long enough, {name}. I\'ve been waiting in this hallway so long I nearly applied for a job.', 'I heard Team Rocket\'s boss is upstairs. Figured I\'d check whether you\'re even worth sending up there.');
-    if (await api.rival(rivalTeam(), { biome: 'office', tr: { soft: 0.8 } }) !== true) return;
+    if (await api.rival(rivalTeam(), { biome: 'office' }) !== true) return;
     api.setFlag(F.rival);
     await say('{rival}', 'Tch. Not bad. You\'ve actually been training.', 'Go on, then. The boss is all yours. I\'ve got a League to get ready for. Try to keep up!');
     mark(F.rival);
     api.G.warpFlash('#ffffff'); api.sfx('teleport');
-    api.heal(); api.toast('Your team caught its breath. Fully healed!');
   };
   api.npc('silph2', 'saff_rival', '{rival}', 'blue', AT2.rival, { when: () => !flag(F.rival) && held(), talk: rival, trigger: true });
   api.trigger('silph2', (p) => !flag(F.rival) && held() && P2.roomAt(p.x, p.z).id === 'gallery' && p.z < 0 && rival);
@@ -118,7 +117,7 @@ export default function silphStory(api) {
     ['They asked me to launder money. I told them I only do spreadsheets.'],
     'Replacing every window those Rockets broke will cost a fortune. Worth it.');
   grunt('silph3', 'saff_g5', AT3.grunt5, [['weezing', 36], ['arbok', 36], ['machoke', 37]], 'Executive floor. Executives only. Do you look like an executive?', 'You… might look a little like an executive.', { must: 8 });
-  sci('silph3', 'saff_s3', 'Chief Researcher Oren', 'researcher', AT3.sci3, [['magneton', 36], ['electrode', 36], ['hypno', 37]], 'I built the prototype they\'re after. I won\'t let a child ruin the deal of a lifetime!', 'Impossible. The numbers were perfect.', 'I owe the president an apology. Several, actually. I\'ve drafted a chart.', { must: 10, heal: 1 });
+  sci('silph3', 'saff_s3', 'Chief Researcher Oren', 'researcher', AT3.sci3, [['magneton', 36], ['electrode', 36], ['hypno', 37]], 'I built the prototype they\'re after. I won\'t let a child ruin the deal of a lifetime!', 'Impossible. The numbers were perfect.', 'I owe the president an apology. Several, actually. I\'ve drafted a chart.', { must: 10 });
 
   const reward = async () => {
     if (freed()) return say('President', 'Silph Co. owes you everything, {name}. Use that Master Ball on something truly special.');

@@ -92,7 +92,7 @@ export default function story(api) {
     'Never bet against a kid with two badges. Writing that down.', { prize: 2000 });
   fight('r11b', 'Engineer Volta', 'engineer', AT.t2, [['magnemite', 20], ['voltorb', 20], ['pikachu', 21]],
     'Careful, these lines are live. So am I!', 'Blown fuse!',
-    'Electric types gather up on Pylon Rise, just north of here.', { heal: 1 });
+    'Electric types gather up on Pylon Rise, just north of here.');
   fight('r11c', 'Youngster Dash', 'kid3', AT.t3, [['ekans', 20], ['sandshrew', 21], ['drowzee', 21]],
     'I caught all of these before breakfast!', 'Guess I should\'ve eaten breakfast.',
     'Diglett\'s Cave is right there. Bring extra Poké Balls.');

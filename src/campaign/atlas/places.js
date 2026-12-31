@@ -311,25 +311,6 @@ export const badgeOf = (p) => { const b = p.badge && BADGES.find((q) => q[0] ===
 
 export const travelSpots = () => places().flatMap((p) => p.centers).filter((c) => has('v_' + c.id));
 
-/** The way across the region from one place to another, as a polyline. */
-export function wayBetween(a, b) {
-  if (!a || !b || a === b) return null;
-  for (const strict of [true, false]) {
-    const prev = new Map([[a, null]]), q = [a];
-    while (q.length) {
-      const n = q.shift();
-      if (n === b) { const out = []; for (let m = b; prev.get(m); m = prev.get(m).from) out.unshift(...prev.get(m).l.pts); return out; }
-      for (const l of n.links) {
-        if (prev.has(l.to)) continue;
-        if (strict && shutBy(n, l)) continue;
-        if (strict && l.road?.style === 'under' && !visited(l.to) && l.to !== b) continue;
-        prev.set(l.to, { from: n, l }); q.push(l.to);
-      }
-    }
-  }
-  return null;
-}
-
 export const doorOf = (c) => {
   const d = c.door; if (!d) return null;
   const D = AREAS[d.area];

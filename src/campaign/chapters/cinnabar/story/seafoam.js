@@ -35,13 +35,11 @@ export function story(api) {
     await say('Glaciologist Edda', api.held('hm_strength')
       ? 'You know how to shift boulders? Splendid. The old survey team swore that dropping two of them into the right pits would tame the torrent further in.'
       : 'Turn back unless you can move boulders. You\'ll need the Strength technique from the Safari warden in Fuchsia.');
-    await say('Glaciologist Edda', 'Warm your team by my stove before you go on.');
-    api.heal();
   } });
 
   const o = { biome: 'ice', sight: 6, turn: false, smart: 0.55 };
   api.trainer(A, 'cin_i1', 'Ace Trainer Sigrid', 'acetrainer', FOAM.trainer1, [['dewgong', 42], ['jynx', 42]], 'Only the toughest trainers brave this cold. Prove you belong.', 'You\'ve got the grit. Keep going.', 'They say Articuno appears to those who never give up.', o);
-  api.trainer(A, 'cin_i2', 'Black Belt Tor', 'blackbelt', FOAM.trainer2, [['machoke', 42], ['hitmonlee', 43]], 'I train under freezing waterfalls! Hoo-ah!', 'My spirit is warm. My toes are not.', 'I tried to swim that torrent once. They fished me out near Fuchsia.', { ...o, heal: 1 });
+  api.trainer(A, 'cin_i2', 'Black Belt Tor', 'blackbelt', FOAM.trainer2, [['machoke', 42], ['hitmonlee', 43]], 'I train under freezing waterfalls! Hoo-ah!', 'My spirit is warm. My toes are not.', 'I tried to swim that torrent once. They fished me out near Fuchsia.', o);
 
   api.mon(A, 'cin_grottomon', 'jynx', FOAM.grottoMon, { talk: async () => {
     api.cry(api.DEX.jynx.no);

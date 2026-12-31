@@ -135,8 +135,8 @@ export async function openAtlas() {
   };
 
   const legend = () => (mv.local
-    ? `<span><i class="lg-me"></i>You</span><span><i class="lg-o"></i>Objective</span><span><i class="ka-lg exit"></i>Exit</span><span><i class="ka-lg foe"></i>Trainer</span><span><i class="ka-lg item"></i>Item</span>${mapLegend()}`
-    : `<span><i class="lg-me"></i>You</span><span><i class="lg-o"></i>Objective</span><span>${fly ? icon('flying', 'ka-lgi') : '<i class="own"></i>'}${fly ? 'Fly' : 'Fast travel'}</span><span><i class="ka-lg cave"></i>Dungeon</span><span><i class="ka-lg no"></i>Unexplored</span>`);
+    ? `<span><i class="lg-me"></i>You</span><span><i class="ka-lg exit"></i>Exit</span><span><i class="ka-lg foe"></i>Trainer</span><span><i class="ka-lg item"></i>Item</span>${mapLegend()}`
+    : `<span><i class="lg-me"></i>You</span><span>${fly ? icon('flying', 'ka-lgi') : '<i class="own"></i>'}${fly ? 'Fly' : 'Fast travel'}</span><span><i class="ka-lg cave"></i>Dungeon</span><span><i class="ka-lg no"></i>Unexplored</span>`);
 
   const setMode = (mode) => {
     if (mv.mode === mode) return;
@@ -150,12 +150,6 @@ export async function openAtlas() {
     setList(false);
     if (mv.local) { const p = mv.meLocal(); mv.center(p.x, p.z, Math.max(mv.tz, 1.6)); select(mv.local.place); }
     else { mv.center(mv.me.x, mv.me.z); select(here); }
-  };
-  const findGoal = () => {
-    if (!mv.goal) return;
-    sfx('blip'); setList(false);
-    if (mv.local && o.area !== mv.local.A.id) setMode('region');
-    if (mv.local) mv.center(o.x, o.z, Math.max(mv.tz, 1.6)); else { mv.center(mv.goal.x, mv.goal.z); select(mv.goalPlace); }
   };
 
   const travel = (id) => {
@@ -182,7 +176,7 @@ export async function openAtlas() {
 
   const list = TP.map((c, n) => `<button data-i="${c.id}" class="mcmd" style="--c:${fly ? '#4a9ae8' : '#ec4a3c'};--n:${Math.min(n, 10)}"><span>${icon(ico)}</span>${esc(c.name)}</button>`).join('');
   const go = await modal('Map of Kanto', `screen mapm kmap${fly ? ' ka-fly' : ''}`, () => `<div class="mcols"><div class="mapbox"><canvas class="bigmap" aria-label="Map of Kanto"></canvas><div class="mzoom"><button data-z="in" aria-label="Zoom in">${icon('plus')}</button><button data-z="out" aria-label="Zoom out">${icon('minus')}</button><button data-z="me" aria-label="Find me">${icon('target')}</button></div><div class="legend"></div></div>
-    <div class="mside"><div class="minfo scroll"></div><button class="mobj" data-ka="goal">${icon('diamond')}<div><small>Objective</small><b>${esc(fmt(o.t || ''))}</b>${o.side ? `<span>${esc(fmt(o.side))}</span>` : ''}</div></button>
+    <div class="mside"><div class="minfo scroll"></div><div class="mobj">${icon('diamond')}<div><small>Objective</small><b>${esc(fmt(o.t || ''))}</b>${o.side ? `<span>${esc(fmt(o.side))}</span>` : ''}</div></div>
     <h4 class="ka-th">${icon(ico)}${fly ? 'Fly' : 'Fast travel'}<small>${TP.length ? `<kbd>Tab</kbd>${TP.length} ${TP.length === 1 ? 'Center' : 'Centers'}` : ''}</small></h4>
     <div class="mtravel scroll">${list || '<p class="dim">Visit a Pokémon Center to unlock fast travel.</p>'}</div></div></div>`,
   (i) => travel(i), {
@@ -201,7 +195,6 @@ export async function openAtlas() {
       if (hit('Equal', 'NumpadAdd', 'KeyR')) { mv.zoomBy(1.4); return true; }
       if (hit('Minus', 'NumpadSubtract', 'KeyQ')) { mv.zoomBy(1 / 1.4); return true; }
       if (hit('KeyC')) { findMe(); return true; }
-      if (hit('KeyO')) { findGoal(); return true; }
       if (hit('KeyV', 'KeyL')) { setMode(mv.local ? 'region' : 'local'); return true; }
       if (hit('Tab')) { sfx('blip'); setList(!inList); return true; }
       if (hit('PageDown')) { info.scrollBy({ top: info.clientHeight * 0.7, behavior: 'smooth' }); return true; }
@@ -252,7 +245,6 @@ export async function openAtlas() {
         else if (d.mode) setMode(d.mode);
         else if (d.ka === 'go') { sfx('select'); travel(d.to); }
         else if (d.ka === 'local') setMode('local');
-        else if (d.ka === 'goal') findGoal();
         else if (d.zone !== undefined) { zone = d.zone === '' ? null : sel.zones[+d.zone]; sfx('blip'); const y = info.scrollTop, y2 = info.parentElement.scrollTop; render(); info.scrollTop = y; info.parentElement.scrollTop = y2; }
         else if (d.place) { const p = all.find((q) => q.id === d.place); if (!p) return; if (mv.local) setMode('region'); else sfx('blip'); select(p); mv.center(p.x, p.z); }
       });

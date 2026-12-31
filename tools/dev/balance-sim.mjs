@@ -8,7 +8,7 @@
 import { loadStory } from './campaign-story.mjs';
 import { fight } from './battle-sim.mjs';
 import { rand, randi, pick } from '../../src/core.js';
-import { DEX, MOVES, ITEMS, makeMon, mkMove, movesAt, expGain, expFor, addExp, useItem, healMon } from '../../src/data.js';
+import { DEX, MOVES, ITEMS, makeMon, mkMove, movesAt, expGain, expFor, addExp, useItem } from '../../src/data.js';
 import { canLearn } from '../../src/compat.js';
 import { pickMoves } from '../../src/campaign/data/moveset.js';
 import { AREAS, ZONES } from '../../src/campaign/registry.js';
@@ -157,8 +157,7 @@ function gauntlet(starter, lv, bag) {
     for (const id of E4) {
       const b = bosses[starter][id];
       if (!party.some((m) => m.hp > 0) || !fight(S, b.team, b.tr).win) { ok = false; fell[id] = (fell[id] || 0) + 1; break; }
-      if (b.spec?.s.heal) party.forEach(healMon);
-      else for (const m of party) {
+      for (const m of party) {
         // patch up between rooms
         const has = (k) => Object.keys(S.bag).find((q) => S.bag[q] > 0 && ITEMS[q][k]), rev = has('revive');
         if (m.hp <= 0 && rev) { S.bag[rev]--; useItem(m, rev); }

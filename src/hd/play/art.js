@@ -45,6 +45,7 @@ const ART = {
   greatball: (u) => ball(u, '#8cc0ff', '#3b7bea', '#2348a8', `<path d="M20 30l16 6-8-18zM76 30l-16 6 8-18z" fill="#ef4b3f" stroke="#1a2240" stroke-width="2.5" stroke-linejoin="round"/>`),
   potion: (u) => spray(u, '#d6a8ff', '#a66be0', '#6c3aa8'),
   superpotion: (u) => spray(u, '#ffc890', '#f08a3c', '#b8501c'),
+  antidote: (u) => spray(u, '#e4f49a', '#a8c83a', '#6c8a18', '<path d="M48 55c4 5 8 9 8 13a8 8 0 0 1-16 0c0-4 4-8 8-13z" fill="#8a48c0"/><path d="M39 75l18-18" stroke="#6c8a18" stroke-width="4" stroke-linecap="round"/>'),
   fullheal: (u) => spray(u, '#fff0a0', '#e8b830', '#b07c10'),
   ether: (u) => spray(u, '#b0f0ff', '#4cc3d9', '#1f86a8', '<circle cx="42" cy="68" r="6" fill="#1f86a8"/><circle cx="55" cy="61" r="4" fill="#1f86a8"/>'),
   repel: (u) => spray(u, '#b0e8a8', '#5aa86a', '#2f7044', '<path d="M40 59l16 12M56 59 40 71" stroke="#2f7044" stroke-width="5" stroke-linecap="round"/>'),
@@ -65,5 +66,5 @@ export function itemArt(id) {
   if (it?.tm) return svg(disc(u, typeColor(MOVES[it.tm].type)));
   return svg((ART[id] || ((v) => gem(v, '#fff', '#f6cf72', '#c89030')))(u));
 }
-export const ITEM_TINT = { pokeball: '#ef4b3f', greatball: '#3b7bea', potion: '#a66be0', superpotion: '#f08a3c', fullheal: '#e8b830', ether: '#4cc3d9', repel: '#5aa86a', revive: '#f2b632', waterstone: '#3d9bff', rarecandy: '#4a7cf0', parcel: '#d0a068', helix: '#dcc090', dome: '#c88a50', nugget: '#f0b92e', ticket: '#f2d58a', dex: '#e8483a', tm_bomb: '#c4a15a', tm_pulse: '#4aa8ff' };
+export const ITEM_TINT = { pokeball: '#ef4b3f', greatball: '#3b7bea', potion: '#a66be0', superpotion: '#f08a3c', antidote: '#a8c83a', fullheal: '#e8b830', ether: '#4cc3d9', repel: '#5aa86a', revive: '#f2b632', waterstone: '#3d9bff', rarecandy: '#4a7cf0', parcel: '#d0a068', helix: '#dcc090', dome: '#c88a50', nugget: '#f0b92e', ticket: '#f2d58a', dex: '#e8483a', tm_bomb: '#c4a15a', tm_pulse: '#4aa8ff' };
 fill(ITEM_TINT, TINTS);

@@ -82,7 +82,7 @@ export default function story(api) {
     'I once searched every can in here. Found a sandwich.');
   fight('gc', 'Engineer Sparks', 'engineer2', AT.t3, [['magnemite', 22], ['voltorb', 22]],
     'I wired this puzzle myself. Hands off my cans!', 'Short circuit!',
-    'Ground types. Bring Ground types. Don\'t tell the Lieutenant I said so.', { heal: 1 });
+    'Ground types. Bring Ground types. Don\'t tell the Lieutenant I said so.');
 
   api.leader({
     area: A, id: 'surge', name: 'Lt. Surge', at: AT.surge, biome: 'electric', badge: 'thunder', tm: 'tm_thunderbolt', smart: 0.75,

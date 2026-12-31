@@ -53,10 +53,7 @@ export function story(api) {
 
   api.talker(A, 'cin_kid', 'Islander Pip', 'kid3', TOWN.kid, ['When the volcano rumbles, Grandma says it\'s just hungry.', 'Ponyta run through the grass up by the Sulfur Vents. I tried to race one. Once.'], { wander: 3 });
   api.talker(A, 'cin_elder', 'Granny Sora', 'granny', TOWN.elder, ['I remember when that mansion was the finest house in Kanto. Its master loved Pokémon more than anyone.', 'Then strangers in fine suits started visiting. A year later the whole place burned in a single night. Nobody ever said why.']);
-  api.npc(A, 'cin_bather', 'Bather Mika', 'beauty', TOWN.bather, { talk: async () => {
-    await say('Bather Mika', 'These springs are heated by the volcano itself. Sit a while. Your Pokémon will thank you.');
-    api.heal(); await say('', 'Warm steam soaks away every ache. Your team is fully rested!');
-  } });
+  api.talker(A, 'cin_bather', 'Bather Mika', 'beauty', TOWN.bather, 'These springs are heated by the volcano itself. I came for an afternoon. That was in March.');
   api.talker(A, 'cin_watcher', 'Angler Tobiah', 'angler', TOWN.watcher, ['On a clear day you can see the windmill at Pallet Town from this pier.', 'Funny how a journey around all of Kanto ends up one short swim from home.']);
   api.mon(A, 'cin_slowpoke', 'slowpoke', [TOWN.bather[0] + 3, TOWN.bather[1] + 1, -0.6], { talk: async () => { api.cry(api.DEX.slowpoke.no); await say('', 'Slowpoke is soaking up the warmth. It may notice you sometime tomorrow.'); } });
 

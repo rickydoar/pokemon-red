@@ -3,7 +3,6 @@ import * as THREE from 'three';
 import { U, POST, QUALITY, ctx as hdCtx, setPusher, installFog } from './hd/shared.js';
 import { createPipeline } from './hd/post.js';
 import { initGraphics } from './hd/gfx/index.js';
-import { guidePath } from './nav.js';
 import { levelsReady } from './hd/creatures/lod.js';
 import { preloadCreatures } from './hd/creatures/index.js';
 import { preloadHumans } from './hd/humans.js';
@@ -25,10 +24,12 @@ import { runBattle } from './battle.js';
 import { tickShiny } from './shiny/world.js';
 import { shinyDebug } from './shiny/debug.js';
 import { openMenu, MENUS, drawMinimap, warmMap, openPC, openShop, badgeCase } from './menus.js';
+import { logDex } from './hd/play/dexlog.js';
 import { MOBILE, mobilePR, skipFrame } from './mobile/device.js';
 import { initMobile } from './mobile/index.js';
 import { findPath } from './nav.js';
 import { spotter } from './sight.js';
+import { createPoison } from './poison.js';
 import { initRare, rollRare, roamRare, rareAlert, rareDebug } from './rare/world.js';
 import { createPlay, initNpc, initFollower } from './hd/play/index.js';
 import { FollowCam, canFollow } from './hd/play/controls.js';
@@ -60,7 +61,7 @@ for (const n of NPCS) if (n.prop === 'sign' && !isCampaign(n.area)) groundSign(w
 document.getElementById('loading').remove();
 
 // ================= HUD =================
-const hud = el(`<div class="tl"><div class="obj panel"><div class="arrow">➤</div><div><small>Objective</small><b class="ot"></b><span class="os"></span></div></div><div class="hparty"></div></div>
+const hud = el(`<div class="tl"><div class="obj panel"><div><small>Objective</small><b class="ot"></b><span class="os"></span></div></div><div class="hparty"></div></div>
 <div class="tr"><div class="mini"><canvas width="320" height="320"></canvas><span>N</span></div><div class="zone panel"></div><div class="btns"><button data-m="menu" title="Menu (Esc)">☰</button><button data-m="team" title="Pokémon (P)">✦</button><button data-m="bag" title="Bag (B)">🎒</button><button data-m="map" title="Map (M)">🗺</button><button data-m="mute" title="Mute (N)">♪</button></div></div>
 <div class="prompt panel"></div><div class="hint">WASD move · Shift sprint · Space jump · Drag camera · E interact · Esc menu · U unstick</div>`, 'hud');
 root.prepend(hud); for (const l of ['toasts', 'banner', 'floats', 'flash', 'fade']) layer(l);
@@ -75,7 +76,7 @@ G.refreshHud = () => { if (!G.S) return; $('.hparty').innerHTML = G.S.party.map(
 const P = (G.player = { x: 0, z: 0, vx: 0, vz: 0, yaw: 0, h: makeHuman('red') });
 const C = (G.cam = { yaw: 0, pitch: 0.3, dist: 6.5, cur: 6.5, look: V3() });
 const align = (o, y = P.yaw) => { o.position.set(P.x, G.area.ground(P.x, P.z), P.z); o.rotation.y = y; };
-let fol = null, safe = [], grassD = 0, navT = 0, graceT = 0, path = [], doorLock = false;
+let fol = null, safe = [], grassD = 0, navT = 0, graceT = 0, doorLock = false;
 G.npcs = []; G.wilds = [];
 const chase = new FollowCam(C);
 const play = createPlay({ camera, C, P, hud, chase, follower: () => fol });
@@ -83,6 +84,7 @@ G.explore = createExplore({ play, P, camera, hud, follower: () => fol });
 const camp = createCampaign({ play, P, C, script, snapCam: () => { chase.reset(); navT = 0; align(P.h.obj); syncFollower(true); updateCam(1, true); } });
 for (const n of NPCS) if (n.prop === 'sign' && isCampaign(n.area)) (camp.AREAS[n.area].signs ||= []).push(n);
 G.onLine = play.line; G.onFade = play.fade; G.ownsFlash = play.ownsFlash; G.celebrate = play.reward;
+G.logDex = logDex;
 if (MOBILE) initMobile({ canvas: renderer.domElement, hud, chase, C, P, play, script, interact, labelOf: (t) => labelOf(t) });
 
 function script(fn) {
@@ -111,7 +113,7 @@ function place(id, x, z, yaw) {
   clearEnts(); const A = (G.area = getArea(id)); A.fx ||= id === 'world' ? wfx : new FX(A.scene); A.fx.clear();
   P.x = x; P.z = z; P.yaw = yaw ?? 0; P.vx = P.vz = 0; A.scene.add(P.h.obj); chase.reset(); play.enter(A); align(P.h.obj);
   C.yaw = P.yaw + Math.PI; C.pitch = A.cave ? 0.85 : A.indoor ? 0.72 : 0.17; C.dist = A.cave ? 13 : A.indoor ? 9.5 : 5.6; if (A.cam) { C.pitch = A.cam.pitch ?? C.pitch; C.dist = A.cam.dist ?? C.dist; } if (A.indoor && !A.dungeon) C.yaw = 0; else if (G.exitCam) { G.exitCam = false; C.yaw = P.yaw + 1.1; C.pitch = 0.35; } C.cur = C.dist; C.look.set(x, A.ground(x, z) + 1.4, z);
-  safe = [{ x, z }]; doorLock = true; graceT = 3; grassD = -10; G.zone = null; navT = 0; path = [];
+  safe = [{ x, z }]; doorLock = true; graceT = 3; grassD = -10; G.zone = null; navT = 0;
   if (A.out?.kind === 'center') setFlag('v_' + id);
   camp.enter(A);
   G.view = worldView; G.refreshNpcs(); syncFollower(true); updateZone(); updateCam(1, true);
@@ -130,7 +132,7 @@ G.save = () => saveGame(); G.openPC = openPC; G.openShop = openShop; G.tell = (t
 G.afterBattle = () => { play.jump.reset(); align(P.h.obj); C.look.set(P.x, G.area.ground(P.x, P.z) + 1.4, P.z); updateCam(1, true); music(zoneMusic()); G.refreshHud(); graceT = 4; grassD = -12; };
 
 G.fight = async ({ team, foes, trainer, biome, noWhiteout, ...more }) => {
-  foes ||= team.map(([id, lv, moves]) => makeMon(id, lv, { iv: 8, shiny: false, moves }));
+  foes ||= team.map(([id, lv, moves]) => makeMon(id, lv, { shiny: false, moves }));
   biome ||= (G.area.camp && G.zone?.biome) || G.area.biome || G.zone?.biome || ZONE[G.zone?.entry]?.biome || 'meadow';
   play.beforeBattle(trainer);
   const r = await runBattle({ ...more, foes, trainer, biome, where: G.area.id === 'cave' ? 'Mt. Moon' : G.zone?.name || G.area.name });
@@ -138,13 +140,17 @@ G.fight = async ({ team, foes, trainer, biome, noWhiteout, ...more }) => {
   if (r === 'lose') {
     G.S.stats.losses++;
     if (noWhiteout) { G.S.party.forEach(healMon); return false; }
-    const lost = Math.min(Math.floor(G.S.money * 0.05), 500); G.S.money -= lost;
-    await say('', `${G.S.name} hurried back to safety, dropping ₽${lost} along the way…`);
-    G.S.party.forEach(healMon); await G.warp(G.S.respawn); toast('Your team was healed.'); saveGame();
+    await whiteout();
   }
   G.dirty = true;
   G.refreshHud(); return r === 'win' || (r !== 'lose' && r);
 };
+async function whiteout() {
+  const lost = Math.min(Math.floor(G.S.money * 0.05), 500); G.S.money -= lost;
+  await say('', `${G.S.name} hurried back to safety, dropping ₽${lost} along the way…`);
+  G.S.party.forEach(healMon); await G.warp(G.S.respawn); toast('Your team was healed.'); saveGame();
+}
+const poisonWalk = createPoison({ hud, play, script, whiteout, follower: () => fol });
 
 // ================= entities =================
 const PICKUP_ITEM = Object.fromEntries(PICKUPS.map((p) => [p[0], p[4]]));
@@ -308,6 +314,7 @@ function updateWorld(dt) {
     if (!G.busy) autoDoor(mx, mz);
     if (!G.busy) { const t = trigger(A.id, P); if (t) script(t); }
     if (!G.busy && graceT < 2.5) { const n = spotter(A, P); if (n) script(() => approach(n)); }
+    poisonWalk(moving > 0.5 ? Math.min(moving, Math.hypot(P.vx, P.vz)) * dt : 0);
     G.target = G.busy ? null : findTarget();
     promptEl.classList.toggle('on', !!G.target);
     if (G.target) { const l = labelOf(G.target); if (promptEl.dataset.l !== l) { promptEl.dataset.l = l; promptEl.innerHTML = `<kbd>E</kbd> ${esc(l)}`; } if (hit('KeyE', 'Enter')) interact(G.target); }
@@ -343,10 +350,7 @@ function updateObjective(dt) {
   if ((navT -= dt) <= 0 || G.wpArea !== G.area) { G.wpArea = G.area;
     navT = 0.7; const o = (G.objective = showcaseObjective() || objective()); G.wp = waypoint(o, G.area, P);
     $('.ot').textContent = fmt(o.t); $('.os').textContent = [o.side ? fmt(o.side) : '', G.S.repel > 0 ? `Repel ${Math.ceil(G.S.repel)}s` : ''].filter(Boolean).join(' · ');
-    path = G.path = G.wp ? guidePath(G.area, P, G.wp) : [];
   }
-  const ar = $('.arrow'); ar.style.visibility = G.wp ? '' : 'hidden';
-  if (G.wp) { const n = path[Math.min(path.length - 1, G.area.indoor && !G.area.cave ? 4 : 6)] || G.wp; const a = Math.atan2(n.x - P.x, n.z - P.z); ar.style.transform = `rotate(${angDiff(a, C.yaw + Math.PI) - Math.PI / 2}rad)`; }
   // paint the map a slice per frame, starting while the player is still indoors
   if (!G.noRender && !G.manual && !G.trailer && dt > 0) warmMap(1);
   if ((G.mm = (G.mm || 0) - dt) <= 0 && !G.noRender && !(G.area.indoor && !G.area.cave)) { G.mm = 0.05; drawMinimap(mini); }
