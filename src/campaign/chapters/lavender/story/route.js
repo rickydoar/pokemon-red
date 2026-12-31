@@ -39,10 +39,7 @@ export function routeStory(api) {
     'Nothing it is, then.',
     'I\'d bet on the weather next, but the weather cheats.', { prize: 3000 });
 
-  api.npc(A, 'lav_cook', 'Camp Cook Mabel', 'elle', P.camper, { talk: async () => {
-    await say('Camp Cook Mabel', 'Sit a moment. Nobody passes my fire hungry, and that goes for Pokémon too.');
-    api.heal(); await say('', 'Your team shares a pot of camp stew and feels refreshed!');
-  } });
+  api.talker(A, 'lav_cook', 'Camp Cook Mabel', 'elle', P.camper, 'This stew has been simmering since sunrise. It needs another hour. It always needs another hour.');
 
   talker(A, 'lav_angler', 'Angler Pike', 'angler', P.angler, () => (holds('hm_surf')
     ? ['You can cross the water now? Then the old Power Plant is yours to poke around.', 'The Pokémon over there are a lot meaner than the ones on this bank. Stock up first.']

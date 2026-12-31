@@ -89,7 +89,7 @@ export const api = {
       await s.then?.();
     } });
   },
-  /** A boss who must be beaten once. spec: { area, id, flag, name, title, look, at, team, biome, intro, win, after, tr, when, then, must, heal (Elite Four only) }. */
+  /** A boss who must be beaten once. spec: { area, id, flag, name, title, look, at, team, biome, intro, win, after, tr, when, then, must }. */
   boss(s) {
     const k = s.flag || s.id, p = pos(s.at);
     const run = async () => {
@@ -97,7 +97,7 @@ export const api = {
       await say(s.name, s.intro);
       const team = typeof s.team === 'function' ? s.team() : s.team;
       if (!await G.fight({ team, trainer: { name: s.title || s.name, look: s.look, smart: 0.75, boss: true, surge: true, prize: Math.max(...team.map((t) => t[1])) * 120, ...s.tr }, biome: s.biome })) return;
-      setFlag(k); if (s.heal) api.heal();
+      setFlag(k);
       await say(s.name, s.win); api.mark(k); await s.then?.();
     };
     const n = api.npc(s.area, s.id, s.name, s.look, s.at, { r: 3.2, when: s.when || (s.after ? undefined : () => !flag(k)), talk: run });

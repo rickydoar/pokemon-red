@@ -29,7 +29,7 @@ import { CAMPAIGN_EXPLORE } from '../campaign/explore.js';
 //     hide   a key of SPOTS in ./spots.js: bush, tree, rock, flowers, stump, log, grass, crate, crystal, mushroom, shell, barrel, mound.
 //            Leave out for an ordinary visible pickup. `text` replaces the default discovery line.
 //   folk: [{ id, at: [x, z], yaw?, name, look?, mon?, area?, ... }]
-//     talker   { lines: [..] }  optionally { gift: [item, n], giftMon: [species, level], giftLine, after: [..], heal, wander }
+//     talker   { lines: [..] }  optionally { gift: [item, n], giftMon: [species, level], giftLine, after: [..], wander }
 //              `mon: species` draws a Pokémon instead of a person; `spot: true` is an invisible inspection point
 //     trainer  { team: [[species, level], ..], pre, post, after, sight?, money?, gift?, then?: async (api, f) => {} }
 //     wild     { wild: [species, level], text }  a one-off encounter, drawn as that Pokémon

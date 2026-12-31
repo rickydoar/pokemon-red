@@ -103,7 +103,7 @@ export function fight(S, team, tr) {
       if (S.exp) for (const m of S.party) if (m.hp > 0 && addExp(m, expGain(E.m, m, !!tr, m === P.m)).length) S.exp(m);
       const next = foes.find((f) => f.hp > 0);
       if (!next) {
-        for (const m of S.party) { if (m.status === 'slp') m.status = null; const e = S.exp && evoFor(m); if (e) { setSpecies(m, e); S.exp(m); } }
+        for (const m of S.party) { const e = S.exp && evoFor(m); if (e) { setSpecies(m, e); S.exp(m); } }
         return { win: true, turns: turn + 1, used, kos };
       }
       E = battler(next); S.since = 2;

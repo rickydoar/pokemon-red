@@ -35,8 +35,6 @@ export function story(api) {
     await say('Glaciologist Edda', api.held('hm_strength')
       ? 'You know how to shift boulders? Splendid. The old survey team swore that dropping two of them into the right pits would tame the torrent below.'
       : 'Turn back unless you can move boulders. You\'ll need the Strength technique from the Safari warden in Fuchsia.');
-    await say('Glaciologist Edda', 'Warm your team by my stove before you go on.');
-    api.heal();
   } });
 
   const o = { biome: 'ice', sight: 6, turn: false, smart: 0.55 };

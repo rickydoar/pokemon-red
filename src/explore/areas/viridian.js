@@ -69,10 +69,8 @@ async function veteran(api, f) {
   const who = f.name;
   if (!has(api, 'camp')) {
     mark(api, 'camp');
-    await api.say(who, 'Forty years ago I pitched my tent right here, dreaming of the League. I never did get past that gate.', 'Now I patch up the youngsters who still might. Sit a moment.');
-  } else await api.say(who, 'Back for another round? Sit, sit.');
-  api.heal();
-  await api.say('', 'Your Pokémon feel refreshed!');
+    await api.say(who, 'Forty years ago I pitched my tent right here, dreaming of the League. I never did get past that gate.', 'Now I cheer on the youngsters who still might.');
+  } else await api.say(who, 'Back again? Keep training. One of us ought to get through that gate.');
   if (!has(api, 'gift')) {
     mark(api, 'gift');
     await api.say(who, 'Take these for the road. Brock\'s rocks in Pewter laugh at weak hits, so train a Mankey or two while you\'re out here.');

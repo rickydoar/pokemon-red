@@ -46,19 +46,13 @@ export default function story(api) {
   api.npc(A, 'verm_keeper', K, 'oldman', AT.keeper, { talk: async () => {
     if (!flag('verm_daycare')) {
       act(api, 'verm_keeper', 'wave');
-      await say(K, 'Welcome to the Day Care! Trainers leave their Pokémon with us to play, nap and grow.', 'These days I run short sessions, so you never have to leave a friend behind.');
+      await say(K, 'Welcome to the Day Care! Trainers leave their Pokémon with us to play and grow.', 'These days I run short sessions, so you never have to leave a friend behind.');
       api.mark('verm_daycare');
     }
     const pick = await api.choose(K, 'What can I do for your team?', [
-      { label: 'Let them rest (free)', value: 'rest' },
       { label: 'Play session', value: 'play' },
       { label: 'Nothing, thanks', value: null },
     ], { back: null });
-    if (pick === 'rest') {
-      await say(K, 'Go on, little ones. Roll in the clover.');
-      await api.fade(1, '#000', 400); api.heal(); await api.wait(0.5); await api.fade(0, '#000', 400);
-      return say(K, 'There. Brushed, fed and full of beans.');
-    }
     if (pick !== 'play' || !live.grow) return say(K, 'Drop by any time!');
     const opts = G.S.party.map((m, i) => ({ label: `${nameOf(m)}  Lv. ${m.lv}  ·  ₽${m.lv * 100}`, value: i, off: m.lv >= CAP }));
     const i = await api.choose(K, `One session raises a Pokémon by a level. I can only coach them up to Lv. ${CAP}.`, [...opts, { label: 'Never mind', value: -1 }], { back: -1 });
@@ -71,7 +65,7 @@ export default function story(api) {
     api.cry(api.DEX[m.id].no);
     await say(K, `${nameOf(m)} chased the others around the paddock all afternoon!`);
     await live.grow(m);
-    api.heal(); G.dirty = true;
+    m.hp = m.stats.hp; G.refreshHud(); G.dirty = true; // as in the original, only the Pokémon left here gets its HP back
   } });
   pet(api, A, 'verm_pen1', 'growlithe', AT.penMon1, 'Growlithe drops a slobbery stick at your feet and waits.');
   pet(api, A, 'verm_pen2', 'meowth', AT.penMon2, 'Meowth is polishing the coin on its forehead. It ignores you completely.');
@@ -87,11 +81,7 @@ export default function story(api) {
 
   // ---------- Route 6 ----------
   api.talker(A, 'verm_angler6', 'Angler Fenn', 'angler', AT.angler, ['Psyduck and Slowpoke loaf around the far bank. I fish here mostly for the company.', 'Once I saw a Farfetch\'d sipping at the water. Rarest thing on this route.']);
-  api.npc(A, 'verm_picnic', 'Picnicker Bea', 'granny', AT.picnicker, { talk: async () => {
-    await say('Picnicker Bea', 'Sit, sit. I always pack far too many sandwiches.');
-    api.heal();
-    await say('', 'Your Pokémon polish off the sandwiches and feel refreshed!');
-  } });
+  api.talker(A, 'verm_picnic', 'Picnicker Bea', 'granny', AT.picnicker, 'I packed far too many sandwiches. Now the Pidgey think I run a restaurant.');
 
   // ---------- trainers ----------
   fight('r5a', 'Camper Hollis', 'camper', AT.t1, [['meowth', 18], ['mankey', 19]],

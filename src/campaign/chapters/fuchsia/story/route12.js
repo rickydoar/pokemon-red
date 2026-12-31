@@ -42,10 +42,7 @@ export function story(api) {
   T('fuch_r8', 'Biker Gus', 'biker2', at.biker, [['koffing', 32], ['grimer', 32], ['machoke', 33]],
     'Wrong road, kid. This one is mine.', 'Wiped out!', 'The rest of the gang rides Cycling Road. Tell them Gus says... nothing. Forget it.');
 
-  api.npc(A, 'fuch_camper', 'Kite Flier Tam', 'camper3', at.camper, { talk: async () => {
-    await say('Kite Flier Tam', 'Long walk from Lavender, huh? Have a sandwich. I packed for twelve.');
-    api.heal(); await say('', 'Your team feels refreshed!');
-  } });
+  api.talker(A, 'fuch_camper', 'Kite Flier Tam', 'camper3', at.camper, 'Long walk from Lavender, huh? Fuchsia is still a good way west. I\'d fly there if this kite were bigger.');
 
   api.mon(A, 'fuch_leek', 'farfetchd', at.farfetchd, { when: () => !flag('fuch_leek'), talk: async () => {
     api.cry(api.DEX.farfetchd.no);

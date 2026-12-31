@@ -12,7 +12,6 @@ export function install(api) {
       'Something born in the Cinnabar lab fled into these tunnels. The notes called it Mewtwo.',
       'The way in twists like a knot. Head west first, then follow the faint glow in the crystals.');
     if (!flag('lg_imre')) { mark('lg_imre'); await say('Dr. Imre', 'Take these. You will want every ball you can carry.'); await api.item('ultraball', 10); }
-    api.heal();
   } });
 
   api.spot(A, 'lg_notes', 'Read notes', P.notes, () => say('', 'A torn page from a field journal.', '"It spoke without a sound. It asked me who it was. When I had no answer, the walls began to crack."'));

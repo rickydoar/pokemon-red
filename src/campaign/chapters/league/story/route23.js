@@ -82,10 +82,7 @@ export function install(api) {
   api.npc(A, 'lg_tam', 'Old Tam', 'oldman', P.veteran, { talk: () => tam(api, false) });
   pennant(api, 0); pennant(api, 1);
 
-  api.npc(A, 'lg_camper', 'Camper Juno', 'camper', P.camper, { talk: async () => {
-    await say('Camper Juno', 'Pull up a log. This is the last flat ground before the real climb.', 'Have some cocoa. Your team looks like it could use a breather too.');
-    api.heal(); await say('', 'Your Pokémon rest by the fire and feel refreshed!');
-  } });
+  api.talker(A, 'lg_camper', 'Camper Juno', 'camper', P.camper, ['Pull up a log. This is the last flat ground before the real climb.', 'I came up here to challenge the League. Then I saw the view and pitched a tent instead.']);
 
   api.npc(A, 'lg_hermit', 'Hermit Odell', 'granny', P.hermit, { talk: async () => {
     if (flag('lg_hermit')) return say('Hermit Odell', 'Mind the tulips on your way out, dear.');
@@ -93,8 +90,5 @@ export function install(api) {
     mark('lg_hermit'); await api.item('tm_shadowball');
   } });
 
-  api.npc(A, 'lg_medic', 'League Medic', 'nurse', P.medic, { talk: async () => {
-    await say('League Medic', 'Victory Road is just ahead, and there are no Centers inside. Let me see to your team.');
-    api.heal(); await say('League Medic', 'There. Good luck in the dark!');
-  } });
+  api.talker(A, 'lg_medic', 'League Official', 'guard', P.medic, ['Victory Road is just ahead, and there are no Centers inside.', 'Make sure your team is rested and your bag is stocked before you go in.']);
 }

@@ -232,7 +232,6 @@ class Battle {
     for (const f of this.onEnd) f();
     [...this.sides].forEach((s) => this.drop(s)); this.humans.forEach((h) => h.obj.removeFromParent()); this.fx.clear(); setPieces.cleanup(this); POST.reset(); this.arena.fxLight.intensity = 0;
     removeEventListener('pointerdown', this.clickH); this.hud.remove(); this.camera.clearViewOffset(); setBody(G.trailer ? 'cinematic' : 'play'); G.view = prev; G.battle = null; G.afterBattle?.();
-    for (const m of G.S.party) { if (m.status === 'slp') m.status = null; }
     if (!G.trailer) await fade(0);
     if (res !== 'lose') for (const m of this.leveled) { const e = evoFor(m); if (e && m.hp > 0) await evolve(m, e); }
     return res;
@@ -505,7 +504,7 @@ class Battle {
     if (ok) {
       music('win'); this.cards.E.classList.remove('on'); E.c.obj.visible = false;
       catchCard(this, m, G.S.dex[m.id] !== 2 && !!G.S.flags.dex);
-      const isNew = G.S.dex[m.id] !== 2; if (m.status === 'slp') m.status = null; m.met = this.where || '';
+      const isNew = G.S.dex[m.id] !== 2; m.met = this.where || '';
       await this.msg(`Gotcha! ${m.shiny ? 'Shiny ' : ''}${nameOf(m)} was caught!`, 1.8);
       const grown = [];
       for (const q of G.S.party) if (q.hp > 0 && !G.showcase && (await grantExp(q, Math.round(expGain(m, q, false, q === this.P.b.m) * 0.8), (t) => this.msg(t, 0.9), clock.skip ? null : async () => { grown.push(q); }))) this.leveled.add(q);

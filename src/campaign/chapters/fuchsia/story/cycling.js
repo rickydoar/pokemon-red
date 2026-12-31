@@ -45,9 +45,6 @@ export function story(api) {
   T('fuch_c5', 'Bird Keeper Wil', 'birdkeeper', at.bird, [['fearow', 32], ['pidgeotto', 31], ['farfetchd', 32]],
     'Wheels are fine. Wings are better.', 'Grounded!', 'Fuchsia is straight ahead.', { must: 10 });
 
-  api.npc(A, 'fuch_mech', 'Mechanic Dot', 'engineer2', at.mechanic, { talk: async () => {
-    await say('Mechanic Dot', 'Overheated? Pull in. I fix bikes, but I can patch up a team too.');
-    api.heal(); await say('', 'Your team feels refreshed!');
-  } });
+  api.talker(A, 'fuch_mech', 'Mechanic Dot', 'engineer2', at.mechanic, 'Overheated? Pull in. Everyone rides down this hill. Hardly anyone remembers to check their brakes.');
   api.talker(A, 'fuch_rest18', 'Hiker Oakes', 'hiker3', at.rest, 'Walked up Cycling Road once. Once.');
 }

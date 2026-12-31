@@ -56,7 +56,7 @@ npc('lab', 'oak', 'Professor Oak', 'oak', 0, -3.5, { talk: async () => {
     await say('Professor Oak', 'Is that my parcel? Splendid! Custom-tuned sensors, fresh off the ferry.'); give('parcel', -1); setFlag('dex'); sfx('item'); await G.celebrate?.('item', 'dex');
     await say('', 'Professor Oak handed you a Pokédex!', 'Professor Oak|It records every Pokémon you meet. Fill its pages and you will help finish my life\'s work.', '{rival}|Hey, Gramps! Saving the best gadgets for {name} again?', 'Professor Oak|Patience. There is one for each of you, and a starter kit of Poké Balls.');
     await gotItem('pokeball', 10); await gotItem('potion', 5);
-    await say('Professor Oak', 'Weaken a wild Pokémon before you throw. North of Viridian Forest waits the Pewter Gym, and your first real test.'); healed(); return;
+    await say('Professor Oak', 'Weaken a wild Pokémon before you throw. North of Viridian Forest waits the Pewter Gym, and your first real test.'); return;
   }
   if (!flag('dex')) return say('Professor Oak', 'Would you do me a favor? A parcel for me is waiting at the Poké Mart in Viridian City, just up Route 1.');
   const c = Object.values(G.S.dex).filter((v) => v === 2).length;

@@ -40,18 +40,15 @@ async function compass({ say, ask, setFlag, sfx, G }) {
   await say('', 'You picked up the brass compass.', 'Tiny footprints lead away from it, past a cluster of pink glowcaps and into a crack in the rock.');
 }
 
-async function hollis({ say, heal, flag, setFlag, gotItem, G }) {
+async function hollis({ say, flag, setFlag, gotItem, G }) {
   if (!flag('xq_cave_gift')) {
-    await say(HOLLIS, 'Oh, a visitor! I\'m studying how sound travels through Mt. Moon.', 'Sit by the fire a moment. The falls are wonderfully calming.');
-    heal(); await say('', 'Your Pokémon feel refreshed!');
+    await say(HOLLIS, 'Oh, a visitor! I\'m studying how sound travels through Mt. Moon.', 'The falls down here make a marvelous echo.');
     setFlag('xq_cave_gift'); G.dirty = true;
     await say(HOLLIS, 'Here, take these for the road. I always pack too many.');
     await gotItem('repel', 2);
     return say(HOLLIS, 'One odd thing for my notes: at night I hear Clefairy singing behind the north wall, where the pink glowcaps grow. I haven\'t dared to look.');
   }
-  heal();
-  await say(HOLLIS, 'Back again? Warm up by the fire.');
-  await say('', 'Your Pokémon feel refreshed!');
+  await say(HOLLIS, 'Back again? I heard your footsteps long before I saw you.');
   await say(HOLLIS, flag('xd_cv_grotto') ? 'So the singing really does come from a hidden grotto! I\'ll leave that page out of my report.' : 'Listen closely by the pink glowcaps on the north wall. I swear the singing comes from inside the rock.');
 }
 

@@ -111,10 +111,10 @@ export function story(api) {
   lure('w', 'exeggutor', 33, at.lure3, `A ${DEX['exeggutor'].name} stands perfectly still at the edge of the marsh.`);
 
   // ---- rest houses ----
-  const rest = (id, who, look, pos, line) => api.npc(A, id, who, look, pos, { talk: async () => { await say(who, line); api.heal(); await say('', 'You rest in the shade a while. Your team feels refreshed!'); } });
-  rest('fuch_rest1', 'Ranger Imani', 'scout', at.restC, 'Sit, sit. The sun out here is no joke. The eastern range is that way, all red rock and Rhyhorn.');
-  rest('fuch_rest2', 'Picnicker Lou', 'lass3', at.restE, 'Have some lemonade! I saw an old man laughing so hard up on the ridge to the northeast that something shiny flew out of his mouth.');
-  rest('fuch_rest3', 'Researcher Pell', 'researcher', at.restN, 'Take a breather. I have counted four hundred Exeggcute today. Or the same six, many times. The Secret House? Keep going west.');
+  const rest = (id, who, look, pos, line) => api.talker(A, id, who, look, pos, line);
+  rest('fuch_rest1', 'Ranger Imani', 'scout', at.restC, 'The sun out here is no joke. The eastern range is that way, all red rock and Rhyhorn.');
+  rest('fuch_rest2', 'Picnicker Lou', 'lass3', at.restE, 'I saw an old man laughing so hard up on the ridge to the northeast that something shiny flew out of his mouth.');
+  rest('fuch_rest3', 'Researcher Pell', 'researcher', at.restN, 'I have counted four hundred Exeggcute today. Or the same six, many times. The Secret House? Keep going west.');
 
   api.talker(A, 'fuch_scout', 'Tamer Rook', 'tamer', at.scout, ['Kangaskhan mothers are fiercely protective. Admire the little one in the pouch from a polite distance.', 'A very polite distance.']);
   api.talker(A, 'fuch_watcher', 'Bird Watcher Fen', 'birdkeeper', at.watcher, 'North of the high grass there is a gap in the brush. I followed a strange cry through it once and found trees older than the city.');

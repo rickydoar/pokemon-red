@@ -4,7 +4,7 @@ import { regionMap, habitats } from './campaign/map.js';
 import { stoneEvo } from './campaign/data/index.js';
 import { dexBrowser, evoChart } from './campaign/ui/dex.js';
 import { badgeCase, badgeCount, cardRank, cardClass } from './campaign/ui/badges.js';
-import { DEX, ITEMS, MOVES, STATNAMES, BADGES, TYPES, expFor, useItem, nameOf, evoFor, healMon, typeColor, effectiveness } from './data.js';
+import { DEX, ITEMS, MOVES, STATNAMES, BADGES, TYPES, expFor, useItem, nameOf, evoFor, typeColor, effectiveness } from './data.js';
 import { modal, choose, say, toast, esc, types, statusTag, hpBar, monName, dexNo, fmt, icon, onUITick, topUI } from './ui.js';
 import { canUse, grantExp, learnMove, evolve } from './battle.js';
 import { sfx, audio } from './audio.js';
@@ -203,8 +203,8 @@ export function openPC() {
   sfx('select');
   return modal('Storage PC', 'screen pcm', () => `<div class="pccols"><div><h4>Party <small>${G.S.party.length} / 6</small></h4><div class="plist scroll">${G.S.party.map((m, i) => monCard(m, 'p' + i, false, '', i)).join('')}</div></div><div><h4>Box <small>${G.S.box.length}</small></h4><div class="plist scroll">${G.S.box.map((m, i) => monCard(m, 'b' + i, false, '', i)).join('') || `<div class="empty">${icon('grid')}<p>Empty. Select a party member to store it.</p></div>`}</div></div></div>`, (i, a) => {
     const S = G.S, n = +i.slice(1);
-    if (i[0] === 'p') { const m = S.party[n]; if (!S.party.some((q, j) => j !== n && q.hp > 0)) return toast('Keep at least one healthy Pokémon with you.'); S.party.splice(n, 1); healMon(m); S.box.push(m); }
-    else { if (S.party.length >= 6) return toast('Your party is full.'); const [m] = S.box.splice(n, 1); healMon(m); S.party.push(m); }
+    if (i[0] === 'p') { const m = S.party[n]; if (!S.party.some((q, j) => j !== n && q.hp > 0)) return toast('Keep at least one healthy Pokémon with you.'); S.party.splice(n, 1); S.box.push(m); }
+    else { if (S.party.length >= 6) return toast('Your party is full.'); const [m] = S.box.splice(n, 1); S.party.push(m); }
     G.refreshHud(); a.refresh();
   }, { ico: 'grid', kicker: "Bill's storage system", foot: [['E', 'Move'], BACK] });
 }

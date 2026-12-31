@@ -188,7 +188,7 @@ export default async function (t) {
   if (want('choices')) {
     await stage('cut', 'k_route5', { flags: { verm_daycare: 1 } });
     await use('verm_keeper', 'daycare');
-    if (await choice('daycare', 1)) { await choice('daycare-team'); await through(); }
+    if (await choice('daycare', 0)) { await choice('daycare-team'); await through(); }
     await stage('erika', 'cel_mart');
     await hud('store');
     await use('cel_stones', 'stones', 2.4); await choice('stones'); await through();

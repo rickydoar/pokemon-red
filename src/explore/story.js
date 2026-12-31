@@ -1,5 +1,5 @@
 import { G, flag, setFlag, give, count, addMon, makeMon } from '../state.js';
-import { DEX, ITEMS, healMon } from '../data.js';
+import { DEX, ITEMS } from '../data.js';
 import { say, ask, choose, toast } from '../ui.js';
 import { sfx, cry } from '../audio.js';
 import { wait } from '../core.js';
@@ -15,7 +15,6 @@ const where = () => G.area?.camp ? G.zone?.name || G.area.name : (G.area?.cave ?
 export function addExploration({ npc, trainer, gotItem }) {
   const api = {
     G, say, ask, choose, toast, gotItem, flag, setFlag, give, count, sfx, wait, makeMon,
-    heal() { sfx('heal'); G.S.party.forEach(healMon); G.refreshHud(); },
     battle: (o) => G.fight(o),
     async giveMon(id, lv, o = {}) {
       sfx('catch'); const b = addMon(makeMon(id, lv, { iv: 20, met: where(), ...o })); G.refreshHud();
@@ -82,7 +81,6 @@ export function addExploration({ npc, trainer, gotItem }) {
         const who = f.mon || f.spot ? '' : f.name;
         if (flag(k) && f.after) return say(who, f.after);
         await say(who, f.lines || f.text);
-        if (f.heal) { api.heal(); await say('', 'Your Pokémon feel refreshed!'); }
         if ((f.gift || f.giftMon) && !flag(k)) {
           setFlag(k); G.dirty = true;
           if (f.giftLine) await say(who, f.giftLine);
