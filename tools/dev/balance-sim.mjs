@@ -13,6 +13,7 @@ import { canLearn } from '../../src/compat.js';
 import { pickMoves } from '../../src/campaign/data/moveset.js';
 import { AREAS, ZONES } from '../../src/campaign/registry.js';
 import { STEPS } from '../../src/campaign/world.js';
+import { floorsOf } from '../../src/campaign/dungeons/floors.js';
 
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf(k); return i < 0 ? d : +args.splice(i, 2)[1]; };
@@ -25,18 +26,18 @@ const story = await loadStory();
 const ROUTE = [
   { areas: ['k_route5', 'ssanne'], wild: [['route5', 3], ['route6', 3]], boss: 'verm_rival' },
   { areas: ['verm_gym'], side: ['k_vermilion', 'diglett'], wild: [['route11', 3], ['diglett', 3]], boss: 'surge' },
-  { areas: ['k_route9', 'rocktunnel'], wild: [['lav_route9', 4], ['route10', 2], ['rocktunnel', 4]], boss: 'lav_rival' },
-  { areas: ['tower1', 'tower2', 'k_celadon', 'cel_gym'], wild: [['lav_tower2', 3], ['route7', 2], ['cel_route7', 3]], boss: 'erika' },
-  { areas: ['gamecorner', 'hideout1', 'hideout2'], boss: 'cel_giovanni' },
-  { areas: ['tower3'], wild: [['lav_tower2', 2]], foes: [['marowak', 30], ['snorlax', 30]] },
+  { areas: ['k_route9', ...floorsOf('rocktunnel'), 'tower_1f'], wild: [['lav_route9', 4], ['route10', 2], ['rocktunnel', 3], ['rocktunnel_b1', 1.5]], boss: 'lav_rival' },
+  { areas: [...floorsOf('tower').slice(1, 6), 'k_celadon', 'cel_gym'], wild: [['tower_3f', 1], ['tower_4f', 1], ['lav_tower2', 1.5], ['tower_6f', 1], ['route7', 2], ['cel_route7', 3]], boss: 'erika' },
+  { areas: ['gamecorner', ...floorsOf('hideout')], boss: 'cel_giovanni' },
+  { areas: ['tower3'], wild: [['tower_4f', 1], ['lav_tower2', 1], ['tower_6f', 1]], foes: [['marowak', 30], ['snorlax', 30]] },
   { areas: ['k_route12', 'fuch_gym'], side: ['k_cycling'], wild: [['fuch_r12', 2], ['fuch_r13', 3], ['fuch_r15', 3], ['fuch_saf_c', 3], ['fuch_saf_e', 3], ['fuch_saf_n', 3], ['fuch_saf_w', 3]], boss: 'koga' },
-  { areas: ['k_saffron', 'silph1', 'silph2'], side: ['dojo'], wild: [['saffron', 2]], boss: 'saff_rival' },
-  { areas: ['silph3'], boss: 'saff_giovanni' },
+  { areas: ['k_saffron', ...floorsOf('silph').slice(0, 7)], side: ['dojo', 'powerplant'], wild: [['saffron', 2]], boss: 'saff_rival' },
+  { areas: floorsOf('silph').slice(7), boss: 'saff_giovanni' },
   { areas: ['saff_gym'], boss: 'sabrina' },
-  { areas: ['k_sea', 'mansion1', 'mansion2'], quiz: ['cin_gym'], side: ['seafoam'], wild: [['k_sea:surf', 4], ['cinnabar', 3], ['mansion1', 3], ['mansion2', 3]], boss: 'blaine' },
+  { areas: ['k_sea', ...floorsOf('mansion')], quiz: ['cin_gym'], side: floorsOf('seafoam'), wild: [['k_sea:surf', 4], ['cinnabar', 3], ['mansion1', 2], ['mansion_2f', 1.5], ['mansion_3f', 1.5], ['mansion2', 2]], boss: 'blaine' },
   { areas: ['vir_gym'], wild: [['cinnabar', 2]], boss: 'giovanni' },
   { boss: 'lg_rival23' },
-  { areas: ['k_route23', 'victoryroad'], wild: [['lg_r23gate', 2], ['lg_r23climb', 3], ['lg_vr_low', 3], ['lg_vr_deep', 3]], boss: 'lorelei' },
+  { areas: ['k_route23', ...floorsOf('victoryroad')], wild: [['lg_r23gate', 2], ['lg_r23climb', 3], ['lg_vr_low', 2], ['lg_vr_deep', 2], ['victoryroad_2f', 1.5], ['victoryroad_3f', 1.5]], boss: 'lorelei' },
   { boss: 'bruno' }, { boss: 'agatha' }, { boss: 'lance' }, { boss: 'lg_champ' },
 ];
 const E4 = ['lorelei', 'bruno', 'agatha', 'lance', 'lg_champ'];
@@ -50,7 +51,7 @@ for (const s of STARTERS) {
   bosses[s] = Object.fromEntries(r.fights.filter((f) => f.tr?.boss && !f.post).map((f) => [f.id, f]));
 }
 for (const l of ROUTE) if (l.boss && !bosses.charmander[l.boss]) throw new Error('boss not found: ' + l.boss);
-const covered = new Set(['ceruleancave', ...ROUTE.flatMap((l) => [...(l.areas || []), ...(l.side || []), ...(l.quiz || [])])]);
+const covered = new Set([...floorsOf('ceruleancave'), ...ROUTE.flatMap((l) => [...(l.areas || []), ...(l.side || []), ...(l.quiz || [])])]);
 for (const a of new Set(trainers.map((n) => n.area))) if (!covered.has(a)) console.warn(`trainers in ${a} are not on the route`);
 
 const table = (k) => {

@@ -1,3 +1,4 @@
+import { floorAreas, floorStory } from './floors/index.js';
 import { dress } from './layout/util.js';
 import route from './layout/route.js';
 import tunnel from './layout/tunnel.js';
@@ -15,6 +16,7 @@ import { goals, story } from './story/index.js';
 
 export default {
   areas: {
+    ...floorAreas,
     k_route9: dress(route, routeLook),
     rocktunnel: dress(tunnel, tunnelLook),
     k_lavender: dress(town, townLook),
@@ -25,5 +27,5 @@ export default {
     '@rt_center': { name: 'Rock Tunnel Center', guest: ['Weary Hiker', 'hiker2', 'I walked into Rock Tunnel without a light and spent an hour apologizing to a stalagmite.'] },
     '@lav_center': { guest: ['Mourner', 'granny', 'I come every spring to visit my old Growlithe. This year the tower feels colder than I remember.'] },
   },
-  goals, story,
+  goals, story(api) { story(api); floorStory(api); },
 };

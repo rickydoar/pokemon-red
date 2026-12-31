@@ -10,7 +10,7 @@ export function install(api) {
     if (flag('lg_mewtwo')) return say('Dr. Imre', 'The readings have gone flat. You actually caught it? Extraordinary.');
     await say('Dr. Imre', 'Champion! Thank goodness. My instruments have been screaming for weeks.',
       'Something born in the Cinnabar lab fled into these tunnels. The notes called it Mewtwo.',
-      'The way in twists like a knot. Head west first, then follow the faint glow in the crystals.');
+      'The way on from here twists like a knot. Head west first, then follow the faint glow in the crystals.');
     if (!flag('lg_imre')) { mark('lg_imre'); await say('Dr. Imre', 'Take these. You will want every ball you can carry.'); await api.item('ultraball', 10); }
     api.heal();
   } });

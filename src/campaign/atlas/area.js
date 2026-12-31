@@ -143,7 +143,7 @@ const ROOMS = {
   poison: { floor: 0xb0a0b8, wall: 0xe4d4ec, trim: 0x8a4a90, bg: 0x18101c, tex: 'planks' },
 };
 const ROOM_GUESS = [[/^ssanne/, 'ship'], [/^hideout|gamecorner/, 'hideout'], [/^tower/, 'tower'], [/^silph|cin_lab/, 'office'], [/^mansion/, 'mansion'], [/^seafoam/, 'ice'],
-  [/diglett|rocktunnel|victoryroad|ceruleancave/, 'cave'], [/^verm_gym/, 'electric'], [/^cel_gym/, 'garden'], [/^fuch_gym/, 'poison'], [/^saff_gym/, 'psychic'], [/^cin_gym/, 'volcano'],
+  [/diglett|rocktunnel|victoryroad|ceruleancave/, 'cave'], [/^verm_gym|powerplant/, 'electric'], [/^cel_gym/, 'garden'], [/^fuch_gym/, 'poison'], [/^saff_gym/, 'psychic'], [/^cin_gym/, 'volcano'],
   [/^vir_gym/, 'earth'], [/^dojo/, 'dojo'], [/^e4_/, 'league'], [/gym/, 'gym']];
 const ROOM_ALIAS = { champion: 'league', rock: 'earth', water: 'office', grass: 'garden', fire: 'volcano', ghost: 'tower', planks: 'planks', wood: 'planks', soil: 'soil' };
 function roomOf(D) {

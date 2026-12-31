@@ -67,7 +67,7 @@ export default {
   ground: plan(ROOMS),
   exits: {
     hideout_in: { at: [0, 31], yaw: N, back: 3, r: 1.6, stairs: true, label: 'Back up to the Game Corner' },
-    hideout_down: { at: [0, -29], yaw: S, back: 3, r: 1.6, reach: 2.8, label: 'Ride the lift down', open: () => has('liftkey') || has('scope'), locked: 'The lift panel is dark. A slot beside it is marked "LIFT KEY".' },
+    hideout_down: { at: [0, -29], yaw: S, back: 3, r: 1.6, reach: 2.8, label: 'Ride the lift down', floorLabel: 'Ride the lift down to B2F', open: () => has('liftkey') || has('scope'), locked: 'The lift panel is dark. A slot beside it is marked "LIFT KEY".' },
   },
   slides: MAZE.slides, via: MAZE.via(regionOf),
   places: [

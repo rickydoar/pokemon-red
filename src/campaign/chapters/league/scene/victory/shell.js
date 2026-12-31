@@ -13,6 +13,7 @@ import { PAL, boulder, column, wallSeg, pillar, niche, crest, hang, basalt, glyp
 export const LAVA_Y = -0.55;
 
 export function rockCol(P, x, z) {
+  if (P.rockCol) return P.rockCol(x, z);
   const d = P.depth(z), n = n3(x * 0.08, 3.3, z * 0.08);
   let c = mix(mix(PAL.rock, PAL.rockW, n), mix(PAL.rockD, 0x8e86a0, n), smooth(0.25, 0.85, d));
   const e = P.T.echo.raw[2], echo = 1 - smooth(6, 14, Math.hypot(x - e[0], z - e[1]));
@@ -22,6 +23,7 @@ export function rockCol(P, x, z) {
 
 /** How built-up the walls are around a point: 1 dressed masonry, 0.5 ruins, 0 bare rock. */
 function masonry(P, x, z) {
+  if (P.masonry) return P.masonry(x, z);
   const near = (c, m) => Math.hypot(x - c.x, z - c.z) < c.r + m;
   for (const p of P.puzzles) {
     if (Math.hypot((x - p.hall.x) / (p.hall.rx + 2.5), (z - p.hall.z) / (p.hall.rz + 2.5)) < 1) return 1;
@@ -36,19 +38,20 @@ function masonry(P, x, z) {
 
 export function buildFloor(W) {
   const P = W.P, b = P.box, E = P.ember;
-  const inMoat = (x, z) => Math.hypot(x - E.x, z - E.z) < E.r + 12;
+  const inMoat = P.inMoat || ((x, z) => Math.hypot(x - E.x, z - E.z) < E.r + 12);
   const h = (x, z) => {
     const w = P.walk(x, z);
     if (w <= 0) return 0;
+    if (P.pit) { const d = P.pit(x, z); if (d) return d; }
     if (inMoat(x, z)) return -1.6 * smooth(0.1, 1.3, w);
     return 0;
   };
   const s = QUALITY.low ? 1 : 0.6;
   const v0 = heightGrid(W.floor, { ...b, s }, h, (x, z) => P.open(x, z) < 2.2, [1, 1, 1]);
-  const warm = rgb(0x9c8672), cool = rgb(0x847e92), echo = rgb(0x7c8a92), ash = rgb(0x6a5c6c), e = P.T.echo.raw[2];
+  const warm = rgb(0x9c8672), cool = rgb(0x847e92), echo = rgb(0x7c8a92), ash = rgb(0x6a5c6c), e = P.T.echo?.raw[2] || [1e5, 1e5];
   paint(W.floor, v0, (x, y, z, nx, ny, nz, o) => {
     const w = P.walk(x, z), op = P.open(x, z), heat = P.heat(x, z);
-    let c = mix(warm, cool, smooth(0.25, 0.85, P.depth(z)));
+    let c = P.floorCol ? P.floorCol(x, z) : mix(warm, cool, smooth(0.25, 0.85, P.depth(z)));
     c = mix(c, echo, (1 - smooth(5, 13, Math.hypot(x - e[0], z - e[1]))) * 0.7);
     c = mix(c, ash, heat);
     const ao = lerp(1, 0.62, smooth(-2.5, 0.8, op));

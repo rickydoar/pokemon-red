@@ -12,6 +12,7 @@ import { held, portalsOf, portalOpen } from '../route.js';
 import { SITES, OLD_SITES } from './layout.js';
 import { rootOf, siteAt, roadsOf } from './geo2d.js';
 import { lineAt, lineLen } from './kit.js';
+import { FLOORS } from '../dungeons/floors.js';
 
 // The places shown on the region map and what the player knows about them.
 
@@ -72,7 +73,7 @@ function build() {
     ofArea[D.id] = p; p.areas.push(D);
   }
   // floors in walking order
-  const order = (D) => { let n = 0; for (let q = D; q && q.parent && n < 30; q = AREAS[q.parent]) n++; return n; };
+  const order = (D) => { if (FLOORS[D.id]) return FLOORS[D.id].index; let n = 0; for (let q = D; q && q.parent && n < 30; q = AREAS[q.parent]) n++; return n; };
   for (const p of list) {
     p.areas.sort((a, b) => order(a) - order(b) || a.id.localeCompare(b.id));
     const floors = p.areas.filter((D) => D.kind === 'dungeon' || D.kind === 'land');
@@ -81,7 +82,8 @@ function build() {
       D.zoneList.forEach((z, i) => {
         if (!main && !z.enc) return;
         let name = z.name;
-        if (floors.length > 1 && name === p.name) name = `Floor ${floors.indexOf(D) + 1}` + (D.zoneList.length > 1 ? ` · ${i + 1}` : '');
+        if (D.floor && floors.length > 1) name = D.zoneList.length > 1 && i ? `${D.floor.floor} · ${i + 1}` : D.floor.floor;
+        else if (floors.length > 1 && name === p.name) name = `Floor ${floors.indexOf(D) + 1}` + (D.zoneList.length > 1 ? ` · ${i + 1}` : '');
         else if (D.zoneList.length > 1) {
           // "Safari Zone · East" reads as "East" under the Safari Zone heading
           const m = name.startsWith(p.name) && name.slice(p.name.length).match(/^\s*[·:\-–—,]\s*(.+)$/);

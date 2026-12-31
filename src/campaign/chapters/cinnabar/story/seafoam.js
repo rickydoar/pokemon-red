@@ -1,7 +1,7 @@
 import { FOAM, dammed } from '../layout/seafoam.js';
 import { hooks, S } from '../util.js';
 
-// Seafoam Islands: dam the torrent with boulders and face Articuno.
+// Seafoam Islands B4F: dam the torrent with boulders and face Articuno.
 
 const A = 'seafoam';
 const pushed = (flag) => (flag('b_cin_ice_w') ? 1 : 0) + (flag('b_cin_ice_e') ? 1 : 0);
@@ -29,11 +29,11 @@ export function story(api) {
     if (flag('cin_articuno_away')) { api.setFlag('cin_articuno_away', 0); api.setFlag('cin_articuno_fled', 1); api.mark('cin_articuno'); }
   });
 
-  api.sign(A, 'cin_foamsign', FOAM.sign, 'DANGER', '"Fierce currents below. Push the boulders into the pits to stem the flow. — Seafoam Survey Team"', S);
+  api.sign(A, 'cin_foamsign', FOAM.sign, 'DANGER', '"B4F, the lowest floor. Fierce currents ahead. Push the boulders into the pits to stem the flow. — Seafoam Survey Team"', S);
   api.npc(A, 'cin_glaciologist', 'Glaciologist Edda', 'researcher2', FOAM.guide, { talk: async () => {
     if (flag('cin_articuno')) return say('Glaciologist Edda', 'The frost patterns changed the moment you came back. I have enough readings for a lifetime.');
     await say('Glaciologist Edda', api.held('hm_strength')
-      ? 'You know how to shift boulders? Splendid. The old survey team swore that dropping two of them into the right pits would tame the torrent below.'
+      ? 'You know how to shift boulders? Splendid. The old survey team swore that dropping two of them into the right pits would tame the torrent further in.'
       : 'Turn back unless you can move boulders. You\'ll need the Strength technique from the Safari warden in Fuchsia.');
     await say('Glaciologist Edda', 'Warm your team by my stove before you go on.');
     api.heal();

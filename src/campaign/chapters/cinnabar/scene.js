@@ -1,3 +1,4 @@
+import floorScenes from './floors/scene.js';
 import { G } from '../../../state.js';
 import { nearestOpen } from '../../../nav.js';
 import sea from './scene/sea.js';
@@ -88,4 +89,5 @@ export default {
   k_sea: wrap(sea, SEA), seafoam: wrap(seafoam, FOAM), k_cinnabar: wrap(town, TOWN),
   mansion1: wrap(mansion.mansion1, MANOR), mansion2: wrap(mansion.mansion2, MANOR),
   cin_lab: wrap(lab, LAB), cin_gym: wrap(gym, GYM),
+  ...Object.fromEntries(Object.entries(floorScenes).map(([id, s]) => [id, wrap(s, s.table)])),
 };

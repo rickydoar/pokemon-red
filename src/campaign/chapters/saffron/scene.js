@@ -1,3 +1,4 @@
+import floorScenes from './floors/scene.js';
 import city from './scene/city.js';
 import silph from './scene/silph.js';
 import gym from './scene/gym.js';
@@ -15,4 +16,4 @@ const saffron = {
   },
 };
 
-export default { ...city, ...silph, ...gym, ...dojo, k_saffron: saffron };
+export default { ...city, ...silph, ...floorScenes, ...gym, ...dojo, k_saffron: saffron };

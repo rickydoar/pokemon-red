@@ -6,7 +6,7 @@ import { WING, buildWing } from './manor-wing.js';
 
 // Scenery of the Pokémon Mansion: the burnt main house and the sealed research wing.
 
-function floor(fl, look, build, o) {
+export function floor(fl, look, build, o) {
   let R = null;
   return {
     shell: false, doors: false,

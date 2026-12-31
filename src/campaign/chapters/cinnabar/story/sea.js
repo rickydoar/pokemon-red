@@ -32,7 +32,7 @@ export function story(api) {
   api.talker(A, 'cin_climber', 'Hiker Brannoch', 'hiker3', SEA.caveFolk, () => (flag('cin_articuno')
     ? 'The wind out of that cave feels gentler now. Whatever lived inside must have found its match.'
     : api.held('hm_strength') ? 'Feel that draft? Ice, in the middle of a tropical sea. Boulders choke the tunnels in there, so it\'s lucky you know Strength.'
-      : 'Boulders choke the tunnels in there. Without Strength you won\'t get far. The Safari warden in Fuchsia teaches it, I hear.'));
+      : 'Boulders choke the deep tunnels in there. Without Strength you won\'t reach the bottom. The Safari warden in Fuchsia teaches it, I hear.'));
   api.talker(A, 'cin_birder', 'Bird Keeper Alder', 'birdkeeper', SEA.twinFolk, 'Forty years I\'ve watched these rocks. Once, just once, I saw wings of ice spread over them at dawn.');
   api.talker(A, 'cin_salvager', 'Salvager Pike', 'sailor2', SEA.wreckFolk, ['This old trawler ran aground the night the Cinnabar mansion burned. Captain swore the sky turned violet.', 'I come out here for the quiet. And for whatever the tide leaves in the barrels.']);
   api.mon(A, 'cin_covemon', 'lapras', SEA.coveMon, { when: () => !flag('cin_covemon'), talk: async () => {

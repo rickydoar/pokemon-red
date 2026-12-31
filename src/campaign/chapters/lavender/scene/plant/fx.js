@@ -248,6 +248,7 @@ export function makeFx(P, U2, here) {
       const near = dist < 110;
       for (const a of A) {
         if (!near && !a.far) continue;
+        if (P.arcRange && cam && Math.hypot(cam.position.x - a.a[0], cam.position.z - a.a[2]) > P.arcRange) continue;
         // Calm: only the odd faint flicker survives.
         const rate = a.rate * (0.03 + 0.97 * charge) + U2.uBurst.value * 0.5;
         if (a.on > 0) a.on -= 0.07; else if (R() < rate * 0.22) a.on = 0.1 + R() * 0.35;

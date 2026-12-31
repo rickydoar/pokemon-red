@@ -1,3 +1,4 @@
+import { floorAreas, floorStory } from './floors/index.js';
 import { G } from '../../../state.js';
 import gym, { GYM } from './layout/gym.js';
 import route23, { ROUTE23 } from './layout/route23.js';
@@ -48,11 +49,13 @@ goals.after = () => (has('lg_mewtwo')
 
 export default {
   areas: {
+    ...floorAreas,
     vir_gym: gym, k_route23: route23, victoryroad: victory, k_indigo: indigo, ...elite, ceruleancave: cerulean,
     '@ind_center': { guest: ['Challenger', 'cooltrainer', 'I made it as far as Agatha. My Rhydon is still hiding behind the sofa.'] },
   },
   goals,
   story(api) {
     for (const m of [gymStory, routeStory, victoryStory, indigoStory, eliteStory, ceruleanStory]) m.install(api);
+    floorStory(api);
   },
 };

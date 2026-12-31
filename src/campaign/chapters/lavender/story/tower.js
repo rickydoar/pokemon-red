@@ -48,7 +48,7 @@ function firstFloor(api) {
     : 'Those Rocket thugs marched straight past the offerings. Have they no shame at all?'));
   talker(A, 'lav_t1k', 'Tower Attendant', 'channeler', P.keeper, () => (calmed()
     ? 'Peace has returned to these halls. Walk gently all the same.'
-    : ['Welcome to Pokémon Tower. Please keep your voice low.', 'The channelers on the upper floors have fallen under some spell. Forgive them if they lash out.']));
+    : ['This is the second floor of Pokémon Tower. Please keep your voice low.', 'The channelers on the upper floors have fallen under some spell. Forgive them if they lash out.']));
 
   api.trainer(A, 'lav_t10', 'Channeler Opal', 'channeler', P.t_ch1, [['gastly', 23], ['gastly', 24]],
     'Grrraaah… Turn… back…', 'Huh? Where am I? Why am I growling?',
@@ -125,7 +125,7 @@ function topFloor(api) {
       await say('', 'A shapeless shadow fills the passage. You can\'t tell what it is, and your Pokémon shrink away from it.');
       api.mark(F.ghost);
       await back();
-      await say('', 'There must be some way to see its true form. Perhaps someone in Celadon City, to the west, would know.');
+      await say('', ['There must be some way to see its true form. Perhaps someone in Celadon City, to the west, would know.', 'Far below, an iron gate creaks open. The keepers\' stair on 6F now leads straight down to 1F.']);
       return;
     }
     await say('', 'The ghost is impossible to make out. You need something that can reveal its true form.');

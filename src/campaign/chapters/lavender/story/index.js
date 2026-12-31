@@ -12,7 +12,7 @@ import { fujiStory } from './fuji.js';
 
 // Areas from which the way to Lavender does not pass the Route 10 mouth of Rock Tunnel.
 const BEYOND = new Set(['fuchsia', 'saffron', 'cinnabar']);
-const beyond = (id) => id === 'rocktunnel' || (AREA_INFO[id]?.chapter === 'lavender' && id !== 'k_route9' && id !== 'rt_center') || BEYOND.has(AREA_INFO[id]?.chapter);
+const beyond = (id) => id === 'rocktunnel' || (AREA_INFO[id]?.chapter === 'lavender' && id !== 'k_route9' && id !== 'rt_center' && id !== 'powerplant') || BEYOND.has(AREA_INFO[id]?.chapter);
 
 const withSide = (fn) => () => { const g = fn(), side = townSide(); return side ? { ...g, side } : g; };
 

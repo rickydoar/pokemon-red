@@ -266,7 +266,7 @@ function updateZone() {
   if (G.mode !== 'play') return; const A = G.area;
   const z = A.camp ? camp.zone(A) : A.id === 'world' ? zoneAt(P.x, P.z) : { id: A.id, name: A.name, sub: A.cave ? ZONE.cave.sub : '' };
   if (G.zone?.id === z.id) return; const first = !G.zone; G.zone = z;
-  const rs = { viridian: 'v_center', pewter: 'p_center', moonfoot: 'm_center', cerulean: 'c_center' }[z.id]; if (rs) { G.S.respawn = rs; setFlag('v_' + rs); } if (A.camp) camp.onZone(z); $('.zone').textContent = z.name; music(zoneMusic()); hud.classList.toggle('room', !!(A.indoor && !A.cave));
+  const rs = { viridian: 'v_center', pewter: 'p_center', moonfoot: 'm_center', cerulean: 'c_center' }[z.id]; if (rs) { G.S.respawn = rs; setFlag('v_' + rs); } if (A.camp) camp.onZone(z); $('.zone').textContent = z.hud || z.name; music(zoneMusic()); hud.classList.toggle('room', !!(A.indoor && !A.cave));
   if (z.sub || !first) banner(z.name, z.sub);
   loadCreatures(needs(A.id, P.x, P.z));
 }

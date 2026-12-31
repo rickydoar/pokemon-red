@@ -23,7 +23,7 @@ export default async ({ eval: ev, step, shot }) => {
     const maze = [{ rect: [0, 16, 9, 7] }, { rect: [0, 4, 2.2, 6] }, { rect: [0, -4, 14, 2.4] }, { rect: [-16, -6, 6, 8] }, { rect: [16, -4, 7, 9] }, { rect: [16, -4, 1.2, 1.2], cut: true }, { rect: [0, -14, 8, 6] }, { rect: [0, -7, 2, 2] }];
     const exits = (a = {}, b = {}) => ({ silph_up1: { at: [0, 22], yaw: PI, stairs: true, ...a }, silph_up2: { at: [0, -19], yaw: 0, stairs: true, ...b } });
     const tunnels = [{ path: [[0, 30], [4, 14], [-6, 0], [0, -16], [6, -30]], w: 3 }, { disc: [-6, 0, 10] }, { disc: [-6, 0, 2], cut: true }, { path: [[-6, 0], [-22, -4], [-28, -18]], w: 2 }, { oval: [-28, -22, 7, 6] }];
-    const mouths = (a = {}, b = {}) => ({ tunnel_n: { at: [0, 30], yaw: PI, ...a }, tunnel_s: { at: [6, -30], yaw: 0, ...b } });
+    const mouths = (a = {}, b = {}) => ({ tunnel_n: { at: [0, 30], yaw: PI, ...a }, tunnel_down1: { at: [6, -30], yaw: 0, ...b } });
     const grid = [];
     for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) { grid.push({ rect: [i * 20, j * 20, 7, 7] }); if (i < 2) grid.push({ rect: [i * 20 + 10, j * 20, 4, 2] }); if (j < 2) grid.push({ rect: [i * 20, j * 20 + 10, 2, 4] }); }
 

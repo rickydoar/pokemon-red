@@ -373,7 +373,7 @@ function rail(K, a, b, n = 8, c = C.woodD) {
 }
 function stairs(R, K) {
   const [ux] = MANOR.up;
-  // the way up climbs north out of the hall toward a cold glow
+  // the way up climbs north out of the hall toward the warm glow of the guest wing
   K.s(C.stoneD, 'stone'); K.box(ux, -0.3, -24.4, 4.6, 0.6, 1, { b: 0 });
   K.push(ux, 0, -24.6); flight(K, 4.2, 14, 0.26, 0.5, { runner: 0x6a2a34 });
   for (const s of [-1, 1]) {
@@ -381,12 +381,11 @@ function stairs(R, K) {
     K.s(0x6a5e58, 'masonry'); K.box(s * 2.5, 1.5, -3.8, 0.6, 4.2, 7.6, { b: 0.03, ao: 0.4 });
   }
   K.s(C.stoneD, 'stone'); K.box(0, 1.5, -8.5, 5.6, 4.28, 3, { b: 0 });
-  K.s(0x4a4a5a, 'plain', F.metal); for (const s of [-1, 1]) K.box(s * 1.7, 5.2, -9.6, 0.5, 3.2, 0.6, { b: 0.05 }); K.box(0, 6.9, -9.6, 4, 0.5, 0.7, { b: 0.05 });
-  K.lit(0x8a60ff, 0.9, F.soft); K.box(0, 5.15, -9.8, 3, 3, 0.1, { b: 0 });
-  K.lit(0x50e0d0, 1, F.flow); K.box(0, 6.9, -9.24, 3, 0.1, 0.04, { b: 0 });
+  K.s(C.woodD, 'wood'); for (const s of [-1, 1]) K.box(s * 1.7, 5.2, -9.6, 0.5, 3.2, 0.6, { b: 0.05 }); K.box(0, 6.9, -9.6, 4, 0.5, 0.7, { b: 0.05 });
+  K.lit(0xffb070, 0.7, F.soft); K.box(0, 5.15, -9.8, 3, 3, 0.1, { b: 0 });
   K.pop();
-  R.glow(ux, 5.2, -33.5, 0x9070ff, 4, 0.5, 0.05); R.glow(ux, 2, -27, 0x8070ff, 3, 0.25, 0.05);
-  R.light(ux, -24, 0x8a70ff, 2.2, 9, true);
+  R.glow(ux, 5.2, -33.5, 0xffb070, 4, 0.45, 0.05); R.glow(ux, 2, -27, 0xffb070, 3, 0.2, 0.05);
+  R.light(ux, -24, 0xffb070, 1.8, 9, true);
   R.flat('exit', PAINT.exit, ux, 0.03, -22.9, 3, 1.3, { px: 128, ry: PI });
   R.rug('runT', PAINT.runner('#6a2a34', '#b89050', '#2a2030'), ux, -19.3, 2.6, 5.6, 0.65);
   for (const s of [-1, 1]) R.round(ux + s * 3, -23.2, 0.4, () => P.floorCandelabra(R, 1.0));

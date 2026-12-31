@@ -56,46 +56,10 @@ export function routeStory(api) {
 }
 
 function plantStory(api) {
-  const { say, ask, spot } = api, P = PLANT.spots;
+  const { say, spot } = api, P = PLANT.spots;
 
   spot(A, 'lav_notice', 'Read notice', P.notice, () => say('', '"DANGER: HIGH VOLTAGE. Staff must not feed the Voltorb. Staff must stop mistaking the Voltorb for lunch."'), { r: 3 });
-  spot(A, 'lav_console', 'Inspect console', P.console, () => say('', has(F.zapdos)
-    ? 'The dials rest at zero. For the first time in years, the plant is truly asleep.'
-    : ['The main breaker is switched off and rusted solid, yet every dial is pinned at maximum.', 'The logbook\'s last entry reads: "Golden feathers in turbine three. I\'m going home."']), { r: 3 });
-
-  // Voltorb and Electrode disguised as items
-  const trap = (id, sp, lv) => api.npc(A, id, 'Item', null, P[id.slice(4)], {
-    prop: 'item', item: 'pokeball', r: 2.4, when: () => !has(id),
-    talk: async () => {
-      api.sfx('electric'); api.cry(api.DEX[sp].no);
-      await say('', `That's no item! It's a ${api.DEX[sp].name}!`);
-      const r = await api.wild(sp, lv, { biome: 'electric' });
-      if (r === true || r === 'caught') api.mark(id);
-    },
-  });
-  trap('lav_voltorb1', 'voltorb', 38);
-  trap('lav_voltorb2', 'voltorb', 38);
-  trap('lav_electrode', 'electrode', 41);
-
-  api.mon(A, 'lav_raichu', 'raichu', P.raichu, { when: () => !has('lav_raichu'), talk: async () => {
-    api.cry(api.DEX.raichu.no);
-    if (!await ask('', 'A Raichu is curled up on a warm cable, soaking in the current. Disturb it?')) return;
-    const r = await api.wild('raichu', 42, { biome: 'electric' });
-    if (r === true || r === 'caught') api.mark('lav_raichu');
-  } });
-
-  // A knocked-out Zapdos returns on a later visit.
-  let away = false;
-  api.onEnter(A, () => { if (away) { away = false; api.G.refreshNpcs(); } });
-  api.mon(A, 'lav_zapdos', 'zapdos', P.zapdos, {
-    scale: 1.6, r: 4.5, solid: 1.2, when: () => !has(F.zapdos) && !away,
-    talk: async () => {
-      api.event('zapdos'); api.sfx('electric'); api.G.warpFlash('#fff2a0'); api.cry(api.DEX.zapdos.no);
-      await say('', 'The air snaps and hums. Every hair on your arms stands on end.');
-      if (!await ask('', 'Zapdos spreads its crackling wings. Face the storm?')) return;
-      const r = await api.wild('zapdos', 50, { biome: 'electric', opts: { music: 'boss' }, mon: { iv: 28, moves: ['thunderbolt', 'drillpeck', 'thunderwave', 'agility'] } });
-      if (r === 'caught') { api.event('zapdos_gone'); api.mark(F.zapdos); await say('', 'The hum of the Power Plant fades to silence. The storm travels with you now.'); }
-      else if (r === true) { away = true; api.event('zapdos_gone'); api.G.refreshNpcs(); await say('', 'Zapdos bursts into the sky in a flash of lightning. You have a feeling it will be back once you leave and return.'); }
-    },
-  });
+  spot(A, 'lav_fl_p_yardcon', 'Inspect console', P.console, () => say('', has(F.zapdos)
+    ? 'The yard console is dark. A last reading points toward the great door of the main hall.'
+    : ['Every cable from this console runs north, under the great door of the main hall.', 'A note taped to the screen reads: "Main breaker is in the coil room, inside. Good luck."']), { r: 3 });
 }

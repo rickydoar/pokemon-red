@@ -34,9 +34,9 @@ export const LOOK = {
 export const lookOf = (k) => LOOK[k] || LOOK.office;
 
 /** Decide the height of every north wall. */
-export function planWalls(L, tall) {
+export function planWalls(L, tall, looks) {
   for (const r of L.rooms) {
-    const lk = (r.look = lookOf(r.kind));
+    const lk = (r.look = looks?.[r.kind] ? { ...lookOf(r.kind), ...looks[r.kind] } : lookOf(r.kind));
     r.north = [];
     for (const w of r.walls) {
       if (w.side !== 'n') { w.h = LOW; continue; }
@@ -329,11 +329,11 @@ export function buildFloor(L, F) {
   const P = painter(g, m, ppm);
 
   for (const s of L.halls) {
-    const [, , , base, edge] = LOOK.corridor.fl;
+    const [, , , base, edge] = (s.look = F.looks?.corridor || LOOK.corridor).fl;
     P.rect(s.b, base);
     const ax = s.along === 'x';
     for (const e of [0.35, (ax ? s.d : s.w) - 0.5]) ax ? P.rect([s.x0, s.z0 + e, s.x1, s.z0 + e + 0.15], edge) : P.rect([s.x0 + e, s.z0, s.x0 + e + 0.15, s.z1], edge);
-    P.glowLine(ax ? [[s.x0, s.cz], [s.x1, s.cz]] : [[s.cx, s.z0], [s.cx, s.z1]], 0.1, '#7ab8f0', 0.35);
+    P.glowLine(ax ? [[s.x0, s.cz], [s.x1, s.cz]] : [[s.cx, s.z0], [s.cx, s.z1]], 0.1, F.line || '#7ab8f0', 0.35);
   }
   for (const r of L.rooms) {
     const [st, , , base, edge] = r.look.fl;
@@ -350,7 +350,7 @@ export function buildFloor(L, F) {
 
   const K = new SKit(1);
   for (const s of L.shapes) {
-    const [st, ts, sh] = lookOf(s.kind).fl;
+    const [st, ts, sh] = (s.look || lookOf(s.kind)).fl;
     K.layer = st; K.sway = ts; K.fx = sh; K.c = [1, 1, 1];
     const ids = [[s.x0, s.z0], [s.x1, s.z0], [s.x1, s.z1], [s.x0, s.z1]].map(([x, z]) => K.rawUV(K.v(x, 0, z, 0, 1, 0), (x - x0) / W, 1 - (z - z0) / H));
     K.quad(...ids);
@@ -404,7 +404,7 @@ export function buildCity(L, F) {
   const K = new SKit(F.seed + 99), R = rng(F.seed + 3), [x0, z0, x1, z1] = L.box, gy = -F.drop;
   const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, ext = 90 + F.drop * 1.6;
   K.fx = 0; K.c = [0.42, 0.46, 0.44];
-  if (F.level === 2) K.m(0x8a8a90); else K.m(0x9aa48c);
+  if (F.sky === 2) K.m(0x8a8a90); else K.m(0x9aa48c);
   K.fx = 0; K.top(cx, gy, cz, ext * 2 + 200, ext * 2 + 200);
   // the tower's own shaft
   for (const [a, b, c, d] of L.plate.cols) {

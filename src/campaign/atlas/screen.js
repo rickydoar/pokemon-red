@@ -54,7 +54,7 @@ export async function openAtlas() {
   const TP = travelSpots().map((c) => ({ ...c, to: c.id }));
   const verb = fly ? 'Fly' : 'Travel', ico = fly ? 'flying' : 'heal';
   const all = places().filter((p) => !secretWay(p)), seenN = all.filter(visited).length;
-  const home = localArea(), homeName = home.id === 'world' ? 'Nearby' : home === A ? (A.camp?.name || A.name || here.name) : home.camp.name;
+  const home = localArea(), homeName = home.id === 'world' ? 'Nearby' : home === A ? (A.camp?.floor ? `${A.camp.name} ${A.camp.floor.floor}` : A.camp?.name || A.name || here.name) : home.camp.name;
 
   let mv, body, root, info, api, sel = here, zone = null, inList = false, leaving = false;
   const spotOf = (p) => TP.find((c) => c.place === p);

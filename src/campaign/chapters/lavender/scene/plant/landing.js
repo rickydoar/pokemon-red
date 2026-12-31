@@ -164,6 +164,7 @@ const SIGNS = {
   }],
   g1: [256, 116, plate('GEN 1', '#2e4a50', '#f0e4c8')],
   g2: [256, 116, plate('GEN 2', '#2e3a58', '#f0e4c8')],
+  entry: [768, 112, plate('ENTRANCE', '#26242c', '#ffd040')],
   service: [320, 112, plate('SERVICE', '#d8a830', '#26242c')],
   notice: [640, 400, (g, w, h, R) => {
     g.fillStyle = '#a07a54'; g.fillRect(0, 0, w, h);
@@ -189,14 +190,16 @@ const SIGNS = {
   }],
 };
 
-export function makeSigns() {
-  const c = document.createElement('canvas'); c.width = 1024; c.height = 1024;
+export { plate, text as signText, bolt as signBolt, age as ageSign, tri as signTri };
+
+export function makeSigns(extra = {}, height = 1024) {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = height;
   const g = c.getContext('2d'), uv = {}; let x = 0, y = 0, row = 0, i = 0;
-  g.fillStyle = '#555'; g.fillRect(0, 0, 1024, 1024);
-  for (const [k, [w, h, fn]] of Object.entries(SIGNS)) {
+  g.fillStyle = '#555'; g.fillRect(0, 0, 1024, height);
+  for (const [k, [w, h, fn]] of Object.entries({ ...SIGNS, ...extra })) {
     if (x + w > 1024) { x = 0; y += row + 4; row = 0; }
     g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x, y); fn(g, w, h, rng(31 + i++ * 7)); g.restore();
-    uv[k] = [(x + 1) / 1024, 1 - (y + h - 1) / 1024, (x + w - 1) / 1024, 1 - (y + 1) / 1024];
+    uv[k] = [(x + 1) / 1024, 1 - (y + h - 1) / height, (x + w - 1) / 1024, 1 - (y + 1) / height];
     x += w + 4; row = Math.max(row, h);
   }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;

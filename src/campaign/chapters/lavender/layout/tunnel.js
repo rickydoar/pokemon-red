@@ -1,6 +1,6 @@
 import { at, beside, N } from './util.js';
 
-// Rock Tunnel. Entered at the south end (from Route 10) and left at the north end (to Lavender Town).
+// Rock Tunnel. Entered at the south end (from Route 10) and left by the steps down at the north end (to B1F and Lavender Town).
 // The main passage winds through four chambers.
 
 export const PASSAGE = [[-30, 44], [-30, 30], [-14, 22], [8, 24], [26, 14], [24, -4], [6, -10], [-14, -6], [-28, -16], [-22, -32], [-2, -36], [16, -34], [28, -46]];
@@ -41,7 +41,7 @@ export default {
   roam: [[0, 24, 3], [36, 30, 2], [28, 2, 2.5], [-10, -4, 3], [6, -36, 3]],
   exits: {
     tunnel_n: { at: TUNNEL.entrance, yaw: N, back: 4, label: 'Leave for Route 10' },
-    tunnel_s: { at: TUNNEL.exit, yaw: -0.8, back: 4, label: 'Leave for Lavender Town' },
+    tunnel_down1: { at: TUNNEL.exit, yaw: -0.8, back: 4, floorLabel: 'Descend the steps to B1F' },
   },
   trails: [
     // a side gallery looping between the echo hall and the deep hall

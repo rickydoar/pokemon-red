@@ -146,7 +146,7 @@ export class AtlasView {
       if (D.zoneList.length > 1) for (const z of D.zoneList) {
         if (!z.set) continue;
         const [x, zz] = anchorOf(D, z, M), zone = place.zones.find((q) => q.id === z.id);
-        item({ type: 'zone', name: zone?.name || z.name, sub: zone ? zone.sub : z.sub, x, z: zz, place, zone, big: !!z.town, set: !!zone });
+        item({ type: 'zone', name: D.floor ? z.sub : zone?.name || z.name, sub: D.floor ? '' : zone ? zone.sub : z.sub, x, z: zz, place, zone, big: !!z.town, set: !!zone });
       }
       for (const s of D.places) {
         if (!s.name || s.map === false || (s.line && D.trails.some((t) => t.id === s.id && t.map === false))) continue;
@@ -161,7 +161,7 @@ export class AtlasView {
       const to = e.to === 'world' ? (e.p ? placeOf('world', WORLD_PORTALS[e.p.link]?.x, WORLD_PORTALS[e.p.link]?.z) : A.out ? placeOf('world', A.out.x, A.out.z) : null) : placeOf(e.to);
       const shut = e.p ? isShut(e.p) : false;
       if (e.door) item({ type: 'door', kind: e.kind, name: e.door.name || e.dest?.name || 'Building', x: e.door.x, z: e.door.z, place: to, to: e.to, shut, inner: to === place });
-      else item({ type: 'exit', name: e.name || (e.dest ? (to === place && e.dest.name === place.name ? place.zones.find((z) => z.area === e.to)?.name || e.dest.name : e.dest.name) : to?.name || 'Exit'), x: e.x, z: e.z, yaw: e.yaw, place: to, shut });
+      else item({ type: 'exit', name: e.name || (D?.floor && e.dest?.floor ? e.dest.floor.sub : null) || (e.dest ? (to === place && e.dest.name === place.name ? place.zones.find((z) => z.area === e.to)?.name || e.dest.name : e.dest.name) : to?.name || 'Exit'), x: e.x, z: e.z, yaw: e.yaw, place: to, shut });
     }
     return { A, live, M, box: M.box, items, place };
   }

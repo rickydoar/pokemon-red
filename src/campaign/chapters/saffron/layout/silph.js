@@ -1,6 +1,6 @@
-import { plan, cardDoor, E, W, N, S } from './plan.js';
+import { plan, cardDoor, doorOpen, DOORS, E, W, N, S } from './plan.js';
 
-// Three floors of Silph Co. Each room has a `kind` that tells the scene how to furnish it.
+// The three original floors of Silph Co.: 1F, 7F and 11F. The others are in ../floors/silph/. Each room has a `kind` that tells the scene how to furnish it.
 // Corridors (`halls`) are 4 m wide; Card Key doors sit in their middle.
 
 const common = (P, o) => ({
@@ -11,7 +11,17 @@ const common = (P, o) => ({
   ...o,
 });
 
-// ---------- Lower floors: lobby, open office, security ----------
+/** Leads any waypoint to the main-path door while it is shut and the target lies beyond it. */
+const gated = (P, id, beyond) => {
+  let wp;
+  return (w, p) => {
+    const v = P.via(w, p);
+    if (v || doorOpen({ id }) || !beyond.includes(P.roomAt(w.x, w.z).id) || beyond.includes(P.roomAt(p.x, p.z).id)) return v;
+    return (wp ||= { x: DOORS[id][0], z: DOORS[id][1], r: 0.8 });
+  };
+};
+
+// ---------- 1F: lobby, open office, security ----------
 export const P1 = plan({
   lobby: { r: [-11, 8, 11, 24], kind: 'lobby' },
   hall: { r: [-28, -4, 28, 3], kind: 'hall' },
@@ -32,13 +42,14 @@ export const AT1 = {
   worker2: [26, 12, -0.6],
   cardkey: [-26, -21],
   board: [-9.5, 10],           // directory board
+  lift: [10, -2.6],            // staff lift, working once the building is free
 };
 
 const silph1 = common(P1, {
-  name: 'Silph Co.', sub: 'Lower floors',
+  name: 'Silph Co.', sub: '1F · Lobby', via: gated(P1, 'saff_door1', ['stairs']), liftAt: [10, -1, 0],
   exits: {
     silph1: { at: [0, 23.4], yaw: N, r: 1.4, back: 2.6, label: 'Leave Silph Co.' },
-    silph_up1: { at: [24, -23.2], yaw: S, r: 1.5, back: 3, stairs: true, label: 'Up to the research floors' },
+    silph_up3: { at: [24, -23.2], yaw: S, r: 1.5, back: 3, stairs: true, label: 'Up to 2F' },
   },
   blocks: [cardDoor('saff_door1', 21, -7), cardDoor('saff_door2', -1, -7)],
   finds: [
@@ -47,7 +58,7 @@ const silph1 = common(P1, {
   ],
 });
 
-// ---------- Research floors ----------
+// ---------- 7F: Research Wing ----------
 export const P2 = plan({
   entry: { r: [-30, 8, -16, 22], kind: 'stairs' },
   labA: { r: [-30, -10, -14, 3], kind: 'lab' },
@@ -70,13 +81,14 @@ export const AT2 = {
   lapras: [8, -24.5, -0.3],
   worker3: [-5, -7, 0.5],
   worker4: [-27, 11, 0.8],
+  lift: [19.5, -26.6],
 };
 
 const silph2 = common(P2, {
-  name: 'Silph Co.', sub: 'Research floors',
+  name: 'Silph Co.', sub: '7F · Research Wing', via: gated(P2, 'saff_door4', ['lift', 'care']), liftAt: [19.5, -25, 0],
   exits: {
-    silph_up1: { at: [-23, 21.4], yaw: N, r: 1.4, back: 2.8, label: 'Down to the lower floors' },
-    silph_up2: { at: [25, -27.2], yaw: S, r: 1.5, back: 3, stairs: true, label: 'Up to the executive floor' },
+    silph_up1: { at: [-23, 21.4], yaw: N, r: 1.4, back: 2.8, label: 'Down to 6F' },
+    silph_up2: { at: [25, -27.2], yaw: S, r: 1.5, back: 3, stairs: true, label: 'Up to 8F' },
   },
   blocks: [cardDoor('saff_door3', -22, -13), cardDoor('saff_door4', 21, -14)],
   finds: [
@@ -85,7 +97,7 @@ const silph2 = common(P2, {
   ],
 });
 
-// ---------- Executive floor ----------
+// ---------- 11F: President's Office ----------
 export const P3 = plan({
   entry: { r: [-10, 12, 10, 24], kind: 'lift' },
   west: { r: [-30, 10, -16, 24], kind: 'exec' },
@@ -106,11 +118,12 @@ export const AT3 = {
   secretary: [-6, 15, 0.5],
   worker5: [22, 13, -0.3],
   liftHome: [8, 20],           // express lift back to the street, working once the building is free
+  lift: [3, 13.4],             // staff lift, in the existing lift bank
 };
 
 const silph3 = common(P3, {
-  name: 'Silph Co.', sub: 'Executive floor',
-  exits: { silph_up2: { at: [0, 23.4], yaw: N, r: 1.4, back: 2.8, label: 'Down to the research floors' } },
+  name: 'Silph Co.', sub: "11F · President's Office", liftAt: [3, 15, 0],
+  exits: { silph_up10: { at: [0, 23.4], yaw: N, r: 1.4, back: 2.8, label: 'Down to 10F' } },
   blocks: [cardDoor('saff_door5', -11, 0, 'x')],
   finds: [
     { id: 'saff_f_safe', at: [25, -3], item: 'nugget', n: 2, hide: 'crate', text: 'The company petty cash. Nobody seems to be counting.' },

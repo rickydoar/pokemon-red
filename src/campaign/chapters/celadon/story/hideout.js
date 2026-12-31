@@ -18,7 +18,7 @@ export default function story(api) {
   });
   api.pickup(U, F.key, H1.key, 'liftkey', 1, { when: () => flag('t_cel_h4') && !api.count('liftkey') && live(), label: 'Pick up Lift Key', r: 2.8, then: async () => { api.event('lift'); api.mark(F.key); } });
   api.spot(U, 'cel_notes', 'Read memo', H1.notes, () => say('', 'MEMO TO ALL GRUNTS: To cross the spinner hall, take the middle arrow, then the arrow in the north-west corner of that pad, then north. Stop getting lost. — Management'));
-  api.spot(U, 'cel_board', 'Read notice board', H1.board, () => say('', 'OPERATION SILPH: Phase one complete. The Scope stays with the Boss on the lower floor. Lift Key held by the east office.'));
+  api.spot(U, 'cel_board', 'Read notice board', H1.board, () => say('', 'OPERATION SILPH: Phase one complete. The Scope stays with the Boss on the lowest floor, B4F. Lift Key held by the east office.'));
   api.npc(U, F.captive, 'Nervous Clerk', 'aide', H1.scientist, { talk: async () => {
     if (!flag(F.captive)) {
       await say('Nervous Clerk', 'You\'re not one of them? Thank goodness! They dragged me down from the store to count their coins.', 'Here, take these. They won\'t miss them.');

@@ -51,8 +51,8 @@ export function buildFloor(P) {
     }
   };
   for (const m of P.machines) {
-    if (m.kind === 'coil') trench([[m.x, m.z - m.hd], [dx, dz + dr - 0.5]], 1.0);
-    else if (m.kind === 'turbine') { const s = Math.sign(dx - m.x); trench([[m.x + s * m.hw, m.z], [dx + s * 4.5, m.z], [dx + s * 4.5, dz + 3.5]]); }
+    if (m.kind === 'coil') trench([[m.x, m.z - m.hd], [dx, Math.min(dz + dr + 4, m.z - m.hd - 0.5)]], 1.0);
+    else if (m.kind === 'turbine') { const s = Math.sign(dx - m.x); trench([[m.x + s * m.hw, m.z], [dx + s * 4.5, m.z], [dx + s * 4.5, P.entry.end + 0.5]]); }
     else if (m.kind === 'transformer') trench([[m.x, m.z - m.hd], [m.x, -6], [m.x - 4, -6]]);
   }
   // puddles
@@ -359,8 +359,8 @@ export function buildOutside(P, gate) {
   if (tr) tr.tops.forEach((t, i) => cable(K, t, east2[[0, 2, 3][i]], 1.5, 0.05));
   cable(K, east[0], P.anchors.piers[1], 4, 0.06); cable(K, line[0][3], P.anchors.piers[0], 3, 0.06);
   P.arcs.push({ a: P.anchors.crown, b: P.anchors.stacks[0], rate: 0.18, w: 0.22, col: C.volt, far: true }, { a: P.anchors.crown, b: P.anchors.stacks[1], rate: 0.18, w: 0.22, col: C.volt, far: true });
-  P.arcs.push({ a: P.anchors.piers[0], b: P.masts[1].top, rate: 0.2, w: 0.12, col: C.volt }, { a: P.anchors.piers[1], b: P.masts[3].top, rate: 0.2, w: 0.12, col: C.volt });
-  if (coilTop) P.arcs.push({ a: [coilTop[0], coilTop[1] + 2, coilTop[2]], b: P.masts[2].top, rate: 0.12, w: 0.12, col: C.arc });
+  P.arcs.push({ a: P.anchors.piers[0], b: P.masts[0].top, rate: 0.2, w: 0.12, col: C.volt }, { a: P.anchors.piers[1], b: P.masts[1].top, rate: 0.2, w: 0.12, col: C.volt });
+  if (coilTop) P.arcs.push({ a: [coilTop[0], coilTop[1] + 2, coilTop[2]], b: P.masts[0].top, rate: 0.12, w: 0.12, col: C.arc });
 
   // switchyard on the west strip
   for (const zz of [-25, -28.5, -36]) {

@@ -60,10 +60,10 @@ function flowers(K) {
 export function dressOccupation(B, L, F) {
   const R = rng(F.seed + 31), RC = rng(F.seed + 32); // RC places colliders, so it must not depend on quality
   for (const r of L.rooms) {
-    const f = r.f, area = r.w * r.d, tech = ['servers', 'vault', 'padroom'].includes(r.kind);
+    const f = r.f, area = r.w * r.d, tech = ['servers', 'vault', 'padroom'].includes(r.kind) || !!r.look.tech;
 
     // shared footprints: Rocket supplies before, flowers after
-    const caches = ['gallery', 'care', 'board'].includes(r.kind) ? 0 : area > 300 ? 2 : 1;
+    const caches = ['gallery', 'care', 'board'].includes(r.kind) || r.look.tidy ? 0 : area > 300 ? 2 : 1;
     for (let i = 0; i < caches; i++) {
       const bar = (r.i + i) % 3 === 2;
       f.wall(i ? 'esw' : 'wse', 2.3, 1.0, () => {
@@ -81,7 +81,7 @@ export function dressOccupation(B, L, F) {
       const chosen = [];
       for (let i = 0; i < want && slots.length; i++) {
         const target = r.kind === 'board' ? r.cx + [-12.8, -5.9, 5.9, 12.8][i] : r.x0 + (r.w * (i + 0.5 + (R() - 0.5) * 0.5)) / want;
-        const ok = slots.filter((s) => r.faceFree(s.x - 0.7, s.x + 0.7) || (!['care', 'board', 'lobby', 'lift', 'vault'].includes(r.kind) && !L.cuts.some((c) => c.side === 'n' && Math.abs(c.fixed - r.z0) < 0.1 && s.x > c.a0 - 1 && s.x < c.a1 + 1)));
+        const ok = slots.filter((s) => !r.shield?.some(([a, b]) => s.x > a - 0.8 && s.x < b + 0.8)).filter((s) => r.faceFree(s.x - 0.7, s.x + 0.7) || (!['care', 'board', 'lobby', 'lift', 'vault'].includes(r.kind) && !L.cuts.some((c) => c.side === 'n' && Math.abs(c.fixed - r.z0) < 0.1 && s.x > c.a0 - 1 && s.x < c.a1 + 1)));
         const cost = (s) => Math.abs(s.x - target) + (r.faceFree(s.x - 0.8, s.x + 0.8) ? 0 : 5);
         const s = ok.filter((q) => chosen.every((c) => Math.abs(c - q.x) > 3)).sort((a, b) => cost(a) - cost(b))[0];
         if (!s) break;
@@ -112,6 +112,7 @@ export function dressOccupation(B, L, F) {
         const n = Math.max(1, Math.round(w.len / 12));
         for (let i = 0; i < n; i++) {
           const x = w.a0 + (w.len * (i + 0.5)) / n + (n === 1 ? Math.min(1.5, w.len / 4) : 0);
+          if (r.shield?.some(([a, b]) => x > a - 0.3 && x < b + 0.3)) continue;
           K.m(0x2a2c38); K.box(x, w.h - 0.75, w.fixed + 0.2, 0.3, 0.1, 0.45, { b: 0 });
           beacon(B, x, w.h - 0.7, w.fixed + 0.3, 1.1);
           B.fxWall(3, x, w.h - 0.6, w.fixed + 0.62, 3, 2.4, RED, 0.4, 0, 0, r.i * 0.21);
@@ -140,6 +141,7 @@ export function dressOccupation(B, L, F) {
         if (it && i % 2) { x += (it.x - x) * 0.6; z += (it.z - z) * 0.6; }
         x = Math.min(r.x1 - 1.6, Math.max(r.x0 + 1.6, x)); z = Math.min(r.z1 - 1.6, Math.max(r.z0 + 1.6, z));
         if (r.pads.some((q) => Math.hypot(q.at[0] - x, q.at[1] - z) < 2.6)) continue;
+        if (r.clean?.some(([cx, cz, cr]) => Math.hypot(cx - x, cz - z) < cr + 1.6)) continue;
         scatter(K, x, z, 7, R, 1.1);
       }
       if (!tech && r.kind !== 'care') {

@@ -54,21 +54,24 @@ if (aS.y > 0.) {
   transformed.y += amp * (.18 + .15 * fl);
 }`;
 
-export function plantMat(U2) {
+/** `x` extends the shader for the interior: { key, vhead, vert, fhead, pre, frag, outc }. */
+export function plantMat(U2, x = {}) {
   const fine = QUALITY.low ? '' : '#define PL_FINE\n';
   return toon({
-    vertexColors: true, key: 'lav-plant' + (QUALITY.low ? '-lo' : ''), soft: 0.16, ramp: 0.02, amb: 1.15, rim: 0.1,
+    vertexColors: true, key: 'lav-plant' + (QUALITY.low ? '-lo' : '') + (x.key || ''), soft: 0.16, ramp: 0.02, amb: 1.15, rim: 0.1,
     uniforms: { uSurf: { value: surfaceArray() }, ...U2 },
-    vhead: 'attribute vec4 aS; varying vec4 vS; varying vec2 vT; varying vec3 vWN;',
-    vert: `vS = aS; vT = uv; vWN = mat3(modelMatrix) * objectNormal;\n${WIND}`,
+    vhead: 'attribute vec4 aS; varying vec4 vS; varying vec2 vT; varying vec3 vWN;' + (x.vhead || ''),
+    vert: `vS = aS; vT = uv; vWN = mat3(modelMatrix) * objectNormal;\n${WIND}\n${x.vert || ''}`,
     fhead: /* glsl */`${fine}
       uniform highp sampler2DArray uSurf; varying vec4 vS; varying vec2 vT; varying vec3 vWN;
       uniform float uCharge, uBurst; uniform vec4 uDais, uCoil, uYard; uniform vec4 uOcc[6];
       ${FLICKER}
       float plBox(vec2 p, vec4 b){ vec2 q = abs(p - b.xy) - b.zw; return length(max(q, 0.)) + min(max(q.x, q.y), 0.); }
       float plAA(float d, float w){ float a = fwidth(d) + 1e-4; return smoothstep(w - a, w + a, d); }
+      ${x.fhead || ''}
     `,
     frag: /* glsl */`
+      ${x.pre || ''}
       float fx = floor(vS.z + .5);
       vec3 alb = diffuseColor.rgb;
       vec3 N0 = normalize(vWN), an = abs(N0);
@@ -103,7 +106,7 @@ export function plantMat(U2) {
         float st = texture2D(uNoise, vec2(wp.x * .23, wp.y * .025)).g;
         c *= mix(1., .72 + .4 * st, (1. - an.y) * .8);
         c *= .72 + .28 * smoothstep(0., 2.2, hgt + (nz.g - .5) * 1.5);
-        float mo = smoothstep(.66, .72, nz.g * .7 + nz2.r * .4 + (an.y > .6 ? .08 : 0.) + (1. - smoothstep(0., 1.2, hgt)) * .04 - .06 - vS.w);
+        float mo = smoothstep(.66, .72, nz.g * .7 + nz2.r * .4 + (an.y > .6 ? .08 : 0.) + (1. - smoothstep(0., 1.2, hgt)) * .04 - .06 - vS.w${x.moss || ''});
         diffuseColor.rgb = mix(c, moss, mo * .8);
       } else if (fx == 9. || fx == 10. || fx == 11. || fx == 12.) {
         vec3 c = alb * (.92 + nz.r * .16);
@@ -122,7 +125,7 @@ export function plantMat(U2) {
         c *= 1. - edge * .25;
         c = mix(c, rust * (fx == 10. ? .8 : .95), wear * .85);
         c *= .9 + .12 * st;
-        float mo = smoothstep(.74, .78, nz.g * .7 + nz2.g * .45) * step(.6, N0.y) * step(-.5, vS.w);
+        float mo = smoothstep(.74, .78, nz.g * .7 + nz2.g * .45${x.moss || ''}) * step(.6, N0.y) * step(-.5, vS.w);
         diffuseColor.rgb = mix(c, moss, mo * .8); wear = max(wear, mo);
       } else if (fx == 16.) {
         vec2 p = vHdW.xz;
@@ -167,6 +170,7 @@ export function plantMat(U2) {
         float bar = max(1. - plAA(g.x, .45), 1. - plAA(g.y, .2));
         diffuseColor.rgb = mix(vec3(.04, .04, .05), alb * (.8 + nz.r * .3), mix(.6, bar, near));
       }
+      ${x.frag || ''}
     `,
     outc: /* glsl */`
       vec3 Vw = normalize(cameraPosition - vHdW);
@@ -238,6 +242,7 @@ export function plantMat(U2) {
                + vec3(.55, .75, 1.) * a2 * a2 * clamp(dot(Nw, d2 / l2) * .6 + .5, 0., 1.) * .7;
         outgoingLight += (diffuseColor.rgb + .03) * L * tw * min(chg, 1.6);
       }
+      ${x.outc || ''}
     `,
   });
 }

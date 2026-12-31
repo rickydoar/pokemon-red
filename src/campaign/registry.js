@@ -1,6 +1,7 @@
 import { AREA_INFO, LINKS, LINK } from './world.js';
 import { shapeSet, curve } from './geo.js';
 import { DEFS } from './chapters/index.js';
+import { labelFloor, labelStairs } from './dungeons/kit.js';
 
 // Normalizes the area definitions of every chapter. Pure data, usable in Node. See README.md.
 
@@ -105,7 +106,8 @@ export function define(id, raw) {
   return D;
 }
 
-for (const [id, raw] of Object.entries(DEFS)) if (id[0] !== '@') define(id, raw);
+for (const [id, raw] of Object.entries(DEFS)) if (id[0] !== '@') define(id, labelFloor(id, raw));
+labelStairs(AREAS);
 
 // Pokémon Centers and Marts reuse the standard rooms.
 for (const info of Object.values(AREA_INFO)) {

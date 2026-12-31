@@ -19,7 +19,7 @@ export function buildTower1(ctx) {
     floor: { a: 0x7c7894, b: 0x726e8a, c: 0x88809c, path: 0x948ea8, moss: 0x5a6a70, inlay: 0x9a92ae, scale: 1.5, cracks: 0.1, polish: 0.1 },
   });
   const [ax, az] = T1.altar, [lx0, lz0, lx1, lz1] = T1.lobby, [hx0, hz0, hx1, hz1] = T1.hall;
-  const feats = planExits(C, { stone: 0xa8a0bc, col: 0xb8a8ff, carpet: 0x5a3a80, kind: (p) => (p.stairs ? 'up' : 'door') });
+  const feats = planExits(C, { stone: 0xa8a0bc, col: 0xb8a8ff, carpet: 0x5a3a80, kind: (p) => (p.stairs ? 'up' : 'down') });
 
   feats.push(nook(C, lx0, 15, 1, 0, 6, 1.6, (C2, K, w, H, S) => { BAYS.window(C2, K, w, H, { ...S, sill: 2.2 }); }));
   feats.push(nook(C, lx1, 15, -1, 0, 6, 1.6, (C2, K, w, H, S) => BAYS.tablets(C2, K, w, H, S)));
@@ -65,10 +65,11 @@ function lobby(C) {
   const [x0, z0, x1, z1] = T1.lobby;
   C.inlays.push((g) => g.fillRect(x0 + 1.2, z0 + 1.2, x1 - x0 - 2.4, z1 - z0 - 2.4));
   C.use(C.F, (K) => {
-    C.at(0, 0, (z0 + z1) / 2 - 2.5, 0, () => runner(K, 3.2, z1 - z0 + 1, 0x5e3a86));
+    // stops short of the stairwell down to 1F
+    C.at(0, 0, (z0 + z1) / 2 - 1.7, 0, () => runner(K, 3.2, z1 - z0 + 0.6, 0x5e3a86));
     K.mat(0x6a6088, 'stone');
     const b = 1.2, t = 0.25, y = 0.008;
-    for (const [a, c, d, e] of [[x0 + b, z0 + b, x1 - b, z0 + b + t], [x0 + b, z1 - b - t, x1 - b, z1 - b], [x0 + b, z0 + b, x0 + b + t, z1 - b], [x1 - b - t, z0 + b, x1 - b, z1 - b]]) K.face([[a, y, c], [d, y, c], [d, y, e], [a, y, e]], [0, 1, 0]);
+    for (const [a, c, d, e] of [[x0 + b, z0 + b, x1 - b, z0 + b + t], [x0 + b, z1 - b - t, -2.3, z1 - b], [2.3, z1 - b - t, x1 - b, z1 - b], [x0 + b, z0 + b, x0 + b + t, z1 - b], [x1 - b - t, z0 + b, x1 - b, z1 - b]]) K.face([[a, y, c], [d, y, c], [d, y, e], [a, y, e]], [0, 1, 0]);
   });
   // west nook: a pew under the window between vases
   C.at(x0 - 0.8, 0, 15, HP, (K) => { pew(K, 3.2); for (const s of [-1, 1]) C.at(s * 2.3, 0, 0, 0, () => vase(C, 1.3, BLOOMS[s > 0 ? 0 : 2])); });
@@ -107,7 +108,7 @@ function lobby(C) {
   C.motes(0, 2.5, 15, 8, 1.5, 5, 30, 0xffd8a0, { k: 1.4 });
 }
 
-function roseWindow(C, K, w, H, S) {
+export function roseWindow(C, K, w, H, S) {
   const y = 3.9, r = 1.9;
   K.mat(mul(S.wall, 0.55), 'stone'); K.push(0, y, 0, 0, HP); K.cyl(0, 0, 0, r + 0.5, r + 0.5, 0.05, 32, { b: 0 }); K.pop();
   K.mat(S.glass, 'plain', TFX.moon);
@@ -122,7 +123,7 @@ function roseWindow(C, K, w, H, S) {
   for (const s of [-1, 1]) sconce(C, s * 2.9, 2.4);
 }
 
-function altarBack(C, K, w, H, S) {
+export function altarBack(C, K, w, H, S) {
   // tall memorial stele flanked by drapes
   const pts = lancet(3.2, 5.6).map(([a, b]) => [a, b + 0.4]);
   K.mat(0x3a3050, 'stone'); K.extrude(pts, 0, 0.2, { b: 0.05, back: false });

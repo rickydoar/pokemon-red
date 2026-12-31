@@ -9,6 +9,7 @@ import { buildFloor, buildWalls } from './victory/shell.js';
 import { buildPuzzles } from './victory/puzzle.js';
 import { buildEmber } from './victory/ember.js';
 import { dress, reserved } from './victory/dress.js';
+import { lower } from '../floors/victoryroad/scene.js';
 
 // Victory Road: an ancient trial carved through the mountain beneath the League.
 
@@ -39,7 +40,9 @@ function build(ctx) {
   buildWalls(W, reserved(P));
   W.reseed(101); const puzzles = buildPuzzles(W);
   W.reseed(102); const ember = buildEmber(W);
+  W.indoors = lower.indoors(W);
   W.reseed(103); dress(W);
+  lower.dress(W);
   W.finish();
 
   const cam = W.U.uVrCam.value, fol = W.U.uCvFollow.value;
