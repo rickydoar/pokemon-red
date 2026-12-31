@@ -1,15 +1,15 @@
 import { clamp, clock } from '../../core.js';
 import { G } from '../../state.js';
-import { MAP, mapBase, drawArrow, drawMark } from '../../hd/play/map.js';
+import { MAP, mapBase, drawArrow, itemShown } from '../../hd/play/map.js';
 import { drawSecretPaths, drawSecretMarks, drawSecretMark } from '../../hd/explore/maplayer.js';
 import { ZONES as OLD_ZONES, BUILDINGS, CAVES, zoneAt as oldZoneAt } from '../../map.js';
 import { AREAS } from '../registry.js';
 import { WORLD_PORTALS } from '../route.js';
 import { EXTENT, FRAME } from './layout.js';
 import { regionBase } from './paint.js';
-import { places, placeOf, mapPos, visited, zoneVisited, wayBetween, secretWay } from './places.js';
+import { places, placeOf, mapPos, visited, zoneVisited, secretWay } from './places.js';
 import { areaMap, concealed, exitsOf, isShut, blockShown, padShown, drawExit, drawBlock, drawPad, drawService, drawFound } from './area.js';
-import { canvas, trace, lineDist, dot, viewCone, dotted, ball, bird, smoothLine } from './kit.js';
+import { canvas, trace, lineDist, dot, viewCone, ball, bird } from './kit.js';
 
 // The interactive canvas of the map screen. It keeps the interface of MapView in src/hd/play/map.js
 // (scale, toWorld, zoneAt, zoomBy, center, clampView, travel, labels, onHover, onPick) so the touch
@@ -85,12 +85,8 @@ export class AtlasView {
     this.list = places().filter((p) => !secretWay(p));
     this.known = new Set(this.list.filter(visited));
     this.fog = fogFor([...this.known]);
-    const A = G.area, P = G.player, o = G.objective;
+    const A = G.area, P = G.player;
     this.here = placeOf(A.id, P.x, P.z); this.me = mapPos(A.id, P.x, P.z);
-    this.goal = o?.area && !o.free ? mapPos(o.area, o.x, o.z) : null;
-    this.goalPlace = this.goal ? placeOf(o.area, o.x, o.z) : null;
-    const way = this.goal && wayBetween(this.here, this.goalPlace);
-    this.way = way ? smoothLine([[this.me.x, this.me.z], ...way.slice(1, -1), [this.goal.x, this.goal.z]], 10) : null;
     for (const p of this.list) this.labels[p.id] = [p.x, p.z];
     this.setMode('region');
 
@@ -150,11 +146,12 @@ export class AtlasView {
       }
       for (const s of D.places) {
         if (!s.name || s.map === false || (s.line && D.trails.some((t) => t.id === s.id && t.map === false))) continue;
+        // landmarks, like secrets, appear once the player has been there
+        if (!has('xd_' + s.id)) continue;
         const secret = s.kind === 'hidden';
-        if (secret ? !has('xd_' + s.id) : concealed(A, s.at[0], s.at[1])) continue;
         item({ type: secret ? 'secret' : 'spot', name: s.name, sub: s.sub, x: s.at[0], z: s.at[1], place });
       }
-      for (const q of D.pads || []) if (padShown(A, q)) item({ type: 'pad', name: 'Warp pad', sub: 'Carries you to another part of this floor.', x: q.at[0], z: q.at[1], place, dest: q.to });
+      for (const q of D.pads || []) if (padShown(A, q)) item({ type: 'pad', name: 'Warp pad', sub: 'Carries you to another part of this floor.', x: q.at[0], z: q.at[1], place });
       for (const b of D.blocks) if (blockShown(A, b)) item({ type: 'block', b, name: cap(b.name || { cut: 'Small tree', strength: 'Boulder' }[b.kind] || String(b.label || '').replace(/^(Inspect|Examine|Check|Look at)\s+/i, '') || 'Barrier'), sub: { cut: 'Cut clears the way.', strength: 'Strength moves it aside.' }[b.kind] || 'Something blocks the way.', x: b.x, z: b.z, place });
     }
     for (const e of exitsOf(A)) {
@@ -275,8 +272,6 @@ export class AtlasView {
 
     for (const p of [this.hover !== this.sel ? this.hover : null, this.sel]) if (p && !p.local) this.highlight(V, p, p === this.sel);
     drawSecretPaths(g, 'world', tx, ty, s, u);
-    if (this.way) dotted(g, this.way, tx, ty, 2.8 * u, t);
-    else if (G.area.id === 'world' && G.wp) dotted(g, G.path, tx, ty, 3 * u, t);
     this.vignette(V);
     if (this.zoom > 1.6) drawSecretMarks(g, 'world', tx, ty, 5.5 * u, u, (this.zoom - 2.4) * 3);
 
@@ -302,7 +297,7 @@ export class AtlasView {
     }
 
     // labels, most important first
-    const rank = (p) => (p === this.sel ? 0 : p === this.hover ? 1 : p === this.goalPlace || p === this.here ? 2 : p.kind === 'town' ? 3 : p.kind === 'dungeon' && !p.host ? 4 : p.kind === 'route' ? 5 : 6);
+    const rank = (p) => (p === this.sel ? 0 : p === this.hover ? 1 : p === this.here ? 2 : p.kind === 'town' ? 3 : p.kind === 'dungeon' && !p.host ? 4 : p.kind === 'route' ? 5 : 6);
     const order = [...this.list].sort((a, b) => rank(a) - rank(b));
     const taken = this.list.filter((p) => p.kind !== 'route').map((p) => ({ x: tx(p.x), y: ty(p.z), w: 14 * u, h: 14 * u, o: p }));
     const tight = (FRAME.w * s) / u < 640; // phones at rest
@@ -315,11 +310,6 @@ export class AtlasView {
       this.label(V, p, tight && r > 1 ? p.name.replace(/ (City|Town|Island|Plateau)$/, '') : p.name, tx(p.x), ty(p.z), { style, gap, side: p.lab, on: p === this.sel, hot: p === this.hover, dim: !known, force: r < 2, taken, up: p.art === 'tower' || p.art === 'silph' ? 50 * s : p.art === 'indigo' || p.art === 'cinnabar' ? 46 * s : 0 });
     }
 
-    if (this.goal) {
-      // nudge the marker aside when it would hide under the player
-      const near = Math.hypot(this.goal.x - this.me.x, this.goal.z - this.me.z) * s < 14 * u && !this.flight;
-      drawMark(g, tx(this.goal.x) + (near ? 13 * u : 0), ty(this.goal.z) - (near ? 13 * u : 0), 8.5 * u, t);
-    }
     if (this.flight) {
       const F = this.flight; F.t = Math.min(1, F.t + this.dt / F.dur);
       const q = F.t < 0.5 ? 2 * F.t * F.t : 1 - (-2 * F.t + 2) ** 2 / 2;
@@ -425,13 +415,11 @@ export class AtlasView {
         const Z = zoneMask(A.camp, o.zone.z, L.M);
         g.globalAlpha = o === sel ? 1 : 0.7; g.drawImage(Z.cv, tx(Z.x0), ty(Z.z0), Z.w * s, Z.h * s);
       } else {
-        if (o.dest) dotted(g, [[o.x, o.z], [o.dest[0], o.dest[1]]], tx, ty, 2.5 * u, t, '#e0ccff', 'rgba(40,20,80,.6)');
         g.strokeStyle = '#fff4c8'; g.lineWidth = 2.2 * u; g.setLineDash([5 * u, 4 * u]); g.lineDashOffset = -t * 8 * u;
         g.beginPath(); g.arc(tx(o.x), ty(o.z), 15 * u, 0, 7); g.stroke();
       }
       g.restore();
     }
-    if (L.live && G.wp) dotted(g, G.path, tx, ty, 3.2 * u, t);
     this.vignette(V, 0.6);
     if (!A.camp) drawSecretMarks(g, A.id, tx, ty, 6.5 * u, u, 1);
 
@@ -440,13 +428,13 @@ export class AtlasView {
       for (const n of G.npcs || []) {
         if (concealed(A, n.x, n.z)) continue;
         const x = tx(n.x), y = ty(n.z);
-        if (n.prop === 'item') { g.save(); g.translate(x, y); g.rotate(Math.PI / 4); g.fillStyle = '#7fe8ff'; g.strokeStyle = '#16203a'; g.lineWidth = 1.6 * u; g.strokeRect(-3 * u, -3 * u, 6 * u, 6 * u); g.fillRect(-3 * u, -3 * u, 6 * u, 6 * u); g.restore(); }
+        if (n.prop === 'item') { if (!itemShown(n)) continue; g.save(); g.translate(x, y); g.rotate(Math.PI / 4); g.fillStyle = '#7fe8ff'; g.strokeStyle = '#16203a'; g.lineWidth = 1.6 * u; g.strokeRect(-3 * u, -3 * u, 6 * u, 6 * u); g.fillRect(-3 * u, -3 * u, 6 * u, 6 * u); g.restore(); }
         else if ((n.trainer || n.trigger) && !has('t_' + n.id)) dot(g, x, y, 3.8 * u, '#ff4a4a');
         else if (n.h) dot(g, x, y, 2.8 * u, '#fbf6ea');
       }
     }
     const taken = [];
-    if (L.live) { taken.push({ x: tx(P.x), y: ty(P.z), w: 20 * u, h: 20 * u }); if (G.wp) taken.push({ x: tx(G.wp.x), y: ty(G.wp.z), w: 16 * u, h: 16 * u }); }
+    if (L.live) { taken.push({ x: tx(P.x), y: ty(P.z), w: 20 * u, h: 20 * u }); }
     for (const o of L.items) {
       const x = tx(o.x), y = ty(o.z);
       if (o.type === 'exit') drawExit(g, x, y, o.yaw, 8 * u, o.shut);
@@ -469,7 +457,6 @@ export class AtlasView {
     }
     if (!L.live) { const q = L.items.find((o) => o.to === G.area.id); if (q) drawArrow(g, tx(q.x), ty(q.z) - 14 * u, 0, 10 * u); }
     if (L.live) {
-      if (G.wp) drawMark(g, tx(G.wp.x), ty(G.wp.z), 9 * u, t);
       viewCone(g, tx(P.x), ty(P.z), G.cam.yaw, 54 * u);
       drawArrow(g, tx(P.x), ty(P.z), P.yaw, 11 * u);
     }

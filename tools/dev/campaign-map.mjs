@@ -40,6 +40,12 @@ export default async function (t) {
   if (touch) { const bad = await t.audit('.kmap'); check(!bad.length, 'buttons fit', bad); }
   await shot('region');
 
+  const before = await view();
+  check(await ev(() => !!DBG.G.wp && !!document.querySelector('.mobj b').textContent), 'objective text shown beside the map');
+  check(!/objective/i.test(await ev(() => document.querySelector('.legend').textContent)), 'no objective in the legend');
+  await click('.mobj'); await key('KeyO'); v = await view();
+  check(v.sel === before.sel && v.z === before.z && v.x === before.x && v.y === before.y, 'objective does not lead anywhere on the map', v.sel);
+
   await pick('k_fuchsia'); v = await view();
   check(v.sel === 'k_fuchsia' && /unexplored/i.test(v.info), 'inspect an unexplored town', v.sel);
   await pick('pewter'); v = await view();

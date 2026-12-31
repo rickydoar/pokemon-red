@@ -30,6 +30,7 @@ export const api = {
   async giveMon(id, lv, o = {}) {
     sfx('catch'); const b = addMon(makeMon(id, lv, { iv: 24, met: where(), ...o })); G.refreshHud();
     await G.celebrate?.('mon', id); await say('', `${G.S.name} received ${DEX[id].name}!${b ? ` ${DEX[id].name} was sent to the PC.` : ''}`);
+    await G.logDex?.();
   },
   /** A species from the rare-Pokémon set when it is installed, else `fallback`. */
   or: (id, fallback) => (DEX[id] ? id : fallback),
@@ -49,7 +50,7 @@ export const api = {
   sign(area, id, at, title, text, yaw = 0) { return api.npc(area, id, 'Sign', null, at, { prop: 'sign', text: title, yaw, talk: () => say('', text) }); },
 
   /**
-   * A trainer. o: heal, must (unavoidable within `must` metres, default 6), gone (leaves after losing),
+   * A trainer. o: must (unavoidable within `must` metres, default 6), gone (leaves after losing),
    * turn, sight, smart, prize, biome, when, then, boss.
    */
   trainer(area, id, name, look, at, team, pre, post, after, o = {}) {
@@ -85,11 +86,11 @@ export const api = {
       await K.gotBadge(s.badge, BADGES.find((b) => b[0] === s.badge)[1].replace(' Badge', ''));
       if (s.tm) await api.item(s.tm);
       for (const g of s.gift || []) await api.item(...g);
-      api.heal(); api.mark(s.id);
+      api.mark(s.id);
       await s.then?.();
     } });
   },
-  /** A boss who must be beaten once. spec: { area, id, flag, name, title, look, at, team, biome, intro, win, after, tr, when, then, must, heal }. */
+  /** A boss who must be beaten once. spec: { area, id, flag, name, title, look, at, team, biome, intro, win, after, tr, when, then, must }. */
   boss(s) {
     const k = s.flag || s.id, p = pos(s.at);
     const run = async () => {
@@ -97,7 +98,7 @@ export const api = {
       await say(s.name, s.intro);
       const team = typeof s.team === 'function' ? s.team() : s.team;
       if (!await G.fight({ team, trainer: { name: s.title || s.name, look: s.look, smart: 0.75, boss: true, surge: true, prize: Math.max(...team.map((t) => t[1])) * 120, ...s.tr }, biome: s.biome })) return;
-      setFlag(k); if (s.heal) api.heal();
+      setFlag(k);
       await say(s.name, s.win); api.mark(k); await s.then?.();
     };
     const n = api.npc(s.area, s.id, s.name, s.look, s.at, { r: 3.2, when: s.when || (s.after ? undefined : () => !flag(k)), talk: run });

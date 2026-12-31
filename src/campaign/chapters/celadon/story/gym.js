@@ -16,7 +16,7 @@ export default function story(api) {
   t('cel_g2', 'Beauty Dahlia', 'beauty', AT.t2, [['exeggcute', 24], ['tangela', 24]],
     'Lost, are we? Allow me to show you the way out.', 'How rude. And how well played.', 'This corner is a shortcut for those who know. Now you know.');
   t('cel_g3', 'Picnicker Fern', 'camper2', AT.t3, [['ivysaur', 24], ['parasect', 24]],
-    'I was pressing flowers. Now I\'ll press my advantage!', 'Pressed flat myself…', 'Here, I packed extra snacks for everyone.', { heal: 1 });
+    'I was pressing flowers. Now I\'ll press my advantage!', 'Pressed flat myself…', 'I packed extra snacks for everyone. I think I need them more than you do.');
   t('cel_g4', 'Cooltrainer Briar', 'acetrainer', AT.t4, [['weepinbell', 25], ['gloom', 25], ['tangela', 25]],
     'Beyond that sapling waits our lady. Show me you deserve an audience.', 'Your strength is in full bloom.', 'Erika may seem drowsy. Do not be fooled.', { must: 4, smart: 0.6 });
 
