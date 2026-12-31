@@ -38,7 +38,9 @@ export function legend(api, s) {
     // Spent from the moment the battle starts, so closing the game mid-battle gives no second try.
     f[key] = 'met'; save();
     // Clear the spot while the screen is still dark, before the world fades back in.
-    const after = G.afterBattle;
+    const after = G.afterBattle, dex = G.logDex;
+    // The Pokédex entry waits for input inside the battle, so keep the catch before it opens.
+    if (dex) G.logDex = (m, ...a) => { if (m?.id === id) { f[key] = 'caught'; save(); } return dex(m, ...a); };
     G.afterBattle = (...a) => {
       G.afterBattle = after; G.refreshNpcs?.();
       if (G.S.party.some((m) => m.hp > 0)) save(); // on a loss, G.fight saves once the player is back at a Center
@@ -50,7 +52,7 @@ export function legend(api, s) {
       keys.forEach((k, i) => { if (was[i] === undefined) delete f[k]; else f[k] = was[i]; });
       save(); G.refreshNpcs?.();
       throw e;
-    } finally { G.afterBattle = after; }
+    } finally { G.afterBattle = after; if (dex) G.logDex = dex; }
   }
 
   return api.mon(area, key, id, s.at, {

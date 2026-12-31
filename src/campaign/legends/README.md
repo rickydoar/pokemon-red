@@ -15,7 +15,7 @@ Cerulean Cave opens only to a Champion (`unknown` link in `world.js`).
 
 - The prompt warns that this is the only chance. Declining changes nothing.
 - The flag is set to `'met'` and saved as the battle starts, so closing the game mid-battle gives no second try.
-- Afterwards the flag holds `'caught'`, `'beaten'`, `'fled'` or `'lost'` and is saved at once. The `farewell` line for that outcome follows. After a loss it is shown at the Pokémon Center.
+- Afterwards the flag holds `'caught'`, `'beaten'`, `'fled'` or `'lost'` and is saved at once. A first catch is saved before its Pokédex entry opens. The `farewell` line for that outcome follows. After a loss it is shown at the Pokémon Center.
 - `wake` and `calm` name scenery events played before the prompt and after the battle. Scenery must also read the flag itself, because a loss skips `calm` and later visits send no event.
 - `once` shows the intro only the first time (`<flag>_met`). `place: [id, sub]` replaces a place's subtitle afterwards.
 

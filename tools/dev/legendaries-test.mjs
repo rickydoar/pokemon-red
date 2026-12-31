@@ -53,7 +53,8 @@ export default async ({ eval: ev, step }) => {
 
     /** Fights for real and steers the battle to `fate`. */
     T.fight = async (L, fate) => {
-      const fight = G.fight, after = G.afterBattle, seen = (T.seen = {});
+      const fight = G.fight, after = G.afterBattle, dex = G.logDex, seen = (T.seen = {});
+      if (dex) G.logDex = (m) => { seen.dex = T.saved(); return dex(m); };
       G.fight = async (o) => {
         seen.foe = o.foes[0]; seen.before = T.saved().flags?.[L.key];
         const done = fight(o);
@@ -68,7 +69,7 @@ export default async ({ eval: ev, step }) => {
       if (fate === 'caught') G.battleScript = [{ item: 'masterball', hold: 0 }];
       const said = await T.talk(L.key);
       G.fight = fight; G.battleScript = null;
-      G.afterBattle = after;
+      G.afterBattle = after; if (dex) G.logDex = dex;
       return said;
     };
     await DBG.stage('after', { area: 'cin_center', party: strong }); await DBG.adv(0.5); await T.settle();
@@ -121,6 +122,7 @@ export default async ({ eval: ev, step }) => {
       T.ok(s.r === { caught: 'caught', beaten: true, fled: 'run', lost: false }[fate], `${tag}: battle ended as ${s.r}`);
       T.ok(!!s.before, `${tag}: saved as the battle started`);
       if (fate === 'caught') T.ok(s.early?.party?.some((m) => m.id === L.id), `${tag}: catch saved before leaving the arena`);
+      if (fate === 'caught' && G.logDex) T.ok(s.dex?.flags[L.key] === 'caught' && s.dex.party.some((m) => m.id === L.id), `${tag}: catch saved before the Pokédex entry`);
       if (fate === 'lost') T.ok(s.area !== L.area && s.after?.area === s.area && !!s.after.flags[L.key], `${tag}: saved on waking in ${s.area}`);
       T.ok(G.S.flags[L.key] === fate && T.saved().flags[L.key] === fate, `${tag}: outcome recorded and saved`);
       T.ok(!T.npc(L.key), `${tag}: gone`);
