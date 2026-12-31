@@ -3,70 +3,56 @@ import { noteSpot } from '../build/land/people.js';
 import { compile, walkOf } from './shape.js';
 import { PLACES } from './places.js';
 
-// Adds the jump crossings of places.js to the raw area definitions, before registry.js normalizes them.
+// Adds the jump obstacles of places.js to the raw area definitions, before registry.js normalizes them.
 
-/** Compiled crossings per area id. */
+/** Compiled sites per area id. */
 export const JUMPS = {};
 
-const trailLine = (D, id) => {
-  const t = (D.trails || []).find((q) => q.id === id);
-  if (!t) throw new Error('jumps: no trail ' + id);
-  return t.sharp ? t.pts : curve(t.pts, t.w ?? 3.2);
-};
-
-/** Resolves `on: [trailId | points, t]` into a position and heading. */
 function place(D, j) {
   if (!j.on) return j;
-  const [line, t, off = 0] = j.on, pts = typeof line === 'string' ? trailLine(D, line) : curve(line, 4);
-  const p = along(pts, t, off);
+  const [id, t, off = 0] = j.on, tr = (D.trails || []).find((q) => q.id === id);
+  if (!tr) throw new Error('jumps: no trail ' + id);
+  const p = along(tr.sharp ? tr.pts : curve(tr.pts, tr.w ?? 3.2), t, off);
   return { ...j, at: [p.x, p.z], yaw: p.fwd + (j.flip ? Math.PI : 0) };
 }
 
 function mapFor(list, prev) {
   return (g, ctx) => {
     prev?.(g, ctx);
-    for (const J of list) {
-      if (J.map === false) continue;
-      g.save(); g.translate(J.x, J.z); g.rotate(-J.yaw);
-      const half = Math.max(J.hd, 0.6);
-      g.fillStyle = J.kind === 'hurdle' ? 'rgba(120,80,45,.9)' : J.kind === 'stones' || J.wet ? 'rgba(60,150,210,.9)' : 'rgba(60,40,35,.9)';
-      if (!J.over) g.fillRect(-J.left, -half, J.left + J.right, half * 2);
-      g.fillStyle = '#ffd45a';
-      for (const p of J.perches) { g.beginPath(); g.arc(p.u, p.v, 0.8, 0, 7); g.fill(); }
-      g.strokeStyle = '#ffd45a'; g.lineWidth = 0.7; g.lineCap = 'round'; g.lineJoin = 'round';
-      for (const s of [-1, 1]) { g.beginPath(); g.moveTo(-1.1, s * (half + 1.8)); g.lineTo(0, s * (half + 0.7)); g.lineTo(1.1, s * (half + 1.8)); g.stroke(); }
-      g.restore();
+    for (const S of list) {
+      if (S.pool) {
+        g.save(); g.translate(S.x, S.z); g.rotate(-S.yaw); g.fillStyle = 'rgba(60,150,210,.85)';
+        g.fillRect(-S.pool.w, S.pool.v - S.pool.d, S.pool.w * 2, S.pool.d * 2); g.restore();
+      }
+      for (const b of S.blocks) {
+        g.save(); g.translate(b.x, b.z); g.rotate(-b.yaw);
+        g.fillStyle = b.wall ? 'rgba(90,70,55,.85)' : 'rgba(170,135,95,.9)';
+        if (b.r) { g.beginPath(); g.arc(0, 0, b.r, 0, 7); g.fill(); } else g.fillRect(-b.hw, -b.hd, b.w, b.d);
+        g.restore();
+      }
     }
   };
 }
 
 export function installJumps(DEFS) {
-  for (const [id, P] of Object.entries(PLACES)) {
-    const D = DEFS[id]; if (!D) continue;
-    const trails = (P.trails || []).map((t) => ({ w: 2.8, kind: 'spur', ...t }));
+  for (const [id, D] of Object.entries(DEFS)) {
+    const P = PLACES[id] || {}, own = Array.isArray(D.jumps) ? D.jumps : [];
+    if (!P.jumps && !own.length) continue;
+    const trails = (P.trails || []).map((t) => ({ w: 3, kind: 'spur', ...t }));
     if (trails.length) D.trails = [...(D.trails || []), ...trails];
-    if (P.decks) D.decks = [...(D.decks || []), ...P.decks.map((d) => ({ bare: true, map: false, ...d }))];
-    if (P.finds) D.finds = [...(D.finds || []), ...P.finds];
-    const walk = walkOf({ ...D, ground: [...(D.ground || []), ...(P.decks || [])] });
-    const list = (JUMPS[id] = [...(D.jumps || []), ...P.jumps].map((j) => compile(place(D, j), id, walk)));
+    const walk = walkOf(D), list = (JUMPS[id] = [...own, ...(P.jumps || [])].map((j) => compile(place(D, j), id, walk)));
     D.jumps = list;
+    D.jumpTrails = trails;
+    const finds = list.filter((S) => S.prize).map((S) => S.prize);
+    if (finds.length) D.finds = [...(D.finds || []), ...finds];
 
     const keep = [];
-    for (const J of list) for (let u = -J.left; u <= J.right + 0.01; u += 2.5) for (let v = -J.hd - 2; v <= J.hd + 2.01; v += Math.max(1.5, (J.hd * 2 + 4) / Math.ceil((J.hd * 2 + 4) / 3))) {
-      if (Math.abs(u) > J.w + 1 && Math.abs(v) > J.hd + 0.5) continue;
-      keep.push([J.wx(u, v), J.wz(u, v), 2.2]);
+    for (const S of list) {
+      const [u0, v0, u1, v1] = S.box;
+      for (let u = u0; u <= u1 + 1.9; u += 2) for (let v = v0 - 2; v <= v1 + 3.9; v += 2) keep.push([S.wx(Math.min(u, u1), Math.min(v, v1 + 2)), S.wz(Math.min(u, u1), Math.min(v, v1 + 2)), 2]);
     }
     D.keep = [...(Array.isArray(D.keep) ? D.keep : []), ...keep];
-    if (P.noteSpots) for (const [x, z] of keep) noteSpot(id, x, z);
-
-    D.jumpTrails = trails;
-    D.mapPaint = mapFor(list, D.mapPaint);
-  }
-  // crossings an area declares itself
-  for (const [id, D] of Object.entries(DEFS)) {
-    if (JUMPS[id] || !Array.isArray(D.jumps) || !D.jumps.length) continue;
-    const walk = walkOf(D), list = (JUMPS[id] = D.jumps.map((j) => compile(place(D, j), id, walk)));
-    D.jumps = list;
+    for (const [x, z] of keep) noteSpot(id, x, z);
     D.mapPaint = mapFor(list, D.mapPaint);
   }
 }

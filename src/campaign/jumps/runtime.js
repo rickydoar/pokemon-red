@@ -1,431 +1,414 @@
 import { G } from '../../state.js';
-import { clamp, lerp, damp, angDiff } from '../../core.js';
+import { clamp, lerp, damp, angDiff, axis, held } from '../../core.js';
 import { sfx } from '../../audio.js';
-import { toast, uiOpen } from '../../ui.js';
 import { onRelease } from '../../hd/gfx/residency.js';
-import { quiet, splash, puffs } from '../build/traversal/fx.js';
-import { inBand, LAND, laneU } from './shape.js';
-import { createPrompt } from './prompt.js';
+import { findPath } from '../../nav.js';
+import { quiet, splash } from '../build/traversal/fx.js';
+import { TUNE, GRAV, V0, catchOf, dist, pushOut } from './shape.js';
+import { plan, clear } from './plan.js';
 
-// Carries the player and their partner across jump crossings.
-
-export const TUNE = {
-  reach: 3.4,     // metres before the lip in which a jump becomes a leap
-  still: 2.4,     // the same from a standstill, facing the crossing
-  cone: 0.4,      // least alignment of the heading with the crossing
-  buffer: 0.45,   // seconds an early press is remembered
-  coyote: 0.35,   // seconds a jump still counts after leaving the edge
-  catch: 0.4,     // an ordinary jump that reaches the zone this early turns into a leap
-  auto: 1.7,      // where the autopilot takes off
-  flow: 0.4,      // seconds of holding on before the next stone is taken unasked
-};
-
-const sideOf = (S, x, z) => (S.v(x, z) < 0 ? -1 : 1);
+// Gives the ordinary jump something to land on. Around climbable blocks the player's feet have a real
+// height: blocks stop a walker, carry whoever lands on top, and let go when they walk off.
 
 export function createJumps({ play, P }) {
-  const J = play.jump, base = { input: J.input.bind(J), update: J.update.bind(J), cancel: J.cancel.bind(J), reset: J.reset.bind(J), follow: play.follow };
-  const prompt = createPrompt();
-  let A = null, sites = [], st = null, pressed = false, buf = 0, grace = null, graceT = 0, early = false, stepped = false, last = { x: 0, z: 0 }, hop = null, stats, done = null, leapt = 0;
+  const J = play.jump, base = { input: J.input.bind(J), update: J.update.bind(J), cancel: J.cancel.bind(J), reset: J.reset.bind(J), follow: play.follow, prop: play.prop };
+  let A = null, W = null, S = null, feet = 0, live = false, coyote = 0, ease = 0, idle = 0;
+  let vx = 0, vz = 0, dt0 = 1 / 60, stepped = false, safe = null, dunk = 0, pilot = null, pal = null;
+  const last = { x: NaN, z: NaN }, stats = { jumps: 0, lands: 0, coyotes: 0, buffered: 0, dunks: 0, follows: 0, auto: 0, log: [] };
 
   G.jumps = {
-    TUNE, stats: (stats = { leaps: 0, crossed: 0, misses: 0, saves: 0, buffered: 0, rescues: 0, follows: 0, log: [] }),
-    get state() { return st ? st.mode : ''; },
-    get site() { return st?.S || null; },
-    get sites() { return sites; },
-    get prompt() { return prompt.text; },
+    TUNE, stats,
+    get sites() { return W ? W.sites : []; },
+    get site() { return S; },
+    get feet() { return live ? feet : A ? A.ground(P.x, P.z) : 0; },
+    get on() { return live && S && !J.airborne ? W.blockAt(S, P.x, P.z, TUNE.foot) : null; },
+    get dunked() { return dunk > 0; },
   };
-
-  const fx = () => (quiet() ? null : play.fx);
-  const sound = (n) => { if (!quiet()) sfx(n); };
-  const note = (what, S) => { stats.log.push(what + ':' + S.id); if (stats.log.length > 40) stats.log.shift(); };
 
   // ---------- hooks into the ordinary jump ----------
   J.input = (press, down, speed) => {
-    if (G.area !== A) enter(G.area);
-    if (!sites.length || G.campaign?.surfing) return base.input(press, down, speed);
+    sync();
+    if (!live) return base.input(press, down, speed);
+    vx = P.vx; vz = P.vz;
     if (!down) J.armed = true;
-    if (press && J.armed) { J.armed = false; pressed = true; }
+    if (!press || !J.armed) return;
+    J.armed = false;
+    jump(speed);
   };
   J.update = (dt, speed) => {
-    if (G.area !== A) enter(G.area);
-    if (!sites.length) return base.update(dt, speed);
-    if (!stepped) idle();
-    stepped = false; pressed = false;
-    if (st && st.mode !== 'perch') { drive(); return; }
-    base.update(dt, speed);
+    sync();
+    if (dt > 0) dt0 = dt;
+    if (live && moved()) { live = false; sync(); }
+    if (!live) {
+      // a jump begun just outside carries on under these rules
+      if (W && J.airborne && (S = W.siteAt(P.x, P.z))) wake();
+      else { if (W) gate(); return base.update(dt, speed); }
+    }
+    if (dt > 0) fly(dt, speed);
+    stepped = false;
+    gate();
   };
-  J.cancel = () => { if (st) settle(); buf = 0; graceT = 0; base.cancel(); };
-  J.reset = () => {
-    base.reset();
-    // unstick, a teleport or the end of a battle: whatever was under way is over
-    if (A && G.area === A && sites.length) { st = null; done = null; buf = 0; graceT = 0; early = false; rescue(); }
+  J.cancel = () => { if (live) { coyote = 0; pilot = null; } base.cancel(); };
+  J.reset = () => { base.reset(); live = false; dunk = 0; coyote = 0; ease = 0; pilot = null; };
+  play.follow = (f, dt) => { if (!W || G.area !== A || !follow(f, dt)) base.follow(f, dt); };
+  // pickups meant for the top of a block stay up there
+  play.prop = (n, a, item) => {
+    const s = n.prop === 'item' && n.d && a.climb?.siteAt(n.d.x, n.d.z, 0);
+    if (s && a.climb.top(s, n.d.x, n.d.z) > -Infinity) { n.x = n.d.x; n.z = n.d.z; n.perch = a.ground(n.x, n.z); n.off = true; }
+    return base.prop(n, a, item);
   };
-  play.follow = (f, dt) => { if (!sites.length || !follow(f, dt)) base.follow(f, dt); };
-
   onRelease((gone) => { if (gone === A) enter(null); });
 
+  const moved = () => Math.abs(P.x - last.x) > 1e-4 || Math.abs(P.z - last.z) > 1e-4;
+  const mark = () => { last.x = P.x; last.z = P.z; };
+
   function enter(next) {
-    A = next; sites = next?.jumps || []; st = null; hop = null; leapt = 0; done = null; buf = 0; graceT = 0; early = false; pressed = false;
-    prompt.hide();
-    if (!sites.length) return;
-    if (!A.jumpMove) {
-      A.jumpMove = true;
-      const move = A.move;
-      A.move = (p, dx, dz, r) => {
-        if (p === P && A === G.area) {
-          if (st) { if (Math.hypot(P.x - last.x, P.z - last.z) < 0.01) return; st = null; base.reset(); }
-          if (trapped(P)) rescue();
+    A = next; W = next?.climb || null; S = null; live = false; dunk = 0; pilot = null; pal = null; safe = null; coyote = 0; ease = 0;
+    if (!W || W.move) return;
+    const move = (W.move = A.move);
+    A.move = (p, dx, dz, r) => {
+      if (p === P && A === G.area && W === A.climb) return walk(dx, dz, r);
+      if (pal && p === pal.f && pal.own) return;
+      return move(p, dx, dz, r);
+    };
+  }
+
+  function sync() {
+    if (G.area !== A) enter(G.area);
+    if (!W) return;
+    if (G.campaign?.surfing) { live = false; S = null; return; }
+    if (live && moved()) { live = false; if (J.airborne) base.reset(); pilot = null; }
+    if (live) return;
+    S = W.siteAt(P.x, P.z);
+    if (S) wake();
+  }
+
+  /** Starts tracking the player's height. */
+  function wake() {
+    // placed over water, as by an old save: stand on the nearer bank
+    if (W.wet(S, P.x, P.z) && W.top(S, P.x, P.z) === -Infinity) { const q = bank(S, P.x, P.z); P.x = q.x; P.z = q.z; }
+    const b = W.blockAt(S, P.x, P.z);
+    if (b?.wall) { const q = S.from; P.x = q.x; P.z = q.z; }
+    live = true; coyote = 0; ease = 0; dunk = 0;
+    feet = W.y(S, P.x, P.z) + (J.airborne ? J.y : 0);
+    vx = P.vx; vz = P.vz;
+    mark(); remember();
+  }
+  function sleep() {
+    live = false; S = null; pilot = null; ease = 0;
+    if (J.airborne) J.y = Math.max(0.01, J.y); else J.y = 0;
+  }
+
+  function bank(s, x, z) {
+    const sg = s.v(x, z) < s.pool.v ? -1 : 1, u = clamp(s.u(x, z), -1.5, 1.5);
+    for (const k of [sg, -sg]) for (const o of [0, u]) {
+      const q = s.at(o, s.pool.v + k * (s.pool.d + 1.6));
+      if (A.inside(q.x, q.z) && !A.blocked(q.x, q.z, 0.5)) return q;
+    }
+    return s.from;
+  }
+  function remember() {
+    if (!S.pool) return;
+    if (W.top(S, P.x, P.z, 0.5) === -Infinity && !W.wet(S, P.x, P.z)) safe = { S, x: P.x, z: P.z };
+  }
+
+  // ---------- jumping ----------
+  function jump(speed) {
+    if (dunk > 0) return;
+    if (J.phase === 'wind') return;
+    if (J.airborne) {
+      if (coyote > 0) { stats.coyotes++; launch(); return; }
+      if (J.vy < 0) { J.buf = TUNE.buffer; stats.buffered++; }
+      return;
+    }
+    J.start(speed);
+  }
+  function launch() {
+    J.phase = 'air'; J.t = 0; J.vy = V0; J.buf = 0; J.drop = false; coyote = 0; ease = 0;
+    J.pose.phase = 'air'; J.pose.k = 0; P.h.jump = J.pose;
+    stats.jumps++;
+    J.onTakeoff?.(J.pose.run);
+  }
+  function land(y) {
+    feet = y; J.phase = 'land'; J.t = 0; J.vy = 0; J.pose.k = 0; coyote = 0;
+    stats.lands++;
+    const b = W.blockAt(S, P.x, P.z, TUNE.foot);
+    stats.log.push(S.id + ':' + (b ? b.i : 'g')); if (stats.log.length > 60) stats.log.shift();
+    J.onLand?.(J.pose.run, J.drop);
+  }
+  /** Height of whatever holds the player up here. */
+  function support(lim) {
+    return Math.max(W.floor(S, P.x, P.z), W.top(S, P.x, P.z), W.top(S, P.x, P.z, TUNE.foot, lim));
+  }
+  const inWater = () => W.wet(S, P.x, P.z) && W.top(S, P.x, P.z, TUNE.foot) === -Infinity;
+
+  function fly(dt, speed) {
+    const p = J.pose;
+    if (dunk > 0) {
+      dunk -= dt; feet -= dt * 1.5;
+      if (dunk <= 0) {
+        dunk = 0;
+        const q = safe?.S === S ? bank(S, safe.x, safe.z) : bank(S, P.x, P.z);
+        P.x = q.x; P.z = q.z; P.vx = P.vz = vx = vz = 0; mark();
+        P.yaw = Math.atan2(S.x - P.x, S.z - P.z);
+        base.reset(); land(W.y(S, P.x, P.z)); pilot = null;
+      }
+      show(); return;
+    }
+    if (J.phase === 'wind') {
+      J.t += dt; p.k = J.t / J.wind;
+      if (J.t >= J.wind) { const t = J.t - J.wind; launch(); fall(t); }
+      else { p.phase = 'wind'; P.h.jump = p; }
+    } else if (J.airborne) {
+      J.buf -= dt; coyote -= dt; fall(dt);
+    } else {
+      const y = support(feet + TUNE.step + 0.05);
+      if (y < feet - TUNE.step || inWater()) {
+        // walked off an edge
+        J.phase = 'air'; J.t = TUNE.air * 0.5; J.vy = 0; J.drop = false; coyote = TUNE.coyote;
+        p.run = 1; p.phase = 'air'; p.k = 0.5; P.h.jump = p; ease = 0;
+        fall(dt);
+      } else {
+        if (Math.abs(y - feet) > 0.08) ease += feet - y;
+        feet = y; remember();
+        if (J.phase === 'land') {
+          J.t += dt; J.buf -= dt; p.k = J.t / 0.3; p.phase = 'land'; P.h.jump = p;
+          if (J.buf > 0 && J.t > 0.04) { J.start(speed); p.k = 0; p.phase = 'wind'; }
+          else if (J.t >= 0.3) { J.phase = ''; P.h.jump = null; }
         }
-        return move(p, dx, dz, r);
-      };
+      }
     }
-    rescue();
+    ease = Math.abs(ease) < 0.005 ? 0 : damp(ease, 0, 18, dt);
+    show();
+    if (!J.airborne && dunk <= 0 && !W.siteAt(P.x, P.z, TUNE.near + 1)) sleep();
   }
-
-  // ---------- safety ----------
-  const trapped = (p) => sites.find((S) => inBand(S, p.x, p.z, 0.25));
-  function rescue() {
-    const S = trapped(P); if (!S) return false;
-    const sg = sideOf(S, P.x, P.z), u = S.u(P.x, P.z);
-    let q = S.spot(sg, u);
-    if (!A.inside(q.x, q.z) || A.blocked(q.x, q.z, 0.4)) q = S.spot(-sg, u);
-    put(q.x, q.z); P.vx = P.vz = 0; stats.rescues++; note('rescue', S);
-    return true;
-  }
-  function put(x, z) { P.x = last.x = x; P.z = last.z = z; }
-  /** Ends a crossing at once, on firm ground. */
-  function settle() {
-    if (!st) return;
-    const { S, dir } = st;
-    const sg = st.mode === 'leap' || st.mode === 'perch' ? dir : -dir;
-    const q = S.spot(sg, S.u(P.x, P.z));
-    st = null; put(q.x, q.z); P.vx = P.vz = 0; base.reset();
-  }
-  function idle() {
-    if (st && (G.busy || uiOpen())) settle();
-    if (st && Math.hypot(P.x - last.x, P.z - last.z) > 0.01) { st = null; base.reset(); }
-    if (!st) rescue();
-    prompt.hide();
-  }
-
-  // ---------- reading intent ----------
-  /** The crossing a jump here would take: { S, dir, d, u }. */
-  function zoneAt(mx, mz, loose = false) {
-    const moving = !!(mx || mz), hx = moving ? mx : Math.sin(P.yaw), hz = moving ? mz : Math.cos(P.yaw);
-    const sp = Math.hypot(P.vx, P.vz);
-    for (const S of sites) {
-      if (Math.abs(P.x - S.x) > S.bound + 6 || Math.abs(P.z - S.z) > S.bound + 6) continue;
-      const u = S.u(P.x, P.z), v = S.v(P.x, P.z), dir = v < 0 ? 1 : -1, d = Math.abs(v) - S.hd;
-      const reach = G.steer && !loose ? TUNE.auto : moving ? TUNE.reach + clamp(sp - 6, 0, 6) * 0.35 : TUNE.still;
-      if (d > reach || d < -0.5) continue;
-      const aim = (hx * S.s + hz * S.c) * dir;
-      // where this heading meets the lip
-      const hit = u + ((hx * S.c - hz * S.s) / Math.max(aim, 0.3)) * Math.max(0, d);
-      const auto = G.steer && !loose, slack = auto ? 2.5 : 1.2;
-      if (Math.abs(u) > S.w + slack && Math.abs(hit) > S.w + 0.3) continue;
-      if (auto) { if (aim < (d < 0.9 ? 0.2 : 0.6)) continue; }
-      else if (moving ? aim < TUNE.cone : aim < 0.5 && !(d < 1.5 && aim > -0.2)) continue;
-      return { S, dir, d, u, hit };
-    }
-    return null;
-  }
-  /** A crossing the player is heading for but has not reached. */
-  function ahead(mx, mz) {
-    if (!mx && !mz) return null;
-    for (const S of sites) {
-      if (Math.abs(P.x - S.x) > S.bound + 12 || Math.abs(P.z - S.z) > S.bound + 12) continue;
-      const u = S.u(P.x, P.z), v = S.v(P.x, P.z), dir = v < 0 ? 1 : -1, d = Math.abs(v) - S.hd;
-      if (d > 12 || Math.abs(u) > S.w + 2 || (mx * S.s + mz * S.c) * dir < TUNE.cone) continue;
-      return { S, dir, d, u };
-    }
-    return null;
-  }
-
-  // ---------- leaping ----------
-  /** A jump at the pit that no assist covers: from beside the lane, or clipping the lip at a slant. */
-  function stray(mx, mz) {
-    if (!mx && !mz) return null;
-    for (const S of sites) {
-      if (!S.open || Math.abs(P.x - S.x) > S.bound + 4 || Math.abs(P.z - S.z) > S.bound + 4) continue;
-      const u = S.u(P.x, P.z), v = S.v(P.x, P.z), dir = v < 0 ? 1 : -1, d = Math.abs(v) - S.hd, aim = (mx * S.s + mz * S.c) * dir;
-      if (d > 1.6 || aim < 0.2 || u < -S.pl + 0.8 || u > S.pr - 0.8) continue;
-      return { S, dir, d, u };
-    }
-    return null;
-  }
-  /** Foothold i; -1 and perches.length are the two banks. */
-  function target(S, i, u) {
-    if (i < 0) return S.spot(-1, u);
-    if (i >= S.perches.length) return S.spot(1, u);
-    return S.perches[i];
-  }
-  function leap(S, dir, i, u, from = null) {
-    const to = target(S, i, u), d = Math.hypot(to.x - P.x, to.z - P.z);
-    const chain = S.perches.length > 0, y0 = J.airborne ? J.y : 0;
-    const dur = chain ? clamp(0.36 + d * 0.05, 0.42, 0.62) : clamp(0.5 + d * 0.045, 0.58, 0.95);
-    const h = chain ? clamp(0.55 + d * 0.12, 0.8, 1.2) : clamp(0.8 + d * 0.11, 1.15, 1.9);
-    const quick = G.steer ? 0.8 : 1;
-    st = { mode: 'leap', S, dir, i, x0: P.x, z0: P.z, x1: to.x, z1: to.z, t: 0, dur: dur * quick, h, y0, home: from ?? -dir, wind: y0 > 0.05 ? 0 : 0.05, queued: false, yaw: Math.atan2(to.x - P.x, to.z - P.z) };
-    last.x = P.x; last.z = P.z; buf = 0; graceT = 0; early = false;
-    stats.leaps++; leapt += d;
-    P.h.stop?.();
-    J.pose.run = 1; J.drop = false; J.buf = 0;
-    J.onTakeoff?.(1);
-    if (!chain && S.open) sound('whoosh');
-  }
-  const first = (S, dir) => (dir > 0 ? 0 : S.perches.length - 1);
-
-  function drive() {
-    const k = clamp(st.t / st.dur, 0, 1);
-    let y, pk = k;
-    if (st.mode === 'leap') {
-      const arc = 4 * k * (1 - k) * st.h;
-      y = arc + st.y0 * (1 - k) * (1 - k);
-    } else if (st.mode === 'teeter') {
-      y = st.y0 * (1 - k) - 0.25 * k * k; pk = 0.75 + 0.2 * k;
-    } else { // falling, then back on the bank
-      y = st.back ? 0 : -0.25 - (st.depth - 0.25) * k * k; pk = 0.95;
-    }
-    J.phase = 'air'; J.t = 0; J.vy = 0; J.y = y; J.drop = false;
-    J.pose.phase = 'air'; J.pose.k = pk; P.h.jump = J.pose;
-  }
-  function touchDown() {
-    J.phase = 'land'; J.t = 0; J.y = J.vy = 0; J.buf = 0; J.pose.phase = 'land'; J.pose.k = 0; P.h.jump = J.pose;
-    J.onLand?.(1, false);
-  }
-
-  function fly(mx, mz, dt) {
-    const s = st, S = s.S;
-    if (pressed && s.t > 0.08) s.queued = true;
-    if (s.wind > 0) { s.wind -= dt; P.vx = P.vz = 0; return; }
-    s.t += dt;
-    const k = Math.min(1, s.t / s.dur);
-    // a touch of ease keeps the takeoff brisk
-    const e = k * 0.85 + (k * k * (3 - 2 * k)) * 0.15;
-    put(lerp(s.x0, s.x1, e), lerp(s.z0, s.z1, e));
-    P.vx = (s.x1 - s.x0) / s.dur; P.vz = (s.z1 - s.z0) / s.dur;
-    P.yaw += angDiff(P.yaw, s.yaw) * Math.min(1, dt * 18);
-    if (k > 0.15 && k < 0.85) trail(S);
-    if (k < 1) return;
-    touchDown();
-    if (s.i >= 0 && s.i < S.perches.length) {
-      const f = fx(); if (f) { splash(f, P.x, S.floor, P.z, 0.45, 0.8); }
-      st = { mode: 'perch', S, dir: s.dir, i: s.i, t: 0, hold: 0, home: s.home, queued: s.queued };
-      P.vx = P.vz = 0;
-      if (s.queued) stats.buffered++;
+  function fall(dt) {
+    const g = J.drop ? GRAV * 4 : GRAV;
+    J.t += dt;
+    const was = feet + catchOf(J.vy);
+    feet += J.vy * dt - 0.5 * g * dt * dt; J.vy -= g * dt;
+    J.pose.phase = 'air'; J.pose.k = clamp(0.5 - (J.vy / V0) * 0.5, 0, 1); P.h.jump = J.pose;
+    const y = support(Math.max(was, feet + catchOf(J.vy)) + 0.05);
+    if (feet > y) return;
+    if (inWater()) {
+      if (feet > S.water - 0.1) return;
+      dunk = 0.45; stats.dunks++; P.vx = P.vz = vx = vz = 0;
+      if (!quiet()) { sfx('splash'); splash(play.fx, P.x, S.water, P.z, 1.1, 0.7); }
       return;
     }
-    stats.crossed++; note('cross', S); done = { S, dir: s.dir, t: 1.6 };
-    st = null;
-    const on = (mx * S.s + mz * S.c) * s.dir > 0.3;
-    const sp = on ? 5 : 0; P.vx = S.s * s.dir * sp; P.vz = S.c * s.dir * sp;
-    if (s.queued) buf = TUNE.buffer;
-    const f = fx();
-    if (f && S.open) { f.ring(P.x, A.ground(P.x, P.z), P.z, 0xffe08a, 2.2, 0.5); f.sparkle(P.x, A.ground(P.x, P.z) + 1, P.z, 0xffe08a, 8, 2.5); }
+    if (J.vy > 0 && y - feet > 0.02 && W.top(S, P.x, P.z) < y) return; // still rising past a corner
+    if (y - feet > 0.05) ease = feet - y;
+    land(y);
   }
-  let trailT = 0;
-  function trail(S) {
-    const f = fx(); if (!f || (trailT -= 1) > 0) return;
-    trailT = 2;
-    f.spawn('mote', P.x, A.ground(P.x, P.z) + J.y + 0.7, P.z, { c: S.tint || 0xffe08a, I: 1.3, s: 0.22, s1: 0.02, life: 0.4, fin: 0, fout: 0.8 });
+  function show() { J.y = feet + ease - A.ground(P.x, P.z); }
+
+  // ---------- moving ----------
+  function intent() {
+    if (G.steer) return [G.steer.x, G.steer.z, 1];
+    const ax = axis();
+    if (!ax.x && !ax.y) return [0, 0, 0];
+    const ch = play.ctx.chase, mag = ax.mag ?? 1;
+    if (ch?.on) return [Math.sin(ch.head), Math.cos(ch.head), mag];
+    const c = G.cam.yaw, fx = -Math.sin(c), fz = -Math.cos(c), l = Math.hypot(ax.x, ax.y);
+    return [(fx * ax.y - fz * ax.x) / l, (fz * ax.y + fx * ax.x) / l, mag];
   }
 
-  function perch(mx, mz, dt) {
-    const s = st, S = s.S, aim = mx * S.s + mz * S.c, across = mx * S.c - mz * S.s, moving = !!(mx || mz);
-    s.t += dt; P.vx = P.vz = 0;
-    if (pressed) s.queued = true;
-    const dir = moving && Math.abs(aim) > 0.35 ? Math.sign(aim) : s.dir;
-    if (moving) P.yaw += angDiff(P.yaw, Math.atan2(mx, mz)) * Math.min(1, dt * 12);
-    s.hold = moving && Math.abs(aim) > 0.35 ? s.hold + dt : 0;
-    if (s.t < 0.07) return;
-    if (G.steer) return leap(S, s.dir, s.i + s.dir, 0, s.home);
-    if (s.queued) {
-      // hopping off sideways misses the stones
-      if (moving && Math.abs(aim) < 0.3) return miss(S, s.home, Math.sign(across) || 1);
-      return leap(S, dir, s.i + dir, 0, s.home);
-    }
-    if (s.hold > TUNE.flow) return leap(S, dir, s.i + dir, 0, s.home);
-  }
-
-  // ---------- missing ----------
-  function teeter(S, dir) {
-    const u = clamp(S.u(P.x, P.z), -S.pl + 0.6, S.pr - 0.6), to = S.at(u, -dir * (S.hd - 0.7));
-    st = { mode: 'teeter', S, dir, home: -dir, x0: P.x, z0: P.z, x1: to.x, z1: to.z, t: 0, dur: TUNE.coyote, y0: Math.max(0.15, J.y), u };
-    last.x = P.x; last.z = P.z; early = false; buf = 0;
-    if (!quiet()) play.emotes.show(P.h.obj, 'sweat', 2.1, 0.6, 0.8);
-  }
-  function miss(S, home, side = 0) {
-    const u = S.u(P.x, P.z), v = S.v(P.x, P.z), dir = -home;
-    const to = side ? S.at(u + side * 1.8, v) : S.at(u, v - home * 0.9);
-    const wet = S.wet || S.over || S.kind === 'stones';
-    st = { mode: 'fall', S, dir, home, u, x0: P.x, z0: P.z, x1: to.x, z1: to.z, t: 0, dur: 0.42, wet, depth: clamp(A.ground(P.x, P.z) - S.floor + 0.6, 1, 3.2), back: false };
-    last.x = P.x; last.z = P.z;
-    stats.misses++; note('miss', S);
-    sound('whoosh');
-  }
-  function stumble(dt) {
-    const s = st, S = s.S;
-    s.t += dt; P.vx = P.vz = 0;
-    const k = Math.min(1, s.t / s.dur);
-    if (s.mode === 'teeter') {
-      put(lerp(s.x0, s.x1, k), lerp(s.z0, s.z1, k));
-      if (pressed) { stats.saves++; note('save', S); J.y = 0.1; J.phase = 'air'; leap(S, s.dir, first(S, s.dir), laneU(S, s.u)); return; }
-      if (k >= 1) miss(S, s.home);
-      return;
-    }
-    if (!s.back) {
-      put(lerp(s.x0, s.x1, k), lerp(s.z0, s.z1, k));
-      if (k < 1) return;
-      const f = fx();
-      if (s.wet) { sound('splash'); if (f) splash(f, P.x, S.floor, P.z, 1.1, 0.7); }
-      else { sound('land'); if (f) puffs(f, P.x, S.floor + 0.5, P.z, 0xd8c0a0, 12, 1.4, 1.2, 0.7); }
-      const q = S.spot(s.home, s.u, LAND + 0.6);
-      put(q.x, q.z); P.yaw = S.yaw + (s.home > 0 ? Math.PI : 0);
-      s.back = true; s.t = 0; s.dur = 0.25;
-      if (f) { f.sparkle(P.x, A.ground(P.x, P.z) + 1, P.z, 0xfff0c0, 12, 2.5); f.ring(P.x, A.ground(P.x, P.z), P.z, 0xfff0c0, 1.8, 0.5); }
-      if (!G.autoDialog && !quiet()) toast(s.wet ? 'Splash! Back to the edge for another try.' : 'Whoa! Back to the edge for another try.');
-      return;
-    }
-    if (k >= 1) { st = null; touchDown(); }
-  }
-
-  // ---------- per frame ----------
-  function move(area, mx, mz, dt) {
-    if (area !== A) enter(area);
-    if (!sites.length) return false;
+  function walk(dx, dz, r) {
+    sync();
+    if (!live) return W.move(P, dx, dz, r);
+    if (stepped) return slide(dx, dz, r); // nudged aside by someone
     stepped = true;
-    if (G.campaign?.surfing) { pressed = false; prompt.hide(); return false; }
-    const press = pressed; pressed = false;
-    if (st) {
-      pressed = press;
-      if (st.mode === 'leap') fly(mx, mz, dt);
-      else if (st.mode === 'perch') perch(mx, mz, dt);
-      else stumble(dt);
-      pressed = false;
-      show(mx, mz);
-      return true;
-    }
-    buf -= dt; graceT -= dt;
-    if (done && (done.t -= dt) <= 0) done = null;
-    const z = zoneAt(mx, mz);
-    if (z) { grace = z; graceT = TUNE.coyote; }
+    if (dunk > 0) { P.vx = P.vz = 0; return; }
+    const sp0 = Math.hypot(P.vx, P.vz), dt = sp0 > 1e-3 ? Math.hypot(dx, dz) / sp0 : dt0;
+    let [mx, mz, mag] = intent();
+    const k = G.campaign?.speed(A) || 1;
+    let sp = (held('ShiftLeft', 'ShiftRight') || G.steer ? 11 : 6) * mag * k;
     if (G.steer) {
-      // the autopilot's route is stale for a moment after landing; it must not turn straight back
-      if (z && done?.S === z.S && done.dir !== z.dir) { P.vx = P.vz = 0; show(mx, mz); return true; }
-      if (z) { leap(z.S, z.dir, first(z.S, z.dir), z.u); show(mx, mz); return true; }
-      if (press) J.start(Math.hypot(P.vx, P.vz));
-      show(mx, mz); return false;
+      const o = drive(mx, mz, dt);
+      if (o) { mx = o.x; mz = o.z; sp = o.sp; }
+    } else {
+      pilot = null;
+      // among blocks the pace settles, and a light push on the stick still carries a jump
+      const run = held('ShiftLeft', 'ShiftRight');
+      if (J.airborne && mag) sp = run ? TUNE.dash : Math.max(4, TUNE.pace * mag);
+      else if (W.siteAt(P.x, P.z, 3)) sp = Math.min(sp, run ? 9 : 6);
     }
-    if (press) {
-      if (z) { leap(z.S, z.dir, first(z.S, z.dir), lerp(z.u, z.hit, 0.5)); show(mx, mz); return true; }
-      // coyote time: the edge was left a moment ago
-      if (graceT > 0 && grace && sideOf(grace.S, P.x, P.z) === -grace.dir && (mx * grace.S.s + mz * grace.S.c) * grace.dir > -0.2) {
-        stats.saves++; note('save', grace.S);
-        leap(grace.S, grace.dir, first(grace.S, grace.dir), grace.u); show(mx, mz); return true;
-      }
-      const sp = Math.hypot(P.vx, P.vz), off = stray(mx, mz);
-      if (off) { teeter(off.S, off.dir); show(mx, mz); return true; }
-      if (J.phase === 'air') { if (J.vy < 0) buf = TUNE.buffer; }
-      else if (J.phase !== 'wind') { J.start(sp); early = !!ahead(mx, mz); buf = early ? TUNE.buffer : 0; }
-      else buf = TUNE.buffer;
-    } else if (z && (buf > 0 || (early && J.airborne && J.t < TUNE.catch))) {
-      stats.buffered++; note('buffer', z.S);
-      leap(z.S, z.dir, first(z.S, z.dir), z.u); show(mx, mz); return true;
-    } else if (buf > 0 && !early && (J.phase === '' || J.phase === 'land')) {
-      buf = 0; J.start(Math.hypot(P.vx, P.vz)); early = !!ahead(mx, mz);
-    }
-    if (early) {
-      if (J.phase === '' || J.phase === 'land') early = false;
-      else if (z && z.d < 0.75 && J.airborne && J.vy < 0 && Math.abs(z.u) < z.S.w + 0.3) {
-        if (z.S.open) { teeter(z.S, z.dir); show(mx, mz); return true; }
-        // a late hop at a hurdle still clears it
-        leap(z.S, z.dir, first(z.S, z.dir), z.u); show(mx, mz); return true;
-      }
-    }
-    show(mx, mz);
-    return false;
+    if (J.airborne) {
+      const acc = G.steer && pilot ? 30 : mx || mz ? 9 : 7;
+      P.vx = damp(vx, mx * sp, acc, dt); P.vz = damp(vz, mz * sp, acc, dt);
+    } else if (G.steer && pilot) {
+      P.vx = damp(vx, mx * sp, sp ? 16 : 30, dt); P.vz = damp(vz, mz * sp, sp ? 16 : 30, dt);
+    } else if (sp0 > sp && sp > 0) { P.vx *= sp / sp0; P.vz *= sp / sp0; }
+    vx = P.vx; vz = P.vz;
+    slide(P.vx * dt, P.vz * dt, r);
+    if (G.steer && pilot && (mx || mz)) P.yaw += angDiff(P.yaw, Math.atan2(mx, mz)) * Math.min(1, dt * 12);
   }
 
-  function show(mx, mz) {
-    let S = null, text = '';
-    if (!st) { const z = zoneAt(mx, mz) || zoneAt(0, 0, true); if (z) { S = z.S; text = S.label; } }
-    else if (st.mode === 'perch') { S = st.S; text = 'Hop to the next stone'; }
-    else if (st.mode === 'teeter') { S = st.S; text = 'Jump now!'; }
-    for (const q of sites) q.hot = q === S || (st?.S === q);
-    if (S && !G.noRender && !G.trailer) prompt.show(text); else prompt.hide();
+  function slide(dx, dz, r) {
+    const n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.2));
+    for (let i = 0; i < n; i++) {
+      W.ghost = true; W.move(P, dx / n, dz / n, r); W.ghost = false;
+      const lim = feet + (J.airborne ? catchOf(J.vy) : TUNE.step);
+      for (let it = 0; it < 2; it++) for (const b of S.blocks) {
+        if (b.top <= lim && !b.wall) continue;
+        if (Math.abs(P.x - b.x) > b.ext + 1 || Math.abs(P.z - b.z) > b.ext + 1) continue;
+        const ox = P.x, oz = P.z;
+        // never shove out someone whose centre is already over the top
+        if (!b.wall && dist(b, ox, oz) < 0) continue;
+        if (pushOut(b, P, TUNE.body) && !A.inside(P.x, P.z)) { P.x = ox; P.z = oz; }
+      }
+    }
+    mark();
+  }
+
+  // ---------- rewards up high ----------
+  function gate() {
+    for (const n of G.npcs) if (n.perch !== undefined) n.off = !live || Math.abs(n.perch - feet) > 0.45;
+  }
+
+  // ---------- autopilot ----------
+  /** Steers the autopilot over blocks and presses jump for it. Returns null to leave it alone. */
+  function drive(mx, mz, dt) {
+    if (!mx && !mz) return null;
+    const goal = globalThis.DBG?.cur; // the autopilot's destination
+    if (!goal) return null;
+    if (pilot && (pilot.S !== S || Math.hypot(goal.x - pilot.gx, goal.z - pilot.gz) > 3)) pilot = null;
+    if (!pilot || (!pilot.hop && !J.airborne && J.phase !== 'wind' && (pilot.t -= dt) <= 0)) {
+      if (!pilot && (idle -= dt) > 0) return null;
+      const to = W.siteAt(P.x, P.z, 3.5) && exitFor(goal);
+      const path = to && (W.blockAt(S, P.x, P.z, TUNE.foot) || !clear(A, S, P, to) || crosses(to)) ? plan(A, S, P, to) : null;
+      if (!path?.length) { pilot = null; idle = 0.25; return null; }
+      pilot = { S, path, i: 0, t: 2, gx: goal.x, gz: goal.z, stop: to === goal, stall: 0, lx: P.x, lz: P.z };
+    }
+    const { path } = pilot;
+    if (pilot.hop) {
+      if (J.airborne || J.phase === 'wind') {
+        const h = pilot.hop, dx = h.x - P.x, dz = h.z - P.z, d = Math.hypot(dx, dz);
+        // time left until the feet come down to the landing
+        const up = feet - h.y, vy = J.phase === 'wind' ? V0 : J.vy, t = Math.max(0.08, (vy + Math.sqrt(Math.max(0, vy * vy + 2 * GRAV * up))) / GRAV);
+        return d < 0.05 ? { x: 0, z: 0, sp: 0 } : { x: dx / d, z: dz / d, sp: Math.min(9, d / t) };
+      }
+      pilot.hop = null; pilot.t = 0;
+      return { x: 0, z: 0, sp: 0 };
+    }
+    while (pilot.i < path.length && !path[pilot.i].jump && Math.hypot(path[pilot.i].x - P.x, path[pilot.i].z - P.z) < 0.35) pilot.i++;
+    if (pilot.i >= path.length) {
+      if (pilot.stop) { pilot.t = 0.5; return { x: 0, z: 0, sp: 0 }; }
+      pilot = null; return null;
+    }
+    const q = path[pilot.i];
+    pilot.stall = Math.hypot(P.x - pilot.lx, P.z - pilot.lz) < 0.5 * dt ? pilot.stall + dt : 0; pilot.lx = P.x; pilot.lz = P.z;
+    if (pilot.stall > 0.4) { pilot = null; idle = 0; return { x: 0, z: 0, sp: 0 }; }
+    if (q.jump) {
+      if (J.airborne) return { x: 0, z: 0, sp: 0 };
+      pilot.hop = q; pilot.i++; stats.auto++;
+      jump(5);
+      return { x: 0, z: 0, sp: 0 };
+    }
+    let k = pilot.i;
+    while (k + 1 < path.length && k < pilot.i + 3 && !path[k + 1].jump && Math.abs(path[k + 1].y - q.y) < 0.1) k++;
+    const a = path[k], dx = a.x - P.x, dz = a.z - P.z, d = Math.hypot(dx, dz) || 1;
+    const next = path[k + 1];
+    return { x: dx / d, z: dz / d, sp: next?.jump || (!next && pilot.stop) ? clamp(d * 6, 1.5, 6) : 6 };
+  }
+  const crosses = (to) => {
+    const d = Math.hypot(to.x - P.x, to.z - P.z);
+    for (let i = 0; i <= d; i += 0.5) { const x = lerp(P.x, to.x, i / (d || 1)), z = lerp(P.z, to.z, i / (d || 1)); if (S.blocks.some((b) => dist(b, x, z) < 0.6)) return true; }
+    return false;
+  };
+  /** Where the autopilot wants to be inside or just past this site. */
+  function exitFor(goal) {
+    const [u0, v0, u1, v1] = S.box, m = 3.6;
+    const inside = (q) => { const u = S.u(q.x, q.z), v = S.v(q.x, q.z); return u > u0 - m && u < u1 + m && v > v0 - m && v < v1 + m; };
+    if (inside(goal)) return goal;
+    const route = findPath(A, P, goal);
+    for (const q of route) if (!inside(q)) return q;
+    return route.length ? route[route.length - 1] : goal;
   }
 
   // ---------- the partner ----------
   function follow(f, dt) {
-    if (dt <= 0) return !!hop;
-    if (hop && (hop.f !== f || Math.hypot(f.x - hop.x, f.z - hop.z) > 0.05)) hop = null;
-    if (!hop) {
-      // where the player is, or is about to be
-      const tx = st?.mode === 'leap' ? st.x1 : P.x, tz = st?.mode === 'leap' ? st.z1 : P.z;
-      for (const S of sites) {
-        if (Math.abs(f.x - S.x) > S.bound + 14 || Math.abs(f.z - S.z) > S.bound + 14) continue;
-        const fu = S.u(f.x, f.z), fv = S.v(f.x, f.z), tu = S.u(tx, tz), tv = S.v(tx, tz);
-        if (fu < -S.left - 3 || fu > S.right + 3 || tu < -S.left - 6 || tu > S.right + 6) continue;
-        const stuck = inBand(S, f.x, f.z, 0.1);
-        let goal = tv < 0 ? -1 : 1;
-        if (st?.S === S) {
-          if (st.mode === 'teeter' || st.mode === 'fall') continue;
-          goal = st.dir;
-          // over a chain of stones the partner waits until the player is committed
-          const n = S.perches.length, done = (st.dir > 0 ? st.i + 1 : n - st.i) / (n + 1);
-          if (n && done < 0.5) continue;
+    if (dt <= 0) return !!pal?.hop;
+    if (!pal || pal.f !== f) pal = { f, hop: null, own: false, x: f.x, z: f.z, path: null, goal: null };
+    if (Math.hypot(f.x - pal.x, f.z - pal.z) > 0.05) { pal.hop = null; pal.path = pal.goal = null; }
+    const s = W.siteAt(f.x, f.z, 4) || (live ? W.siteAt(P.x, P.z, 4) : null);
+    if (!s) { pal.own = false; pal.hop = null; pal.path = pal.goal = null; pal.x = f.x; pal.z = f.z; return false; }
+    if (pal.hop) { hopAlong(f, dt); return true; }
+
+    const onBlock = W.top(s, f.x, f.z) > -Infinity, d = Math.hypot(P.x - f.x, P.z - f.z);
+    const settled = !J.airborne && dunk <= 0;
+    const apart = !clear(A, s, f, P);
+    if (!onBlock && !apart) { pal.own = false; pal.path = pal.goal = null; base.follow(f, dt); pal.x = f.x; pal.z = f.z; return true; }
+
+    pal.own = true;
+    f.goal = f.act = null; f.idle = 0;
+    const want = 1.1 + f.r * 0.6;
+    let moving = 0;
+    if (pal.goal && Math.hypot(P.x - pal.px, P.z - pal.pz) > 1) { pal.goal = null; pal.path = null; }
+    if (settled && !pal.goal && (apart || d > want + 1 || d < 0.6)) { pal.goal = beside(s, f, want); pal.px = P.x; pal.pz = P.z; pal.path = null; }
+    if (settled && pal.goal) {
+      if (!pal.path) { pal.path = plan(A, s, f, pal.goal) || []; pal.i = 0; }
+      const path = pal.path;
+      while (pal.i < path.length && !path[pal.i].jump && Math.hypot(path[pal.i].x - f.x, path[pal.i].z - f.z) < 0.3) pal.i++;
+      const q = path[pal.i];
+      if (q) {
+        const y0 = W.y(s, f.x, f.z);
+        if (q.jump || Math.abs(q.y - y0) > TUNE.step) {
+          // carry on to a spot with some room
+          let k = pal.i;
+          while (k + 1 < path.length && k < pal.i + 3 && !path[k + 1].jump && Math.abs(path[k + 1].y - q.y) < 0.1) k++;
+          const e = path[k], len = Math.hypot(e.x - f.x, e.z - f.z);
+          pal.hop = { x0: f.x, z0: f.z, y0, x1: e.x, z1: e.z, y1: e.y, t: 0, dur: clamp(0.3 + len * 0.08, 0.35, 0.6), h: 0.45 + Math.max(0, e.y - y0) * 0.5 };
+          pal.i = k + 1; stats.follows++;
+          hopAlong(f, dt); return true;
         }
-        if (!stuck && (fv < 0 ? -1 : 1) === goal) continue;
-        if (Math.abs(fv) > S.hd + 12 || Math.abs(tv) > S.hd + 16) continue;
-        const u = laneU(S, lerp(fu, tu, 0.5) + (tu > 0 ? -1 : 1) * 0.9, 0.4);
-        const from = S.spot(-goal, u, 0.9, 0.3), to = S.spot(goal, u, LAND + 0.3, 0.3);
-        const pts = [from, ...(goal > 0 ? S.perches : [...S.perches].reverse()), to];
-        hop = { f, S, pts, k: 0, t: 0, run: 0, x: f.x, z: f.z, wait: 0.12 };
-        f.goal = f.act = null; f.hop = 0; f.busyT = 0; f.c.stop?.();
-        stats.follows++;
-        break;
-      }
-      if (!hop) return false;
+        const dx = q.x - f.x, dz = q.z - f.z, l = Math.hypot(dx, dz) || 1, st = Math.min(l, clamp(d * 2.5, 4, 11) * dt);
+        f.x += (dx / l) * st; f.z += (dz / l) * st; moving = st / dt;
+        f.yaw += angDiff(f.yaw, Math.atan2(dx, dz)) * Math.min(1, dt * 12);
+      } else if (apart && d > 4) {
+        if ((pal.lost = (pal.lost || 0) + dt) > 1.5) { pal.lost = 0; f.x = pal.goal.x; f.z = pal.goal.z; }
+      } else pal.lost = 0;
     }
-    const h = hop, c = f.c;
-    let y = 0, sq = 0;
-    if (h.k === 0) {
-      const p = h.pts[0], dx = p.x - f.x, dz = p.z - f.z, d = Math.hypot(dx, dz);
-      h.run += dt; h.wait -= dt;
-      if (h.wait <= 0) {
-        const step = Math.min(d, 13 * dt);
-        if (d > 1e-3) { f.x += (dx / d) * step; f.z += (dz / d) * step; f.yaw += angDiff(f.yaw, Math.atan2(dx, dz)) * Math.min(1, dt * 14); }
-        if (d < 0.5 || h.run > 0.9) { h.pts[0] = { x: f.x, z: f.z }; h.k = 1; }
-      }
-      c.move = damp(c.move, 1, 10, dt);
-    } else {
-      const a = h.pts[h.k - 1], b = h.pts[h.k], d = Math.hypot(b.x - a.x, b.z - a.z), chain = h.pts.length > 2;
-      const dur = chain ? 0.36 : clamp(0.45 + d * 0.04, 0.55, 0.85), top = chain ? 0.9 : clamp(0.9 + d * 0.1, 1.2, 1.8);
-      h.t += dt / dur;
-      const k = Math.min(1, h.t);
-      f.x = lerp(a.x, b.x, k); f.z = lerp(a.z, b.z, k);
-      y = 4 * k * (1 - k) * top; sq = -0.1 * Math.sin(k * Math.PI);
-      if (d > 0.1) f.yaw += angDiff(f.yaw, Math.atan2(b.x - a.x, b.z - a.z)) * Math.min(1, dt * 16);
-      c.move = damp(c.move, 0.3, 10, dt);
-      if (k >= 1) {
-        h.k++; h.t = 0;
-        if (h.k >= h.pts.length) { hop = null; f.vx = f.vz = f.sp = 0; f.idle = 0; play.ctx.land?.(f); }
-      }
-    }
-    h.x = f.x; h.z = f.z;
-    c.update(dt);
-    c.obj.position.set(f.x, A.ground(f.x, f.z) + y, f.z);
-    c.obj.rotation.set(0, f.yaw, 0, 'YXZ');
-    c.obj.scale.set(f.base * (1 + sq * 0.6), f.base * (1 - sq), f.base * (1 + sq * 0.6));
+    if (!moving) f.yaw += angDiff(f.yaw, Math.atan2(P.x - f.x, P.z - f.z)) * Math.min(1, dt * 4);
+    f.vx = f.vz = 0; f.sp = moving;
+    pose(f, dt, W.y(s, f.x, f.z), moving > 0 ? 1 : 0, 0);
     return true;
   }
-
-  /** Distance covered by leaps, handed out in small portions once the player is back on a bank. */
-  function strode() {
-    if (st || G.busy || leapt <= 0) return 0;
-    const d = Math.min(leapt, 4); leapt -= d;
-    return d;
+  /** A spot near the player on the same level, off to one side of the view. */
+  function beside(s, f, r) {
+    const y = W.y(s, P.x, P.z), c = G.cam.yaw;
+    for (const k of [1, 0.75, 1.4]) for (const o of [1.4, -1.4, 2.1, -2.1, 0.8, -0.8, 2.8, -2.8]) {
+      const a = c + o * (f.side || 1), q = { x: P.x + Math.sin(a) * r * k, z: P.z + Math.cos(a) * r * k };
+      if (A.inside(q.x, q.z) && !W.solid(q.x, q.z, 0.3) && Math.abs(W.y(s, q.x, q.z) - y) < 0.2 && clear(A, s, P, q) && (W.top(s, q.x, q.z, -0.3) > -Infinity || (W.top(s, P.x, P.z) === -Infinity && !W.wet(s, q.x, q.z)))) return q;
+    }
+    return { x: P.x, z: P.z };
+  }
+  function hopAlong(f, dt) {
+    const h = pal.hop; h.t += dt / h.dur;
+    const k = Math.min(1, h.t);
+    f.x = lerp(h.x0, h.x1, k); f.z = lerp(h.z0, h.z1, k);
+    if (Math.hypot(h.x1 - h.x0, h.z1 - h.z0) > 0.1) f.yaw += angDiff(f.yaw, Math.atan2(h.x1 - h.x0, h.z1 - h.z0)) * Math.min(1, dt * 16);
+    pose(f, dt, lerp(h.y0, h.y1, k) + 4 * k * (1 - k) * h.h, 0.3, -0.1 * Math.sin(k * Math.PI));
+    if (k >= 1) { pal.hop = null; play.ctx.land?.(f); }
+  }
+  function pose(f, dt, y, mv, sq) {
+    const c = f.c;
+    c.move = damp(c.move, mv, 10, dt); c.update(dt);
+    c.obj.position.set(f.x, y, f.z);
+    c.obj.rotation.set(0, f.yaw, 0, 'YXZ');
+    c.obj.scale.set(f.base * (1 + sq * 0.6), f.base * (1 - sq), f.base * (1 + sq * 0.6));
+    pal.x = f.x; pal.z = f.z;
   }
 
-  return { move, strode };
+  let hooked = false;
+  return {
+    move(R) {
+      sync();
+      if (hooked) return;
+      hooked = true;
+      // no wild encounters on top of blocks
+      const enc = R.encAt;
+      R.encAt = (a) => (live && W && a === A && W.top(S, P.x, P.z, TUNE.foot) > -Infinity ? null : enc(a));
+    },
+  };
 }

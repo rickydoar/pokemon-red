@@ -314,7 +314,7 @@ function updateWorld(dt) {
     if (!G.busy) autoDoor(mx, mz);
     if (!G.busy) { const t = trigger(A.id, P); if (t) script(t); }
     if (!G.busy && graceT < 2.5) { const n = spotter(A, P); if (n) script(() => approach(n)); }
-    poisonWalk((moving > 0.5 ? Math.min(moving, Math.hypot(P.vx, P.vz)) * dt : 0) + camp.jumps.strode());
+    poisonWalk(moving > 0.5 ? Math.min(moving, Math.hypot(P.vx, P.vz)) * dt : 0);
     G.target = G.busy ? null : findTarget();
     promptEl.classList.toggle('on', !!G.target);
     if (G.target) { const l = labelOf(G.target); if (promptEl.dataset.l !== l) { promptEl.dataset.l = l; promptEl.innerHTML = `<kbd>E</kbd> ${esc(l)}`; } if (hit('KeyE', 'Enter')) interact(G.target); }

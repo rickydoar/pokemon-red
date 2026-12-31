@@ -1,17 +1,13 @@
 import * as THREE from 'three';
 import { G } from '../../state.js';
-import { clamp, lerp, noise } from '../../core.js';
+import { lerp } from '../../core.js';
 import { shader } from '../../hd/shared.js';
-import { sag } from '../../hd/town/kit.js';
-import { bush, flower, leaf, lantern, FLOWERS, PAL } from '../../hd/town/parts.js';
-import { crate, barrel, hayBale } from '../../hd/town/props.js';
-import { Kit, FX, CFX, TAU, HP, seg, count, mix, curve, solid, boulder, limb } from '../build/traversal/kit.js';
-import { PREMULT } from '../build/traversal/fx.js';
-import { pitD, crackHalf } from './shape.js';
+import { bush, flower, leaf, stoneWall, FLOWERS, PAL } from '../../hd/town/parts.js';
+import { Kit, FX, CFX, TAU, HP, seg, count, mix, mul, solid, boulder, limb } from '../build/traversal/kit.js';
+import { poolHalf } from './shape.js';
 
-// Models for jump crossings. Each look builds in the crossing's frame: x across, z along, y in world height.
-
-const GOLD = 0xffc83a;
+// Models for jump obstacles. Each block is drawn in its own frame: x across, z along, y = 0 on its top
+// and `H` metres of body below, down into the ground.
 
 // ---------- water ----------
 const WVS = 'varying vec2 vU; varying vec3 vW; void main(){ vU = uv; vec4 w = modelMatrix*vec4(position,1.); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }';
@@ -35,50 +31,23 @@ void main(){
   c *= .55 + .45*clamp(dot(uSunCol, vec3(.33))*.45 + .3, 0., 1.);
   gl_FragColor = vec4(hdFog(hdDim(c), vW), 1.);
 }`;
-const MFS = `varying vec2 vU; varying vec3 vW; uniform vec3 uC; uniform float uA;
-void main(){ float n = texture2D(uNoise, vU*vec2(.08,.2)+vec2(uTime*.02,0.)).r;
-  float a = smoothstep(1.,.2,abs(vU.y))*(.35+.65*n)*uA; gl_FragColor = vec4(hdDim(uC)*a, a); }`;
 
-/** Half depth of the pit at lateral offset u. */
-function halfAt(S, u, sg) {
-  if (S.dry) return crackHalf(S, u, sg);
-  let lo = 0, hi = S.hd + 1.5;
-  if (pitD(S, u, 0) >= 0) return 0;
-  for (let i = 0; i < 10; i++) { const m = (lo + hi) / 2; if (pitD(S, u, sg * m) < 0) lo = m; else hi = m; }
-  return lo;
-}
-function sheet(S, y, grow, mat) {
-  const pos = [], uv = [], idx = [], u0 = -S.pl - S.tail, u1 = S.pr + S.tail, n = Math.ceil((u1 - u0) / 0.8);
+function water(S, shallow, deep, flow) {
+  const P = S.pool, pos = [], uv = [], idx = [], u1 = P.w + P.tail, n = Math.ceil((u1 * 2) / 0.8);
   for (let i = 0; i <= n; i++) {
-    const u = lerp(u0, u1, i / n);
-    for (const sg of [-1, 1]) { const v = sg * (halfAt(S, u, sg) + grow); pos.push(S.wx(u, v), y, S.wz(u, v)); uv.push(u, sg); }
+    const u = lerp(-u1, u1, i / n), h = poolHalf(P, u) + 1.0;
+    for (const sg of [-1, 1]) { const v = P.v + sg * h; pos.push(S.wx(u, v), S.water, S.wz(u, v)); uv.push(u, sg); }
     if (i) { const b = i * 2; idx.push(b - 2, b - 1, b + 1, b - 2, b + 1, b); }
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
-  const m = new THREE.Mesh(g, mat); m.userData.noReflect = true;
+  const m = new THREE.Mesh(g, shader({ vertexShader: WVS, fragmentShader: WFS, side: THREE.DoubleSide,
+    uniforms: { uShallow: { value: new THREE.Color(shallow) }, uDeep: { value: new THREE.Color(deep) }, uFlow: { value: flow } } }));
+  m.userData.noReflect = true;
   return m;
 }
-const water = (S, shallow, deep, flow = 0.8) => sheet(S, S.floor, 1.3, shader({ vertexShader: WVS, fragmentShader: WFS, side: THREE.DoubleSide,
-  uniforms: { uShallow: { value: new THREE.Color(shallow) }, uDeep: { value: new THREE.Color(deep) }, uFlow: { value: flow } } }));
-const mist = (S, y, col, a) => { const m = sheet(S, y, 0.3, shader({ ...PREMULT, vertexShader: WVS, fragmentShader: MFS, uniforms: { uC: { value: new THREE.Color(col) }, uA: { value: a } } })); m.renderOrder = 3; return m; };
 
 // ---------- shared pieces ----------
-/** A post with a pennant, marking the corner of a takeoff. */
-function marker(K, x, y, z, { wood = PAL.timber, flag = GOLD, h = 1.5, lamp = false } = {}) {
-  K.mat(wood, 'wood'); K.cyl(x, y - 0.4, z, 0.1, 0.08, h + 0.4, seg(8, 5));
-  K.mat(PAL.rope, 'rope'); K.cyl(x, y + h - 0.45, z, 0.105, 0.105, 0.12, 6, { b: 0 });
-  if (lamp) { lantern(K, x, y + h + 0.25, z, 1.3); return; }
-  K.mat(flag, 'plain', CFX.enamel); K.ball(x, y + h + 0.05, z, 0.11, 0.11, 0.11, 8, 5);
-  K.mat(flag, 'cloth', FX.cloth);
-  const prev = K.swayFn; K.swayFn = (a) => Math.max(0, a - x) * 0.12;
-  K.grid(4, 1, (s, t) => [x + s * 0.7, y + h - 0.05 - t * 0.4 * (1 - s) - s * 0.2, z + Math.sin(s * 4) * 0.05], { two: true });
-  K.swayFn = prev;
-}
-function corners(C, o) {
-  const { K, S, g } = C;
-  for (const sg of [-1, 1]) for (const sd of [-1, 1]) { const x = sd * (S.w + 0.35), z = sg * (S.hd + 0.9); marker(K, x, Math.max(g(x, z), S.over ? S.floor : -1e9), z, o); }
-}
 function reeds(K, x, y, z, n = 7, h = 1.4, col = 0x6a9a40) {
   for (let i = 0, m = count(n, 3); i < m; i++) {
     const a = K.R() * TAU, d = K.rnd(0, 0.4), px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d, hh = h * K.rnd(0.6, 1.1);
@@ -114,392 +83,238 @@ function slab(K, x, y, z, r, col, { depth = 2.5, moss = 0, mossCol = 0x6a9a40, n
   K.grid(m, rows.length - 1, (s, t) => { const q = rows[Math.round(t * (rows.length - 1))], a = s * TAU, rr = rad(a) * q[0]; return [x + Math.cos(a) * rr, y + q[1], z + Math.sin(a) * rr, q[2]]; }, { su: 3, sv: 2 });
   if (moss) { K.mat(mossCol, 'leaf'); for (let i = 0; i < 3; i++) { const a = ph + i * 0.7; K.ball(x + Math.cos(a) * r * 0.8, y - 0.02, z + Math.sin(a) * r * 0.8, r * 0.3 * moss, 0.06, r * 0.25 * moss, 7, 4); } }
 }
-/** Calls fn(x, z, sg) along both lips of a pit. */
-function lips(S, step, fn, { skip = 0, out = 0.2 } = {}) {
-  for (const sg of [-1, 1]) for (let u = -S.pl - S.tail * 0.8; u <= S.pr + S.tail * 0.8; u += step) {
-    if (Math.abs(u) < skip) continue;
-    fn(u, sg * (halfAt(S, u, sg) + out), sg);
+
+/** Runs fn(length) in the frame of each side of a box, with +z pointing out of that side. */
+function sides(K, w, d, fn) {
+  for (let i = 0; i < 4; i++) {
+    const L = i % 2 ? d : w, o = (i % 2 ? w : d) / 2;
+    K.push(0, 0, 0, i * HP); K.push(0, 0, o); fn(L, i); K.pop(); K.pop();
   }
 }
-/** Calls fn(x0, x1, sd) for each flank beside the lane. */
-function flanks(S, fn, extra = 0.6) {
-  if (S.left > S.w + 0.3) fn(-S.left - extra, -S.w, -1);
-  if (S.right > S.w + 0.3) fn(S.w, S.right + extra, 1);
-}
-/** Calls fn(x, sd, z) along any stretch of barrier beyond the ends of a pit. */
-function wings(S, step, fn) {
-  for (const [ax, az, bx, bz] of S.walls || []) {
-    const n = Math.ceil(Math.hypot(bx - ax, bz - az) / step);
-    for (let i = 0; i <= n; i++) { const x = lerp(ax, bx, i / n), z = lerp(az, bz, i / n); fn(S.u(x, z), 0, S.v(x, z)); }
+/** Splits a length into about `size` pieces: fn(centre, width, i). */
+function tiles(L, size, fn) { const n = Math.max(1, Math.round(L / size)), s = L / n; for (let i = 0; i < n; i++) fn(-L / 2 + (i + 0.5) * s, s, i); }
+/** A solid body filling the block below its top. */
+const body = (K, b, H, col, tex, inset = 0, drop = 0) => { K.mat(col, tex); K.box(0, -(H + drop) / 2, 0, b.w - inset * 2, H - drop, b.d - inset * 2, { ao: 0.35, skip: 'y' }); };
+
+function crateBox(K, x, y, z, w, h, d, col) {
+  K.mat(K.vary(col, 0.08), 'planks'); K.box(x, y + h / 2, z, w - 0.05, h - 0.03, d - 0.05, { b: 0.01, grain: 0 });
+  K.mat(mul(col, 0.8), 'wood'); const e = 0.1, ox = w / 2 - e / 2, oz = d / 2 - e / 2;
+  for (const a of [-1, 1]) for (const c of [-1, 1]) {
+    K.box(x + a * ox, y + h / 2, z + c * oz, e, h, e, { b: 0.012 });
+    K.box(x, y + h / 2 + a * (h / 2 - e / 2), z + c * oz, w - e, e * 0.98, e * 0.98, { b: 0.012 });
+    K.box(x + a * ox, y + h / 2 + c * (h / 2 - e / 2), z, e * 0.98, e * 0.98, d - e, { b: 0.012 });
   }
-  for (const [sd, a, b] of [[-1, S.pl, S.left], [1, S.pr, S.right]]) if (b > a + 0.5) for (let q = a + S.tail * 0.5; q <= b + 1; q += step) fn(sd * q, sd, 0);
-}
-/** The two broken ends of a footbridge. */
-function stubs(C, { wood = [0xc89460, 0xb07c4c, 0xd2a06c], beam = 0x7e5c40, rail = 'rope', paint = 0xc8553a, hw = 1.6, reach = 0.9 } = {}) {
-  const { K, S, g } = C;
-  for (const sg of [-1, 1]) {
-    const y = Math.max(g(0, sg * (S.hd + 2.2)), S.bank(0, sg)) + 0.08, z0 = sg * (S.hd + 2.0), z1 = sg * (S.hd - reach);
-    const n = Math.round(Math.abs(z1 - z0) / 0.36);
-    for (let i = 0; i < n; i++) {
-      const t = i / (n - 1), z = lerp(z0, z1, t), broken = t > 0.6;
-      if (broken && i % 2 && t > 0.8) continue;
-      const w = hw * 2 * (broken ? K.rnd(0.55, 0.95) : 1), off = broken ? K.rnd(-0.5, 0.5) : 0;
-      K.mat(K.vary(K.pick(wood), 0.07), 'wood');
-      K.rbox(off, y - (broken ? (t - 0.6) * 0.5 : 0) - (t < 0.2 ? 0.06 : 0), z, w, 0.1, 0.32, 0, K.rnd(-0.03, 0.03) * (broken ? 5 : 1), broken ? K.rnd(-0.08, 0.08) : 0, { b: 0.02 });
-    }
-    for (const sd of [-1, 1]) {
-      const x = sd * (hw + 0.05), len = reach * K.rnd(0.6, 1.3);
-      K.mat(beam, 'wood'); K.beam([x * 0.8, y - 0.16, z0], [x * 0.8, y - 0.2, sg * (S.hd - len)], 0.18, 0.22);
-      K.beam([x * 0.8, y - 0.2, sg * (S.hd - len * 0.7)], [x * 0.8, y - 1.4, sg * (S.hd + 0.4)], 0.14, 0.14);
-      const pz = sg * (S.hd + 0.35);
-      K.mat(beam, 'wood'); K.box(x, y + 0.1, pz, 0.22, 2.2, 0.22); K.box(x, y + 0.4, z0, 0.2, 1.3, 0.2);
-      K.mat(paint, 'plain', CFX.enamel); K.box(x, y + 1.25, pz, 0.3, 0.12, 0.3); K.box(x, y + 1.08, z0, 0.26, 0.1, 0.26);
-      if (rail === 'rope') {
-        K.mat(PAL.rope, 'rope'); K.tube(sag([x, y + 1.0, z0], [x, y + 1.05, pz], 0.18, 6), 0.035, 5);
-        K.tube(curve([[x, y + 1.05, pz], [x, y + 0.7, pz - sg * 0.5], [x * 0.95, y - 0.4, pz - sg * 0.8], [x * 0.9, y - 1.5, pz - sg * 0.75]], 8), 0.035, 5);
-      } else {
-        K.mat(paint, 'plain', CFX.enamel); K.beam([x, y + 0.95, z0], [x, y + 1.05, pz], 0.1, 0.1);
-        K.beam([x, y + 1.05, pz], [x, y + 0.6, pz - sg * 0.8], 0.1, 0.1);
-        K.mat(0xf4f0e6, 'plain', CFX.enamel); K.beam([x, y + 0.5, z0], [x, y + 0.55, pz], 0.07, 0.07);
-      }
-    }
-    // a plank left hanging
-    K.mat(wood[0], 'wood'); K.rbox(K.rnd(-0.6, 0.6), y - 0.7, z1 - sg * 0.1, 1.6, 0.08, 0.3, 0.3, 0.2, 1.1 * sg, { b: 0.02 });
-  }
-}
-/** One flat facet turned toward `to`. */
-function facet(K, a, b, c, to, k) {
-  const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
-  let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-  const l = Math.hypot(nx, ny, nz); if (l < 1e-6) return;
-  const f = ((nx * to[0] + ny * to[1] + nz * to[2]) < 0 ? -1 : 1) / l;
-  K.face([a, b, c], [nx * f, ny * f, nz * f], k);
-}
-/** Chiselled strata lining both walls of a chasm, falling away into the dark. */
-function lining(C, cols, { lip = cols[0], turf = null } = {}) {
-  const { K, S, g } = C, u0 = -S.pl - S.tail, u1 = S.pr + S.tail, n = Math.ceil((u1 - u0) / (seg(10) < 8 ? 1.3 : 0.85));
-  // [depth fraction, inset, shade]
-  const prof = [[0, 0, 1.08], [0.14, 0.16, 0.95], [0.2, 0.06, 0.72], [0.4, 0.34, 0.6], [0.46, 0.26, 0.42], [0.7, 0.6, 0.3], [1, 0.95, 0.12]];
-  const R = prof.length - 1, floor = S.floor + 0.05;
-  for (const sg of [-1, 1]) {
-    const to = [0, 0.15, -sg];
-    const M = [];
-    for (let i = 0; i <= n; i++) {
-      const u = lerp(u0, u1, i / n), h = crackHalf(S, u, sg), top = g(u, sg * h) + 0.04, col = [];
-      const end = Math.min(1, h / S.hd), lane = Math.abs(u) < S.w ? 0.5 : 1;
-      for (let r = 0; r <= R; r++) {
-        const [t, ins] = prof[r], mid = r > 0 && r < R;
-        const du = mid && i > 0 && i < n ? K.rnd(-0.25, 0.25) : 0, dt = mid ? K.rnd(-0.035, 0.035) : 0;
-        const push = r ? (ins + K.rnd(-0.1, 0.28) * lane) * end : 0;
-        col.push([u + du, lerp(top, floor, t + dt), sg * Math.max(0, h - push)]);
-      }
-      M.push(col);
-    }
-    for (let i = 0; i < n; i++) {
-      const A = M[i], B = M[i + 1];
-      for (let r = 0; r < R; r++) {
-        const k0 = prof[r][2], k1 = prof[r + 1][2], j = K.rnd(0.9, 1.08);
-        K.mat(K.vary(cols[Math.floor(r / 2) % cols.length], 0.08), 'stone');
-        facet(K, A[r], B[r], B[r + 1], to, [k0 * j, k0 * j, k1 * j]);
-        facet(K, A[r], B[r + 1], A[r + 1], to, [k0 * j, k1 * j, k1 * j]);
-      }
-      // a ragged rim hides the seam with the ground
-      const back = (p, d) => { const v = p[2] + sg * d; return [p[0], g(p[0], v) + (d > 0.4 ? 0.0 : 0.05), v]; };
-      const d0 = 0.45 + noise(A[0][0] * 1.3, sg * 4) * 0.7, d1 = 0.45 + noise(B[0][0] * 1.3, sg * 4) * 0.7;
-      const a1 = back(A[0], d0), b1 = back(B[0], d1), up = [0, 1, 0];
-      const green = turf && C.green(A[0][0], a1[2] + sg * 1.5);
-      K.mat(K.vary(green ? turf : lip, 0.06), green ? 'plain' : 'stone');
-      facet(K, A[0], B[0], b1, up, [1.05, 1.05, 0.95]); facet(K, A[0], b1, a1, up, [1.05, 0.95, 0.95]);
-      const a2 = [a1[0], a1[1] - 0.4, a1[2] + sg * 0.3], b2 = [b1[0], b1[1] - 0.4, b1[2] + sg * 0.3];
-      facet(K, a1, b1, b2, [0, 0.5, sg], 0.9); facet(K, a1, b2, a2, [0, 0.5, sg], 0.9);
-    }
-    // blocks jutting from the wall
-    for (let u = -S.pl; u < S.pr; u += K.rnd(1.6, 3) / (seg(10) < 8 ? 0.6 : 1)) {
-      const h = crackHalf(S, u, sg), t = K.rnd(0.2, 0.6), r = K.rnd(0.5, 0.9);
-      boulder(K, u, lerp(g(u, sg * h), floor, t), sg * (h - 0.25 - t * 0.6), r * 1.3, r * 0.7, r * 0.6, K.pick(cols), { ry: K.rnd(-0.3, 0.3), dark: lerp(0.95, 0.4, t) });
-    }
-  }
-  K.mat(cols[cols.length - 1], 'plain');
-  K.grid(n, 1, (s, t) => { const u = lerp(u0 - 1, u1 + 1, s), sg = t ? 1 : -1; return [u, floor, sg * (crackHalf(S, u, sg) + 1.2), 0.12]; });
-}
-function rubble(C, col, n = 14) {
-  const { K, S, g } = C;
-  for (let i = 0, m = count(n, 5); i < m; i++) {
-    const u = K.rnd(-S.pl, S.pr), v = K.rnd(-0.4, 0.4) * S.hd, r = K.rnd(0.3, 0.8);
-    boulder(K, u, S.floor + r * 0.3, v, r, r * 0.7, r, col, { dark: 0.25 });
-  }
-}
-function log(K, x0, x1, y, z, r, bark = 0x7a5a40, { g, moss = 0 } = {}) {
-  const n = Math.max(3, Math.ceil((x1 - x0) / 1.2)), pts = [];
-  for (let i = 0; i <= n; i++) { const x = lerp(x0, x1, i / n); pts.push([x, (g ? g(x, z) : y) + r * 0.85, z + Math.sin(i * 1.3) * 0.06]); }
-  K.mat(bark, 'wood'); K.tube(pts, (t) => r * (1.05 - t * 0.15), seg(12, 7));
-  for (const [p, s, rr] of [[pts[0], -1, r * 1.05], [pts[n], 1, r * 0.9]]) {
-    K.push(p[0], p[1], p[2], 0, 0, -s * HP); K.mat(0xd8b080, 'endgrain'); K.lathe(0, -0.02, 0, [[rr, 0], [rr * 0.9, 0.03], [0, 0.03]], seg(12, 7)); K.pop();
-  }
-  if (moss) for (let i = 1; i < n; i += 2) { K.mat(0x6a9a40, 'leaf'); K.ball(pts[i][0], pts[i][1] + r * 0.85, pts[i][2], 0.5 * moss, 0.1, r * 0.6, 7, 4); }
-  return pts;
+  for (const c of [-1, 1]) K.beam([x - ox, y + e, z + c * (d / 2 - 0.03)], [x + ox, y + h - e, z + c * (d / 2 - 0.03)], 0.08, 0.04, { up: [0, 0, 1], b: 0 });
 }
 
-// ---------- looks ----------
+// ---------- blocks ----------
 const LOOKS = {
-  // Route 6: a lively brook where the footbridge washed out
-  brook(C) {
-    const { K, S, g } = C;
-    C.add(water(S, 0x6ad8d0, 0x2a88c0, 1.4));
-    stubs(C, { hw: 1.9, reach: 0.3, paint: 0xd8503a });
-    lips(S, 1.1, (u, v) => { const r = K.rnd(0.25, 0.5); boulder(K, u + K.rnd(-0.3, 0.3), Math.max(g(u, v), S.floor) + 0.02, v, r * 1.3, r * 0.6, r, K.pick([0xb8b0a0, 0xa8a498, 0xc4b8a4]), { round: true, moss: 0.5 }); }, { skip: 2.6, out: -0.3 });
-    lips(S, 3.2, (u, v) => reeds(K, u + K.rnd(-1, 1), S.floor, v, 8, 1.5), { skip: 3.5, out: -0.9 });
-    for (let i = 0; i < count(8, 4); i++) { const u = (i % 2 ? 1 : -1) * K.rnd(3.5, S.pl), v = K.rnd(-1, 1); boulder(K, u, S.floor, v, 0.5, 0.35, 0.45, 0xa8a498, { round: true, moss: 0.4 }); }
-    for (const sd of [-1, 1]) { const u = sd * ((sd < 0 ? S.pl : S.pr) + S.tail * 0.7); for (let i = 0; i < 4; i++) boulder(K, u + K.rnd(-1, 1), Math.max(g(u, 0), S.floor) + 0.3, K.rnd(-1.2, 1.2), 1.1, 0.9, 1.0, 0xa8a498, { moss: 0.7 }); }
-    wings(S, 1.5, (x, sd, z) => { const y = g(x, z); bush(K, x, y + 0.9, z + K.rnd(-0.3, 0.3), 1.25, { n: 3, sy: 1.1, flowers: FLOWERS[K.R() < 0.5 ? 0 : 1], nf: 6, fs: 0.13 }); if (K.R() < 0.4) boulder(K, x, y + 0.3, z + K.pick([-1.3, 1.3]), 0.8, 0.6, 0.7, 0xb0a898, { moss: 0.6 }); });
+  // a grassy bank held up by timber edging
+  timber(K, b, H) {
+    body(K, b, H, 0x7a5a40, 'soil', 0.08, 0.1);
+    K.mat(0x6a9a44, 'leaf'); K.box(0, -0.08, 0, b.w - 0.3, 0.16, b.d - 0.3, { b: 0.05 });
+    tiles(b.w, 2, (x, s) => {
+      for (const sg of [-1, 1]) {
+        K.mat(K.vary(0xa87450, 0.1), 'wood'); K.rod([x - s / 2, -0.14, sg * (b.hd - 0.14)], [x + s / 2, -0.14, sg * (b.hd - 0.14)], 0.15, 0.15, seg(10, 6));
+        K.mat(K.vary(0x8a5c3c, 0.1), 'wood'); K.rod([x - s / 2, -0.4, sg * (b.hd - 0.12)], [x + s / 2, -0.4, sg * (b.hd - 0.12)], 0.15, 0.15, seg(10, 6));
+        K.mat(0x6e4a32, 'wood'); K.cyl(x - s / 2, -H, sg * (b.hd - 0.1), 0.12, 0.11, H + 0.04, 8);
+      }
+    });
+    for (const sg of [-1, 1]) { K.mat(0x8a5c3c, 'wood'); K.box(sg * (b.hw - 0.1), -H / 2, 0, 0.2, H, b.d); }
+    tiles(b.w - 1, 1.3, (x, s, i) => { K.mat(K.vary(0xc8bca8, 0.08), 'stone'); K.cyl(x, -0.02, (i % 2 ? 0.3 : -0.3), 0.5, 0.46, 0.05, 9); });
   },
-  // Route 9: a fissure split through the canyon floor
-  canyon(C) {
-    const { K, S, g } = C, cols = [0xdcae84, 0xc48a62, 0xd09a70, 0xa86c50];
-    lining(C, cols, { lip: 0xd8a87c });
-    rubble(C, 0xb07850, 16);
-    C.add(mist(S, S.floor + 1.4, 0x1a0e0a, 0.7));
-    wings(S, 1.8, (x) => { const r = K.rnd(0.9, 1.3); boulder(K, x, g(x, 0) + r * 0.6, K.rnd(-0.5, 0.5), r * 1.2, r * 1.1, r, K.pick(cols)); });
-    lips(S, 3.4, (u, v) => { const r = K.rnd(0.4, 0.8); boulder(K, u + K.rnd(-0.8, 0.8), g(u, v) + r * 0.3, v, r * 1.2, r * 0.9, r, K.pick(cols)); }, { skip: S.w + 1.5, out: 2.4 });
-    // warning posts flying pennants
+  thicket(K, b) {
+    const y = -b.h;
+    tiles(b.w, 1.4, (x, s, i) => {
+      bush(K, x, y + 0.9, K.rnd(-0.2, 0.2), 1.2, { n: 3, sy: 1.1, flowers: FLOWERS[i % 2], nf: 6, fs: 0.13 });
+      if (i % 2) boulder(K, x, y + 0.3, (i % 4 > 1 ? 1 : -1) * 0.9, 0.7, 0.55, 0.6, 0xb0a898, { moss: 0.6 });
+    });
+  },
+  fence(K, b, H) {
+    const y = -b.h;
+    tiles(b.w, 1.8, (x, s, i) => {
+      K.mat(0xfbf3e0, 'wood');
+      for (const px of i ? [x + s / 2] : [x - s / 2, x + s / 2]) { K.box(px, y + (b.h - 0.4) / 2 + 0.03, 0, 0.16, b.h + 0.46, 0.16); K.ball(px, 0.08, 0, 0.1, 0.08, 0.1); }
+      K.mat(0xfbf3e0, 'wood'); K.box(x, -0.08, 0, s, 0.14, 0.08); K.box(x, -b.h * 0.62, 0, s, 0.12, 0.07);
+      K.beam([x - s / 2, -b.h * 0.62, 0.02], [x + s / 2, -0.08, 0.02], 0.06, 0.09);
+    });
+  },
+  rails(K, b, H) {
+    const y = -b.h;
+    tiles(b.w, 1.8, (x, s, i) => {
+      K.mat(0x8a5c3c, 'wood'); for (const px of i ? [x + s / 2] : [x - s / 2, x + s / 2]) K.box(px, -H / 2, 0, 0.22, H, 0.22);
+      for (const h of [0.45, 0.95, 1.45, 1.9]) { K.mat(K.vary(0xb8845a, 0.1), 'wood'); K.box(x, y + h, 0, s, 0.16, 0.08); }
+    });
+    const inner = b.u < 0 ? 1 : -1, x = inner * (b.hw - 0.9);
     for (const sg of [-1, 1]) {
-      const z = sg * (S.hd + 1.3), tops = [];
-      for (const sd of [-1, 1]) {
-        const x = sd * (S.w + 0.4), y = g(x, z);
-        K.mat(0x7e5638, 'wood'); K.cyl(x, y - 0.5, z, 0.14, 0.11, 4.8, 8);
-        K.mat(0xd8503a, 'plain', CFX.enamel); K.cyl(x, y + 3.3, z, 0.135, 0.13, 0.3, 8); K.mat(0xf4f0e6, 'plain', CFX.enamel); K.cyl(x, y + 3.6, z, 0.13, 0.125, 0.3, 8);
-        for (let i = 0; i < 4; i++) boulder(K, x + Math.cos(i * 1.6) * 0.3, y + 0.1, z + Math.sin(i * 1.6) * 0.3, 0.3, 0.22, 0.3, 0xb8a898);
-        tops.push([x, y + 4.2, z]);
-        // rope rail closing off the flank
-        const end = sd * ((sd < 0 ? S.pl : S.pr) + 0.5);
-        let prev = [x, y + 0.9, z];
-        for (let q = Math.abs(x) + 2.5; q < Math.abs(end) + 1; q += 2.5) {
-          const px = sd * q, py = g(px, z); K.mat(0x7e5638, 'wood'); K.cyl(px, py - 0.4, z, 0.08, 0.07, 1.4, 6);
-          K.mat(PAL.rope, 'rope'); K.tube(sag(prev, [px, py + 0.9, z], 0.25, 6), 0.03, 4); prev = [px, py + 0.9, z];
-        }
-      }
-      // pennants fly outward from each post, clear of the camera
-      tops.forEach(([x, y, zz], k) => {
-        const sd = k ? 1 : -1;
-        K.mat(0xd8503a, 'plain', CFX.enamel); K.ball(x, y + 0.15, zz, 0.16, 0.16, 0.16);
-        K.mat(k ? 0xf0c040 : 0xd8503a, 'cloth', FX.cloth);
-        const prev = K.swayFn; K.swayFn = (a) => Math.abs(a - x) * 0.1;
-        K.grid(5, 1, (s, t) => [x + sd * s * 1.3, y - 0.05 - t * 0.7 * (1 - s) - s * 0.35, zz + Math.sin(s * 5) * 0.06], { two: true });
-        K.swayFn = prev;
-      });
+      K.mat(K.vary(0xe6c060, 0.06), 'thatch'); K.box(x, y + 0.35, sg * 0.75, 1.3, 0.75, 0.8, { b: 0.08 });
+      K.mat(0xa8503a, 'rope'); for (const o of [-0.35, 0.35]) K.box(x + o, y + 0.35, sg * 0.75, 0.05, 0.77, 0.82, { b: 0 });
+    }
+    for (let q = 2.4; q < b.w; q += 1.6) bush(K, inner * (b.hw - q), y + 0.5, K.pick([-0.6, 0.6]), 0.8, { flowers: FLOWERS[1] });
+  },
+  stone(K, b, H) {
+    slab(K, 0, 0, 0, b.r, 0xb4ac9c, { depth: H + 0.5, moss: 1, n: 12 });
+  },
+  lily(K, b, H) {
+    const r = b.r;
+    K.mat(0x3f7a40); K.cyl(0, -H - 0.5, 0, 0.3, 0.5, H + 0.4, 8);
+    K.mat(0x3f8a48, 'plain', FX.gloss); K.lathe(0, -0.14, 0, [[0.6, 0], [r - 0.15, 0.04], [r + 0.02, 0.24], [r - 0.06, 0.26], [r - 0.14, 0.14], [0, 0.14]], seg(20, 12));
+    K.mat(0x8ac860, 'plain'); for (let i = 0; i < 10; i++) { const a = (i / 10) * TAU; K.beam([0, 0.01, 0], [Math.cos(a) * (r - 0.2), 0.01, Math.sin(a) * (r - 0.2)], 0.05, 0.015, { b: 0 }); }
+    lotus(K, Math.sign(b.u || 1) * (r - 0.25), 0.04, 0.3, 0.4, 0xff90b8);
+  },
+  crate(K, b, H) {
+    const rows = Math.max(1, Math.round(b.h / 0.6)), rh = b.h / rows;
+    if (H > b.h + 0.05) body(K, b, H, 0x7a5a40, 'wood', 0.1, b.h);
+    for (let r = 0; r < rows; r++) tiles(b.w, 1.2, (x, w, i) => tiles(b.d, 1.2, (z, d, j) => {
+      crateBox(K, x, -b.h + r * rh, z, w, rh, d, [0xc08a55, 0xb07c4c, 0x5a8ab0, 0xc89a64][(i + j * 2 + r + b.i) % 4]);
+    }));
+  },
+  barrier(K, b) {
+    const y = -b.h;
+    tiles(b.w, 1.9, (x, s, i) => {
+      for (const o of [-1, 1]) for (const sg of [-1, 1]) { K.mat(0x3d4350, 'plain', FX.gloss); K.beam([x + o * (s / 2 - 0.3), 0, 0], [x + o * (s / 2 - 0.3), y - 0.1, sg * 0.25], 0.07, 0.07); }
+      tiles(s - 0.15, 0.3, (q, l, k) => { K.mat(k % 2 ? 0x2a2c32 : 0xf6b81c, 'plain', CFX.enamel); K.box(x + q, -0.14, 0, l, 0.26, 0.1, { b: 0 }); });
+      K.mat(0xffa030, 'plain', CFX.pulse); K.phase = i * 0.3; K.ball(x, 0.06, 0, 0.08, 0.08, 0.08);
+    });
+  },
+  drums(K, b) {
+    const y = -b.h;
+    tiles(b.w, 1.9, (x, s, i) => {
+      const r = Math.min(1.1, s / 2 + 0.1);
+      K.push(x, y + r - 0.05, 0, 0.15 * (i % 2 ? 1 : -1), HP);
+      K.mat(0xb88a58, 'planks'); for (const e of [-0.55, 0.47]) K.cyl(0, e, 0, r, r, 0.08, seg(16, 10), { bottom: true });
+      K.mat(i % 2 ? 0xd8603a : 0x30343c, 'rope'); K.cyl(0, -0.47, 0, r * 0.7, r * 0.7, 0.94, seg(14, 8));
+      K.mat(0x3d4350); K.cyl(0, -0.58, 0, 0.15, 0.15, 1.16, 8, { bottom: true });
+      K.pop();
+    });
+  },
+  // flat-topped sandstone ledges in layers
+  mesa(K, b, H) {
+    const cols = [0xd09a70, 0xc08860, 0xc8926a, 0xb47a56], n = seg(14, 10), ph = K.R() * 6;
+    const rad = (a) => b.r * (1 + 0.07 * Math.sin(a * 3 + ph) + 0.04 * Math.sin(a * 5 + ph * 2));
+    const ring = (prof, col) => {
+      K.mat(K.vary(col, 0.05), 'stone');
+      K.grid(n, prof.length - 1, (s, t) => { const q = prof[Math.round(t * (prof.length - 1))], a = s * TAU, rr = rad(a) * q[0]; return [Math.cos(a) * rr, q[1], Math.sin(a) * rr, q[2]]; }, { su: 4, sv: 1 });
+    };
+    ring([[0, 0.01, 1.05], [0.6, 0.01, 1.03], [0.9, 0, 1.02], [0.98, -0.06, 1], [1.01, -0.3, 0.95]], 0xdcae84);
+    for (let y = -0.3, r = 0; y > -H; y -= 0.8, r++) {
+      const g = 1.01 + r * 0.03;
+      ring([[g, y, 0.95], [g + 0.01, y - 0.4, 0.9], [g + 0.03, y - 0.8, 0.82]], cols[(r + b.i) % 4]);
+    }
+    for (let i = 0; i < count(7, 4); i++) { const a = (i / 7) * TAU + ph, s = K.rnd(0.4, 0.6), y = -K.rnd(0.55, Math.max(0.6, b.h)); boulder(K, Math.cos(a) * b.r * 0.93, y, Math.sin(a) * b.r * 0.93, s * 1.3, s, 0.3, K.pick(cols), { ry: HP - a }); }
+    for (let i = 0; i < count(5, 2); i++) { const a = K.R() * TAU, s = K.rnd(0.25, 0.45); boulder(K, Math.cos(a) * b.r, -b.h + 0.1, Math.sin(a) * b.r, s * 1.2, s * 0.7, s, K.pick(cols)); }
+  },
+  log(K, b) {
+    const r = b.h / 2 + 0.02, y = -r, n = 6, pts = [];
+    for (let i = 0; i <= n; i++) pts.push([lerp(-b.hw - 0.3, b.hw + 0.3, i / n), y, Math.sin(i * 1.3) * 0.04]);
+    K.mat(0x7a5440, 'wood'); K.tube(pts, r, seg(12, 8));
+    K.mat(0x6a9a40, 'leaf'); for (let i = 1; i < n; i += 2) K.ball(pts[i][0], -0.04, 0, 0.45, 0.08, r * 0.6, 7, 4);
+    for (let i = 0; i < 5; i++) { K.mat(0xe8a050); K.ball(K.rnd(-b.hw, b.hw), y, -r, 0.14, 0.05, 0.1, 7, 4); }
+  },
+  boughs(K, b) {
+    const y = -b.h, out = b.u < 0 ? -1 : 1;
+    K.mat(0x7a5440, 'wood'); K.rod([-out * (b.hw + 0.2), y + 0.3, 0], [out * b.hw, y + 0.5, 0], 0.34, 0.5, seg(10, 7));
+    if (out < 0) {
+      const x = -b.hw + 0.6;
+      K.mat(0x6a4a34, 'soil'); K.ball(x, y + 1.1, 0, 0.5, 1.4, 1.4, 10, 7, { wob: 0.2 });
+      K.mat(0x6a4a38, 'wood'); for (let i = 0; i < 10; i++) { const a = (i / 10) * TAU; limb(K, [[x, y + 1.1, 0], [x - 0.4, y + 1.1 + Math.sin(a) * 1.4, Math.cos(a) * 1.4], [x - 0.7, y + 1.1 + Math.sin(a) * 1.8, Math.cos(a) * 1.8]], 0.16, 0.03); }
+      for (let q = 0.8; q < b.w - 0.5; q += 1.3) boulder(K, b.hw - q, y + 0.7, K.rnd(-0.3, 0.3), 1.0, 1.1, 0.9, 0xc09070);
+    } else for (let q = 0.7, i = 0; q < b.w; q += 1.1, i++) {
+      const x = -b.hw + q, s = i % 2 ? 1 : -1;
+      K.mat(0x6a4a38, 'wood'); limb(K, [[x, y + 0.4, 0], [x + 0.4, y + 1.2, s * 0.5], [x + 0.7, y + 1.8, s * 0.8]], 0.1, 0.03);
+      bush(K, x + 0.3, y + 1.3 + (i % 2) * 0.4, s * 0.3, 1.05, { n: 3, col: 0x3f7a48, sy: 1 });
     }
   },
-  // Cycling Road: a washed-out boardwalk over a gully
-  bridge(C) {
-    const { K, S, g } = C;
-    lining(C, [0xb09a80, 0x94806a, 0x807060, 0x6a5e54], { lip: 0xa88c6c, turf: 0x5c8a3a });
-    rubble(C, 0x988a78, 10);
-    C.add(mist(S, S.floor + 1.8, 0x10141c, 0.6));
-    stubs(C, { hw: 1.7, reach: 0.35, rail: 'bar', paint: 0xf5892e, wood: [0xd0a878, 0xc09868, 0xdcb888] });
-    lips(S, 2.0, (u, v) => bush(K, u, g(u, v) + 0.3, v, K.rnd(0.6, 0.9), { flowers: FLOWERS[1], nf: 5 }), { skip: S.w + 0.8, out: 1.3 });
-    wings(S, 1.6, (x) => bush(K, x, g(x, 0) + 0.8, 0, 1.2, { n: 3, sy: 1.1 }));
-    for (const sg of [-1, 1]) for (const sd of [-1, 1]) {
-      const x = sd * 2.4, z = sg * (S.hd + 2.6), y = g(x, z);
-      // traffic cone
-      K.mat(0x30343c); K.box(x, y + 0.03, z, 0.5, 0.06, 0.5);
-      K.mat(0xf5702a, 'plain', CFX.enamel); K.cyl(x, y + 0.05, z, 0.2, 0.04, 0.7, 10);
-      K.mat(0xffffff, 'plain', CFX.enamel); K.cyl(x, y + 0.35, z, 0.135, 0.105, 0.14, 10, { b: 0 });
+  hedge(K, b, H) {
+    body(K, b, H, 0x3f8a44, 'leaf', 0.08, 0.1);
+    tiles(b.w, 0.55, (x) => bush(K, x, -0.3, 0, 0.42, { n: 3, col: 0x4a9a48, sy: 0.75, flowers: [...FLOWERS[0], 0xff8ac0], nf: 5, fs: 0.1 }));
+    K.mat(0xe8e0d0, 'stone'); for (const s of [-1, 1]) K.box(0, -b.h + 0.05, s * (b.hd + 0.02), b.w, 0.3, 0.14);
+  },
+  tallhedge(K, b, H) {
+    const inner = b.u < 0 ? 1 : -1, x = inner * (b.hw - 0.35), y = -b.h;
+    K.mat(0xe8e0d0, 'stone'); K.box(x, y + 0.6, 0, 0.7, 2.2, 0.7, { b: 0.05 }); K.box(x, y + 1.75, 0, 0.85, 0.14, 0.85);
+    K.lathe(x, y + 1.82, 0, [[0.12, 0], [0.1, 0.15], [0.35, 0.4], [0.38, 0.5], [0, 0.5]], 10);
+    bush(K, x, y + 2.5, 0, 0.38, { n: 3, flowers: FLOWERS[2], nf: 8 });
+    K.mat(0x3a7a44, 'leaf'); K.box(-inner * 0.35, -H / 2 - 0.2, 0, Math.max(0.1, b.w - 0.8), H - 0.4, b.d - 0.2);
+    for (let q = 1.2; q < b.w; q += 0.9) bush(K, inner * (b.hw - q), -0.7, 0, 0.95, { n: 3, sy: 1.1, col: 0x3f8a48, flowers: FLOWERS[2], nf: 5, fs: 0.12 });
+  },
+  // mossy masonry terraces
+  terrace(K, b, H) {
+    body(K, b, H, 0x6a6478, 'stone', 0.08, 0.1);
+    sides(K, b.w - 0.16, b.d - 0.16, (L) => stoneWall(K, -L / 2, L / 2, -H, -0.14, { col: 0x9a94a8, row: 0.4 }));
+    K.mat(0xb0aabc, 'stone'); K.box(0, -0.08, 0, b.w + 0.06, 0.16, b.d + 0.06, { b: 0.04 });
+    tiles(b.w - 0.5, 0.9, (x, w) => tiles(b.d - 0.5, 0.9, (z, d) => { K.mat(K.vary(0xa29cb0, 0.08), 'stone'); K.box(x, 0.005, z, w - 0.06, 0.02, d - 0.06, { b: 0 }); }));
+    K.mat(0x6a8a78, 'leaf'); for (let i = 0; i < 6; i++) K.ball(K.rnd(-b.hw + 0.3, b.hw - 0.3), 0, (i % 2 ? 1 : -1) * (b.hd - 0.12), K.rnd(0.2, 0.4), 0.05, 0.16, 7, 4);
+    if (b.i === b.site.blocks.length - 1) for (const sg of [-1, 1]) {
+      const x = sg * (b.hw - 0.4), z = b.hd - 0.4;
+      K.mat(0xa8a2b4, 'stone'); K.cyl(x, 0, z, 0.2, 0.13, 0.7, 6); K.cyl(x, 0.7, z, 0.28, 0.28, 0.08, 6);
+      K.mat(sg > 0 ? 0xffb868 : 0xd0b0ff, 'plain', CFX.lamp); K.cyl(x, 0.78, z, 0.16, 0.16, 0.3, 6);
+      K.mat(0x8a8498, 'stone'); K.lathe(x, 1.08, z, [[0.2, 0], [0.42, 0.02], [0.2, 0.2], [0.06, 0.3], [0, 0.42]], 6);
     }
   },
-
-  // ---------- stepping stones ----------
-  river(C) {
-    const { K, S, g } = C;
-    C.add(water(S, 0x6ad0c0, 0x2a80b0, 0.9));
-    for (const p of S.perches) {
-      slab(K, p.u, S.stone, p.v, 1.05, 0xb4ac9c, { moss: 1 });
-      boulder(K, p.u + Math.sign(p.u) * 1.1, S.floor, p.v + 0.5, 0.35, 0.3, 0.3, 0xa8a498, { round: true });
-    }
-    for (let i = 0; i < count(12, 5); i++) {
-      const u = (i % 2 ? 1 : -1) * K.rnd(2.8, S.pl + S.tail * 0.4), v = K.rnd(-0.6, 0.6) * halfAt(S, u, 1);
-      if (i % 3) pad(K, u, S.floor + 0.04, v, K.rnd(0.35, 0.55), 0x4f9a48, i % 2 ? 0xffa0c0 : 0);
-      else boulder(K, u, S.floor, v, 0.6, 0.4, 0.5, 0xa8a498, { round: true, moss: 0.6 });
-    }
-    lips(S, 1.2, (u, v) => { const r = K.rnd(0.25, 0.5); boulder(K, u, Math.max(g(u, v), S.floor), v, r * 1.3, r * 0.6, r, 0xb0a898, { round: true, moss: 0.5 }); }, { skip: 1.6, out: -0.2 });
-    lips(S, 2.4, (u, v) => reeds(K, u + K.rnd(-0.6, 0.6), S.floor, v, 8, 1.7), { skip: 2.8, out: -0.7 });
-    banks(C, 0xb4ac9c);
-    corners(C, { lamp: true, h: 1.3 });
+  // painted boardwalk platforms
+  deck(K, b, H) {
+    const paint = b.i % 2 ? 0x1f9aa0 : 0xf5892e;
+    tiles(b.d, 0.36, (z, s) => { K.mat(K.vary(K.pick([0xd0a878, 0xc09868, 0xdcb888]), 0.06), 'wood'); K.box(0, -0.05, z, b.w, 0.1, s - 0.02, { b: 0.015 }); });
+    K.mat(paint, 'plain', CFX.enamel);
+    for (const s of [-1, 1]) { K.box(0, -0.2, s * (b.hd - 0.06), b.w, 0.22, 0.12); K.box(s * (b.hw - 0.06), -0.2, 0, 0.12, 0.22, b.d - 0.2); }
+    body(K, b, H, 0x8a6a50, 'boards', 0.15, 0.3);
+    K.mat(0xf4f0e6, 'wood');
+    for (const a of [-1, 1]) for (const c of [-1, 1]) K.box(a * (b.hw - 0.14), -H / 2 - 0.15, c * (b.hd - 0.14), 0.24, H - 0.3, 0.24);
   },
-  lily(C) {
-    const { K, S, g } = C;
-    C.add(water(S, 0x78d8c8, 0x3a90b8, 0.35));
-    for (const p of S.perches) {
-      // a giant lily pad on a hidden root
-      K.mat(0x3f7a40); K.cyl(p.u, S.floor - 1, p.v, 0.3, 0.5, S.stone - S.floor + 0.95, 8);
-      K.mat(0x3f8a48, 'plain', FX.gloss); K.lathe(p.u, S.stone - 0.12, p.v, [[0.6, 0], [1.15, 0.04], [1.3, 0.2], [1.22, 0.22], [1.15, 0.12], [0, 0.12]], seg(18, 10));
-      K.mat(0x8ac860, 'plain'); for (let i = 0; i < 9; i++) { const a = (i / 9) * TAU; K.beam([p.u, S.stone + 0.01, p.v], [p.u + Math.cos(a) * 1.1, S.stone + 0.01, p.v + Math.sin(a) * 1.1], 0.04, 0.015, { b: 0 }); }
-      lotus(K, p.u + Math.sign(p.u) * 1.0, S.stone + 0.05, p.v, 0.4, 0xff90b8);
-    }
-    for (let i = 0; i < count(16, 6); i++) {
-      const u = (i % 2 ? 1 : -1) * K.rnd(2.6, S.pl + S.tail * 0.5), v = K.rnd(-0.7, 0.7) * halfAt(S, u, 1);
-      pad(K, u, S.floor + 0.04, v, K.rnd(0.3, 0.6), 0x5aa850, i % 3 ? 0 : K.pick([0xffffff, 0xffb0d0, 0xc8b0ff]));
-    }
-    lips(S, 1.0, (u, v) => { const r = K.rnd(0.25, 0.5); boulder(K, u, Math.max(g(u, v), S.floor), v, r * 1.3, r * 0.6, r, 0xc8c0b0, { round: true, moss: 0.4 }); }, { skip: 1.6, out: -0.2 });
-    lips(S, 2.6, (u, v) => { for (let i = 0; i < 5; i++) { leaf(K, u, S.floor, v, i * 1.3, 1.1, 0.14, 1.7, 0.4, 0x5a9a48); flower(K, u + K.rnd(-0.3, 0.3), S.floor + K.rnd(0.8, 1.1), v + K.rnd(-0.3, 0.3), 0.14, K.pick([0x8a7aff, 0xffd84a, 0xb48cff])); } }, { skip: 2.5, out: -0.8 });
-    banks(C, 0xd0c8b8);
-    corners(C, { wood: 0xf4f0e6, flag: 0xff8ab0, h: 1.2 });
+  planter(K, b, H) {
+    const y = -b.h;
+    K.mat(0xf4f0e6, 'plaster'); K.box(0, (y + 0.8 - H) / 2, 0, b.w, H + y + 0.8, b.d, { b: 0.06, ao: 0.3 });
+    K.mat(0x1f9aa0, 'plain', CFX.enamel); K.box(0, y + 0.8, 0, b.w + 0.06, 0.12, b.d + 0.06);
+    tiles(b.w, 1, (x) => bush(K, x, y + 1.3, 0, 0.85, { n: 3, sy: 1.1, flowers: FLOWERS[0], nf: 6, fs: 0.12 }));
   },
-  lantern(C) {
-    const { K, S } = C;
-    for (const p of S.perches) {
-      slab(K, p.u, S.stone, p.v, 1.0, 0x9a94a8, { moss: 0.8, mossCol: 0x6a8a78 });
-      K.mat(0xb8a0ff, 'plain', CFX.pulse); K.phase = p.i * 0.2; K.push(p.u, S.stone + 0.03, p.v, 0, HP); K.torus(0, 0, 0, 0.55, 0.025, seg(20, 10), 4); K.pop();
-      // a small stone lantern on its own rock beside the way
-      const x = p.u - Math.sign(p.u) * 2.0, z = p.v + 0.6, y = S.floor + 0.25;
-      boulder(K, x, y - 0.2, z, 0.5, 0.4, 0.5, 0x8a8498, { round: true });
-      K.mat(0xa8a2b4, 'stone'); K.cyl(x, y, z, 0.22, 0.14, 0.5, 6); K.cyl(x, y + 0.5, z, 0.3, 0.3, 0.08, 6);
-      K.mat(p.i % 2 ? 0xffb868 : 0xd0b0ff, 'plain', CFX.lamp); K.cyl(x, y + 0.58, z, 0.17, 0.17, 0.3, 6);
-      K.mat(0x8a8498, 'stone'); K.lathe(x, y + 0.88, z, [[0.2, 0], [0.45, 0.02], [0.2, 0.2], [0.06, 0.3], [0, 0.42]], 6);
-    }
-    banks(C, 0x9a94a8);
-    corners(C, { wood: 0x5a4a58, lamp: true, h: 1.4 });
-  },
-  posts(C) {
-    const { K, S, g } = C;
-    C.add(water(S, 0x70e0d0, 0x2890b8, 0.5));
-    for (const p of S.perches) {
-      // a cluster of weathered pilings
-      for (const [dx, dz, r, dy] of [[0, 0, 0.62, 0], [0.75, 0.3, 0.3, -0.15], [-0.7, -0.35, 0.28, 0.1]]) {
-        const x = p.u + dx, z = p.v + dz, y = S.stone + dy;
-        K.mat(K.vary(0x9a8470, 0.1), 'wood'); K.cyl(x, y - 2.5, z, r * 1.05, r, 2.5, seg(12, 7), { k0: 0.5, top: false });
-        K.mat(0xd8c0a0, 'endgrain'); K.lathe(x, y - 0.01, z, [[r, 0], [r * 0.95, 0.02], [0, 0.02]], seg(12, 7));
-        K.mat(PAL.rope, 'rope'); K.cyl(x, y - 0.3, z, r + 0.03, r + 0.03, 0.14, seg(12, 7), { b: 0 });
-      }
-      K.mat([0xf5892e, 0x1f9aa0][p.i % 2], 'plain', CFX.enamel); K.cyl(p.u, S.stone - 0.12, p.v, 0.635, 0.635, 0.08, seg(12, 7), { b: 0, top: false });
-    }
-    lips(S, 1.6, (u, v) => { const r = K.rnd(0.3, 0.6); boulder(K, u, Math.max(g(u, v), S.floor), v, r * 1.2, r * 0.7, r, 0xb0a898, { round: true }); }, { skip: 1.8, out: -0.2 });
-    for (let i = 0; i < 6; i++) { const u = (i % 2 ? 1 : -1) * K.rnd(3, S.pl + 3), v = K.rnd(-1.5, 1.5), h = K.rnd(0.5, 1.4); K.mat(0x8a7664, 'wood'); K.rod([u, S.floor - 1, v], [u + K.rnd(-0.2, 0.2), S.floor + h, v], 0.18, 0.15, 7); }
-    for (const sd of [-1, 1]) { K.mat(sd > 0 ? 0xe8503a : 0xf8c63a, 'plain', CFX.enamel); K.ball(sd * 4, S.floor + 0.1, 1.2 * sd, 0.3, 0.3, 0.3, 10, 6); K.mat(0xffffff, 'plain', CFX.enamel); K.cyl(sd * 4, S.floor + 0.05, 1.2 * sd, 0.31, 0.31, 0.1, 10, { b: 0 }); }
-    banks(C, 0xc8b8a0);
-    corners(C, { wood: 0xf4f0e6, flag: 0x1f9aa0 });
-  },
-
-  // ---------- hurdles ----------
-  fence(C) {
-    const { K, S, g } = C, w = S.w;
-    // a low white stile to hop, taller rails either side
-    for (const x of [-w, 0, w]) { const y = g(x, 0); K.mat(0xfbf3e0, 'wood'); K.box(x, y + 0.3, 0, 0.18, 1.2, 0.18); K.mat(0xd8503a, 'plain', CFX.enamel); K.ball(x, y + 0.95, 0, 0.12, 0.1, 0.12); }
-    for (const [a, b] of [[-w, 0], [0, w]]) for (const h of [0.35, 0.72]) { K.mat(h > 0.5 ? 0xe8604a : 0xfbf3e0, 'wood'); K.beam([a, g(a, 0) + h, 0], [b, g(b, 0) + h, 0], 0.08, 0.16); }
-    for (const [a, b] of [[-w, 0], [0, w]]) { K.mat(0xfbf3e0, 'wood'); K.beam([a, g(a, 0) + 0.35, 0.02], [b, g(b, 0) + 0.72, 0.02], 0.06, 0.1); }
-    flanks(S, (a, b, sd) => {
-      const n = Math.max(1, Math.round((b - a) / 1.8));
-      for (let i = 0; i <= n; i++) {
-        const x = lerp(a, b, i / n), y = g(x, 0); K.mat(0xa8744a, 'wood'); K.box(x, y + 0.6, 0, 0.2, 1.8, 0.2);
-        if (i) for (const h of [0.5, 0.95, 1.35]) { const px = lerp(a, b, (i - 1) / n); K.mat(K.vary(0xb8845a, 0.1), 'wood'); K.beam([px, g(px, 0) + h, 0], [x, y + h, 0], 0.08, 0.14); }
-      }
-      const x = sd * (w + 1.1); K.push(x, g(x, -0.9) - 0.05, -0.9, 0.3 * sd, 0, 0, 0.85); hayBale(K); K.pop();
-      bush(K, x + sd * 0.3, g(x, 0.8) + 0.4, 0.8, 0.7, { flowers: FLOWERS[1] });
-    }, 1.2);
-  },
-  crates(C) {
-    const { K, S, g } = C;
-    const n = Math.round((S.w * 2) / 0.85);
-    for (let i = 0; i < n; i++) {
-      const x = lerp(-S.w + 0.4, S.w - 0.4, i / (n - 1));
-      K.push(x, g(x, 0) - 0.03, K.rnd(-0.08, 0.08), K.rnd(-0.15, 0.15)); crate(K, 0.78, K.pick([0xc08a55, 0xb07c4c, 0x5a8ab0])); K.pop();
-    }
-    K.mat(PAL.rope, 'rope'); K.tube([[-S.w, g(-S.w, 0) + 0.8, 0.1], [0, g(0, 0) + 0.82, -0.1], [S.w, g(S.w, 0) + 0.8, 0.1]], 0.04, 5);
-    for (const sd of [-1, 1]) {
-      const x0 = sd * (S.w + 0.6), x1 = sd * ((sd < 0 ? S.left : S.right) + 1);
-      for (let x = x0, i = 0; Math.abs(x) <= Math.abs(x1) + 0.01; x += sd * 1.05, i++) {
-        const y = g(x, 0) - 0.05;
-        K.push(x, y, 0, K.rnd(-0.2, 0.2)); crate(K, 1.05, i % 2 ? 0xc08a55 : 0xa87848); K.pop();
-        if (i % 2 === 0) { K.push(x, y + 1.05, 0, K.rnd(0, 1)); crate(K, 0.8, 0xd8a060); K.pop(); }
-        else { K.push(x, y, 1.0); barrel(K, 1); K.pop(); }
-      }
-      // life ring on the stack
-      K.push(x0, g(x0, 0) + 1.45, -0.45); K.mat(0xe8503a, 'plain', CFX.enamel); K.torus(0, 0, 0, 0.3, 0.09, 14, 6); K.pop();
-    }
-  },
-  barrier(C) {
-    const { K, S, g } = C;
-    // striped roadworks barrier between cable drums
-    const n = Math.max(2, Math.round(S.w));
-    for (let i = 0; i < n; i++) {
-      const a = lerp(-S.w, S.w, i / n) + 0.1, b = lerp(-S.w, S.w, (i + 1) / n) - 0.1, y = Math.max(g(a, 0), g(b, 0));
-      for (const x of [a + 0.2, b - 0.2]) for (const s of [-1, 1]) { K.mat(0x3d4350, 'plain', FX.gloss); K.beam([x, y + 0.85, 0], [x, g(x, s * 0.35) - 0.1, s * 0.35], 0.07, 0.07); }
-      const m = 6;
-      for (let k = 0; k < m; k++) { K.mat(k % 2 ? 0x2a2c32 : 0xf6b81c, 'plain', CFX.enamel); K.box(lerp(a, b, (k + 0.5) / m), y + 0.72, 0, (b - a) / m, 0.28, 0.08, { b: 0 }); }
-      K.mat(0xffa030, 'plain', CFX.pulse); K.phase = i * 0.3; K.ball((a + b) / 2, y + 0.98, 0, 0.1, 0.1, 0.1);
-    }
-    for (const sd of [-1, 1]) {
-      const end = (sd < 0 ? S.left : S.right) + 1.2;
-      for (let q = S.w + 1.0, i = 0; q < end + 0.5; q += 1.9, i++) {
-        const x = sd * q, r = i % 2 ? 0.8 : 1.0, y = g(x, 0) + r - 0.05;
-        K.push(x, y, 0, 0.2 * sd, HP);
-        K.mat(0xb88a58, 'planks'); for (const e of [-0.5, 0.42]) K.cyl(0, e, 0, r, r, 0.08, seg(16, 10), { bottom: true });
-        K.mat(i % 2 ? 0xd8603a : 0x30343c, 'rope'); K.cyl(0, -0.42, 0, r * 0.7, r * 0.7, 0.84, seg(14, 8));
-        K.mat(0x3d4350); K.cyl(0, -0.53, 0, 0.15, 0.15, 1.06, 8, { bottom: true });
-        K.pop();
-      }
-    }
-  },
-  pine(C) {
-    const { K, S } = C, x0 = -S.left - 0.3, x1 = S.right + 0.8, y0 = C.g(0, 0), g = (x, z) => Math.min(C.g(x, z), y0 + 0.5) - 0.1;
-    const pts = log(K, x0, x1, 0, 0, 0.48, 0x7a5440, { g, moss: 0.8 });
-    // root plate at one end, boughs at the other
-    const r = pts[0];
-    K.mat(0x6a4a34, 'soil'); K.ball(r[0] - 0.2, r[1] + 0.5, 0, 0.45, 1.2, 1.2, 10, 7, { wob: 0.2 });
-    K.mat(0x6a4a38, 'wood'); for (let i = 0; i < 9; i++) { const a = (i / 9) * TAU; limb(K, [[r[0], r[1] + 0.6, 0], [r[0] - 0.5, r[1] + 0.6 + Math.sin(a) * 1.3, Math.cos(a) * 1.3], [r[0] - 0.8, r[1] + 0.6 + Math.sin(a) * 1.6, Math.cos(a) * 1.6]], 0.16, 0.03); }
-    for (let i = 0; i < 8; i++) {
-      const x = lerp(S.w + 0.6, x1, i / 7), y = g(x, 0) + 0.45, s = i % 2 ? 1 : -1;
-      K.mat(0x6a4a38, 'wood'); limb(K, [[x, y, 0], [x + 0.6, y + 0.8, s * 0.7], [x + 1.1, y + 1.3, s * 1.2]], 0.1, 0.03);
-      bush(K, x + 1.0, y + 1.2, s * 1.1, 0.75, { n: 3, col: 0x3f7a48, sy: 0.7 });
-    }
-    for (let x = -S.w - 1; x > x0 + 1; x -= 1.6) boulder(K, x, g(x, 0.9) + 0.3, (Math.round(x) % 2 ? 1 : -1) * 0.9, 0.8, 0.7, 0.7, 0xc09070);
-    for (let i = 0; i < 5; i++) { const x = K.rnd(-S.w, S.w), y = g(x, 0) + 0.5; K.mat(0xe8a050); K.ball(x, y, -0.47, 0.16, 0.05, 0.12, 7, 4); }
-    for (const sd of [-1, 1]) { K.mat(0xd8503a, 'cloth'); K.push(sd * S.w, g(sd * S.w, 0) + 0.41, 0, HP); K.torus(0, 0, 0, 0.47, 0.05, 12, 4); K.pop(); }
-  },
-  hedge(C) {
-    const { K, S, g } = C;
-    for (let x = -S.w + 0.3; x <= S.w - 0.2; x += 0.6) bush(K, x, g(x, 0) + 0.42, 0, 0.55, { n: 3, col: 0x4a9a48, flowers: [...FLOWERS[0], 0xff8ac0], nf: 6, fs: 0.12 });
-    K.mat(0xe8e0d0, 'stone'); for (const s of [-1, 1]) K.beam([-S.w, g(-S.w, 0) + 0.08, s * 0.55], [S.w, g(S.w, 0) + 0.08, s * 0.55], 0.16, 0.3);
-    for (const sd of [-1, 1]) {
-      const x = sd * (S.w + 0.35), y = g(x, 0);
-      K.mat(0xe8e0d0, 'stone'); K.box(x, y + 0.5, 0, 0.6, 1.6, 0.6, { b: 0.05 }); K.box(x, y + 1.35, 0, 0.75, 0.14, 0.75);
-      K.lathe(x, y + 1.42, 0, [[0.12, 0], [0.1, 0.15], [0.35, 0.4], [0.38, 0.5], [0, 0.5]], 10);
-      bush(K, x, y + 2.1, 0, 0.38, { n: 3, flowers: FLOWERS[2], nf: 8 });
-      const end = (sd < 0 ? S.left : S.right) + 1.5;
-      for (let q = S.w + 1.2; q < end; q += 0.9) bush(K, sd * q, g(sd * q, 0) + 0.9, 0, 0.95, { n: 3, sy: 1.2, col: 0x3f8a48, flowers: FLOWERS[2], nf: 5, fs: 0.12 });
-    }
+  piling(K, b, H) {
+    const n = seg(18, 10), r = b.r;
+    K.mat(K.vary(0x9a8470, 0.08), 'wood'); K.cyl(0, -H, 0, r * 1.03, r, H, n, { k0: 0.6, top: false });
+    K.mat(0xd8c0a0, 'endgrain'); K.lathe(0, -0.01, 0, [[r, 0], [r * 0.96, 0.02], [0, 0.02]], n);
+    K.mat([0xf5892e, 0x1f9aa0][b.i % 2], 'plain', CFX.enamel); K.cyl(0, -0.2, 0, r + 0.02, r + 0.02, 0.12, n, { b: 0, top: false });
+    K.mat(PAL.rope, 'rope'); for (const y of [-0.36, -0.46]) K.cyl(0, y, 0, r + 0.04, r + 0.04, 0.08, n, { b: 0, top: false });
   },
 };
-const DEFAULT = { gap: 'canyon', stones: 'river', hurdle: 'fence' };
 
-/** Flat stones set into both banks. */
-function banks({ K, S, g }, col) {
-  for (const sg of [-1, 1]) {
-    for (const [u, d, r] of [[0, 1.1, 0.85], [0.45, 2.5, 0.5]]) {
-      const v = sg * (S.hd + d), y = Math.max(g(u, v), S.over ? S.stone - 0.1 : -1e9);
-      slab(K, u, y + 0.07, v, r, col, { depth: 1.2 });
+// ---------- banks of a pool ----------
+function banks(K, S, g) {
+  const P = S.pool, lily = S.look === 'lily', wy = S.water;
+  for (const sg of [-1, 1]) for (let u = -P.w - P.tail * 0.8; u <= P.w + P.tail * 0.8; u += 1.1) {
+    if (Math.abs(u) < 2) continue;
+    const v = P.v + sg * (poolHalf(P, u) - 0.1), r = K.rnd(0.25, 0.5);
+    boulder(K, u, Math.max(g(u, v), wy), v, r * 1.3, r * 0.6, r, lily ? 0xc8c0b0 : 0xb0a898, { round: true, moss: 0.5 });
+    if (K.R() < 0.45 && Math.abs(u) > 2.8) {
+      const w = v - sg * 0.7;
+      if (lily) for (let i = 0; i < 5; i++) { leaf(K, u, wy, w, i * 1.3, 1.1, 0.14, 1.7, 0.4, 0x5a9a48); flower(K, u + K.rnd(-0.3, 0.3), wy + K.rnd(0.8, 1.1), w + K.rnd(-0.3, 0.3), 0.14, K.pick([0x8a7aff, 0xffd84a, 0xb48cff])); }
+      else reeds(K, u, wy, w, 8, 1.6);
     }
+  }
+  for (let i = 0; i < count(12, 5); i++) {
+    const u = (i % 2 ? 1 : -1) * K.rnd(3.2, P.w + P.tail * 0.4), v = P.v + K.rnd(-0.6, 0.6) * poolHalf(P, u);
+    if (lily || i % 3) pad(K, u, wy + 0.04, v, K.rnd(0.3, 0.5), 0x4f9a48, i % 2 ? K.pick([0xffa0c0, 0xffffff]) : 0);
+    else boulder(K, u, wy, v, 0.5, 0.4, 0.45, 0xa8a498, { round: true, moss: 0.6 });
   }
 }
 
-export function dress(A, sites, ctx) {
+export function dress(A, sites, H) {
   if (G.noRender) return;
-  const H = ctx ? ctx.F.height : A.ground, root = new THREE.Group(); root.name = 'jumps';
+  const root = new THREE.Group(); root.name = 'jumps';
   const items = [];
-  const finish = (K, x, z, extra) => {
-    const grp = new THREE.Group();
+  sites.forEach((S, i) => {
+    const K = new Kit(101 + i * 17), grp = new THREE.Group();
+    for (const b of S.blocks) {
+      K.push(b.x, b.top, b.z, b.yaw);
+      (LOOKS[b.look] || LOOKS.mesa)(K, b, Math.max(b.h, b.top - b.foot) + 0.4);
+      K.pop();
+    }
+    if (S.pool) {
+      K.push(S.x, 0, S.z, S.yaw); banks(K, S, (u, v) => H(S.wx(u, v), S.wz(u, v))); K.pop();
+      grp.add(S.look === 'lily' ? water(S, 0x78d8c8, 0x3a90b8, 0.35) : water(S, 0x6ad0c0, 0x2a80b0, 0.9));
+    }
     if (K.n) { const m = solid(K.geometry()); m.matrixAutoUpdate = false; grp.add(m); }
     K.release();
-    for (const e of extra) grp.add(e);
-    root.add(grp); items.push({ grp, x, z });
-  };
-  sites.forEach((S, i) => {
-    const K = new Kit(101 + i * 17), extra = [];
-    K.push(S.x, 0, S.z, S.yaw);
-    const look = LOOKS[S.look] || LOOKS[DEFAULT[S.kind]];
-    look({ K, S, g: (u, v) => H(S.wx(u, v), S.wz(u, v)), add: (o) => extra.push(o),
-      green: (u, v) => !ctx || ctx.F.mask('path', S.wx(u, v), S.wz(u, v)) < 0.4 });
-    K.pop();
-    finish(K, S.x, S.z, extra);
+    root.add(grp); items.push({ grp, x: S.x, z: S.z });
   });
   A.scene.add(root);
   A.updaters.push((dt, t, cam) => { if (cam) for (const it of items) it.grp.visible = Math.hypot(cam.position.x - it.x, cam.position.z - it.z) < 150; });

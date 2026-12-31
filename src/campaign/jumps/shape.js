@@ -1,100 +1,39 @@
-import { clamp, lerp, smooth, noise } from '../../core.js';
+import { clamp, smooth } from '../../core.js';
 import { shapeSet, curve } from '../geo.js';
 
-// Geometry of one jump crossing. Pure math, usable in Node.
-// Local frame: `v` runs along the crossing (from the near bank at -hd to the far bank at +hd),
-// `u` runs across it. It matches the frame of Area.rect and the town kit.
+// Geometry of climbable blocks. Pure math, usable in Node.
+// A site's local frame has `u` across and `v` along its heading, matching Area.rect and the town kit.
 
-const KIND = {
-  gap: { len: 4.6, w: 2.6, hops: 1, drop: 4, label: 'Jump across the gap' },
-  stones: { len: 9, w: 1.8, hops: 3, drop: 1.1, label: 'Hop across the stones' },
-  hurdle: { len: 0.9, w: 2.4, hops: 1, drop: 0, label: 'Jump over' },
+/** Feel of the jump around blocks. */
+export const TUNE = {
+  height: 1.1,    // apex of a jump
+  air: 0.72,      // seconds in the air on level ground
+  step: 0.28,     // rise walked up without jumping
+  ledge: 0.25,    // how far below a top the feet may be and still catch it coming down
+  body: 0.3,      // radius kept from the side of a block
+  foot: 0.18,     // how far past an edge the player still stands
+  coyote: 0.16,   // seconds a jump still works after walking off an edge
+  buffer: 0.2,    // seconds an early press is remembered
+  pace: 5,        // walking speed carried through the air
+  dash: 7.5,      // the same while sprinting
+  near: 7,        // distance from a site within which this handling applies
+  climb: 0.95,    // highest rise the planner attempts
+  reach: 2.8,     // longest jump the planner attempts
 };
-/** Distance beyond the lip at which a leap lands. */
-export const LAND = 1.25;
+/** How far above the feet a top may be and still be caught. */
+export const catchOf = (vy) => (vy > 0 ? 0.12 : TUNE.ledge);
+export const GRAV = (8 * TUNE.height) / (TUNE.air * TUNE.air), V0 = (4 * TUNE.height) / TUNE.air;
 
-export function compile(raw, area, walk) {
-  const K = KIND[raw.kind];
-  if (!K) throw new Error(`jumps: unknown kind ${raw.kind}`);
-  let [x, z] = raw.at || [0, 0], yaw = raw.yaw || 0, len = raw.len ?? K.len;
-  if (raw.from && raw.to) {
-    const [ax, az] = raw.from, [bx, bz] = raw.to;
-    x = (ax + bx) / 2; z = (az + bz) / 2; yaw = Math.atan2(bx - ax, bz - az); len = Math.hypot(bx - ax, bz - az);
-  }
-  const c = Math.cos(yaw), s = Math.sin(yaw), hd = len / 2, w = raw.w ?? K.w;
-  const J = {
-    label: K.label, drop: K.drop, hops: K.hops, ...raw,
-    area, x, z, yaw, c, s, hd, w, len,
-    open: raw.kind !== 'hurdle', // a pit or water lies in the band
+export function frame(x, z, yaw) {
+  const c = Math.cos(yaw), s = Math.sin(yaw);
+  return {
+    x, z, yaw, c, s,
+    u: (px, pz) => (px - x) * c - (pz - z) * s,
+    v: (px, pz) => (px - x) * s + (pz - z) * c,
+    wx: (u, v) => x + u * c + v * s,
+    wz: (u, v) => z - u * s + v * c,
+    at: (u, v) => ({ x: x + u * c + v * s, z: z - u * s + v * c }),
   };
-  J.u = (px, pz) => (px - x) * c - (pz - z) * s;
-  J.v = (px, pz) => (px - x) * s + (pz - z) * c;
-  J.wx = (u, v) => x + u * c + v * s;
-  J.wz = (u, v) => z - u * s + v * c;
-  J.at = (u, v) => ({ x: J.wx(u, v), z: J.wz(u, v) });
-
-  // The barrier reaches past both edges of the walkable ground unless told otherwise.
-  J.wing = Math.min(hd, 0.8);
-  const reach = (sg, deep) => {
-    let d = w;
-    const inside = (q) => [-deep, 0, deep].some((v) => walk.d(J.wx(sg * q, v), J.wz(sg * q, v), 4) < 0.8);
-    while (d < 30 && inside(d)) d += 0.5;
-    return d;
-  };
-  const sp = raw.span ?? (raw.over ? w : null);
-  // a pit may stop short of the barrier's ends; thinner wings close the rest
-  const pit = raw.pit === undefined ? null : Array.isArray(raw.pit) ? raw.pit : [raw.pit, raw.pit];
-  [J.left, J.right] = sp === null ? [reach(-1, pit ? J.wing : hd), reach(1, pit ? J.wing : hd)] : Array.isArray(sp) ? sp : [sp, sp];
-  J.left = Math.max(J.left, w); J.right = Math.max(J.right, w);
-  J.pl = pit ? Math.min(J.left, pit[0]) : J.left; J.pr = pit ? Math.min(J.right, pit[1]) : J.right;
-  J.bound = Math.hypot(Math.max(J.left, J.right) + (raw.tail ?? 4) + 4, hd + 8);
-
-  // footholds between the banks
-  J.perches = [];
-  const n = Math.max(1, Math.round(J.hops));
-  J.hops = n;
-  for (let i = 1; i < n; i++) {
-    const v = lerp(-hd - 0.5, hd + 0.5, i / n), u = (i % 2 ? 1 : -1) * (raw.zig ?? 0.45);
-    J.perches.push({ u, v, i, ...J.at(u, v) });
-  }
-  J.carve = J.open && !raw.over;
-  J.dry = J.carve && J.kind === 'gap' && !raw.wet; // a chasm, cut cleanly out of the ground
-  J.tail = raw.tail ?? (J.kind === 'gap' ? 3 : 4);
-  J.seed = (Math.abs(x * 7.1 + z * 3.3) % 50) + 1;
-  return J;
-}
-
-/** Whether a point lies in the barrier band, grown by m. */
-export const inBand = (J, x, z, m = 0) => {
-  if (Math.abs(x - J.x) > J.bound || Math.abs(z - J.z) > J.bound) return false;
-  const u = J.u(x, z), v = J.v(x, z);
-  if (u <= -J.left - m || u >= J.right + m) return false;
-  return Math.abs(v) < (u < -J.pl || u > J.pr ? J.wing : J.hd) + m;
-};
-
-/** Half depth of a chasm at lateral offset u. build.js repeats this in GLSL. */
-export function crackHalf(J, u, v) {
-  const out = u < 0 ? -u - J.pl : u - J.pr, taper = 1 - smooth(0, J.tail, out), ph = J.seed + (v < 0 ? 0 : 2.1);
-  const wob = J.square ? 0 : (Math.sin(u * 0.7 + ph) * 0.3 + Math.sin(u * 1.9 + ph * 1.7) * 0.12) * (0.4 + 0.6 * smooth(J.w * 0.6, J.w + 1.5, Math.abs(u)));
-  return (J.hd + wob) * taper;
-}
-
-/** Signed distance outside the carved pit (negative inside). The pit tapers shut beyond the barrier. */
-export function pitD(J, u, v) {
-  if (J.dry) return Math.max(Math.abs(v) - crackHalf(J, u, v), (u < 0 ? -u - J.pl : u - J.pr) - J.tail);
-  const out = u < 0 ? -u - J.pl : u - J.pr;
-  const taper = out > 0 ? 1 - smooth(0, J.tail, out) : 1;
-  const wob = J.square ? 0 : (noise(u * 0.35 + J.seed, v < 0 ? 3.1 : 9.7) - 0.5) * (Math.abs(u) < J.w ? 0.25 : 0.9);
-  const half = J.hd * (0.15 + 0.85 * taper) + wob * taper;
-  return Math.max(Math.abs(v) - half, out - J.tail);
-}
-
-/** Height of the ground at a point once the pit is carved. `rim` is the level of the banks. */
-export function carveAt(J, x, z, h, rim) {
-  const u = J.u(x, z), v = J.v(x, z), d = pitD(J, u, v);
-  if (d > 1.6) return h;
-  const k = smooth(1.2, -0.8, d), floor = rim - J.drop * (0.8 + 0.2 * smooth(0, -J.hd, d));
-  return Math.min(h, lerp(h, floor, k));
 }
 
 /** Walkable shapes of a raw area definition. */
@@ -103,4 +42,87 @@ export function walkOf(D) {
   return shapeSet([...g, ...(D.trails || []).map((t) => ({ path: t.sharp ? t.pts : curve(t.pts, t.w ?? 3.2), w: t.w ?? 3.2, sharp: true }))]);
 }
 
-export const laneU = (J, u, m = 0.5) => clamp(u, -Math.max(0, J.w - m), Math.max(0, J.w - m));
+/** How far walkable ground reaches sideways from a site at local v. */
+export function reachOf(F, walk, sg, v = 0, from = 1) {
+  let d = from;
+  while (d < 24 && [-0.6, 0, 0.6].some((o) => walk.d(F.wx(sg * d, v + o), F.wz(sg * d, v + o), 4) < 0.6)) d += 0.5;
+  return d;
+}
+
+/** Signed distance from a point to a block's footprint (negative inside). */
+export function dist(b, x, z) {
+  const dx = x - b.x, dz = z - b.z;
+  if (b.r) return Math.hypot(dx, dz) - b.r;
+  const qx = Math.abs(dx * b.c - dz * b.s) - b.hw, qz = Math.abs(dx * b.s + dz * b.c) - b.hd;
+  return Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0);
+}
+
+/** Pushes p out of a block grown by r. Returns whether it moved. */
+export function pushOut(b, p, r) {
+  const dx = p.x - b.x, dz = p.z - b.z;
+  if (b.r) {
+    const d = Math.hypot(dx, dz), R = b.r + r;
+    if (d >= R) return false;
+    const k = d > 1e-5 ? R / d : 0;
+    p.x = d > 1e-5 ? b.x + dx * k : b.x + R; p.z = d > 1e-5 ? b.z + dz * k : b.z;
+    return true;
+  }
+  const lx = dx * b.c - dz * b.s, lz = dx * b.s + dz * b.c;
+  let ox = lx - clamp(lx, -b.hw, b.hw), oz = lz - clamp(lz, -b.hd, b.hd);
+  const d = Math.hypot(ox, oz);
+  if (d >= r) return false;
+  if (d < 1e-5) {
+    const a = b.hw - Math.abs(lx), e = b.hd - Math.abs(lz);
+    if (a < e) { ox = Math.sign(lx || 1) * (a + r); oz = 0; } else { ox = 0; oz = Math.sign(lz || 1) * (e + r); }
+  } else { ox *= (r - d) / d; oz *= (r - d) / d; }
+  p.x += ox * b.c + oz * b.s; p.z += -ox * b.s + oz * b.c;
+  return true;
+}
+
+/** Half depth of a pool at lateral offset u. Pools taper shut past their ends. */
+export function poolHalf(P, u) {
+  const out = Math.abs(u) - P.w;
+  return (P.d + Math.sin(u * 0.6 + P.seed) * 0.12) * (1 - smooth(0, P.tail, out));
+}
+export const poolD = (P, u, v) => Math.max(Math.abs(v - P.v) - poolHalf(P, u), Math.abs(u) - P.w - P.tail);
+
+/** Turns a raw site into world-space blocks. */
+export function compile(raw, area, walk) {
+  const [x, z] = raw.at, S = { ...raw, area, ...frame(x, z, raw.yaw || 0) };
+  S.reach = (sg, v = 0, from = 1) => reachOf(S, walk, sg, v, from);
+  const parts = typeof raw.parts === 'function' ? raw.parts(S) : raw.parts;
+  S.blocks = parts.map((q, i) => {
+    const yaw = S.yaw + (q.ry || 0), b = { look: raw.look, ...q, i, site: S, x: S.wx(q.u, q.v), z: S.wz(q.u, q.v), yaw, c: Math.cos(yaw), s: Math.sin(yaw) };
+    if (!q.r) { b.hw = q.w / 2; b.hd = q.d / 2; }
+    b.ext = q.r || Math.hypot(b.hw, b.hd);
+    return b;
+  });
+  if (raw.pool) {
+    const P = { v: 0, tail: 3, ...raw.pool, seed: Math.abs(x * 0.7 + z * 0.3) % 6 };
+    P.w ??= Math.max(S.reach(-1, P.v), S.reach(1, P.v));
+    S.pool = P;
+  }
+  // extent in the local frame
+  let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9;
+  const grow = (u, v, eu, ev) => { u0 = Math.min(u0, u - eu); u1 = Math.max(u1, u + eu); v0 = Math.min(v0, v - ev); v1 = Math.max(v1, v + ev); };
+  for (const b of S.blocks) {
+    if (b.r) grow(b.u, b.v, b.r, b.r);
+    else { const c = Math.abs(Math.cos(b.ry || 0)), s = Math.abs(Math.sin(b.ry || 0)); grow(b.u, b.v, b.hw * c + b.hd * s, b.hw * s + b.hd * c); }
+  }
+  if (S.pool) grow(0, S.pool.v, S.pool.w, S.pool.d);
+  S.box = [u0, v0, u1, v1];
+  S.bound = Math.hypot(Math.max(-u0, u1), Math.max(-v0, v1)) + (S.pool ? S.pool.tail : 0);
+  const mid = (u0 + u1) / 2;
+  S.from = S.at(...(raw.from || [raw.lane ?? 0, v0 - 2.5]));
+  S.to = S.at(...(raw.to || [raw.lane ?? 0, v1 + 2.5]));
+  S.mid = S.at(mid, (v0 + v1) / 2);
+  if (raw.prize) { const { at, ...f } = raw.prize; S.prize = { ...f, at: [S.wx(...at), S.wz(...at)] }; }
+  return S;
+}
+
+/** Whether a point lies within m of a site's footprint. */
+export function inSite(S, x, z, m = 0) {
+  if (Math.abs(x - S.x) > S.bound + m || Math.abs(z - S.z) > S.bound + m) return false;
+  for (const b of S.blocks) if (dist(b, x, z) < m) return true;
+  return !!S.pool && poolD(S.pool, S.u(x, z), S.v(x, z)) < m;
+}

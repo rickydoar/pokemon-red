@@ -136,7 +136,7 @@ export function createCampaign({ play, P, C, script, snapCam }) {
     jumps: createJumps({ play, P }),
     /** Called every frame the player may move. */
     move(A, mx, mz, dt) {
-      bumpT -= dt; if (R.jumps.move(A, mx, mz, dt)) return;
+      bumpT -= dt; R.jumps.move(R);
       if (!A.camp) return;
       const D = A.camp;
       if (T.surf.move(A, mx, mz, dt, canSurf, startSurf, script)) return;

@@ -1,44 +1,48 @@
 # Jump obstacles
 
-Crossings that stop walkers and carry jumpers over: chasms, stepping stones, fences and logs.
-Every crossing works in both directions.
+Solid blocks the player climbs with the ordinary jump: steps, ledges, crates, low fences, logs and
+stepping stones. There are no prompts or scripted moves. A block stops a walker, holds up whoever
+lands on top, and lets them drop when they walk off.
 
-## Adding one
+## Adding some
 
-Put it in `places.js` under an area id, or declare `jumps: [...]` on an area's own definition.
+Put a site in `places.js` under an area id, or in `jumps: [...]` on an area's own definition.
 
 ```js
-{ id: 'my_gap', kind: 'gap', look: 'canyon', on: ['my_trail', 0.4], label: 'Jump across the ravine' }
+{ id: 'my_steps', look: 'crate', at: [10, 20], yaw: 0, from: [0, -5], to: [0, 1.5],
+  parts: [{ u: 0, v: -1.2, w: 2.4, d: 2.4, h: 0.6 }, { u: 0, v: 1.5, w: 3, d: 3, h: 1.2 }],
+  prize: { id: 'my_prize', at: [0, 2], item: 'potion' } }
 ```
 
 | Field | Meaning |
 | --- | --- |
-| `kind` | `gap`, `stones` or `hurdle` |
-| `look` | Model from `looks.js`: `brook canyon bridge` (gap), `river lily lantern posts` (stones), `fence crates barrier pine hedge` (hurdle) |
-| `on` / `at`, `yaw` / `from`, `to` | Placement: `[trailId or points, t, offset]` (with `flip`), a centre and heading, or the two lips |
-| `len`, `w` | Length of the crossing and half width of the lane |
-| `hops`, `zig` | Number of hops and sideways stagger of the footholds |
-| `drop` | Depth of the pit |
-| `wet` | Fills a `gap` with water |
-| `over` | Spans existing water. Add a bare deck beneath it (see `deck` in `places.js`) |
-| `span` | Reach of the barrier to each side, a number or `[left, right]`. By default it runs to the edge of the walkable ground |
-| `pit`, `tail` | Reach of the pit when shorter than the barrier, and how far it tapers beyond that |
-| `walls` | Extra blocking lines `[[ax, az, bx, bz]]` |
-| `label`, `tint`, `map` | Prompt text, marker colour, `map: false` hides it on the map |
-| `sand`, `wear`, `square` | Ground painting and a straight outline |
-| `main`, `sealed` | Tell the test that there must be no way around on foot |
+| `at`, `yaw` / `on` | Centre and heading, or `[trailId, t, offset]` (with `flip`) |
+| `parts` | Blocks in the site's frame, `u` across and `v` along. A list, or a function of the site |
+| `look` | Default model for the blocks |
+| `from`, `to` | Where the way over starts and ends, as `[u, v]` |
+| `prize` | An item, in the usual find format with a local `at`. On a block it can only be taken from that height |
+| `pool` | `{ d, w?, v?, tail?, sand? }`: water across the site. Falling in returns the player to the bank |
+| `level` | `false` leaves the ground uneven and measures each height from the ground under that block |
+| `main`, `sealed` | Tell the test there must be no way around on foot |
 
-An entry in `places.js` may also add `trails`, `decks` and `finds` in the usual layout format.
+A block is a box `{ u, v, w, d, h, ry? }` or a cylinder `{ u, v, r, h }`. `h` is the height of its top.
+`wall: true` makes it unclimbable. `look` overrides the site's.
+
+Looks in `looks.js`: `timber fence stone lily crate barrier mesa log hedge terrace deck piling`, and for
+walls `thicket rails drums boughs tallhedge planter`.
+
+Keep rises near 0.6 m, tops at least 2.4 m across and gaps near 1.2 m. An entry in `places.js` may also
+add `trails` in the usual layout format.
 
 ## How it works
 
-- `layout.js` adds crossings to the raw definitions. `shape.js` holds the geometry.
-- `build.js` shapes the ground, keeps scenery off and adds colliders. The lane's collider is `passable`, so routes cross it while walkers stop. Flanks block both.
-- `runtime.js` turns a jump near the edge into an assisted arc. Tuning lives in `TUNE`: reach, angle, input buffer and coyote time. A stray jump teeters and can still be saved; otherwise the player is put back on the near edge. On stones, each press hops once and holding forward keeps hopping.
-- The autopilot (`G.steer`) jumps by itself. The partner hops after the player.
-- Distance covered in leaps counts toward overworld poison once the player is back on a bank, so nobody faints in mid-air.
-- A player found inside a crossing, for instance from an old save, is moved to the nearest bank. Interrupted leaps end on firm ground.
-- `marks.js` draws the chevrons and dotted arc, `prompt.js` the prompt for keyboard or touch.
+- `layout.js` adds sites to the raw definitions. `shape.js` holds the geometry and `TUNE`.
+- `build.js` levels the ground, keeps scenery off and folds block tops into `A.ground`, so the camera,
+  pickups and dust follow. Other walkers see blocks as solid; navigation routes over them.
+- `runtime.js` drives the same `Jump` state near blocks. The jump is a little higher there (1.1 m), with
+  firmer air control, coyote time, input buffering and a small catch on ledges. Elsewhere nothing changes.
+- `plan.js` finds a way over. The autopilot follows it and presses jump; the partner hops along it.
+- Height is never saved. Loading puts the player on whatever surface is at that spot.
 
 ## Tests
 
@@ -47,4 +51,4 @@ node tools/dev/shot.mjs '?debug' /tmp/jt tools/dev/jump-obstacles-test.mjs --w 4
 node tools/dev/touch.mjs '?debug' /tmp/jtt tools/dev/jump-obstacles-touch.mjs --w 844 --h 390
 ```
 
-`ONLY=r9_chasm,feel` limits the first to some crossings, areas or the feel checks.
+`ONLY=v_crates,feel,poison` limits the first to some sites, areas or groups of checks.
