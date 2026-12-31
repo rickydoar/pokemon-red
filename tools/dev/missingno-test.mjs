@@ -179,7 +179,7 @@ export default async ({ eval: ev, step, shot }) => {
 
   // persistence
   await ev(async () => { DBG.G.save(); await T.reload(); await DBG.adv(2); });
-  check(await ev(() => DBG.G.S.flags.mno_item === 'potion' && !T.npc('mno_wild') && !T.npc('mno_cache') && !DBG.G.busy && !DBG.G.area.scene.getObjectByName('missingno-rift').visible), 'saved, and MissingNo. is gone for good');
+  check(await ev(() => DBG.G.S.flags.mno_item === 'potion' && !T.npc('mno_wild') && !T.npc('mno_cache') && !DBG.G.busy && !DBG.G.area.scene.getObjectByName('missingno-rift').visible), 'saved, and MissingNo. stays away');
   await ev(async () => { await T.key('KeyX', 0.5); await T.key('Home', 0.3); });
   check(await ev(() => !!document.querySelector('.mno-dextag') && /Cinnabar/.test(document.querySelector('.ddetail .hab:last-child')?.textContent || '')), 'Pokédex shows the entry and habitat');
   await ev(async () => { await T.key('Escape'); await T.until(); });
@@ -237,7 +237,7 @@ export default async ({ eval: ev, step, shot }) => {
   // infinite Antidote
   const cure = await ev(async () => {
     const G = DBG.G, S = G.S, m = S.party[0]; let cured = 0;
-    S.flags.mno_item = 'antidote';
+    S.flags.mno_more = ['antidote'];
     await T.key('KeyB'); await T.until(T.bag);
     let marked = !!document.querySelector('.itile[data-i="antidote"] .mno-inf');
     for (let i = 0; i < 2; i++) { m.status = 'psn'; await T.focus('antidote'); await T.key('Enter', 0.3); await T.key('Enter'); await T.until(T.bag); if (!m.status) cured++; }
@@ -251,6 +251,59 @@ export default async ({ eval: ev, step, shot }) => {
     return { marked, cured, same: S.bag.antidote === 2 };
   });
   check(cure.marked && cure.cured === 3 && cure.same, 'infinite Antidote works from the bag and in battle', cure);
+
+  // respawning through the old man, with repeat catches
+  await ev(() => {
+    T.again = async () => {
+      DBG.warp('world', 3, -11, 0); await T.until(); await T.until();
+      DBG.talk('mno_oldman'); await T.until(T.picker);
+      if (!T.picker()) await T.until();
+    };
+    T.back = async () => { DBG.warp('k_cinnabar', 84, 10, 2); await T.until(); await DBG.adv(1); await T.until(); };
+    T.recatch = async () => {
+      let logged = false; DBG.give('masterball');
+      DBG.clock.skip = true; DBG.talk('mno_wild'); await T.fight(); DBG.clock.skip = false;
+      await T.key('Digit2'); await T.focus('masterball'); await T.key('Enter');
+      await T.until(() => { if (DBG.topUI()?.dexlog) logged = true; return T.picker() || (!DBG.G.battle && !DBG.G.busy); });
+      return logged;
+    };
+  });
+  await ev(async () => { DBG.G.S.flags.mno_more = []; await T.again(); await T.back(); });
+  check(await ev(() => !!T.npc('mno_wild')?.c?.hd && DBG.G.area.scene.getObjectByName('missingno-rift').visible), 'talking to the old man again brings MissingNo. back');
+  await snap('respawn');
+  check(await ev(() => T.recatch()) === false, 'a repeat catch skips the registration screen');
+  const second = await ev(() => ({ picker: T.picker(), copies: DBG.G.S.party.filter((m) => m.id === 'missingno').length, ids: [...document.querySelectorAll('.mno-pick .itile')].map((b) => b.dataset.i) }));
+  check(second.picker && second.copies === 2 && !second.ids.includes('rarecandy'), 'a repeat catch grants another reward', second);
+  await snap('picker-again');
+  await ev(async () => { await T.focus('antidote'); await T.key('Enter'); await T.key('Enter'); await T.until(); await T.key('KeyB'); await T.until(T.bag); await DBG.adv(0.2); });
+  check(await ev(() => ['rarecandy', 'antidote'].every((k) => document.querySelector(`.itile[data-i="${k}"] .mno-inf`))), 'bag marks both infinite items');
+  await snap('bag-two');
+  await ev(async () => { await T.key('Escape'); await T.until(); });
+
+  // full party sends the next copy to the PC; leave that reward unclaimed
+  await ev(async () => {
+    const S = DBG.G.S; while (S.party.length < 6) S.party.push(DBG.makeMon('pidgey', 60));
+    await T.again(); await T.back();
+    DBG.clock.skip = true; DBG.give('masterball'); DBG.G.battleScript = [{ item: 'masterball' }];
+    DBG.talk('mno_wild'); await T.until(T.asked); await T.key('Enter'); await T.until(T.picker); DBG.G.battleScript = null; DBG.clock.skip = false;
+    await T.key('Escape'); await T.until();
+  });
+  check(await ev(() => DBG.G.S.box.some((m) => m.id === 'missingno') && T.R.pending() === 1), 'a copy caught with a full party goes to the PC');
+  await ev(() => T.again());
+  check(await ev(() => T.picker() && T.R.lurking()), 'the old man respawns it and offers the unclaimed reward');
+  await ev(async () => { await T.key('Enter'); await T.key('Enter'); await T.until(); });
+  check(await ev(() => T.R.infinite().length === 3 && !T.R.owed()), 'third item is infinite');
+
+  // nothing left to choose
+  const done = await ev(async () => {
+    const S = DBG.G.S; S.flags.mno_more = [...S.flags.mno_more, ...T.R.remaining()]; T.R.keepInfinite();
+    await T.back(); DBG.clock.skip = true; DBG.G.battleScript = [{ item: 'masterball' }]; DBG.G.log = [];
+    DBG.talk('mno_wild'); await T.until(T.asked); await T.key('Enter'); await T.until(T.picker); DBG.G.battleScript = null; DBG.clock.skip = false;
+    const told = DBG.G.log.some((l) => /nothing left to multiply/.test(l)), picker = T.picker();
+    await T.key('KeyB'); await T.until(T.bag); const bag = T.bag(); await T.key('Escape'); await T.until();
+    return { told, picker, bag };
+  });
+  check(done.told && !done.picker && done.bag, 'with nothing left, the win ends without a picker', done);
 
   // the registration total leaves MissingNo. out until it is met
   check(await ev(async () => {

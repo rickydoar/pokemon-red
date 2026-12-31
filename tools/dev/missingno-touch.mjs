@@ -25,6 +25,21 @@ export default async (t) => {
   }, [id, d]);
   const audit = async (what, root) => { const bad = await t.audit(root); t.check(!bad.length, what + ' targets fit', bad.length ? bad : ''); };
 
+
+  // a second reward, on a save from before respawning
+  await stage({ area: 'world', x: 3, z: -10, flags: { mno_met: 1, mno_beaten: 1, mno_item: 'hyperpotion' } });
+  await near('mno_oldman', 2); await tap('[data-t=act]'); await through();
+  t.check(await t.eval(() => !DBG.G.S.flags.mno_beaten), 'old man brings it back by touch');
+  await t.eval(async () => { const R = await import('/src/missingno/rules.js'); R.recordWin(); });
+  await tap('[data-m=bag]', 0.8);
+  t.check(await has('.mno-pick') && !(await has('.mno-pick [data-i="hyperpotion"]')), 'second picker leaves out the first pick');
+  await audit('second picker', '.mno-pick'); await t.shot('picker-again', { draw: false });
+  await tap('.mno-pick [data-act]'); await tap('[data-i="yes"]');
+  t.check(await through(() => !!document.querySelector('.bagm:not(.mno-pick)')), 'second choice is taken');
+  await t.step(0.5);
+  t.check(await t.eval(() => document.querySelectorAll('.itile .mno-inf').length === 2), 'both items are marked infinite');
+  await tap('.overlay .close');
+
   await stage({ area: 'world', x: 3, z: -10 });
   t.check(await near('mno_oldman', 2) === 'mno_oldman', 'old man in reach');
   await tap('[data-t=act]');

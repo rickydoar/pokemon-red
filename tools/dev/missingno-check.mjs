@@ -12,7 +12,7 @@ import { AREAS } from '../../src/campaign/registry.js';
 import { G, newState, give, count, saveGame, loadGame } from '../../src/state.js';
 import { MISSINGNO, dexTotal } from '../../src/missingno/data.js';
 import * as onMap from '../../src/missingno/map.js';
-import { FLAGS, LEVEL, MOVES as SET, AREA, OLDMAN, SPOT, LAUNCH, eligible, choices, infinite, makeInfinite, lurking, owed, keepInfinite } from '../../src/missingno/rules.js';
+import { FLAGS, LEVEL, MOVES as SET, AREA, OLDMAN, SPOT, LAUNCH, eligible, choices, infinite, isInfinite, remaining, exhausted, pending, wins, makeInfinite, lurking, owed, keepInfinite } from '../../src/missingno/rules.js';
 
 const store = {};
 globalThis.localStorage = { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; } };
@@ -105,7 +105,7 @@ assert.ok(choices().includes('potion') && choices().every(eligible));
 assert.ok(!makeInfinite('hm_surf'));
 pickWith = () => 'rarecandy';
 await cache.talk();
-assert.equal(infinite(), 'rarecandy');
+assert.deepEqual(infinite(), ['rarecandy']);
 assert.equal(count('rarecandy'), 1);
 assert.ok(!mon.when() && !cache.when() && !owed());
 assert.equal(await claimReward(), null);
@@ -117,7 +117,7 @@ G.S.flags[FLAGS.met] = 1; G.area = { id: AREA, camp: D };
 assert.ok(!choices().some((k) => ['ticket', 'hm_surf', 'tm_psychic', 'nugget'].includes(k)));
 result = 'caught'; pickWith = () => 'potion';
 await mon.talk();
-assert.equal(infinite(), 'potion');
+assert.deepEqual(infinite(), ['potion']);
 G.S = loadGame();
 const m = makeMon('pikachu', 30);
 for (let i = 0; i < 10; i++) { m.hp = 1; give('potion', -1); assert.ok(useItem(m, 'potion')); assert.equal(count('potion'), 2); }
@@ -135,11 +135,59 @@ fresh(); G.S.flags[FLAGS.beaten] = 1; G.autoDialog = true;
 assert.equal(await claimReward(), 'potion');
 G.autoDialog = false;
 
+// respawning, again and again, until nothing is left
+fresh({ potion: 2 }); G.S.flags.dex = 1; G.S.flags[FLAGS.met] = 1;
+const total = remaining().length;
+assert.ok(total > 10);
+pickWith = (ids) => { assert.ok(ids.length && ids.every((k) => !isInfinite(k))); return ids[0]; };
+for (let i = 1; i <= total; i++) {
+  result = i % 2 ? true : 'caught';
+  assert.ok(mon.when()); await mon.talk();
+  assert.ok(!mon.when() && wins() === i && infinite().length === i);
+  G.S = loadGame();
+  for (const k of infinite()) { const n = count(k); give(k, -1); assert.equal(count(k), n, k); }
+  answer = false; await man.talk(); answer = true;
+  assert.ok(mon.when() && lurking(), 'respawns after win ' + i);
+  assert.equal(onMap.missingnoOnMap(AREA).length, 1);
+}
+assert.ok(exhausted() && !choices().length);
+pickWith = () => { throw new Error('picker opened with nothing left'); };
+await mon.talk();
+assert.ok(!mon.when() && !owed() && !cache.when() && wins() === total + 1);
+assert.equal(await claimReward(), null);
+await man.talk(); assert.ok(mon.when(), 'still respawns with nothing left');
+
+// an unclaimed reward survives a respawn and stacks
+fresh(); G.S.flags.dex = 1; G.S.flags[FLAGS.met] = 1;
+result = true; pickWith = () => null;
+await mon.talk(); await man.talk();
+assert.ok(mon.when() && pending() === 1 && !cache.when());
+await mon.talk();
+assert.ok(pending() === 2 && cache.when());
+G.S = loadGame(); assert.equal(pending(), 2);
+pickWith = (ids) => ids[0];
+await man.talk();
+assert.ok(mon.when() && !owed() && infinite().length === 2);
+
+// saves from when MissingNo. was a one-time encounter
+fresh({ masterball: 1, potion: 3 });
+Object.assign(G.S.flags, { dex: 1, mno_met: 1, mno_spotted: 1, mno_faced: 1, mno_beaten: 1, mno_item: 'masterball' });
+saveGame(); G.S = loadGame();
+assert.ok(!mon.when() && !owed() && wins() === 1 && isInfinite('masterball'));
+give('masterball', -1); assert.equal(count('masterball'), 1);
+await man.talk(); assert.ok(mon.when());
+await mon.talk();
+assert.deepEqual(infinite(), ['masterball', 'potion']);
+assert.ok(G.S.flags.mno_item === 'masterball' && wins() === 2);
+fresh(); Object.assign(G.S.flags, { dex: 1, mno_met: 1, mno_beaten: 1 });
+pickWith = () => null; await man.talk();
+assert.ok(mon.when() && pending() === 1, 'an old unclaimed reward carries over');
+
 // older saves
 for (const f of (process.env.SAVES || '').split(',').filter(Boolean)) {
   store['pokemon-red-3d-save-v1'] = fs.readFileSync(f, 'utf8');
   G.S = loadGame(); assert.ok(G.S, f);
-  assert.ok(!lurking() && !owed() && !infinite());
+  assert.ok(!lurking() && !owed() && !infinite().length);
   const k = Object.keys(G.S.bag).find(eligible);
   if (k) { const n = count(k); give(k, -1); assert.equal(count(k), n - 1); }
   G.area = { id: 'world' }; G.npcs = [];
