@@ -9,6 +9,7 @@ import { AREAS } from '../../registry.js';
 import { portalsOf, WORLD_PORTALS, held, portalOpen } from '../../route.js';
 import { fxOf, quiet, PREMULT } from './fx.js';
 import { seaOf } from './mount.js';
+import { MOBILE } from '../../../mobile/device.js';
 
 // Makes portals easy to find: chevrons flowing across the ground toward each exit and a name tag above it.
 
@@ -66,7 +67,12 @@ const _v = new THREE.Vector3();
 const NEEDS = { cut: 'hm_cut', strength: 'hm_strength' };
 
 export function createMarkers({ P }) {
-  let cur = null, list = [], root = null, checkT = 0, glintT = 0;
+  let cur = null, list = [], root = null, checkT = 0, glintT = 0, panels = [];
+  // On small screens tags slide below the panels along the top edge.
+  const measure = () => {
+    panels = [...document.querySelectorAll('#ui > .hud .obj, #ui > .hud .hparty, #ui > .hud .mini, #ui > .hud .zone, #ui > .hud .btns')]
+      .map((e) => e.getBoundingClientRect()).filter((r) => r.width && r.height).sort((a, b) => a.top - b.top);
+  };
   const host = () => { if (!root) { root = layer('tmarks'); const hud = document.querySelector('#ui > .hud'); if (hud) hud.prepend(root); } return root; };
 
   function clear() { for (const m of list) { m.tag?.remove(); m.decal.visible = false; } list = []; cur = null; }
@@ -91,7 +97,7 @@ export function createMarkers({ P }) {
     if (!cur || quiet() || G.showcase) { if (root) root.style.display = 'none'; return; }
     const cam = G.camera, live = !G.busy && !uiOpen() && !G.trailer && G.mode === 'play';
     if (root) root.style.display = '';
-    const check = (checkT -= dt) <= 0; if (check) checkT = 0.4;
+    const check = (checkT -= dt) <= 0; if (check) { checkT = 0.4; if (MOBILE && list.length) measure(); }
     const W = innerWidth, H = innerHeight;
     for (const m of list) {
       const p = m.p, d = Math.hypot(p.x - P.x, p.z - P.z);
@@ -120,10 +126,16 @@ export function createMarkers({ P }) {
       if (key !== m.key) {
         m.key = key;
         t.className = 'tmark' + (m.shut ? ' shut' : '');
-        t.innerHTML = `<span>${m.shut ? LOCK : icon('run')}<b>${esc(destName(p))}</b></span><i></i>`;
+        t.innerHTML = `<span>${m.shut ? LOCK : icon('run')}<b>${esc(destName(p))}</b></span><i></i>`; m.tw = 0;
       }
       t.style.display = ''; t.style.opacity = a.toFixed(2);
-      const x = clamp((_v.x * 0.5 + 0.5) * W, 60, W - 60), y = clamp((0.5 - _v.y * 0.5) * H, 70, H - 40);
+      let x = clamp((_v.x * 0.5 + 0.5) * W, 60, W - 60), y = clamp((0.5 - _v.y * 0.5) * H, 70, H - 40);
+      if (MOBILE) {
+        if (!m.tw) { m.tw = t.offsetWidth; m.th = t.offsetHeight; }
+        const hw = m.tw / 2 + 6;
+        x = clamp(x, Math.min(hw, W / 2), Math.max(W - hw, W / 2));
+        for (const r of panels) if (x + hw > r.left && x - hw < r.right && y > r.top && y - m.th < r.bottom + 6) y = r.bottom + m.th + 6;
+      }
       t.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%) scale(${(1 - smooth(6, m.range, d) * 0.2).toFixed(3)})`;
     }
     // a glint now and then on obstacles the player can clear

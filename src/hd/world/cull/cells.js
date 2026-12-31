@@ -15,7 +15,7 @@ export function reach(g, key) {
   if (S) f = (v) => 0.5 + Math.max(0, S[v * 4 + 1]) * 4;
   else if (Q && A.aD) f = (v) => 0.75 + Math.sqrt(Q[v * 4] * Q[v * 4] + Q[v * 4 + 1] * Q[v * 4 + 1]) * 1.1 + Math.abs(Q[v * 4 + 3]) * 4;
   else if (F && A.color) f = (v) => 0.5 + Math.abs(F[v * 4 + 3]) * 3.5;
-  else if (A.aR || (A.aW && key === 'hd|natrock') || key === 'hd|cerulean-water') f = () => 0.5;
+  else if (A.aR || (A.aW && key === 'hd|natrock') || key === 'hd|cerulean-water' || key === 'hd|diglett-earth') f = () => 0.5;
   else if (key === 'hd|cerulean-cloth' && attr(g, 'aC', 4)) { const C = A.aC.array; f = (v) => 1 + Math.abs(C[v * 4]) * 5; }
   else if (key === 'hd|riverarena-cloth' && attr(g, 'aC', 4)) { const C = A.aC.array; f = (v) => 1 + Math.abs(C[v * 4 + 3]) * 5; }
   else return null;

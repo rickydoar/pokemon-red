@@ -2,23 +2,28 @@
 // ?s=land&area=k_route5 previews a real campaign area instead.
 import { define, AREAS } from '/src/campaign/registry.js';
 import { buildArea } from '/src/campaign/build/index.js';
+import { SCENES, loadScenes } from '/src/campaign/scenes.js';
 import { makeHuman } from '/src/models.js';
 import { SAMPLES } from './land-samples.js';
 
 export default async (lab) => {
-  const red = makeHuman('red');
+  lab.preload = (name) => (SAMPLES[name] ? null : loadScenes(name));
+  const red = makeHuman('red'), real = { ...AREAS };
   let views = {};
   lab.samples = Object.keys(SAMPLES);
   lab.load = (name) => {
     let D;
     if (SAMPLES[name]) { const [id, { views: v, ...def }] = SAMPLES[name]; views = v; D = define(id, structuredClone(def)); }
     else {
-      D = AREAS[name]; const { x, z } = D.start, b = D.box, cx = (b[0] + b[2]) / 2, cz = (b[1] + b[3]) / 2;
+      D = AREAS[name] = real[name]; const { x, z } = D.start, b = D.box, cx = (b[0] + b[2]) / 2, cz = (b[1] + b[3]) / 2;
       views = { main: [x, z, x + Math.sin(D.yaw) * 10, z + Math.cos(D.yaw) * 10] };
       for (const p of Object.values(D.portals)) if (!p.door) views[p.link] = [p.x + Math.sin(p.yaw) * 12, p.z + Math.cos(p.yaw) * 12, p.x, p.z, 6, 0.2];
       views.high = [cx, cz, cx, cz - 10, Math.max(b[2] - b[0], b[3] - b[1]) * 0.9, 0.6];
     }
+    // samples borrow real area ids but not their scenery
+    const own = SAMPLES[name] && SCENES[D.id]; if (own) delete SCENES[D.id];
     const t = performance.now(), A = (lab.A = buildArea(D));
+    if (own) SCENES[D.id] = own;
     lab.ms = Math.round(performance.now() - t);
     A.world.cull.flush?.();
     A.scene.add(red.obj); lab.scene = A.scene;
@@ -49,7 +54,8 @@ export default async (lab) => {
     try { lab.draw(); } finally { r.renderBufferDirect = orig; }
     return { calls, tris: Math.round(tris), ...(detail ? { by } : {}) };
   };
-  lab.load(lab.q.get('area') || lab.q.get('t') || 'meadow');
+  const first = lab.q.get('area') || lab.q.get('t') || 'meadow';
+  await lab.preload(first); lab.load(first);
   if (lab.q.get('v')) lab.view(lab.q.get('v'));
   lab.onUpdate((dt, t) => { red.update(dt); lab.A.update(dt, t, lab.camera); });
 };

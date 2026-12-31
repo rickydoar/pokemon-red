@@ -1,6 +1,7 @@
 # Later campaign
 
 Everything after Bill's cottage lives here. The world is split into areas that are built on first visit and joined by portals.
+Only the most recently visited areas stay built (`src/hd/gfx/residency.js`). Older ones are released and rebuilt on return, so keep lasting state in flags and don't hold on to an Area or its scene outside it.
 
 - `world.js`: area ids, links between areas, and the ordered story `STEPS`.
 - `chapters/<chapter>/index.js`: layout and story of one chapter. Must import in Node (no three.js scenes, DOM or `import.meta.glob`).
@@ -53,6 +54,8 @@ Shapes are described in `geo.js`: `{ path, w }`, `{ disc }`, `{ oval }`, `{ rect
 
 ## Scene module
 
+A chapter's scenery loads the first time one of its areas is entered. Register hooks and define scenery only for that chapter's own areas.
+
 `export default { areaId: { reserve(ctx), build(ctx), after(ctx), buildings: { style: (C, b, town) => height }, gate(K, C, portal), shell: false, doors: false } }`
 
 `ctx` has `A` (Area), `D` (definition), `R` (seeded rng), `site`, `free`, `take`, `edge(x, z)`, `put(x, z, ry, (K, C) => {}, { r, box, y, space, far })`, `part({ object, update })`. Land adds `F`, `add(kind, x, z, s, o)`, `each`, `water`, `road`, `height`, `scatter`. Interiors add `ctx.shell` with `clear(x, z, r)` and `light(x, y, z, col, power, r)`. Set `A.onEvent = (name, arg) => {}` to answer `api.event(name, arg)` and `A.arrive` for arrival.
@@ -72,7 +75,8 @@ Custom buildings use the civic kit (`src/hd/world/civic/`), door on local +Z.
 - `node tools/dev/compat-check.mjs` also checks boss and trainer teams and that every species is obtainable. `node tools/dev/balance-sim.mjs [exp|money|boss|e4]` simulates levels, income and boss win rates.
 - `CH=<chapter> node tools/dev/shot.mjs '?debug' /tmp/cr tools/dev/campaign-reach.mjs --w 480 --h 270`
 - `FROM=<step> TO=<step> node tools/dev/shot.mjs '?debug' /tmp/ct tools/dev/campaign-test.mjs --w 480 --h 270`
-- In the page: `DBG.stage('<step>', { area, x, z, party, flags })`.
+- In the page: `DBG.stage('<step>', { area, x, z, party, flags })`. Before `DBG.place(area, ...)` in an area not built yet, `await DBG.load(area)`.
+- `node tools/dev/campaign-bench.mjs` measures draw calls and triangles in every area; `--startup` and `--tour` measure startup and memory.
 - Optional land fields (palettes, sea, gate and deck styles, new plants) are listed in `build/land/README.md`.
 - `node tools/dev/shot.mjs '?debug' /tmp/map tools/dev/campaign-map.mjs --w 1280 --h 720` (or with `tools/dev/touch.mjs`) exercises the map.
 

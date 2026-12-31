@@ -157,6 +157,7 @@ function syncAnimations(dt) {
     if (t >= end) { synced.delete(a); a.finish(); } else a.currentTime = t;
   }
   if (synced.size > 200) synced = new Set([...synced].filter((a) => a.playState === 'paused'));
+  else if (synced.size > now.length) for (const a of synced) if (a.effect?.target?.isConnected === false) synced.delete(a);
 }
 
 // Low-level: attach keyboard + mouse navigation to buttons inside a container.

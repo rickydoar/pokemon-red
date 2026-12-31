@@ -5,9 +5,15 @@ import { sfx, cry } from '../audio.js';
 import { anim, rand, pick, noise } from '../core.js';
 import { AREAS } from './registry.js';
 import { CENTERS } from './world.js';
-import { portalsOf, held, WORLD_PORTALS } from './route.js';
+import { portalsOf, portalOpen, held, WORLD_PORTALS } from './route.js';
 import { refusal, api } from './story.js';
 import { buildArea } from './build/index.js';
+import { loadScenes, sceneReady } from './scenes.js';
+import { hold } from '../lazy.js';
+import { loadArena } from '../hd/arenas/index.js';
+import { reside, onRelease } from '../hd/gfx/residency.js';
+import { forget } from './build/land/memory.js';
+import { forgetMap } from './atlas/area.js';
 import { makeAnchor } from './build/props.js';
 import { createTraversal } from './build/traversal/index.js';
 import { drawAreaMap, prepareMap, visit, concealed } from './map.js';
@@ -22,6 +28,16 @@ const HM = {
 const user = (hm) => G.S.party.find((m) => m.hp > 0 && DEX[m.id].types.some((t) => HM[hm].types.includes(t))) || G.S.party.find((m) => m.hp > 0) || G.S.party[0];
 
 export const isCampaign = (id) => !!AREAS[id];
+
+/** Fetches the scenery area `id` is built from, and in the background the arenas fought in there. */
+export function loadArea(id) {
+  const D = AREAS[id]; if (!D) return Promise.resolve();
+  for (const b of new Set([D.biome, D.surfBiome, ...D.zoneList.map((z) => z.biome), ...D.trails.map((t) => t.biome)])) if (b) loadArena(b).catch(() => {});
+  return sceneReady(id) ? Promise.resolve() : hold(loadScenes(id));
+}
+export const areaReady = sceneReady;
+const evict = (A) => { delete G.areas[A.id]; };
+onRelease((A) => { if (A.camp) { forget(A); forgetMap(A); A.unbuild?.(); } });
 export const blockOpen = (b) => flag(b.key) || (!!b.until && held(b.until));
 
 export function createCampaign({ play, P, C, script, snapCam }) {
@@ -32,6 +48,7 @@ export function createCampaign({ play, P, C, script, snapCam }) {
   const R = (G.campaign = {
     api, AREAS, drawMap: drawAreaMap, concealed,
     build: (id, standard) => buildArea(AREAS[id], standard),
+    load: (id) => (id === undefined ? loadScenes() : loadArea(id)),
     get surfing() { return surfing; },
     place(x, z, yaw) { P.x = x; P.z = z; P.vx = P.vz = 0; if (yaw !== undefined) { P.yaw = yaw; C.yaw = Math.atan2(Math.sin(yaw + Math.PI), Math.cos(yaw + Math.PI)); } snapCam(); },
     /** Refreshes obstacles after story progress. */
@@ -52,7 +69,9 @@ export function createCampaign({ play, P, C, script, snapCam }) {
       if (A.id === 'world' && !anchors && !G.showcase) { anchors = Object.values(WORLD_PORTALS).map((p) => makeAnchor(A, p)).filter(Boolean); }
       if (anchors) for (const a of anchors) a.visible = !G.showcase;
       T.enter(A);
-      if (A.camp) { A.syncBlocks?.(); prepareMap(A); A.arrive?.(); }
+      if (A.camp) { reside(A, A.camp.land ? 'land' : 'indoor', evict); A.syncBlocks?.(); prepareMap(A); A.arrive?.(); }
+      // fetch the scenery behind nearby doors ahead of time
+      if (!G.showcase && !G.noRender && (A.camp || flag('ending'))) for (const p of Object.values(portalsOf(A.id))) if (AREAS[p.to] && portalOpen(p)) loadScenes(p.to).catch(() => {});
     },
 
     zone(A) { return A.camp.zoneAt(P.x, P.z); },

@@ -131,6 +131,9 @@ html.mobile #ui .t-act[data-k=fight] .tg { color: #fff; }
   html.mobile #ui .room .tr .zone { grid-area: 1 / 1; justify-self: start; align-self: center; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
   html.mobile #ui .tr .btns { grid-area: 2 / 1 / 3 / 3; }
   html.mobile #ui .room .tl { min-height: 0; top: calc(var(--top) + 52px); max-width: calc(100vw - var(--left) - var(--right)); }
+  /* a long objective pushes the button row down */
+  html.mobile #ui .hud:not(.room) .tr .btns { margin-top: var(--hudx, 0px); }
+  html.mobile body.play #ui:not(:has(.overlay)):not(:has(.hud.talking)):not(:has(.hud.room)) #toasts { top: calc(var(--top) + 172px + var(--hudx, 0px)); }
 }
 @media (orientation: landscape) {
   html.mobile #ui .tl { max-width: 36vw; }

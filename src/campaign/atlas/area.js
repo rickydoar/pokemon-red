@@ -569,6 +569,8 @@ export function areaMap(A) {
   while (cache.size > 4) { const [id, old] = cache.entries().next().value; old.cv.width = old.cv.height = 1; cache.delete(id); }
   return r;
 }
+/** Drops the painting of an area that was let go. */
+export function forgetMap(A) { const hit = cache.get(A.id); if (hit?.A === A) { hit.cv.width = hit.cv.height = 1; cache.delete(A.id); } }
 /** A stand-in for an area that has not been built, painted from its definition alone. */
 export function sketchOf(id) { return G.areas?.[id] || (AREAS[id] ? { id, camp: AREAS[id], cols: [] } : null); }
 

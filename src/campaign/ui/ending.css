@@ -77,7 +77,7 @@ html.mobile .hof-hint { display: none; }
 .hof > .hof-place { inset: auto auto var(--pb) var(--pl); font: italic 600 1.4em var(--serif); color: rgba(255, 246, 226, 0.85); text-shadow: var(--tshadow); pointer-events: none; }
 
 /* summary */
-.hof-sum { position: absolute; inset: 0; display: grid; place-items: center; padding: var(--pt) var(--pr) var(--pb) var(--pl); }
+.hof-sum { position: absolute; inset: 0; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: var(--pt) var(--pr) var(--pb) var(--pl); }
 .hof-panel { display: flex; flex-direction: column; width: min(62em, 100%); max-height: 100%; min-height: 0; padding: 1.4em 2em 1.5em; border-radius: 1.4em; text-align: center; background: linear-gradient(165deg, rgba(30, 34, 70, 0.9), rgba(10, 12, 30, 0.94)); border: 1px solid rgba(246, 207, 114, 0.6); box-shadow: 0 1em 3em rgba(0, 0, 0, 0.5), 0 0 3em rgba(246, 190, 80, 0.2); animation: in 0.7s var(--ease) both; }
 .hof-panel header { display: flex; flex-direction: column; align-items: center; flex: none; }
 .hof-panel h1 { font-size: 3.4em; overflow-wrap: anywhere; }

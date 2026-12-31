@@ -5,6 +5,7 @@ import { occupancy, seedOf } from './util.js';
 import { CAVE_STYLES, caveEnv, buildCave } from './interior/cave.js';
 import { ROOM_STYLES, defaultStyle } from './interior/styles.js';
 import { buildRoom, roomEnv } from './interior/room.js';
+import { cullInterior } from './cull.js';
 
 // Interiors and dungeons of the campaign. Rooms keep the fixed high camera; dungeons are seen from above
 // and walls between the camera and the player drop out of the way, so any floor plan stays readable.
@@ -54,6 +55,7 @@ export function buildInteriorShell(A, D, scene) {
   shell?.finish?.(built.object);
   A.updaters.push((dt, t, cam) => { for (const p of parts) p.update?.(dt, t, cam); });
   scene.after?.(ctx);
+  cullInterior(A);
 }
 
 const withKind = (ctx, fallback) => ({ ...ctx, S: { ...ctx.S, kind: ctx.S.kind || Object.keys(STYLES).find((k) => STYLES[k].wall === ctx.S.wall && STYLES[k].floor === ctx.S.floor) || fallback } });

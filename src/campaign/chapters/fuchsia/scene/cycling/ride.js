@@ -173,5 +173,9 @@ export function installRide(ctx) {
   });
 
   // the animator never resets the root bone, so hand it back when the rider leaves
-  G.player?.h?.obj.addEventListener('removed', () => { bike.visible = false; S.x = 1e9; release(); });
+  {
+    const obj = G.player?.h?.obj, gone = () => { bike.visible = false; S.x = 1e9; release(); };
+    obj?.addEventListener('removed', gone);
+    A.onRelease = () => obj?.removeEventListener('removed', gone);
+  }
 }
