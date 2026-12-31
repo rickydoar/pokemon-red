@@ -7,6 +7,7 @@ import { el, esc, icon, types, dexNo, pushUI, popUI, topUI, uiAfter, layer } fro
 import { rareTag } from '../../rare/battle.js';
 import { viewer } from './viewer.js';
 import { hideReward } from './celebrate.js';
+import { dexTotal } from '../../missingno/data.js';
 
 // The Pokédex entry that plays when a species is registered for the first time.
 
@@ -37,7 +38,7 @@ export async function logDex(m) {
   const d = m && DEX[m.id];
   if (!d || !G.S?.flags.dex || unattended()) return false;
 
-  const total = Object.keys(DEX).length, got = Object.values(G.S.dex).filter((v) => v === 2).length;
+  const total = dexTotal(DEX, G.S.dex), got = Object.values(G.S.dex).filter((v) => v === 2).length;
   const text = d.dex || '', line = `${nameOf(m)}'s data was added to the Pokédex.`;
   (G.log ||= []).push(line);
   hideReward(); layer('banner').innerHTML = '';

@@ -187,17 +187,78 @@ export default async ({ eval: ev, step, shot }) => {
   // catching
   await ev(async () => {
     await T.stage({ area: 'k_cinnabar', x: 84, z: 9, flags: { mno_met: 1, mno_spotted: 1 } });
-    DBG.clock.skip = true; DBG.G.battleScript = [{ item: 'masterball' }];
-    DBG.talk('mno_wild'); await T.until(T.asked); await T.key('Enter'); await T.until(T.picker); DBG.G.battleScript = null; DBG.clock.skip = false;
+    DBG.give('antidote', 2);
+    DBG.clock.skip = true;
+    DBG.talk('mno_wild'); await T.fight();
+    // the registration screen only shows in an unhurried, unscripted battle
+    DBG.clock.skip = false;
+    await T.key('Digit2'); await T.focus('masterball'); await T.key('Enter');
+    await T.until(() => DBG.topUI()?.dexlog);
+    await new Promise((r) => setTimeout(r, 800)); await DBG.adv(3);
   });
-  check(await ev(() => T.picker() && DBG.G.S.dex.missingno === 2), 'catching it also opens the picker');
-  await ev(async () => { await T.key('Enter'); await T.key('Enter'); await T.until(); DBG.G.S.party.unshift(DBG.G.S.party.pop()); await T.key('KeyX', 0.5); await T.key('Home', 0.3); await new Promise((r) => setTimeout(r, 800)); await DBG.adv(1); });
+  const entry = await ev(async () => {
+    const { DEX } = await import('/src/data.js'), { viewer } = await import('/src/hd/play/viewer.js'), q = (s) => document.querySelector('.dexlog ' + s)?.textContent || '';
+    return { open: DBG.topUI()?.dexlog === 'missingno', no: q('.dl-no'), ghost: q('.dl-ghost'), name: q('h2'), tag: !!q('.mno-dextag'), text: q('.dl-text') === DEX.missingno.dex,
+      total: q('.dl-count').includes(`/ ${Object.keys(DEX).length} caught`), model: viewer().c?.obj.name, picker: T.picker() };
+  });
+  check(entry.open && entry.no === '#000' && entry.ghost === '000' && entry.name === 'MissingNo.' && entry.tag && entry.text && entry.total && entry.model === 'missingno' && !entry.picker, 'registration screen shows #000 and waits', entry);
+  await snap('dexlog');
+  await ev(async () => { await T.key('Enter', 0.4); await T.until(T.picker); });
+  check(await ev(() => T.picker() && DBG.G.S.dex.missingno === 2 && !document.querySelector('.dexlog') && !DBG.G.battle && !!DBG.topUI()?.api), 'catching it hands off to the picker');
+  check(await ev(() => !!document.querySelector('.mno-pick [data-i="antidote"] .iart > *')), 'picker offers Antidote');
+  await ev(async () => { await T.focus('rarecandy'); await T.key('Enter'); await T.key('Enter'); await T.until(); DBG.G.S.party.unshift(DBG.G.S.party.pop()); await T.key('KeyX', 0.5); await T.key('Home', 0.3); await new Promise((r) => setTimeout(r, 800)); await DBG.adv(1); });
   check(await ev(() => /Base stats/.test(document.querySelector('.ddetail')?.textContent || '')), 'full Pokédex entry after catching');
   await snap('dex');
   await ev(async () => { await T.key('Escape'); await T.until(); await T.key('KeyP', 0.5); await new Promise((r) => setTimeout(r, 800)); await DBG.adv(0.5); });
   check(await ev(() => !!document.querySelector('.pcard img.thumb.ok[data-thumb="missingno"]')), 'party thumbnail renders');
   await snap('party');
   await ev(async () => { await T.key('Escape'); await T.until(); });
+
+  // infinite Rare Candy through the forget-move confirmation
+  const candy = await ev(async () => {
+    const S = DBG.G.S, m = S.party[0], n0 = S.bag.rarecandy, knows = (id) => m.moves.some((x) => x.id === id), old = m.moves[0].id;
+    const feed = async () => { await T.focus('rarecandy'); await T.key('Enter', 0.3); await T.key('Enter'); await T.until(() => T.bag() || T.asked()); };
+    await T.key('KeyB'); await T.until(T.bag);
+    await feed(); await feed(); // 49, then 50 with Hurricane
+    const asked = m.lv === 50 && /Hurricane/.test(DBG.topUI()?.text || '');
+    await T.key('Enter'); const sure = /Are you sure/.test(DBG.topUI()?.text || '');
+    await T.key('Enter'); // defaults to No
+    const kept = /Forget which/.test(DBG.topUI()?.text || '') && knows(old) && S.bag.rarecandy === n0;
+    await T.key('Enter'); await T.key('ArrowUp'); await T.key('Enter'); await T.until(T.bag);
+    const learned = m.moves[0].id === 'hurricane' && !knows(old);
+    m.lv = 55; m.exp = 55 ** 3; await feed();
+    await T.key('Escape'); await T.until(T.bag);
+    const declined = m.lv === 56 && !knows('hydropump');
+    await T.key('Escape'); await T.until();
+    return { asked, sure, kept, learned, declined, same: S.bag.rarecandy === n0 && n0 > 0 };
+  });
+  check(Object.values(candy).every(Boolean), 'infinite Rare Candy works with the forget-move confirmation', candy);
+
+  // infinite Antidote
+  const cure = await ev(async () => {
+    const G = DBG.G, S = G.S, m = S.party[0]; let cured = 0;
+    S.flags.mno_item = 'antidote';
+    await T.key('KeyB'); await T.until(T.bag);
+    let marked = !!document.querySelector('.itile[data-i="antidote"] .mno-inf');
+    for (let i = 0; i < 2; i++) { m.status = 'psn'; await T.focus('antidote'); await T.key('Enter', 0.3); await T.key('Enter'); await T.until(T.bag); if (!m.status) cured++; }
+    await T.key('Escape'); await T.until();
+    DBG.clock.skip = true; DBG.fight({ foes: [DBG.makeMon('magikarp', 5, { moves: ['growl'] })], biome: 'sea' });
+    await T.until(T.menu); m.status = 'psn'; await T.key('Digit2');
+    marked &&= !!document.querySelector('.bmenu .it[data-i="antidote"] .mno-inf');
+    await T.focus('antidote'); await T.key('Enter'); await T.key('Digit1'); await T.until(T.menu);
+    if (!m.status) cured++;
+    await T.flee(); DBG.clock.skip = false;
+    return { marked, cured, same: S.bag.antidote === 2 };
+  });
+  check(cure.marked && cure.cured === 3 && cure.same, 'infinite Antidote works from the bag and in battle', cure);
+
+  // the registration total leaves MissingNo. out until it is met
+  check(await ev(async () => {
+    const { DEX } = await import('/src/data.js'); delete DBG.G.S.dex.missingno;
+    DBG.run(() => DBG.G.logDex(DBG.makeMon('abra', 10)));
+    await DBG.adv(0.2); const ok = document.querySelector('.dexlog .dl-count')?.textContent.includes(`/ ${Object.keys(DEX).length - 1} caught`);
+    await T.until(); return ok;
+  }), 'registration total skips an unmet MissingNo.');
   const errs = await ev(() => DBG.G.errors || []);
   check(!errs.length, 'no game errors', errs);
   if (failed) throw new Error(`${failed} checks failed`);

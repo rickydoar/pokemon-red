@@ -124,6 +124,12 @@ for (let i = 0; i < 10; i++) { m.hp = 1; give('potion', -1); assert.ok(useItem(m
 give('pokeball', -1); assert.equal(count('pokeball'), 4);
 delete G.S.bag.potion; keepInfinite(); assert.equal(count('potion'), 1);
 
+// Antidote
+fresh({ antidote: 2 }); G.S.flags[FLAGS.beaten] = 1;
+assert.ok(eligible('antidote') && choices().includes('antidote') && makeInfinite('antidote'));
+for (let i = 0; i < 3; i++) { m.status = 'psn'; give('antidote', -1); assert.ok(useItem(m, 'antidote')); assert.ok(!m.status && count('antidote') === 2); }
+m.status = 'par'; assert.equal(useItem(m, 'antidote'), null);
+
 // autopilot takes the first choice
 fresh(); G.S.flags[FLAGS.beaten] = 1; G.autoDialog = true;
 assert.equal(await claimReward(), 'potion');

@@ -86,14 +86,18 @@ function mark(scope) {
   }
 }
 
+const dexTag = `<span class="type mno-dextag">${GLITCH}Glitch</span>`;
+
 function markDex(scope) {
+  // the entry shown when a species is first registered
+  if (scope.classList.contains('dexlog') && scope.querySelector('.dl-no')?.textContent === '#000') scope.querySelector('.dl-types')?.insertAdjacentHTML('beforeend', dexTag);
   const row = scope.querySelector(`.drow[data-i="${MISSINGNO}"]`); if (!row) return;
   row.classList.add('mno-row');
   const h = scope.querySelector('.ddetail'), page = h?.firstElementChild;
   if (!page || page.dataset.mno) return;
   page.dataset.mno = '1';
   if (h.querySelector('.bignum')?.textContent !== '000') return;
-  h.querySelector('.dname .ptags')?.insertAdjacentHTML('beforeend', `<span class="type mno-dextag">${GLITCH}Glitch</span>`);
+  h.querySelector('.dname .ptags')?.insertAdjacentHTML('beforeend', dexTag);
   const entry = h.querySelector('.dright .entry.dim');
   if (entry && beaten()) entry.textContent = 'It came apart before you could catch it. The Pokédex kept only a scrambled outline.';
 }
@@ -109,7 +113,7 @@ export function watchMenus() {
       const t = r.target === root ? r.addedNodes[0] : r.target.closest('.overlay, .bmenu');
       if (t?.nodeType === 1) seen.add(t);
     }
-    for (const t of seen) { mark(t.closest('.bagm') || t); if (t.querySelector('.ddetail')) markDex(t); }
+    for (const t of seen) { mark(t.closest('.bagm') || t); if (t.classList.contains('dexlog') || t.querySelector('.ddetail')) markDex(t); }
   }).observe(root, { childList: true, subtree: true });
 }
 
