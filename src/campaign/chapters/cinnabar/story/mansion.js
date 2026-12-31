@@ -69,9 +69,9 @@ export function story(api) {
 
   const T = MANOR.trainers, o = { biome: 'mansion', sight: 6, turn: false, smart: 0.55 };
   api.trainer('mansion1', 'cin_m1', 'Burglar Rook', 'burglar', T.t1, [['growlithe', 40], ['charmeleon', 40]], 'Hands off! I\'m looting this dining room.', 'Fine, keep the candlesticks. They\'re melted anyway.', 'The good stuff is deeper in. Past too many doors for my taste.', o);
-  api.trainer('mansion1', 'cin_m2', 'Scientist Voss', 'researcher', T.t2, [['magneton', 40], ['weezing', 41]], 'Stop right there. This wing is restricted to my research team.', 'Your data is… persuasive.', 'Those diaries tell a story the sponsors paid to bury.', { ...o, must: 7, heal: 1 });
+  api.trainer('mansion1', 'cin_m2', 'Scientist Voss', 'researcher', T.t2, [['magneton', 40], ['weezing', 41]], 'Stop right there. This wing is restricted to my research team.', 'Your data is… persuasive.', 'Those diaries tell a story the sponsors paid to bury.', { ...o, must: 7 });
   api.trainer('mansion2', 'cin_m3', 'Scientist Hale', 'researcher2', T.t3, [['electrode', 41], ['muk', 41]], 'An intruder in the archive? I\'ll have to erase you from the record.', 'Consider the record amended.', 'Read the diaries if you like. I wish I hadn\'t.', o);
-  api.trainer('mansion2', 'cin_m4', 'Burglar Sly', 'burglar2', T.t4, [['ninetales', 42], ['raticate', 41], ['ponyta', 41]], 'Looking for a key? I saw it first. Finders keepers!', 'Okay! Okay. It\'s all yours.', 'That broken tank gives me the creeps. Take the key and let\'s both get out.', { ...o, must: 7, heal: 1 });
+  api.trainer('mansion2', 'cin_m4', 'Burglar Sly', 'burglar2', T.t4, [['ninetales', 42], ['raticate', 41], ['ponyta', 41]], 'Looking for a key? I saw it first. Finders keepers!', 'Okay! Okay. It\'s all yours.', 'That broken tank gives me the creeps. Take the key and let\'s both get out.', { ...o, must: 7 });
 
   // required fights catch anyone crossing their room
   const guard = (fl, id, room) => api.trigger(fl, (p) => {

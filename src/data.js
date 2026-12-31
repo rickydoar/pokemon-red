@@ -164,6 +164,7 @@ export const ITEMS = {
   potion: { name: 'Potion', price: 300, heal: 20, icon: '🧪', desc: 'Restores 20 HP.' },
   superpotion: { name: 'Super Potion', price: 700, heal: 60, icon: '⚗️', desc: 'Restores 60 HP.', need: 1 },
   revive: { name: 'Revive', price: 1500, revive: 0.5, icon: '💛', desc: 'Revives a fainted Pokémon at half HP.', need: 1 },
+  antidote: { name: 'Antidote', price: 100, cure: 'psn', icon: '🧪', desc: 'Cures a poisoned Pokémon.' },
   fullheal: { name: 'Full Heal', price: 250, cure: 1, icon: '✨', desc: 'Cures any status condition.' },
   ether: { name: 'Ether', price: 800, pp: 10, icon: '🫧', desc: 'Restores 10 PP to every move.' },
   rarecandy: { name: 'Rare Candy', price: 2000, candy: 1, icon: '🍬', desc: 'Raises level by 1. Available after the first badge.', need: 1 },
@@ -203,7 +204,7 @@ export function addExp(m, amt) {
   const ups = []; m.exp += amt;
   while (m.lv < MAX_LEVEL && m.exp >= expFor(m.lv + 1)) {
     const old = m.stats; m.lv++; m.stats = calcStats(m);
-    if (m.hp > 0) m.hp = Math.min(m.stats.hp, m.hp + m.stats.hp - old.hp + Math.round(m.stats.hp * 0.25)); // level-ups also patch up a quarter of max HP
+    if (m.hp > 0) m.hp = Math.min(m.stats.hp, m.hp + m.stats.hp - old.hp);
     ups.push({ lv: m.lv, learn: learnable(m, m.lv), gain: Object.fromEntries(Object.keys(old).map((k) => [k, m.stats[k] - old[k]])) });
   }
   return ups;
@@ -237,17 +238,20 @@ export function healMon(m) { m.stats = calcStats(m); m.hp = m.stats.hp; m.status
 export function setSpecies(m, id) { const old = m.stats.hp; m.id = id; m.stats = calcStats(m); if (m.hp > 0) m.hp = clamp(m.hp + m.stats.hp - old, 1, m.stats.hp); }
 export function evoFor(m) { const e = DEX[m.id].evo; return e && typeof e[0] === 'number' && m.lv >= e[0] ? e[1] : null; }
 
+// `cure` is the one status an item cures, or 1 for any.
+export const cures = (it, m) => !!it.cure && !!m.status && (it.cure === 1 || it.cure === m.status);
 export function useItem(m, item) {
   const it = ITEMS[item];
   if (it.revive) { if (m.hp > 0) return null; m.hp = Math.floor(m.stats.hp * it.revive); m.status = null; return `${nameOf(m)} was revived!`; }
   if (m.hp <= 0 && !it.stone && !it.candy && !it.tm) return null;
   if (it.heal) { if (m.hp >= m.stats.hp) return null; const h = Math.min(it.heal, m.stats.hp - m.hp); m.hp += h; return `${nameOf(m)} recovered ${h} HP.`; }
-  if (it.cure) { if (!m.status) return null; m.status = null; return `${nameOf(m)} was cured.`; }
+  if (it.cure) { if (!cures(it, m)) return null; m.status = null; return `${nameOf(m)} was cured${it.cure === 'psn' ? ' of its poisoning' : ''}.`; }
   if (it.pp) { if (m.moves.every((x) => x.pp === MOVES[x.id].pp)) return null; m.moves.forEach((x) => (x.pp = Math.min(MOVES[x.id].pp, x.pp + it.pp))); return `${nameOf(m)}'s PP was restored.`; }
   return null;
 }
 
 // ---------- battle math ----------
+// These rules never look at which side a Pokémon fights on.
 export const stageMul = (s) => (s >= 0 ? (2 + s) / 2 : 2 / (2 - s));
 export function battler(m) { return { m, st: { atk: 0, def: 0, spa: 0, spd: 0, spe: 0, acc: 0 }, conf: 0, flinch: false }; }
 export const speedOf = (b) => b.m.stats.spe * stageMul(b.st.spe) * (b.m.status === 'par' ? 0.5 : 1);
@@ -265,6 +269,11 @@ export function calcDamage(a, d, mv, surge = false, fixed = false) {
   if (A.status === 'brn' && phys) dmg *= 0.5;
   return { dmg: Math.max(1, Math.floor(dmg)), eff, crit };
 }
+export const PARALYSIS_CHANCE = 0.25;
+export const hitChance = (a, mv) => (mv.acc / 100) * (mv.always || mv.self ? 1 : clamp(stageMul(a.st.acc) * 0.5 + 0.5, 0.6, 1.3));
+
+// A Surge attack goes first and hits equally hard on either side.
+export const priorityOf = ({ mv, surge }) => (MOVES[mv.id].pri || 0) + (surge ? 3 : 0);
 export function aiChoose(a, d, smart) {
   const avail = a.m.moves.filter((x) => x.pp > 0);
   if (!avail.length) return { id: 'struggle', pp: 1 };

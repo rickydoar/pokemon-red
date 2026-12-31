@@ -16,6 +16,7 @@ export function give(id, n = 1) { if (frozen(G.S, id)) return; const v = count(i
 export const see = (id) => { if (!G.S.dex[id]) G.S.dex[id] = 1; };
 // returns true when the mon went to the box
 export function addMon(m) {
+  G.fresh = G.S.dex[m.id] !== 2 ? m : null; // a first-time species, for G.logDex()
   G.S.dex[m.id] = 2;
   if (G.S.party.length < 6) { G.S.party.push(m); return false; }
   G.S.box.push(m); return true;

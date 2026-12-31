@@ -1,12 +1,13 @@
 import { clamp, lerp, smooth, fbm, noise, rng, clock } from '../../core.js';
 import { G, flag } from '../../state.js';
+import { ITEMS } from '../../data.js';
 import { drawLane } from '../../sight.js';
 import * as WG from '../world/geo.js';
 import * as SL from '../layout.js';
 import { QUALITY } from '../shared.js';
 import { TRAILS, trailDist, mappedDist } from '../../explore/trails.js';
 import { drawSecretPaths, drawSecretMarks } from '../explore/maplayer.js';
-import { caveMapD } from '../explore/progress.js';
+import { caveMapD, inSecret } from '../explore/progress.js';
 import { rareDot } from '../../rare/look.js';
 
 // Illustrated map of Kanto painted from the baked terrain fields.
@@ -327,29 +328,13 @@ export function drawArrow(g, x, y, yaw, s) {
   g.fillStyle = '#ff8a70'; g.beginPath(); g.moveTo(0, -s); g.lineTo(0, s * 0.38); g.lineTo(-s * 0.78, s * 0.8); g.closePath(); g.fill();
   g.restore();
 }
-export function drawMark(g, x, y, s, t = clock.t) {
-  g.save(); g.translate(x, y);
-  const p = (t * 0.8) % 1;
-  g.strokeStyle = `rgba(255,214,110,${1 - p})`; g.lineWidth = s * 0.25; g.beginPath(); g.arc(0, 0, s * (1 + p * 1.6), 0, 7); g.stroke();
-  const dia = (r) => { g.beginPath(); g.moveTo(0, -r * 1.25); g.lineTo(r, 0); g.lineTo(0, r * 1.25); g.lineTo(-r, 0); g.closePath(); };
-  g.shadowColor = 'rgba(255,190,60,.9)'; g.shadowBlur = s;
-  dia(s); g.fillStyle = '#ffc93c'; g.fill(); g.shadowBlur = 0; g.strokeStyle = '#3a2406'; g.lineWidth = s * 0.25; g.lineJoin = 'round'; g.stroke();
-  dia(s * 0.45); g.fillStyle = '#fff8dc'; g.fill();
-  g.restore();
-}
+/** Whether a pickup gets a marker. Key items are what the story sends the player to find, so they get none. */
+export const itemShown = (n) => { const it = ITEMS[n.item]; return !it?.key || !!it.tm; };
 function dot(g, x, y, r, c) { g.fillStyle = c; g.strokeStyle = '#16203a'; g.lineWidth = r * 0.5; g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke(); g.fill(); }
 function viewCone(g, x, y, yaw, r) {
   const a = Math.atan2(-Math.cos(yaw), -Math.sin(yaw));
   const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
   g.fillStyle = gr; g.beginPath(); g.moveTo(x, y); g.arc(x, y, r, a - 0.6, a + 0.6); g.closePath(); g.fill();
-}
-function trail(g, path, tx, ty, w) {
-  if (!path || path.length < 2) return;
-  g.save(); g.lineCap = g.lineJoin = 'round'; g.beginPath();
-  path.forEach((p, i) => (i ? g.lineTo(tx(p.x), ty(p.z)) : g.moveTo(tx(p.x), ty(p.z))));
-  g.setLineDash([0.1, w * 2.6]); g.lineDashOffset = -clock.t * w * 4;
-  g.strokeStyle = 'rgba(60,36,6,.6)'; g.lineWidth = w * 1.7; g.stroke();
-  g.strokeStyle = '#ffe08a'; g.lineWidth = w; g.stroke(); g.restore();
 }
 
 export function drawMinimap(cv) {
@@ -363,26 +348,21 @@ export function drawMinimap(cv) {
   } else if (A.camp) G.campaign.drawMap(g, A, tx, ty, k, W);
   else if (A.cave && A.caveD) g.drawImage(caveBase(A), tx(CV.x0), ty(CV.z0), CV.w * k, CV.h * k);
   drawSecretPaths(g, A.id, tx, ty, k, u, { x: P.x, z: P.z, r: 45 }); drawSecretMarks(g, A.id, tx, ty, 4.5 * u, u, 0, { x: P.x, z: P.z, r: 45 });
-  if (G.wp) trail(g, G.path, tx, ty, 2.6 * u);
   const vis = (x, z) => Math.abs(x - P.x) < 45 && Math.abs(z - P.z) < 45;
-  for (const w of G.wilds || []) if (w.rare) rareDot(g, tx(w.x), ty(w.z), c, u); else if (vis(w.x, w.z)) dot(g, tx(w.x), ty(w.z), 2.6 * u, '#ff9a5a');
+  const hidden = (x, z) => (A.camp ? G.campaign.concealed?.(A, x, z) : inSecret(A, x, z));
+  for (const w of G.wilds || []) if (w.rare) rareDot(g, tx(w.x), ty(w.z), c, u); else if (vis(w.x, w.z) && !hidden(w.x, w.z)) dot(g, tx(w.x), ty(w.z), 2.6 * u, '#ff9a5a');
   for (const n of G.npcs || []) {
-    if (!vis(n.x, n.z) || (A.camp && G.campaign.concealed?.(A, n.x, n.z))) continue;
-    if (n.prop === 'item') { g.save(); g.translate(tx(n.x), ty(n.z)); g.rotate(Math.PI / 4); g.fillStyle = '#7fe8ff'; g.strokeStyle = '#16203a'; g.lineWidth = 1.5 * u; g.strokeRect(-2.6 * u, -2.6 * u, 5.2 * u, 5.2 * u); g.fillRect(-2.6 * u, -2.6 * u, 5.2 * u, 5.2 * u); g.restore(); }
+    if (!vis(n.x, n.z) || hidden(n.x, n.z)) continue;
+    if (n.prop === 'item') { if (!itemShown(n)) continue; g.save(); g.translate(tx(n.x), ty(n.z)); g.rotate(Math.PI / 4); g.fillStyle = '#7fe8ff'; g.strokeStyle = '#16203a'; g.lineWidth = 1.5 * u; g.strokeRect(-2.6 * u, -2.6 * u, 5.2 * u, 5.2 * u); g.fillRect(-2.6 * u, -2.6 * u, 5.2 * u, 5.2 * u); g.restore(); }
     else if ((n.trainer || n.trigger) && !flag('t_' + n.id)) { drawLane(g, n, tx, ty, u); dot(g, tx(n.x), ty(n.z), 3.2 * u, '#ff4a4a'); }
     else if (n.h) dot(g, tx(n.x), ty(n.z), 2.2 * u, '#fbf6ea');
   }
   viewCone(g, c, c, G.cam.yaw, 46 * u);
   drawArrow(g, c, c, P.yaw, 8.5 * u);
-  if (G.wp) { let x = tx(G.wp.x) - c, y = ty(G.wp.z) - c; const d = Math.hypot(x, y), m = c - 13 * u; if (d > m) { x *= m / d; y *= m / d; } drawMark(g, c + x, c + y, 6 * u); }
 }
 
 // ---------- full map ----------
 export const worldPos = () => { const A = G.area; return A.id === 'world' ? G.player : A.cave ? WG.MOON : A.out || WG.MOON; };
-export function objectivePos(o) {
-  if (!o || o.free) return null;
-  return o.area === 'world' ? o : o.area === 'cave' ? WG.MOON : BUILDINGS.find((b) => b.to === o.area) || null;
-}
 // Label anchors chosen to sit clear of the routes.
 const LABELS = {
   pallet: [62, 160], route1: [34, 122], viridian: [86, 18], route22: [-70, 40], route2: [34, -36], forest: [-4, -90],
@@ -447,7 +427,6 @@ export class MapView {
       g.restore();
     }
     drawSecretPaths(g, 'world', tx, ty, s, u);
-    if (G.area.id === 'world' && G.wp) trail(g, G.path, tx, ty, 3.2 * u);
 
     // vignette
     const vg = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.75); vg.addColorStop(0, 'rgba(10,16,36,0)'); vg.addColorStop(1, 'rgba(10,16,36,.5)'); g.fillStyle = vg; g.fillRect(0, 0, W, H);
@@ -481,7 +460,6 @@ export class MapView {
     for (const zn of ZONES) { const q = LABELS[zn.id] || zn.pts[zn.pts.length >> 1]; label(zn.name, q[0], q[1], zn.town, hz === zn); }
     label('Mt. Moon', WG.MOON.x - 8, WG.MOON.z - 78, true, hz === WG.ZONE.cave);
 
-    const o = objectivePos(G.objective); if (o) drawMark(g, tx(o.x), ty(o.z), 9 * u, t);
     const p = worldPos();
     if (G.area.id === 'world') viewCone(g, tx(p.x), ty(p.z), G.cam.yaw, 50 * u);
     drawArrow(g, tx(p.x), ty(p.z), G.area.id === 'world' ? G.player.yaw : Math.PI, 11 * u);

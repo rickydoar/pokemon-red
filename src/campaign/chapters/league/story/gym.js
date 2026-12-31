@@ -55,11 +55,11 @@ export function install(api) {
   K.trainer(A, 'lg_g1', 'Tamer Cole', 'tamer', P.t1, [['sandslash', 43], ['arbok', 43]],
     'Lost already? Good. The floor sorts out the tourists.', 'My whip hand is shaking!', 'The arrow right in front of the gate? Too easy. The boss hates easy.', o);
   K.trainer(A, 'lg_g2', 'Black Belt Kenji', 'blackbelt', P.t2, [['machoke', 43], ['primeape', 44]],
-    'Hiyah! I train by punching the walls. The walls are winning, but only just!', 'I yield!', 'My dojo closed years ago. This was the only Gym that would take me.', { ...o, heal: 1 });
+    'Hiyah! I train by punching the walls. The walls are winning, but only just!', 'I yield!', 'My dojo closed years ago. This was the only Gym that would take me.', o);
   K.trainer(A, 'lg_g3', 'Ace Trainer Vera', 'acetrainer', P.t3, [['nidorina', 43], ['marowak', 44], ['rhyhorn', 44]],
     'You found the way through. Now find a way past me.', 'Flawless. I have nothing to add.', 'There is one arrow in this hall that leads somewhere the boss never mentions. Look to the southwest.', o);
   K.trainer(A, 'lg_g4', 'Ace Trainer Dax', 'cooltrainer', P.t4, [['dugtrio', 44], ['golem', 45]],
-    'Last door. Last guard. Turn around while your shoes are clean.', 'Guess my shoes are the dirty ones.', 'Whatever you think of him, he is the strongest trainer I have ever served.', { ...o, heal: 1 });
+    'Last door. Last guard. Turn around while your shoes are clean.', 'Guess my shoes are the dirty ones.', 'Whatever you think of him, he is the strongest trainer I have ever served.', o);
 
   api.spot(A, 'lg_ledger', 'Read ledger', P.ledger, () => say('',
     'A ledger bound in black leather. Shipments from Celadon, payments from Saffron, a lab on Cinnabar.',

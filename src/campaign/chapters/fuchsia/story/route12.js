@@ -21,7 +21,7 @@ export function story(api) {
   T('fuch_r1', 'Fisherman Wade', 'angler', at.fisher1, [['tentacool', 29], ['kingler', 30], ['golduck', 30]],
     'Shh! You are scaring the fish. Now you owe me a battle.', 'The one that got away. Again.', 'Patience catches more than bait does.', { turn: false });
   T('fuch_r2', 'Fisherman Bram', 'sailor', at.fisher2, [['magikarp', 30], ['seel', 30], ['gyarados', 31]],
-    'Nobody crosses my stretch of planks for free!', 'Sunk without a trace.', 'I raised that Magikarp from a puddle. Show some respect.', { turn: false, must: 5, heal: 1 });
+    'Nobody crosses my stretch of planks for free!', 'Sunk without a trace.', 'I raised that Magikarp from a puddle. Show some respect.', { turn: false, must: 5 });
   api.talker(A, 'fuch_r3', 'Old Salt Dell', 'sailor', at.fisher3, ['Forty years I have fished off this pier.', 'Caught one boot and a great deal of perspective.']);
 
   api.npc(A, 'fuch_guru', 'Fishing Guru', 'oldman', at.guru, { talk: async () => {
@@ -36,16 +36,13 @@ export function story(api) {
   T('fuch_r5', 'Picnicker Alma', 'elle', at.lass, [['gloom', 30], ['weepinbell', 30], ['ponyta', 31]],
     'You are standing on my picnic blanket!', 'And there goes dessert.', 'There is a way around through the hedge maze if you like getting lost.');
   T('fuch_r6', 'Bird Keeper Soren', 'birdkeeper2', at.bird2, [['fearow', 31], ['pidgeot', 32]],
-    'Feel that wind? Perfect flying weather. Perfect battling weather!', 'Blown clean off course.', 'Head west with the wind at your back.', { must: 7, heal: 1 });
+    'Feel that wind? Perfect flying weather. Perfect battling weather!', 'Blown clean off course.', 'Head west with the wind at your back.', { must: 7 });
   T('fuch_r7', 'Beauty Lila', 'beauty', at.beauty, [['wigglytuff', 32], ['persian', 32]],
     'Oh, a challenger. Try not to scuff my shoes.', 'How rude. Impressive, but rude.', 'Fuchsia is lovely this time of year. Everything is pink.');
   T('fuch_r8', 'Biker Gus', 'biker2', at.biker, [['koffing', 32], ['grimer', 32], ['machoke', 33]],
     'Wrong road, kid. This one is mine.', 'Wiped out!', 'The rest of the gang rides Cycling Road. Tell them Gus says... nothing. Forget it.');
 
-  api.npc(A, 'fuch_camper', 'Kite Flier Tam', 'camper3', at.camper, { talk: async () => {
-    await say('Kite Flier Tam', 'Long walk from Lavender, huh? Have a sandwich. I packed for twelve.');
-    api.heal(); await say('', 'Your team feels refreshed!');
-  } });
+  api.talker(A, 'fuch_camper', 'Kite Flier Tam', 'camper3', at.camper, 'Long walk from Lavender, huh? Fuchsia is still a good way west. I\'d fly there if this kite were bigger.');
 
   api.mon(A, 'fuch_leek', 'farfetchd', at.farfetchd, { when: () => !flag('fuch_leek'), talk: async () => {
     api.cry(api.DEX.farfetchd.no);

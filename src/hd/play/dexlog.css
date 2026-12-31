@@ -1,0 +1,136 @@
+/* Pokédex registration shown for a first-time species. */
+.dexlog { --c: #7a88a8; position: fixed; inset: 0; z-index: 35; display: flex; align-items: center; justify-content: center; padding: 1em; cursor: pointer; background: radial-gradient(ellipse at center, rgba(10, 16, 36, 0.55), rgba(5, 8, 20, 0.82)); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); animation: fadein 0.25s; }
+.dexlog.out { pointer-events: none !important; animation: dlOut 0.2s ease-in forwards; }
+@keyframes dlOut { to { opacity: 0; transform: scale(0.97); } }
+body:has(.dexlog:not(.out)) .bhud { visibility: hidden; }
+
+/* casing */
+.dl-dev { width: min(60em, 100%); max-height: 100%; display: flex; flex-direction: column; padding: 0 0.9em 1em; border-radius: 1.4em 1.4em 2.4em 1.4em; background: linear-gradient(170deg, #f2544a, #d5322c 45%, #b02422); box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.4), inset 0 -0.3em 0 rgba(90, 10, 10, 0.45), 0 1.2em 3.5em rgba(0, 0, 0, 0.55); animation: dlIn 0.45s cubic-bezier(0.2, 1.25, 0.4, 1) both; }
+@keyframes dlIn { from { opacity: 0; transform: translateY(2.5em) scale(0.9); } }
+.dl-top { flex: none; display: flex; align-items: center; gap: 0.8em; padding: 0.7em 0.6em 0.7em 0.2em; color: #fff; }
+.dl-lens { flex: none; width: 2.7em; height: 2.7em; border-radius: 50%; border: 0.25em solid #f4f1ea; background: radial-gradient(circle at 34% 30%, #fff 0 9%, transparent 11%), radial-gradient(circle at 45% 40%, #8fe0ff, #2a8cf0 55%, #1446a8); box-shadow: 0 0 0 2px rgba(90, 10, 10, 0.5), 0 0 1.2em #4ab8ff; animation: dlLens 0.4s ease-in-out infinite alternate; }
+.dexlog.done .dl-lens { animation: none; box-shadow: 0 0 0 2px rgba(90, 10, 10, 0.5), 0 0 0.8em rgba(74, 184, 255, 0.8); }
+@keyframes dlLens { to { filter: brightness(1.35); box-shadow: 0 0 0 2px rgba(90, 10, 10, 0.5), 0 0 2em #7ad0ff; } }
+.dl-leds { display: flex; gap: 0.35em; align-self: flex-start; margin-top: 0.2em; }
+.dl-leds i { width: 0.75em; height: 0.75em; border-radius: 50%; background: #ffb0a0; box-shadow: 0 0 0 1.5px rgba(80, 10, 10, 0.6); animation: dlLed 0.6s infinite; }
+.dl-leds i:nth-child(2) { background: #ffd84a; animation-delay: 0.2s; } .dl-leds i:nth-child(3) { background: #6fe08a; animation-delay: 0.4s; }
+.dexlog.done .dl-leds i { animation: none; }
+@keyframes dlLed { 0%, 60% { filter: brightness(0.55); } 20%, 40% { filter: brightness(1.2); } }
+.dl-brand { font: 400 1.6em/1 var(--logo); letter-spacing: 0.02em; text-shadow: 0 2px 0 rgba(110, 10, 10, 0.6); }
+.dl-status { margin-left: auto; display: grid; justify-items: end; font-size: 0.85em; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; white-space: nowrap; }
+.dl-status > span { grid-area: 1 / 1; display: inline-flex; align-items: center; gap: 0.5em; padding: 0.45em 1.1em; border-radius: 2em; }
+.dl-busy { background: rgba(90, 10, 10, 0.4); }
+.dl-ok { visibility: hidden; background: var(--ivory); color: #c22a24; }
+.dexlog.done .dl-busy { visibility: hidden; } .dexlog.done .dl-ok { visibility: visible; animation: dlPop 0.4s cubic-bezier(0.2, 1.5, 0.4, 1) both; }
+@keyframes dlPop { from { opacity: 0; transform: scale(0.7); } }
+
+/* screen */
+.dl-screen { position: relative; min-height: 0; display: grid; grid-template-columns: 1fr 1.05fr; border-radius: 0.8em 0.8em 1.6em 0.8em; overflow: hidden; border: 0.3em solid #2a1420; background: radial-gradient(ellipse at 25% 50%, color-mix(in srgb, var(--c) 38%, transparent), transparent 62%), linear-gradient(160deg, #1c2a4a, #0e1528); animation: dlOn 0.35s 0.1s var(--ease) both; }
+@keyframes dlOn { from { filter: brightness(2.2); opacity: 0.2; } }
+.dl-bar { position: absolute; inset: 0 0 auto; height: 0.3em; z-index: 3; background: rgba(255, 255, 255, 0.1); transition: opacity 0.4s; }
+.dl-bar i { display: block; height: 100%; transform: scaleX(0); transform-origin: left; background: linear-gradient(90deg, #4ab8ff, #bfeaff); box-shadow: 0 0 0.8em #4ab8ff; }
+.dexlog.done .dl-bar { opacity: 0; }
+
+.dl-view { --scan: 0; position: relative; height: 30em; max-height: 68vh; overflow: hidden; }
+.dl-view::before { content: ''; position: absolute; inset: 0; -webkit-mask-image: radial-gradient(closest-side, #000 55%, transparent); mask-image: radial-gradient(closest-side, #000 55%, transparent); background-image: linear-gradient(rgba(140, 200, 255, 0.07) 1px, transparent 1px), linear-gradient(90deg, rgba(140, 200, 255, 0.07) 1px, transparent 1px); background-size: 2em 2em; background-position: center; }
+.dl-ghost { position: absolute; top: 0.2em; left: 0.26em; font: italic 800 8em/1 var(--punch); color: transparent; -webkit-text-stroke: 1.5px rgba(255, 255, 255, 0.18); animation: fadein 0.6s 0.4s both; }
+.dl-view .stage { position: absolute; inset: 0.6em; height: auto; min-height: 0; }
+.dl-view .stage canvas { inset: 0; height: 100%; pointer-events: none; clip-path: inset(0 0 calc((1 - var(--scan)) * 100%) 0); }
+.dexlog.done .dl-view .stage canvas { clip-path: none; }
+.dl-scan { position: absolute; left: 0; right: 0; top: calc(0.6em + var(--scan) * (100% - 1.2em)); height: 3px; z-index: 2; background: linear-gradient(90deg, transparent, #d8f4ff 15% 85%, transparent); filter: drop-shadow(0 0 0.4em #4ab8ff); animation: dlScan 0.95s 0.2s both; }
+.dl-scan::before { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 6em; background: radial-gradient(ellipse at 50% 100%, rgba(74, 184, 255, 0.45), transparent 70%); }
+@keyframes dlScan { 0% { opacity: 0; } 10%, 85% { opacity: 1; } 100% { opacity: 0; } }
+.dl-frame { --k: rgba(255, 255, 255, 0.55); position: absolute; inset: 1.2em; pointer-events: none; --l: 1.6em; background:
+  linear-gradient(var(--k), var(--k)) 0 0 / var(--l) 2px, linear-gradient(var(--k), var(--k)) 0 0 / 2px var(--l),
+  linear-gradient(var(--k), var(--k)) 100% 0 / var(--l) 2px, linear-gradient(var(--k), var(--k)) 100% 0 / 2px var(--l),
+  linear-gradient(var(--k), var(--k)) 0 100% / var(--l) 2px, linear-gradient(var(--k), var(--k)) 0 100% / 2px var(--l),
+  linear-gradient(var(--k), var(--k)) 100% 100% / var(--l) 2px, linear-gradient(var(--k), var(--k)) 100% 100% / 2px var(--l); background-repeat: no-repeat; }
+.dl-view .shbadge { top: 2.2em; left: auto; right: 2.4em; }
+
+/* entry */
+.dl-info { min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 0.9em; padding: 2.2em 2.4em 2em 1.2em; }
+.dl-info > * { animation: dlRise 0.4s var(--ease) both; }
+.dl-info > :nth-child(1) { animation-delay: 0.3s; } .dl-info > :nth-child(2) { animation-delay: 0.42s; } .dl-info > :nth-child(3) { animation-delay: 0.58s; }
+.dl-info > :nth-child(4) { animation-delay: 0.75s; } .dl-info > .dl-met { animation-delay: 1.5s; } .dl-info > .dl-foot { animation-delay: 0.3s; }
+@keyframes dlRise { from { opacity: 0; transform: translateX(1.2em); } }
+.dl-id { display: flex; align-items: center; gap: 1em; }
+.dl-no { font: italic 800 1.9em/1 var(--punch); letter-spacing: 0.04em; color: var(--gold); }
+.dl-stamp { display: inline-flex; align-items: center; gap: 0.5em; padding: 0.3em 0.9em; border: 2px solid #6fe09a; border-radius: 0.4em; color: #8ff0b0; font-size: 0.85em; font-weight: 900; letter-spacing: 0.16em; text-transform: uppercase; visibility: hidden; transform: rotate(-5deg); }
+.dexlog.done .dl-stamp { visibility: visible; animation: dlStamp 0.35s cubic-bezier(0.3, 1.4, 0.5, 1) both; }
+@keyframes dlStamp { from { opacity: 0; transform: rotate(-12deg) scale(2.2); } }
+.dl-info h2 { margin: -0.1em 0 0; font-size: 3.1em; font-weight: 850; line-height: 1.05; color: #fff; text-shadow: 0 0.06em 0.3em rgba(0, 0, 0, 0.4); }
+.dl-types { display: flex; flex-wrap: wrap; gap: 0.5em; }
+.dl-types .type { margin: 0; font-size: 0.95em; padding: 0.25em 1em 0.25em 0.75em; }
+.dl-text { margin: 0.3em 0 0; padding-left: 0.8em; border-left: 2px solid var(--gold); font: italic 600 1.7em/1.3 var(--serif); color: #fff4dc; }
+.dl-rest { visibility: hidden; }
+.dl-met { display: flex; align-items: center; gap: 0.5em; color: var(--mute); font-size: 0.95em; }
+.dl-foot { display: flex; align-items: center; gap: 1.6em; margin-top: 0.8em; padding-top: 1.2em; border-top: 1px solid var(--line); }
+.dl-count { flex: 1; display: grid; gap: 0.45em; color: var(--mute); white-space: nowrap; }
+.dl-count b { display: inline-block; color: #fff; font-size: 1.5em; line-height: 1; }
+.dexlog.done .dl-count b { color: var(--gold); animation: dlPop 0.45s cubic-bezier(0.2, 1.8, 0.4, 1) both; }
+.dl-meter { height: 0.4em; border-radius: 1em; overflow: hidden; background: rgba(255, 255, 255, 0.12); }
+.dl-meter i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #ef4b3f, #f6cf72); transition: width 0.5s var(--ease); }
+.dl-foot .act { flex: none; min-width: 10em; display: inline-flex; align-items: center; justify-content: center; }
+.dl-foot kbd { background: rgba(22, 32, 58, 0.12); border-color: rgba(22, 32, 58, 0.3); margin-right: 0.8em; }
+
+html.mobile .dexlog { padding: var(--top) var(--right) var(--bottom) var(--left); }
+html.mobile .dl-foot .act { min-height: 44px; }
+
+/* short landscape screens */
+@media (max-height: 520px) and (min-aspect-ratio: 1/1) {
+  .dl-dev { padding: 0 0.6em 0.7em; border-radius: 1.1em 1.1em 1.8em 1.1em; }
+  .dl-top { padding: 0.4em 0.4em 0.4em 0.1em; }
+  .dl-lens { width: 2em; height: 2em; border-width: 0.2em; }
+  .dl-brand { font-size: 1.3em; }
+  .dl-status { font-size: 0.75em; }
+  .dl-screen { grid-template-columns: 0.85fr 1.15fr; }
+  .dl-view { height: auto; min-height: 0; max-height: none; }
+  .dl-ghost { font-size: 5.5em; }
+  .dl-frame { inset: 0.7em; }
+  .dl-view .shbadge { top: 1.4em; right: 1.6em; }
+  .dl-info { gap: 0.5em; padding: 1em 1.3em 0.9em 0.6em; }
+  .dl-no { font-size: 1.4em; }
+  .dl-stamp { font-size: 0.72em; }
+  .dl-info h2 { font-size: 2.1em; }
+  .dl-types .type { font-size: 0.8em; padding-block: 0.15em; }
+  .dl-text { margin: 0; font-size: 1.3em; line-height: 1.22; }
+  .dl-met { font-size: 0.85em; }
+  .dl-foot { margin-top: 0.2em; padding-top: 0.6em; gap: 1.2em; }
+  .dl-foot .act { padding: 0.4em 1.2em; }
+}
+
+/* portrait */
+@media (max-aspect-ratio: 1/1) {
+  .dl-dev { width: min(30em, 100%); padding: 0 0.6em 0.75em; }
+  .dl-top { gap: 0.6em; padding: 0.55em 0.3em 0.55em 0.1em; }
+  .dl-lens { width: 2.2em; height: 2.2em; border-width: 0.2em; }
+  .dl-leds { display: none; }
+  .dl-brand { font-size: 1.3em; }
+  .dl-status { font-size: 0.68em; letter-spacing: 0.08em; }
+  .dl-screen { display: flex; flex-direction: column; }
+  .dl-view { flex: 0 1 22em; height: auto; max-height: none; min-height: 7em; }
+  .dl-ghost { font-size: 6em; }
+  .dl-frame { inset: 0.8em; }
+  .dl-view .shbadge { top: 1.6em; right: 1.8em; }
+  .dl-info { flex: none; gap: 0.6em; padding: 0.4em 1.2em 1.2em; }
+  .dl-no { font-size: 1.6em; }
+  .dl-stamp { font-size: 0.75em; }
+  .dl-info h2 { font-size: 2.4em; }
+  .dl-types .type { font-size: 0.85em; }
+  .dl-text { margin-top: 0.1em; font-size: 1.4em; }
+  .dl-met { font-size: 0.9em; }
+  .dl-foot { margin-top: 0.3em; padding-top: 0.9em; gap: 1.2em; }
+  .dl-foot .act { min-width: 8em; padding-inline: 1.2em; }
+}
+@media (max-aspect-ratio: 1/1) and (max-height: 640px) {
+  .dl-info { gap: 0.4em; padding-bottom: 0.9em; }
+  .dl-info h2 { font-size: 2em; }
+  .dl-text { font-size: 1.25em; }
+  .dl-foot { padding-top: 0.6em; }
+  .dl-status { font-size: 0.62em; letter-spacing: 0.04em; }
+  .dl-status > span { padding-inline: 0.8em; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dl-dev, .dl-lens, .dl-leds i, .dl-screen, .dl-info > * { animation: none; }
+}

@@ -1,8 +1,10 @@
 import { anim, wait, ease, rand, randi, clamp, lerp, damp, clock, hit, patch } from './core.js';
 import { FX, V3 } from './fx.js';
 import { G, give, count, see, addMon, lead } from './state.js';
-import { DEX, MOVES, ITEMS, STATUS, STATNAMES, typeColor, effectiveness, nameOf, mkMove, setSpecies, evoFor, useItem, battler, speedOf, stageMul, calcDamage, aiChoose, catchChance, expGain, expFor, addExp } from './data.js';
+import { DEX, MOVES, ITEMS, STATUS, STATNAMES, typeColor, effectiveness, nameOf, mkMove, setSpecies, evoFor, useItem, battler, speedOf, calcDamage, aiChoose, PARALYSIS_CHANCE, hitChance, priorityOf, catchChance, expGain, expFor, addExp } from './data.js';
 import { canLearn, refusal } from './compat.js';
+import { chooseForget } from './forget-confirm.js';
+import { cures } from './data.js';
 import { makeCreature, makeHuman, loadCreatures } from './models.js';
 import { sfx, cry, music } from './audio.js';
 import { getArena, arenaReady, loadArena } from './arena.js';
@@ -17,7 +19,7 @@ import { fitScale, extents, setShapeSource } from './hd/battle/framing.js';
 import { leaderOf, leaderIntro, lastStand, aceEntrance, badgeMoment, levelCard, surgeCard, catchCard, versusCard, battleMusic } from './hd/battle/ceremony.js';
 import './hd/battle/battle.css';
 import { isRareFoe, rareStart, rareEntrance, rareThrown } from './rare/battle.js';
-import { el, esc, types, statusTag, hpClass, hpBar, monName, nav, pushUI, popUI, choose, floatText, flashScreen, fade, icon, itemIcon, uiAnim, uiAfter } from './ui.js';
+import { el, esc, types, statusTag, hpClass, hpBar, monName, nav, pushUI, popUI, floatText, flashScreen, fade, icon, itemIcon, uiAnim, uiAfter } from './ui.js';
 
 export const moveLine = (id) => { const m = MOVES[id]; return `${types([m.type])} <b>${m.name}</b> <small>${m.pow ? (m.half ? '½ HP' : 'Pow ' + m.pow) : 'Status'} · Acc ${m.acc}</small>`; };
 
@@ -29,7 +31,7 @@ export async function learnMove(m, id, tell) {
   if (m.moves.length < 4) { m.moves.push(mkMove(id)); sfx('item'); await tell(`${nameOf(m)} learned ${nm}!`); return true; }
   let idx;
   if (G.autoBattle || G.battle?.scripted) { const sc = (i) => MOVES[i].pow * (DEX[m.id].types.includes(MOVES[i].type) ? 1.5 : 1); let w = 0; m.moves.forEach((x, i) => { if (sc(x.id) < sc(m.moves[w].id)) w = i; }); idx = sc(id) > sc(m.moves[w].id) ? w : -1; }
-  else idx = await choose('', `${nameOf(m)} wants to learn ${nm} (${MOVES[id].type}, ${MOVES[id].pow ? 'power ' + MOVES[id].pow : 'status'}). Forget which move?`, [...m.moves.map((x, i) => ({ value: i, html: moveLine(x.id) })), { value: -1, html: `<b>Don't learn ${nm}</b>` }], { back: -1 });
+  else idx = await chooseForget(m, id, `${nameOf(m)} wants to learn ${nm} (${MOVES[id].type}, ${MOVES[id].pow ? 'power ' + MOVES[id].pow : 'status'}). Forget which move?`, [...m.moves.map((x, i) => ({ value: i, html: moveLine(x.id) })), { value: -1, html: `<b>Don't learn ${nm}</b>` }]);
   if (idx < 0) { await tell(`${nameOf(m)} did not learn ${nm}.`); return false; }
   const old = MOVES[m.moves[idx].id].name; m.moves[idx] = mkMove(id); sfx('item');
   await tell(`1, 2, and… poof! ${nameOf(m)} forgot ${old} and learned ${nm}!`); return true;
@@ -49,7 +51,7 @@ function fitCreature(m, boost = 1.8, maxH = 3.4) {
 }
 
 export async function evolve(m, to) {
-  const from = m.id, commit = () => { setSpecies(m, to); G.S.dex[to] = 2; };
+  const from = m.id, isNew = G.S.dex[to] !== 2, commit = () => { setSpecies(m, to); G.S.dex[to] = 2; };
   if (clock.skip) { commit(); for (const id of evoMoves(m, from)) await learnMove(m, id, G.autoBattle ? async () => {} : G.tell); return; }
   const ui = document.body.className;
   loadCreatures([from, to]); await fade(1, '#000', 400); await loadCreatures([from, to]); setBody('cinematic');
@@ -58,6 +60,7 @@ export async function evolve(m, to) {
   catch (e) { console.error('evolution', e); if (m.id !== to) commit(); }
   finally { A.c.dispose(); Bm.c.dispose(); document.body.className = ui; }
   await fade(0);
+  if (isNew && m.id === to) await G.logDex?.(m);
   for (const id of evoMoves(m, from)) await learnMove(m, id, G.tell);
 }
 const evoMoves = (m, from) => DEX[m.id].learn.filter(([l, id]) => l <= m.lv && canLearn(m.id, id) && !DEX[from].learn.some((e) => e[1] === id) && !m.moves.some((x) => x.id === id)).slice(0, 3).map((e) => e[1]);
@@ -232,7 +235,6 @@ class Battle {
     for (const f of this.onEnd) f();
     [...this.sides].forEach((s) => this.drop(s)); this.humans.forEach((h) => h.obj.removeFromParent()); this.fx.clear(); setPieces.cleanup(this); POST.reset(); this.arena.fxLight.intensity = 0;
     removeEventListener('pointerdown', this.clickH); this.hud.remove(); this.camera.clearViewOffset(); setBody(G.trailer ? 'cinematic' : 'play'); G.view = prev; G.battle = null; G.afterBattle?.();
-    for (const m of G.S.party) { if (m.status === 'slp') m.status = null; }
     if (!G.trailer) await fade(0);
     if (res !== 'lose') for (const m of this.leveled) { const e = evoFor(m); if (e && m.hp > 0) await evolve(m, e); }
     return res;
@@ -263,7 +265,7 @@ class Battle {
         const it = ITEMS[act.item]; give(act.item, -1); acted = false;
         if (it.ball) { if (await this.tryCatch(act.item)) return 'caught'; }
         else {
-          const hp0 = act.target.hp, t = useItem(act.target, act.item), here = act.target === this.P.b.m; if (it.cure && here) this.P.b.conf = 0; sfx('heal');
+          const hp0 = act.target.hp, t = useItem(act.target, act.item), here = act.target === this.P.b.m; if (it.cure === 1 && here) this.P.b.conf = 0; sfx('heal');
           const fx = this.piece('heal', this.P, it.cure ? 'cure' : it.pp ? 'pp' : it.revive ? 'revive' : 'heal'); this.card(this.P);
           if (here && act.target.hp > hp0) floatText(this.P.home.clone().setY(this.P.h + 0.4), '+' + (act.target.hp - hp0), 'heal', this.camera);
           await fx; await this.msg(`${G.S.name} used ${it.name}. ${t}`);
@@ -274,7 +276,7 @@ class Battle {
       let order = eAct ? [[this.E, eAct]] : [];
       if (sc) { order = [act.mv && [this.P, act], eAct && [this.E, eAct]].filter(Boolean); if (sc.first === 'e' || sc.first === 'E' || (!sc.first && eAct?.surge && !act.surge)) order.reverse(); }
       else if (acted) {
-        const pp = (MOVES[act.mv.id].pri || 0) + (act.surge ? 3 : 0), ep = (MOVES[eAct.mv.id].pri || 0) + (eAct.surge ? 1 : 0);
+        const pp = priorityOf(act), ep = priorityOf(eAct);
         const first = pp !== ep ? pp > ep : speedOf(this.P.b) > speedOf(this.E.b) || (speedOf(this.P.b) === speedOf(this.E.b) && rand() < 0.5);
         order = first ? [[this.P, act], [this.E, eAct]] : [[this.E, eAct], [this.P, act]];
       }
@@ -403,7 +405,7 @@ class Battle {
     if (script) a.flinch = false;
     if (a.flinch) { a.flinch = false; const fx = this.piece('status', A, 'flinch'); this.tag(A, 'Flinched'); await fx; return this.msg(`${nm} flinched!`); }
     if (!script && m.status === 'slp') { if (m.slp-- > 0) { const fx = this.piece('status', A, 'slp', 'tick'); this.tag(A, 'Zzz'); await fx; return this.msg(`${nm} is fast asleep.`); } m.status = null; this.card(A); this.piece('status', A, 'wake'); await this.msg(`${nm} woke up!`); }
-    if (!script && m.status === 'par' && rand() < (A.mine ? 0.18 : 0.25)) { const fx = this.piece('status', A, 'par', 'tick'); this.tag(A, 'Paralyzed'); await fx; return this.msg(`${nm} is paralyzed! It can't move!`); }
+    if (!script && m.status === 'par' && rand() < PARALYSIS_CHANCE) { const fx = this.piece('status', A, 'par', 'tick'); this.tag(A, 'Paralyzed'); await fx; return this.msg(`${nm} is paralyzed! It can't move!`); }
     if (a.conf > 0 && !script) {
       if (--a.conf === 0) { this.piece('status', A, 'calm'); await this.msg(`${nm} snapped out of confusion!`); }
       else if (rand() < 0.3) { const fx = this.piece('status', A, 'conf', 'tick'); await wait(0.25); sfx('hit'); A.c.wobble = 1; this.hurt(A, Math.max(1, Math.floor(calcDamage(a, a, MOVES.struggle, false, true).dmg * 0.8))); await fx; return this.msg(`${nm} hurt itself in confusion!`); }
@@ -419,9 +421,8 @@ class Battle {
     if (!surge && mv.pow) this.command(A);
     const forced = script?.dmg ?? null;
     const immune = !mv.self && effectiveness(mv.type, DEX[d.m.id].types) === 0 && mv.id !== 'struggle' && !(forced > 0);
-    const acc = (mv.acc / 100) * (mv.always || mv.self ? 1 : clamp(stageMul(a.st.acc) * 0.5 + 0.5, 0.6, 1.3)) + (A.mine && mv.acc < 100 ? 0.05 : 0);
+    const acc = hitChance(a, mv);
     const missed = script ? script.miss && !surge && !mv.self : !surge && !mv.self && !mv.always && acc < 1 && rand() > acc;
-    // beginner's luck: the foe pulls punches a little
     let res = null, dealt = 0, fired = false, dodge = null;
     const impact = () => {
       fired = true;
@@ -432,7 +433,6 @@ class Battle {
       let dmg = res.dmg;
       if (script?.crit) { res.crit = true; dmg = Math.floor(dmg * 1.5); }
       if (forced !== null) { dmg = forced > 0 ? Math.max(1, Math.round(forced * d.m.stats.hp)) : 0; if (!res.eff) res.eff = 1; }
-      else if (!A.mine) dmg = Math.max(1, Math.floor(dmg * (this.trainer?.soft || (this.trainer ? (G.S.badges.length ? 0.85 : 0.75) : 0.7))));
       const heavy = surge || res.crit || res.eff > 1 || dmg >= d.m.hp;
       dealt = this.hurt(D, dmg, res.eff > 1 ? 'super' : res.eff < 1 ? 'weak' : res.crit || surge ? 'crit' : '');
       sfx(heavy ? 'bighit' : res.eff < 1 ? 'weak' : 'hit');
@@ -505,13 +505,13 @@ class Battle {
     if (ok) {
       music('win'); this.cards.E.classList.remove('on'); E.c.obj.visible = false;
       catchCard(this, m, G.S.dex[m.id] !== 2 && !!G.S.flags.dex);
-      const isNew = G.S.dex[m.id] !== 2; if (m.status === 'slp') m.status = null; m.met = this.where || '';
+      const isNew = G.S.dex[m.id] !== 2; m.met = this.where || '';
       await this.msg(`Gotcha! ${m.shiny ? 'Shiny ' : ''}${nameOf(m)} was caught!`, 1.8);
       const grown = [];
       for (const q of G.S.party) if (q.hp > 0 && !G.showcase && (await grantExp(q, Math.round(expGain(m, q, false, q === this.P.b.m) * 0.8), (t) => this.msg(t, 0.9), clock.skip ? null : async () => { grown.push(q); }))) this.leveled.add(q);
       await this.grownMsg(grown);
       const boxed = addMon(m); G.S.stats.caught++;
-      if (isNew && G.S.flags.dex) await this.msg(`${nameOf(m)}'s data was added to the Pokédex.`);
+      if (isNew && G.S.flags.dex && !(await G.logDex?.(m))) await this.msg(`${nameOf(m)}'s data was added to the Pokédex.`);
       if (boxed) await this.msg(`Your party is full, so ${nameOf(m)} was sent to the PC.`);
       document.body.classList.remove('cine'); return true;
     }
@@ -521,4 +521,4 @@ class Battle {
   }
 }
 const setBody = (c) => { document.body.className = document.body.classList.contains('nohud') ? c + ' nohud' : c; };
-export const canUse = (m, id) => { const it = ITEMS[id]; if (it.revive) return m.hp <= 0; if (m.hp <= 0) return false; return !!((it.heal && m.hp < m.stats.hp) || (it.cure && m.status) || (it.pp && m.moves.some((x) => x.pp < MOVES[x.id].pp))); };
+export const canUse = (m, id) => { const it = ITEMS[id]; if (it.revive) return m.hp <= 0; if (m.hp <= 0) return false; return !!((it.heal && m.hp < m.stats.hp) || cures(it, m) || (it.pp && m.moves.some((x) => x.pp < MOVES[x.id].pp))); };
