@@ -7,6 +7,7 @@
 // This module imports nothing, so data.js can use it.
 import { addRareCompat, addLaterCompat } from './rare/compat.js';
 
+import { addMissingnoCompat } from './missingno/data.js';
 import { addCompat } from './campaign/data/index.js';
 
 // Moves nobody can learn. Struggle is the fallback when every move is out of PP.
@@ -69,6 +70,7 @@ for (const [id, [from, list]] of Object.entries(TABLE)) {
 }
 
 addCompat(POOL, TABLE);
+addMissingnoCompat(POOL);
 
 export const COMPAT_SPECIES = Object.keys(POOL);
 export const canLearn = (species, move) => !!POOL[species]?.has(move);
