@@ -24,7 +24,10 @@ export function story(api) {
       pushed(flag) ? 'It has slowed since you plugged one channel. Another pit must lie on the other side of this cavern.' : 'Side tunnels run off east and west. Perhaps the water can be dammed from there.');
     return false;
   };
-  api.onEnter(A, () => { if (dammed() && !flag('cin_dammed')) api.mark('cin_dammed'); });
+  api.onEnter(A, () => {
+    if (dammed() && !flag('cin_dammed')) api.mark('cin_dammed');
+    if (flag('cin_articuno_away')) { api.setFlag('cin_articuno_away', 0); api.setFlag('cin_articuno_fled', 1); api.mark('cin_articuno'); }
+  });
 
   api.sign(A, 'cin_foamsign', FOAM.sign, 'DANGER', '"Fierce currents below. Push the boulders into the pits to stem the flow. — Seafoam Survey Team"', S);
   api.npc(A, 'cin_glaciologist', 'Glaciologist Edda', 'researcher2', FOAM.guide, { talk: async () => {
@@ -45,7 +48,7 @@ export function story(api) {
     await say('', 'Jynx is practicing a slow dance for an audience of icicles. It does not appreciate the interruption, but carries on.');
   } });
 
-  // a defeated Articuno returns once the player is Champion
+  // a defeated Articuno returns once the player is Champion, and after that on the next visit
   const present = () => !flag('cin_articuno') || (flag('cin_articuno_fled') && flag('champion'));
   api.mon(A, 'cin_articuno', 'articuno', FOAM.articuno, { r: 5, scale: 2, solid: 1.4, when: present, talk: async () => {
     api.cry(api.DEX.articuno.no); api.event('articuno');
@@ -54,8 +57,8 @@ export function story(api) {
     const r = await api.wild('articuno', 50, { biome: 'ice', mon: { iv: 28, moves: ['icebeam', 'blizzard', 'airslash', 'agility'] } });
     if (r === 'caught') { api.setFlag('cin_articuno_fled', 0); api.mark('cin_articuno'); await say('', 'A hush settles over the Seafoam Islands. The long winter here feels a little gentler.'); }
     else if (r === true) {
-      const again = !flag('champion'); api.setFlag('cin_articuno_fled', again ? 1 : 0); api.mark('cin_articuno');
-      await say('', 'Articuno cries out once and vanishes into a storm of glittering snow.' + (again ? ' Perhaps it will return for a Champion of Kanto.' : ''));
+      const again = !flag('champion'); api.setFlag('cin_articuno_fled', again ? 1 : 0); api.setFlag('cin_articuno_away', again ? 0 : 1); api.mark('cin_articuno');
+      await say('', 'Articuno cries out once and vanishes into a storm of glittering snow.' + (again ? ' Perhaps it will return for a Champion of Kanto.' : ' It will surely come back to its roost.'));
     }
     else if (r === 'run') await say('', 'Articuno settles back onto its perch, watching.');
   } });
