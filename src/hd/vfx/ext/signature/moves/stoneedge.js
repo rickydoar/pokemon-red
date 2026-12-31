@@ -97,7 +97,7 @@ export default async function stoneedge(C) {
   const ch2 = ch - 0.16;
   S.shake(1.3); K.punch(C, 8); S.post({ shock: 0.8, ab: 0.5, at: C.home }); S.grassWave(C.home, 16, 1);
   crater(S, C.home, (orbitR + 2.5) * M, pal, { life: ch + march + 1.2, grow: 0.4, hold: ch + march * 0.5 });
-    puff(C.home, 14, { r: ra + 0.5, sp: 7, s: 1 }); chips(C.home.clone().setY(0.3), 16, 6, { r: ra + 1, up: 8 });
+  puff(C.home, 14, { r: ra + 0.5, sp: 7, s: 1 }); chips(C.home.clone().setY(0.3), 16, 6, { r: ra + 1, up: 8 });
 
   // slabs of ground tilt up around the attacker
   const slabs = [], nSl = lod(10, 6);
@@ -111,7 +111,7 @@ export default async function stoneedge(C) {
     }, i * 0.02));
   }
   // monoliths tear free and circle
-  const orb = { a: 0, w: 1, lift: 0, out: 0 }, monos = [], nM = lod(G ? 7 : 5, 3);
+  const _c = V(), orb = { a: 0, w: 1, lift: 0, out: 0 }, monos = [], nM = lod(G ? 7 : 5, 3);
   const orbitAt = (i, a, out) => { const an = a + (i / nM) * TAU; return out.set(C.home.x + Math.cos(an) * orbitR * (1 + orb.out), 0, C.home.z + Math.sin(an) * orbitR * (1 + orb.out)); };
   for (let i = 0; i < nM; i++) {
     const dl = 0.05 + (i / nM) * 0.35, hgt = K.topOf(A) * 0.7 + 1.0 + (i % 2) * 0.7, s0 = monoS * rand(0.85, 1.15);
@@ -122,13 +122,14 @@ export default async function stoneedge(C) {
       const e = ease.out(seg(s.t, 0, 0.45));
       orbitAt(i, orb.a, s.pos);
       // the orbit tilts up toward the lens so the attacker stays in view
-      const tiltY = ((s.pos.x - C.home.x) / orbitR) * 1.0 * monoS;
+      const near = Math.max(0, _d.subVectors(s.pos, C.home).setY(0).normalize().dot(_c.subVectors(S.cam.position, C.home).setY(0).normalize()));
+      const tiltY = near * 1.0 * monoS;
       s.pos.y = lerp(-1.8 * s0, hgt + orb.lift + tiltY, e) + Math.sin(s.t * 5 + i) * 0.15;
       _d.subVectors(s.pos, C.home).setY(0).normalize();
       const face = _d.clone();
       aim(s.quat, V(_d.x * 0.35, 1, _d.z * 0.35).applyAxisAngle(UP, 0.5 * e), face);
       if (s.fly) s.fly(s);
-      s.scale.setScalar(s0); s.glow = 0.4 + 0.6 * e;
+      s.scale.setScalar(s0 * (s.fly ? 1 : 1 - 0.45 * near * near * e)); s.glow = 0.4 + 0.6 * e;
     }, dl);
     monos.push(m);
     if (rich() || G) ribbon(S, (u, out) => { orbitAt(i, orb.a - (1 - u) * 1.6 * Math.sign(orb.w), out); out.y = m.pos.y; return out; }, { st: R.silk, pal, w: 0.18 * M, life: ch2 + br, n: 20, prof: PROF.comet, I: 1, delay: dl, fn: (r, k) => { r.op = seg(k, 0.3, 0.6); } });
@@ -230,7 +231,7 @@ export default async function stoneedge(C) {
   flare(S, p, 3 * M, { pal, life: 0.3 });
 
   // Surge: a colossal blade drops out of the sky behind the crown
-    if (G) {
+  if (G) {
     const backD = V(-Math.cos(ca), 0, -Math.sin(ca)), at = C.dh.clone().addScaledVector(backD, Rc + 1.5), size = Math.min(C.roof + 2, Hc * 1.5) / 4;
     const d = V(0, -1, 0).addScaledVector(backD, -0.12).normalize(), q = aim(new THREE.Quaternion(), d, backD.clone().negate());
     const tip = at.clone().setY(-2), top = tip.clone().addScaledVector(d, -4 * size);

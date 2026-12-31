@@ -59,7 +59,7 @@ export function split(S, at, pal, o = {}) {
   const st = { gap: 0, slide: 0, r1: 0, r2: 0, heat: 1, dark: 0, extra: 0, w: 0.02, op: 1 };
   const f = grabFx(S, 'sig-crosschop-split', { pal, life: 10, order: o.order ?? 24, glow: 1, fn: (f) => {
     _v.copy(at).project(S.cam);
-    f.A.set(clamp(_v.x, -0.6, 0.6), clamp(_v.y, -0.6, 0.6), st.gap, st.slide);
+    f.A.set(clamp(_v.x, -0.9, 0.9), clamp(_v.y, -0.9, 0.9), st.gap, st.slide);
     f.B.set(st.r1, st.r2, st.heat, o.ang ?? 0.72); f.C.set(st.dark, st.extra, st.w, 0); f.op = st.op;
   } });
   f.st = st; return f;
@@ -94,7 +94,14 @@ void main(){
   vec3 g = (c*.5*aa(.7,k) + uC2*vein*.4 + uC1*spine*.5 + uC2*uA.y*.6)*I;
   gl_FragColor = outc(c, cov*.97*uEro.y, g*cov*uEro.y);
 }`);
-export const blade = (S, pal, fn, o = {}) => fx(S, 'sig-crosschop-blade', bladeGeo(), { pal, life: 10, order: o.order ?? 27, depthTest: false, glow: 1, a: [0, 0, rand(0, 5), 0], fn });
+// Re-pose just before drawing, so a camera cut never shows a stale orientation.
+function posed(S, kind, geo, o) {
+  const f = fx(S, kind, geo, o);
+  if (o.fn) f.mesh.onBeforeRender = (r, scene, cam) => { f.fn(f, Math.min(1, f.t / f.life), 0); f.mesh.updateMatrixWorld(); f.mesh.modelViewMatrix.multiplyMatrices(cam.matrixWorldInverse, f.mesh.matrixWorld); };
+  return f;
+}
+
+export const blade = (S, pal, fn, o = {}) => posed(S, 'sig-crosschop-blade', bladeGeo(), { pal, life: 10, order: o.order ?? 27, depthTest: false, glow: 1, a: [0, 0, rand(0, 5), 0], fn });
 
 // ---------- the carved X, in the air or in the ground ----------
 // uA: reveal 1, reveal 2, width, heat. uB: ground mode, seed, angle, extra cross.
@@ -140,7 +147,7 @@ void main(){
   }
   gl_FragColor = outc(c, a*edge*uEro.y, g*edge*uEro.y);
 }`);
-export const cross = (S, pal, o = {}) => fx(S, 'sig-crosschop-x', null, { pal, life: o.life || 10, order: o.order ?? 25, depthTest: o.depthTest ?? false, glow: o.glow ?? 1,
+export const cross = (S, pal, o = {}) => posed(S, 'sig-crosschop-x', null, { pal, life: o.life || 10, order: o.order ?? 25, depthTest: o.depthTest ?? false, glow: o.glow ?? 1,
   a: [0, 0, o.w || 0.09, 1], b: [o.ground ? 1 : 0, rand(0, 5), o.ang ?? 0.72, 0], fn: o.fn });
 
 // ---------- wall of flame rising out of a trench, along local X ----------
@@ -204,6 +211,6 @@ void main(){
   vec3 g = (uC1*halo*.6 + uC1*rim*.5 + c*cov*.06 + uC1*uA.y*cov*.3)*I;
   gl_FragColor = outc(c, cov*.92*uEro.y, g*uEro.y);
 }`);
-export const aura = (S, pal, fn) => fx(S, 'sig-crosschop-aura', null, { pal, life: 10, order: 9, glow: 1, a: [0, 0, rand(0, 5), 0], fn });
+export const aura = (S, pal, fn) => posed(S, 'sig-crosschop-aura', null, { pal, life: 10, order: 9, glow: 1, a: [0, 0, rand(0, 5), 0], fn });
 
 export function warmFx(S) { for (const k of ['split', 'blade', 'x', 'wall', 'aura']) fx(S, 'sig-crosschop-' + k, null); }

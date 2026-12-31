@@ -51,17 +51,17 @@ K.defineSound('sig-extremespeed-burst', (v) => {
 
 function trisOf(o) {
   let n = 0;
-  o.traverseVisible((m) => { const g = m.isMesh && !m.material?.transparent && m.material?.side !== 1 && m.geometry; if (g?.attributes.position) n += (g.index ? g.index.count : g.attributes.position.count) / 3; });
+  o.traverseVisible((m) => { const g = m.isMesh && !m.material?.transparent && m.material?.side !== 1 ? m.geometry : null; if (g?.attributes?.position) n += (g.index ? g.index.count : g.attributes.position.count) / 3; });
   return Math.max(1000, n);
 }
 
 export default async function extremespeed(C) {
   const S = C.S, A = C.A, D = C.D, G = C.G, M = C.M, pal = G ? BOLT_G : BOLT, Z = zap(pal), Z2 = [pal[0], pal[2], pal[3], pal[3]];
-  const ch = 0.8, br = 0.15, run = 0.16, flurry = G ? 0.72 : 0.6, hush = 0.4, tail = G ? 1.0 : 0.85;
+  const ch = 0.8, br = 0.15, run = 0.16, dud = C.missed || C.immune, flurry = dud ? 0.3 : G ? 0.72 : 0.6, hush = dud ? 0.12 : 0.4, tail = G ? 1.0 : 0.85;
   const ra = K.radOf(A), rd = K.radOf(D), ha = K.bodyH(A), hd = K.bodyH(D), sa = K.sizeOf(A), sd = K.sizeOf(D);
   const back = C.dir.clone().negate();
   const src = ghostSource(A.c); K.onEnd(C, () => src.release());
-  const maxG = clamp(Math.floor((170000 * Math.min(1, K.detail())) / trisOf(C.o)), 1, lod(G ? 5 : 4, 2));
+  const maxG = clamp(Math.floor((180000 * Math.min(1, K.detail())) / trisOf(C.o)), 1, lod(G ? 5 : 4, 2));
   const live = [];
   const ghost = (at, yaw, life, pp = pal, move) => {
     while (live.length && live[0].dead) live.shift();
@@ -140,7 +140,7 @@ export default async function extremespeed(C) {
   const a0 = C.mid();
   K.flash(A); C.play('attack', 0.8);
   S.post({ blur: 1, ab: 0.9, shock: 1, flash: 0.12, col: pal[2], at: a0 }); S.shake(1.2); K.punch(C, 10); S.grassWave(start, 16, 1);
-  const cr = Math.max(sa, 1.8) * M;
+  const cr = clamp(sa, 1.8, 3) * M;
   const booms = [cone(S, a0, C.dir, cr * 1.3, cr * 1.8, { pal, life: 0.4 }), wave(S, a0, cr * 2.2, { pal: Z, face: C.dir, life: 0.35, w: 0.06 })];
   if (rich() || G) booms.push(cone(S, a0.clone().addScaledVector(C.dir, 2.5), C.dir, cr, cr * 1.4, { pal, life: 0.35, delay: 0.04 }));
   K.shock(S, start, 8 * M, { pal: Z, face: 'ground', life: 0.5, w: 0.15 });
@@ -149,7 +149,7 @@ export default async function extremespeed(C) {
   C.o.visible = false;
   const through = C.missed ? p.clone().add(V(-rd - 1, 0.5, 0)) : p;
   const streak = (a, b, w, life, pp = Z, st = R.beam) => ribbon(S, line(a, b), { st, pal: pp, w, life, n: 8, prof: PROF.leaf, I: 1.2, fn: (r, k) => { r.b = ease.out(seg(k, 0, 0.3)); r.a = ease.in(seg(k, 0.2, 1)); r.w = w * (1 - k * 0.8); } });
-  streak(a0, through, ha * 0.4, 0.25); streak(a0, through, ha * 0.7, 0.28, Z, R.air);
+  streak(a0, through, Math.min(ha, 2.5) * 0.4, 0.25); streak(a0, through, Math.min(ha, 2.5) * 0.7, 0.28, Z, R.air);
   for (let i = 0; i < Math.min(3, maxG); i++) { const q = start.clone().lerp(C.dh, (i / 3) * 0.8); ghost(q, yaw0, run + 0.02, Z, (f, k) => f.obj.position.addScaledVector(C.dir, k * 1.5)); }
   K.screen(S, 'streak', run + 0.05, { pal: Z, dir: C.dir, op: 0.7, inner: 0.45 });
   await C.wait(run);
@@ -160,7 +160,7 @@ export default async function extremespeed(C) {
   const room = [p.clone().add(V(0, R0 * 0.75, 0)), p.clone().addScaledVector(C.dir, R0 * 0.9), p.clone().addScaledVector(C.dir, -R0 * 0.9)];
   cine(C, { on: 'D', dur: flurry, pad: 1, pts: room, e: ease.lin, from: { ang: 0.7, pitch: 0.12, fov: 50, zoom: 1.15, roll: 0.14 }, to: { ang: 1.9, pitch: 0.3, fov: 50, zoom: 1.0, roll: -0.1 } });
   hang(p, 50, R0 * 1.6, flurry + hush + 0.6);
-  const n = lod(G ? 18 : 15, 9), cuts = [];
+  const n = dud ? 5 : lod(G ? 18 : 15, 9), cuts = [];
   const rt = V().crossVectors(UP, V(1, 0, 0).addScaledVector(back, -0.2).normalize()).normalize(); // roughly screen-right for these shots
   const fw = V().crossVectors(rt, UP).normalize();
   for (let i = 0; i < n; i++) {
@@ -175,7 +175,7 @@ export default async function extremespeed(C) {
   const net = web(S, cuts, through, pal, { push: 1.2, burn: G ? 0.85 : 0.75 }); hold(C, net);
   // Surge: a second, wider lattice caging the whole field
   let cage = null;
-  if (G) {
+  if (G && !dud) {
     const cc = [];
     const nc = lod(10, 6); for (let i = 0; i < nc; i++) {
       const an = (i / nc) * TAU, r1 = R0 * 1.5, a = through.clone().add(V(Math.cos(an) * r1, -through.y + 0.2, Math.sin(an) * r1));
@@ -188,11 +188,11 @@ export default async function extremespeed(C) {
   await C.tw(flurry, (k, t) => {
     while (next < n && cuts[next].t <= t * flurry) {
       const c = cuts[next], i = next++, d = c.b.clone().sub(c.a).normalize();
-      streak(c.a, c.b, 0.22 * M + ha * 0.08, 0.14, c.acc ? [pal[0], pal[0], pal[2], pal[3]] : Z);
+      streak(c.a, c.b, 0.22 * M + Math.min(ha, 2.5) * 0.08, 0.14, c.acc ? [pal[0], pal[0], pal[2], pal[3]] : Z);
       if (i % 2 === 0) sound('sig-extremespeed-cut');
       if (i % 3 === 0) {
         // afterimages dash in from the far half of the ring, clear of the lens
-        const ga = (i * 2.4) % 2.6 - 1.3, gd = V(-Math.cos(ga), 0, Math.sin(ga)), q = through.clone().addScaledVector(gd, rd + ra + 1.2);
+        const ga = (i * 2.4) % 2.6 - 1.3, gd = V(-Math.cos(ga), 0, Math.sin(ga)), q = through.clone().addScaledVector(gd, rd + ra * 1.3 + 1.2);
         q.y = Math.max(0, q.y - A.cy + (i % 2 ? 1.2 : 0));
         ghost(q, Math.atan2(-gd.x, -gd.z), 0.3, c.acc ? Z2 : Z, (f, kk) => f.obj.position.addScaledVector(gd, -ease.out(kk) * 1.4));
         S.post({ ab: 0.5, at: p }); K.punch(C, 3);
@@ -211,7 +211,7 @@ export default async function extremespeed(C) {
   C.o.visible = true; pose(end, 0.3);
   cine(C, { on: 'D', withA: true, at: end.clone().addScaledVector(C.dir, 0.6), dur: hush, pad: 0.8, top: 0.8, e: ease.out, from: { ang: 1.6, pitch: -0.04, fov: 40, zoom: 1.0, roll: -0.05 }, to: { ang: 1.8, pitch: 0.0, fov: 38, zoom: 1.12, roll: -0.03 } });
   sound('sig-extremespeed-sheath');
-  streak(through, endMid, ha * 0.4, 0.25);
+  streak(through, endMid, Math.min(ha, 2.5) * 0.3, 0.2);
   glintLine(S, endMid, 6, { pal: Z, life: 0.25, h: 0.08 });
   dust(S, end, 10, { dir: C.dir, sp: 6, s: 0.6 * C.ka, c: 0xb8bcc8 });
   Object.assign(W.st, { keepAt: endMid, keepR: sa * 0.85, keep: 0.9 });

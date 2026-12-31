@@ -83,7 +83,7 @@ export default async function crosschop(C) {
   hold(C, fire);
   K.rupture(S, C.home, (ra + 2.5) * M, { pal, life: ch + leap + 0.8, grow: 0.6, hold: ch * 0.8, glow: 0.7 });
   dust(S, C.home, 12, { r: ra, sp: 6, s: 0.8 });
-    S.shake(0.8); K.punch(C, 6);
+  S.shake(0.8); K.punch(C, 6);
   spiral(S, C.home, ra + 1.0, ha + 2.5, ch, { n: lod(3, 2), w: 0.08 * M, pal, r1: ra + 0.6, turns: 1.3, spin: 12, I: 1 });
   if (G) { K.grandSeal(S, C.home, (ra + 2.5) * M, ch + 0.4, { pal: GOLD, n: 8, spin: 1.5, op: 0.8 }); spiral(S, C.home, ra + 2, ha + 4, ch, { n: 2, w: 0.18, pal: GOLD, r1: ra + 1, turns: 1, spin: -10, st: R.line }); }
   crackle(S, () => C.mid(), Math.min(sa, 3) * 0.65, ch, { pal: [acc[1], acc[2]], rate: G ? 26 : 16, w: 0.05, out: true });
@@ -101,7 +101,7 @@ export default async function crosschop(C) {
 
   // ---- leap ----
   const spot = K.meleeAt(C, 0.8, 1.2);
-  const H = clamp(Math.max(K.topOf(D) + 1.5, 4.2) * (G ? 1.15 : 1), 3.5, C.roof - 6);
+  const H = clamp(Math.max(K.topOf(D) + 1, 3.8) * (G ? 1.15 : 1), 3.5, Math.min(6, C.roof - 6));
   const apex = spot.clone().addScaledVector(C.dir, -1.2).setY(H);
   const from = C.o.position.clone().setY(0);
   cine(C, { on: 'both', dur: leap, pad: 0.8, pts: [apex.clone().setY(H + K.topOf(A) + 1)], from: { ang: 0.9, pitch: -0.1, fov: 54, zoom: 1.1, roll: -0.12 }, to: { ang: 0.5, pitch: 0.05, fov: 50, zoom: 1.05, roll: -0.05 } });
@@ -119,10 +119,10 @@ export default async function crosschop(C) {
 
   // ---- blades form overhead ----
   const X = clamp(sd * 1.1 + 2.6, 4.2, 7.5) * (G ? 1.2 : 1); // half size of the cross
-  const p = C.target().setY(Math.max(D.cy, 1.6));
+  const p = C.target().setY(Math.max(D.cy, 1.8));
   const aim = C.missed ? p.clone().addScaledVector(C.dir, -rd - 1.5).add(V(-1.5, 0, 0)) : p;
-  const room = [p.clone().addScaledVector(C.dir, X * 0.7), p.clone().addScaledVector(C.dir, -X * 0.7), p.clone().setY(p.y + X * 0.6)];
-  cine(C, { on: 'D', withA: true, at: apex, dur: br + swing + 0.45, pad: 1, top: 1, pts: [...room, apex.clone().setY(H + K.topOf(A) + 1.5)], from: { ang: 1.25, pitch: -0.12, fov: 52, zoom: 0.95, roll: 0.08 }, to: { ang: 1.4, pitch: 0.05, fov: 50, zoom: 1.1, roll: 0.02 } });
+  const room = [p.clone().addScaledVector(C.dir, X * 0.7), p.clone().addScaledVector(C.dir, -X * 0.7), p.clone().setY(p.y + X * 0.6), C.dh.clone().setY(-1.5)];
+  cine(C, { on: 'D', withA: true, at: apex, dur: br + swing + 0.45, pad: 1, top: 1, pts: [...room, apex.clone().setY(H + K.topOf(A) + 1.5)], from: { ang: 1.25, pitch: -0.05, fov: 52, zoom: 0.95, roll: 0.08 }, to: { ang: 1.4, pitch: 0.12, fov: 50, zoom: 1.05, roll: 0.02 } });
   const bl = { g: 0, u: 0, heat: 0, ero: 0 };
   const rt = V(), up = V(), bk = V(), dd = V(), top = V();
   const arms = [[1, 0, pal], [-1, 0.45, pal]];

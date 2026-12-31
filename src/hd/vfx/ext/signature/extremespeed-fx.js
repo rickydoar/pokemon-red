@@ -197,7 +197,7 @@ export function dial(S, pal, life, fn) { return fx(S, 'sig-extremespeed-dial', n
 const CONE_VS = /* glsl */`
 void main(){
   float an = uv.x*6.28318, v = uv.y;
-  float r = uA.x*(.25+.75*pow(v,.7));
+  float r = uA.x*(.45+.55*pow(v,.7));
   vec3 d = vec3(cos(an),sin(an),0.);
   vUv = uv; vO = position; vN = normalize(mat3(modelMatrix)*(d+vec3(0.,0.,.5)));
   vW = (modelMatrix*vec4(d*r+vec3(0.,0.,-v*uA.y),1.)).xyz; gl_Position = project(vW);
@@ -208,8 +208,8 @@ void main(){
   vec3 V = snorm(cameraPosition-vW); float fr = 1.-abs(dot(snorm(vN),V));
   vec4 n = texture2D(uTex, vec2(vUv.x*4.+uA.w, v*.5-k*1.5));
   float f = (1.-v)*1.1 + (n.b-.5)*1.1 + fr*.4 - .35 - k*1.1;
-  float cov = aa(0.,f)*smoothstep(0.,.08,v);
-  float lip = aa(0., .1-abs(v-.12))* (1.-k);
+  float cov = aa(0.,f)*smoothstep(.05,.2,v);
+  float lip = aa(0., .06-abs(v-.15))*(1.-k);
   vec3 c = mix(uC1, uC2, aa(.2,f)); c = mix(c, uC3, max(lip, aa(.55,f)));
   float a = max(cov*.7, lip*.9);
   gl_FragColor = outc(c, a*uEro.y, (uC1*cov*.4+uC2*lip*.8)*I*uEro.y);
