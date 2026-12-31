@@ -36,6 +36,7 @@ An entry in `places.js` may also add `trails`, `decks` and `finds` in the usual 
 - `build.js` shapes the ground, keeps scenery off and adds colliders. The lane's collider is `passable`, so routes cross it while walkers stop. Flanks block both.
 - `runtime.js` turns a jump near the edge into an assisted arc. Tuning lives in `TUNE`: reach, angle, input buffer and coyote time. A stray jump teeters and can still be saved; otherwise the player is put back on the near edge. On stones, each press hops once and holding forward keeps hopping.
 - The autopilot (`G.steer`) jumps by itself. The partner hops after the player.
+- Distance covered in leaps counts toward overworld poison once the player is back on a bank, so nobody faints in mid-air.
 - A player found inside a crossing, for instance from an old save, is moved to the nearest bank. Interrupted leaps end on firm ground.
 - `marks.js` draws the chevrons and dotted arc, `prompt.js` the prompt for keyboard or touch.
 

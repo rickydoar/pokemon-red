@@ -1,5 +1,5 @@
 // Checks every jump crossing: placement, blocking, crossing both ways on foot, the follower,
-// the autopilot, saves, unstick, and the forgiving timing.
+// the autopilot, saves, unstick, the forgiving timing, and overworld poison.
 // [ONLY=id,area] node tools/dev/shot.mjs '?debug' /tmp/jt tools/dev/jump-obstacles-test.mjs --w 480 --h 270
 export default async ({ eval: ev, step }) => {
   await step(0.2);
@@ -13,7 +13,7 @@ export default async ({ eval: ev, step }) => {
     const { inBand } = await import('/src/campaign/jumps/shape.js');
     const { NPCS } = await import('/src/story.js');
     const sight = await import('/src/sight.js');
-    const { guidePath } = await import('/src/nav.js');
+    const { POISON_EVERY } = await import('/src/poison.js');
     const P = G.player, st = G.jumps.stats;
     const T = (window.JT = { JUMPS, fails: [], n: 0 });
     T.ok = (c, what) => { T.n++; if (!c) T.fails.push(what); return !!c; };
@@ -63,8 +63,9 @@ export default async ({ eval: ev, step }) => {
         }
       }
       // routes cross it
-      const path = guidePath(A, a, b);
-      ok(path.length && path.some((q) => inBand(S, q.x, q.z, 1.2)), 'the objective route crosses it');
+      const path = [a, ...DBG.findPath(A, a, b)];
+      const crosses = path.some((q, i) => i && [0, 0.25, 0.5, 0.75, 1].some((k) => inBand(S, path[i - 1].x + (q.x - path[i - 1].x) * k, path[i - 1].z + (q.z - path[i - 1].z) * k, 0.5)));
+      ok(path.length > 1 && crosses, 'navigation routes across it');
       // nobody walks around it
       const seen = new Set(), q = [[a.x, a.z]], lim = 60; let around = false;
       while (q.length && !around) {
@@ -166,6 +167,61 @@ export default async ({ eval: ev, step }) => {
       ok(await load(far) && Math.hypot(P.x - at.x, P.z - at.z) < 0.1 && T.safe(), 'continuing a save beyond a crossing keeps its place');
       return { n: T.n, fails: T.fails };
     };
+
+    T.poison = async () => {
+      T.fails = []; T.n = 0;
+      const ok = T.ok, S0 = G.S, lead = S0.party[0];
+      const fresh = async (hp) => { DBG.heal(); lead.status = null; await DBG.adv(0.1); lead.status = 'psn'; lead.hp = hp ?? lead.stats.hp; G.log = []; };
+      const lost = () => lead.stats.hp - lead.hp;
+      const settle = async () => { for (let i = 0; i < 600 && G.busy; i++) { DBG.topUI()?.advance?.(); await DBG.adv(0.05); await new Promise((r) => setTimeout(r, 2)); } await DBG.adv(0.3); };
+      const leapFrom = async (S, sg) => { await T.stand(S, sg, 1.2); const c = st.crossed; DBG.press('Space'); return T.until(() => st.crossed > c && !G.jumps.state, 3); };
+
+      await T.enter('k_route9');
+      const S = G.area.jumps.find((q) => q.id === 'r9_chasm');
+      await T.stand(S, -1, 0.6); await fresh();
+      T.hold(true); await DBG.adv(4); T.hold(false);
+      ok(lost() === 0, 'pushing against the edge costs no poison damage');
+      await T.stand(S, -1, 0.8, S.w + 3); await fresh();
+      for (let i = 0; i < 4; i++) { const n = st.misses; await T.stand(S, -1, 0.8, S.w + 3); T.hold(true); DBG.press('Space'); await DBG.adv(0.1); T.hold(false); await T.until(() => !G.jumps.state, 3); ok(st.misses === n + 1, 'missed again'); }
+      ok(lost() === 0, 'misses and resets cost no poison damage');
+
+      // leaps count as ground covered
+      await fresh();
+      const hop = S.hd * 2 + 1.2 + 1.25, n = Math.ceil((POISON_EVERY + 0.5) / hop);
+      for (let i = 0; i < n; i++) await leapFrom(S, i % 2 ? 1 : -1);
+      await DBG.adv(0.2);
+      ok(lost() === Math.floor((n * hop) / POISON_EVERY), `leaps count toward poison (${lost()})`);
+
+      // one member faints on landing; the next follows from the same bank
+      const mate = DBG.makeMon('pidgey', 30); S0.party.push(mate); G.refreshHud();
+      await fresh(1); await leapFrom(S, -1); await T.stand(S, 1, 1.2); G.autoDialog = false; DBG.press('Space');
+      ok(await T.until(() => G.busy, 3) && !G.jumps.state && T.side(S) === -1 && T.safe(), 'a faint waits for the landing');
+      await settle(); G.autoDialog = true;
+      for (let i = 0; i < 100 && DBG.fol?.m !== mate; i++) { await DBG.adv(0.05); await new Promise((r) => setTimeout(r, 20)); }
+      ok(!lead.hp && DBG.fol?.m === mate && T.side(S, DBG.fol) === -1 && !inBand(S, DBG.fol.x, DBG.fol.z), 'the next partner follows from the landing bank');
+      ok(await leapFrom(S, -1) && await T.until(() => T.side(S, DBG.fol) === 1 && !inBand(S, DBG.fol.x, DBG.fol.z), 5), 'the new partner crosses too');
+      S0.party.pop(); DBG.heal(); G.refreshHud();
+
+      // waiting on a stone costs nothing
+      await T.enter('k_lavender');
+      const W = G.area.jumps.find((q) => q.id === 'lav_stones');
+      await T.stand(W, -1, 1.2); await fresh(); DBG.press('Space');
+      await T.until(() => G.jumps.state === 'perch', 3); await DBG.adv(3);
+      ok(lost() === 0 && G.jumps.state === 'perch', 'waiting on a stone costs nothing');
+      T.hold(true); await T.until(() => !G.jumps.state, 8); T.hold(false); P.vx = P.vz = 0; await DBG.adv(0.3);
+      ok(lost() === Math.floor((W.hd * 2 + 2.45) / POISON_EVERY), `a long chain of stones counts in full (${lost()})`);
+
+      // the whole party faints while the autopilot crosses
+      await fresh(1); S0.respawn = 'lav_center';
+      await T.stand(W, 1, 2); DBG.goal = { ...W.spot(-1, 0, 2.5), r: 1.2 };
+      await DBG.auto(10); DBG.goal = null; await settle();
+      ok(G.area.id === 'lav_center' && !G.jumps.state && !G.jumps.prompt && lost() === 0 && !lead.status && !DBG.play.jump.airborne, `a whiteout after a crossing ends at the Pokémon Center (${G.area.id})`);
+      await T.enter('k_lavender');
+      const W2 = G.area.jumps.find((q) => q.id === 'lav_stones');
+      await T.stand(W2, -1, 2);
+      ok(T.safe() && await T.cross(W2, 1), 'crossings work again after a whiteout');
+      return { n: T.n, fails: T.fails };
+    };
     return 0;
   });
   const only = process.env.ONLY?.split(',');
@@ -175,6 +231,7 @@ export default async ({ eval: ev, step }) => {
   if (!only) report('layout', { n: 2, fails: [list.length < 8 || list.length > 12 ? `${list.length} crossings` : '', list.filter((l) => l[2]).length < 1 ? 'none on the main path' : ''].filter(Boolean) });
   for (const [area, id] of list) if (!only || only.includes(id) || only.includes(area)) report(id, await ev(([a, i]) => JT.one(a, i), [area, id]));
   if (!only || only.includes('feel')) report('feel', await ev(() => JT.feel()));
+  if (!only || only.includes('poison')) report('poison', await ev(() => JT.poison()));
   const err = await ev(() => DBG.G.errors || []);
   for (const e of err) console.log('ERROR', e);
   console.log(bad || err.length ? `FAIL ${bad} of ${total}` : `PASS ${total} checks`);

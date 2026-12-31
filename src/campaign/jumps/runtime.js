@@ -25,7 +25,7 @@ const sideOf = (S, x, z) => (S.v(x, z) < 0 ? -1 : 1);
 export function createJumps({ play, P }) {
   const J = play.jump, base = { input: J.input.bind(J), update: J.update.bind(J), cancel: J.cancel.bind(J), reset: J.reset.bind(J), follow: play.follow };
   const prompt = createPrompt();
-  let A = null, sites = [], st = null, pressed = false, buf = 0, grace = null, graceT = 0, early = false, stepped = false, last = { x: 0, z: 0 }, hop = null, stats, done = null;
+  let A = null, sites = [], st = null, pressed = false, buf = 0, grace = null, graceT = 0, early = false, stepped = false, last = { x: 0, z: 0 }, hop = null, stats, done = null, leapt = 0;
 
   G.jumps = {
     TUNE, stats: (stats = { leaps: 0, crossed: 0, misses: 0, saves: 0, buffered: 0, rescues: 0, follows: 0, log: [] }),
@@ -65,7 +65,7 @@ export function createJumps({ play, P }) {
   onRelease((gone) => { if (gone === A) enter(null); });
 
   function enter(next) {
-    A = next; sites = next?.jumps || []; st = null; hop = null; done = null; buf = 0; graceT = 0; early = false; pressed = false;
+    A = next; sites = next?.jumps || []; st = null; hop = null; leapt = 0; done = null; buf = 0; graceT = 0; early = false; pressed = false;
     prompt.hide();
     if (!sites.length) return;
     if (!A.jumpMove) {
@@ -167,7 +167,7 @@ export function createJumps({ play, P }) {
     const quick = G.steer ? 0.8 : 1;
     st = { mode: 'leap', S, dir, i, x0: P.x, z0: P.z, x1: to.x, z1: to.z, t: 0, dur: dur * quick, h, y0, home: from ?? -dir, wind: y0 > 0.05 ? 0 : 0.05, queued: false, yaw: Math.atan2(to.x - P.x, to.z - P.z) };
     last.x = P.x; last.z = P.z; buf = 0; graceT = 0; early = false;
-    stats.leaps++;
+    stats.leaps++; leapt += d;
     P.h.stop?.();
     J.pose.run = 1; J.drop = false; J.buf = 0;
     J.onTakeoff?.(1);
@@ -420,5 +420,12 @@ export function createJumps({ play, P }) {
     return true;
   }
 
-  return { move };
+  /** Distance covered by leaps, handed out in small portions once the player is back on a bank. */
+  function strode() {
+    if (st || G.busy || leapt <= 0) return 0;
+    const d = Math.min(leapt, 4); leapt -= d;
+    return d;
+  }
+
+  return { move, strode };
 }
