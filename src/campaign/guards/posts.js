@@ -60,7 +60,7 @@ const DEFS = [
   { id: 'saffron_e', link: 'saffron_e', npc: 'lav_guard', need: TEA,
     halt: 'I am afraid Saffron City only admits trainers who carry the Soul Badge.',
     pass: 'The Soul Badge. Very good. Go right on through to Saffron.' },
-  { id: 'sea_e', link: 'sea_e', name: 'Officer Coralie', look: 'officer', post: [0, 1.8], aside: [3.6, 2.6], stop: [3.4, 4.4], need: SURF,
+  { id: 'sea_e', link: 'sea_e', name: 'Officer Coralie', look: 'officer', post: [0, 2.2], aside: [2.8, 3.6], stop: [3.4, 4.8], need: SURF,
     halt: 'The currents out to Cinnabar Island are treacherous. Only trainers with the Marsh Badge may set out.',
     wait: 'You have the Marsh Badge, but you will still need Surf to cross. They say it is the prize for reaching the Secret House in the Safari Zone.',
     pass: 'Marsh Badge sighted. Fair winds on the way to Cinnabar!',

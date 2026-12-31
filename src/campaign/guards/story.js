@@ -127,7 +127,8 @@ export function greet(g) {
   setFlag(g.key); G.dirty = true;
   const n = liveOf(g);
   if (n?.h) { n.greetT = 1.6; if (n.ai) n.ai.cool = 25; if (!n.stepping) act(n, 'wave'); }
-  if (!G.autoDialog) toast(`${n?.name || g.name}: ${missingBadges(g.R).length ? 'Welcome back. Go on through.' : g.pass}`);
+  const what = missingBadges(g.R).length ? 'Welcome back!' : g.R.badge ? `${LEADER[g.R.badge].name} checked.` : 'All eight badges checked.';
+  if (!G.autoDialog) toast(`${n?.name || g.name}: ${what} Go on through.`);
 }
 
 // ---------- the two checkpoints inside the first chapter's overworld ----------
@@ -168,4 +169,12 @@ function install(npc, NPCS) {
 }
 
 /** Hooked in before installCampaign. The guards are set up after every chapter has placed its people. */
-export function installGuards(npc, NPCS) { STORY.push(() => install(npc, NPCS)); }
+export function installGuards(npc, NPCS) {
+  // A chapter's own gate may greet the traveller as soon as it is asked, so it waits until the guard agrees.
+  const gate = api.gate;
+  api.gate = (link, from, fn) => {
+    const g = postOf({ link, area: from });
+    gate(link, from, g?.need ? () => (!held(g.need[0]) || regionOpen(g.R) ? fn() : null) : fn);
+  };
+  STORY.push(() => install(npc, NPCS));
+}

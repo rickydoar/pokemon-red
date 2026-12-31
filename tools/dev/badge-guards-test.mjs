@@ -116,6 +116,8 @@ export default async ({ eval: ev, step }) => {
       ok(G.area.id === g.area && re.test(said()), `${id}: keeps its other requirement`, said());
     }
     { const g = post('saffron_w'); await stand(make('tea'), g); await use(g); ok(/thirst/.test(said()) && /Soul Badge/.test(said()), 'saffron_w: names tea and badge together', said()); }
+    { const g = post('saffron_w'); await stand(make('koga'), g); const { refusal } = await import('/src/campaign/story.js');
+      ok(refusal(portalsOf(g.area)[g.link]) && !G.S.flags.cel_shared, 'saffron_w: no tea is handed over while the guard refuses'); }
     { const g = post('sea_n'); await stand(make('cut'), g); await use(g); ok(/Marsh Badge/.test(said()) && /Surf/.test(said()), 'sea_n: names Surf and badge together', said()); }
 
     // ---------- old saves ----------

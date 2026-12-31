@@ -31,7 +31,7 @@ function put(A, n, q) {
 
 export function createGuards({ play, P, script }) {
   stage.play = play;
-  let here = [], check = 0;
+  let here = [], check = 0, save = null;
 
   function settle(A, s, first) {
     const { g, n } = s, open = isOpen(g), d = dist(P, g);
@@ -52,7 +52,7 @@ export function createGuards({ play, P, script }) {
   }
 
   function tick(A, dt) {
-    if (G.area !== A || !G.S || G.showcase) return;
+    if (G.area !== A || !G.S || G.S !== save || G.showcase) return;
     const look = (check -= dt) <= 0;
     if (look) check = 0.25;
     for (const s of here) {
@@ -90,7 +90,7 @@ export function createGuards({ play, P, script }) {
   return {
     stops: guardStops,
     enter(A) {
-      here = []; check = 0;
+      here = []; check = 0; save = G.S;
       if (!G.S || G.showcase) return;
       notePresence(A.id, P.x, P.z);
       for (const g of POSTS) {
