@@ -106,13 +106,29 @@ export default async ({ eval: ev, step }) => {
     const pilot = async (done, max = 60) => { const seen = new Set(); for (let i = 0; i < max && !done(); i++) { DBG.heal(); await DBG.auto(10); await T.settle(); seen.add(G.area.id); } return [...seen].join(','); };
     const weak = [['pikachu', 60], ['gengar', 60]];
 
-    // before the HM
-    await T.stage('surf', 'k_fuchsia', [GATE.at[0], GATE.at[1] + 8]);
-    T.ok(!gateOpen() && G.npcs.some((n) => n.id === id), 'a boulder blocks the Fuchsia Gym');
-    G.autoDialog = false; G.log = []; DBG.tp(GATE.at[0], GATE.at[1] + 7, 0);
+    // before the HM the objective leads to the gym first
+    const { objective } = await import('/src/story.js');
+    const fresh = { flags: { fuch_safari: 0, b_fuch_lax_e: 1 } };
+    await T.stage('surf', 'k_fuchsia', [A.k_fuchsia.start.x, A.k_fuchsia.start.z], fresh);
+    await DBG.adv(1);
+    let o = objective();
+    T.ok(o.area === 'k_fuchsia' && /Fuchsia Gym/.test(o.t) && /southwest/.test(o.side) && !/Strength|Safari/.test(o.t + o.side), 'on arrival the objective points to the gym', o);
+    T.ok(/Fuchsia Gym/.test(document.querySelector('.ot').textContent), 'the HUD shows it', document.querySelector('.ot').textContent);
+    G.log = [];
+    const trail = await pilot(() => G.area.id === 'k_safari', 30);
+    T.ok(G.S.flags[GATE.met] && /requires Strength/.test(said()) && G.area.id === 'k_safari' && !G.S.flags.surf, 'autopilot meets the boulder, then goes to the Safari Zone', trail);
+    T.ok(/Gold Teeth/.test(objective().t), 'then the objective turns to the Gold Teeth', objective());
+    await T.stage('surf', 'k_fuchsia', [A.k_fuchsia.start.x, A.k_fuchsia.start.z]);
+    T.ok(objective().area === 'k_safari', 'a player who went to the Safari Zone first keeps its objective', objective());
+    await T.stage('strength', 'k_fuchsia', [A.k_fuchsia.start.x, A.k_fuchsia.start.z], fresh);
+    T.ok(objective().area === 'warden_house', 'and is sent on to the warden', objective());
+
+    await T.stage('surf', 'k_fuchsia', [GATE.at[0], GATE.at[1] + 10], fresh);
+    T.ok(!gateOpen() && G.npcs.some((n) => n.id === id) && !G.S.flags[GATE.met], 'a boulder blocks the Fuchsia Gym');
+    G.autoDialog = false; G.log = []; DBG.tp(GATE.at[0], GATE.at[1] + 10, 0);
     await T.hold(0, -1, 2.5, () => G.busy); await T.settle();
-    T.ok(/requires Strength to move/.test(said()) && /warden/.test(said()), 'walking into it says Strength is needed', said());
-    await T.hold(0, -1, 1.5); G.autoDialog = true;
+    T.ok(/requires Strength to move/.test(said()) && /warden/.test(said()), 'walking up to it says Strength is needed', said());
+    await T.hold(0, -1, 2); G.autoDialog = true;
     T.ok(G.area.id === 'k_fuchsia' && G.player.z > GATE.at[1] + 1.5, 'it cannot be walked through', T.pos());
     T.ok(/Strength/.test(T.goals.surf().side || ''), 'the objective explains the boulder', T.goals.surf().side);
     T.ok(/warden/.test(await talk('fuch_ninja')), 'the apprentice names the warden');
@@ -172,8 +188,10 @@ export default async ({ eval: ev, step }) => {
     DBG.run(() => G.campaign.go(A.fuch_gym.portals.fuch_gym)); await DBG.adv(0.2); await T.settle(); await DBG.adv(0.3);
     T.ok(G.area.id === 'k_fuchsia' && !G.area.blocked(G.player.x, G.player.z, 0.3), 'and can leave', T.pos());
     T.ok((await tryDoor()) === 'fuch_gym', 'and come back');
-    await T.stage('surf', 'k_fuchsia', GATE.at);
+    await T.stage('surf', 'k_fuchsia', GATE.at, { flags: { [GATE.met]: 1 } });
     T.ok(!G.area.blocked(G.player.x, G.player.z, 0.3) && !gateOpen(), 'a save where the boulder stands is moved clear', T.pos());
+    // the next staged save would otherwise meet the boulder before it leaves this area
+    DBG.tp(A.k_fuchsia.start.x, A.k_fuchsia.start.z);
   });
 
   await run('fly', async () => {

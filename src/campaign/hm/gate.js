@@ -45,6 +45,19 @@ async function useGate(api, b = blockOf()) {
   return true;
 }
 
+const inTown = () => [GATE.area, 'fuch_center', 'fuch_mart', 'warden_house'].includes(G.area?.id || G.S?.area);
+
+/** True until the player has met the boulder or gone into the Safari Zone on their own. */
+export const unmet = () => !!G.S && !has(GATE.met) && !gateOpen() && !owns('strength') && !has('strength')
+  && G.area?.id !== 'k_safari' && !has('fuch_safari') && !has('kv_k_safari') && !teeth() && !owns('surf');
+
+/** Sends the player to the gym first, so that they find the boulder before hearing of the warden. */
+export function gateGoal(k, o) {
+  if (k !== 'surf' || !o || !unmet()) return o;
+  const where = inTown() ? 'The gym is southwest of the city square' : 'Head to Fuchsia City';
+  return { area: GATE.area, x: GATE.at[0], z: GATE.at[1], t: 'Challenge Koga at the Fuchsia Gym', side: o.side ? `${where} · ${o.side}` : where };
+}
+
 /** A line under the objective for story step k. */
 export function gateHint(k) {
   const here = G.area?.id;
@@ -52,7 +65,7 @@ export function gateHint(k) {
   if (gateOpen()) return '';
   if (k === 'surf') return has(GATE.met) && here === GATE.area ? (teeth() ? 'The warden in northeast Fuchsia teaches Strength for the Gym boulder' : 'Gym boulder: find the warden\'s teeth in the Safari Zone to earn Strength') : '';
   if (k === 'strength') return 'The warden\'s house is northeast of the Fuchsia square. He teaches Strength';
-  if (k === 'koga') return missing(GATE.area) || 'Use Strength on the boulder blocking the Fuchsia Gym door';
+  if (k === 'koga') return unmet() ? '' : missing(GATE.area) || 'Use Strength on the boulder blocking the Fuchsia Gym door';
   return '';
 }
 
@@ -114,6 +127,7 @@ let hunting = null;
 export function errand(o) {
   hunting = null;
   if (!o || !pilot() || !G.S || !G.campaign?.AREAS || !needsStrength(o)) return null;
+  if (unmet()) return { area: GATE.area, x: GATE.at[0], z: GATE.at[1] };
   if (!owns('strength')) return teeth() || has('strength') ? WARDEN : TEETH;
   if (!lifter()) return (hunting = huntGround(G.campaign.AREAS, G.area?.id));
   return o.area === GATE.inside ? { area: GATE.area, x: GATE.at[0], z: GATE.at[1] } : null;
@@ -150,6 +164,11 @@ export function gateStory(api) {
   // an older save standing inside the gym
   api.onEnter(GATE.inside, () => { if (!has(GATE.flag)) { api.setFlag(GATE.flag); G.dirty = true; } });
   api.onEnter(GATE.area, () => { if (!has(GATE.flag) && gateOpen()) api.mark(GATE.flag); });
+  // walking up to the boulder is enough to learn what it takes
+  api.trigger(GATE.area, (p) => !has(GATE.met) && !owns('strength') && !gateOpen() && Math.hypot(p.x - GATE.at[0], p.z - GATE.at[1]) < 7 && (() => {
+    const b = blockOf();
+    return b ? G.campaign.useBlock(b) : useGate(api);
+  }));
 
   for (const area of ['k_safari', 'victoryroad', 'victoryroad_2f', 'victoryroad_3f']) {
     api.trigger(area, (p) => {

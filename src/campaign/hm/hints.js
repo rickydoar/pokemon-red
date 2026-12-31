@@ -1,6 +1,6 @@
 import { G } from '../../state.js';
 import { has, owns, isLit, flagOf } from './common.js';
-import { gateHint, GATE_LINES } from './gate.js';
+import { gateHint, gateGoal, GATE_LINES } from './gate.js';
 
 // Written directions toward the required challenges. Players have no arrow to follow, so the
 // objective's second line and the people and signs nearby say where to go. Safe in Node.
@@ -27,7 +27,11 @@ export function withHints(goals = {}) {
   const out = { ...goals };
   for (const k in UNDER) {
     const g = goals[k]; if (!g) continue;
-    out[k] = () => { const o = typeof g === 'function' ? g() : g, h = o && !o.free && G.S && UNDER[k](); return h ? { ...o, side: h } : o; };
+    out[k] = () => {
+      const own = typeof g === 'function' ? g() : g, o = gateGoal(k, own);
+      if (o !== own) return o;
+      const h = o && !o.free && G.S && UNDER[k](); return h ? { ...o, side: h } : o;
+    };
   }
   return out;
 }

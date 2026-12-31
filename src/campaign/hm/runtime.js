@@ -208,7 +208,7 @@ export function installHM(R, { play, P, C, script, api }) {
       const m = user(hm); if (!m) return; cry(DEX[m.id].no); if (!G.autoDialog) api.toast(`${nameOf(m)} used ${HMS[hm].name}!`); },
   };
   K.pusher = createPusher(K); K.useBlock = R.useBlock;
-  R.useBlock = async (b) => { if (b.kind !== 'strength' || has(b.key) || (b.until && api.held(b.until)) || !(await useBoulder(K, b))) return K.useBlock(b); };
+  R.useBlock = async (b) => { if (b.id === 'hmc_' + GATE.id) bumped = true; if (b.kind !== 'strength' || has(b.key) || (b.until && api.held(b.until)) || !(await useBoulder(K, b))) return K.useBlock(b); };
   const follow = play.follow;
   play.follow = (f, dt) => { if (!K.pusher.drive(f, dt)) follow(f, dt); };
   live.act = act; live.via = via;
@@ -230,7 +230,7 @@ export function installHM(R, { play, P, C, script, api }) {
     // walking into the gate boulder explains it once per approach
     if (A.id === GATE.area && !G.steer && !gateOpen()) {
       const b = A.camp.blocks.find((q) => q.id === 'hmc_' + GATE.id), dx = b.x - P.x, dz = b.z - P.z, d = Math.hypot(dx, dz);
-      if (d > b.r + 4) bumped = false;
+      if (d > b.r + 7) bumped = false;
       else if (!bumped && (mx || mz) && d < b.r + 1.4 && (dx * mx + dz * mz) / d > 0.5) { bumped = true; script(() => R.useBlock(b)); return; }
     }
     o.move(A, mx, mz, dt);

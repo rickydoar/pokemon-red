@@ -42,7 +42,7 @@ Layout and story code must load in Node, so it reaches the browser side only thr
 
 ## The Strength gate
 
-A boulder (`hmc_gymrock`) stands in front of the Fuchsia Gym door. The door refuses entry while the boulder stands, and the gym has no other way in. Players meet it as soon as they reach Fuchsia and must bring the warden his Gold Teeth to earn Strength. Saves that have been inside the gym or beaten Koga find the way open.
+A boulder (`hmc_gymrock`) stands in front of the Fuchsia Gym door. The door refuses entry while the boulder stands, and the gym has no other way in. After Snorlax the objective points to the gym. Walking up to the boulder turns it to the Safari Zone, and players must bring the warden his Gold Teeth to earn Strength. Anyone who visits the Safari Zone first keeps the usual objectives. Saves that have been inside the gym or beaten Koga find the way open.
 
 ## Who pushes
 
@@ -85,7 +85,7 @@ Walk toward a boulder or interact with it to have it pushed. `Z` undoes and `F` 
 
 ## Flags
 
-`hmc_<id>` marks a challenge as done and `hmc_<id>_<i>` a pressed switch. Gates and thickets use the usual `b_hmc_<id>`, rewards `x_hmc_f_<id>`. `hmc_pushed` and `hmc_flashgiven` record first-time hints. `hmc_gymrock_met` records that the player has tried the gym boulder. Light from Flash lasts only for the visit.
+`hmc_<id>` marks a challenge as done and `hmc_<id>_<i>` a pressed switch. Gates and thickets use the usual `b_hmc_<id>`, rewards `x_hmc_f_<id>`. `hmc_pushed` and `hmc_flashgiven` record first-time hints. `hmc_gymrock_met` records that the player has met the gym boulder. Light from Flash lasts only for the visit.
 
 ## Tests
 
