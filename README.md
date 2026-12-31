@@ -61,6 +61,7 @@ Phones and tablets get touch controls automatically. Move with the stick on the 
 - Surge charges as you fight. At 100%, arm it to make your next attack go first, never miss and deal 1.75× damage.
 - Pokémon Centers heal your team and store extras on the PC. Reaching a town unlocks its Center as a respawn and fast-travel point on the map.
 - Side paths branch off every route and inside Mt. Moon. Some loop back, some end at a reward, and a few lead to secret places. Search bushes, trees, rocks and other spots that glint for hidden items. The map keeps count of what you have found.
+- Poisoned Pokémon lose 1 HP about every four steps outside battle and can faint from it. Antidotes, sold at every Poké Mart, cure poison.
 - Progress is saved in `localStorage`. The game autosaves after battles and at Pokémon Centers, and you can save from the menu.
 
 ## Developer options

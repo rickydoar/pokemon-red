@@ -29,6 +29,7 @@ import { MOBILE, mobilePR, skipFrame } from './mobile/device.js';
 import { initMobile } from './mobile/index.js';
 import { findPath } from './nav.js';
 import { spotter } from './sight.js';
+import { createPoison } from './poison.js';
 import { initRare, rollRare, roamRare, rareAlert, rareDebug } from './rare/world.js';
 import { createPlay, initNpc, initFollower } from './hd/play/index.js';
 import { FollowCam, canFollow } from './hd/play/controls.js';
@@ -138,13 +139,17 @@ G.fight = async ({ team, foes, trainer, biome, noWhiteout, ...more }) => {
   if (r === 'lose') {
     G.S.stats.losses++;
     if (noWhiteout) { G.S.party.forEach(healMon); return false; }
-    const lost = Math.min(Math.floor(G.S.money * 0.05), 500); G.S.money -= lost;
-    await say('', `${G.S.name} hurried back to safety, dropping ₽${lost} along the way…`);
-    G.S.party.forEach(healMon); await G.warp(G.S.respawn); toast('Your team was healed.'); saveGame();
+    await whiteout();
   }
   G.dirty = true;
   G.refreshHud(); return r === 'win' || (r !== 'lose' && r);
 };
+async function whiteout() {
+  const lost = Math.min(Math.floor(G.S.money * 0.05), 500); G.S.money -= lost;
+  await say('', `${G.S.name} hurried back to safety, dropping ₽${lost} along the way…`);
+  G.S.party.forEach(healMon); await G.warp(G.S.respawn); toast('Your team was healed.'); saveGame();
+}
+const poisonWalk = createPoison({ hud, play, script, whiteout, follower: () => fol });
 
 // ================= entities =================
 const PICKUP_ITEM = Object.fromEntries(PICKUPS.map((p) => [p[0], p[4]]));
@@ -308,6 +313,7 @@ function updateWorld(dt) {
     if (!G.busy) autoDoor(mx, mz);
     if (!G.busy) { const t = trigger(A.id, P); if (t) script(t); }
     if (!G.busy && graceT < 2.5) { const n = spotter(A, P); if (n) script(() => approach(n)); }
+    poisonWalk(moving > 0.5 ? Math.min(moving, Math.hypot(P.vx, P.vz)) * dt : 0);
     G.target = G.busy ? null : findTarget();
     promptEl.classList.toggle('on', !!G.target);
     if (G.target) { const l = labelOf(G.target); if (promptEl.dataset.l !== l) { promptEl.dataset.l = l; promptEl.innerHTML = `<kbd>E</kbd> ${esc(l)}`; } if (hit('KeyE', 'Enter')) interact(G.target); }
