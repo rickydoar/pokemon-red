@@ -7,6 +7,8 @@ import { parse, rotate, solve, finalState, solved, initial, apply, reach, T } fr
 import { regions, bar } from '../../src/campaign/hm/regions.js';
 import { fit } from '../../src/campaign/hm/dungeons.js';
 import { STEPS } from '../../src/campaign/world.js';
+import { lifter } from '../../src/campaign/hm/lifter.js';
+import { makeMon } from '../../src/data.js';
 
 const errs = [];
 const check = (ok, m) => { if (!ok) errs.push(m); };
@@ -86,6 +88,18 @@ for (const id of ['victoryroad_2f', 'victoryroad_3f']) {
   // nothing earned before Victory Road may open it
   const early = STEPS.slice(0, STEPS.findIndex((q) => q.flag === 'lorelei')).map((q) => q.flag);
   check(P && !P.past.some((k) => early.includes(k)), `${id}: opens too early`);
+}
+
+// who pushes for Strength
+{
+  const mon = (id, moves, hp = 10) => Object.assign(makeMon(id, 20, { moves }), { hp });
+  const pick = (party, box = []) => { const L = lifter({ party, box }); return L.from + ':' + L.id; };
+  check(pick([mon('onix', ['tackle']), mon('machop', ['strength'])]) === 'party:machop', 'lifter: a knower comes first');
+  check(pick([mon('pidgey', ['gust']), mon('onix', ['tackle'])]) === 'party:onix', 'lifter: then one that can learn it');
+  check(pick([mon('machop', ['strength'], 0), mon('onix', ['tackle'])]) === 'party:onix', 'lifter: conscious first');
+  check(pick([mon('machop', ['strength'], 0), mon('pidgey', ['gust'])]) === 'party:machop', 'lifter: a fainted one still helps');
+  check(pick([mon('pidgey', ['gust'])], [mon('geodude', ['tackle'])]) === 'box:geodude', 'lifter: then storage');
+  check(pick([mon('pidgey', ['gust'])]) === 'lent:machoke', 'lifter: then the lent Machoke');
 }
 
 if (errs.length) { console.error(errs.join('\n')); process.exit(1); }

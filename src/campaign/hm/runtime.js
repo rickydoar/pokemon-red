@@ -14,6 +14,9 @@ import { createFlow } from './surf.js';
 import { createDark } from './flash.js';
 import { thicketModel, mouthView } from './props.js';
 import { showHud } from './hud.js';
+import { createPusher } from './pusher.js';
+import { useBoulder, pushTrial, hasBoulders } from './boulders.js';
+import { lifter, lifterNote } from './lifter.js';
 
 // Browser side of the HM challenges. campaign/runtime.js hands over its hooks through installHM.
 
@@ -177,6 +180,7 @@ async function act(kind, id, arg) {
     case 'lock': return findLock(id)?.inspect();
     case 'switch': return findLock(id)?.press(arg);
     case 'cut': return cut(find('cuts', id), arg);
+    case 'trial': return pushTrial(K, id, arg);
     default: return undefined;
   }
 }
@@ -206,8 +210,14 @@ function user(hm) {
 export function installHM(R, { play, P, C, script, api }) {
   K = {
     play, P, C, script, api, fol: null, group: null, flying: false, beyond: null,
-    use(hm) { const m = user(hm); if (!m) return; cry(DEX[m.id].no); if (!G.autoDialog) api.toast(`${nameOf(m)} used ${HMS[hm].name}!`); },
+    use(hm) {
+      if (hm === 'strength') { const L = lifter(); cry(DEX[L.id].no); if (!G.autoDialog) K.api.toast(`${lifterNote(L)} ${L.name} used Strength!`.trim()); return; }
+      const m = user(hm); if (!m) return; cry(DEX[m.id].no); if (!G.autoDialog) api.toast(`${nameOf(m)} used ${HMS[hm].name}!`); },
   };
+  K.pusher = createPusher(K); K.useBlock = R.useBlock;
+  R.useBlock = async (b) => { if (b.kind !== 'strength' || has(b.key) || (b.until && api.held(b.until)) || !(await useBoulder(K, b))) return K.useBlock(b); };
+  const follow = play.follow;
+  play.follow = (f, dt) => { if (!K.pusher.drive(f, dt)) follow(f, dt); };
   live.act = act; live.via = via;
   ITEMS.hm_fly.desc = 'Lets your team fly you to any town you have visited from the map, and carry you across chasms.';
   ITEMS.hm_flash.desc = 'Use it in a dark cave to light the way and reveal hidden paths and switches.';
@@ -219,11 +229,11 @@ export function installHM(R, { play, P, C, script, api }) {
   };
   const o = { build: R.build, enter: R.enter, targets: R.targets, move: R.move, pose: R.pose, needs: R.needs, speed: R.speed };
   R.build = (id, std) => { wrapScene(id); const A = o.build(id, std); build(A); return A; };
-  R.enter = (A) => { o.enter(A); enter(A); };
+  R.enter = (A) => { K.pusher.drop(); K.fol = null; o.enter(A); enter(A); };
   R.targets = (A, consider) => { o.targets(A, consider); if (A.hm) for (const b of A.hm.boards) b.target(consider); };
   R.move = (A, mx, mz, dt) => { if (A.hm && move(A, mx, mz, dt)) return; o.move(A, mx, mz, dt); };
-  R.pose = (A, dt, fol) => { K.fol = fol; o.pose(A, dt, fol); if (K.flying && fol) fol.c.obj.visible = false; };
-  R.needs = (id, x, z) => { const out = o.needs(id, x, z); if (SITES[id]?.gaps.length) out.push(LENT); return out; };
+  R.pose = (A, dt, fol) => { K.fol = fol; o.pose(A, dt, fol); const mon = K.pusher.cur; if (mon && (!mon.fol || mon.fol !== fol)) { if (mon.fol) K.pusher.drop(); else K.pusher.tick(dt); } if (K.flying && fol) fol.c.obj.visible = false; };
+  R.needs = (id, x, z) => { const out = o.needs(id, x, z); if (SITES[id]?.gaps.length) out.push(LENT); if (G.S && (SITES[id]?.puzzles.length || hasBoulders(R.AREAS[id]))) out.push(lifter().id); return out; };
   R.speed = (A) => (A.hm?.boards.some((b) => b.busy) ? 0 : A.hm?.boards.some((b) => b.shot) ? 0.75 : o.speed(A));
   R.hm = { SITES, live, K };
   return R;

@@ -1,4 +1,4 @@
-import { nameOf } from '../../../../data.js';
+import { live } from '../../../hm/common.js';
 import { VICTORY } from '../layout/victory.js';
 import { stage } from './kit.js';
 import { pennant } from './quest.js';
@@ -32,7 +32,8 @@ export function install(api) {
     'Follow the grooves. The true groove runs clean all the way to a switch. The decoys end in rubble.');
   } });
 
-  const pusher = () => G.S.party.find((m) => m.hp > 0 && api.DEX[m.id].types.some((t) => ['fighting', 'rock', 'ground', 'normal'].includes(t))) || G.S.party.find((m) => m.hp > 0) || G.S.party[0];
+  // the HM runtime sends out a Pokémon to do the pushing
+  const push = (name, arg, max) => (live.act ? live.act('trial', name, arg) : K.fx(name, arg, max));
 
   for (const p of VICTORY.puzzles) {
     const gate = K.block(A, p.id), left = () => p.boulders.filter((b) => !flag(b.id)).length;
@@ -56,15 +57,13 @@ export function install(api) {
           dir = await api.choose('', 'Grooves run out from this boulder. Which way will you push?', [...opts, { label: 'Leave it', value: null }], { back: null });
           if (!dir) return;
         } else if (!api.auto && !await api.ask('', 'A groove runs from this boulder to a floor switch. Use Strength?')) return;
-        const m = pusher(); api.cry(api.DEX[m.id].no);
-        api.toast(`${nameOf(m)} used Strength!`);
         api.sfx('push');
         if (b.ways && dir !== b.ways[0]) {
-          await K.fx('nudge', { id: b.id, dir }, 2);
+          await push('nudge', { id: b.id, dir }, 2);
           api.sfx('rock');
           return say('', 'The boulder rolls into a heap of rubble and rocks back into place. That groove is a dead end.');
         }
-        await K.fx('push', { id: b.id, to: b.to }, 3);
+        await push('push', { id: b.id, to: b.to }, 3);
         mark(b.id); api.sfx('rock');
         if (left()) await say('', 'The switch sinks with a heavy clunk. One more switch to go.');
         else await solve();
@@ -79,7 +78,7 @@ export function install(api) {
   side.use = async (a, b) => {
     if (!api.count('hm_strength')) await lendStrength('Sapper Dunn');
     if (!api.auto && !await api.ask('', 'Use Strength to move the boulder?')) return false;
-    const m = pusher(); api.cry(api.DEX[m.id].no); api.toast(`${nameOf(m)} used Strength!`); api.sfx('push');
+    api.sfx('push');
     const v = G.area.blockViews?.get(b); if (v) await v.clear();
     api.toast('A hidden cache lies beyond!');
     return true;

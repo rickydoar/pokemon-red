@@ -30,20 +30,22 @@ export default async function (t) {
   check((await t.audit('.hmhud')).length === 0, 'puzzle panel fits');
   await t.shot('touch-puzzle');
   const pushes = () => ev(() => DBG.G.area.hm.boards[0].hist.length);
+  const pushed = async () => { for (let i = 0; i < 50 && (!(await pushes()) || (await ev(() => DBG.G.area.hm.boards[0].busy || DBG.G.busy))); i++) await t.step(0.1); await t.step(0.3); };
   await t.tap('.t-act'); await t.step(0.3); await clear();
   check(await ev(() => DBG.G.area.hm.boards[0].armed), 'tap arms Strength');
+  check(await ev(() => !!DBG.G.campaign.hm.K.pusher.cur), 'a Pokémon comes out to push');
   await t.step(1);
   // push with the stick: screen left is west here
   const s = await t.at('.tstick', { strict: false });
   await t.down(1, s.x, s.y); await t.move(1, s.x - 20, s.y); await t.move(1, s.x - 50, s.y);
-  for (let i = 0; i < 20 && !(await pushes()); i++) await t.step(0.1);
-  await t.up(1); await t.step(0.8);
+  for (let i = 0; i < 50 && !(await pushes()); i++) await t.step(0.1);
+  await t.up(1); await pushed();
   check((await pushes()) === 1, 'stick pushes a boulder');
   await t.shot('touch-pushed');
   await t.tap('[data-hm=undo]'); await t.step(0.3);
   check((await pushes()) === 0, 'undo button');
   await ev(() => { DBG.G.player.yaw = -Math.PI / 2; }); await t.step(0.4);
-  await t.tap('.t-act'); await t.step(1);
+  await t.tap('.t-act'); await t.step(0.2); await pushed();
   check((await pushes()) === 1, 'action button pushes a boulder');
   await t.tap('[data-hm=reset]'); await t.step(0.3); await clear();
   check((await pushes()) === 0, 'reset button');
@@ -67,7 +69,7 @@ export default async function (t) {
   await go('victoryroad_3f', (S) => { const P = S.puzzles[0], [x, z] = P.pos(P.B.rocks[2]); return [x, z + P.cell, Math.PI]; });
   check((await t.audit('.hmhud')).length === 0, 'dungeon puzzle panel fits');
   await t.tap('.t-act'); await t.step(0.3); await clear(); await t.step(1);
-  await t.tap('.t-act'); await t.step(1);
+  await t.tap('.t-act'); await t.step(0.2); await pushed();
   check((await pushes()) === 1, 'action button pushes a boulder in Victory Road');
   await t.shot('touch-victory');
 }
