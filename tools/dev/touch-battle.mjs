@@ -264,6 +264,9 @@ export default async (t) => {
     await through(() => !!document.querySelector('#ui > .choice'), 'asks which move to forget'); await settle();
     await audit('move learning', '#ui > .choice'); await layout('move learning', ['#ui > .choice'], [['#ui > .choice', '#ui > .dialog']]); await shot('18-learn');
     await t.tap('#ui > .choice button[data-i="3"]');
+    await seen('.fconfirm', 'asks to confirm the replacement'); await settle();
+    await audit('confirm replacement', '.fconfirm'); await layout('confirm replacement', ['.fc-card']); await shot('18-confirm');
+    await t.tap('.fconfirm .fc-yes');
     t.check(await t.eval(() => DBG.G.S.party[0].moves[3].id !== 'harden'), 'learns the new move');
 
     await through(() => !!document.querySelector('.bcer.last'), 'shows last Pokémon'); await t.step(0.7);

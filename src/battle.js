@@ -3,6 +3,7 @@ import { FX, V3 } from './fx.js';
 import { G, give, count, see, addMon, lead } from './state.js';
 import { DEX, MOVES, ITEMS, STATUS, STATNAMES, typeColor, effectiveness, nameOf, mkMove, setSpecies, evoFor, useItem, battler, speedOf, stageMul, calcDamage, aiChoose, catchChance, expGain, expFor, addExp } from './data.js';
 import { canLearn, refusal } from './compat.js';
+import { chooseForget } from './forget-confirm.js';
 import { makeCreature, makeHuman, loadCreatures } from './models.js';
 import { sfx, cry, music } from './audio.js';
 import { getArena, arenaReady, loadArena } from './arena.js';
@@ -17,7 +18,7 @@ import { fitScale, extents, setShapeSource } from './hd/battle/framing.js';
 import { leaderOf, leaderIntro, lastStand, aceEntrance, badgeMoment, levelCard, surgeCard, catchCard, versusCard, battleMusic } from './hd/battle/ceremony.js';
 import './hd/battle/battle.css';
 import { isRareFoe, rareStart, rareEntrance, rareThrown } from './rare/battle.js';
-import { el, esc, types, statusTag, hpClass, hpBar, monName, nav, pushUI, popUI, choose, floatText, flashScreen, fade, icon, itemIcon, uiAnim, uiAfter } from './ui.js';
+import { el, esc, types, statusTag, hpClass, hpBar, monName, nav, pushUI, popUI, floatText, flashScreen, fade, icon, itemIcon, uiAnim, uiAfter } from './ui.js';
 
 export const moveLine = (id) => { const m = MOVES[id]; return `${types([m.type])} <b>${m.name}</b> <small>${m.pow ? (m.half ? '½ HP' : 'Pow ' + m.pow) : 'Status'} · Acc ${m.acc}</small>`; };
 
@@ -29,7 +30,7 @@ export async function learnMove(m, id, tell) {
   if (m.moves.length < 4) { m.moves.push(mkMove(id)); sfx('item'); await tell(`${nameOf(m)} learned ${nm}!`); return true; }
   let idx;
   if (G.autoBattle || G.battle?.scripted) { const sc = (i) => MOVES[i].pow * (DEX[m.id].types.includes(MOVES[i].type) ? 1.5 : 1); let w = 0; m.moves.forEach((x, i) => { if (sc(x.id) < sc(m.moves[w].id)) w = i; }); idx = sc(id) > sc(m.moves[w].id) ? w : -1; }
-  else idx = await choose('', `${nameOf(m)} wants to learn ${nm} (${MOVES[id].type}, ${MOVES[id].pow ? 'power ' + MOVES[id].pow : 'status'}). Forget which move?`, [...m.moves.map((x, i) => ({ value: i, html: moveLine(x.id) })), { value: -1, html: `<b>Don't learn ${nm}</b>` }], { back: -1 });
+  else idx = await chooseForget(m, id, `${nameOf(m)} wants to learn ${nm} (${MOVES[id].type}, ${MOVES[id].pow ? 'power ' + MOVES[id].pow : 'status'}). Forget which move?`, [...m.moves.map((x, i) => ({ value: i, html: moveLine(x.id) })), { value: -1, html: `<b>Don't learn ${nm}</b>` }]);
   if (idx < 0) { await tell(`${nameOf(m)} did not learn ${nm}.`); return false; }
   const old = MOVES[m.moves[idx].id].name; m.moves[idx] = mkMove(id); sfx('item');
   await tell(`1, 2, and… poof! ${nameOf(m)} forgot ${old} and learned ${nm}!`); return true;
