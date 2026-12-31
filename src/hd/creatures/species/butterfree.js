@@ -200,7 +200,7 @@ export default creature({
     white: 0xfbfbff,
     shade: 0xc8d0e8,
   },
-  shiny: { base: { c: 0x9484c4, c2: 0x7466a8 }, blue: { c: 0xff9a9a, c2: 0xf07c88 }, white: 0xfff0f2, shade: 0xe8c4d4 },
+  shiny: { base: { c: 0xa868c8, c2: 0x8448ac }, blue: { c: 0x68d8b0, c2: 0x40b48c }, ink: 0x3a1e40, white: 0xffbce2, shade: 0xe488c4 },
   shinyEyes: { color: 0x5cc850, color2: 0xa8ec78, color3: 0x2c8a3c },
   line: 0x2a2040, ao: 0xb0a8d0, glow: 0xe8d8ff,
   mouthAt: [0, 0.53, 0.19], mouthBone: 'head',

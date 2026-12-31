@@ -18,8 +18,8 @@ const def = {
   res: 0.0045, tris: 8000, blend: 0.04, skinSoft: 0.02, aoReach: 0.1,
   base: { c: 0xa874cc, c2: 0x9a68c2, lo: 0, hi: 1 },
   colors: { gold: { c: 0xf6d23a, c2: 0xe8b82c, lo: 0, hi: 1 }, rattle: { c: 0xf8d84a, spec: 0.15 } },
-  shiny: { base: { c: 0xa9b88a, c2: 0x9cac7e }, gold: { c: 0xe8d49a, c2: 0xd8c088 }, rattle: 0xeedcaa },
-  shinyEyes: { color: 0xf6e2a0, color2: 0xfff2c8, color3: 0xd8b870 },
+  shiny: { base: { c: 0x4cb878, c2: 0x34986a }, gold: { c: 0xffb070, c2: 0xf08a50 }, rattle: 0xff8a5a },
+  shinyEyes: { color: 0xff7a3a, color2: 0xffc070, color3: 0xc04020 },
   line: 0x34183e, ao: 0xb098c8, glow: 0xd890ff,
   mouthBone: 'skull', glslHead: G.glsl,
   build(S) {

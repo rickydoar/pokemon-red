@@ -22,6 +22,8 @@ import { DEX, healMon } from './data.js';
 import { el, esc, root, nav, pushUI, popUI, tickUI, uiOpen, topUI, say, toast, layer, banner, fade, flashScreen, fmt, hpBar, monName, statusTag, modal } from './ui.js';
 import { NPCS, PICKUPS, trigger, onEnter, objective, waypoint } from './story.js';
 import { runBattle } from './battle.js';
+import { tickShiny } from './shiny/world.js';
+import { shinyDebug } from './shiny/debug.js';
 import { openMenu, MENUS, drawMinimap, warmMap, openPC, openShop, badgeCase } from './menus.js';
 import { MOBILE, mobilePR, skipFrame } from './mobile/device.js';
 import { initMobile } from './mobile/index.js';
@@ -311,7 +313,7 @@ function updateWorld(dt) {
     if (n.prop === 'find') G.explore.update(n, dt, d);
     n.c?.update(dt);
   }
-  updFollower(dt); updWilds(dt); updateZone(); G.explore.tick(dt);
+  updFollower(dt); updWilds(dt); tickShiny(P, fol); updateZone(); G.explore.tick(dt);
   setPusher(0, P.x, P.h.obj.position.y - play.jump.y, P.z, play.pushRadius());
   if (fol) setPusher(1, fol.x, fol.c.obj.position.y, fol.z, 0.6 + fol.r); else setPusher(1, 0, 0, 0, 0);
   for (let i = 0; i < 2; i++) { const w = G.wilds[i]; if (w) setPusher(2 + i, w.x, w.c.obj.position.y, w.z, 0.9); else setPusher(2 + i, 0, 0, 0, 0); }
@@ -435,6 +437,7 @@ if (params.has('debug')) {
     warp: (id, x, z, yaw) => { script(() => G.warp(id, x, z, yaw)); },
     tp(x, z, yaw = C.yaw) { Object.assign(P, { x, z }); C.yaw = yaw; chase.reset(); play.jump.reset(); navT = 0; syncFollower(true); updateCam(1, true); },
     fight: (o) => { script(() => G.fight(o)); },
+    shiny: shinyDebug({ params, rollWild, wildFight, zones: ZONE }),
     engage: (id) => { script(() => G.engage(id)); },
     heal: () => G.S.party.forEach(healMon),
     // Jump straight into a mid-game state.

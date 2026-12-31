@@ -507,7 +507,7 @@ export default turtle({
   id: 'wartortle', size: 1.35, height: 1.04, radius: 0.36, center: 0.5, mouth: add(MOUTH, [0, -0.01, 0.01]), model, glsl,
   pal: {
     normal: { skin: 0x93a6f2, deep: 0x6a7cdc, shell: 0xa35e36, shell2: 0xbf7a46, groove: 0x55291a, rim: 0xf6efdc, belly: 0xf3dc94, bellyLine: 0xa98448, iris: 0x9a4a1c, iris2: 0xe08a3a, claw: 0xfbf8f0, acc: 0xf2f8ff, acc2: 0xb4d8f4, acc3: 0x6f94c8, line: 0x2c3270, lineShell: 0x4a2418, line3: 0x4a5c96 },
-    shiny: { skin: 0xb09ae8, deep: 0x8670c8, shell: 0x8a7a4a, shell2: 0xa89860, groove: 0x443a20, belly: 0xf6c896, bellyLine: 0xb07a50, acc: 0xeefaf0, acc2: 0xa8e0c0, acc3: 0x5c9c80, line: 0x3c2c6a, lineShell: 0x3a3018, line3: 0x3c7060 },
+    shiny: { skin: 0xdc74d0, deep: 0xb04cb0, shell: 0x4e8a6a, shell2: 0x6caa84, groove: 0x22402e, belly: 0xfbe6c0, bellyLine: 0xb08a60, iris: 0x1e8a6a, iris2: 0x5ad0a0, acc: 0xfff2d0, acc2: 0xf6d080, acc3: 0xc89240, line: 0x5e1c60, lineShell: 0x1e3a2a, line3: 0x8a6430 },
   },
   rig: { pivot: SC, armDir: AD, armBend: AB, maxEl: 0.7, wrist: 0.3, tailLen: 0.4, tailW: [0.3, 0.3, 0.2, 0.1, 0.05, 0.05], curlW: [0, 0, 0.05, 0.1, 0.15, 0.2], tailLay: [-0.080, 2.658, -1.631] },
   anim: { rest: { az: 0.5, el: -0.62, bd: 0.4, tw: 0.9, tyaw: -0.35, smile: 0.5 }, cadence: [8, 13], loco, clips, fidgets },

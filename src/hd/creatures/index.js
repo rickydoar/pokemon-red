@@ -54,6 +54,7 @@ export function loadCreature(id) {
 export const loadCreatures = (ids) => Promise.all([...new Set(ids)].filter(Boolean).map(loadCreature));
 /** True when make() can run now without falling back. */
 export const creatureReady = (id) => !MODS[id] || ready.has(id);
+export const creatureDef = (id) => MODS[id]?.def || null;
 export const preloadCreatures = () => loadCreatures(['squirtle', 'pidgey', 'charmander']);
 // Returns a creature or null to fall back to the classic model.
 export const makeHDCreature = (id, shiny) => {

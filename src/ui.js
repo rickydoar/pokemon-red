@@ -1,6 +1,7 @@
 import './hd/ui.css';
 import { input, hit, held, clock, wait, clamp } from './core.js';
 import { sfx, audio } from './audio.js';
+import { shinyMark } from './shiny/ui.js';
 import { G } from './state.js';
 import { typeColor, STATUS, nameOf, DEX } from './data.js';
 
@@ -120,7 +121,7 @@ export const types = (ts) => ts.map((t) => `<span class="type t-${t}" style="--c
 export const statusTag = (s) => (s ? `<span class="st" style="--c:${STATUS[s][1]}">${STATUS[s][0]}</span>` : '');
 export const hpClass = (f) => (f > 0.5 ? 'g' : f > 0.2 ? 'y' : 'r');
 export const hpBar = (m) => { const f = m.hp / m.stats.hp; return `<div class="bar"><i class="${hpClass(f)}" style="width:${f * 100}%"></i></div>`; };
-export const monName = (m) => esc(nameOf(m)) + (m.shiny ? ' ' + icon('star', 'shiny') : '');
+export const monName = (m) => esc(nameOf(m)) + (m.shiny ? ' ' + shinyMark() : '');
 const OK = ['Enter', 'Space', 'KeyE', 'NumpadEnter'], BACK = ['Escape', 'Backspace', 'KeyX'];
 
 const stack = [];

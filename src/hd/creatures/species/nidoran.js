@@ -276,7 +276,7 @@ export default make({
     deep: { c: 0x5c5cb8, c2: 0x4a48a0 }, lite: { c: 0x58c0d8, c2: 0x3c9cc8 },
     whisker: 0xf4f6ff, claw: { c: 0xfffcf4, c2: 0xd8d8e8 },
   },
-  shiny: { base: { c: 0xe8c0ec, c2: 0xd4a4dc }, spot: { c: 0x8a3a98, c2: 0x7a3088 }, deep: { c: 0xa83a98, c2: 0x8a2c84 }, lite: { c: 0xa8c860, c2: 0x88ac48 } },
+  shiny: { base: { c: 0xf4a0d8, c2: 0xe080c4 }, spot: { c: 0x9a2c88, c2: 0x842478 }, deep: { c: 0xb03090, c2: 0x902478 }, lite: { c: 0xb0d860, c2: 0x90bc48 } },
   line: 0x2a2448, lineCol: [0x3c3c78, 0x6a3478], ao: 0xb0a8e0, glow: 0xd8a0ff,
   shade: { rim: 0.4, soft: 0.2, ramp: -0.08, shade: 0xf0f0ff },
   glsl: bodyGLSL, build, parts, anim, rig, smoothSkin: 5,

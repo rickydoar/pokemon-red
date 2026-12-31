@@ -9,7 +9,7 @@ const v2 = (a) => `vec2(${a.map(f).join(',')})`;
 
 const PAL = {
   normal: { skin: 0x74c4ee, skinDeep: 0x4f9fe0, shell: 0xa35e36, shell2: 0xbf7a46, groove: 0x55291a, rim: 0xf6efdc, belly: 0xf3dc94, bellyLine: 0xa98448, iris: 0x7c1c34, iris2: 0xc23a48, line: 0x2a3a66, lineShell: 0x4a2418 },
-  shiny: { skin: 0x7fdcc4, skinDeep: 0x4cb8a8, shell: 0x6f8a3c, shell2: 0x93a84c, groove: 0x34421e, rim: 0xf4f2dc, belly: 0xf1e6a0, bellyLine: 0x9c9a58, iris: 0x7c1c34, iris2: 0xc23a48, line: 0x1f4a50, lineShell: 0x2c3818 },
+  shiny: { skin: 0x78e0a8, skinDeep: 0x46bc8c, shell: 0x6f8a3c, shell2: 0x93a84c, groove: 0x34421e, rim: 0xf4f2dc, belly: 0xf1e6a0, bellyLine: 0x9c9a58, iris: 0x7c1c34, iris2: 0xc23a48, line: 0x1a4a3c, lineShell: 0x2c3818 },
 };
 
 const eyeN = new THREE.Vector3(...RIG.eyeN).normalize();

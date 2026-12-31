@@ -142,7 +142,7 @@ function attach(ctx) {
     list.push({ bone: 'w0' + sd, sg, key: 'fore', len: 0.52, wid: 0.23, sweep: 0.08, dir: [0.75, 0.62, -0.3], up: [-0.5, 0.6, 0.5], ph: 0 });
     list.push({ bone: 'w1' + sd, sg, key: 'hind', len: 0.36, wid: 0.17, sweep: 0.1, dir: [0.9, 0.1, -0.42], up: [-0.1, 0.9, 0.4], ph: 0.9 });
   }
-  ctx.wings = makeWings(ctx, list, ctx.shiny ? 0xeef6ff : 0xf4f8ff, ctx.shiny ? 0x5a6a80 : 0x7a7488);
+  ctx.wings = makeWings(ctx, list, ctx.shiny ? 0xd8f8ff : 0xf4f8ff, ctx.shiny ? 0x3a7a90 : 0x7a7488);
   return ctx.wings;
 }
 
@@ -156,7 +156,7 @@ export default creature({
   id: 'beedrill', size: 1.8 / (1.0 + HOVER), height: 1.0, hover: HOVER, radius: 0.36, center: 0.5, res: 0.005, tris: 2000, skinSoft: 0.03, aoReach: 0.08,
   base: { c: 0xffd23a, c2: 0xf2a92a, lo: 0.1, hi: 0.8, spec: 0.1 },
   colors: { sting: { c: 0xf6f4f8, spec: 0.35 }, dark: { c: 0x3a3040, spec: 0.12 }, along: 0x000000, deep: 0xd88a20, abd: { c: 0xffd23a, c2: 0xf2a92a, lo: 0.1, hi: 0.8, spec: 0.1 } },
-  shiny: { base: { c: 0xa8e04a, c2: 0x62b03a }, abd: { c: 0xa8e04a, c2: 0x62b03a }, dark: 0x2e3440, deep: 0x3f8a34 },
+  shiny: { base: { c: 0x6ee07a, c2: 0x3cb86a }, abd: { c: 0x6ee07a, c2: 0x3cb86a }, sting: 0xffe6a0, dark: 0x2a3a78, deep: 0x2e8a50 },
   shinyEyes: { color: 0x2f7cf0, color2: 0x8ad0ff, color3: 0x1a2c8a },
   line: 0x2a1810, ao: 0xd0a088, glow: 0xd090ff, shade: { shade: 0xffe8d8 },
   mouthAt: TAIL_B, mouthBone: 'ab2',

@@ -163,7 +163,7 @@ export default mon({
   res: 0.005, tris: 14000, blend: 0.04, skinSoft: 0.025,
   base: { c: 0xffc4d6, c2: 0xf7a9c4, lo: 0.1, hi: 0.8 },
   colors: { dark: 0x3a2a3c, blush: 0xff7fa6, mask: 0xffc4d6 },
-  shiny: { base: { c: 0xffb8c4, c2: 0xf59aae }, blush: 0xff7088 },
+  shiny: { base: { c: 0xffe08a, c2: 0xf6c868 }, blush: 0xf09aa0, mask: { c: 0xffe08a, c2: 0xf6c868 } },
   face: { iris: [0x1f8fc4, 0x6fe0e8, 0x123a78], shinyIris: [0x2fae5a, 0xa8f08a, 0x145a3a], white: 0xfffaff },
   line: 0x5a2038, outline: 0x8a3a5c, ao: 0xd8a0c8, glow: 0xffb0d8,
   shade: { shade: 0xffe0f0, rim: 0.45, soft: 0.24, ramp: -0.1 },

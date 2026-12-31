@@ -1,4 +1,5 @@
 import { clamp, rand, randi, pick } from './core.js';
+import { rollShiny } from './shiny/odds.js';
 import { canLearn } from './compat.js';
 
 export const TYPES = {
@@ -204,7 +205,7 @@ export const mkMove = (id) => ({ id, pp: MOVES[id].pp });
 let uid = Date.now();
 export const BADGES = [['boulder', 'Boulder Badge', '#a8a29a'], ['cascade', 'Cascade Badge', '#4aa8ff']];
 export function makeMon(id, lv, o = {}) {
-  const m = { uid: ++uid, id, lv, exp: expFor(lv), iv: Array.from({ length: 6 }, () => o.iv ?? randi(6, 31)), moves: (o.moves || movesAt(id, lv)).map(mkMove), status: null, slp: 0, shiny: o.shiny ?? Math.random() < 1 / 150, met: o.met || '' };
+  const m = { uid: ++uid, id, lv, exp: expFor(lv), iv: Array.from({ length: 6 }, () => o.iv ?? randi(6, 31)), moves: (o.moves || movesAt(id, lv)).map(mkMove), status: null, slp: 0, shiny: o.shiny ?? rollShiny(), met: o.met || '' };
   m.stats = calcStats(m); m.hp = m.stats.hp;
   return m;
 }

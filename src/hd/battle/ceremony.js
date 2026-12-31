@@ -249,6 +249,6 @@ export function surgeCard(B, s, mv) {
 export function catchCard(B, m, isNew) {
   if (clock.skip || !B.hud) return;
   B.hud.classList.add('faceoff');
-  const c = card(B, 'gotcha', `<small>${isNew ? 'New Pokédex entry' : 'Caught'}</small><h1>Gotcha!</h1>${CREST}<p>${esc(nameOf(m))} <span>Lv ${m.lv}</span></p>`);
+  const c = card(B, m.shiny ? 'gotcha shcaught' : 'gotcha', `<small>${m.shiny ? 'Shiny Pokémon caught' : isNew ? 'New Pokédex entry' : 'Caught'}</small><h1>Gotcha!</h1>${CREST}<p>${esc(nameOf(m))} <span>Lv ${m.lv}</span></p>`);
   uiAfter(2.6, () => dismiss(c));
 }

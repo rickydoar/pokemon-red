@@ -55,6 +55,7 @@ Phones and tablets get touch controls automatically. Move with the stick on the 
 - Follow the objective in the top-left corner and the gold marker in the world.
 - Your party shares experience, and leveling up restores some HP. Wild Pokémon roam near tall grass, and others hide inside it.
 - Each Pokémon learns only the moves that suit it. Select a TM in the bag to see who in your party can learn it.
+- About 1 in 1024 wild Pokémon is shiny, with its own colors and a burst of sparkles. A shiny roaming in the world glints so you can spot it. Shinies keep their colors after evolving.
 - Surge charges as you fight. At 100%, arm it to make your next attack go first, never miss and deal 1.75× damage.
 - Pokémon Centers heal your team and store extras on the PC. Reaching a town unlocks its Center as a respawn and fast-travel point on the map.
 - Side paths branch off every route and inside Mt. Moon. Some loop back, some end at a reward, and a few lead to secret places. Search bushes, trees, rocks and other spots that glint for hidden items. The map keeps count of what you have found.
@@ -63,6 +64,8 @@ Phones and tablets get touch controls automatically. Move with the stick on the 
 ## Developer options
 
 Add `?low` to the URL for a lower render resolution. Add `?debug` to expose `window.DBG`, with helpers such as `DBG.quick()` (start a mid-game save), `DBG.warp(area, x, z)`, `DBG.fight({ team, biome })` and `DBG.auto()`.
+
+`?debug&shiny` makes every wild Pokémon shiny, and `DBG.shiny.fight('pikachu', 10)` starts one such battle.
 
 The code is plain JavaScript modules built with Vite and Three.js:
 
@@ -73,6 +76,7 @@ The code is plain JavaScript modules built with Vite and Three.js:
 - `src/explore/`, `src/hd/explore/`, `src/hd/world/trails/`: side paths, hidden items and side quests. After editing `src/explore/areas/`, run `node tools/dev/check-trails.mjs` and `sh tools/bake/trails.sh --full`.
 - `src/data.js`, `src/models.js`, `src/audio.js`: game data, procedural models and sound
 - `src/ui.js`, `src/menus.js`, `src/state.js`: interface, menus and saves
+- `src/shiny/`: shiny odds (`SHINY_RATE` in `odds.js`), generated palettes, sparkles and sound
 - `src/mobile/`: touch controls, phone layouts and mobile graphics defaults
 - `src/hd/`: the graphics and presentation.
   - `shared.js`, `light.js`, `field.js`, `post.js`: common shading, uniforms, lighting and post-processing

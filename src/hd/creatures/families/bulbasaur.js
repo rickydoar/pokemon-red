@@ -1,3 +1,4 @@
+import { flatShiny } from '../../../shiny/palette.js';
 import * as THREE from 'three';
 import { clamp, lerp, smooth, damp, rng } from '../../../core.js';
 import { creature, clip } from '../kit/index.js';
@@ -1128,12 +1129,13 @@ function makeRig(K, ctx, spec) {
  * spec: { id, height, modelH, radius, center, tris, pal, shiny, outline, build(K), rig, style }
  */
 export function saur(spec) {
+  spec.shiny = flatShiny(spec.pal, spec.shiny, spec.id, 'skin');
   let K = null;
   const A = saurClips(spec.style);
   const def = {
     id: spec.id, size: spec.height / spec.modelH, height: spec.modelH, radius: spec.radius, center: spec.center ?? spec.modelH * 0.5,
     res: spec.res || 0.006, tris: spec.tris || 12000, floor: 0, blend: 0.04, skinSoft: spec.skinSoft || 0.025, aoReach: spec.aoReach || 0.14,
-    base: spec.pal.skin, colors: {}, line: spec.pal.ink, outline: spec.outline, ao: spec.ao ?? 0xa8b4d8, glow: spec.pal.glow,
+    base: spec.pal.skin, colors: {}, shiny: { base: spec.shiny.skin ?? spec.pal.skin }, ownShiny: true, line: spec.pal.ink, outline: spec.outline, ao: spec.ao ?? 0xa8b4d8, glow: spec.pal.glow,
     shade: { rim: 0.35, soft: 0.2, ramp: -0.1, shade: 0xf2f4ff, amb: 1.35, ...(spec.shade || {}) },
     glslHead: HEAD,
     build(S) {

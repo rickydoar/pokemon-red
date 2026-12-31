@@ -191,7 +191,7 @@ class Battle {
     if (m.shiny && !clock.skip) await this.piece('shiny', s);
     else if (intro > 0) await wait(Math.min(intro, 0.5) * T); else await anim(0.4 * T, (k) => { s.c.lunge = -Math.sin(k * Math.PI) * 0.8; });
     this.card(s, true);
-    if (wild) await this.msg(`A wild ${m.shiny ? 'shining ' : ''}${nameOf(m)} appeared!`); else await wait(this.pace.tier === 'boss' ? clamp(intro - 0.5, 0.3, 0.7) : clamp(intro - 0.5, 0.2, 0.5) * T);
+    if (wild) await this.msg(`A wild ${m.shiny ? 'shiny ' : ''}${nameOf(m)} appeared!`); else await wait(this.pace.tier === 'boss' ? clamp(intro - 0.5, 0.3, 0.7) : clamp(intro - 0.5, 0.2, 0.5) * T);
   }
   async recall(s) {
     await this.piece('recall', s);
@@ -496,7 +496,7 @@ class Battle {
       music('win'); this.cards.E.classList.remove('on'); E.c.obj.visible = false;
       catchCard(this, m, G.S.dex[m.id] !== 2 && !!G.S.flags.dex);
       const isNew = G.S.dex[m.id] !== 2; if (m.status === 'slp') m.status = null; m.met = this.where || '';
-      await this.msg(`Gotcha! ${nameOf(m)} was caught!`, 1.8);
+      await this.msg(`Gotcha! ${m.shiny ? 'Shiny ' : ''}${nameOf(m)} was caught!`, 1.8);
       const grown = [];
       for (const q of G.S.party) if (q.hp > 0 && !G.showcase && (await grantExp(q, Math.round(expGain(m, q, false, q === this.P.b.m) * 0.8), (t) => this.msg(t, 0.9), clock.skip ? null : async () => { grown.push(q); }))) this.leveled.add(q);
       await this.grownMsg(grown);

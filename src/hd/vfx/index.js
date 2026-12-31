@@ -7,6 +7,7 @@ import { GEO } from './geo.js';
 import { runMove, hasMove, warmMoves } from './run.js';
 import * as P from './pieces.js';
 import * as ST from '../battle/status.js';
+import { shinyEntrance } from '../../shiny/battle.js';
 import * as CAP from '../battle/capture.js';
 import { glyphsOf, boltPath } from '../battle/glyphs.js';
 import { takeBall } from '../battle/ball.js';
@@ -65,7 +66,7 @@ export const setPieces = {
   levelUp: guard(ST.levelUp, true),
   miss: guard(ST.miss),           // (B, defender, attacker, mv)
   immune: guard(ST.immune, true),
-  shiny: guard(ST.shiny, true),
+  shiny: guard(shinyEntrance, true),
   escape: guard(ST.escape),
   arrive: guard(ST.arrive),
   land: guard(ST.land),

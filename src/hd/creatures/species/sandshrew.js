@@ -312,7 +312,7 @@ export default make({
     claw: { c: 0xfffaf0, c2: 0xd8d0c8 }, ear: { c: 0xf6e6cc, c2: 0xd8b8a0 },
     skin: { c: 0xfbeed6, c2: 0xf0d8b8, lo: 0.1, hi: 0.7 },
   },
-  shiny: { base: { c: 0xb4dc78, c2: 0x94c060 }, seam: 0x5c8a3a, ear: { c: 0xf4f0d8, c2: 0xc8c8a8 }, skin: { c: 0xfbf6e0, c2: 0xe8e4c4 } },
+  shiny: { base: { c: 0x84d07a, c2: 0x5ab066 }, seam: 0x2e7a50, ear: { c: 0xeef6e0, c2: 0xc0d8b8 }, skin: { c: 0xf4f8e4, c2: 0xdce8cc } },
   line: 0x4a2c14, lineCol: [0x6a4418, 0x3a5424], ao: 0xd8a890, glow: 0xffd070,
   shade: { rim: 0.4, soft: 0.2, ramp: -0.08, shade: 0xfff0e0 },
   bump: true, glslHead: HEADGLSL + arcGLSL(), glsl: bodyGLSL(),

@@ -19,7 +19,7 @@ const def = {
     skin: { c: 0xd6a68c, c2: 0xc4927a, lo: 0, hi: 0.6 },
     limb: 0xcc8a34,
   },
-  shiny: { base: { c: 0xe0663a, c2: 0xc8502e }, cream: { c: 0xf4f0b4, c2: 0xe6dc9c }, ear: { c: 0xeaa898, c2: 0xd88e80 } },
+  shiny: { base: { c: 0xd03a50, c2: 0xa82844 }, cream: { c: 0xf8eee6, c2: 0xe8d6cc }, ear: { c: 0xf0a8b8, c2: 0xdc88a0 }, skin: { c: 0xe0a0a8, c2: 0xcc8894 } },
   line: 0x4a2410, ao: 0xc89888, glow: 0xffd890,
   mouthBone: 'skull', glslHead: G.glsl,
   build(S) {

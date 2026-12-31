@@ -30,7 +30,7 @@ export function saveGame() {
 export function loadGame() {
   try {
     const s = JSON.parse(localStorage.getItem(KEY)); if (!s || s.v !== 1) return null;
-    for (const m of [...s.party, ...s.box]) m.stats = calcStats(m);
+    for (const m of [...s.party, ...s.box]) { m.stats = calcStats(m); m.shiny = !!m.shiny; }
     return { ...newState(), ...s };
   } catch { return null; }
 }

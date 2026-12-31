@@ -15,7 +15,7 @@ export default starCreature({
   flex: [0.3, 0.4, 0.045],
   motion: { move: 16, flex: 0.8, lean: 0.3, frontFlex: [-0.04, 0.6], rearFlex: [-0.5, 0.04], idleWave: 0.05, sparks: 0.18 },
   pal: { body: 0xa294e0, body2: 0x8a78cc, body3: 0x7060b4, rear: 0x9486d6, gold: 0xffdc3c, gold2: 0xf0a818, gold3: 0xa85a0c, gem: 0x6a0420, gem2: 0xe81c40, gem3: 0xff8c9c, fx: 0xff3060, trail: 0xc8b8ff, line: 0x241848, ao: [0.55, 0.48, 0.72], shade: 0xf0ecff },
-  shinyPal: { body: 0x6f98dc, body2: 0x5880c8, body3: 0x4468b0, rear: 0x648ccc, gold: 0xffb8a0, gold2: 0xe0806c, gold3: 0x9a4438, goldLine: 0x5a2018, gem: 0x3a1478, gem2: 0x9a50f0, gem3: 0xdcb8ff, fx: 0xa060ff, trail: 0xa8c8ff, line: 0x142450 },
+  shinyPal: { body: 0x50c8d8, body2: 0x38a8c4, body3: 0x2888a8, rear: 0x44b8cc, gold: 0xffd860, gold2: 0xe8a830, gold3: 0x9a6010, goldLine: 0x5a3410, gem: 0x5a0a70, gem2: 0xd040f0, gem3: 0xf4b0ff, fx: 0xd060ff, trail: 0xa8f0ff, line: 0x10384a },
   build(M, api) {
     api.star(0, { na: 14, nw: 6, shade: (p, side, a, v) => {
       const r = Math.hypot(p.x, p.y);

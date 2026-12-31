@@ -43,7 +43,7 @@ class Kit {
   constructor(shiny) { this.shiny = shiny; this.cache = {}; this.root = new THREE.Group(); this.body = new THREE.Group(); this.root.add(this.body); this.g = this.body; this.anims = []; this.mats = []; this.float = 0; }
   mat(c, o = {}) {
     const key = c + JSON.stringify(o); if (this.cache[key]) return this.cache[key];
-    const col = new THREE.Color(c).multiplyScalar(0.85); if (this.shiny && !o.keep && c !== 0x111111 && c !== 0xffffff) col.offsetHSL(0.13, 0.1, 0.03);
+    const col = new THREE.Color(c).multiplyScalar(0.85); if (this.shiny && !o.keep && c !== 0x111111 && c !== 0xffffff) col.offsetHSL(0.4, 0.1, 0.03);
     const { glow, ...rest } = o; delete rest.keep;
     const m = glow ? new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: glow, roughness: 0.4, ...rest }) : new THREE.MeshPhysicalMaterial({ color: col, roughness: 0.6, clearcoat: 0.08, clearcoatRoughness: 0.6, sheen: 0.25, sheenColor: col.clone().lerp(new THREE.Color(0xffffff), 0.3), sheenRoughness: 0.6, ...rest });
     m.userData.e = m.emissive.clone(); m.userData.ei = m.emissiveIntensity;

@@ -10,7 +10,7 @@ export default saur({
     leaf: 0x4fb43c, leaf2: 0x237a3c, leaf3: 0x9ad84a, bloom: 0xff6a9a, bloom2: 0xc02a60, bloom3: 0xffa0b8,
     ear: 0x2f8f7c, trunk: 0x8a6a3a, crown: 0xffc830, claw: 0xfff8ec, glow: 0xc8ff80,
   },
-  shiny: { skin: 0xaed47a, skin2: 0x84b862, spot: 0x5a9a3a, spot2: 0x5a9a3a, ear: 0x5a9a3a, ink: 0x24361a, leaf: 0x3aa848, leaf2: 0x1c7040, leaf3: 0x7ccc50 },
+  shiny: { skin: 0xc8dc6a, skin2: 0xa4c04e, spot: 0x64942e, spot2: 0x64942e, ear: 0x64942e, ink: 0x2e3a12, leaf: 0x30a890, leaf2: 0x186a64, leaf3: 0x74d4b0 },
   outline: 0x1c4a4a,
   rig: { drop: 0.062, koDrop: 0.06, stride: 0.1, step: 0.07, cadence: 2.1, bob: 0.02, sway: 0.06, jaw: 0.12 },
   style: {

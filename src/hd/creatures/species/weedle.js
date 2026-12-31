@@ -120,7 +120,7 @@ export default creature({
   id: 'weedle', size: 0.65, height: 1.0, radius: 0.42, center: 0.45, res: 0.006, tris: 11000, skinSoft: 0.018, aoReach: 0.1,
   base: { c: 0xe0ac66, c2: 0xc88c50, lo: 0.05, hi: 0.7, spec: 0.05 },
   colors: { pink: { c: 0xee7f98, spec: 0.18 }, sting: { c: 0xfbf6ee, spec: 0.3 }, deep: 0x9c6840 },
-  shiny: { base: { c: 0xf6d24a, c2: 0xe0a830 }, pink: 0xf58a6a, deep: 0xa8742a },
+  shiny: { base: { c: 0xb4e050, c2: 0x78b83c }, pink: 0xb070e8, deep: 0x4a8a34 },
   line: 0x3a1c14, ao: 0xc89a90, glow: 0xc890ff,
   mouthAt: add(HORN_B, [0, -0.04, 0.02]), mouthBone: 'head',
   glsl: /* glsl */`

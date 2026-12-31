@@ -505,8 +505,8 @@ export default fossil({
   mouthAt: [0, 0.2, 0.36], mouthBone: 'head',
   //        shell     shell low  groove    hollow    skin      skin deep tip       pupil     lid line
   pal: [0xf6e9c8, 0xd8bf96, 0x7e6446, 0x231b28, 0x5cc6ee, 0x2c84d4, 0xa6e6f8, 0x3a4a78, 0x1c2c50],
-  shinyPal: [0xf8e6b8, 0xd9b47e, 0x8c6440, null, 0xc79cf0, 0x8a5cd0, 0xe6ccfa, 0x5a3a78, 0x3a2058],
-  lines: [0x6a5238, 0x1e4478, 0x1a2444], shinyLines: [0x6a4a2c, 0x4a2a78, 0x2e1c48],
+  shinyPal: [0xf0b860, 0xd08a3a, 0x7a4420, null, 0xb888f0, 0x7c50c8, 0xdcc0fa, 0x5a3a78, 0x3a2058],
+  lines: [0x6a5238, 0x1e4478, 0x1a2444], shinyLines: [0x6a3a18, 0x4a2a78, 0x2e1c48],
   ao: 0xb4a0b8, glow: 0x8fd8ff,
   bones(S) {
     S.bone('hips', 'root', HIPS); S.bone('shell', 'hips', [0, 0.36, 0.0]); S.bone('head', 'hips', NECK);

@@ -1,3 +1,4 @@
+import { flatShiny } from '../../../shiny/palette.js';
 // Shared toolkit for Wartortle and Blastoise: sculpting helpers, turtle shells, the Squirtle-style
 // material and a full-body animator. Geometry is baked by tools/bake/blastoise.mjs into the kit format.
 import * as THREE from 'three';
@@ -850,9 +851,10 @@ class Animator {
  * this module supplies the material and drives the rig.
  */
 export function turtle(spec) {
+  spec.pal.shiny = flatShiny(spec.pal.normal, spec.pal.shiny, spec.id, 'skin');
   let ctx0 = null;
   const def = {
-    id: spec.id, size: spec.size, height: spec.height, radius: spec.radius, center: spec.center, base: spec.pal.normal.skin,
+    id: spec.id, size: spec.size, height: spec.height, radius: spec.radius, center: spec.center, base: spec.pal.normal.skin, ownShiny: true,
     build() {}, anim: { fidgets: [] },
     attach(ctx) { ctx0 = ctx; return {}; },
   };
