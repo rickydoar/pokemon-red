@@ -5,7 +5,8 @@ import { DEX, MOVES, ITEMS, STATUS, STATNAMES, typeColor, effectiveness, nameOf,
 import { canLearn, refusal } from './compat.js';
 import { makeCreature, makeHuman, loadCreatures } from './models.js';
 import { sfx, cry, music } from './audio.js';
-import { getArena } from './arena.js';
+import { getArena, arenaReady, loadArena } from './arena.js';
+import { hold } from './lazy.js';
 import { playMove } from './movefx.js';
 import { prewarmVFX, setPieces } from './hd/vfx/index.js';
 import { POST } from './hd/shared.js';
@@ -13,7 +14,7 @@ import { Director } from './hd/director.js';
 import { playEvolution } from './hd/battle/evolve.js';
 import { paceFor } from './hd/battle/pace.js';
 import { fitScale, extents, setShapeSource } from './hd/battle/framing.js';
-import { leaderOf, leaderIntro, lastStand, aceEntrance, badgeMoment, levelCard, surgeCard, catchCard } from './hd/battle/ceremony.js';
+import { leaderOf, leaderIntro, lastStand, aceEntrance, badgeMoment, levelCard, surgeCard, catchCard, versusCard, battleMusic } from './hd/battle/ceremony.js';
 import './hd/battle/battle.css';
 import { isRareFoe, rareStart, rareEntrance, rareThrown } from './rare/battle.js';
 import { el, esc, types, statusTag, hpClass, hpBar, monName, nav, pushUI, popUI, choose, floatText, flashScreen, fade, icon, itemIcon, uiAnim, uiAfter } from './ui.js';
@@ -67,13 +68,19 @@ export function runBattle(opts) { return new Battle(opts).run(); }
 class Battle {
   constructor(o) {
     Object.assign(this, o); // foes, biome, trainer:{name, look, smart, boss, prize, surge}
-    this.arena = getArena(o.biome || 'meadow'); this.scene = this.arena.scene; this.camera = G.camera;
-    this.fx = (getArenaCacheFx[this.arena.id] ||= new FX(this.scene)); this.fx.clear();
+    this.camera = G.camera;
+    // An arena whose code is still on its way is built behind the fade; G.battle exists at once either way.
+    if (arenaReady(o.biome)) this.enterArena(o.biome);
+    else { this.arena = { biome: o.biome }; this.arenaLoad = hold(loadArena(o.biome).catch((e) => { console.error('arena', o.biome, e); return 'meadow'; })); }
     this.camPos = V3(10, 6, 12); this.camLook = V3(); this.tPos = V3(); this.tLook = V3(); this.fov = 45; this.tFov = 45; this.sh = 0; this.t = 0; this.runs = 0;
     this.leveled = new Set(); this.sides = []; this.orbit = 0.55; this.foeSurge = this.trainer?.surge ? 40 : -1;
     this.gap = 6;
     this.director = new Director(this, { always: true });
     this.leader = leaderOf(this); this.onEnd = [];
+  }
+  enterArena(biome) {
+    this.arena = getArena(biome || 'meadow'); this.scene = this.arena.scene;
+    this.fx = (this.arena.fx ||= new FX(this.scene)); this.fx.clear();
   }
   shake(v) { this.sh = Math.max(this.sh, v); }
   // Stir the crowd in arenas that have one.
@@ -203,9 +210,10 @@ class Battle {
   async run() {
     G.battle = this; const prev = G.view; this.prev = prev; this.scripted = Array.isArray(G.battleScript) && G.battleScript.length > 0;
     this.pace = paceFor(this, G, this.leader); const F = this.pace.fade;
-    music(this.trainer?.boss || this.leader ? 'boss' : 'battle'); sfx('whoosh');
+    music(battleMusic(this)); sfx('whoosh');
     const need = [...G.S.party, ...this.foes].map((m) => m.id); loadCreatures(need);
     document.body.classList.add('wipe'); flashScreen('#fff', 0.8 * F); await fade(1, '#000', 450 * F); await loadCreatures(need);
+    if (this.arenaLoad) this.enterArena((await this.arenaLoad) || this.biome);
     setBody('battle'); this.buildHud(); this.clickH = (e) => { if (!e.target.closest('button')) this.clicked = true; }; addEventListener('pointerdown', this.clickH);
     G.view = this; POST.reset(); rareStart(this);
     if (!clock.skip) {
@@ -231,7 +239,7 @@ class Battle {
   }
   introCard() {
     if (!this.trainer || clock.skip) return;
-    const b = el(`<small>${this.leader ? esc(this.leader.gym) : this.trainer.boss ? 'Showdown' : 'Challenger'}</small><span class="vsn">${esc(this.leader ? 'Gym Challenge' : this.trainer.name)}</span>`, 'versus ' + (this.trainer.boss ? 'boss' : ''), this.hud);
+    const b = versusCard(this) || el(`<small>${this.leader ? esc(this.leader.gym) : this.trainer.boss ? 'Showdown' : 'Challenger'}</small><span class="vsn">${esc(this.leader ? 'Gym Challenge' : this.trainer.name)}</span>`, 'versus ' + (this.trainer.boss ? 'boss' : ''), this.hud);
     const life = Math.min(2.8, this.pace.intro + 0.2); b.style.animationDuration = life + 's';
     uiAfter(life, () => b.remove());
   }
@@ -512,6 +520,5 @@ class Battle {
     await this.msg(['Oh no! It broke free!', 'Aww! It appeared to be caught!', 'Aargh! Almost had it!'][n]); return false;
   }
 }
-const getArenaCacheFx = {};
 const setBody = (c) => { document.body.className = document.body.classList.contains('nohud') ? c + ' nohud' : c; };
 export const canUse = (m, id) => { const it = ITEMS[id]; if (it.revive) return m.hp <= 0; if (m.hp <= 0) return false; return !!((it.heal && m.hp < m.stats.hp) || (it.cure && m.status) || (it.pp && m.moves.some((x) => x.pp < MOVES[x.id].pp))); };

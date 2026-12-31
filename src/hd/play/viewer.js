@@ -4,6 +4,7 @@ import { DEX, typeColor } from '../../data.js';
 import { clamp, damp, ease, rand } from '../../core.js';
 import { makeCreature, loadCreatures, creatureReady } from '../../models.js';
 import { cry } from '../../audio.js';
+import { posedShape } from '../creatures/shape.js';
 import { U, shader, QUALITY } from '../shared.js';
 import { createIndoorLight, applyEnv } from '../light.js';
 import { shimmer } from '../../shiny/sparkle.js';
@@ -25,6 +26,29 @@ function bounds(c) {
   });
   if (box.isEmpty() || !Number.isFinite(box.max.y) || box.max.y - box.min.y < c.height * 0.3) box.set(new THREE.Vector3(-c.radius, 0, -c.radius), new THREE.Vector3(c.radius, c.height, c.radius));
   return box;
+}
+
+// Distance at which every hull point, turned by `yaw`, stays within `fill` of the frame.
+// With `mid`, the aim moves to center the body on screen and `mid` receives it.
+function reach(hull, yaw, tilt, tan, aspect, fill, y, mid) {
+  const cs = Math.cos(yaw), sn = Math.sin(yaw), ct = Math.cos(tilt), st = Math.sin(tilt), tv = tan * fill, th = tv * aspect;
+  let d = 0, cx = 0;
+  for (let pass = 0; pass < (mid ? 4 : 1); pass++) {
+    d = 0;
+    for (const p of hull) {
+      const x = p.x * cs + p.z * sn - cx, z = p.z * cs - p.x * sn, h = p.y - y, up = h * ct - z * st, near = h * st + z * ct;
+      d = Math.max(d, near + Math.abs(x) / th, near + Math.abs(up) / tv);
+    }
+    if (!mid || pass === 3) break;
+    let l = Infinity, r = -Infinity, lo = Infinity, hi = -Infinity;
+    for (const p of hull) {
+      const x = p.x * cs + p.z * sn - cx, z = p.z * cs - p.x * sn, h = p.y - y, far = d - (h * st + z * ct), q = (h * ct - z * st) / far;
+      l = Math.min(l, x / far); r = Math.max(r, x / far); lo = Math.min(lo, q); hi = Math.max(hi, q);
+    }
+    cx += ((l + r) / 2) * d; y += (((lo + hi) / 2) * d) / ct;
+  }
+  if (mid) { mid.x = cx; mid.y = y; }
+  return d;
 }
 
 function stageMaterial() {
@@ -92,16 +116,40 @@ function create() {
 
   const mount = (id, shiny) => {
     const c = makeCreature(id, shiny); c.obj.scale.setScalar(c.scale || 1); c.obj.position.set(0, 0, 0); c.obj.rotation.set(0, 0, 0); c.update(0);
-    const b = bounds(c), sz = b.getSize(new THREE.Vector3()), ce = b.getCenter(new THREE.Vector3());
+    const k = c.scale || 1, sh = posedShape(c, id);
+    const b = sh ? new THREE.Box3(sh.box.min.clone().multiplyScalar(k), sh.box.max.clone().multiplyScalar(k)) : bounds(c), sz = b.getSize(new THREE.Vector3()), ce = b.getCenter(new THREE.Vector3());
     const wide = Math.max(sz.x, sz.z), f = 2 / Math.max(sz.y, wide * 0.95, 1e-3);
     c.obj.scale.multiplyScalar(f); c.obj.position.set(-ce.x * f, -b.min.y * f + (c.float ? 0.12 : 0), -ce.z * f);
-    return { c, h: sz.y * f + (c.float ? 0.12 : 0), w: wide * f };
+    const place = (shape) => shape?.hull.map((p) => p.clone().multiplyScalar(k * f).add(c.obj.position));
+    // Long, narrow bodies turn further so the flank shows.
+    const turn = sh && sz.z > sz.x * 2.2 ? 0.4 : 0;
+    // Each instance starts at its own point of the idle sway, so its pose counts beside the shared one.
+    const own = sh && !c.float ? place(posedShape(c, null, true)) : null;
+    return { c, h: sz.y * f + (c.float ? 0.12 : 0), w: wide * f, hull: own ? [...place(sh), ...own] : place(sh), place, turn };
   };
-  const frame = (fit, tilt, zoom, aspect, margin = 1.3) => {
+  const frame = (fit, tilt, zoom, aspect, margin = 1.3, yaw) => {
     const tan = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
     const need = Math.max((fit.h * 0.5 + 0.2) / tan, (fit.w * 0.55) / (tan * aspect));
-    const d = (need * margin + fit.w * 0.35) * zoom, y = fit.h * 0.45;
-    cam.aspect = aspect; cam.position.set(0, y + Math.sin(tilt) * d, Math.cos(tilt) * d); cam.lookAt(0, y, 0); cam.updateProjectionMatrix();
+    let d = (need * margin + fit.w * 0.35) * zoom, y = fit.h * 0.45, x = 0;
+    if (fit.hull) {
+      y = fit.h * 0.5;
+      if (yaw !== undefined) {
+        // A thumbnail shows one moment, so it is fitted to that moment alone.
+        const mid = { x, y }; d = reach(fit.place(posedShape(fit.c, null, true)) || fit.hull, yaw, tilt, tan, aspect, 0.86, y, mid); x = mid.x; y = mid.y;
+      }
+      else {
+        // One distance for every angle, so turning the model never pumps the camera.
+        const key = Math.round(aspect * 50) + ':' + Math.round(tilt * 20);
+        if (fit.key !== key) {
+          fit.key = key; fit.d = 0;
+          for (let i = 0; i < 12; i++) fit.d = Math.max(fit.d, reach(fit.hull, (i / 12) * Math.PI * 2, tilt, tan, aspect, 0.9, y));
+          let sway = 0; for (const a of [0.1, 0.45, 0.8]) sway = Math.max(sway, reach(fit.hull, a + fit.turn, tilt, tan, aspect, fit.c.float ? 0.74 : 0.66, y));
+          fit.d = Math.max(fit.d, sway);
+        }
+        d = fit.d * zoom;
+      }
+    }
+    cam.aspect = aspect; cam.position.set(x, y + Math.sin(tilt) * d, Math.cos(tilt) * d); cam.lookAt(x, y, 0); cam.updateProjectionMatrix();
   };
   const render = () => { const dim = U.uDim.value, cut = U.uCut.value.w; U.uDim.value = 0; U.uCut.value.w = 0; applyEnv(s); r.render(s, cam); U.uCut.value.w = cut; U.uDim.value = dim; if (G.view?.scene) applyEnv(G.view.scene); };
   let glints = null;
@@ -146,7 +194,7 @@ function create() {
       if (!st.drag) {
         st.idle += dt; st.rot += st.vel * dt; st.vel = damp(st.vel, 0, 5, dt);
         // ease into a three-quarter pose, then sway gently
-        if (st.idle > 1.5) { const want = 0.45 + Math.sin(st.t * 0.6) * 0.35, d = Math.atan2(Math.sin(want - st.rot), Math.cos(want - st.rot)); st.rot += d * (1 - Math.exp(-3 * dt)); }
+        if (st.idle > 1.5) { const want = 0.45 + st.fit.turn + Math.sin(st.t * 0.6) * 0.35, d = Math.atan2(Math.sin(want - st.rot), Math.cos(want - st.rot)); st.rot += d * (1 - Math.exp(-3 * dt)); }
       }
       if (!st.dark && (st.next -= dt) < 0) { st.next = rand(7, 11); V.c.play?.('happy'); }
       let hop = 0; if (st.hop > 0) { st.hop = Math.max(0, st.hop - dt * 2.2); hop = Math.sin(st.hop * Math.PI) * 0.3; }
@@ -170,7 +218,7 @@ function create() {
     const pr = piv.rotation.y, ps = holder.scale.x, py = holder.position.y;
     holder.add(fit.c.obj); holder.scale.setScalar(1); holder.position.y = 0; piv.rotation.y = 0.45; deco.visible = false;
     const pr0 = r.getPixelRatio(); r.setPixelRatio(1); r.setSize(224, 224, false);
-    frame(fit, 0.12, 1, 1, 1.0); render();
+    piv.rotation.y += fit.turn; frame(fit, 0.12, 1, 1, 1.0, piv.rotation.y); render();
     og.clearRect(0, 0, 224, 224); og.drawImage(cv, 0, 0);
     const url = out.toDataURL(); thumbs.set(q.key, url);
     fit.c.dispose(); fit.c.obj.removeFromParent();

@@ -256,7 +256,7 @@ export async function escape(B, s) {
 export async function arrive(B, s) {
   const S = stageOf(B), K = size(s), R = rad(s), o = s.c.obj;
   if (!s.c.float) S.emit(0.6, 16, () => dust(S, o.position, 1.5, { r: R * 0.5, sp: 1.5, s: 0.4 * K, life: 0.6 }));
-  if (!B.arena?.gym && B.arena?.biome !== 'cave') leaves(S, o.position.clone().setY(0.5), 10, 3, { r: 0.8 });
+  if (!B.arena?.gym && B.arena?.biome !== 'cave' && !B.arena?.enclosed) leaves(S, o.position.clone().setY(0.5), 10, 3, { r: 0.8 });
 }
 
 export async function land(B, s) {

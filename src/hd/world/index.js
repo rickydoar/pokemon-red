@@ -19,6 +19,7 @@ import * as forest from './regions/forest.js';
 import * as pewter from './regions/pewter.js';
 import * as cerulean from './regions/cerulean.js';
 import * as cape from './regions/cape.js';
+import { reserveAnchors, clearAnchors } from '../../campaign/build/traversal/ground.js';
 
 const MODS = { viridian, forest, pewter, cerulean, cape };
 // How far each region's low scenery is drawn. Taller landmarks carry further.
@@ -66,6 +67,7 @@ export function buildWorld(area) {
   for (const b of civic.blocked || []) occ.add(b.x, b.z, b.r);
   stage('civic');
   reserveSpots(occ.add);
+  reserveAnchors(occ.add);
 
   let seed = 40;
   for (const [id, mod] of Object.entries(MODS)) {
@@ -108,6 +110,7 @@ export function buildWorld(area) {
     stage(id);
   }
   dropIntruders(area, items, owner, spans);
+  clearAnchors(area, F, items);
   probe?.dressed?.(F, items, area, owner, spans);
 
   // join the finer Pallet terrain where both heights agree

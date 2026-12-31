@@ -26,6 +26,7 @@ export function actionFor(label) {
     case 'Enter': return ['Enter', 'enter'];
     case 'Knock': return ['Knock', 'hand'];
     case 'Go': case 'Leave': return ['Exit', 'enter'];
+    case 'Travel': case 'Surf': return [w, 'enter'];
     case 'Pet': return ['Pet', 'heart'];
     case 'Pick': return ['Pick up', 'hand'];
     case 'Read': return ['Read', 'read'];

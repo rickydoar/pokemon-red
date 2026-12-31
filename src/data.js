@@ -2,6 +2,8 @@ import { addRareTypes, addRareMoves, addRareSpecies, rareCatch } from './rare/da
 import { clamp, rand, randi, pick } from './core.js';
 import { rollShiny } from './shiny/odds.js';
 import { canLearn } from './compat.js';
+import { addTypes, addMoves, addSpecies, addItems, addBadges } from './campaign/data/index.js';
+import { PICK_ABOVE, pickMoves } from './campaign/data/moveset.js';
 
 export const TYPES = {
   normal: ['#b8b09a', { rock: 0.5, steel: 0.5 }],
@@ -20,6 +22,7 @@ export const TYPES = {
   steel: ['#a7b8cc', { fire: 0.5, water: 0.5, electric: 0.5, rock: 2, steel: 0.5, fairy: 2 }],
   fairy: ['#ff9ee0', { fire: 0.5, fighting: 2, poison: 0.5, dark: 2, steel: 0.5 }],
 };
+addTypes(TYPES);
 export const typeColor = (t) => TYPES[t][0];
 export const effectiveness = (atk, defs) => defs.reduce((m, d) => m * (TYPES[atk][1][d] ?? 1), 1);
 
@@ -95,6 +98,8 @@ mv('fairywind', 'Fairy Wind', 'fairy', 's', 45, 100, 30, 'wind');
 mv('moonblast', 'Moonblast', 'fairy', 's', 95, 100, 15, 'bolt');
 addRareTypes(TYPES); addRareMoves(MOVES, mv);
 
+addMoves(MOVES);
+
 // species: id, dex, name, types, [hp atk def spa spd spe], catch, exp, learnset "lvl:move", evo [lvl,'id'] or ['stone','id'], dex text
 export const DEX = {};
 const sp = (id, no, name, types, base, cr, exp, learn, evo, dex) => {
@@ -149,6 +154,8 @@ sp('omanyte', 138, 'Omanyte', 'rock/water', [35, 45, 100, 85, 55, 35], 45, 71, '
 sp('kabuto', 140, 'Kabuto', 'rock/water', [35, 80, 90, 50, 45, 55], 45, 71, '1:scratch 1:harden 5:absorb 8:aquajet 10:rockthrow 14:rocktomb', null, 'An ancient shell-dweller revived from a dome-shaped fossil.');
 addRareSpecies(sp);
 
+addSpecies(DEX, MOVES);
+
 export const ITEMS = {
   pokeball: { name: 'Poké Ball', price: 200, ball: 1, icon: '🔴', desc: 'Catches wild Pokémon.' },
   greatball: { name: 'Great Ball', price: 600, ball: 1.6, icon: '🔵', desc: 'A better ball with a higher catch rate.', need: 1 },
@@ -169,12 +176,22 @@ export const ITEMS = {
   ticket: { name: 'S.S. Ticket', key: 1, icon: '🎫', desc: 'Passage aboard a cruise ship in Vermilion City.' },
 };
 
+addItems(ITEMS);
+
+export const MAX_LEVEL = 100;
 export const expFor = (l) => (l <= 1 ? 0 : l * l * l);
 // Generous curve: low-level members catch up fast, members far ahead gain less.
 export function expGain(foe, me, trainer, active) {
   let g = (DEX[foe.id].exp * foe.lv) / 3.2 * (trainer ? 1.7 : 1.3) * (me.lv < 13 ? 1.5 : 1);
   g *= clamp(1 + (foe.lv + 2 - me.lv) * 0.18, 0.3, 2.2);
   if (!active) g *= me.lv < foe.lv ? 0.9 : 0.6;
+  // Later campaign (foes above level 20): less EXP for members at or above the foe's level, so a full route
+  // doesn't outrun the next boss. The cut eases toward the League, and members well behind keep the full amount.
+  if (foe.lv > 20) {
+    const ahead = me.lv - foe.lv, cut = (trainer ? 0.5 : 0.3) - 0.3 * clamp((foe.lv - 35) / 20, 0, 1);
+    g *= 1 - cut * clamp((ahead + 5) / 5, 0, 1) * clamp((foe.lv - 20) / 4, 0, 1);
+    g *= 1 + clamp((-5 - ahead) * 0.05, 0, 0.5);
+  }
   return Math.max(1, Math.round(g));
 }
 export const STATUS = { par: ['PAR', '#e0b020', 'is paralyzed'], psn: ['PSN', '#a050c0', 'was poisoned'], brn: ['BRN', '#e06030', 'was burned'], slp: ['SLP', '#7a86a0', 'fell asleep'] };
@@ -182,7 +199,7 @@ export const STATNAMES = { hp: 'HP', atk: 'Attack', def: 'Defense', spa: 'Sp. At
 // Raises a mon level by level. Returns list of {lv, learn:[ids], gain:{}}
 export function addExp(m, amt) {
   const ups = []; m.exp += amt;
-  while (m.lv < 60 && m.exp >= expFor(m.lv + 1)) {
+  while (m.lv < MAX_LEVEL && m.exp >= expFor(m.lv + 1)) {
     const old = m.stats; m.lv++; m.stats = calcStats(m);
     if (m.hp > 0) m.hp = Math.min(m.stats.hp, m.hp + m.stats.hp - old.hp + Math.round(m.stats.hp * 0.25)); // level-ups also patch up a quarter of max HP
     ups.push({ lv: m.lv, learn: learnable(m, m.lv), gain: Object.fromEntries(Object.keys(old).map((k) => [k, m.stats[k] - old[k]])) });
@@ -199,6 +216,7 @@ export function calcStats(m) {
 export function movesAt(id, lv) {
   const list = [];
   for (const [l, mid] of DEX[id].learn) if (l <= lv && canLearn(id, mid) && !list.includes(mid)) list.push(mid);
+  if (lv > PICK_ABOVE && list.length > 4) return pickMoves(DEX[id], list, MOVES);
   // keep recent moves, but ensure at least one damaging move
   let out = list.slice(-4);
   if (!out.some((x) => MOVES[x].pow)) out[0] = list.filter((x) => MOVES[x].pow).pop();
@@ -207,6 +225,7 @@ export function movesAt(id, lv) {
 export const mkMove = (id) => ({ id, pp: MOVES[id].pp });
 let uid = Date.now();
 export const BADGES = [['boulder', 'Boulder Badge', '#a8a29a'], ['cascade', 'Cascade Badge', '#4aa8ff']];
+addBadges(BADGES);
 export function makeMon(id, lv, o = {}) {
   const m = { uid: ++uid, id, lv, exp: expFor(lv), iv: Array.from({ length: 6 }, () => o.iv ?? randi(6, 31)), moves: (o.moves || movesAt(id, lv)).map(mkMove), status: null, slp: 0, shiny: o.shiny ?? rollShiny(), met: o.met || '' };
   m.stats = calcStats(m); m.hp = m.stats.hp;
@@ -260,6 +279,7 @@ export function aiChoose(a, d, smart) {
   return (ok.length ? pick(ok).x : scored[0].x);
 }
 export function catchChance(m, item) {
+  if (ITEMS[item].ball >= 255) return 1;
   const bonus = m.status === 'slp' ? 2 : m.status ? 1.5 : 1;
   const a = (((3 * m.stats.hp - 2 * m.hp) * DEX[m.id].cr * ITEMS[item].ball * bonus) / (3 * m.stats.hp));
   return rareCatch(m, clamp((a / 255) * 1.35 + 0.06, 0.05, 0.97));

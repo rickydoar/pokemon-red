@@ -130,7 +130,8 @@ function hdRoom(id, kind) {
   return buildRoom(a, kind) ? a : null;
 }
 
-export function buildInterior(id) {
+export function buildInterior(id, kind) {
+  if (kind) return hdRoom(id, kind) || ROOMS[kind](id);
   if (id === 'cave') return guardArea(hdRoom(id, 'cave') || cave());
   const b = BUILDINGS.find((q) => q.to === id); const a = hdRoom(id, ROOMS[id] ? id : b.kind) || (ROOMS[id] || ROOMS[b.kind])(id); a.out = b; return guardArea(a);
 }

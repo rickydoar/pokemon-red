@@ -74,7 +74,7 @@ export default async function (t) {
   const open = async (k, s = 0.8) => {
     await ev(async (k) => {
       const M = await import('/src/menus.js');
-      DBG.run(k === 'menu' ? M.openMenu : k === 'pc' ? DBG.G.openPC : k === 'shop' ? DBG.G.openShop : k === 'end' ? DBG.G.ending : M.MENUS[k]);
+      DBG.run(k === 'menu' ? M.openMenu : k === 'pc' ? DBG.G.openPC : k === 'shop' ? DBG.G.openShop : M.MENUS[k]);
     }, k);
     await t.until(() => !!document.querySelector('.overlay .modal'), 5);
     await settle(s);
@@ -290,11 +290,6 @@ export default async function (t) {
     await tap('.pcard[data-i="b3"]', 0.6);
     check(await ev(() => DBG.G.S.party.length === 6), 'one tap withdraws a Pokémon');
     await close();
-  }
-
-  if (want('end')) {
-    await open('end'); await layout('ending'); await shot('ending'); await swipe('.endm .body', 'ending');
-    await tap('.endm .act'); check(!(await has('.endm')), 'ending closes');
   }
 
   if (want('generic')) {

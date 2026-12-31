@@ -56,7 +56,8 @@ export default async (api) => {
     for (const t of T.TRAILS) { const S = T.alongTrail(t, 3).map((p) => [p.x, p.z]); S.push(t.pts[t.pts.length - 1]); await walk(t.id, S); }
     await go('cave', 0, 40);
     for (const t of CV.CAVE_TUNNELS) await walk(t.id, CV.alongTunnel(t, 3).map((p) => [p.x, p.z]));
-    for (const p of PR.SPOT_PLACES) if (!PR.seen(p)) fails.push(`${p.id}: never discovered`);
+    const first = (o) => o.area === 'world' || o.area === 'cave';
+    for (const p of PR.SPOT_PLACES) if (first(p) && !PR.seen(p)) fails.push(`${p.id}: never discovered`);
   });
 
   const res = await api.eval(async () => {
@@ -80,7 +81,8 @@ export default async (api) => {
       }
       for (const o of things) if (!talked.has(o.id) && !o.until) fails.push(`${o.id}: never appeared`);
     }
-    return { fails, tally: PR.tally(), quests: Object.keys(G.S.flags).filter((k) => k.startsWith('xq_')) };
+    const first = (o) => o.area === 'world' || o.area === 'cave';
+    return { fails, tally: ((c) => ({ secrets: c(PR.SECRETS.filter(first), PR.seen), finds: c(PR.HIDDEN_FINDS.filter(first), PR.taken) }))((l, f) => [l.filter(f).length, l.length]), quests: Object.keys(G.S.flags).filter((k) => k.startsWith('xq_')) };
   });
   const { secrets, finds } = res.tally;
   console.log(`secrets ${secrets.join('/')}, hidden finds ${finds.join('/')}, ${res.quests.length} quest flags`);

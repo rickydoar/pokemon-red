@@ -1,4 +1,5 @@
 import './hd/ui.css';
+import { TYPE_ICONS, itemIcons, fill as fillIcons } from './campaign/ui/icons.js';
 import { input, hit, held, clock, wait, clamp } from './core.js';
 import { sfx, audio } from './audio.js';
 import { shinyMark } from './shiny/ui.js';
@@ -77,6 +78,7 @@ const ICONS = {
   fairy: 'M12 1.5l2.6 7.9 7.9 2.6-7.9 2.6L12 22.5l-2.6-7.9L1.5 12l7.9-2.6z',
   ...RARE_ICONS,
 };
+fillIcons(ICONS, TYPE_ICONS);
 export function icon(name, cls = '') {
   const d = ICONS[name] || ICONS.normal, s = d.startsWith('s:');
   return `<svg class="ico ${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${s ? d.slice(2) : d}" ${s ? 'fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"' : 'fill="currentColor" fill-rule="evenodd"'}/></svg>`;
@@ -97,6 +99,7 @@ const ITEM_ART = {
   nugget: '<path d="M7 5l7-1 6 5-1 8-8 3-7-5 1-6z" fill="#f0b92e"/><path d="M8 7l5-1 2 4-6 2z" fill="#fff0a8"/>',
   ticket: '<path d="M2 6h20v4a2 2 0 0 0 0 4v4H2v-4a2 2 0 0 0 0-4z" fill="#f2d58a"/><path d="M15 7v10" stroke="#a8803a" stroke-width="1.5" stroke-dasharray="2 2"/>',
 };
+fillIcons(ITEM_ART, itemIcons({ ballArt, spray, disc }));
 export const itemIcon = (id) => (ITEM_ART[id] ? `<svg class="ico art" viewBox="0 0 24 24" aria-hidden="true">${ITEM_ART[id]}</svg>` : icon('diamond'));
 export const ballIcon = () => itemIcon('pokeball');
 
@@ -157,6 +160,7 @@ function syncAnimations(dt) {
     if (t >= end) { synced.delete(a); a.finish(); } else a.currentTime = t;
   }
   if (synced.size > 200) synced = new Set([...synced].filter((a) => a.playState === 'paused'));
+  else if (synced.size > now.length) for (const a of synced) if (a.effect?.target?.isConnected === false) synced.delete(a);
 }
 
 // Low-level: attach keyboard + mouse navigation to buttons inside a container.

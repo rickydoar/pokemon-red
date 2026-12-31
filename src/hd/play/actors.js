@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { clamp, damp, angDiff, rand, pick, smooth } from '../../core.js';
 import { G, flag } from '../../state.js';
 import { initWatch, updateWatch } from '../../sight.js';
+import { posedShape } from '../creatures/shape.js';
 
 // Ambient behaviour for townsfolk and the follower.
 
@@ -106,6 +107,14 @@ export function speak(n, text) {
 
 // ---------- follower ----------
 export function initFollower(f) {
+  // Wide wings and long tails are held to a footprint that fits beside the player.
+  const sh = posedShape(f.c, f.m?.id);
+  if (sh) {
+    const b = sh.box, span = Math.max(b.max.x - b.min.x, b.max.z - b.min.z) * f.c.obj.scale.x;
+    if (span > 2.6) { f.c.obj.scale.multiplyScalar(2.6 / span); f.r *= 2.6 / span; }
+    const reach = Math.max(-b.min.x, b.max.x, b.max.z) * f.c.obj.scale.x * 0.8;
+    if (reach > f.r) f.r = Math.min(1.3, reach);
+  }
   Object.assign(f, { vx: 0, vz: 0, sp: 0, idle: 0, next: rand(2.5, 4), act: null, actT: 0, goal: null, face: null, hop: 0, hopH: 0.3, spin: 0, side: -1, look: new THREE.Vector3(), stepD: 0, bank: 0, busyT: 0, base: f.c.obj.scale.x, tall: (f.c.height * f.c.obj.scale.x) / (f.c.scale || 1) });
 }
 const free = (A, x, z, r = 0.3) => A.inside(x, z) && !A.blocked(x, z, r);

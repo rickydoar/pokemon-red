@@ -253,7 +253,7 @@ addRareFallbacks(B, SIZE);
 
 export function makeCreature(id, shiny = false) {
   const hd = makeHDCreature(id, shiny); if (hd) return hd;
-  const k = new Kit(shiny); B[id](k);
+  const k = new Kit(shiny); (B[id] || B.jigglypuff)(k);
   const s = SIZE[id] || 1; k.g = k.body;
   const box = new THREE.Box3().setFromObject(k.body);
   if (k.float) k.body.position.y = k.float - Math.min(box.min.y, 0) - 0.1;

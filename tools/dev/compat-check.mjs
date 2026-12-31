@@ -3,6 +3,7 @@
 import fs from 'fs';
 import { DEX, MOVES, ITEMS, movesAt, learnable, makeMon } from '../../src/data.js';
 import { COMPAT_SPECIES, UNLEARNABLE, canLearn, learnableMoves, learnersOf, teachState } from '../../src/compat.js';
+import { checkCampaign } from './campaign-dex.mjs';
 
 const errs = [];
 const check = (ok, msg) => { if (!ok) errs.push(msg); };
@@ -18,7 +19,7 @@ for (const [k, it] of Object.entries(ITEMS)) if (it.tm) check(learnersOf(it.tm).
 for (const d of Object.values(DEX)) {
   for (const [lv, mv] of d.learn) check(canLearn(d.id, mv), `${d.id}: level ${lv} move ${mv} is incompatible`);
   if (d.evo) for (const mv of learnableMoves(d.id)) check(canLearn(d.evo[1], mv), `${d.evo[1]} loses ${mv} from ${d.id}`);
-  for (let lv = 1; lv <= 60; lv++) check(movesAt(d.id, lv).some((mv) => MOVES[mv]?.pow), `${d.id}: no attack at level ${lv}`);
+  for (let lv = 1; lv <= 100; lv++) check(movesAt(d.id, lv).some((mv) => MOVES[mv]?.pow), `${d.id}: no attack at level ${lv}`);
 }
 
 // Authored movesets: ['species', level, ['move', ...]] and the showcase party.
@@ -30,6 +31,9 @@ const show = src('hd/showcase.js').match(/const MOVES = \[([^\]]*)\]/);
 if (show) authored.push(['squirtle', ids(show[1])]);
 check(authored.length >= 8, `found only ${authored.length} authored movesets`);
 for (const [id, list] of authored) for (const mv of list) check(canLearn(id, mv), `authored ${id} can't learn ${mv}`);
+
+// Boss, rival and trainer teams of the later campaign, and whether every species can be obtained.
+const campaign = await checkCampaign(check);
 
 // Expectations and enforcement.
 check(!canLearn('charmeleon', 'waterpulse'), 'charmeleon should not learn waterpulse');
@@ -44,4 +48,4 @@ c.moves[0] = { id: 'waterpulse', pp: 20 };
 check(teachState(c, 'waterpulse') === 'learned', 'a known move should read as learned');
 
 if (errs.length) { console.error(errs.join('\n')); process.exit(1); }
-console.log(`ok: ${COMPAT_SPECIES.length} species, ${Object.keys(MOVES).length} moves, ${authored.length} authored movesets`);
+console.log(`ok: ${COMPAT_SPECIES.length} species, ${Object.keys(MOVES).length} moves, ${authored.length} authored movesets; ${campaign}`);

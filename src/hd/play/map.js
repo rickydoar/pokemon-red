@@ -360,13 +360,14 @@ export function drawMinimap(cv) {
   if (A.id === 'world') {
     if (warmMap(G.manual ? 999 : 1)) g.drawImage(base, tx(MAP.x0), ty(MAP.z0), MAP.w * k, MAP.h * k);
     else { g.fillStyle = '#4a8a4e'; g.fillRect(0, 0, W, W); }
-  } else if (A.cave && A.caveD) g.drawImage(caveBase(A), tx(CV.x0), ty(CV.z0), CV.w * k, CV.h * k);
+  } else if (A.camp) G.campaign.drawMap(g, A, tx, ty, k, W);
+  else if (A.cave && A.caveD) g.drawImage(caveBase(A), tx(CV.x0), ty(CV.z0), CV.w * k, CV.h * k);
   drawSecretPaths(g, A.id, tx, ty, k, u, { x: P.x, z: P.z, r: 45 }); drawSecretMarks(g, A.id, tx, ty, 4.5 * u, u, 0, { x: P.x, z: P.z, r: 45 });
   if (G.wp) trail(g, G.path, tx, ty, 2.6 * u);
   const vis = (x, z) => Math.abs(x - P.x) < 45 && Math.abs(z - P.z) < 45;
   for (const w of G.wilds || []) if (w.rare) rareDot(g, tx(w.x), ty(w.z), c, u); else if (vis(w.x, w.z)) dot(g, tx(w.x), ty(w.z), 2.6 * u, '#ff9a5a');
   for (const n of G.npcs || []) {
-    if (!vis(n.x, n.z)) continue;
+    if (!vis(n.x, n.z) || (A.camp && G.campaign.concealed?.(A, n.x, n.z))) continue;
     if (n.prop === 'item') { g.save(); g.translate(tx(n.x), ty(n.z)); g.rotate(Math.PI / 4); g.fillStyle = '#7fe8ff'; g.strokeStyle = '#16203a'; g.lineWidth = 1.5 * u; g.strokeRect(-2.6 * u, -2.6 * u, 5.2 * u, 5.2 * u); g.fillRect(-2.6 * u, -2.6 * u, 5.2 * u, 5.2 * u); g.restore(); }
     else if ((n.trainer || n.trigger) && !flag('t_' + n.id)) { drawLane(g, n, tx, ty, u); dot(g, tx(n.x), ty(n.z), 3.2 * u, '#ff4a4a'); }
     else if (n.h) dot(g, tx(n.x), ty(n.z), 2.2 * u, '#fbf6ea');

@@ -283,7 +283,7 @@ export function buildCity(V) {
     arcBed(C, 0, 15, 11.8, 0.62, 0.95, 0, 1.0);
     // schoolyard
     V.put(C, -15.5, -11.6, 0.5, 0.7, (K) => Q.sundial(K), { r: 0.6 });
-    Q.steppingStones(C.K, [-4, -11.5], [-13.8, -11.6], gnd);
+    if (V.free(-13.8, -11.6, 0.5)) Q.steppingStones(C.K, [-4, -11.5], [-13.8, -11.6], gnd);
     hedge(arc(0, 15, 31.4, -2.8, -2.25, 1.5), { h: 1.4, w: 0.5 });
     tree('blossom', -27.5, -6.5, 1.0);
     tree('tree', -7.5, -14.5, 0.95, { variant: 2 });

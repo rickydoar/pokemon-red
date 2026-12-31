@@ -205,12 +205,13 @@ export function economize(c, o = {}) {
 
   const split = line && lg.drawRange.count < geo.index.count ? lg.drawRange.count : 0;
   e = cache.get(geo.index);
-  if (!e) cache.set(geo.index, (e = { geo, index: geo.index, opts: o, split, asked: false, packed: null, view: null, shade: null, at: null }));
+  if (!e) cache.set(geo.index, (e = { geo, index: geo.index, opts: { size: o.size, bare: o.bare, channels: o.channels }, split, asked: false, packed: null, view: null, shade: null, at: null }));
   if (split !== e.split) line = null;
   const lineRange = line ? lg.drawRange.count : 0;
   if (o.early) request(e, null);
 
   let S = null, was = -1, seen = -1, seenIn = null;
+  obj.addEventListener('removed', () => { S = seenIn = null; });
   const state = (scene) => (live(scene) ? (S && S.scene === scene ? S : (S = sceneState(scene))) : null);
   const ready = () => { if (e.packed) return true; if (!e.asked) request(e, obj); return false; };
 

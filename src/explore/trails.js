@@ -5,6 +5,7 @@ import pewter from './areas/pewter.js';
 import cerulean from './areas/cerulean.js';
 import cape from './areas/cape.js';
 import cave from './areas/cave.js';
+import { CAMPAIGN_EXPLORE } from '../campaign/explore.js';
 
 // Side paths off the main road, and what waits along them. Pure data and geometry, usable in Node.
 //
@@ -38,7 +39,7 @@ import cave from './areas/cave.js';
 //   Flags: finds set 'x_<id>', gifts and wild encounters 'xg_<id>', trainers 't_x_<id>', discovered trails 'xd_<id>'.
 
 export const AREAS = { pallet, viridian, forest, pewter, cerulean, cape, cave };
-const all = (k) => Object.entries(AREAS).flatMap(([a, d]) => (d[k] || []).map((o) => ({ area: a === 'cave' ? 'cave' : 'world', ...o, set: a })));
+const all = (k) => Object.entries({ ...AREAS, campaign: CAMPAIGN_EXPLORE }).flatMap(([a, d]) => (d[k] || []).map((o) => ({ area: a === 'cave' ? 'cave' : 'world', ...o, set: a })));
 
 // Rounds the corners of a polyline (Catmull-Rom through the authored points).
 function curve(pts, w) {

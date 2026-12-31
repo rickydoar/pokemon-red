@@ -12,6 +12,8 @@ import * as brawl from './ext/brawl.js';
 // material those moves use on a scratch stage. Materials must return to a pool, never be disposed.
 const PACKS = [nature, earth, mind, brawl];
 const MOVES = Object.assign({ ...WATER_MOVES, ...OTHER_MOVES }, ...PACKS.map((p) => p.MOVES));
+const LATER = Object.values(import.meta.glob('./ext/later/*.js', { eager: true }));
+PACKS.push(...LATER); Object.assign(MOVES, ...LATER.map((p) => p.MOVES));
 export const hasMove = (id) => Object.prototype.hasOwnProperty.call(MOVES, id);
 
 // Follow-up beats an effect already shows in full, so the battle need not repeat them.
@@ -25,6 +27,7 @@ const SHOWS = {
 const LIGHT = new Set('agility nastyplot leer screech'.split(' '));
 const shown = {};
 for (const [beat, ids] of Object.entries(SHOWS)) for (const id of ids.split(' ')) shown[id] = beat;
+for (const p of LATER) for (const [beat, ids] of Object.entries(p.SHOWS || {})) for (const id of ids.split(' ')) shown[id] = beat;
 
 /**
  * outcome (optional): { missed, immune, failed } known before the effect plays.

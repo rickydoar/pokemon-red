@@ -281,6 +281,7 @@ export function createMulti(root, items, tint = false) {
         const m = new THREE.Mesh(geo, adapt(b.mat, items, inst, tint));
         // the fields WebGLRenderer reads from a BatchedMesh
         Object.assign(m, { isBatchedMesh: true, _matricesTexture: items.value, _indirectTexture: L.tex, _colorsTexture: null, _multiDrawStarts: L.starts, _multiDrawCounts: L.counts, _multiDrawCount: 0, _subDraws: 0, _multiDrawBytesPerElement: 4 });
+        m._lists = b.lists;
         m.name = 'nature-' + b.name; m.frustumCulled = false; m.matrixAutoUpdate = false; m.visible = false;
         m.castShadow = !!b.cast; m.receiveShadow = !!b.receive;
         if (b.cast) m.customDepthMaterial = adapt(b.depth || plainDepth(), items, inst, false);

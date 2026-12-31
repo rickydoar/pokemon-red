@@ -3,7 +3,8 @@ import { Batch, worldMats, rng, fbm, smooth, surface, glowTex, G as GEO } from '
 import { daylight, indoorLight, pointLight, mountains, waterMat, Foliage, wind, vegLib, inst, crystalMat } from './env.js';
 import { particles, textPlane, Area, fountain } from './world.js';
 import { addMat } from './fx.js';
-import { buildArena } from './hd/arenas/index.js';
+import { buildArena, MORE_ARENAS, arenaReady, loadArena } from './hd/arenas/index.js';
+import { reside } from './hd/gfx/residency.js';
 
 // Arena layouts. Combatants stand on the Z axis: the player at +Z, the foe at -Z.
 const BIOMES = {
@@ -15,8 +16,11 @@ const BIOMES = {
   river: { look: 'day', g1: 0x3f6c22, g2: 0x6f8030, mid: 0x6a7a34, hill: 18, trees: ['tree', 'cherry', 'pine'], n: 170, grass: 9000, flowers: 400, dust: 0xb8a888 },
   water: { gym: 1, g1: 0x0a4a70, floor: 'plain', dust: 0xc0e8ff, light: 0xd0ecff, bg: 0x08182a, accent: 0x40b0ff },
 };
+Object.assign(BIOMES, MORE_ARENAS);
 const cache = {};
-export function getArena(id) { id = BIOMES[id] ? id : 'meadow'; return (cache[id] ||= build(id, BIOMES[id])); }
+export { arenaReady, loadArena };
+const evict = (A) => { delete cache[A.biome]; };
+export function getArena(id) { id = BIOMES[id] ? id : 'meadow'; const A = (cache[id] ||= build(id, BIOMES[id])); reside(A, 'arena', evict); return A; }
 
 function build(id, B) {
   const A = new Area('arena-' + id), S = A.scene, R = rng(id.length * 131), r = (a = 0, b = 1) => a + R() * (b - a);

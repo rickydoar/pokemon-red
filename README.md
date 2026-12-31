@@ -1,6 +1,6 @@
 # Pokémon Red 3D
 
-A fan-made 3D remake of the opening chapter of Pokémon Red that runs in the browser. The journey goes from Pallet Town through Pewter City and Mt. Moon to Cerulean City and Bill's Sea Cottage.
+A fan-made 3D remake of Pokémon Red that runs in the browser. The journey runs from Pallet Town through all eight gyms, the S.S. Anne, Pokémon Tower, Team Rocket's hideouts, the Safari Zone, Silph Co. and Cinnabar Island to the Elite Four and the Champion, with 124 Pokémon to meet.
 
 ## Run it
 
@@ -53,6 +53,7 @@ Phones and tablets get touch controls automatically. Move with the stick on the 
 ## Playing
 
 - Follow the objective in the top-left corner and the gold marker in the world.
+- HMs open the way onward. Once you hold Cut, Surf, Strength, Fly or Flash, your team uses it for you without learning the move.
 - Your party shares experience, and leveling up restores some HP. Wild Pokémon roam near tall grass, and others hide inside it.
 - About 1 in 512 wild encounters is a super rare Pokémon that suits the area: Dratini by water, Chansey in meadows, Scyther in the forest and Tauros on open grassland. Mew turns up anywhere about once in 2048. A pillar of light marks a rare Pokémon roaming nearby. They are harder to catch, but they never flee and each failed throw improves the next.
 - Each Pokémon learns only the moves that suit it. Select a TM in the bag to see who in your party can learn it.
@@ -73,6 +74,7 @@ The code is plain JavaScript modules built with Vite and Three.js:
 - `src/main.js`: renderer, game loop, movement and camera
 - `src/world.js`, `src/interiors.js`, `src/env.js`: overworld and interior layout and collision
 - `src/story.js`, `src/nav.js`, `src/sight.js`: dialogue, trainers, objectives, pathfinding and trainer line of sight
+- `src/campaign/`: the campaign after Bill's cottage, with its areas, story, species and moves. See its `README.md`. `DBG.stage('surge')` starts just before a later story step.
 - `src/battle.js`, `src/arena.js`, `src/movefx.js`, `src/fx.js`: battle rules and the hooks into arenas and effects
 - `src/explore/`, `src/hd/explore/`, `src/hd/world/trails/`: side paths, hidden items and side quests. After editing `src/explore/areas/`, run `node tools/dev/check-trails.mjs` and `sh tools/bake/trails.sh --full`.
 - `src/data.js`, `src/models.js`, `src/audio.js`: game data, procedural models and sound

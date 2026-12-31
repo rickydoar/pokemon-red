@@ -23,12 +23,15 @@ const _v = new THREE.Vector3();
 
 const LEAVES = { green: [0xb4dc5a, 0xd8ec78, 0x8ccc48], forest: [0x7cc060, 0xa8d870, 0x5aa860], autumn: [0xe8862c, 0xf2b83a, 0xc8502a] };
 
+const grassy = (A, x, z) => (A.id === 'world' ? inGrass(x, z) : !!A.field && A.field.mask('tall', x, z) > 0.5);
 function surface(A, x, z) {
+  if (A.camp && A.cave && !A.camp.cave) return null;
   if (A.cave) return { dust: 0xa8a0c0, k: 0.8 };
   if (A.indoor) return null;
-  const south = z > 52 && Math.abs(x) < 108, F = south ? A.slice?.F : A.world?.F;
+  const south = !A.field && z > 52 && Math.abs(x) < 108, F = A.field || (south ? A.slice?.F : A.world?.F);
   if (!F) return { dust: 0xe0c8a0, k: 1 };
-  if (south ? SL.onBridge(x, z) || SL.onDock(x, z) : WG.onNugget(x, z)) return { dust: 0xe8dcc8, k: 0.35 };
+  if (A.field && F.height(x, z) < F.waterY) return null;
+  if (!A.field && (south ? SL.onBridge(x, z) || SL.onDock(x, z) : WG.onNugget(x, z))) return { dust: 0xe8dcc8, k: 0.35 };
   const aut = F.mask('autumn', x, z), fo = F.mask('forest', x, z);
   const leaves = aut > 0.5 ? LEAVES.autumn : fo > 0.5 ? LEAVES.forest : LEAVES.green;
   if (F.mask('pave', x, z) > 0.5) return { dust: 0xe4e0d8, k: 0.4, leaves };
@@ -46,7 +49,7 @@ export function createPlay({ camera, C, P, hud, chase, follower }) {
   const ctx = {
     fx, emotes, rig, chase, partner: null,
     step(f, sp) { if (quiet() || f.c.float) return; const s = surface(G.area, f.x, f.z); if (!s) return; const y = G.area.ground(f.x, f.z);
-      if (G.area.id === 'world' && inGrass(f.x, f.z)) fx.leaves(f.x, y, f.z, f.vx, f.vz, s.leaves || LEAVES.green, 2, 0.7);
+      if (grassy(G.area, f.x, f.z)) fx.leaves(f.x, y, f.z, f.vx, f.vz, s.leaves || LEAVES.green, 2, 0.7);
       else if (sp > 7 && s.k > 0.6) fx.dust(f.x, y, f.z, f.vx, f.vz, s.dust, 0.4); },
     land(f) { if (quiet()) return; const s = surface(G.area, f.x, f.z); if (s && s.k > 0.6) fx.dustRing(f.x, G.area.ground(f.x, f.z), f.z, s.dust, 5, 1.4); },
   };
@@ -58,7 +61,7 @@ export function createPlay({ camera, C, P, hud, chase, follower }) {
     if (quiet() || !G.area) return;
     const s = surface(G.area, P.x, P.z) || { dust: 0xf2ece2, k: 0.2 };
     const y = G.area.ground(P.x, P.z);
-    if (G.area.id === 'world' && inGrass(P.x, P.z)) { fx.leaves(P.x, y, P.z, P.vx, P.vz, s.leaves || LEAVES.green, leaves, 1.2); rustle = 1; sfx('rustle'); return; }
+    if (grassy(G.area, P.x, P.z)) { fx.leaves(P.x, y, P.z, P.vx, P.vz, s.leaves || LEAVES.green, leaves, 1.2); rustle = 1; sfx('rustle'); return; }
     fx.dustRing(P.x, y, P.z, s.dust, Math.round(n * (0.5 + 0.5 * s.k)), sp);
     if (s.turf) fx.leaves(P.x, y - 0.5, P.z, P.vx * 0.5, P.vz * 0.5, s.leaves, 2, 0.6);
   };
@@ -114,9 +117,9 @@ export function createPlay({ camera, C, P, hud, chase, follower }) {
       P.h.obj.rotation.y = faceYaw;
 
       P.h.obj.position.y = y + jump.y; rig.lift = jump.y / JUMP.height;
-      if (!quiet() && !jump.airborne) { // no footsteps in the air
+      if (!quiet() && !jump.airborne && !G.campaign?.surfing) { // no footsteps in the air or on the water
         const s = moving > 0.5 || wasFast > 0 ? surface(A, P.x, P.z) : null;
-        const grass = A.id === 'world' && inGrass(P.x, P.z);
+        const grass = grassy(A, P.x, P.z);
         if (grass && !inG && moving > 2) { fx.leaves(P.x, y, P.z, P.vx, P.vz, s?.leaves || LEAVES.green, 12, 1.25); rustle = 1; sfx('rustle'); }
         inG = grass;
         if (moving > 0.5) {
@@ -155,7 +158,7 @@ export function createPlay({ camera, C, P, hud, chase, follower }) {
       else if (n.fx) n.fx.update(dt, clock.t, d, quiet() ? null : fx);
       if (n.c) {
         if ('lookAt' in n.c) { if (d < 5) { (n.lookV ||= new THREE.Vector3()).set(P.x, P.h.obj.position.y + 1.3, P.z); n.c.lookAt = n.lookV; } else n.c.lookAt = null; }
-        if (n.prop === 'mon') { const want = d < 5 ? Math.atan2(P.x - n.x, P.z - n.z) : n.d.yaw; n.obj.rotation.y += angDiff(n.obj.rotation.y, want) * (1 - Math.exp(-5 * dt)); }
+        if (n.prop === 'mon' && !n.still) { const want = d < 5 ? Math.atan2(P.x - n.x, P.z - n.z) : n.d.yaw; n.obj.rotation.y += angDiff(n.obj.rotation.y, want) * (1 - Math.exp(-5 * dt)); }
         if (n.prop === 'starter' && G.target === n && !n.greeted) { n.greeted = true; n.c.play?.('happy'); }
         if (G.target !== n && d > 4) n.greeted = false;
       }
@@ -244,7 +247,7 @@ export function createPlay({ camera, C, P, hud, chase, follower }) {
     async doorOut(to) {
       if (quiet()) { jump.reset(); return false; }
       jump.cancel(); // drop to the ground while the wipe closes
-      const A = G.area, style = to === 'cave' ? 'cave' : to === 'world' && A.cave ? 'outside' : 'door';
+      const A = G.area, style = to === 'cave' ? 'cave' : to === 'world' && A.cave ? 'outside' : G.campaign?.AREAS[to]?.cave ? 'cave' : G.campaign?.AREAS[to]?.land || (to === 'world' && A.camp) ? 'outside' : 'door';
       rig.release(); rig.pushT = 0.5; rig.roll = 0;
       if (api.walkDir) { const [dx, dz] = api.walkDir; P.yaw = Math.atan2(dx, dz); walk = { x0: P.x, z0: P.z, x1: P.x + dx * 0.9, z1: P.z + dz * 0.9, t: 0, dur: 0.36 }; }
       api.walkDir = null;

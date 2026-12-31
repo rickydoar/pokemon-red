@@ -13,9 +13,12 @@ export const toVec = (v) => {
   return p && Number.isFinite(p.x + p.y + p.z) ? p : null;
 };
 
+// Hovering legends spend part of their height on the air beneath them.
+const LEGENDS = new Set(['articuno', 'zapdos', 'moltres']);
+
 // Fit any creature to a readable battle size.
 export function fitScale(c, id, boost = 1.8, maxH = 3.4) {
-  const giant = id === 'onix' || id === 'gyarados';
+  const giant = id === 'onix' || id === 'gyarados' || LEGENDS.has(id);
   // The smallest bodies get a little extra so they stay readable across the field.
   const tiny = clamp((1.3 - Math.max(c.height, c.radius * 1.35) * boost) / 0.4, 0, 1);
   const k = Math.min(boost * (1 + tiny * 0.18), (maxH / c.height) * (giant ? 1.15 : 1), (maxH * (giant ? 1.1 : 0.8)) / c.radius);
@@ -27,6 +30,7 @@ const cache = new WeakMap(), shapes = new Map();
 let factory = null;
 // Lets measurements come from a settled stand-in, since a freshly spawned model may not be in its battle pose yet.
 export const setShapeSource = (make) => { factory = make; };
+export const standIn = (id) => factory?.(id, false) || null;
 const DIRS = [];
 for (let i = 0; i < 8; i++) for (const y of [-0.8, 0, 0.8]) DIRS.push([Math.cos((i / 8) * Math.PI * 2), y, Math.sin((i / 8) * Math.PI * 2)]);
 DIRS.push([0, 1, 0], [0, -1, 0]);
@@ -91,11 +95,20 @@ function shapeOf(c, id) {
   if (factory) {
     const t = factory(id, false);
     if (t?.hd) {
-      // Union a few moments of the settled battle idle so beating wings are covered.
+      // Union a few moments of the settled battle idle so beating wings are covered. Hovering bodies
+      // need a whole beat, which can last close to two seconds.
       t.battle = true; t.obj.position.set(0, 0, 0); t.obj.rotation.set(0, 0, 0);
       const pts = []; for (let i = 0; i < 12; i++) t.update(0.05);
-      for (let i = 0; i < 3; i++) { sample(t, pts); for (let j = 0; j < 3; j++) t.update(0.05); }
+      const n = t.float ? 12 : 3;
+      for (let i = 0; i < n; i++) { sample(t, pts); for (let j = 0; j < 3; j++) t.update(0.05); }
       sh = describe(t, pts);
+      // Models that angle their stance by side are measured again as the near fighter.
+      let mirrored = false; t.obj.traverse((m) => { if (m.userData.mirrored) mirrored = true; });
+      if (sh && mirrored) {
+        const n = factory(id, false); n.battle = true; n.obj.position.set(0, 0, 0); n.obj.rotation.set(0, Math.PI, 0);
+        const np = []; for (let i = 0; i < 12; i++) n.update(0.05);
+        sample(n, np); sh.near = describe(n, np); n.dispose?.();
+      }
     }
     t?.dispose?.();
   } else sh = describe(c, sample(c));
@@ -113,7 +126,8 @@ export function extents(s) {
   const o = c?.obj;
   if (o && s.s > 0) {
     try {
-      const sh = shapeOf(c, s.id || s.b?.m?.id);
+      let sh = shapeOf(c, s.id || s.b?.m?.id);
+      if (sh?.near && s.home?.z > 0) sh = sh.near;
       if (sh) {
         const q = s.s, w = Math.max(-sh.min.x, sh.max.x) * q, fr = sh.max.z * q, bk = -sh.min.z * q, lo = sh.min.y * q, hi = sh.max.y * q;
         // Trust the measurement only when it roughly agrees with what the model reports.

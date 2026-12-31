@@ -20,7 +20,8 @@ const T = {
   fairy: { c2: 0xffffff, style: 'star', snd: 'psychic' },
   ...RARE_FX,
 };
-export function look(type) { const t = T[type]; return { ...t, c: t.c || typeColor(type) }; }
+T.ice ||= { c2: 0xffffff, style: 'star', snd: 'psychic' }; T.ghost ||= { c2: 0x402080, c: 0x9a70ff, style: 'dark', snd: 'psychic' }; T.dragon ||= { c2: 0x60d8ff, style: 'psy', snd: 'psychic' };
+export function look(type) { const t = T[type] || T.normal; return { ...t, c: t.c || typeColor(type) }; }
 
 // Spawn n type-flavoured particles at p.
 export function motif(fx, type, p, n = 4, sp = 4, s = 1) {
