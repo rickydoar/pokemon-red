@@ -28,3 +28,4 @@ node tools/dev/shot.mjs '?debug' /tmp/out script.mjs --w 960 --h 540
 - `T=meadow V=main,gate node tools/dev/shot.mjs land /tmp/land tools/dev/land-shots.mjs` photographs sample areas of the campaign land builder (`AREA=id` for real ones). `tools/dev/land-check.mjs` builds unusual cases.
 - `node tools/dev/shot.mjs '?debug' /tmp/ic tools/dev/interior-check.mjs --w 640 --h 360` builds sample interiors in every style and checks their cost (`SHOTS=1` saves pictures, `REAL=1` adds the chapters' interiors).
 - `node tools/dev/campaign-check.mjs`, `campaign-reach.mjs`, `campaign-test.mjs` and `campaign-map.mjs` check the later campaign. See `src/campaign/README.md`.
+- `node tools/dev/touch.mjs '?debug&low' /tmp/out tools/dev/forget-test.mjs [--desktop --w 960 --h 540]` checks that replacing a move asks for confirmation and that mashed input keeps the move.

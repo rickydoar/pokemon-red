@@ -264,6 +264,9 @@ export default async (t) => {
     await through(() => !!document.querySelector('#ui > .choice'), 'asks which move to forget'); await settle();
     await audit('move learning', '#ui > .choice'); await layout('move learning', ['#ui > .choice'], [['#ui > .choice', '#ui > .dialog']]); await shot('18-learn');
     await t.tap('#ui > .choice button[data-i="3"]');
+    await need(() => DBG.topUI()?.text?.startsWith('Are you sure?'), 'asks to confirm the replacement', 5); await settle();
+    await audit('confirm replacement', '#ui > .choice'); await layout('confirm replacement', ['#ui > .choice']); await shot('18-confirm');
+    await t.tap('#ui > .choice button[data-i="0"]');
     t.check(await t.eval(() => DBG.G.S.party[0].moves[3].id !== 'harden'), 'learns the new move');
 
     await through(() => !!document.querySelector('.bcer.last'), 'shows last Pokémon'); await t.step(0.7);
