@@ -19,7 +19,7 @@ const VS = /* glsl */`
 void main(){
   float l = uv.y, t = mix(uA.x, uA.y, l), T = uEro.z, an = uv.x*6.28318;
   float z = t*uA.w;
-  float r = uA.z*mix(uB.w, 1., smoothstep(0., .35, t))*(1.+uB.y*smoothstep(.6,1.,t));
+  float r = uA.z*mix(uB.w, 1., smoothstep(0., .25, t))*(1.+uB.y*smoothstep(.6,1.,t));
   r *= 1.+.12*sin(z*1.6-T*38.)+.25*pow(.5+.5*sin(z*.7-T*22.),6.);
   float n = textureLod(uTex, vec2(uv.x*2.+t, z*.06-T*2.2), 1.5).r-.5;
   r *= 1.+n*(uB.x>.5?.7:.4);
@@ -46,7 +46,7 @@ void main(){
     float back = gl_FrontFacing?1.:.5;
     gl_FragColor = outc(c, cov*.6*back*uEro.y, c*cov*I*.2*back*uEro.y); return;
   }
-  float f = ndv*1.1 + (n-.5)*.9 - .22 - uEro.x*1.4 - (1.-ends)*.8;
+  float f = ndv*1.3 + (n-.5)*.8 - .12 - uEro.x*1.4 - (1.-ends)*.8;
   if (f<0.) discard;
   float lit = dot(N,uSunDir)*.5+.5;
   float k = ndv*.7 + (a.r-.5)*.8 + (b.b-.5)*.5;
@@ -72,7 +72,7 @@ const _e = V();
 function torrent(S, src, dst, r, dur, o = {}) {
   const travel = o.travel ?? 0.2, out = 0.3, sheath = !!o.sheath;
   return fx(S, sheath ? 'sig-spray' : 'sig-torrent', once('torrent', () => grid(32, 72)), { pal: o.pal, life: dur + out, order: sheath ? 12 : 10, glow: o.glow ?? 1,
-    a: [0, 0.01, r, 1], b: [sheath ? 1 : 0, o.flare ?? 0.35, o.spin ?? 0.8, o.r0 ?? 0.45], fn: (f) => {
+    a: [0, 0.01, r, 1], b: [sheath ? 1 : 0, o.flare ?? 0.35, o.spin ?? 0.8, o.r0 ?? 0.6], fn: (f) => {
       const a = src(), b = dst(); f.mesh.position.copy(a); f.mesh.lookAt(_e.copy(b)); f.A.w = Math.max(0.3, a.distanceTo(b));
       f.A.x = Math.min(0.98, ease.in(seg(f.t, dur - 0.05, dur + out))); f.A.y = Math.max(f.A.x + 0.01, ease.out(seg(f.t, 0, travel * 1.2)));
       f.A.z = r * (1 + 0.7 * Math.exp(-f.t * 9) + Math.sin(f.t * 30) * 0.05) * (1 - 0.6 * seg(f.t, dur - 0.1, dur + out));
@@ -109,7 +109,7 @@ function geyser(C, p, r, h, life, pal) {
 export default async function hydropump(C) {
   const S = C.S, A = C.A, D = C.D, G = C.G, M = C.M, pal = G ? ABYSS : DEEP;
   const ch = 1.05, br = 0.18, travel = 0.2, dur = G ? 1.45 : 1.3, tail = 0.85, total = ch + br + dur + tail;
-  const r = (0.75 + 0.2 * C.ka) * M, ra = K.radOf(A), rd = K.radOf(D), lift = G ? 1.0 : 0;
+  const r = (0.8 + 0.3 * C.ka) * M, ra = K.radOf(A), rd = K.radOf(D), lift = G ? 1.0 : 0;
   const src = K.muzzle(C, 0.6 + r * 0.9);
 
   // ---- windup: the tide gathers ----
@@ -117,7 +117,7 @@ export default async function hydropump(C) {
   cine(C, { on: 'A', dur: ch + br, pad: 1.2 * M, top: 1.0 + lift, lead: 0.6, e: ease.io, from: { ang: 1.5, pitch: 0.3, fov: 46, zoom: 0.85, roll: -0.05 }, to: { ang: 0.95, pitch: -0.08, fov: 42, zoom: 1.05, roll: 0.09 } });
   const dome = K.sky(C, total + 0.2, SKY, { style: 'storm', spin: 2.5, src: V(-1, 0.25, -C.dir.z * 0.6), alpha: 0.88 });
   sound('sig-hydro-charge');
-  K.maelstrom(S, C.home, (ra + 4) * M, ch + br + dur, { pal, spin: 4, arms: 6 });
+  const pool = K.maelstrom(S, C.home, (ra + 3.5) * M, ch + br + 0.7, { pal, spin: 4, arms: 6 });
   if (G) K.grandSeal(S, C.home, (ra + 2.2) * M, ch + br + 0.4, { pal: FOAM, n: 8, spin: -1.5, op: 0.7 });
   crown(S, C.home, ra + 2.2, 1.8 * M, { pal, life: 0.9, glow: 0.6 });
   vortex(S, C.home, ra + 1.1, K.topOf(A) + 2.5 + lift, ch + 0.3, { n: lod(3, 2), w: 0.16 * M, pal, r1: ra * 0.9, turns: 1.1, glow: 0.9, spin: 9 });
@@ -128,7 +128,7 @@ export default async function hydropump(C) {
   const nP = lod(G ? 7 : 5, 3);
   for (let i = 0; i < nP; i++) {
     // fanned out behind the attacker, away from the lens
-    const an = lerp(1.9, 4.6, i / (nP - 1)), d = (ra + 2.4) * (G ? 1.2 : 1);
+    const an = lerp(2.5, 4.7, i / (nP - 1)), d = (ra + 2.2 + K.reachOf(A, C.dir.clone().negate()) * 0.5) * (G ? 1.2 : 1);
     const foot = C.at(Math.cos(an) * d, Math.sin(an) * d, 0);
     const hgt = K.topOf(A) + 2 + rand(0, 1.5) + lift, delay = (i / nP) * 0.45;
     later(C, delay, () => {
@@ -160,14 +160,13 @@ export default async function hydropump(C) {
   cine(C, { on: 'both', dur: travel + 0.55, pad: 0.8, topA: lift + 0.5, recoil: 1.2, pts: room, from: { ang: 0.85, pitch: 0.14, fov: 52, zoom: 1.1, roll: -0.1 }, to: { ang: 0.35, pitch: 0.03, fov: 46, zoom: 1.05, roll: -0.04 } });
   K.release(C, a0, FOAM, 1.1); dome.C.x = 0.4;
   const dst = () => end;
-  torrent(S, src, dst, r, dur, { pal, travel });
-  torrent(S, src, dst, r * 1.4, dur, { pal, travel, sheath: true, flare: 0.6, spin: -1.2, glow: 1 });
-  const nS = lod(G ? 5 : 3, 2);
+  const jets = [torrent(S, src, dst, r, dur, { pal, travel }), torrent(S, src, dst, r * 1.4, dur, { pal, travel, sheath: true, flare: 0.6, spin: -1.2, glow: 1 })];
+  const nS = lod(G ? 4 : 3, 2), parts = [pool], live = V().copy(a0);
+  during(C, dur + 0.3, () => live.copy(src()));
   for (let i = 0; i < nS; i++) {
-    const ph = (i / nS) * TAU, live = V().copy(a0);
-    during(C, dur + 0.3, () => live.copy(src()));
-    ribbon(S, helix(line(live, end), a0, end, r * 0.9, r * 2.1, 2.2, ph, -18), { st: i % 2 ? R.line : R.silk, pal: i % 2 ? FOAM : pal, c2: 0xffffff, w: r * 0.13, prof: PROF.leaf, n: 64, I: 1.1, life: dur + 0.3,
-      fn: (rb, k, t) => { rb.b = ease.out(seg(t, 0, travel * 1.2)); rb.a = ease.in(seg(t, dur - 0.05, dur + 0.3)); } });
+    const ph = (i / nS) * TAU;
+    parts.push(ribbon(S, helix(line(live, end), a0, end, r * 1.0, r * 1.9, 1.1 + i * 0.2, ph, -14), { st: i % 2 ? R.line : R.silk, pal: i % 2 ? FOAM : pal, c2: 0xffffff, w: r * (i % 2 ? 0.1 : 0.24), prof: PROF.leaf, n: 64, I: 1.1, life: dur + 0.3,
+      fn: (rb, k, t) => { rb.b = ease.out(seg(t, 0, travel * 1.2)); rb.a = ease.in(seg(t, dur - 0.05, dur + 0.3)); } }));
   }
   if (G) for (const sd of [-1, 1]) { // twin flanking torrents
     const s0 = () => C.mid().add(V(sd * (ra + 1.2), 1.2, 0)).addScaledVector(C.dir, -0.5), q = s0();
@@ -176,10 +175,11 @@ export default async function hydropump(C) {
       fn: (f) => { f.path(s0(), end, c1, c2); f.win(ease.in(seg(f.t, dur - 0.05, dur + 0.3)), ease.out(seg(f.t, 0.1, 0.5))); f.ero = seg(f.t, dur, dur + 0.3) * 0.8; } });
     ribbon(S, bez3(q, c1, c2, end), { st: R.line, pal: FOAM, w: 0.5, life: 0.6, win: 0.5 });
   }
-  for (let i = 0; i < 6; i++) later(C, i * (dur / 6), () => { const u = 0.1 + (i % 3) * 0.25; wave(S, a0.clone().lerp(end, u), r * (2.4 + u * 1.4), { pal: FOAM, face: T, life: 0.4, w: 0.05 }); });
+  let flowing = true;
+  for (let i = 0; i < 6; i++) later(C, i * (dur / 6), () => { if (!flowing) return; const u = 0.1 + (i % 3) * 0.25; wave(S, a0.clone().lerp(end, u), r * (2.2 + u * 1.2), { pal: FOAM, face: T, life: 0.4, w: 0.05 }); });
   S.emit(dur, 120, () => { const an = rand(0, TAU), q = a0.clone().lerp(end, rand(0.05, 0.95)).addScaledVector(X, Math.cos(an) * r * 1.2).addScaledVector(Y, Math.sin(an) * r * 1.2); drops(S, q, 1.4, 12, { dir: T, spread: 0.35, up: 2, s: 0.1, life: 0.6 }); });
   S.emit(dur, 16, () => mist(S, C.at(C.dist * rand(0.2, 1), rand(-1, 1), 0.4), 1.4, { s: 1.3, sp: 4, a: 0.35 }));
-  K.screen(S, 'streak', dur, { pal: FOAM, dir: C.dir, op: 0.5, inner: 0.5 });
+  parts.push(K.screen(S, 'streak', dur, { pal: FOAM, dir: C.dir, op: 0.5, inner: 0.5 }));
   crown(S, C.home, ra + 2.5, 1.6, { pal, life: 0.7 });
   K.shock(S, C.home, 8, { pal: FOAM, face: 'ground' });
   glowAt(S, C.at(C.dist / 2), 10, { pal, ground: true, life: dur + 0.4, glow: 0.9 });
@@ -192,8 +192,8 @@ export default async function hydropump(C) {
   if (!hit) {
     splash(S, C.missed ? end.clone().setY(0.5) : p, 1.2, { pal, dir: C.dir });
     await K.sustain(C, 0.5, pal, { shake: 0.3 });
-    for (const f of S.list) if (f.mat?.name?.startsWith('drake-sig-') && /torrent|spray/.test(f.mat.name)) f.t = Math.max(f.t, dur);
-    g = 0; drop(); dome.t = Math.max(dome.t, dome.life - 0.5);
+    for (const f of jets) f.t = Math.max(f.t, dur);
+    g = 0; drop(); flowing = false; for (const f of parts) if (f.kill) f.kill(); else f.dead = true; dome.t = Math.max(dome.t, dome.life - 0.5);
     return K.finish(C, 0.5, { tint: 0xc0dcff, tintK: 0.4 });
   }
   dome.C.x = 0.5;
@@ -229,12 +229,12 @@ export default async function hydropump(C) {
   K.shockWall(S, C.dh, 12 * M, 2.4 * M, { pal, life: 0.8 });
   K.screen(S, 'focus', 0.5, { pal: FOAM, at: p, op: 0.7 });
   glintLine(S, p, 12, { pal: FOAM, life: 0.4, h: 0.1 });
-  drops(S, p, 120, 20, { up: 9, s: 0.14, life: 1.8, jit: 1.5 });
+  drops(S, p, 90, 18, { up: 9, s: 0.12, life: 1.8, jit: 1.5 });
   mist(S, C.dh.clone().setY(1), 8, { s: 2.2, r: 3, sp: 8, l: 1.4, a: 0.4 });
-  S.after(0.2, () => { const q = V(C.dh.x, H * 0.8, C.dh.z); crown(S, q, 4.5 * M, 3 * M, { pal, life: 0.8, dir: V(0, -1, 0) }); tendrils(S, q, lod(7, 4), 6 * M, { pal, r: 0.45, life: 0.8, up: 0.4 }); });
-  if (G) for (let i = 0; i < 5; i++) { const an = (i / 5) * TAU + 0.6; S.after(0.06 * i, () => geyser(C, C.dh.clone().add(V(Math.cos(an) * 4.5 - 1, 0, Math.sin(an) * 4.5)), 0.7, H * 0.6, 1, pal)); }
+  S.after(0.2, () => { const q = V(C.dh.x, H * 0.8, C.dh.z); crown(S, q, 4.5 * M, 3 * M, { pal, life: 0.8, dir: V(0, -1, 0) }); tendrils(S, q, lod(6, 3), 4.5 * M, { pal, r: 0.4, life: 0.8, up: 0.5 }); });
+  if (G) for (let i = 0; i < 4; i++) { const an = Math.PI * (0.6 + i * 0.27); S.after(0.06 * i, () => geyser(C, C.dh.clone().add(V(Math.cos(an) * 5, 0, Math.sin(an) * 5)), 0.6, H * 0.55, 1, pal)); }
   // rain falls out of the burst
-  S.emit(1.2, 90, () => S.P.add(SH.drop, V(C.dh.x + rand(-7, 7), rand(7, 11), C.dh.z + rand(-7, 7)), V(0, -14, 0), { c: 0x9fdcff, s: 0.06, life: 1, g: 10, str: 0.04, I: 0.6, floor: 2 }));
+  S.emit(1.2, 70, () => S.P.add(SH.drop, V(C.dh.x + rand(-7, 2), rand(7, 11), C.dh.z + rand(-6, 6)), V(0, -14, 0), { c: 0x9fdcff, s: 0.04, life: 1, g: 10, str: 0.04, I: 0.6, floor: 2 }));
   glints(S, p.clone().setY(3), 30, 6, { pal: FOAM, over: 1.2, s: 0.45 });
   await K.finish(C, tail, { toss: G ? 3.2 : 2.4, tint: 0xc0dcff, tintK: 0.4 });
 }

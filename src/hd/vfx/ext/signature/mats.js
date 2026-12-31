@@ -168,12 +168,12 @@ void main(){
     vec2 q = vec2(sw/TAU, r*.6+T*.5);
     vec4 n = texture2D(uTex, vec2(q.y, q.x*2.));
     float arms = sin(sw*uA.z + n.r*3.)*.5+.5;
-    float f = arms*.6 + (n.b-.5)*.9 + (n.r-.5)*.5 - .25 - uEro.x;
+    float f = arms*.5 + (n.b-.5)*1.1 + (n.r-.5)*.6 - .32 - uEro.x;
     float mask = (1.-smoothstep(.6,1.,r+(n.r-.5)*.3))*smoothstep(.05,.3,r);
     float cov = aa(0., f);
-    c = ramp4(f*1.6+.1+(1.-r)*.3, uC0,uC1,uC2,uC3);
-    a = max(cov*.8, .35*(1.-uEro.x))*mask; c = mix(uC0, c, cov);
-    g = c*cov*mask*I*.35;
+    c = ramp4(f*1.3+(1.-r)*.25, uC0,uC1,uC2,uC3);
+    a = max(cov*.75, .4*(1.-uEro.x))*mask; c = mix(uC0*.6, c, cov);
+    g = c*cov*mask*I*.2;
   } else if (kind==1) { // heavy shockwave with a torn wake
     float n = texture2D(uTex, vec2(u*3.+uA.z, r*.5-k*.5)).r;
     float s = texture2D(uTex, vec2(u*4.+uA.z, r*.3-k)).b;

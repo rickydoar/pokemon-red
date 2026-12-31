@@ -5,7 +5,7 @@ import { addSfx, sfx } from '../../../../audio.js';
 const rigs = new WeakMap();
 function rigFor(ctx, out) {
   let R = rigs.get(ctx); if (R) return R;
-  const bus = ctx.createGain(); bus.gain.value = 0.8; bus.connect(out);
+  const bus = ctx.createGain(); bus.gain.value = 0.5; bus.connect(out);
   const len = Math.floor(ctx.sampleRate * 2.2), ir = ctx.createBuffer(2, len, ctx.sampleRate);
   for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 3; }
   const verb = ctx.createConvolver(); verb.buffer = ir; const wet = ctx.createGain(); wet.gain.value = 0.35; verb.connect(wet).connect(bus);
@@ -72,12 +72,13 @@ function voice(A) {
 }
 
 /** Register a sound: defineSound('sig-x', (v) => { v.boom(); v.tone(...); v.noise(...); }). */
-export function defineSound(name, fn) { addSfx(name, (A) => fn(voice(A))); }
-export function play(name) { try { sfx(name); } catch (e) { /* audio is optional */ } }
+export const SOUNDS = [];
+export function defineSound(name, fn) { SOUNDS.push(name); addSfx(name, (A) => fn(voice(A))); }
+export function play(name) { try { sfx(name); } catch (e) { console.warn('sound', name, e); } }
 
 defineSound('sig-rise', (v) => v.rise(1.0));
 defineSound('sig-boom', (v) => v.boom(1));
 defineSound('sig-thud', (v) => v.boom(0.6, 0, 0.6));
-defineSound('sig-glint', (v) => { v.tone(2600, 0.5, { vol: 0.08 }); v.tone(3900, 0.4, { vol: 0.05, at: 0.03 }); v.noise(0.25, { hp: 6000, vol: 0.12 }); });
-defineSound('sig-whoosh', (v) => { v.noise(0.45, { bp: 400, fto: 3500, q: 1.2, vol: 0.45, att: 0.15 }); v.tone(200, 0.3, { to: 60, vol: 0.2 }); });
+defineSound('sig-glint', (v) => { v.tone(2600, 0.5, { vol: 0.16 }); v.tone(3900, 0.4, { vol: 0.1, at: 0.03 }); v.noise(0.25, { hp: 6000, vol: 0.2 }); });
+defineSound('sig-whoosh', (v) => { v.noise(0.45, { bp: 400, fto: 3500, q: 0.8, vol: 0.9, att: 0.15 }); v.tone(200, 0.3, { to: 60, vol: 0.2 }); });
 defineSound('sig-rumble', (v) => { v.noise(1.4, { lp: 220, fto: 90, vol: 0.8, att: 0.2, hold: 0.8 }); v.tone(48, 1.3, { vol: 0.4, att: 0.2, hold: 0.7, am: 11 }); });
