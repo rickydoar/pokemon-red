@@ -216,6 +216,14 @@ export async function playMove(B, A, D, mv, surge, impact, outcome) {
       fx.add(w, 1.5, (q, k) => { q.position.lerpVectors(s0, s1, k); q.position.y = -0.5; mat.uniforms.t.value = k * 1.5; mat.uniforms.o.value = Math.sin(Math.min(1, k * 1.0 + 0.05) * Math.PI) ** 0.5; for (let i = 0; i < 10; i++) { const p = q.position.clone().addScaledVector(side, rand(-9, 9)).addScaledVector(dir, 1); p.y = rand(3, 6.5) * K; motif(fx, 'water', p, 1, 5, 1.5); } });
       await wait(0.75); B.shot('impact', A, D); burstHit(); motif(fx, 'water', d0, 120, 14, 1.5); fx.ring(groundD, 0x80d0ff, 12, 1); await wait(0.6); await back(0.2); break;
     }
+    case 'splash': {
+      B.shot('attack', A, D);
+      for (let i = 0; i < 3; i++) {
+        await anim(0.4, (k) => { o.position.y = home.y + Math.sin(k * Math.PI) * (1.1 - i * 0.3); o.rotation.z = Math.sin(k * Math.PI) * (i % 2 ? -0.8 : 0.8); }, ease.lin);
+        sfx('water'); motif(fx, 'water', home.clone().setY(0.3), 16, 5); fx.ring(home.clone().setY(0.1), 0x80d0ff, 2.5, 0.5);
+      }
+      o.rotation.z = 0; impact(); break;
+    }
     case 'buff': {
       B.shot('attack', A, D); sfx('buff'); fx.pillar(home, 0xff8040, A.r + 0.4, 1.1, 6); fx.ring(home.clone().setY(0.1), 0xffa060, 4, 0.7);
       await anim(0.9, (k) => { for (let i = 0; i < 4; i++) { const an = rand(0, 6.28); fx.glow.spawn(home.clone().add(V3(Math.cos(an) * (A.r + 0.3), 0.2, Math.sin(an) * (A.r + 0.3))), V3(0, rand(4, 8), 0), { c: 0xffb060, c2: 0xff3020, I: 4, size: 0.4, life: 0.6 }); } A.c.flash(0xff8040, Math.sin(k * Math.PI) * 0.35); });

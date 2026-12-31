@@ -125,7 +125,7 @@ export const OLDER = {
   onix: [null, '26:crunch 32:ironhead 38:earthquake 44:stoneedge', 'crunch ironhead stoneedge dragonbreath ancientpower earthpower strength'],
   staryu: [null, '24:surf 30:psychic 36:icebeam', 'psychic icebeam blizzard dazzlinggleam'],
   starmie: [null, '26:psychic 32:icebeam 40:hydropump', 'triattack flashcannon hyperbeam'],
-  gyarados: [null, '28:waterfall 32:crunch 38:dragonbreath 44:hurricane', 'waterfall crunch dragonbreath twister icebeam hurricane stoneedge ironhead darkpulse takedown hyperbeam'],
+  gyarados: [null, '30:icebeam 36:hydropump 42:stoneedge 50:hyperbeam', 'waterfall crunch dragonbreath twister icebeam hurricane stoneedge ironhead darkpulse takedown hyperbeam'],
   omanyte: [[40, 'omastar'], '24:ancientpower 32:surf', 'ancientpower icebeam blizzard earthpower'],
   kabuto: [[40, 'kabutops'], '24:slash 30:waterfall', 'slash waterfall ancientpower stoneedge gigadrain aerialace'],
 };
