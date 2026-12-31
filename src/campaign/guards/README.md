@@ -22,7 +22,7 @@ Guards at the entrances to later routes check the traveller's badges and keep th
 - `posts.js`: where each guard stands and what they say. Positions are relative to the exit.
 - `story.js`: dialogue, halting and greeting. Runs in Node too.
 - `live.js`: places the guards, walks them aside and notices a traveller walking up.
-- `guide.js`: points the objective at the missing badge when a goal lies behind a shut guard.
+- `guide.js`: writes the badge and where its Gym is beneath every Gym objective. When a goal lies behind a shut guard, it turns the objective toward the missing badge and names that badge in the title.
 
 ## Rules
 

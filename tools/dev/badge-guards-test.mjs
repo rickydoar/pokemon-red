@@ -1,4 +1,4 @@
-// Badge guards in the running game: refusal, passage, old saves, fast travel and the objective arrow.
+// Badge guards in the running game: refusal, passage, old saves, fast travel and the written objective.
 // node tools/dev/shot.mjs '?debug' /tmp/bg tools/dev/badge-guards-test.mjs --w 480 --h 270
 export default async ({ eval: ev, step }) => {
   await step(0.2);
@@ -11,6 +11,7 @@ export default async ({ eval: ev, step }) => {
     const { LEADER, canTravel } = await import('/src/campaign/guards/rules.js');
     const { isOpen } = await import('/src/campaign/guards/story.js');
     const { barrierTo } = await import('/src/campaign/guards/guide.js');
+    const { campaignObjective } = await import('/src/campaign/story.js');
     const { debugStage } = await import('/src/campaign/debug.js');
     const { portalsOf, portalOpen } = await import('/src/campaign/route.js');
     const { objective } = await import('/src/story.js');
@@ -163,50 +164,51 @@ export default async ({ eval: ev, step }) => {
     const why = barrier(places().find((p) => p.id === 'k_route12'));
     ok(/Rainbow Badge/.test(why), 'map names the missing badge', why);
 
-    // ---------- objective arrow ----------
+    // ---------- written objective ----------
     await load(make('cut'), 'world', 0, 150);
     for (const s of STEPS) {
       const S = make(s.flag);
       G.S = S;
       const o = objective();
-      ok(!barrierTo(o) && !/opens the way/.test(o.side || ''), `objective for ${s.flag} is untouched`, o);
+      const base = campaignObjective(), L = s.badge && LEADER[s.badge];
+      ok(!barrierTo(o) && o.t === base.t && o.area === base.area && o.x === base.x && o.z === base.z, `objective for ${s.flag} keeps its goal`, o);
+      if (L) ok(o.side?.includes(L.name) && o.side.includes(L.where) && (!base.side || o.side.includes(base.side)), `objective for ${s.flag} names the ${L.name} and its Gym`, o);
+      else ok(o.side === base.side, `objective for ${s.flag} is unchanged`, o);
     }
-    const all = (...ks) => (S) => ks.forEach((k) => (S.flags[k] = 1));
-    for (const [st, edit, area, want] of [
-      ['erika', all('scope', 'flute'), 'k_lavender', 'cel_gym'],
-      ['erika', all('scope', 'flute'), 'tower1', 'cel_gym'],
-    ]) {
-      await load(make(st, edit), area);
-      const o = objective();
-      ok(!barrierTo(o) && (!want || o.area === want), `redirected objective from ${area} at ${st} -> ${o.t}`, o);
+    for (const area of ['k_lavender', 'tower1']) {
+      await load(make('erika'), area); await DBG.adv(1);
+      const hud = [document.querySelector('.ot').textContent, document.querySelector('.os').textContent];
+      ok(hud[0] && hud[1].includes('Rainbow Badge') && hud[1].includes('Celadon Gym') && hud[1].includes('Optional'), `HUD names the Rainbow Badge and its Gym in ${area}`, hud);
     }
     // In ordinary play the current step is never behind a guard, so hand the guide goals that are.
     const { guideObjective } = await import('/src/campaign/guards/guide.js');
     await load(make('erika'), 'k_lavender');
     let o = guideObjective({ t: 'x', area: 'k_saffron', x: 0, z: 0 });
-    ok(o.area === 'cel_gym', 'Saffron goal without Rainbow or Soul leads to Erika first', o);
-    await load(make('erika', all('scope', 'flute')), 'hideout2');
-    o = objective();
-    ok(!barrierTo(o) && !/Snorlax/.test(o.t), 'redirected objective leads out of the hideout', o);
+    ok(o.area === 'cel_gym' && o.t.includes('Rainbow Badge') && /Gym/.test(o.side), 'Saffron goal without Rainbow or Soul leads to Erika first', o);
+    await load(make('erika'), 'hideout2');
+    o = guideObjective({ t: 'Wake the Snorlax', area: 'k_route12', x: 0, z: 0 });
+    ok(!barrierTo(o) && /Rainbow Badge/.test(o.t) && !/Snorlax/.test(o.t), 'redirected objective leads out of the hideout', o);
     await load(make('koga'), 'k_fuchsia');
     o = guideObjective({ t: 'x', area: 'k_cinnabar', x: 0, z: 0 });
-    ok(o.area === 'fuch_gym', 'Cinnabar goal without Soul leads to Koga', o);
+    ok(o.area === 'fuch_gym' && o.t.includes('Soul Badge') && /Gym/.test(o.side), 'Cinnabar goal without Soul leads to Koga', o);
     await load(make('silph'), 'k_fuchsia');
     o = guideObjective({ t: 'x', area: 'k_cinnabar', x: 0, z: 0 });
-    ok(o.area === 'silph1', 'Cinnabar goal without Marsh leads to Silph Co.', o);
+    ok(o.area === 'silph1' && o.t.includes('Marsh Badge') && /Gym/.test(o.side), 'Cinnabar goal without Marsh leads to Silph Co.', o);
     await load(make('sabrina'), 'k_fuchsia');
     o = guideObjective({ t: 'x', area: 'k_cinnabar', x: 0, z: 0 });
-    ok(o.area === 'saff_gym', 'Cinnabar goal without Marsh leads to Sabrina', o);
+    ok(o.area === 'saff_gym' && o.t.includes('Marsh Badge') && /Gym/.test(o.side), 'Cinnabar goal without Marsh leads to Sabrina', o);
     await load(make('brock'), 'world', 10, -190);
+    ok(/Boulder Badge.*Pewter Gym/.test(objective().side), 'first-chapter objective names the Boulder Badge', objective());
     o = guideObjective({ t: 'x', area: 'cave', x: 0, z: 0 });
-    ok(o.area === 'p_gym', 'Mt. Moon goal without Boulder leads to Brock', o);
+    ok(o.area === 'p_gym' && o.t.includes('Boulder Badge') && /Gym/.test(o.side), 'Mt. Moon goal without Boulder leads to Brock', o);
     await load(make('misty'), 'world', 292, -200);
+    ok(/Cascade Badge.*Cerulean Gym/.test(objective().side), 'first-chapter objective names the Cascade Badge', objective());
     o = guideObjective({ t: 'x', area: 'cottage', x: 0, z: 0 });
-    ok(o.area === 'c_gym', 'cottage goal without Cascade leads to Misty', o);
-    // the autopilot follows a redirected arrow
-    await load(make('erika', all('scope', 'flute')), 'k_celadon', -20, 66);
+    ok(o.area === 'c_gym' && o.t.includes('Cascade Badge') && /Gym/.test(o.side), 'cottage goal without Cascade leads to Misty', o);
+    // the autopilot still follows an objective that carries the badge note
+    await load(make('erika'), 'k_celadon', -20, 66);
     for (let i = 0; i < 6 && G.area.id === 'k_celadon'; i++) { await DBG.auto(10); await settle(); }
-    ok(G.area.id === 'cel_gym', 'autopilot follows the redirected arrow', G.area.id);
+    ok(G.area.id === 'cel_gym', 'autopilot follows the annotated objective', G.area.id);
 
     ok(!G.errors?.length, 'no script errors', G.errors);
     return out;
@@ -214,5 +216,5 @@ export default async ({ eval: ev, step }) => {
   console.log(res.join('\n'));
   const bad = res.filter((l) => l.startsWith('FAIL')).length;
   console.log(bad ? `FAILED ${bad}` : `PASS ${res.length} checks`);
-  if (bad) process.exitCode = 1;
+  if (bad) throw new Error(`${bad} checks failed`);
 };

@@ -10,11 +10,11 @@ import { AREAS } from '../registry.js';
 export const LEADERS = [
   { badge: 'boulder', name: 'Boulder Badge', flag: 'brock', who: 'Brock', gym: 'the Pewter Gym', where: 'on the west side of Pewter City', goal: { t: 'Defeat Brock at the Pewter Gym', area: 'p_gym', x: 0, z: -9.5 } },
   { badge: 'cascade', name: 'Cascade Badge', flag: 'misty', who: 'Misty', gym: 'the Cerulean Gym', where: 'on the northwest side of Cerulean City', goal: { t: 'Defeat Misty at the Cerulean Gym', area: 'c_gym', x: 0, z: -9.5 } },
-  { badge: 'thunder', name: 'Thunder Badge', flag: 'surge', who: 'Lt. Surge', gym: 'the Vermilion Gym', where: 'in the port of Vermilion City', needs: ['cut'] },
+  { badge: 'thunder', name: 'Thunder Badge', flag: 'surge', who: 'Lt. Surge', gym: 'the Vermilion Gym', where: 'on the west side of Vermilion City', needs: ['cut'] },
   { badge: 'rainbow', name: 'Rainbow Badge', flag: 'erika', who: 'Erika', gym: 'the Celadon Gym', where: 'in the garden on the south side of Celadon City', needs: ['cut'] },
   { badge: 'soul', name: 'Soul Badge', flag: 'koga', who: 'Koga', gym: 'the Fuchsia Gym', where: 'in the southwest of Fuchsia City', needs: ['scope', 'flute', 'snorlax'] },
   { badge: 'marsh', name: 'Marsh Badge', flag: 'sabrina', who: 'Sabrina', gym: 'the Saffron Gym', where: 'in the northeast of Saffron City', needs: ['tea', 'silph'] },
-  { badge: 'volcano', name: 'Volcano Badge', flag: 'blaine', who: 'Blaine', gym: 'the Cinnabar Gym', where: 'beneath the volcano on Cinnabar Island', needs: ['scope', 'flute', 'snorlax', 'surf', 'secretkey'] },
+  { badge: 'volcano', name: 'Volcano Badge', flag: 'blaine', who: 'Blaine', gym: 'the Cinnabar Gym', where: 'beneath the volcano on the west side of Cinnabar Island', needs: ['scope', 'flute', 'snorlax', 'surf', 'secretkey'] },
   { badge: 'earth', name: 'Earth Badge', flag: 'giovanni', who: 'the mysterious leader', gym: 'the Viridian Gym', where: 'in the northwest corner of Viridian City', needs: ['surge', 'erika', 'koga', 'sabrina', 'blaine'] },
 ];
 export const LEADER = Object.fromEntries(LEADERS.map((l) => [l.badge, l]));
