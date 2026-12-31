@@ -49,7 +49,7 @@ export const api = {
   sign(area, id, at, title, text, yaw = 0) { return api.npc(area, id, 'Sign', null, at, { prop: 'sign', text: title, yaw, talk: () => say('', text) }); },
 
   /**
-   * A trainer. o: heal, must (unavoidable within `must` metres, default 6), gone (leaves after losing),
+   * A trainer. o: must (unavoidable within `must` metres, default 6), gone (leaves after losing),
    * turn, sight, smart, prize, biome, when, then, boss.
    */
   trainer(area, id, name, look, at, team, pre, post, after, o = {}) {
@@ -85,11 +85,11 @@ export const api = {
       await K.gotBadge(s.badge, BADGES.find((b) => b[0] === s.badge)[1].replace(' Badge', ''));
       if (s.tm) await api.item(s.tm);
       for (const g of s.gift || []) await api.item(...g);
-      api.heal(); api.mark(s.id);
+      api.mark(s.id);
       await s.then?.();
     } });
   },
-  /** A boss who must be beaten once. spec: { area, id, flag, name, title, look, at, team, biome, intro, win, after, tr, when, then, must, heal }. */
+  /** A boss who must be beaten once. spec: { area, id, flag, name, title, look, at, team, biome, intro, win, after, tr, when, then, must, heal (Elite Four only) }. */
   boss(s) {
     const k = s.flag || s.id, p = pos(s.at);
     const run = async () => {

@@ -37,7 +37,7 @@ export function routeStory(api) {
   trainer(A, 'lav_t5', 'Gambler Lou', 'gambler', P.t_gambler, [['voltorb', 23], ['growlithe', 24]],
     'Double or nothing, kid! I bet my last coin you can\'t beat me.',
     'Nothing it is, then.',
-    'I\'d bet on the weather next, but the weather cheats.', { heal: 1, prize: 3000 });
+    'I\'d bet on the weather next, but the weather cheats.', { prize: 3000 });
 
   api.npc(A, 'lav_cook', 'Camp Cook Mabel', 'elle', P.camper, { talk: async () => {
     await say('Camp Cook Mabel', 'Sit a moment. Nobody passes my fire hungry, and that goes for Pokémon too.');

@@ -43,13 +43,13 @@ export default function story(api) {
     'I packed six outfits for a one-day cruise.');
   fight('ssc', 'Sailor Duncan', 'sailor', AT.t3, [['machop', 20], ['tentacool', 21]],
     'Ahoy! Nobody passes this hall without a scrap!', 'Man overboard!',
-    'Need a breather? The cabin right here has the softest bunk on board.', { must: 5, heal: 1 });
+    'Need a breather? The cabin right here has the softest bunk on board.', { must: 5 });
   fight('ssd', 'Sailor Flynn', 'sailor2', AT.t4, [['machop', 21], ['psyduck', 21]],
     'Sea legs check! Let\'s see if you can stand and fight.', 'I\'m the one who fell over.',
     'We swab this deck twice a day. Worth it.');
   fight('sse', 'Ace Trainer Cora', 'cooltrainer', AT.t5, [['kadabra', 21], ['raticate', 21]],
     'Some loudmouth just beat me. I need a win to feel better!', 'Not feeling better.',
-    'That loudmouth is waiting up at the bow. Avenge me!', { heal: 1 });
+    'That loudmouth is waiting up at the bow. Avenge me!');
 
   // ---------- rival ----------
   const R = 'verm_rival';
@@ -68,7 +68,6 @@ export default function story(api) {
     await say('{rival}', 'Tch. The deck was rocking, that\'s all.', 'I\'ve caught dozens of Pokémon already. Try to keep up. Smell ya later!');
     await walk(api, R, 4, -50, 7); await walk(api, R, 2, -36, 8);
     api.mark(R);
-    api.heal(); api.toast('Your Pokémon caught their breath. Team healed!');
   };
   const waiting = () => !flag(R) && !flag('cut');
   api.npc(A, R, '{rival}', 'blue', AT.rival, { when: waiting, talk: rival, trigger: 1 });

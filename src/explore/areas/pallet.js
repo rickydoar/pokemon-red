@@ -157,13 +157,13 @@ export default {
     { id: 'pallet_shrine', at: [-36.8, 128.4], name: 'shrine', spot: true, label: 'Visit shrine', r: 3, clear: 1.5, script: shrine },
     {
       id: 'pallet_kip', at: [49.6, 121.3], yaw: face(49.6, 121.3, 50.5, 117), name: 'Youngster Kip', look: 'kid5', clear: 1.5,
-      team: [['rattata', 3], ['pidgey', 3]], smart: 0.15, heal: true,
+      team: [['rattata', 3], ['pidgey', 3]], smart: 0.15,
       pre: 'Hey! Nobody walks past my favorite lake without a battle!', post: 'Whoa, you\'re good! And you only just started?',
       after: 'I come here every day to skip stones. My record is four.',
     },
     {
       id: 'pallet_poppy', at: [61.5, 76.3], yaw: face(61.5, 76.3, 60, 80), name: 'Lass Poppy', look: 'lass4', clear: 1.5,
-      team: [['oddish', 4], ['spearow', 5]], smart: 0.25, heal: true,
+      team: [['oddish', 4], ['spearow', 5]], smart: 0.25,
       pre: 'You took the scenic route too? Then let\'s have a scenic battle!', post: 'Oh no! I was too busy admiring the view.',
       after: 'From up here you can see all the way back to Pallet Town.',
     },

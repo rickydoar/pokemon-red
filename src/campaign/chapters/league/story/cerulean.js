@@ -18,7 +18,7 @@ export function install(api) {
   api.spot(A, 'lg_notes', 'Read notes', P.notes, () => say('', 'A torn page from a field journal.', '"It spoke without a sound. It asked me who it was. When I had no answer, the walls began to crack."'));
   api.spot(A, 'lg_relic', 'Examine wreckage', P.relic, () => say('', 'Twisted restraints of heavy steel, stamped with the Cinnabar lab seal. They were broken from the inside.'));
 
-  const o = { biome: 'cave', sight: 6, smart: 0.75, heal: 1 };
+  const o = { biome: 'cave', sight: 6, smart: 0.75 };
   K.trainer(A, 'lg_c1', 'Psychic Sable', 'psychic', P.t1, [mon('mrmime', 62), mon('hypno', 62), mon('alakazam', 64, 'psychic shadowball aurasphere recover')],
     'I foresaw a Champion walking these halls. I did not foresee losing.', 'The future is… blurry today.', 'The presence below is lonely. I can feel it even here.', o);
   K.trainer(A, 'lg_c2', 'Ace Trainer Orion', 'cooltrainer', P.t2, [mon('snorlax', 63), mon('lapras', 63), mon('arcanine', 64), mon('gengar', 64)],

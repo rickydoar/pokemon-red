@@ -102,10 +102,10 @@ export default function story(api) {
     'Something shiny was hiding in the flower bed. Did you look?');
   fight('r6a', 'Bug Catcher Teo', 'bug2', AT.t3, [['butterfree', 19], ['beedrill', 19], ['paras', 19]],
     'Hear that buzzing? That\'s my team saying hello!', 'Squashed flat.',
-    'I\'m saving up to see the S.S. Anne. From the dock. Tickets are pricey.', { heal: 1 });
+    'I\'m saving up to see the S.S. Anne. From the dock. Tickets are pricey.');
   fight('r6b', 'Jr. Trainer Wren', 'camper2', AT.t4, [['psyduck', 19], ['pidgeotto', 20]],
     'Last battle before Vermilion. Make it count!', 'Whew, you\'re ready for the big city.',
-    'The Pokémon Center is just inside the city, on your right.', { heal: 1 });
+    'The Pokémon Center is just inside the city, on your right.');
 
   api.sign(A, 'verm_s5', AT.s5, 'ROUTE 5', 'Route 5. North to Cerulean City, south to Saffron City.', N);
   api.sign(A, 'verm_sgate', AT.sGate, 'SAFFRON CITY', 'Saffron City, the shining golden land of commerce. A notice is pinned below: "Closed until further notice."', N);

@@ -31,7 +31,7 @@ import { CAMPAIGN_EXPLORE } from '../campaign/explore.js';
 //   folk: [{ id, at: [x, z], yaw?, name, look?, mon?, area?, ... }]
 //     talker   { lines: [..] }  optionally { gift: [item, n], giftMon: [species, level], giftLine, after: [..], heal, wander }
 //              `mon: species` draws a Pokémon instead of a person; `spot: true` is an invisible inspection point
-//     trainer  { team: [[species, level], ..], pre, post, after, sight?, money?, gift?, heal?, then?: async (api, f) => {} }
+//     trainer  { team: [[species, level], ..], pre, post, after, sight?, money?, gift?, then?: async (api, f) => {} }
 //     wild     { wild: [species, level], text }  a one-off encounter, drawn as that Pokémon
 //     sign     { sign: 'TITLE', text }
 //     needs / until   story flag required before this appears / that removes it. `when(api)` for custom checks
