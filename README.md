@@ -58,7 +58,8 @@ Phones and tablets get touch controls automatically. Move with the stick on the 
 - About 1 in 512 wild encounters is a super rare Pokémon that suits the area: Dratini by water, Chansey in meadows, Scyther in the forest and Tauros on open grassland. Mew turns up anywhere about once in 2048. A pillar of light marks a rare Pokémon roaming nearby. They are harder to catch, but they never flee and each failed throw improves the next.
 - Each Pokémon learns only the moves that suit it. Select a TM in the bag to see who in your party can learn it.
 - About 1 in 1024 wild Pokémon is shiny, with its own colors and a burst of sparkles. A shiny roaming in the world glints so you can spot it. Shinies keep their colors after evolving.
-- Surge charges as you fight. At 100%, arm it to make your next attack go first, never miss and deal 1.75× damage.
+- Damage follows the same rules on both sides of a battle. The same Pokémon using the same move on the same target hits equally hard for you or for an opponent.
+- Surge charges as you fight. At 100%, arm it to make your next attack go first, never miss and deal 1.75× damage. Opposing trainers build and spend Surge by the same rules. Wild Pokémon don't use it.
 - Pokémon Centers heal your team and store extras on the PC. Reaching a town unlocks its Center as a respawn and fast-travel point on the map.
 - Side paths branch off every route and inside Mt. Moon. Some loop back, some end at a reward, and a few lead to secret places. Search bushes, trees, rocks and other spots that glint for hidden items. The map keeps count of what you have found.
 - Progress is saved in `localStorage`. The game autosaves after battles and at Pokémon Centers, and you can save from the menu.

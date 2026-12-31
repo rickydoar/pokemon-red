@@ -165,7 +165,7 @@ async function card() {
 }
 export const CONTROLS = [['Move', 'WASD / Arrows'], ['Sprint', 'Shift'], ['Jump', 'Space'], ['Orbit camera', 'Drag / Q & R'], ['Zoom', 'Mouse wheel'], ['Interact', 'E / Enter'], ['Confirm', 'E / Enter / Space'], ['Back', 'Esc / X / Backspace'], ['Menu', 'Esc / Tab'], ['Party · Bag · Map', 'P · B · M'], ['Pokédex', 'X'], ['Unstick', 'U'], ['Mute', 'N'], ['Graphics', 'G'], ['Battle shortcuts', '1–6'], ['Surge', 'F']];
 const ctlList = (l) => `<dl class="ctl">${l.map(([a, b]) => `<dt>${a}</dt><dd><kbd>${b}</kbd></dd>`).join('')}</dl>`;
-const help = () => modal('Controls', 'screen helpm', () => `<div class="ctls">${ctlList(CONTROLS.slice(0, 8))}${ctlList(CONTROLS.slice(8))}</div><p class="note">${icon('bolt')}<span>Build Surge by attacking and taking hits. At 100%, arm it to make your next attack strike first for 1.75× damage.</span></p><button data-i="1" class="act">Got it</button>`, (i, a) => a.close(), { ico: 'help', kicker: 'How to play' });
+const help = () => modal('Controls', 'screen helpm', () => `<div class="ctls">${ctlList(CONTROLS.slice(0, 8))}${ctlList(CONTROLS.slice(8))}</div><p class="note">${icon('bolt')}<span>Build Surge by attacking and taking hits. At 100%, arm it to make your next attack strike first for 1.75× damage. Other trainers use Surge too.</span></p><button data-i="1" class="act">Got it</button>`, (i, a) => a.close(), { ico: 'help', kicker: 'How to play' });
 
 // ---------- map ----------
 function zoneInfo(zn, here) {

@@ -73,7 +73,7 @@ npc('lab', 'oak', 'Professor Oak', 'oak', 0, -3.5, { talk: async () => {
 npc('lab', 'rival1', '{rival}', 'blue', -2, -1.5, { yaw: 1, when: () => !flag('rival1'), talk: () => (G.S.starter ? rival1() : say('{rival}', 'Took you long enough. Go on, pick first. I\'ll just take whatever beats yours.')) });
 async function rival1() {
   await say('{rival}', 'Hold it, {name}! We\'ve both got Pokémon now. Let\'s find out who picked better.');
-  const w = await rivalFight([[rivalStarter(), 5]], { biome: 'meadow', noWhiteout: true, tr: { smart: 0.1, boss: false, prize: 200, soft: 0.5 } }); setFlag('rival1');
+  const w = await rivalFight([[rivalStarter(), 5]], { biome: 'meadow', noWhiteout: true, tr: { smart: 0.1, boss: false, prize: 200 } }); setFlag('rival1');
   await say('{rival}', w ? 'Beginner\'s luck. Next time I won\'t be holding back. See you out there!' : 'Ha! Told you. Train up and maybe I\'ll give you a rematch.'); healed(); await say('Professor Oak', 'Let me patch your partner up. Now, about that parcel at the Viridian Mart…');
 }
 talker('lab', 'aide', 'Lab Aide', 'aide', -3, 4, 'I file the Professor\'s notes. He has written more about Rattata than anyone should.', { yaw: 1 });
@@ -115,7 +115,7 @@ trainer('p_gym', 'g1', 'Jr. Trainer Flint', 'camper2', { x: 2.5, z: 1.8, yaw: -2
 npc('p_gym', 'brock', 'Brock', 'brock', 0, -9.5, { talk: async () => {
   if (flag('brock')) return say('Brock', 'The road east leads through Mt. Moon. Stay steady.');
   await say('Brock', 'I\'m Brock, leader of the Pewter Gym. My Pokémon and I were shaped by this mountain stone.', 'Show me whether your resolve is harder than rock.');
-  if (!await G.fight({ team: [['geodude', 10, ['tackle', 'rockthrow', 'harden']], ['onix', 12, ['tackle', 'rocktomb', 'screech', 'harden']]], trainer: { name: 'Leader Brock', look: 'brock', smart: 0.45, boss: true, soft: 0.65, prize: 1500 }, biome: 'rock' })) return;
+  if (!await G.fight({ team: [['geodude', 10, ['tackle', 'rockthrow', 'harden']], ['onix', 12, ['tackle', 'rocktomb', 'screech', 'harden']]], trainer: { name: 'Leader Brock', look: 'brock', smart: 0.45, boss: true, prize: 1500 }, biome: 'rock' })) return;
   setFlag('brock'); G.S.badges.push('boulder'); await say('Brock', 'I misjudged you. Your team bends where mine would break.'); await gotBadge('boulder', 'Boulder');
   await gotItem('tm_bomb'); await gotItem('revive', 1); healed(); await say('Brock', 'Use that disc from your bag to teach Rock Tomb. Marts will now stock better supplies for you.');
 } });
@@ -146,7 +146,7 @@ fossil('helix', 'dome', -4.9); fossil('dome', 'helix', -3.1);
 talker('world', 'r4', 'Hiker', 'hiker', 226, -215, 'Downhill all the way to Cerulean from here. Mind the Ekans.', { yaw: -1 });
 npc('world', 'rival3', '{rival}', 'blue', 292, -234, { yaw: 0, sight: 10, trigger: 1, when: () => !flag('rival3'), talk: async () => {
   await say('{rival}', '{name}! Still one step behind me. I just cleaned out the Gym and flattened five trainers on that bridge.', 'Let me show you what real training looks like.');
-  if (await rivalFight([['pidgeotto', 16], ['rattata', 15], ['abra', 15], [EVO[rivalStarter()] || 'ivysaur', 17]], { tr: { surge: true }, biome: 'meadow' })) { setFlag('rival3'); healed(); await say('{rival}', 'Grr. Fine. There\'s a collector named Bill out on the cape. Try not to get lost.'); }
+  if (await rivalFight([['pidgeotto', 16], ['rattata', 15], ['abra', 15], [EVO[rivalStarter()] || 'ivysaur', 17]], { biome: 'meadow' })) { setFlag('rival3'); healed(); await say('{rival}', 'Grr. Fine. There\'s a collector named Bill out on the cape. Try not to get lost.'); }
 } });
 talker('world', 'k1', 'Officer Dana', 'officer', 284, -214, 'Team Rocket has been nosing around Nugget Bridge. If a stranger offers you a job, think twice.', { yaw: 1.5 });
 talker('world', 'k2', 'Cyclist', 'cyclist', 304, -210, 'Misty\'s water team drowns most challengers. Grass and Electric moves turn the tide.', { wander: 2 });
@@ -155,7 +155,7 @@ trainer('c_gym', 'g2', 'Swimmer Coral', 'coral', { x: -3.5, z: 1.6, yaw: 0.6 }, 
 npc('c_gym', 'misty', 'Misty', 'misty', 0, -9.5, { talk: async () => {
   if (flag('misty')) return say('Misty', 'Cross Nugget Bridge and find Bill. He\'s odd, but brilliant.');
   await say('Misty', 'So you\'re the new challenger. I\'m Misty, and my strategy is simple: all-out attack with Water types.', 'Ready to get soaked?');
-  if (!await G.fight({ team: [['staryu', 17, ['waterpulse', 'swift', 'tackle', 'harden']], ['starmie', 20, ['waterpulse', 'swift', 'watergun', 'confusion']]], trainer: { name: 'Leader Misty', look: 'misty', smart: 0.55, boss: true, surge: true, prize: 2500 }, biome: 'water' })) return;
+  if (!await G.fight({ team: [['staryu', 17, ['waterpulse', 'swift', 'tackle', 'harden']], ['starmie', 20, ['waterpulse', 'swift', 'watergun', 'confusion']]], trainer: { name: 'Leader Misty', look: 'misty', smart: 0.55, boss: true, prize: 2500 }, biome: 'water' })) return;
   setFlag('misty'); G.S.badges.push('cascade'); await say('Misty', 'Whoa. You really rode that wave. Take this, you earned it.'); await gotBadge('cascade', 'Cascade'); await gotItem('tm_pulse'); await gotItem('superpotion', 3); healed();
 } });
 // ---------------- Nugget Bridge ----------------

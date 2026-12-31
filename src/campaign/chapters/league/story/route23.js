@@ -33,7 +33,7 @@ export function install(api) {
       `Remember when we fought ${flag('rival22') ? 'on Route 22' : "in Gramps's lab"} with our tiny starters? Look at us now. Eight badges each.`);
     K.act('lg_rival23', 'taunt');
     await say('{rival}', `Only one of us walks into that League as the favorite. ${DEX[api.rivalMon(2)].name} and I are going to settle which.`);
-    if (await api.rival(rivalTeam(api, 49), { biome: 'meadow', tr: { smart: 0.65, soft: 0.78 } }) !== true) return;
+    if (await api.rival(rivalTeam(api, 49), { biome: 'meadow', tr: { smart: 0.65 } }) !== true) return;
     api.setFlag('lg_rival23');
     await say('{rival}', 'What?! I had that planned down to the last move!', '…Fine. That was a warm-up. I\'m going ahead to beat the Elite Four first. Try to keep up!');
     api.sfx('whoosh');

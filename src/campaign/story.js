@@ -66,7 +66,7 @@ export const api = {
 
   /** Starts a battle. Resolves true on a win, 'caught' or 'run' for wild ones, false on a loss. */
   fight: (o) => G.fight(o),
-  rival(team, o = {}) { return G.fight({ team, trainer: { name: G.S.rival, look: 'blue', smart: 0.65, boss: true, surge: true, prize: team[team.length - 1][1] * 100, ...o.tr }, biome: o.biome, noWhiteout: o.noWhiteout }); },
+  rival(team, o = {}) { return G.fight({ team, trainer: { name: G.S.rival, look: 'blue', smart: 0.65, boss: true, prize: team[team.length - 1][1] * 100, ...o.tr }, biome: o.biome, noWhiteout: o.noWhiteout }); },
   /** A one-off wild battle. Never shiny, so it matches the model standing in the world. */
   wild(id, lv, o = {}) { return G.fight({ foes: [makeMon(id, lv, { iv: 24, shiny: false, ...o.mon })], biome: o.biome, ...o.opts }); },
 
@@ -79,7 +79,7 @@ export const api = {
       if (flag(s.id)) return say(s.name, s.after);
       if (s.before && (await s.before()) === false) return;
       await say(s.name, s.intro);
-      if (!await G.fight({ team: s.team, trainer: { name: 'Leader ' + s.name, look, smart: s.smart ?? 0.7, boss: true, surge: true, prize: lv * 150, leader: true, badge: s.badge }, biome: s.biome })) return;
+      if (!await G.fight({ team: s.team, trainer: { name: 'Leader ' + s.name, look, smart: s.smart ?? 0.7, boss: true, prize: lv * 150, leader: true, badge: s.badge }, biome: s.biome })) return;
       setFlag(s.id); if (!G.S.badges.includes(s.badge)) G.S.badges.push(s.badge);
       await say(s.name, s.win);
       await K.gotBadge(s.badge, BADGES.find((b) => b[0] === s.badge)[1].replace(' Badge', ''));
@@ -96,7 +96,7 @@ export const api = {
       if (flag(k)) return s.after && say(s.name, s.after);
       await say(s.name, s.intro);
       const team = typeof s.team === 'function' ? s.team() : s.team;
-      if (!await G.fight({ team, trainer: { name: s.title || s.name, look: s.look, smart: 0.75, boss: true, surge: true, prize: Math.max(...team.map((t) => t[1])) * 120, ...s.tr }, biome: s.biome })) return;
+      if (!await G.fight({ team, trainer: { name: s.title || s.name, look: s.look, smart: 0.75, boss: true, prize: Math.max(...team.map((t) => t[1])) * 120, ...s.tr }, biome: s.biome })) return;
       setFlag(k); if (s.heal) api.heal();
       await say(s.name, s.win); api.mark(k); await s.then?.();
     };

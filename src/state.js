@@ -1,4 +1,4 @@
-import { makeMon, calcStats } from './data.js';
+import { makeMon, calcStats, SURGE } from './data.js';
 
 // Shared runtime hub. Modules read the current game through G.
 export const G = { S: null, mode: 'boot', busy: false, auto: null, areas: {} };
@@ -7,7 +7,7 @@ const KEY = 'pokemon-red-3d-save-v1';
 
 export function newState(name = 'Red', rival = 'Blue') {
   return { v: 1, name, rival, money: 1500, party: [], box: [], bag: { potion: 3 }, flags: {}, badges: [], dex: {}, area: 'home', pos: null, yaw: Math.PI,
-    respawn: 'home', surge: 30, repel: 0, starter: null, time: 0, stats: { wins: 0, caught: 0, losses: 0 } };
+    respawn: 'home', surge: SURGE.start, repel: 0, starter: null, time: 0, stats: { wins: 0, caught: 0, losses: 0 } };
 }
 export const rivalStarter = () => ({ bulbasaur: 'charmander', charmander: 'squirtle', squirtle: 'bulbasaur' }[G.S.starter] || 'charmander');
 export const count = (id) => G.S.bag[id] || 0;
