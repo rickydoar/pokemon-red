@@ -78,7 +78,7 @@ async function rival1() {
 }
 talker('lab', 'aide', 'Lab Aide', 'aide', -3, 4, 'I file the Professor\'s notes. He has written more about Rattata than anyone should.', { yaw: 1 });
 talker('world', 't1', 'Neighbor', 'oldman', -6, 143, 'Modern Poké Balls fold space itself. In my day we just whistled and hoped.', { yaw: 1 });
-talker('world', 't2', 'Kid', 'kid', 7, 138, () => (flag('dex') ? 'Press M to check the map! The gold marker shows where you\'re headed.' : 'Race you to the gate! Well… you should probably check in with Professor Oak first.'), { yaw: -1, wander: 2 });
+talker('world', 't2', 'Kid', 'kid', 7, 138, () => (flag('dex') ? 'Press M to check the map! The red arrow shows where you are.' : 'Race you to the gate! Well… you should probably check in with Professor Oak first.'), { yaw: -1, wander: 2 });
 talker('world', 't3', 'Scout', 'scout', ...xz(along('route1', 0.3, 0), 5), 'Pokémon peek out of the tall grass. Walk into one to battle it. Push deeper into the grass and hidden ones may jump out too.', { yaw: -1.6 });
 function xz(p, dx = 0, dz = 0) { return [p.x + dx, p.z + dz]; }
 

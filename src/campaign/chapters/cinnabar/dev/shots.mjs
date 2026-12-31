@@ -26,7 +26,7 @@ export default async ({ eval: ev, step, shot, page }) => {
   }, [...list[0].slice(0, 5), flags]);
   if (!process.env.HUD) await page.addStyleTag({ content: '#ui{display:none!important}' });
   for (const [a, name, x, z, yaw, pitch, dist] of list) {
-    const r = await ev(async ([a, x, z, yaw, pitch, dist, hide]) => {
+    const r = await ev(async ([a, x, z, yaw, pitch, dist]) => {
       await DBG.load?.(a);
       const G = DBG.G, t0 = performance.now(), fresh = !G.areas[a];
       DBG.place(a, x, z, yaw);
@@ -34,11 +34,11 @@ export default async ({ eval: ev, step, shot, page }) => {
       G.npcs.forEach((n) => (n.sight = 0));
       if (pitch) G.cam.pitch = pitch; if (dist) G.cam.dist = dist;
       await DBG.adv(1.2);
-      DBG.draw(); await DBG.settled?.(); await DBG.adv(0.2); if (hide) DBG.play.beacon.obj.removeFromParent(); DBG.draw();
+      DBG.draw(); await DBG.settled?.(); await DBG.adv(0.2); DBG.draw();
       const info = G.renderer.info, keep = info.autoReset; info.autoReset = false; info.reset(); DBG.draw();
       const out = { calls: info.render.calls, tris: info.render.triangles }; info.autoReset = keep;
       return { ...(fresh ? { ms } : {}), ...out, err: G.errors };
-    }, [a, x, z, yaw, pitch, dist, !process.env.HUD]);
+    }, [a, x, z, yaw, pitch, dist]);
     console.log(a, name, JSON.stringify(r));
     await shot(`${a}-${name}`);
   }
