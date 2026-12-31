@@ -15,6 +15,7 @@ import { paceFor } from './hd/battle/pace.js';
 import { fitScale, extents, setShapeSource } from './hd/battle/framing.js';
 import { leaderOf, leaderIntro, lastStand, aceEntrance, badgeMoment, levelCard, surgeCard, catchCard } from './hd/battle/ceremony.js';
 import './hd/battle/battle.css';
+import { isRareFoe, rareStart, rareEntrance, rareThrown } from './rare/battle.js';
 import { el, esc, types, statusTag, hpClass, hpBar, monName, nav, pushUI, popUI, choose, floatText, flashScreen, fade, icon, itemIcon, uiAnim, uiAfter } from './ui.js';
 
 export const moveLine = (id) => { const m = MOVES[id]; return `${types([m.type])} <b>${m.name}</b> <small>${m.pow ? (m.half ? '½ HP' : 'Pow ' + m.pow) : 'Status'} · Acc ${m.acc}</small>`; };
@@ -163,6 +164,7 @@ class Battle {
     if (!wild) o.visible = false;
     let played = 0;
     const face = () => this.shot('face', s, { home: V3(0, 0, -s.home.z), h: s.h });
+    if (wild && isRareFoe(this, m)) return rareEntrance(this, s);
     if (wild) {
       face();
       const from = s.home.clone().add(V3(-9, 0, -5)); s.c.move = 1; o.position.copy(from);
@@ -205,7 +207,7 @@ class Battle {
     const need = [...G.S.party, ...this.foes].map((m) => m.id); loadCreatures(need);
     document.body.classList.add('wipe'); flashScreen('#fff', 0.8 * F); await fade(1, '#000', 450 * F); await loadCreatures(need);
     setBody('battle'); this.buildHud(); this.clickH = (e) => { if (!e.target.closest('button')) this.clicked = true; }; addEventListener('pointerdown', this.clickH);
-    G.view = this; POST.reset();
+    G.view = this; POST.reset(); rareStart(this);
     if (!clock.skip) {
       const known = [...G.S.party, ...this.foes].flatMap((m) => m.moves.map((x) => x.id));
       if (this.scripted) for (const sc of G.battleScript) for (const x of [sc?.p, sc?.e]) if (x) known.push(x.id || x);
@@ -487,7 +489,7 @@ class Battle {
   // Several level-ups share one line so a full team doesn't stall every knockout.
   async grownMsg(L) { if (L.length) await this.msg(L.length === 1 ? `${nameOf(L[0])} grew to Lv. ${L[0].lv}!` : `${L.map((m) => `${nameOf(m)} (Lv. ${m.lv})`).join(', ')} grew stronger!`, 1.1); }
   async tryCatch(item) {
-    const E = this.E, m = E.b.m, ch = catchChance(m, item), ok = rand() < ch || G.forceCatch;
+    const E = this.E, m = E.b.m, ch = catchChance(m, item), ok = rand() < ch || G.forceCatch; rareThrown(m, ok);
     this.note(`${G.S.name} threw a ${ITEMS[item].name}!`); document.body.classList.add('cine');
     const n = ok ? 3 : clamp(Math.floor(ch * 4), 0, 2);
     const done = await this.piece('capture', E, { item, ok: !!ok, n });

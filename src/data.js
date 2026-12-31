@@ -1,3 +1,4 @@
+import { addRareTypes, addRareMoves, addRareSpecies, rareCatch } from './rare/data.js';
 import { clamp, rand, randi, pick } from './core.js';
 import { rollShiny } from './shiny/odds.js';
 import { canLearn } from './compat.js';
@@ -92,6 +93,7 @@ mv('bite', 'Bite', 'dark', 'p', 60, 100, 25, 'bite', { flinch: 0.3 });
 mv('metalclaw', 'Metal Claw', 'steel', 'p', 60, 95, 35, 'slash');
 mv('fairywind', 'Fairy Wind', 'fairy', 's', 45, 100, 30, 'wind');
 mv('moonblast', 'Moonblast', 'fairy', 's', 95, 100, 15, 'bolt');
+addRareTypes(TYPES); addRareMoves(MOVES, mv);
 
 // species: id, dex, name, types, [hp atk def spa spd spe], catch, exp, learnset "lvl:move", evo [lvl,'id'] or ['stone','id'], dex text
 export const DEX = {};
@@ -145,6 +147,7 @@ sp('magikarp', 129, 'Magikarp', 'water', [25, 30, 55, 15, 20, 80], 255, 45, '1:t
 sp('gyarados', 130, 'Gyarados', 'water/flying', [95, 125, 79, 60, 100, 81], 45, 189, '1:tackle 1:bite 15:headbutt 20:bodyslam 25:hydropump', null, 'Once it appears, storms follow it across the sea.');
 sp('omanyte', 138, 'Omanyte', 'rock/water', [35, 45, 100, 85, 55, 35], 45, 71, '1:tackle 1:withdraw 5:watergun 10:rockthrow 13:bite 15:waterpulse', null, 'Revived from an ancient spiral fossil. It drifts with ten waving arms.');
 sp('kabuto', 140, 'Kabuto', 'rock/water', [35, 80, 90, 50, 45, 55], 45, 71, '1:scratch 1:harden 5:absorb 8:aquajet 10:rockthrow 14:rocktomb', null, 'An ancient shell-dweller revived from a dome-shaped fossil.');
+addRareSpecies(sp);
 
 export const ITEMS = {
   pokeball: { name: 'Poké Ball', price: 200, ball: 1, icon: '🔴', desc: 'Catches wild Pokémon.' },
@@ -259,5 +262,5 @@ export function aiChoose(a, d, smart) {
 export function catchChance(m, item) {
   const bonus = m.status === 'slp' ? 2 : m.status ? 1.5 : 1;
   const a = (((3 * m.stats.hp - 2 * m.hp) * DEX[m.id].cr * ITEMS[item].ball * bonus) / (3 * m.stats.hp));
-  return clamp((a / 255) * 1.35 + 0.06, 0.05, 0.97);
+  return rareCatch(m, clamp((a / 255) * 1.35 + 0.06, 0.05, 0.97));
 }

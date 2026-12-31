@@ -5,6 +5,7 @@
 // and pairings that came after it (Rock Tomb on the Charmander line, for example). Generic moves
 // of a Pokémon's own type are allowed; moves tied to a body part or a signature stay restricted.
 // This module imports nothing, so data.js can use it.
+import { addRareCompat, addLaterCompat } from './rare/compat.js';
 
 // Moves nobody can learn. Struggle is the fallback when every move is out of PP.
 export const UNLEARNABLE = ['struggle'];
@@ -57,6 +58,7 @@ const TABLE = {
   omanyte: [null, 'tackle headbutt bodyslam leer sandattack withdraw watergun bubble waterpulse aquajet surf hydropump rockthrow rocktomb rockslide bite'],
   kabuto: [null, 'scratch bodyslam leer sandattack harden screech watergun bubble waterpulse aquajet surf hydropump absorb megadrain leechlife rockthrow rocktomb rockslide mudslap'],
 };
+addRareCompat(TABLE);
 
 const POOL = {};
 for (const [id, [from, list]] of Object.entries(TABLE)) {
@@ -68,6 +70,7 @@ export const COMPAT_SPECIES = Object.keys(POOL);
 export const canLearn = (species, move) => !!POOL[species]?.has(move);
 export const learnableMoves = (species) => [...(POOL[species] || [])];
 export const learnersOf = (move) => COMPAT_SPECIES.filter((id) => POOL[id].has(move));
+addLaterCompat(POOL);
 
 // 'learned' wins over 'unable', so a move kept from an older save still reads as known.
 export function teachState(m, move) {

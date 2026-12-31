@@ -16,7 +16,7 @@ export const hasMove = (id) => Object.prototype.hasOwnProperty.call(MOVES, id);
 
 // Follow-up beats an effect already shows in full, so the battle need not repeat them.
 const SHOWS = {
-  stat: 'withdraw tailwhip sandattack growl harden focusenergy stringshot rocktomb bulldoze',
+  stat: 'swordsdance withdraw tailwhip sandattack growl harden focusenergy stringshot rocktomb bulldoze',
   status: 'sleeppowder stunspore thunderwave sing supersonic confusion',
   heal: 'recover',
   drain: 'absorb megadrain leechlife',

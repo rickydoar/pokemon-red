@@ -11,6 +11,7 @@ import { mapTally, mapLegend, zoneTally } from './hd/explore/ui.js';
 import { MapView, worldPos } from './hd/play/map.js';
 import { badgeArt, itemArt, ITEM_TINT } from './hd/play/art.js';
 import { canTeach, teachTag, teachList, refuseTeach, partyCompat, dexCompat } from './compat-ui.js';
+import { withRareDex, rareZoneInfo } from './rare/menu.js';
 
 export { drawMinimap, warmMap } from './hd/play/map.js';
 onUITick(tickViewer);
@@ -163,7 +164,7 @@ const help = () => modal('Controls', 'screen helpm', () => `<div class="ctls">${
 // ---------- map ----------
 function zoneInfo(zn, here) {
   const enc = zn.enc || [], D = G.S.dex;
-  return `<span class="no">${zn === here ? 'You are here' : zn.town ? 'Town' : zn.id === 'cave' ? 'Cave' : 'Route'}</span><h3>${esc(zn.name)}</h3><p class="sub">${esc(zn.sub || '')}</p>${enc.length ? `<h4>Wild Pokémon <small>Lv ${Math.min(...enc.map((e) => e[1]))}–${Math.max(...enc.map((e) => e[2]))}</small></h4><div class="hab">${enc.map(([id]) => (D[id] ? `<span style="--c:${tint(id)}">${icon(DEX[id].types[0])}${DEX[id].name}${D[id] === 2 ? '<i class="own"></i>' : ''}</span>` : '<span class="dim">???</span>')).join('')}</div>` : ''}`;
+  return `<span class="no">${zn === here ? 'You are here' : zn.town ? 'Town' : zn.id === 'cave' ? 'Cave' : 'Route'}</span><h3>${esc(zn.name)}</h3><p class="sub">${esc(zn.sub || '')}</p>${enc.length ? `<h4>Wild Pokémon <small>Lv ${Math.min(...enc.map((e) => e[1]))}–${Math.max(...enc.map((e) => e[2]))}</small></h4><div class="hab">${enc.map(([id]) => (D[id] ? `<span style="--c:${tint(id)}">${icon(DEX[id].types[0])}${DEX[id].name}${D[id] === 2 ? '<i class="own"></i>' : ''}</span>` : '<span class="dim">???</span>')).join('')}</div>` : ''}${rareZoneInfo(zn)}`;
 }
 async function map() {
   const p = worldPos(), o = G.objective || { t: '' }, here = G.area.cave ? ZONE.cave : zoneAt(p.x, p.z);
@@ -219,4 +220,4 @@ export async function openShop() {
 }
 const price = (k, mode) => (mode === 'buy' || ITEMS[k].sellOnly ? ITEMS[k].price : ITEMS[k].price / 2);
 
-export const MENUS = { team: () => party(), bag, dex, map, card, help, gfx: openGraphics };
+export const MENUS = { team: () => party(), bag, dex: withRareDex(dex, HABITAT), map, card, help, gfx: openGraphics };
