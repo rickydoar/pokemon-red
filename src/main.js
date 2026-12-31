@@ -438,9 +438,9 @@ if (params.has('showcase') || params.has('trailer')) {
 if (params.has('debug')) {
   const flush = () => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); });
   const D = (window.DBG = {
-    gfx, settled: levelsReady, load: (id) => camp.load(id), residency, releaseIdle,
-    G, clock, audio, flag, topUI, uiOpen, waypoint, findPath, makeMon, addMon, give, draw, POST, U, place: (id, ...a) => { if (!G.areas[id] && !areaReady(id)) throw new Error(`DBG.place: await DBG.load('${id}') first`); return place(id, ...a); }, start, newState, popUI, get fol() { return fol; }, play, chase, talk: (id) => { interact(G.npcs.find((n) => n.id === id) || fol); }, run: (fn) => { script(fn); }, enterQuietly, trailer, shot: (name) => { G.trailer = true; G.trailerShot = name; document.body.className = 'cinematic'; playShot(world, camera, trailerShots().find((s) => s.name === name), () => clock.t).then(() => (G.trailerShot = 'done')); },
-    async adv(sec, dt = 0.05) { G.manual = true; for (let t = 0; t < sec; t += dt) { if (holding()) await settled(); step(dt); await flush(); } if (holding()) await settled(); },
+    gfx, settled: levelsReady,
+    G, clock, audio, flag, topUI, uiOpen, waypoint, findPath, makeMon, addMon, give, draw, POST, U, place, start, newState, popUI, get fol() { return fol; }, play, chase, talk: (id) => { interact(G.npcs.find((n) => n.id === id) || fol); }, run: (fn) => { script(fn); }, enterQuietly, trailer, shot: (name) => { G.trailer = true; G.trailerShot = name; document.body.className = 'cinematic'; playShot(world, camera, trailerShots().find((s) => s.name === name), () => clock.t).then(() => (G.trailerShot = 'done')); },
+    async adv(sec, dt = 0.05) { G.manual = true; for (let t = 0; t < sec; t += dt) { step(dt); await flush(); } },
     resume() { G.manual = false; },
     press(code) { input.pressed.add(code); },
     async skip(max = 2000) { for (let i = 0; i < max && G.busy && !topUI(); i++) await D.adv(0.05); },
@@ -478,5 +478,10 @@ if (params.has('debug')) {
       }
       G.steer = null; return G.busy ? 'busy' : 'moved';
     },
+  });
+  Object.assign(D, {
+    load: (id) => camp.load(id), residency, releaseIdle,
+    place: (id, ...a) => { if (!G.areas[id] && !areaReady(id)) throw new Error(`DBG.place: await DBG.load('${id}') first`); return place(id, ...a); },
+    async adv(sec, dt = 0.05) { G.manual = true; for (let t = 0; t < sec; t += dt) { if (holding()) await settled(); step(dt); await flush(); } if (holding()) await settled(); },
   });
 }
