@@ -52,7 +52,7 @@ Phones and tablets get touch controls automatically. Move with the stick on the 
 
 ## Playing
 
-- Follow the objective in the top-left corner and the gold marker in the world.
+- The objective in the top-left corner says what to do next. Finding the way there is up to you, so talk to people and read signs for directions.
 - HMs open the way onward. Once you hold Cut, Surf, Strength, Fly or Flash, your team uses it for you without learning the move.
 - Your party shares experience, and leveling up restores some HP. Wild Pokémon roam near tall grass, and others hide inside it.
 - About 1 in 512 wild encounters is a super rare Pokémon that suits the area: Dratini by water, Chansey in meadows, Scyther in the forest and Tauros on open grassland. Mew turns up anywhere about once in 2048. A pillar of light marks a rare Pokémon roaming nearby. They are harder to catch, but they never flee and each failed throw improves the next.

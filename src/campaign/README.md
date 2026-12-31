@@ -22,7 +22,7 @@ export default {
 };
 ```
 
-A goal points at the NPC, spot or obstacle to use next. The objective arrow and the autopilot follow it across areas. Put `x, z` exactly on that NPC. For a goal reached by walking into a trigger, add `r` (arrival radius). When progress inside a step changes, return the next sub-goal.
+A goal points at the NPC, spot or obstacle to use next. The autopilot follows it across areas. Players see only its text, so `t` and `side` should say enough to find the way. Put `x, z` exactly on that NPC. For a goal reached by walking into a trigger, add `r` (arrival radius). When progress inside a step changes, return the next sub-goal.
 
 ## Area definition
 

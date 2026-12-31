@@ -38,7 +38,6 @@ const ICONS = {
   map: 'M9 3 3 5.2V21l6-2.2 6 2.2 6-2.2V3l-6 2.2zm1 3.2 4 1.5v10.1l-4-1.5z',
   sound: 'M3 9h4l5-4.5v15L7 15H3zm12.2-1.6a6.2 6.2 0 0 1 0 9.2l-1.3-1.5a4.2 4.2 0 0 0 0-6.2zm2.6-3a10.2 10.2 0 0 1 0 15.2l-1.3-1.5a8.2 8.2 0 0 0 0-12.2z',
   mute: 'M3 9h4l5-4.5v15L7 15H3zm12.4-.4L18 11.2l2.6-2.6L22 10l-2.6 2.6L22 15.2l-1.4 1.4-2.6-2.6-2.6 2.6-1.4-1.4 2.6-2.6L14 10z',
-  nav: 'M22 12 3 4l4.5 8L3 20z',
   close: 's:M6 6l12 12M18 6 6 18',
   down: 's:M6 9l6 6 6-6',
   back: 's:M15 5l-7 7 7 7',
@@ -110,7 +109,6 @@ export function el(html, cls = '', parent = root, tag = 'div') { const d = docum
 // Swap the text glyphs authored in main.js and menus.js for drawn icons.
 const HUD_ICONS = { menu: 'menu', team: 'ball', bag: 'bag', map: 'map', mute: 'sound' };
 function dressHud(h) {
-  const ar = h.querySelector('.arrow'); if (ar) ar.innerHTML = icon('nav');
   for (const b of h.querySelectorAll('.btns button[data-m]')) {
     const k = b.dataset.m; if (!HUD_ICONS[k]) continue;
     b.setAttribute('aria-label', b.title);

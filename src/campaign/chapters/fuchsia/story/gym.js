@@ -12,10 +12,9 @@ export function wallDist([ax, az, bx, bz], x, z) {
 }
 
 let bumped = -1, cool = 0;
-// Until the incense burns, the guide arrow points straight at Koga and bumps ripple the panes.
+// Bumping a wall ripples the pane.
 D.tick = (api, dt) => {
   const G = api.G, P = G.player;
-  if (!api.auto && !flag(F.reveal) && !flag('koga') && G.path?.length) G.path.length = 0;
   cool -= dt;
   let hit = -1;
   D.plan.walls.forEach((w, i) => { if (wallDist(w, P.x, P.z) < 0.75) hit = i; });
