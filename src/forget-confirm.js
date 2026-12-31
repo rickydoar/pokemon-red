@@ -1,117 +1,76 @@
-import './forget-confirm.css';
-import { hit, held } from './core.js';
-import { sfx } from './audio.js';
+import { clamp } from './core.js';
 import { G } from './state.js';
-import { MOVES, nameOf, typeColor } from './data.js';
-import { el, esc, types, choose, pushUI, popUI, topUI } from './ui.js';
+import { MOVES, nameOf } from './data.js';
+import { root, choose, topUI } from './ui.js';
 
-// Asks which move to forget and confirms the pick, so mashing through text can't replace a move.
-
-const OK = ['Enter', 'Space', 'KeyE', 'NumpadEnter'], BACK = ['Escape', 'Backspace', 'KeyX'];
-const LOCK = 0.5; // seconds a new prompt ignores input
-const BURST = 0.4; // seconds of calm needed after an ignored press
-const CLEAR = 110; // px kept between "Yes" and the spot that was clicked
+// Asks which move to forget, then confirms the pick with the cursor on "No".
+// Mashing confirm or clicking the same spot only cycles between the two questions.
 
 const automated = () => !!(G.autoDialog || G.autoBattle || G.auto);
+const dialog = () => root.querySelector(':scope > .dialog');
+
+/** Opens a choice with the cursor on `start`. Later steps skip the entrance so fast cycling stays readable. */
+function step(text, opts, o, start, again) {
+  const answer = choose('', text, opts, o), h = topUI();
+  if (!h?.opts || h.text !== text) return { answer };
+  h.i = start; h.refresh();
+  if (again) for (const n of [h.el, dialog()]) if (n) n.style.animation = 'none';
+  return { answer, h };
+}
 
 /** Runs the move choice until a pick is confirmed. Resolves to the slot, or -1. */
 export async function chooseForget(m, id, text, opts) {
-  for (let start = 0; ;) {
-    const pending = choose('', text, opts, { back: -1 });
-    const list = topUI();
-    let spot = null;
-    if (list?.opts && list.text === text) {
-      list.i = start; list.refresh();
-      list.el.addEventListener('click', (e) => { if (e.detail || e.pointerType) spot = { x: e.clientX, y: e.clientY }; }, true);
+  try {
+    for (let start = 0, again = false; ; again = true) {
+      const list = step(text, opts, { back: -1 }, start, again);
+      let spot = null;
+      list.h?.el.addEventListener('click', (e) => { if (e.detail || e.pointerType) spot = { x: e.clientX, y: e.clientY }; }, true);
+      const idx = await list.answer;
+      if (idx < 0 || automated()) return idx;
+      if (await confirmForget(`Are you sure? ${nameOf(m)} will forget ${MOVES[m.moves[idx].id].name} to learn ${MOVES[id].name}.`, spot)) return idx;
+      start = idx;
     }
-    const idx = await pending;
-    if (idx < 0 || automated()) return idx;
-    if (await confirmForget(nameOf(m), m.moves[idx].id, id, spot)) return idx;
-    start = idx;
-  }
+  } finally { dialog()?.style.removeProperty('animation'); }
 }
 
-const chip = (label, id, cls) => {
-  const mv = MOVES[id];
-  return `<div class="fc-move ${cls}" style="--c:${typeColor(mv.type)}"><span class="fc-tag">${label}</span><b>${esc(mv.name)}</b><span class="fc-meta">${types([mv.type])}<small>${mv.pow ? (mv.half ? '½ HP' : 'Pow ' + mv.pow) : 'Status'}</small></span></div>`;
-};
-
-// Seat "Yes" away from where the player clicked, preferring the centered layout.
-function place(ov, yes, spot) {
-  if (!spot) return;
-  let best = null, far = -1;
-  const set = ([v, side]) => { ov.dataset.v = v; ov.dataset.yes = side; };
-  for (const c of [['mid', 'left'], ['mid', 'right'], ['top', 'left'], ['top', 'right'], ['bottom', 'left'], ['bottom', 'right']]) {
-    set(c);
-    const r = yes.getBoundingClientRect();
-    const d = Math.hypot(Math.max(r.left - spot.x, 0, spot.x - r.right), Math.max(r.top - spot.y, 0, spot.y - r.bottom));
-    if (d > far) { far = d; best = c; }
-    if (d >= CLEAR) break;
-  }
-  set(best);
+async function confirmForget(text, spot) {
+  const { answer, h } = step(text, [{ label: 'Yes', value: true }, { label: 'No', value: false }], { back: false }, 1, true);
+  if (!h) return answer;
+  const box = h.el, [yes, no] = h.btns();
+  // Only the arrow keys move the cursor, so a nudged mouse can't select "Yes".
+  box.addEventListener('mousemove', (e) => e.stopPropagation(), true);
+  if (!spot) return answer;
+  // Backstop in case the layout shifts under the pointer.
+  box.addEventListener('click', (e) => {
+    if ((e.detail || e.pointerType) && yes.contains(e.target) && Math.hypot(e.clientX - spot.x, e.clientY - spot.y) < 12) { e.stopPropagation(); h.onBack(); }
+  }, true);
+  const fit = () => { if (box.isConnected) seat(box, yes, no, spot); };
+  fit();
+  // Touch layouts settle the box just after it is added.
+  queueMicrotask(fit); document.fonts?.ready.then(fit);
+  addEventListener('resize', fit);
+  const tick = h.tick; let n = 0;
+  h.tick = (dt) => { if (n++ < 2) fit(); tick(dt); };
+  try { return await answer; } finally { removeEventListener('resize', fit); }
 }
 
-function confirmForget(who, oldId, newId, spot) {
-  const old = MOVES[oldId].name, nm = MOVES[newId].name;
-  const text = `Are you sure? ${who} will forget ${old} to learn ${nm}.`;
-  return new Promise((res) => {
-    const ov = el(`<div class="fc-card panel" role="alertdialog" aria-modal="true" aria-labelledby="fc-title" aria-describedby="fc-text">
-      <h2 id="fc-title">Are you sure?</h2>
-      <p id="fc-text">${esc(who)} will forget <b>${esc(old)}</b> to learn <b>${esc(nm)}</b>.</p>
-      <div class="fc-swap" aria-hidden="true">${chip('Forget', oldId, 'fc-old')}<span class="fc-arrow">→</span>${chip('Learn', newId, 'fc-new')}</div>
-      <div class="fc-btns"><button type="button" tabindex="-1" data-i="yes" class="fc-yes">Yes</button><button type="button" tabindex="-1" data-i="no" class="fc-no">No</button></div>
-      <div class="fc-keys"><span><kbd>←</kbd><kbd>→</kbd>Choose</span><span><kbd>Enter</kbd>Confirm</span></div>
-    </div>`, 'fconfirm');
-    ov.dataset.v = 'mid'; ov.dataset.yes = 'left';
-    const yes = ov.querySelector('.fc-yes'), no = ov.querySelector('.fc-no');
-    place(ov, yes, spot);
-
-    let sel = no, t = 0, wall = performance.now(), quiet = LOCK, burst = false, armed = null, done = false;
-    // Wall time in play, so slow frames don't stretch the wait; stepped time under manual capture.
-    const now = (dt = 0) => { const w = performance.now(); t += G.manual ? dt : (w - wall) / 1000; wall = w; return t; };
-    const show = (b) => { sel = b; for (const x of [yes, no]) x.classList.toggle('focus', x === b); };
-    show(no);
-
-    // Input counts only after a pause; each press during the wait extends it.
-    const ready = () => {
-      const n = now();
-      if (n >= quiet) { burst = false; return true; }
-      burst = true; quiet = Math.max(quiet, n + BURST);
-      sel.animate?.([{ scale: 0.95 }, { scale: 1 }], { duration: 140, easing: 'ease-out' });
-      return false;
-    };
-    const finish = (v) => {
-      if (done) return;
-      done = true; removeEventListener('resize', refit);
-      sfx(v ? 'select' : 'back'); popUI(h); res(v);
-    };
-    const refit = () => place(ov, yes, spot);
-    addEventListener('resize', refit);
-
-    ov.addEventListener('mousedown', (e) => e.preventDefault());
-    ov.addEventListener('pointerdown', (e) => { armed = ready() ? e.target.closest('button') : null; });
-    ov.addEventListener('pointercancel', () => { armed = null; });
-    ov.addEventListener('click', (e) => {
-      const b = e.target.closest('button'), was = armed; armed = null;
-      if (!b || topUI() !== h) return;
-      if (was === b || (!e.isTrusted && ready())) finish(b === yes);
-    });
-
-    const h = {
-      el: ov, text, confirmForget: true,
-      tick(dt) {
-        const n = now(dt);
-        if (hit(...BACK)) return finish(false);
-        if (hit(...OK)) { if (ready()) finish(sel === yes); return; }
-        const dx = hit('ArrowLeft', 'KeyA') ? -1 : hit('ArrowRight', 'KeyD') ? 1 : 0;
-        const dy = hit('ArrowUp', 'KeyW', 'ArrowDown', 'KeyS');
-        // The cursor stays put while confirm is held or mashed.
-        if ((!dx && !dy) || held(...OK) || (burst && n < quiet)) return;
-        const left = ov.dataset.yes === 'left' ? yes : no, right = left === yes ? no : yes;
-        const next = dx ? (dx < 0 ? left : right) : sel === yes ? no : yes;
-        if (next !== sel) { sfx('blip'); show(next); }
-      },
-    };
-    pushUI(h);
-  });
+/** Moves the choice so that "No" lies under the spot that was clicked. */
+function seat(box, yes, no, spot) {
+  const s = box.style, edge = 8, pad = 24;
+  const lay = (flip) => {
+    s.display = 'flex'; s.flexDirection = flip ? 'column-reverse' : 'column'; s.translate = '';
+    const a = yes.getBoundingClientRect(), b = no.getBoundingClientRect();
+    const left = Math.min(a.left, b.left), right = Math.max(a.right, b.right), top = Math.min(a.top, b.top), bottom = Math.max(a.bottom, b.bottom);
+    // The smallest shift that brings the spot well inside "No".
+    const dx = clamp(clamp(0, spot.x + pad - b.right, spot.x - pad - b.left), Math.min(0, edge - left), Math.max(0, innerWidth - edge - right));
+    const inset = b.height * 0.3;
+    const dy = clamp(clamp(0, spot.y + inset - b.bottom, spot.y - inset - b.top), edge - top, innerHeight - edge - bottom);
+    const y = spot.y - dy, x = spot.x - dx;
+    return { flip, dx, dy, hit: x >= b.left && x <= b.right && y >= b.top && y <= b.bottom, over: Math.max(0, bottom + dy - bottom) };
+  };
+  const std = lay(false), flip = lay(true);
+  // Keep "Yes" on top unless that would push the choice down over the dialogue.
+  const c = !flip.hit || (std.hit && std.over <= Math.max(flip.over, 12)) ? std : flip;
+  s.flexDirection = c.flip ? 'column-reverse' : 'column';
+  s.translate = `${c.dx}px ${c.dy}px`;
 }

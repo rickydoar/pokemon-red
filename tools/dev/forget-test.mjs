@@ -9,9 +9,9 @@ export default async (t) => {
   const press = async (x, y) => (touch ? t.tapXY(x, y) : t.page.mouse.click(x, y));
   const tap = async (sel) => { const p = await t.at(sel); await press(p.x, p.y); await t.step(0.1); return p; };
   const key = async (k, s = 0.1) => { await t.page.keyboard.press(k); await t.step(s); };
-  const ui = () => ev(() => { const h = DBG.topUI(); return !h ? '' : h.confirmForget ? 'confirm' : h.opts ? 'choice' : h.advance ? 'say' : h.battleMsg ? 'msg' : h.bmenu ? 'menu' : h.title || 'other'; });
+  const ui = () => ev(() => { const h = DBG.topUI(); return !h ? '' : h.opts ? (h.text.startsWith('Are you sure?') ? 'confirm' : 'choice') : h.advance ? 'say' : h.battleMsg ? 'msg' : h.bmenu ? 'menu' : h.title || 'other'; });
   const moves = () => ev(() => DBG.G.S.party[0].moves.map((m) => m.id).join(' '));
-  const focus = () => ev(() => document.querySelector('.fconfirm .focus')?.textContent);
+  const focus = () => ev(() => document.querySelector('#ui > .choice .focus')?.textContent);
   const until = async (want, max = 60) => {
     for (let s = 0; s < max; s += 0.2) {
       const u = await ui(); if (u === want) return true;
@@ -28,7 +28,7 @@ export default async (t) => {
     await until('choice'); await t.step(0.4);
   };
   const leave = async () => { for (let i = 0; i < 200 && (await ev(() => DBG.G.busy)); i++) { await ev(() => { const h = DBG.topUI(); if (h?.advance) { h.advance(); h.advance(); } else if (h?.api) h.api.close(); else if (h?.opts) h.onBack(); else if (h?.battleMsg) DBG.G.battle.clicked = true; }); await t.step(0.2); } };
-  const row = (i) => `#ui > .choice button[data-i="${i}"]`;
+  const row = (i) => `#ui > .choice button[data-i="${i}"]`, YES = row(0);
 
   await enter(t, { x: 0, z: 100, party: [['wartortle', 20, FOUR]] });
   await leave();
@@ -38,53 +38,42 @@ export default async (t) => {
   await use('tm_pulse');
   await ev(() => { DBG.topUI().i = 1; DBG.topUI().refresh(); }); await key('Enter');
   t.check((await ui()) === 'confirm', 'TM: picking a move asks for confirmation');
-  const text = await ev(() => document.querySelector('.fc-card').textContent);
-  t.check(text.includes('Are you sure?') && text.includes('Tackle') && text.includes('Water Pulse'), 'names both moves');
+  const text = await ev(() => document.querySelector('#ui > .dialog:not(.hidden) .txt').textContent);
+  t.check(text.startsWith('Are you sure?') && text.includes('Tackle') && text.includes('Water Pulse'), 'the dialogue names both moves', text);
   t.check((await focus()) === 'No', 'cursor starts on No');
   await t.step(0.3); await t.shot('confirm');
-  for (let i = 0; i < 20; i++) await key(['Enter', 'Space', 'e'][i % 3], 0.15);
-  t.check((await ui()) === 'confirm' && (await moves()) === before, 'mashing confirm keeps the prompt and the move');
-  await t.step(0.6); await key('Enter');
-  t.check((await ui()) === 'choice' && (await moves()) === before, 'No returns to the move choice');
+  const seen = [];
+  for (let i = 0; i < 9; i++) { await key(['Enter', 'Space', 'e'][i % 3]); seen.push(await ui()); }
+  t.check(seen.every((u, i) => u === (i % 2 ? 'confirm' : 'choice')) && (await moves()) === before, 'mashing confirm cycles between the two questions', seen.join(' '));
   t.check((await ev(() => DBG.topUI().i)) === 1, 'the move choice keeps its cursor');
 
   await t.page.keyboard.down('Enter'); await t.step(0.1);
-  for (let i = 0; i < 10; i++) { await t.page.keyboard.down('Enter'); await t.step(0.2); }
-  await key('ArrowLeft');
+  for (let i = 0; i < 6; i++) { await t.page.keyboard.down('Enter'); await t.step(0.1); }
   await t.page.keyboard.up('Enter'); await t.step(0.1);
-  t.check((await ui()) === 'confirm' && (await focus()) === 'No' && (await moves()) === before, 'holding confirm changes nothing');
+  t.check((await ui()) === 'confirm' && (await moves()) === before, 'holding confirm changes nothing');
   await key('Escape');
   t.check((await ui()) === 'choice', 'back returns to the move choice');
 
-  // Every corner of every row: "Yes" stays clear of the spot.
+  // Every part of every row: the next press in the same spot lands on "No".
   await t.step(0.4);
-  for (let i = 0; i < 4; i++) for (const f of [0.08, 0.5, 0.92]) {
+  for (let i = 0; i < 4; i++) for (const f of [0.1, 0.5, 0.9]) {
     const r = await t.at(row(i)), x = r.x + (f - 0.5) * r.w;
     await press(x, r.y); await t.step(0.25);
-    const gap = await ev(([x, y]) => { const b = document.querySelector('.fc-yes').getBoundingClientRect(); return Math.hypot(Math.max(b.left - x, 0, x - b.right), Math.max(b.top - y, 0, y - b.bottom)); }, [x, r.y]);
-    t.check(gap >= 60, `Yes is clear of row ${i} at ${f}`, Math.round(gap));
-    if (f === 0.5) {
-      for (let k = 0; k < 8; k++) { await press(x, r.y); await t.step(0.12); }
-      await t.step(0.6); await press(x, r.y); await t.step(0.1);
-      t.check((await moves()) === before, `repeated presses on row ${i} keep the moves`);
-    }
-    if ((await ui()) === 'confirm') await key('Escape');
-    await t.step(0.4);
+    const under = await ev(([x, y]) => document.elementFromPoint(x, y)?.closest('button')?.textContent, [x, r.y]);
+    const bad = await t.audit('#ui > .choice', 30);
+    t.check(under === 'No' && !bad.length, `No sits under row ${i} at ${f}`, under === 'No' && !bad.length ? '' : [under, bad]);
+    if (i === 3 && f === 0.5) await t.shot('confirm-clicked', { draw: false });
+    for (let k = 0; k < 5; k++) { await press(x, r.y); await t.step(0.1); }
+    t.check((await ui()) === 'choice' && (await moves()) === before, `repeated presses on row ${i} at ${f} keep the moves`);
   }
-  await tap(row(1));
-  const bad = await t.audit('.fconfirm', 43); t.check(!bad.length, 'buttons fit', bad.length ? bad : '');
-  await tap('.fc-yes');
-  t.check((await ui()) === 'confirm' && (await moves()) === before, 'an instant press on Yes is ignored');
-  await t.step(0.7); await tap('.fc-no');
-  t.check((await ui()) === 'choice', 'pressing No returns');
-  await t.step(0.4); await tap(row(1)); await t.step(0.7); await tap('.fc-yes');
+  await tap(row(1)); await t.step(0.2); await tap(YES);
   t.check((await moves()) === 'watergun waterpulse tailwhip withdraw', 'TM: Yes replaces the move');
   await leave();
 
   // Rare Candy, by keyboard
   await team('wartortle', 21, FOUR); await use('rarecandy');
   await key('Enter'); t.check((await ui()) === 'confirm', 'Rare Candy asks');
-  await t.step(0.7); await key('ArrowLeft'); t.check((await focus()) === 'Yes', 'arrow moves to Yes');
+  await key('ArrowUp'); t.check((await focus()) === 'Yes', 'arrow moves to Yes');
   await key('Enter'); t.check((await moves()).startsWith('hydropump'), 'Rare Candy: Yes replaces the move');
   await leave();
 
@@ -120,10 +109,9 @@ export default async (t) => {
   await t.step(0.7); await t.sleep(600);
   const p = await tap(row(2));
   t.check((await ui()) === 'confirm' && (await focus()) === 'No', 'battle level-up asks');
-  for (let k = 0; k < 6; k++) { await press(p.x, p.y); await t.step(0.12); }
   await t.step(0.7); await ev(() => { Object.assign(DBG.POST, { impact: 0, flash: 0, aberration: 0, radialBlur: 0 }); if (DBG.POST.shock) DBG.POST.shock.strength = 0; }); await t.shot('confirm-battle');
-  await tap('.fc-no'); t.check((await ui()) === 'choice' && (await moves()) === before, 'battle: No returns');
-  await t.step(0.7); await t.sleep(600); await tap(row(2)); await t.step(0.7); await tap('.fc-yes');
+  await press(p.x, p.y); await t.step(0.1); t.check((await ui()) === 'choice' && (await moves()) === before, 'battle: pressing the same spot returns');
+  await t.step(0.7); await t.sleep(600); await tap(row(2)); await t.step(0.7); await t.sleep(600); await tap(YES);
   t.check((await moves()).split(' ')[2] === 'hydropump', 'battle: Yes replaces the move');
   await leave();
 };
