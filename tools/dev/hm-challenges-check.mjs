@@ -1,0 +1,92 @@
+// Checks the HM challenges in Node: node tools/dev/hm-challenges-check.mjs
+// Every Strength board is solvable, every site stands on sensible ground, and each obstacle really divides its area.
+import { AREAS } from '../../src/campaign/registry.js';
+import { SITES } from '../../src/campaign/hm/layout.js';
+import { BOARDS } from '../../src/campaign/hm/boards.js';
+import { parse, rotate, solve, finalState, solved, initial, apply, reach, T } from '../../src/campaign/hm/sokoban.js';
+import { regions, bar } from '../../src/campaign/hm/regions.js';
+import { fit } from '../../src/campaign/hm/dungeons.js';
+import { STEPS } from '../../src/campaign/world.js';
+
+const errs = [];
+const check = (ok, m) => { if (!ok) errs.push(m); };
+
+for (const [id, b] of Object.entries(BOARDS)) {
+  check(b.rows.every((r) => r.length === b.rows[0].length), `${id}: ragged rows`);
+  for (let q = 0; q < 4; q++) {
+    const B = parse(rotate(b.rows, q)), t = Date.now(), s = solve(B);
+    check(B.start >= 0 && B.exits.length === 1, `${id}: needs a start and one exit`);
+    check(s && s.length, `${id} turned ${q}: unsolvable`);
+    if (!s) continue;
+    check(solved(B, finalState(B)), `${id}: final state not solved`);
+    // the way through stays open once solved
+    check(B.exits.every((c) => reach(B, finalState(B), B.start)[c]), `${id}: solved board blocks the way`);
+    if (!q) console.log(`${String(b.level)} ${id.padEnd(9)} ${B.w}x${B.h}  ${B.rocks.length} boulders  ${s.length} pushes  ${Date.now() - t} ms`);
+    const st = initial(B); for (const m of s) check(!!apply(B, st, m.k, m.d), `${id}: bad move`);
+  }
+}
+
+for (const S of Object.values(SITES)) {
+  const D = AREAS[S.area]; if (!D) { errs.push(`no area ${S.area}`); continue; }
+  const inset = D.land ? 0 : 0.4;
+  const deck = (x, z) => D.deckSet.d(x, z) < 0, wet = (x, z) => D.waterSet.d(x, z) < 0.3;
+  const land = (x, z) => deck(x, z) || (D.walk.d(x, z, 4) < -inset && !wet(x, z));
+  const water = (x, z) => D.surfSet.d(x, z) < -0.5 && !deck(x, z) && (wet(x, z) || D.walk.d(x, z, 4) >= -inset);
+  const cuts = [];
+  for (const P of S.puzzles) {
+    for (let c = 0; c < P.B.n; c++) if (P.B.cell[c] !== T.WALL) check(land(...P.pos(c)), `${P.id}: cell ${c} off the floor`);
+    check(land(...P.entry), `${P.id}: entry off the floor`);
+    check(land(...P.out), `${P.id}: way out off the floor`);
+    check(land(...P.lever), `${P.id}: lever off the floor`);
+    if (P.guide) check(land(...P.guide.at), `${P.id}: guide off the floor`);
+    if (P.gate) { const g = bar(P.gate.at, P.gate.yaw, P.gate.hw); cuts.push({ id: P.id, a: P.entry, b: P.out, test: (x, z) => P.near(x, z, 0.5) || g(x, z) }); }
+  }
+  for (const g of S.gaps) {
+    check(land(...g.a) && land(...g.b), `${g.id}: take-off off the ground`);
+    check(!land(g.cx, g.cz), `${g.id}: the middle of the gap is walkable`);
+    if (g.guide) check(land(...g.guide.at), `${g.id}: guide off the ground`);
+    cuts.push({ id: g.id, a: g.a, b: g.b, test: () => false });
+  }
+  for (const L of S.locks) {
+    for (const e of [...L.ends, ...(L.at || [])]) check(land(...e), `${L.id}: ${e} off the floor`);
+    if (L.path) for (const e of L.path) check(land(...e), `${L.id}: path point ${e} off the floor`);
+    cuts.push({ id: L.id, a: L.ends[0], b: L.ends[1], test: L.kind === 'path' ? (x, z) => L.pitSet.d(x, z) < 0.5 : bar(L.gate.at, L.gate.yaw || 0, L.gate.hw) });
+  }
+  for (const o of S.gates) { const fx = Math.sin(o.yaw) * 4, fz = Math.cos(o.yaw) * 4; cuts.push({ id: o.id, a: [o.at[0] + fx, o.at[1] + fz], b: [o.at[0] - fx, o.at[1] - fz], test: bar(o.at, o.yaw, o.hw) }); }
+  for (const f of S.flows) {
+    const blocked = (x, z) => f.rocks.some(([a, b, r]) => Math.hypot(x - a, z - b) < r + 0.8) || f.whirls.some((w) => Math.hypot(x - w.at[0], z - w.at[1]) < w.r);
+    for (let i = 0; i < f.way.length - 1; i++) for (let t = 0; t <= 1; t += 0.1) {
+      const x = f.way[i][0] + (f.way[i + 1][0] - f.way[i][0]) * t, z = f.way[i][1] + (f.way[i + 1][1] - f.way[i][1]) * t;
+      if (!(water(x, z) || land(x, z)) || blocked(x, z)) { errs.push(`${f.id}: safe way blocked at ${x.toFixed(1)},${z.toFixed(1)}`); break; }
+    }
+  }
+  if (cuts.length) {
+    // on foot only where a gap is the intended way in
+    const foot = S.gaps.some((g) => g.main);
+    const b = D.box, R = regions([b[0] - 1, b[1] - 1, b[2] + 1, b[3] + 1], (x, z) => land(x, z) || (!foot && water(x, z)), cuts, D.land ? 2 : 1);
+    for (const c of cuts) check(R.at(...c.a) && R.at(...c.b) && R.at(...c.a) !== R.at(...c.b), `${c.id}: can be walked around in ${S.area}`);
+  }
+  console.log(`${S.area.padEnd(14)} ${[...S.puzzles.map((p) => 'strength:' + p.board), ...S.gaps.map((g) => 'fly:' + g.id), ...S.flows.map((f) => 'surf:' + f.id), ...(S.dark ? ['dark'] : []), ...S.locks.map((l) => 'flash:' + l.id), ...S.cuts.map((c) => 'cut:' + c.id)].join(' ')}`);
+}
+
+// fitting a board into a chamber from any side
+for (const [e, x] of [[[0, 10], [3, -10]], [[0, -10], [-2, 10]], [[-10, 0], [10, 2]], [[10, 0], [-10, -2]]]) {
+  const s = fit({ id: 't', at: [0, 0], size: [20, 20], entry: e, exit: x, exitW: 3.5 }, { board: 'causeway' });
+  check(Math.hypot(...s.at) < 6 && s.cell >= 1.7, 'fit failed');
+}
+
+// every reserved dungeon site holds a challenge, and the Victory Road boards gate the way on
+for (const D of Object.values(AREAS)) for (const s of D.sites || []) {
+  const S = SITES[D.id];
+  check(S && [...S.puzzles, ...S.flows, ...S.locks].some((o) => o.id === s.id), `${D.id}: site ${s.id} is empty`);
+}
+for (const id of ['victoryroad_2f', 'victoryroad_3f']) {
+  const P = SITES[id]?.puzzles[0];
+  check(P?.main && P.gate, `${id}: needs a required Strength board`);
+  // nothing earned before Victory Road may open it
+  const early = STEPS.slice(0, STEPS.findIndex((q) => q.flag === 'lorelei')).map((q) => q.flag);
+  check(P && !P.past.some((k) => early.includes(k)), `${id}: opens too early`);
+}
+
+if (errs.length) { console.error(errs.join('\n')); process.exit(1); }
+console.log('ok');

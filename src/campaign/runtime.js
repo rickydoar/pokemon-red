@@ -14,6 +14,7 @@ import { loadArena } from '../hd/arenas/index.js';
 import { reside, onRelease } from '../hd/gfx/residency.js';
 import { forget } from './build/land/memory.js';
 import { forgetMap } from './atlas/area.js';
+import { installHM } from './hm/runtime.js';
 import { makeAnchor } from './build/props.js';
 import { createTraversal } from './build/traversal/index.js';
 import { drawAreaMap, prepareMap, visit, concealed } from './map.js';
@@ -150,6 +151,7 @@ export function createCampaign({ play, P, C, script, snapCam }) {
     pose(A, dt, fol) { T.surf.pose(A, dt, fol); },
     useBlock,
   });
+  installHM(R, { play, P, C, script, api });
 
   function setSurf(on) {
     surfing = on;
