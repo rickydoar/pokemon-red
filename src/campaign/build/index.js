@@ -3,6 +3,7 @@ import { G } from '../../state.js';
 import { guardArea } from '../../nav.js';
 import { buildSign } from '../../hd/town.js';
 import { buildLand } from './land.js';
+import { buildJumps, jumpScene } from '../jumps/build.js';
 import { buildInteriorShell } from './interior.js';
 import { makeBlock } from './props.js';
 import { SCENES } from '../scenes.js';
@@ -39,7 +40,7 @@ export function buildArea(D, standard) {
   A.keepPockets = !!D.pockets;
 
   const scene = SCENES[D.id] || {}, models = D.blocks.map((b) => b.model);
-  if (D.land) buildLand(A, D, scene); else buildInteriorShell(A, D, scene);
+  if (D.land) buildLand(A, D, jumpScene(D, scene)); else buildInteriorShell(A, D, scene);
 
   for (const n of D.signs || []) buildSign(A, n.x, n.z, n.yaw, n.text);
 
@@ -56,6 +57,7 @@ export function buildArea(D, standard) {
   A.syncBlocks = () => { for (const [b, c] of cols) { c.off = isOpen(b); A.blockViews.get(b)?.reset(c.off); } };
   if (D.navDoors) A.navKey = () => cols.map(([, c]) => (c.off ? 1 : 0)).join(''); // shut doors send routes around
   else A.navBlocked = (x, z, r) => { for (const [ox, oz] of [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]]) for (const c of A.near(x + ox * r, z + oz * r)) if (!c.passable && A.hitTest(c, x, z, r)) return true; return false; };
+  buildJumps(A, D);
   A.syncBlocks();
   if (D.tick) A.updaters.push((dt) => { if (G.area === A && G.mode === 'play') D.tick(G.campaign.api, dt, A); });
   // models a scene hung on the shared definition would keep this build alive

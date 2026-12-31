@@ -1,0 +1,19 @@
+/* Prompt at the edge of a jump crossing. */
+.jprompt { position: absolute; left: 50%; bottom: 13%; translate: -50% 0; display: flex; align-items: center; gap: 0.8em; padding: 0.5em 1.4em 0.5em 0.6em; border-radius: 3em; background: rgba(14, 22, 44, 0.78); border: 1px solid rgba(255, 212, 90, 0.7); box-shadow: 0 0.4em 1.4em rgba(6, 12, 30, 0.35); color: #fff; font-size: 1.05em; white-space: nowrap; text-shadow: var(--tshadow); opacity: 0; transform: translateY(0.6em); transition: opacity 0.18s, transform 0.25s; pointer-events: none; visibility: hidden; }
+.jprompt.on { opacity: 1; transform: none; visibility: visible; pointer-events: auto; cursor: pointer; }
+.jprompt span { display: flex; flex-direction: column; line-height: 1.25; }
+.jprompt b { font-weight: 750; }
+.jprompt small { font-size: 0.78em; color: #ffe08a; }
+.jkey { display: grid; place-items: center; min-width: 2.4em; height: 2.2em; padding: 0 0.9em; border-radius: 0.7em; background: #fff6dc; color: #1c2440; font-style: normal; font-weight: 800; font-size: 0.9em; text-shadow: none; box-shadow: 0 0.2em 0 #d8a83a, 0 0 0 0.25em rgba(255, 212, 90, 0.35); animation: jbob 1.1s ease-in-out infinite; }
+.jkey .ico { width: 1.5em; height: 1.5em; }
+@keyframes jbob { 50% { transform: translateY(-0.18em); } }
+#ui:has(.overlay) .jprompt, .hud.talking .jprompt { display: none; }
+
+html.mobile #ui .jprompt { bottom: calc(var(--bottom, 0px) + 196px); font-size: 14px; padding: 6px 18px 6px 8px; gap: 10px; max-width: calc(100vw - 32px); pointer-events: none; }
+html.mobile #ui .jkey { width: 34px; height: 34px; min-width: 0; padding: 0; border-radius: 50%; background: #ffd45a; }
+html.mobile #ui .hud:has(.prompt.on):not(:has(.t-act[data-k=heart])) .jprompt { margin-bottom: 52px; }
+html.mobile #ui .hud.jready .t-jump { background: rgba(255, 200, 60, 0.92); color: #1c2440; border-color: #fff6dc; animation: jpulse 1.1s ease-out infinite; }
+@keyframes jpulse { from { box-shadow: 0 0 0 0 rgba(255, 212, 90, 0.8); } to { box-shadow: 0 0 0 16px rgba(255, 212, 90, 0); } }
+@media (orientation: landscape) {
+  html.mobile #ui .jprompt { bottom: calc(var(--bottom, 0px) + 14px); }
+}

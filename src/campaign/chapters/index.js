@@ -1,6 +1,7 @@
 import vermilion from './vermilion/index.js';
 import lavender from './lavender/index.js';
 import celadon from './celadon/index.js';
+import { installJumps } from '../jumps/layout.js';
 import fuchsia from './fuchsia/index.js';
 import saffron from './saffron/index.js';
 import cinnabar from './cinnabar/index.js';
@@ -11,3 +12,4 @@ const ALL = [vermilion, lavender, celadon, fuchsia, saffron, cinnabar, league];
 export const DEFS = Object.assign({}, ...ALL.map((c) => c.areas));
 export const GOALS = Object.assign({}, ...ALL.map((c) => c.goals));
 export const STORY = ALL.map((c) => c.story).filter(Boolean);
+installJumps(DEFS);
