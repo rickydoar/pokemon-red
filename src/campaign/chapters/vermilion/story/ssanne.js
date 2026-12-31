@@ -10,15 +10,11 @@ export default function story(api) {
   // ---------- lobby ----------
   api.talker(A, 'verm_purser', 'Purser Cleo', 'beauty2', AT.purser, () => flag('cut')
     ? ['We\'re docked for repairs, so the party goes on indefinitely. The guests are thrilled. The cook, less so.']
-    : ['Welcome aboard the S.S. Anne! Cabins line the main hall, the lounge is just beyond, and the captain\'s quarters are at the bow.', 'If you\'re tired, the guest cabin at the far end of the hall on the left has a free bed.']);
+    : ['Welcome aboard the S.S. Anne! Cabins line the main hall, the lounge is just beyond, and the captain\'s quarters are at the bow.', 'If your team is tired, the Pokémon Center is just up the hill from the dock.']);
 
   // ---------- cabins and galley ----------
   api.talker(A, 'verm_guest', 'Passenger Odile', 'granny', AT.guest, ['I\'ve sailed on this ship eleven times. I still get lost between my cabin and the buffet.', 'The promenade on the starboard side is a lovely way around to the lounge.']);
-  api.spot(A, 'verm_bed', 'Rest in bed', AT.restBed, async () => {
-    if (!await api.ask('', 'A soft, freshly made bed. Take a nap?')) return;
-    await api.fade(1, '#000', 500); api.heal(); await api.wait(0.8); await api.fade(0, '#000', 500);
-    await say('', 'The gentle rocking of the ship lulled you to sleep. Your Pokémon are fully rested!');
-  }, { r: 3 });
+  api.spot(A, 'verm_bed', 'Inspect bed', AT.restBed, () => say('', 'A soft, freshly made bed. A card on the pillow reads: "Reserved for a guest."'), { r: 3 });
   api.npc(A, 'verm_cook', 'Chef Roux', 'merchant', AT.cook, { talk: async () => {
     if (flag('verm_cook')) return say('Chef Roux', 'Out of my galley, please! Unless you\'re here to peel potatoes.');
     await say('Chef Roux', 'Mon ami! You look famished. The captain hasn\'t touched his dinner, poor man.', 'Here, provisions for the road. And stay out of the cargo hold. Probably.');
@@ -43,13 +39,13 @@ export default function story(api) {
     'I packed six outfits for a one-day cruise.');
   fight('ssc', 'Sailor Duncan', 'sailor', AT.t3, [['machop', 20], ['tentacool', 21]],
     'Ahoy! Nobody passes this hall without a scrap!', 'Man overboard!',
-    'Need a breather? The cabin right here has the softest bunk on board.', { must: 5, heal: 1 });
+    'That cabin right there has the softest bunk on board. I\'ve never been allowed near it.', { must: 5 });
   fight('ssd', 'Sailor Flynn', 'sailor2', AT.t4, [['machop', 21], ['psyduck', 21]],
     'Sea legs check! Let\'s see if you can stand and fight.', 'I\'m the one who fell over.',
     'We swab this deck twice a day. Worth it.');
   fight('sse', 'Ace Trainer Cora', 'cooltrainer', AT.t5, [['kadabra', 21], ['raticate', 21]],
     'Some loudmouth just beat me. I need a win to feel better!', 'Not feeling better.',
-    'That loudmouth is waiting up at the bow. Avenge me!', { heal: 1 });
+    'That loudmouth is waiting up at the bow. Avenge me!');
 
   // ---------- rival ----------
   const R = 'verm_rival';
@@ -68,7 +64,6 @@ export default function story(api) {
     await say('{rival}', 'Tch. The deck was rocking, that\'s all.', 'I\'ve caught dozens of Pokémon already. Try to keep up. Smell ya later!');
     await walk(api, R, 4, -50, 7); await walk(api, R, 2, -36, 8);
     api.mark(R);
-    api.heal(); api.toast('Your Pokémon caught their breath. Team healed!');
   };
   const waiting = () => !flag(R) && !flag('cut');
   api.npc(A, R, '{rival}', 'blue', AT.rival, { when: waiting, talk: rival, trigger: 1 });

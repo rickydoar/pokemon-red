@@ -280,7 +280,7 @@ export const CABINS = {
     teaTable(B, -8.0, -3.3, 0x6a8ad0, 0xffd870, [-HP, HP]);
     potted(B, -5.6, -2.6, FLOWERS[3], 0.85, C.white);
     wood(K, C.teakD); K.box(-4.0, 1.5, -8.6, 0.1, 0.5, 0.1);
-    B.at(-4.0, 1.9, -8.55, 0, () => B.sign('REST', 0, 0, 0, 1.0, 0.42, { bg: '#2a3a78', fg: '#ffe08a', glow: true }), -0.5);
+    B.at(-4.0, 1.9, -8.55, 0, () => B.sign('CABIN', 0, 0, 0, 1.0, 0.42, { bg: '#2a3a78', fg: '#ffe08a', glow: true }), -0.5);
   },
   // Sailors' berth: bunks, stripes, sea chests.
   cabD(B) {

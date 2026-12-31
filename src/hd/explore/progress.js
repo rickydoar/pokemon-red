@@ -106,5 +106,17 @@ export function tally(zone) {
   return { secrets: [list.length, S.length], finds: [F.filter(taken).length, F.length], list };
 }
 
+/** True when a point in the first chapter lies in a secret the player has not found. */
+export function inSecret(A, x, z) {
+  if (A.id === 'world') {
+    const { t, d } = trailAt(x, z);
+    if (!t || d > 1.5 || (t.kind !== 'hidden' && t.map !== false)) return false;
+    if (t.map !== false && seen(placeOf(t))) return false;
+    return outside(t, [x, z]) > 0.5;
+  }
+  if (A.cave && A.caveD && caveMapD(A) !== A.caveD && openCaveD(x, z) > 0 && A.caveD(x, z) < 1) return true;
+  return SECRETS.some((p) => !p.pts && p.area === A.id && !seen(p) && Math.hypot(p.at[0] - x, p.at[1] - z) < (p.r || 5));
+}
+
 /** Distance field the cave map draws: hidden tunnels stay off it until found. */
 export function caveMapD(A) { return SECRETS.some((p) => p.area === 'cave' && !seen(p)) ? openCaveD : A.caveD; }

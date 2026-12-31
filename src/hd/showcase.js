@@ -22,7 +22,7 @@ export function showcaseState() {
   return S;
 }
 
-const rivalFight = (o = {}) => G.fight({ team: RIVAL_TEAM, trainer: { name: G.S.rival, look: 'blue', smart: 0.4, boss: true, prize: 1200, soft: 0.6, ...o }, biome: 'meadow', noWhiteout: true });
+const rivalFight = (o = {}) => G.fight({ team: RIVAL_TEAM, trainer: { name: G.S.rival, look: 'blue', smart: 0.4, boss: true, prize: 1200, ...o }, biome: 'meadow', noWhiteout: true });
 
 export const showcaseNpcs = [{
   area: 'world', id: 'show_rival', name: '{rival}', look: 'blue', x: RIVAL.x, z: RIVAL.z, yaw: 0.45, r: 3, sight: 9, trigger: 1, trainer: true,

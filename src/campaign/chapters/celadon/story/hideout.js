@@ -11,7 +11,7 @@ export default function story(api) {
   // ---------- upper floor ----------
   const U = 'hideout1';
   grunt(U, 'cel_h1', H1.g1, [['drowzee', 24], ['machop', 24]], 'An intruder?! Who left the poster unlocked?', 'I\'m too dizzy from those floor tiles for this…', { must: 5 });
-  grunt(U, 'cel_h5', H1.g5, [['raticate', 25], ['golbat', 25]], 'You made it across the spinner floor? Nobody makes it across the spinner floor!', 'Even I get lost in there…', { must: 6, heal: 1 });
+  grunt(U, 'cel_h5', H1.g5, [['raticate', 25], ['golbat', 25]], 'You made it across the spinner floor? Nobody makes it across the spinner floor!', 'Even I get lost in there…', { must: 6 });
   grunt(U, 'cel_h3', H1.g3, [['arbok', 25], ['machop', 25]], 'Looking for the Lift Key? You\'ll have to get past me first!', 'Fine! It\'s in the office. I never liked that guy anyway.', { look: 'rocket2', must: 4 });
   grunt(U, 'cel_h4', H1.g4, [['koffing', 26], ['drowzee', 26]], 'I\'m in charge of the Lift Key. Very important job. Very shiny key.', 'No! My one responsibility!', {
     must: 7, then: async () => { await say('', 'The grunt dropped something shiny while fleeing!'); },
@@ -40,7 +40,7 @@ export default function story(api) {
   };
   grunt(L, 'cel_h6', H2.g1, [['sandslash', 26], ['arbok', 26]], 'Hey, the barracks are for napping! Get out!', 'I\'ll just… nap somewhere else.');
   grunt(L, 'cel_h8', H2.g3, [['golbat', 27], ['hypno', 27]], 'This door stays shut. Boss\'s orders!', 'My half of the switch…!', { must: 6, then: unlock });
-  grunt(L, 'cel_h9', H2.g4, [['machoke', 27], ['raticate', 27]], 'You think you can just waltz in on the Boss?', 'We\'re finished…', { look: 'rocket2', must: 6, heal: 1, then: unlock });
+  grunt(L, 'cel_h9', H2.g4, [['machoke', 27], ['raticate', 27]], 'You think you can just waltz in on the Boss?', 'We\'re finished…', { look: 'rocket2', must: 6, then: unlock });
   // recover if the door flag was ever missed
   api.onEnter(L, () => (!flag(F.door) && flag('t_cel_h8') && flag('t_cel_h9') ? unlock : null));
 

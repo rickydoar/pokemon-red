@@ -22,7 +22,7 @@ export default {
 };
 ```
 
-A goal points at the NPC, spot or obstacle to use next. The objective arrow and the autopilot follow it across areas. Put `x, z` exactly on that NPC. For a goal reached by walking into a trigger, add `r` (arrival radius). When progress inside a step changes, return the next sub-goal.
+A goal points at the NPC, spot or obstacle to use next. The autopilot follows it across areas. Players see only its text, so `t` and `side` should say enough to find the way. Put `x, z` exactly on that NPC. For a goal reached by walking into a trigger, add `r` (arrival radius). When progress inside a step changes, return the next sub-goal.
 
 ## Area definition
 
@@ -82,4 +82,4 @@ Custom buildings use the civic kit (`src/hd/world/civic/`), door on local +Z.
 
 ## Map
 
-`map.js` and `atlas/` draw the region map and the minimap from the area data. Hidden trails, and small indoor rooms around a hidden place, stay off the map until found. Optional: `map: false` on a shape, trail, place, exit, building, block or pad leaves it off; `secret: true` on a shape with an `id` hides it until `xd_<id>` is set; `mapPaint(g, { tree, building, A, D })` on an area draws extra detail in world units.
+`map.js` and `atlas/` draw the region map and the minimap from the area data. Neither marks the objective or the route to it, shows key-item pickups or previews where a warp pad leads. Hidden trails, and small indoor rooms around a hidden place, stay off the map until found, and landmarks appear once visited. Optional: `map: false` on a shape, trail, place, exit, building, block or pad leaves it off; `secret: true` on a shape with an `id` hides it until `xd_<id>` is set; `mapPaint(g, { tree, building, A, D })` on an area draws extra detail in world units.

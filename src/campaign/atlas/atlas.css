@@ -56,8 +56,7 @@ button.ka-chip:hover { background: rgba(255, 255, 255, 0.16); }
 .ka-t svg { width: 1.2em; height: 1.2em; color: var(--c); } .ka-t b { color: var(--c); } .ka-t b small { color: var(--mute); }
 .ka-t i { grid-column: 1 / -1; height: 0.25em; border-radius: 1em; background: rgba(255, 255, 255, 0.14); overflow: hidden; } .ka-t em { display: block; height: 100%; background: var(--c); }
 
-.kmap button.mobj { flex: none; margin-top: 0.6em; border: 0; width: 100%; background: linear-gradient(90deg, rgba(246, 207, 114, 0.2), rgba(246, 207, 114, 0.04)); }
-.kmap button.mobj:hover { background: linear-gradient(90deg, rgba(246, 207, 114, 0.32), rgba(246, 207, 114, 0.08)); }
+.kmap .mobj { flex: none; margin-top: 0.6em; }
 .kmap .mobj span { display: block; font-size: 0.8em; color: var(--mute); margin-top: 0.15em; }
 .kmap .ka-th { margin: 1em 0 0.4em; } .kmap .ka-th .ico { width: 1.4em; height: 1.4em; margin-right: -0.3em; }
 .ka-fly .ka-th { color: #8fd0ff; }
@@ -99,7 +98,6 @@ html.mobile #ui .kmap button.ka-chip { min-height: 36px; min-width: 36px; justif
 html.mobile #ui .kmap button.ka-chip:not(.on):hover { background: rgba(255, 255, 255, 0.07); }
 html.mobile #ui .kmap .ka-acts .act, html.mobile #ui .kmap .ka-acts .act:hover { min-width: 0; padding: 0.4em 1em; }
 html.mobile #ui .kmap.ka-fly .ka-acts .act:not(.quiet) { background: linear-gradient(90deg, #bfe8ff, #6ab8f4); }
-html.mobile #ui .kmap button.mobj { min-height: var(--tap); }
 @media (max-height: 560px), (max-width: 900px) {
   html.mobile #ui .kmap .xtally .xt span { display: none; } html.mobile #ui .kmap .xtally .xt { grid-template-columns: auto auto; } html.mobile #ui .kmap .xtally .xt b { margin-left: 0; }
 }

@@ -73,8 +73,8 @@ export default {
       lines: ['Best wind in Kanto! My kite snapped its string yesterday and sailed off north.', 'I chased it to the top of this loop, where two big rocks lean together. There\'s a gap between them with purple flowers.', 'Bill was up there with a telescope. He told me a Pidgeotto nests up on that bluff!'],
     },
     {
-      id: 'r25_camper', ...stand(around(K, 232, 3.4), around(K, 130, 6)), name: 'Camper Juniper', look: 'camper2', heal: true, clear: 1.6,
-      lines: ['Pull up a log. The kettle\'s on and there\'s room by the fire for your Pokémon.', 'See that carved stone by the tents? Old shrine keepers left it. I think it goes with the chest down the west path.'],
+      id: 'r25_camper', ...stand(around(K, 232, 3.4), around(K, 130, 6)), name: 'Camper Juniper', look: 'camper2', clear: 1.6,
+      lines: ['Pull up a log. I\'ve been boiling this kettle since noon and it still isn\'t ready.', 'See that carved stone by the tents? Old shrine keepers left it. I think it goes with the chest down the west path.'],
     },
     { id: 'r25_chest', at: SPOT.chest, name: 'shrine chest', spot: true, label: 'Open shrine chest', r: 2.8, clear: 1.5, script: chest },
     { id: 'r25_tide', at: SPOT.tide, name: 'carved stone', spot: true, label: 'Read carved stone', r: 2.8, clear: 1.4, script: clue(Q.tide, ['A weathered stone faces the bay. A wave is carved deep into it.', '"First comes the Wave, which carried us to this shore."']) },

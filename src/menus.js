@@ -4,7 +4,7 @@ import { regionMap, habitats } from './campaign/map.js';
 import { stoneEvo } from './campaign/data/index.js';
 import { dexBrowser, evoChart } from './campaign/ui/dex.js';
 import { badgeCase, badgeCount, cardRank, cardClass } from './campaign/ui/badges.js';
-import { DEX, ITEMS, MOVES, STATNAMES, BADGES, TYPES, expFor, useItem, nameOf, evoFor, healMon, typeColor, effectiveness } from './data.js';
+import { DEX, ITEMS, MOVES, STATNAMES, BADGES, TYPES, expFor, useItem, nameOf, evoFor, typeColor, effectiveness } from './data.js';
 import { modal, choose, say, toast, esc, types, statusTag, hpBar, monName, dexNo, fmt, icon, onUITick, topUI } from './ui.js';
 import { canUse, grantExp, learnMove, evolve } from './battle.js';
 import { sfx, audio } from './audio.js';
@@ -178,7 +178,7 @@ async function map() {
   const TP = ['v_center', 'p_center', 'm_center', 'c_center'].filter((k) => G.S.flags['v_' + k]).map((k) => BUILDINGS.find((q) => q.to === k));
   let mv, info;
   const show = (zn) => { info.innerHTML = zoneInfo(zn || here, here) + zoneTally(zn || here); };
-  const go = await modal('Map of Kanto', 'screen mapm', () => `<div class="mcols"><div class="mapbox"><canvas class="bigmap"></canvas>${mapTally()}<div class="mzoom"><button data-z="in" aria-label="Zoom in">${icon('plus')}</button><button data-z="out" aria-label="Zoom out">${icon('minus')}</button><button data-z="me" aria-label="Find me">${icon('target')}</button></div><div class="legend"><span><i class="lg-me"></i>You</span><span><i class="lg-o"></i>Objective</span><span><i class="own"></i>Fast travel</span>${mapLegend()}</div></div>
+  const go = await modal('Map of Kanto', 'screen mapm', () => `<div class="mcols"><div class="mapbox"><canvas class="bigmap"></canvas>${mapTally()}<div class="mzoom"><button data-z="in" aria-label="Zoom in">${icon('plus')}</button><button data-z="out" aria-label="Zoom out">${icon('minus')}</button><button data-z="me" aria-label="Find me">${icon('target')}</button></div><div class="legend"><span><i class="lg-me"></i>You</span><span><i class="own"></i>Fast travel</span>${mapLegend()}</div></div>
     <div class="mside"><div class="minfo"></div><div class="mobj">${icon('diamond')}<div><small>Objective</small><b>${esc(fmt(o.t))}</b></div></div><h4>Fast travel</h4><div class="mtravel scroll">${TP.map((b, n) => `<button data-i="${b.to}" class="mcmd" style="--c:#ec4a3c;--n:${n}"><span>${icon('heal')}</span>${zoneAt(b.x, b.z).name}</button>`).join('') || '<p class="dim">Visit a Pokémon Center to unlock fast travel.</p>'}</div><button data-i="close" class="act quiet">Close</button></div></div>`, (i, a) => a.close(i), {
     ico: 'map', kicker: 'Region', foot: [['Wheel', 'Zoom'], ['Drag', 'Pan'], ['C', 'Find me'], BACK],
     onFocus: (i) => { if (!mv) return; const b = TP.find((q) => q.to === i); mv.focus = b ? i : null; mv.sel = b ? zoneAt(b.x, b.z) : null; show(mv.sel); },
@@ -203,8 +203,8 @@ export function openPC() {
   sfx('select');
   return modal('Storage PC', 'screen pcm', () => `<div class="pccols"><div><h4>Party <small>${G.S.party.length} / 6</small></h4><div class="plist scroll">${G.S.party.map((m, i) => monCard(m, 'p' + i, false, '', i)).join('')}</div></div><div><h4>Box <small>${G.S.box.length}</small></h4><div class="plist scroll">${G.S.box.map((m, i) => monCard(m, 'b' + i, false, '', i)).join('') || `<div class="empty">${icon('grid')}<p>Empty. Select a party member to store it.</p></div>`}</div></div></div>`, (i, a) => {
     const S = G.S, n = +i.slice(1);
-    if (i[0] === 'p') { const m = S.party[n]; if (!S.party.some((q, j) => j !== n && q.hp > 0)) return toast('Keep at least one healthy Pokémon with you.'); S.party.splice(n, 1); healMon(m); S.box.push(m); }
-    else { if (S.party.length >= 6) return toast('Your party is full.'); const [m] = S.box.splice(n, 1); healMon(m); S.party.push(m); }
+    if (i[0] === 'p') { const m = S.party[n]; if (!S.party.some((q, j) => j !== n && q.hp > 0)) return toast('Keep at least one healthy Pokémon with you.'); S.party.splice(n, 1); S.box.push(m); }
+    else { if (S.party.length >= 6) return toast('Your party is full.'); const [m] = S.box.splice(n, 1); S.party.push(m); }
     G.refreshHud(); a.refresh();
   }, { ico: 'grid', kicker: "Bill's storage system", foot: [['E', 'Move'], BACK] });
 }

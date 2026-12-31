@@ -289,9 +289,6 @@ export function garage(C) {
   // rooftop sign
   for (const s of [-2, 2]) { paint(K, COL.iron); K.box(s, H + 1.3, 1.2, 0.12, 2.0, 0.12, { b: 0 }); }
   board(C, "DOT'S REPAIRS", 0, H + 2.5, 1.3, 5.6, 1.1, { bg: '#1f9aa0', fg: '#ffffff', edge: '#f8c63a', frame: COL.white, f: 0.12, r: 0.3, px: 128 });
-  // healing cross
-  paint(K, COL.white); c.disc(K, hw - 0.4, 2.2, hd + 0.15, 0.4, 0.06, 16);
-  K.mat(0xf05a7a, 'plain', CFX.lamp); K.box(hw - 0.4, 2.2, hd + 0.22, 0.44, 0.14, 0.03, { b: 0 }); K.box(hw - 0.4, 2.2, hd + 0.22, 0.14, 0.44, 0.03, { b: 0 });
 }
 
 /** Snack kiosk, 4 x 3 m. */

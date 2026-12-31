@@ -12,10 +12,9 @@ export function wallDist([ax, az, bx, bz], x, z) {
 }
 
 let bumped = -1, cool = 0;
-// Until the incense burns, the guide arrow points straight at Koga and bumps ripple the panes.
+// Bumping a wall ripples the pane.
 D.tick = (api, dt) => {
   const G = api.G, P = G.player;
-  if (!api.auto && !flag(F.reveal) && !flag('koga') && G.path?.length) G.path.length = 0;
   cool -= dt;
   let hit = -1;
   D.plan.walls.forEach((w, i) => { if (wallDist(w, P.x, P.z) < 0.75) hit = i; });
@@ -41,7 +40,7 @@ export function story(api) {
   T('fuch_g2', 'Tamer Edgar', 'tamer', at.t2, [['arbok', 33], ['sandslash', 33]],
     'Lost? My Arbok knows every turn in here.', 'Cracked my whip at my own foot.', 'Go back west. Or do not. I am off duty now.');
   T('fuch_g3', 'Juggler Nate', 'juggler2', at.t3, [['venomoth', 33], ['golbat', 33], ['weezing', 34]],
-    'So close to the master. A shame this is where you stop.', 'My rhythm is ruined!', 'Koga is just around the corner. Catch your breath first.', { must: 4.5, heal: 1 });
+    'So close to the master. A shame this is where you stop.', 'My rhythm is ruined!', 'Koga is just around the corner. Get your team ready first.', { must: 4.5 });
 
   api.leader({
     area: A, id: 'koga', name: 'Koga', at: at.koga, biome: 'dojo', badge: 'soul', tm: 'tm_sludgebomb', gift: [['fullheal', 3]], smart: 0.75,
