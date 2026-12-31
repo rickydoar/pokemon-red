@@ -1,7 +1,7 @@
 import { anim, wait, ease, rand, randi, clamp, lerp, damp, clock, hit, patch } from './core.js';
 import { FX, V3 } from './fx.js';
 import { G, give, count, see, addMon, lead } from './state.js';
-import { DEX, MOVES, ITEMS, STATUS, STATNAMES, typeColor, effectiveness, nameOf, mkMove, setSpecies, evoFor, useItem, battler, speedOf, stageMul, calcDamage, aiChoose, catchChance, expGain, expFor, addExp } from './data.js';
+import { DEX, MOVES, ITEMS, STATUS, STATNAMES, typeColor, effectiveness, nameOf, mkMove, setSpecies, evoFor, useItem, battler, speedOf, calcDamage, aiChoose, PARALYSIS_CHANCE, hitChance, priorityOf, catchChance, expGain, expFor, addExp } from './data.js';
 import { canLearn, refusal } from './compat.js';
 import { makeCreature, makeHuman, loadCreatures } from './models.js';
 import { sfx, cry, music } from './audio.js';
@@ -274,7 +274,7 @@ class Battle {
       let order = eAct ? [[this.E, eAct]] : [];
       if (sc) { order = [act.mv && [this.P, act], eAct && [this.E, eAct]].filter(Boolean); if (sc.first === 'e' || sc.first === 'E' || (!sc.first && eAct?.surge && !act.surge)) order.reverse(); }
       else if (acted) {
-        const pp = (MOVES[act.mv.id].pri || 0) + (act.surge ? 3 : 0), ep = (MOVES[eAct.mv.id].pri || 0) + (eAct.surge ? 1 : 0);
+        const pp = priorityOf(act), ep = priorityOf(eAct);
         const first = pp !== ep ? pp > ep : speedOf(this.P.b) > speedOf(this.E.b) || (speedOf(this.P.b) === speedOf(this.E.b) && rand() < 0.5);
         order = first ? [[this.P, act], [this.E, eAct]] : [[this.E, eAct], [this.P, act]];
       }
@@ -403,7 +403,7 @@ class Battle {
     if (script) a.flinch = false;
     if (a.flinch) { a.flinch = false; const fx = this.piece('status', A, 'flinch'); this.tag(A, 'Flinched'); await fx; return this.msg(`${nm} flinched!`); }
     if (!script && m.status === 'slp') { if (m.slp-- > 0) { const fx = this.piece('status', A, 'slp', 'tick'); this.tag(A, 'Zzz'); await fx; return this.msg(`${nm} is fast asleep.`); } m.status = null; this.card(A); this.piece('status', A, 'wake'); await this.msg(`${nm} woke up!`); }
-    if (!script && m.status === 'par' && rand() < (A.mine ? 0.18 : 0.25)) { const fx = this.piece('status', A, 'par', 'tick'); this.tag(A, 'Paralyzed'); await fx; return this.msg(`${nm} is paralyzed! It can't move!`); }
+    if (!script && m.status === 'par' && rand() < PARALYSIS_CHANCE) { const fx = this.piece('status', A, 'par', 'tick'); this.tag(A, 'Paralyzed'); await fx; return this.msg(`${nm} is paralyzed! It can't move!`); }
     if (a.conf > 0 && !script) {
       if (--a.conf === 0) { this.piece('status', A, 'calm'); await this.msg(`${nm} snapped out of confusion!`); }
       else if (rand() < 0.3) { const fx = this.piece('status', A, 'conf', 'tick'); await wait(0.25); sfx('hit'); A.c.wobble = 1; this.hurt(A, Math.max(1, Math.floor(calcDamage(a, a, MOVES.struggle, false, true).dmg * 0.8))); await fx; return this.msg(`${nm} hurt itself in confusion!`); }
@@ -419,9 +419,8 @@ class Battle {
     if (!surge && mv.pow) this.command(A);
     const forced = script?.dmg ?? null;
     const immune = !mv.self && effectiveness(mv.type, DEX[d.m.id].types) === 0 && mv.id !== 'struggle' && !(forced > 0);
-    const acc = (mv.acc / 100) * (mv.always || mv.self ? 1 : clamp(stageMul(a.st.acc) * 0.5 + 0.5, 0.6, 1.3)) + (A.mine && mv.acc < 100 ? 0.05 : 0);
+    const acc = hitChance(a, mv);
     const missed = script ? script.miss && !surge && !mv.self : !surge && !mv.self && !mv.always && acc < 1 && rand() > acc;
-    // beginner's luck: the foe pulls punches a little
     let res = null, dealt = 0, fired = false, dodge = null;
     const impact = () => {
       fired = true;
@@ -432,7 +431,6 @@ class Battle {
       let dmg = res.dmg;
       if (script?.crit) { res.crit = true; dmg = Math.floor(dmg * 1.5); }
       if (forced !== null) { dmg = forced > 0 ? Math.max(1, Math.round(forced * d.m.stats.hp)) : 0; if (!res.eff) res.eff = 1; }
-      else if (!A.mine) dmg = Math.max(1, Math.floor(dmg * (this.trainer?.soft || (this.trainer ? (G.S.badges.length ? 0.85 : 0.75) : 0.7))));
       const heavy = surge || res.crit || res.eff > 1 || dmg >= d.m.hp;
       dealt = this.hurt(D, dmg, res.eff > 1 ? 'super' : res.eff < 1 ? 'weak' : res.crit || surge ? 'crit' : '');
       sfx(heavy ? 'bighit' : res.eff < 1 ? 'weak' : 'hit');

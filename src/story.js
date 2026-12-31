@@ -73,7 +73,7 @@ npc('lab', 'oak', 'Professor Oak', 'oak', 0, -3.5, { talk: async () => {
 npc('lab', 'rival1', '{rival}', 'blue', -2, -1.5, { yaw: 1, when: () => !flag('rival1'), talk: () => (G.S.starter ? rival1() : say('{rival}', 'Took you long enough. Go on, pick first. I\'ll just take whatever beats yours.')) });
 async function rival1() {
   await say('{rival}', 'Hold it, {name}! We\'ve both got Pokémon now. Let\'s find out who picked better.');
-  const w = await rivalFight([[rivalStarter(), 5]], { biome: 'meadow', noWhiteout: true, tr: { smart: 0.1, boss: false, prize: 200, soft: 0.5 } }); setFlag('rival1');
+  const w = await rivalFight([[rivalStarter(), 5]], { biome: 'meadow', noWhiteout: true, tr: { smart: 0.1, boss: false, prize: 200 } }); setFlag('rival1');
   await say('{rival}', w ? 'Beginner\'s luck. Next time I won\'t be holding back. See you out there!' : 'Ha! Told you. Train up and maybe I\'ll give you a rematch.'); healed(); await say('Professor Oak', 'Let me patch your partner up. Now, about that parcel at the Viridian Mart…');
 }
 talker('lab', 'aide', 'Lab Aide', 'aide', -3, 4, 'I file the Professor\'s notes. He has written more about Rattata than anyone should.', { yaw: 1 });
@@ -115,7 +115,7 @@ trainer('p_gym', 'g1', 'Jr. Trainer Flint', 'camper2', { x: 2.5, z: 1.8, yaw: -2
 npc('p_gym', 'brock', 'Brock', 'brock', 0, -9.5, { talk: async () => {
   if (flag('brock')) return say('Brock', 'The road east leads through Mt. Moon. Stay steady.');
   await say('Brock', 'I\'m Brock, leader of the Pewter Gym. My Pokémon and I were shaped by this mountain stone.', 'Show me whether your resolve is harder than rock.');
-  if (!await G.fight({ team: [['geodude', 10, ['tackle', 'rockthrow', 'harden']], ['onix', 12, ['tackle', 'rocktomb', 'screech', 'harden']]], trainer: { name: 'Leader Brock', look: 'brock', smart: 0.45, boss: true, soft: 0.65, prize: 1500 }, biome: 'rock' })) return;
+  if (!await G.fight({ team: [['geodude', 10, ['tackle', 'rockthrow', 'harden']], ['onix', 12, ['tackle', 'rocktomb', 'screech', 'harden']]], trainer: { name: 'Leader Brock', look: 'brock', smart: 0.45, boss: true, prize: 1500 }, biome: 'rock' })) return;
   setFlag('brock'); G.S.badges.push('boulder'); await say('Brock', 'I misjudged you. Your team bends where mine would break.'); await gotBadge('boulder', 'Boulder');
   await gotItem('tm_bomb'); await gotItem('revive', 1); healed(); await say('Brock', 'Use that disc from your bag to teach Rock Tomb. Marts will now stock better supplies for you.');
 } });

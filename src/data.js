@@ -246,6 +246,7 @@ export function useItem(m, item) {
 }
 
 // ---------- battle math ----------
+// These rules never look at which side a Pokémon fights on.
 export const stageMul = (s) => (s >= 0 ? (2 + s) / 2 : 2 / (2 - s));
 export function battler(m) { return { m, st: { atk: 0, def: 0, spa: 0, spd: 0, spe: 0, acc: 0 }, conf: 0, flinch: false }; }
 export const speedOf = (b) => b.m.stats.spe * stageMul(b.st.spe) * (b.m.status === 'par' ? 0.5 : 1);
@@ -263,6 +264,11 @@ export function calcDamage(a, d, mv, surge = false, fixed = false) {
   if (A.status === 'brn' && phys) dmg *= 0.5;
   return { dmg: Math.max(1, Math.floor(dmg)), eff, crit };
 }
+export const PARALYSIS_CHANCE = 0.25;
+export const hitChance = (a, mv) => (mv.acc / 100) * (mv.always || mv.self ? 1 : clamp(stageMul(a.st.acc) * 0.5 + 0.5, 0.6, 1.3));
+
+// A Surge attack goes first and hits equally hard on either side.
+export const priorityOf = ({ mv, surge }) => (MOVES[mv.id].pri || 0) + (surge ? 3 : 0);
 export function aiChoose(a, d, smart) {
   const avail = a.m.moves.filter((x) => x.pp > 0);
   if (!avail.length) return { id: 'struggle', pp: 1 };

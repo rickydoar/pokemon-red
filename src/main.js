@@ -130,7 +130,7 @@ G.save = () => saveGame(); G.openPC = openPC; G.openShop = openShop; G.tell = (t
 G.afterBattle = () => { play.jump.reset(); align(P.h.obj); C.look.set(P.x, G.area.ground(P.x, P.z) + 1.4, P.z); updateCam(1, true); music(zoneMusic()); G.refreshHud(); graceT = 4; grassD = -12; };
 
 G.fight = async ({ team, foes, trainer, biome, noWhiteout, ...more }) => {
-  foes ||= team.map(([id, lv, moves]) => makeMon(id, lv, { iv: 8, shiny: false, moves }));
+  foes ||= team.map(([id, lv, moves]) => makeMon(id, lv, { shiny: false, moves }));
   biome ||= (G.area.camp && G.zone?.biome) || G.area.biome || G.zone?.biome || ZONE[G.zone?.entry]?.biome || 'meadow';
   play.beforeBattle(trainer);
   const r = await runBattle({ ...more, foes, trainer, biome, where: G.area.id === 'cave' ? 'Mt. Moon' : G.zone?.name || G.area.name });
