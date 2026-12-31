@@ -40,14 +40,9 @@ const STOPS = [
 ];
 const missing = (api) => STOPS.filter((s) => !api.flag(s.flag));
 
-async function refresh(api, line) { api.heal(); await api.say('', line); }
-
 async function host(api, f) {
   const who = f.name, left = missing(api);
-  if (api.flag(DONE)) {
-    await api.say(who, 'Back for another lap, champ? Have a cup of lemonade before you go.');
-    return refresh(api, 'Your Pokémon feel refreshed!');
-  }
+  if (api.flag(DONE)) return api.say(who, 'Back for another lap, champ? Enjoy the view. You earned it.');
   if (!left.length) {
     await api.say(who, api.flag(CARD) ? 'Both stamps! You really kept your eyes open out there.' : 'Wait, you\'ve already collected both rally stamps? You\'re a natural!', 'Every finisher gets a prize. Go on, pick one!');
     const pick = await api.choose(who, 'Which prize will you take?', [{ label: 'Psyduck (Lv. 5)', value: 'mon' }, { label: '2 Super Potions', value: 'heal' }, { label: '5 Poké Balls', value: 'balls' }]);
@@ -57,7 +52,7 @@ async function host(api, f) {
       await api.giveMon('psyduck', 5, { met: 'Lakeside Loop' });
     } else if (pick === 'heal') await api.gotItem('superpotion', 2);
     else await api.gotItem('pokeball', 5);
-    return refresh(api, 'Tilly pours lemonade for everyone. Your Pokémon feel refreshed!');
+    return api.say(who, 'Good luck out there, champ!');
   }
   if (!api.flag(CARD)) {
     await api.say(who, 'Welcome to the Lakeside Stamp Rally! It\'s how we send new trainers off from Pallet Town.', 'Two stamp posts wait along the far shore. Answer the question on each one and you earn its stamp.');
@@ -66,7 +61,6 @@ async function host(api, f) {
     if (left.length < STOPS.length) await api.say(who, 'Oh, you\'ve already found one? Then you\'re halfway there!');
   }
   await api.say(who, left.length > 1 ? `Look for the first post ${left[0].where}, and the second ${left[1].where}.` : `Just one stamp to go. The post stands ${left[0].where}.`);
-  await refresh(api, 'Tilly shares some lemonade. Your Pokémon feel refreshed!');
 }
 
 const stampPost = (s) => async (api) => {
@@ -97,8 +91,7 @@ async function walt(api, f) {
 async function shrine(api) {
   await api.say('', 'A weathered shrine rests in the shade of the great tree. Moss creeps over its stone base.');
   if (!await api.ask('', 'Offer a quiet wish for safe travels?')) return;
-  api.heal();
-  await api.say('', 'A warm breeze stirs the leaves overhead. Your Pokémon feel refreshed!');
+  await api.say('', 'A warm breeze stirs the leaves overhead.');
   if (!api.flag(BLESSED)) {
     mark(api, BLESSED);
     await api.say('', 'Something left behind by an earlier traveler catches your eye.');
@@ -157,13 +150,13 @@ export default {
     { id: 'pallet_shrine', at: [-36.8, 128.4], name: 'shrine', spot: true, label: 'Visit shrine', r: 3, clear: 1.5, script: shrine },
     {
       id: 'pallet_kip', at: [49.6, 121.3], yaw: face(49.6, 121.3, 50.5, 117), name: 'Youngster Kip', look: 'kid5', clear: 1.5,
-      team: [['rattata', 3], ['pidgey', 3]], smart: 0.15, heal: true,
+      team: [['rattata', 3], ['pidgey', 3]], smart: 0.15,
       pre: 'Hey! Nobody walks past my favorite lake without a battle!', post: 'Whoa, you\'re good! And you only just started?',
       after: 'I come here every day to skip stones. My record is four.',
     },
     {
       id: 'pallet_poppy', at: [61.5, 76.3], yaw: face(61.5, 76.3, 60, 80), name: 'Lass Poppy', look: 'lass4', clear: 1.5,
-      team: [['oddish', 4], ['spearow', 5]], smart: 0.25, heal: true,
+      team: [['oddish', 4], ['spearow', 5]], smart: 0.25,
       pre: 'You took the scenic route too? Then let\'s have a scenic battle!', post: 'Oh no! I was too busy admiring the view.',
       after: 'From up here you can see all the way back to Pallet Town.',
     },

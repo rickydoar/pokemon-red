@@ -3,7 +3,7 @@ import { CAVES } from './map.js';
 import { WORLD_BOX } from './explore/trails.js';
 import { CAVE_BOX } from './hd/cave/path.js';
 
-// A* over an Area, used for the objective arrow and for automated playtests.
+// A* over an Area, used for automated playtests and for rescuing stuck players.
 const cache = new WeakMap();
 const RADIUS = 0.45;
 
@@ -181,32 +181,6 @@ export function findPath(area, a, b) {
   if (S < 0 || E < 0 || S === E) return [];
   if (!search(area, g, S, E, bystanders(area, g, a, b))) return [];
   return thin(g, trace(g, S, E));
-}
-
-/**
- * findPath for the objective arrow, which asks again every moment. Reuses the last route while
- * the walker stands still or keeps following it, and searches afresh now and then.
- */
-export function guidePath(area, a, b) {
-  const g = gridFor(area); b = goal(area, a, b);
-  const S = snap(g, a), E = snap(g, b);
-  if (S < 0 || E < 0 || S === E) return [];
-  const m = g.memo;
-  if (m && m.E === E) {
-    if (m.S === S && m.age < 6) { m.age++; return m.path; }
-    if (m.age < 4 && m.cells.length > 40) {
-      const sx = S % g.W, sz = (S / g.W) | 0;
-      for (let i = Math.min(m.cells.length - 2, 24); i >= 0; i--) {
-        const c = m.cells[i];
-        if (Math.abs((c % g.W) - sx) + Math.abs(((c / g.W) | 0) - sz) > 1) continue;
-        m.cells = m.cells.slice(c === S ? i + 1 : i); m.S = S; m.age++;
-        return (m.path = thin(g, m.cells));
-      }
-    }
-  }
-  const cells = search(area, g, S, E, bystanders(area, g, a, b)) ? trace(g, S, E) : [];
-  g.memo = { S, E, cells, age: 0, path: thin(g, cells) };
-  return g.memo.path;
 }
 
 function thin(g, cells) {

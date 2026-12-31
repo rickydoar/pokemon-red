@@ -20,7 +20,7 @@ export const SEA = {
   // islets
   palm: [52, -22],             // dead-end islet west of Route 19
   palmFolk: toward(50, -24, 58, -20),
-  raft: [66, 50],              // floating rest raft with a healer
+  raft: [66, 50],              // floating halfway raft
   raftFolk: toward(66, 50, 70, 44),
   twinW: [-20, 2], twinE: [18, -6],   // the twin Seafoam rocks (centres of the rock masses)
   cave: [-20, 17],             // mouth of the Seafoam cave, opening south
