@@ -88,7 +88,7 @@ const gem = (c, l) => `<path d="M12 2l8 7-3 12H7L4 9z" fill="${c}"/><path d="M12
 const disc = (c) => `<circle cx="12" cy="12" r="10" fill="${c}"/><path d="M12 12 5 5a10 10 0 0 1 5-2.8zM12 12l7 7a10 10 0 0 1-5 2.8z" fill="#fff" opacity=".45"/><circle cx="12" cy="12" r="3" fill="#1b2233"/>`;
 const ITEM_ART = {
   pokeball: ballArt('#ef4b3f'), greatball: ballArt('#3b7bea', '<path d="M5 7l4 1-1.5-3.5zM19 7l-4 1 1.5-3.5z" fill="#ef4b3f"/>'),
-  potion: spray('#a66be0'), superpotion: spray('#f08a3c'), fullheal: spray('#e8b830'), ether: spray('#4cc3d9'), repel: spray('#5aa86a'),
+  potion: spray('#a66be0'), superpotion: spray('#f08a3c'), antidote: spray('#a8c83a'), fullheal: spray('#e8b830'), ether: spray('#4cc3d9'), repel: spray('#5aa86a'),
   revive: gem('#f2b632', '#ffe48a'), waterstone: gem('#3d9bff', '#a8dcff'),
   rarecandy: '<path d="M2 8l5 2v4l-5 2zM22 8l-5 2v4l5 2z" fill="#8fb8ff"/><circle cx="12" cy="12" r="6" fill="#4a7cf0"/><path d="M9 10a3.5 3.5 0 0 1 3-1.5" stroke="#fff" stroke-width="1.8" fill="none" stroke-linecap="round"/>',
   parcel: '<path d="M12 2l9 4.5v11L12 22l-9-4.5v-11z" fill="#c99a5e"/><path d="M12 2l9 4.5-9 4.5-9-4.5z" fill="#e6c08a"/><path d="M12 11v11" stroke="#9a6c38" stroke-width="1.5"/>',

@@ -162,6 +162,7 @@ export const ITEMS = {
   potion: { name: 'Potion', price: 300, heal: 20, icon: '🧪', desc: 'Restores 20 HP.' },
   superpotion: { name: 'Super Potion', price: 700, heal: 60, icon: '⚗️', desc: 'Restores 60 HP.', need: 1 },
   revive: { name: 'Revive', price: 1500, revive: 0.5, icon: '💛', desc: 'Revives a fainted Pokémon at half HP.', need: 1 },
+  antidote: { name: 'Antidote', price: 100, cure: 'psn', icon: '🧪', desc: 'Cures a poisoned Pokémon.' },
   fullheal: { name: 'Full Heal', price: 250, cure: 1, icon: '✨', desc: 'Cures any status condition.' },
   ether: { name: 'Ether', price: 800, pp: 10, icon: '🫧', desc: 'Restores 10 PP to every move.' },
   rarecandy: { name: 'Rare Candy', price: 2000, candy: 1, icon: '🍬', desc: 'Raises level by 1. Available after the first badge.', need: 1 },
@@ -235,12 +236,14 @@ export function healMon(m) { m.stats = calcStats(m); m.hp = m.stats.hp; m.status
 export function setSpecies(m, id) { const old = m.stats.hp; m.id = id; m.stats = calcStats(m); if (m.hp > 0) m.hp = clamp(m.hp + m.stats.hp - old, 1, m.stats.hp); }
 export function evoFor(m) { const e = DEX[m.id].evo; return e && typeof e[0] === 'number' && m.lv >= e[0] ? e[1] : null; }
 
+// `cure` is the one status an item cures, or 1 for any.
+export const cures = (it, m) => !!it.cure && !!m.status && (it.cure === 1 || it.cure === m.status);
 export function useItem(m, item) {
   const it = ITEMS[item];
   if (it.revive) { if (m.hp > 0) return null; m.hp = Math.floor(m.stats.hp * it.revive); m.status = null; return `${nameOf(m)} was revived!`; }
   if (m.hp <= 0 && !it.stone && !it.candy && !it.tm) return null;
   if (it.heal) { if (m.hp >= m.stats.hp) return null; const h = Math.min(it.heal, m.stats.hp - m.hp); m.hp += h; return `${nameOf(m)} recovered ${h} HP.`; }
-  if (it.cure) { if (!m.status) return null; m.status = null; return `${nameOf(m)} was cured.`; }
+  if (it.cure) { if (!cures(it, m)) return null; m.status = null; return `${nameOf(m)} was cured${it.cure === 'psn' ? ' of its poisoning' : ''}.`; }
   if (it.pp) { if (m.moves.every((x) => x.pp === MOVES[x.id].pp)) return null; m.moves.forEach((x) => (x.pp = Math.min(MOVES[x.id].pp, x.pp + it.pp))); return `${nameOf(m)}'s PP was restored.`; }
   return null;
 }

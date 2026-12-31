@@ -4,6 +4,7 @@ import { G, give, count, see, addMon, lead } from './state.js';
 import { DEX, MOVES, ITEMS, STATUS, STATNAMES, typeColor, effectiveness, nameOf, mkMove, setSpecies, evoFor, useItem, battler, speedOf, calcDamage, aiChoose, PARALYSIS_CHANCE, hitChance, priorityOf, catchChance, expGain, expFor, addExp } from './data.js';
 import { canLearn, refusal } from './compat.js';
 import { chooseForget } from './forget-confirm.js';
+import { cures } from './data.js';
 import { makeCreature, makeHuman, loadCreatures } from './models.js';
 import { sfx, cry, music } from './audio.js';
 import { getArena, arenaReady, loadArena } from './arena.js';
@@ -264,7 +265,7 @@ class Battle {
         const it = ITEMS[act.item]; give(act.item, -1); acted = false;
         if (it.ball) { if (await this.tryCatch(act.item)) return 'caught'; }
         else {
-          const hp0 = act.target.hp, t = useItem(act.target, act.item), here = act.target === this.P.b.m; if (it.cure && here) this.P.b.conf = 0; sfx('heal');
+          const hp0 = act.target.hp, t = useItem(act.target, act.item), here = act.target === this.P.b.m; if (it.cure === 1 && here) this.P.b.conf = 0; sfx('heal');
           const fx = this.piece('heal', this.P, it.cure ? 'cure' : it.pp ? 'pp' : it.revive ? 'revive' : 'heal'); this.card(this.P);
           if (here && act.target.hp > hp0) floatText(this.P.home.clone().setY(this.P.h + 0.4), '+' + (act.target.hp - hp0), 'heal', this.camera);
           await fx; await this.msg(`${G.S.name} used ${it.name}. ${t}`);
@@ -520,4 +521,4 @@ class Battle {
   }
 }
 const setBody = (c) => { document.body.className = document.body.classList.contains('nohud') ? c + ' nohud' : c; };
-export const canUse = (m, id) => { const it = ITEMS[id]; if (it.revive) return m.hp <= 0; if (m.hp <= 0) return false; return !!((it.heal && m.hp < m.stats.hp) || (it.cure && m.status) || (it.pp && m.moves.some((x) => x.pp < MOVES[x.id].pp))); };
+export const canUse = (m, id) => { const it = ITEMS[id]; if (it.revive) return m.hp <= 0; if (m.hp <= 0) return false; return !!((it.heal && m.hp < m.stats.hp) || cures(it, m) || (it.pp && m.moves.some((x) => x.pp < MOVES[x.id].pp))); };

@@ -14,6 +14,7 @@ node tools/dev/shot.mjs '?debug' /tmp/out script.mjs --w 960 --h 540
 - `node tools/dev/bench.mjs` measures draw calls, triangles and CPU frame time. `node tools/dev/shot.mjs '?debug&pr=0.5' /tmp/gfx tools/dev/gfx-check.mjs` walks through the graphics menu, and `node tools/dev/gfx-touch.mjs /tmp/gfx-touch` does the same by touch on emulated phones.
 - A script exports `default async ({ eval, step, shot, page, out }) => {}`.
 - Against `?debug`, `enter(api, { area, x, z, party })` from `game.mjs` drops into a mid-game state. Pass `x` and `z`.
+- `node tools/dev/shot.mjs '?debug&low' /tmp/out tools/dev/poison-test.mjs --w 480 --h 270` checks poison damage outside battle (`src/poison.js`), fainting, whiteouts and Antidotes.
 - `BOX=x0,z0,x1,z1 node tools/dev/shot.mjs plan /tmp/out tools/dev/plan.mjs` draws a top-down planning map.
 - `SET=forest node tools/dev/shot.mjs '?debug' /tmp/out tools/dev/trails.mjs` photographs side trails. Rebake with `sh tools/bake/trails.sh` after moving them.
 - `node tools/dev/check-trails.mjs [--looks]` validates the side-trail data.
