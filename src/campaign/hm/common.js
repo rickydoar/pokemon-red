@@ -8,7 +8,7 @@ export const HMS = {
   flash: { item: 'hm_flash', name: 'Flash', step: null, types: ['electric', 'psychic', 'fire'], hint: "Professor Oak's aide in Diglett's Cave and the hikers in Rock Tunnel hand it out." },
   fly: { item: 'hm_fly', name: 'Fly', step: 'snorlax', types: ['flying'], hint: 'A bird keeper named Skye is said to teach it to anyone who clears the roads south.' },
   surf: { item: 'hm_surf', name: 'Surf', step: 'surf', types: ['water'], hint: 'They say a hermit in the far corner of the Safari Zone teaches it.' },
-  strength: { item: 'hm_strength', name: 'Strength', step: 'strength', types: ['fighting', 'rock', 'ground', 'normal'], hint: 'The Safari warden in Fuchsia City is said to teach it.' },
+  strength: { item: 'hm_strength', name: 'Strength', step: 'strength', types: ['fighting', 'rock', 'ground', 'normal'], hint: 'The Safari warden in northeast Fuchsia City teaches it.' },
 };
 
 export const has = (k) => !!G.S?.flags[k];
@@ -29,6 +29,7 @@ export const live = {
   via: null, // (area, w, p) => waypoint | null
   calm: null, // (x, z) => true where wild Pokémon stay away
   act: null, // (kind, id, ...args) => promise
+  errand: null, // (objective) => somewhere the autopilot must go first | null
 };
 export const isLit = (group) => live.lit.has(group);
 

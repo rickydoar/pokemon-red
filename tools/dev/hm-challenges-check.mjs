@@ -7,8 +7,9 @@ import { parse, rotate, solve, finalState, solved, initial, apply, reach, T } fr
 import { regions, bar } from '../../src/campaign/hm/regions.js';
 import { fit } from '../../src/campaign/hm/dungeons.js';
 import { current, assist, MAX_ASSIST } from '../../src/campaign/hm/courses.js';
-import { STEPS } from '../../src/campaign/world.js';
-import { lifter } from '../../src/campaign/hm/lifter.js';
+import { STEPS, LINKS } from '../../src/campaign/world.js';
+import { lifter, stored, canLift } from '../../src/campaign/hm/lifter.js';
+import { GATE, huntGround } from '../../src/campaign/hm/gate.js';
 import { makeMon } from '../../src/data.js';
 
 const errs = [];
@@ -110,13 +111,27 @@ for (const id of ['victoryroad_2f', 'victoryroad_3f']) {
 // who pushes for Strength
 {
   const mon = (id, moves, hp = 10) => Object.assign(makeMon(id, 20, { moves }), { hp });
-  const pick = (party, box = []) => { const L = lifter({ party, box }); return L.from + ':' + L.id; };
-  check(pick([mon('onix', ['tackle']), mon('machop', ['strength'])]) === 'party:machop', 'lifter: a knower comes first');
-  check(pick([mon('pidgey', ['gust']), mon('onix', ['tackle'])]) === 'party:onix', 'lifter: then one that can learn it');
-  check(pick([mon('machop', ['strength'], 0), mon('onix', ['tackle'])]) === 'party:onix', 'lifter: conscious first');
-  check(pick([mon('machop', ['strength'], 0), mon('pidgey', ['gust'])]) === 'party:machop', 'lifter: a fainted one still helps');
-  check(pick([mon('pidgey', ['gust'])], [mon('geodude', ['tackle'])]) === 'box:geodude', 'lifter: then storage');
-  check(pick([mon('pidgey', ['gust'])]) === 'lent:machoke', 'lifter: then the lent Machoke');
+  const pick = (party, box = []) => lifter({ party, box })?.id || null;
+  check(pick([mon('onix', ['tackle']), mon('machop', ['strength'])]) === 'machop', 'lifter: a knower comes first');
+  check(pick([mon('pidgey', ['gust']), mon('onix', ['tackle'])]) === 'onix', 'lifter: then one that can learn it');
+  check(pick([mon('machop', ['strength'], 0), mon('onix', ['tackle'])]) === 'onix', 'lifter: conscious first');
+  check(pick([mon('machop', ['strength'], 0), mon('pidgey', ['gust'])]) === 'machop', 'lifter: a fainted one still helps');
+  check(pick([mon('pidgey', ['gust'])], [mon('geodude', ['tackle'])]) === null, 'lifter: storage does not push');
+  check(stored({ box: [mon('geodude', ['tackle'])] })?.id === 'geodude', 'lifter: a stored helper is named');
+  check(pick([mon('pidgey', ['gust'])]) === null, 'lifter: nobody is lent');
+}
+
+// the boulder before the Fuchsia Gym
+{
+  const D = AREAS[GATE.area], b = D.blocks.find((q) => q.id === 'hmc_' + GATE.id), door = D.portals[GATE.link];
+  check(b?.kind === 'strength' && door && Math.hypot(b.x - door.x, b.z - door.z) < 2.5, 'gymrock: a boulder stands before the gym door');
+  check(LINKS.filter((l) => l.a === GATE.inside || l.b === GATE.inside).length === 1, 'gymrock: the gym has one way in');
+  const i = STEPS.findIndex((q) => q.flag === 'strength'), j = STEPS.findIndex((q) => q.flag === 'koga');
+  check(i >= 0 && i < j, 'gymrock: Strength comes before Koga');
+  check(!GATE.past.some((k) => STEPS.slice(0, j).some((q) => q.flag === k)), 'gymrock: opens too early');
+  const c = AREAS.k_safari.zoneList.find((z) => z.id === 'fuch_saf_c').enc;
+  check(c.some((e) => e[0] === 'rhyhorn' && canLift(e[0])), 'gymrock: Rhyhorn can be caught before the gate');
+  for (const a of ['k_fuchsia', 'victoryroad', 'victoryroad_2f', 'victoryroad_3f']) check(canLift(huntGround(AREAS, a)?.id), `autopilot finds a helper from ${a}`);
 }
 
 if (errs.length) { console.error(errs.join('\n')); process.exit(1); }

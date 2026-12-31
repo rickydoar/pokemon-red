@@ -3,14 +3,18 @@ import { HMS, has, owns, earned, live, isLit } from './common.js';
 import { LINES } from './dungeons.js';
 import { watersStory } from './waters-story.js';
 import { MORE, addMore, withHints } from './hints.js';
+import { canPush } from './lifter.js';
+import { gateStory } from './gate.js';
 
 // People and interaction points of the HM challenges. Runs in Node too, so it only talks through `api`.
 
 /**
  * Makes sure the player holds an HM. One the story already handed over, or any HM a required
  * obstacle asks for, is replaced on the spot. Returns false when it is simply too early.
+ * Strength is the exception: only the Safari warden gives it, and a party member must be able to use it.
  */
 export async function ensure(api, hm, { need = false, look = '', who = '' } = {}) {
+  if (hm === 'strength') return canPush(api, { look, who });
   if (owns(hm)) return true;
   const H = HMS[hm];
   if (need || earned(hm) || hm === 'flash') {
@@ -103,6 +107,7 @@ export function adopt(ch) {
 
 export function story(api) {
   watersStory(api);
+  gateStory(api);
   for (const S of Object.values(SITES)) {
     const A = S.area;
     for (const g of S.gaps) {
@@ -131,7 +136,8 @@ function guide(api, A, o, hm) {
   const g = o.guide; if (!g) return;
   const to = o.a || o.entry;
   const talk = async () => {
-    if (!owns(hm)) { await ensure(api, hm, { need: !!o.main, who: g.name, look: o.main || earned(hm) ? '' : `${g.name}|${g.lines[0]}` }); if (!owns(hm)) return; }
+    if (hm === 'strength') { if (!(await canPush(api, { who: g.name, look: owns(hm) ? '' : g.lines[0] }))) return; }
+    else if (!owns(hm)) { await ensure(api, hm, { need: !!o.main, who: g.name, look: o.main || earned(hm) ? '' : `${g.name}|${g.lines[0]}` }); if (!owns(hm)) return; }
     if (has(o.flag)) return api.say(g.name, hm === 'fly' ? 'What a flight! The perch works from either side whenever you need it.' : 'Neatly done. Those boulders won\'t be going anywhere now.');
     await api.say(g.name, g.lines);
   };

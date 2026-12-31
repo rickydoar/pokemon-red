@@ -7,7 +7,7 @@ import { makeCreature, makeBall, loadCreatures, creatureReady } from '../../mode
 import { posedShape } from '../../hd/creatures/shape.js';
 import { clearance } from '../../hd/play/camera.js';
 import { fxOf, quiet } from '../build/traversal/fx.js';
-import { lifter, lifterNote } from './lifter.js';
+import { lifter } from './lifter.js';
 
 // The Pokémon that pushes boulders for the trainer. The follower walks over when it is the one;
 // anyone else is thrown out in a Poké Ball and recalled afterwards.
@@ -88,10 +88,12 @@ export function createPusher(K) {
     } else o.c.dispose();
   }
   /** Frames trainer and helper from the side. Returns a function that lets go. */
-  S.frame = (x, z, y, extra = 0, lift = 0) => {
+  S.frame = (x, z, y, extra = 0, lift = 0, fixed) => {
     const rig = K.play.rig, A = G.area;
     if (!rig || G.freeCam || (A.indoor && !A.cave)) return () => {};
     const prev = rig.shot, now = prev ? prev.yaw : K.C.yaw;
+    const hold = (shot) => { rig.setShot(shot); return (S.unframe = () => { S.unframe = null; if (rig.shot !== shot) return; if (prev && !prev.n) rig.setShot(prev); else rig.release(); }); };
+    if (fixed) return hold({ mid: new THREE.Vector3(fixed.at[0], y + 1.4, fixed.at[1]), yaw: fixed.yaw, pitch: fixed.pitch, dist: fixed.dist * (innerWidth < innerHeight ? 1.7 : 1), fov: 46, dof: 0, drift: 0 });
     const sep = Math.hypot(x - pl.x, z - pl.z), axis = Math.atan2(x - pl.x, z - pl.z);
     const mid = new THREE.Vector3((x + pl.x) / 2, y + 1, (z + pl.z) / 2);
     const low = A.cave && A.caveD && A.cam && A.cam.pitch < 0.5, high = A.cave && !low;
@@ -106,9 +108,7 @@ export function createPusher(K) {
       for (const [px, pz] of [[pl.x, pl.z], [x, z]]) for (let d = 1; d <= 5; d += 0.5) if (A.blocked(px + Math.sin(yaw) * d, pz + Math.cos(yaw) * d, 0.2)) score -= 1.5;
       if (!best || score > best.score) best = { score, yaw, dist: Math.max(4, free) };
     }
-    const shot = { mid, yaw: best.yaw, pitch, dist: best.dist, fov: 46, dof: 0, drift: 0 };
-    rig.setShot(shot);
-    return (S.unframe = () => { S.unframe = null; if (rig.shot !== shot) return; if (prev && !prev.n) rig.setShot(prev); else rig.release(); });
+    return hold({ mid, yaw: best.yaw, pitch, dist: best.dist, fov: 46, dof: 0, drift: 0 });
   };
 
   /** Removes the helper at once. */
@@ -116,9 +116,7 @@ export function createPusher(K) {
 
   function announce(L) {
     cry(DEX[L.id].no);
-    if (G.autoDialog) return;
-    const note = lifterNote(L);
-    K.api.toast(note ? `${note} ${L.name} used Strength!` : `${L.name} used Strength!`);
+    if (!G.autoDialog) K.api.toast(`${L.name} used Strength!`);
   }
 
   /** Walks the trainer out of the way. */
@@ -129,11 +127,12 @@ export function createPusher(K) {
   };
 
   /**
-   * Brings out the helper at (x, z). o: { max: largest footprint, ground(x, z), fast, route(from, to) }.
+   * Brings out the helper at (x, z). o: { max: largest footprint, big, ground(x, z), fast, route(from, to) }.
    * Returns the helper, or null when animations are skipped.
    */
   S.call = async (x, z, o = {}) => {
     const L = lifter();
+    if (!L) return null;
     if (cur && !cur.gone && !cur.leaving && cur.A === G.area) return cur;
     if (cur) S.drop();
     if (quiet()) { announce(L); return null; }
@@ -142,14 +141,12 @@ export function createPusher(K) {
     if (own) await load(L.id);
     if (G.area !== A) return null;
     const c = own ? makeCreature(L.id, L.shiny) : f.c;
-    let s = own ? c.obj.scale.x * Math.min(1.15, 1.8 / c.height) : f.base;
+    let s = own ? c.obj.scale.x * (o.big ? Math.min(1.5, 2.1 / c.height) : Math.min(1.15, 1.8 / c.height)) : f.base;
     let m = measure(c, L.id, s);
     if (m.span > max) { s *= max / m.span; m = measure(c, L.id, s); }
-    if (m.tall > 2.1) { s *= 2.1 / m.tall; m = measure(c, L.id, s); }
+    const top = o.big ? 2.4 : 2.1; if (m.tall > top) { s *= top / m.tall; m = measure(c, L.id, s); }
     const h = (cur = { L, A, c, s, fol: own ? null : f, front: clamp(m.front, 0.35, max * 0.5), r: clamp(m.span / 2, 0.4, max / 2), tall: m.tall,
       x, z, yaw: Math.atan2(pl.x - x, pl.z - z), k: 1, lift: 0, go: 0, lean: 0, rock: 0, busy: true, ground: o.ground, route: o.route, idle: null, gone: false });
-    const note = lifterNote(L);
-    if (note && !G.autoDialog) K.api.toast(note);
     if (!own) {
       h.x = f.x; h.z = f.z; h.yaw = f.yaw;
       if ('lookAt' in c) c.lookAt = null;
@@ -275,8 +272,9 @@ export function createPusher(K) {
    * One push of a boulder outside the boards. `at` is where it rests, `dir` the unit direction,
    * `r` its radius, `track()` its current [x, z], and `run()` plays its movement.
    */
-  S.once = async ({ at, dir, r, track, run, reach = 6 }) => {
-    if (quiet()) { announce(lifter()); return run(); }
+  S.once = async ({ at, dir, r, track, run, reach = 6, stand: wait0, shot }) => {
+    const L = lifter(); if (!L) return;
+    if (quiet()) { announce(L); return run(); }
     const A = G.area, [ux, uz] = dir, yaw = Math.atan2(ux, uz);
     const open = (x, z) => A.inside(x, z) && !A.blocked(x, z, 0.3);
     const behind = (gap) => [at[0] - ux * gap, at[1] - uz * gap];
@@ -284,15 +282,16 @@ export function createPusher(K) {
     for (let g = r + 0.7; g > r * 0.6 && !A.inside(...spot); g -= 0.2) spot = behind(g);
     // the trainer makes room off to one side
     const side = (pl.x - at[0]) * -uz + (pl.z - at[1]) * ux >= 0 ? 1 : -1;
-    let stand = null;
+    let stand = wait0 || null;
     const room = A.indoor && !A.cave;
     for (const [back, off] of [...(room ? [[1.2, 1.1], [1.2, -1.1]] : []), [1.6, 1.5], [1.6, -1.5], [2.2, 0.9], [2.2, -0.9], [2.4, 0], [0.8, 2], [0.8, -2]]) {
+      if (stand) break;
       const q = [spot[0] - ux * back - uz * off * side, spot[1] - uz * back + ux * off * side];
       if (open(...q)) { stand = q; break; }
     }
     if (stand) await S.step(...stand, 0.3);
-    const done = S.frame(at[0] + ux * 1.5, at[1] + uz * 1.5, A.ground(...at), 2 + r);
-    const h = await S.call(...spot, { max: 2.4 });
+    const done = S.frame(at[0] + ux * 1.5, at[1] + uz * 1.5, A.ground(...at), 2 + r, 0, shot);
+    const h = await S.call(...spot, shot ? { max: 3, big: true } : { max: 2.4 });
     if (!h) { done(); return run(); }
     h.busy = true;
     try {

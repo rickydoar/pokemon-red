@@ -76,7 +76,7 @@ export default async ({ eval: ev, step, shot }) => {
   });
 
   // older one-press boulders
-  for (const [st, area, id, off] of [['koga', 'warden_house', 'blk_fuch_warden_rock', [-2, 0]], ['secretkey', 'seafoam', 'blk_cin_ice_1', [0, 3]], ['lorelei', 'victoryroad', 'lg_vrb1', [0, 2.2]], ['lorelei', 'victoryroad', 'blk_lg_vrb4', [0, 3]]]) {
+  for (const [st, area, id, off] of [['koga', 'k_fuchsia', 'blk_hmc_gymrock', [0, 3.2]], ['koga', 'warden_house', 'blk_fuch_warden_rock', [-2, 0]], ['secretkey', 'seafoam', 'blk_cin_ice_1', [0, 3]], ['lorelei', 'victoryroad', 'lg_vrb1', [0, 2.2]], ['lorelei', 'victoryroad', 'blk_lg_vrb4', [0, 3]]]) {
     await ev(async ([st, area, id, off, team]) => {
       const D = DBG.G.campaign.AREAS[area], { NPCS } = await import('/src/story.js'), n = NPCS.find((q) => q.id === id);
       await T.stage(st, area, [n.x + off[0], n.z + off[1]], team, Math.atan2(-off[0], -off[1]));
@@ -90,13 +90,13 @@ export default async ({ eval: ev, step, shot }) => {
     await ev(async (id) => { await T.settle(); T.ok(DBG.G.S.flags[T.key] && !T.M.cur, `${id}: pushed and recalled`); }, id);
   }
 
-  // fallback
+  // nobody is lent
   await ev(async () => {
     const P = DBG.G.campaign.hm.SITES.k_route12.puzzles[0];
     await T.stage('koga', P.area, P.start, [['pidgey', 40]]);
     DBG.G.S.box = [];
     T.face(); await T.act(); await T.settle();
-    T.ok(T.M.cur?.L.from === 'lent', 'with nobody able, a lent Machoke helps');
+    T.ok(!T.M.cur && !T.board().armed, 'with nobody able, no Pokémon comes out');
   });
   const out = await ev(() => { if (DBG.G.errors?.length) T.ok(false, 'errors', DBG.G.errors); return T.out; });
   console.log(out.join('\n'));

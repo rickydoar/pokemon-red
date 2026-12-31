@@ -1,5 +1,6 @@
 import { G } from '../../state.js';
 import { has, owns, isLit, flagOf } from './common.js';
+import { gateHint, GATE_LINES } from './gate.js';
 
 // Written directions toward the required challenges. Players have no arrow to follow, so the
 // objective's second line and the people and signs nearby say where to go. Safe in Node.
@@ -12,9 +13,11 @@ const seal = () => !done('tunnelseal');
 /** A line under the objective while a required challenge stands ahead in this area. The objective itself is kept. */
 const UNDER = {
   lavender: () => here() === 'rocktunnel' && seal() && (isLit('rocktunnel') ? 'Find the hidden switches near the miners\' gate in the west passage' : 'Use Flash to light Rock Tunnel'),
-  surf: () => here() === 'k_safari' && gorge() && (G.S.bag.goldteeth ? 'Fly across Riven Gorge, north of the eastern range' : 'Take the east track to Sunbaked Ridge'),
+  surf: () => (here() === 'k_safari' && gorge() && (G.S.bag.goldteeth ? 'Fly across Riven Gorge, north of the eastern range' : 'Take the east track to Sunbaked Ridge')) || gateHint('surf'),
+  strength: () => gateHint('strength'),
+  koga: () => gateHint('koga'),
   secretkey: () => here() === 'k_sea' && !done('riptide') && 'Surf south, then west past Seafoam to Cinnabar',
-  lorelei: () => (here() === 'victoryroad_2f' && !done('lg_fl_vr2hall') ? 'Solve the boulder trial in the hall to the north'
+  lorelei: () => gateHint('lorelei') || (here() === 'victoryroad_2f' && !done('lg_fl_vr2hall') ? 'Solve the boulder trial in the hall to the north'
     : here() === 'victoryroad_3f' && !done('lg_fl_vr3hall') ? 'Solve the boulder trial in the hall to the northwest' : ''),
   after: () => here() === 'ceruleancave_2f' && !done('lg_fl_cclake') && 'Surf north across the Sunken Lake',
 };
@@ -55,12 +58,17 @@ export const MORE = {
   fuch_keeper: () => owns('surf') && 'You can reach the lake from the north shore now, just south of the high grass.',
   lg_gatekeeper: () => has('lg_rival23') && 'Most challengers march straight over the bridge. The lake off to the southeast has a quiet cove worth a look.',
   // Victory Road
-  lg_sapper: () => owns('strength') && !done('lg_fl_vr2hall') && 'Upstairs the builders got clever. No grooves up there, just a grid of stone. Think before each push, and use the lever if you get stuck.',
+  lg_sapper: () => owns('strength') && !gateHint('lorelei') && !done('lg_fl_vr2hall') && 'Upstairs the builders got clever. No grooves up there, just a grid of stone. Think before each push, and use the lever if you get stuck.',
   lg_fl_cairn: () => !done('lg_fl_vr2hall') && 'Lower down: "In the hall, set each boulder on a plate and the gate will open."',
   lg_fl_keeper: () => !done('lg_fl_vr3hall') && 'That hall holds the last boulder trial. Three boulders, three plates, and then the gate opens.',
   // Seafoam
   cin_fl_s_angler: () => !done('cin_fl_s_site3') && 'That chamber has a slick floor. Push a boulder onto it and the boulder keeps sliding until something stops it.',
 };
+
+for (const [id, line] of Object.entries(GATE_LINES)) {
+  const own = MORE[id];
+  MORE[id] = own ? () => [own(), line()].filter(Boolean).flat() : line;
+}
 
 /** Adds the extra line of `id` to what `talk` says. */
 export function addMore(api, id, who, talk, when) {
@@ -69,7 +77,7 @@ export function addMore(api, id, who, talk, when) {
     const ready = !when || when();
     const r = await talk(...a);
     const line = ready && more();
-    if (line) await api.say(who, line);
+    if (line?.length) await api.say(who, line);
     return r;
   };
 }

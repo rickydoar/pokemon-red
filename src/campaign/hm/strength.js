@@ -6,7 +6,8 @@ import { fxOf, quiet, puffs, chips } from '../build/traversal/fx.js';
 import { DIRS, T, initial, clone, finalState, pushTo, apply, solved, solve, reach, walk, next, isWall, rockAt, free } from './sokoban.js';
 import { boardView, lookOf } from './props.js';
 import { ensure } from './story.js';
-import { owns, earned } from './common.js';
+import { owns } from './common.js';
+import { lifter } from './lifter.js';
 
 // Runtime of one Strength board.
 
@@ -181,6 +182,7 @@ export function createBoard(A, P, K) {
   }
 
   async function playerPush(k, d, inner) {
+    if (!ready()) { S.armed = false; dismiss(); return (inner ? (fn) => fn() : K.script)(arm); }
     if (!(await shove(k, d))) return;
     const run = inner ? (fn) => fn() : K.script;
     S.s.p = stand();
@@ -207,8 +209,9 @@ export function createBoard(A, P, K) {
     S.reset(true);
   };
 
+  const ready = () => owns('strength') && !!lifter();
   async function arm() {
-    if (!(await ensure(K.api, 'strength', { need: !!P.main, look: 'A rounded boulder sits on a grid of flagstones. Grooves show where it has been pushed before.' }))) { S.cool = 3; return; }
+    if (!(await ensure(K.api, 'strength', { look: 'A rounded boulder sits on a grid of flagstones. Grooves show where it has been pushed before.' }))) { S.cool = 3; return; }
     if (!K.api.auto && !(await K.api.ask('', 'Use Strength to move boulders?'))) { S.cool = 2.5; return; }
     S.armed = true;
     const yaw = pl.yaw, mon = await summon();
@@ -248,7 +251,7 @@ export function createBoard(A, P, K) {
     if (S.busy) { pl.vx = pl.vz = 0; return true; }
     if (!P.near(pl.x, pl.z, 3)) return false;
     if (G.steer || G.autoDialog) {
-      if (P.near(pl.x, pl.z, 1.5) && (mx || mz) && (P.main || owns('strength') || earned('strength'))) { K.script(S.auto); return true; }
+      if (P.near(pl.x, pl.z, 1.5) && (mx || mz) && ready()) { K.script(S.auto); return true; }
       return false;
     }
     if (!mx && !mz) { S.push = 0; return false; }
@@ -266,7 +269,7 @@ export function createBoard(A, P, K) {
   /** Plays the solution. */
   S.auto = async () => {
     if (P.done()) return;
-    if (!(await ensure(K.api, 'strength', { need: !!P.main }))) return;
+    if (!(await ensure(K.api, 'strength'))) return;
     S.armed = true;
     let plan = solve(B, Object.assign(S.s, { p: stand() }));
     if (!plan) { S.reset(); plan = solve(B, S.s); }
@@ -285,7 +288,7 @@ export function createBoard(A, P, K) {
   };
 
   S.hud = () => {
-    if (P.done() || !P.near(pl.x, pl.z, 2.5) || (!owns('strength') && !P.main && !earned('strength'))) return null;
+    if (P.done() || !P.near(pl.x, pl.z, 2.5) || !owns('strength')) return null;
     const total = B.switches.length + B.holes.length, got = B.switches.filter((c) => rockAt(S.s, c) >= 0).length + S.s.filled.size;
     const ice = B.cell.includes(T.ICE);
     return {

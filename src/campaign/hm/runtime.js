@@ -16,7 +16,8 @@ import { thicketModel, mouthView } from './props.js';
 import { showHud } from './hud.js';
 import { createPusher } from './pusher.js';
 import { useBoulder, pushTrial, hasBoulders } from './boulders.js';
-import { lifter, lifterNote } from './lifter.js';
+import { lifter } from './lifter.js';
+import { GATE, gateOpen } from './gate.js';
 
 // Browser side of the HM challenges. campaign/runtime.js hands over its hooks through installHM.
 
@@ -203,7 +204,7 @@ export function installHM(R, { play, P, C, script, api }) {
   K = {
     play, P, C, script, api, fol: null, group: null, flying: false, beyond: null,
     use(hm) {
-      if (hm === 'strength') { const L = lifter(); cry(DEX[L.id].no); if (!G.autoDialog) K.api.toast(`${lifterNote(L)} ${L.name} used Strength!`.trim()); return; }
+      if (hm === 'strength') { const L = lifter(); if (!L) return; cry(DEX[L.id].no); if (!G.autoDialog) K.api.toast(`${L.name} used Strength!`); return; }
       const m = user(hm); if (!m) return; cry(DEX[m.id].no); if (!G.autoDialog) api.toast(`${nameOf(m)} used ${HMS[hm].name}!`); },
   };
   K.pusher = createPusher(K); K.useBlock = R.useBlock;
@@ -213,7 +214,7 @@ export function installHM(R, { play, P, C, script, api }) {
   live.act = act; live.via = via;
   ITEMS.hm_fly.desc = 'Lets your team fly you to any town you have visited from the map, and carry you across chasms.';
   ITEMS.hm_flash.desc = 'Use it in a dark cave to light the way and reveal hidden paths and switches.';
-  ITEMS.hm_strength.desc = 'Lets your team push heavy boulders, one step at a time, onto switches and into pits.';
+  ITEMS.hm_strength.desc = 'Lets a Pokémon in your party that can learn Strength push heavy boulders out of the way.';
   live.model = (kind, A, b) => (kind === 'thicket' ? thicketModel(A, b) : null);
   live.calm = () => {
     const H = G.area?.hm; if (!H) return false;
@@ -221,11 +222,21 @@ export function installHM(R, { play, P, C, script, api }) {
   };
   const o = { build: R.build, enter: R.enter, targets: R.targets, move: R.move, pose: R.pose, needs: R.needs, speed: R.speed };
   R.build = (id, std) => { wrapScene(id); const A = o.build(id, std); build(A); return A; };
-  R.enter = (A) => { K.pusher.drop(); K.fol = null; o.enter(A); enter(A); };
-  R.targets = (A, consider) => { o.targets(A, consider); if (A.hm) for (const b of A.hm.boards) b.target(consider); };
-  R.move = (A, mx, mz, dt) => { if (A.hm && move(A, mx, mz, dt)) return; o.move(A, mx, mz, dt); };
+  R.enter = (A) => { bumped = false; K.pusher.drop(); K.fol = null; o.enter(A); enter(A); };
+  R.targets = (A, consider) => { o.targets(A, A.id === GATE.area && !gateOpen() ? (t, ...a) => { if (t.portal?.link !== GATE.link) consider(t, ...a); } : consider); if (A.hm) for (const b of A.hm.boards) b.target(consider); };
+  let bumped = false;
+  R.move = (A, mx, mz, dt) => {
+    if (A.hm && move(A, mx, mz, dt)) return;
+    // walking into the gate boulder explains it once per approach
+    if (A.id === GATE.area && !G.steer && !gateOpen()) {
+      const b = A.camp.blocks.find((q) => q.id === 'hmc_' + GATE.id), dx = b.x - P.x, dz = b.z - P.z, d = Math.hypot(dx, dz);
+      if (d > b.r + 4) bumped = false;
+      else if (!bumped && (mx || mz) && d < b.r + 1.4 && (dx * mx + dz * mz) / d > 0.5) { bumped = true; script(() => R.useBlock(b)); return; }
+    }
+    o.move(A, mx, mz, dt);
+  };
   R.pose = (A, dt, fol) => { K.fol = fol; o.pose(A, dt, fol); const mon = K.pusher.cur; if (mon && (!mon.fol || mon.fol !== fol)) { if (mon.fol) K.pusher.drop(); else K.pusher.tick(dt); } if (K.flying && fol) fol.c.obj.visible = false; };
-  R.needs = (id, x, z) => { const out = o.needs(id, x, z); if (SITES[id]?.gaps.length) out.push(LENT); if (G.S && (SITES[id]?.puzzles.length || hasBoulders(R.AREAS[id]))) out.push(lifter().id); return out; };
+  R.needs = (id, x, z) => { const out = o.needs(id, x, z); if (SITES[id]?.gaps.length) out.push(LENT); if (G.S && (SITES[id]?.puzzles.length || hasBoulders(R.AREAS[id]))) { const L = lifter(); if (L) out.push(L.id); } return out; };
   R.speed = (A) => (A.hm?.boards.some((b) => b.busy) ? 0 : A.hm?.boards.some((b) => b.shot) ? 0.75 : o.speed(A));
   R.hm = { SITES, live, K };
   return R;

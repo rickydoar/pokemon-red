@@ -72,4 +72,11 @@ export default async function (t) {
   await t.tap('.t-act'); await t.step(0.2); await pushed();
   check((await pushes()) === 1, 'action button pushes a boulder in Victory Road');
   await t.shot('touch-victory');
+
+  // the boulder before the Fuchsia Gym
+  await go('k_fuchsia', () => [-30, 27.8, Math.PI]);
+  await t.shot('touch-gymrock');
+  await t.tap('.t-act'); await t.step(0.3); await t.tap('.choice button');
+  check(await t.until(() => !!DBG.G.S.flags.hmc_gymrock, 20), 'tap pushes the gym boulder aside');
+  await clear();
 }

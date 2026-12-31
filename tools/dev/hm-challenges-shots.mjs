@@ -49,6 +49,8 @@ export default async ({ eval: ev, step, shot, out }) => {
   }, !!process.env.HUD);
 
   const list = {
+    gymrock: async () => { await go('k_fuchsia', -28.5, 30, Math.PI); DBG.G.cam.pitch = 0.22; DBG.G.cam.dist = 8; await DBG.adv(1.5); },
+    gymrockwide: async () => { await go('k_fuchsia', -28, 28.5, Math.PI); const y = gy(-30, 25); cam([-23, y + 4.5, 32], [-30, y + 2, 24]); await DBG.adv(1); },
     pasture: async () => { const P = S.k_route12.puzzles[0]; await go('k_route12', ...P.start, Math.PI); await DBG.adv(2); },
     masons: async () => { const P = S.k_route23.puzzles[0]; await go('k_route23', ...P.start, Math.PI / 2); await DBG.adv(2); },
     masonswide: async () => { const P = S.k_route23.puzzles[0], y = (await go('k_route23', ...P.entry), gy(...P.at)); cam([P.at[0] - 22, y + 12, P.at[1] + 10], [P.at[0], y, P.at[1]]); await DBG.adv(0.5); },

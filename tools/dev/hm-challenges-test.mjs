@@ -1,5 +1,5 @@
 // Plays every HM challenge in the browser: node tools/dev/shot.mjs '?debug' /tmp/hm tools/dev/hm-challenges-test.mjs --w 480 --h 270
-// ONLY=strength,fly,surf,flash,guide,cut,saves,shortcuts,hints narrows it.
+// ONLY=gate,strength,fly,surf,flash,guide,cut,saves,shortcuts,hints narrows it.
 const only = (process.env.ONLY || '').split(',').filter(Boolean);
 
 export default async ({ eval: ev, step }) => {
@@ -90,6 +90,90 @@ export default async ({ eval: ev, step }) => {
       T.ok(await T.walk(P.out), `${P.id}: autopilot solves and passes`, T.pos());
       T.ok(await T.walk(P.entry), `${P.id}: way back through the solved board`, T.pos());
     }
+  });
+
+  await run('gate', async () => {
+    const G = DBG.G, A = G.campaign.AREAS, { GOALS } = await import('/src/campaign/chapters/index.js');
+    const { GATE, gateOpen } = await import('/src/campaign/hm/gate.js');
+    const { lifter } = await import('/src/campaign/hm/lifter.js');
+    const { travelSpots } = await import('/src/campaign/atlas/places.js');
+    const { waypoint } = await import('/src/story.js');
+    Object.assign(GOALS, T.goals);
+    const id = 'blk_hmc_' + GATE.id, front = [GATE.at[0], GATE.at[1] + 3], door = A.k_fuchsia.portals.fuch_gym;
+    const said = () => (G.log || []).join(' ');
+    const talk = async (n) => { G.log = []; DBG.talk(n); await DBG.adv(0.1); await T.settle(); await DBG.adv(0.2); return said(); };
+    const tryDoor = async () => { G.log = []; DBG.run(() => G.campaign.go(door)); await DBG.adv(0.1); await T.settle(); await DBG.adv(0.3); return G.area.id; };
+    const pilot = async (done, max = 60) => { const seen = new Set(); for (let i = 0; i < max && !done(); i++) { DBG.heal(); await DBG.auto(10); await T.settle(); seen.add(G.area.id); } return [...seen].join(','); };
+    const weak = [['pikachu', 60], ['gengar', 60]];
+
+    // before the HM
+    await T.stage('surf', 'k_fuchsia', [GATE.at[0], GATE.at[1] + 8]);
+    T.ok(!gateOpen() && G.npcs.some((n) => n.id === id), 'a boulder blocks the Fuchsia Gym');
+    G.autoDialog = false; G.log = []; DBG.tp(GATE.at[0], GATE.at[1] + 7, 0);
+    await T.hold(0, -1, 2.5, () => G.busy); await T.settle();
+    T.ok(/requires Strength to move/.test(said()) && /warden/.test(said()), 'walking into it says Strength is needed', said());
+    await T.hold(0, -1, 1.5); G.autoDialog = true;
+    T.ok(G.area.id === 'k_fuchsia' && G.player.z > GATE.at[1] + 1.5, 'it cannot be walked through', T.pos());
+    T.ok(/Strength/.test(T.goals.surf().side || ''), 'the objective explains the boulder', T.goals.surf().side);
+    T.ok(/warden/.test(await talk('fuch_ninja')), 'the apprentice names the warden');
+    T.ok((await tryDoor()) === 'k_fuchsia', 'the door refuses from any side');
+    T.ok(!G.S.bag.hm_strength && !gateOpen(), 'no HM is handed out at the boulder');
+    T.ok(!travelSpots().some((c) => c.id === 'fuch_gym'), 'fast travel does not reach the gym');
+
+    // no obstacle anywhere hands Strength out
+    const P = G.campaign.hm.SITES.victoryroad_2f.puzzles[0];
+    await T.stage('lorelei', 'victoryroad', [0, 56]);
+    delete G.S.bag.hm_strength;
+    for (const n of ['lg_sapper', 'lg_vrb1', 'blk_lg_vrb4']) { const s = await talk(n); T.ok(!G.S.bag.hm_strength && !G.S.flags.lg_vrb1 && /warden/.test(s), `${n}: sends the player to the warden`, s); }
+    T.ok(/warden/.test(T.goals.lorelei().side || ''), 'victoryroad: the objective names the warden', T.goals.lorelei().side);
+    await T.go(P.area, P.entry);
+    DBG.run(() => G.area.hm.boards[0].auto()); await T.settle();
+    T.ok(!G.S.bag.hm_strength && !P.done(), 'victoryroad_2f: no HM is handed out');
+
+    // the HM without a capable Pokémon
+    await T.stage('koga', 'k_fuchsia', front, { party: weak });
+    G.S.box = [];
+    let s = await talk(id);
+    T.ok(!gateOpen() && /Rhyhorn/.test(s) && /Safari Zone/.test(s), 'without a capable Pokémon the boulder stays', s);
+    T.ok(/Rhyhorn/.test(T.goals.koga().side || ''), 'the objective says where to catch one', T.goals.koga().side);
+    G.S.box = [DBG.makeMon('geodude', 20)];
+    s = await talk(id);
+    T.ok(!gateOpen() && /Geodude/.test(s) && /PC/.test(s), 'a stored helper must be taken out first', s);
+    G.S.box = [];
+    await T.go('warden_house', [6.5, 0]); await talk('blk_fuch_warden_rock');
+    T.ok(!G.S.flags.b_fuch_warden_rock, 'the warden\'s boulder stays too');
+    const Q = G.campaign.hm.SITES.k_route12.puzzles[0];
+    await T.go(Q.area, Q.entry);
+    DBG.run(() => G.area.hm.boards[0].auto()); await T.settle();
+    T.ok(!Q.done(), 'a puzzle stays unsolved');
+    await T.stage('lorelei', 'victoryroad', [0, 56], { party: weak });
+    s = await talk('lg_vrb1'); await talk('blk_lg_vrb4');
+    T.ok(!G.S.flags.lg_vrb1 && !G.S.flags.b_lg_vrb4 && /Machoke/.test(s), 'Victory Road boulders stay and name a local helper', s);
+
+    // the autopilot fetches what it lacks
+    await T.stage('strength', 'k_fuchsia', front, { party: weak });
+    G.S.box = [];
+    const w = waypoint(T.goals.koga(), G.area, G.player);
+    T.ok(w?.portal?.link === 'warden_house', 'autopilot heads for the warden first', w?.portal?.link);
+    await T.stage('koga', 'k_fuchsia', front, { party: weak });
+    G.S.box = []; delete G.S.bag.hm_strength;
+    const seen = await pilot(() => G.area.id === 'fuch_gym');
+    T.ok(G.S.bag.hm_strength && lifter() && gateOpen() && G.area.id === 'fuch_gym', 'autopilot gets the HM, catches a helper and enters', [seen, lifter()?.id]);
+    await T.stage('lorelei', 'victoryroad', [0, 56], { party: [['gengar', 90]], flags: { lg_check1: 1, lg_check2: 1, lg_check3: 1, lg_check4: 1 } });
+    G.S.box = [];
+    await pilot(() => G.S.flags.lg_vr1, 20);
+    T.ok(lifter() && G.S.flags.lg_vr1, 'autopilot catches a helper in Victory Road', [lifter()?.id, G.objective?.t, T.pos()]);
+
+    // old saves
+    await T.stage('silph', 'k_fuchsia', front);
+    T.ok(gateOpen() && !G.npcs.some((n) => n.id === id), 'an old save that beat Koga finds the way open');
+    await T.stage('surf', 'fuch_gym', [0, 12]);
+    T.ok(gateOpen(), 'an old save inside the gym opens the way');
+    DBG.run(() => G.campaign.go(A.fuch_gym.portals.fuch_gym)); await DBG.adv(0.2); await T.settle(); await DBG.adv(0.3);
+    T.ok(G.area.id === 'k_fuchsia' && !G.area.blocked(G.player.x, G.player.z, 0.3), 'and can leave', T.pos());
+    T.ok((await tryDoor()) === 'fuch_gym', 'and come back');
+    await T.stage('surf', 'k_fuchsia', GATE.at);
+    T.ok(!G.area.blocked(G.player.x, G.player.z, 0.3) && !gateOpen(), 'a save where the boulder stands is moved clear', T.pos());
   });
 
   await run('fly', async () => {

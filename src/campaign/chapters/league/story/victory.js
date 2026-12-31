@@ -1,4 +1,5 @@
 import { live } from '../../../hm/common.js';
+import { canPush, hmSource } from '../../../hm/lifter.js';
 import { VICTORY } from '../layout/victory.js';
 import { stage } from './kit.js';
 import { pennant } from './quest.js';
@@ -20,13 +21,8 @@ export function install(api) {
   api = movingUp(api);
   const { G, say, flag, mark } = api, K = stage(api);
 
-  // Strength can never be missing for good.
-  const lendStrength = async (who) => {
-    await say(who, 'No Strength HM? You won\'t get far in here. Lucky for you, the League keeps spares at the entrance.');
-    await api.item('hm_strength');
-  };
   api.npc(A, 'lg_sapper', 'Sapper Dunn', 'mason', P.sapper, { talk: async () => {
-    if (!api.count('hm_strength')) return lendStrength('Sapper Dunn');
+    if (!api.count('hm_strength')) return say('Sapper Dunn', 'No Strength HM? You won\'t get far in here.', hmSource());
     await say('Sapper Dunn', flag('lg_vr2') ? 'Both barriers down. You\'ve got the makings of a sapper yourself. Two more floors to climb, mind.'
       : 'The old League builders sealed this road with stone barriers. Each one drops when boulders rest on its floor switches.',
     'Follow the grooves. The true groove runs clean all the way to a switch. The decoys end in rubble.');
@@ -50,7 +46,7 @@ export function install(api) {
     };
     for (const b of p.boulders) {
       api.spot(A, b.id, 'Push boulder', b.at, async () => {
-        if (!api.count('hm_strength')) await lendStrength('Sapper Dunn');
+        if (!(await canPush(api))) return;
         let dir = b.ways?.[0];
         if (b.ways && !api.auto) {
           const opts = ['ahead', 'left', 'right', 'back'].flatMap((l) => b.ways.filter((w) => seen(w, G.cam.yaw) === l).map((w) => ({ label: 'Push ' + l, value: w })));
@@ -76,7 +72,7 @@ export function install(api) {
 
   const side = K.block(A, VICTORY.sideBoulder.id);
   side.use = async (a, b) => {
-    if (!api.count('hm_strength')) await lendStrength('Sapper Dunn');
+    if (!(await canPush(api))) return false;
     if (!api.auto && !await api.ask('', 'Use Strength to move the boulder?')) return false;
     api.sfx('push');
     const v = G.area.blockViews?.get(b); if (v) await v.clear();

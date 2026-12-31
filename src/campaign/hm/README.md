@@ -1,10 +1,10 @@
 # HM challenges
 
-Obstacles that each HM overcomes. HMs still work from the bag; no Pokémon has to learn them.
+Obstacles that each HM overcomes. HMs still work from the bag; no Pokémon has to learn them. Strength also needs a party member that can learn it.
 
 | HM | Challenge |
 |---|---|
-| Strength | A Pokémon pushes boulders one cell at a time onto switches or into pits. Ice lets them slide. |
+| Strength | A boulder blocks the Fuchsia Gym until the warden gives the HM. Elsewhere a Pokémon pushes boulders one cell at a time onto switches or into pits. Ice lets them slide. |
 | Flash | Dark caves stay dark until Flash is used. Light reveals hidden paths and switches. |
 | Fly | Call a flying Pokémon to carry you across a chasm, in either direction. |
 | Surf | Free riding over open water, with side channels, islets and small activities. |
@@ -17,12 +17,13 @@ Obstacles that each HM overcomes. HMs still work from the bag; no Pokémon has t
 - `sites.js` places the challenges in the existing world.
 - `dungeons.js` places challenges in the `sites` that dungeon floors reserve, and rewords people who talk about them.
 - `sokoban.js` holds the grid rules and the solver; `boards.js` holds the boards in rising difficulty.
-- `lifter.js` picks who pushes, `pusher.js` sends that Pokémon out and moves it, and `boulders.js` applies this to the older one-press boulders.
+- `gate.js` holds the boulder before the Fuchsia Gym, what people say about it and the errands the autopilot runs for it.
+- `lifter.js` picks who pushes and says what is missing, `pusher.js` sends that Pokémon out and moves it, and `boulders.js` applies this to the older one-press boulders.
 - `courses.js` shapes gentle currents.
 - `waters.js`, `waters-story.js` and `waters-view.js` hold the side channels, islets and activities on the water.
 - `regions.js` finds which obstacle lies between the player and a goal, for the autopilot.
 - `hints.js` holds the written directions players get: a line under the objective and extra lines for nearby people and signs.
-- `story.js` adds people and interaction points and replaces lost HMs.
+- `story.js` adds people and interaction points and replaces lost HMs other than Strength.
 - `runtime.js` wraps the campaign runtime. `strength.js`, `flash.js`, `fly.js` and `surf.js` run one challenge each.
 - `hud.js` is the panel for undo, reset and Flash. `props.js` and `view/` draw everything.
 
@@ -39,9 +40,13 @@ Layout and story code must load in Node, so it reaches the browser side only thr
 | `ceruleancave_2f` | A required Surf crossing over a calm lake. |
 | `powerplant` | The reserve vault is dark. Hidden switches drop its barrier. |
 
+## The Strength gate
+
+A boulder (`hmc_gymrock`) stands in front of the Fuchsia Gym door. The door refuses entry while the boulder stands, and the gym has no other way in. Players meet it as soon as they reach Fuchsia and must bring the warden his Gold Teeth to earn Strength. Saves that have been inside the gym or beaten Koga find the way open.
+
 ## Who pushes
 
-`lifter()` takes a party member that knows Strength, else one that can learn it according to `src/compat.js`. Conscious Pokémon come before fainted ones. With neither, it calls one from storage, and failing that a Machoke lent by the Safari warden.
+`lifter()` takes a party member that knows Strength, else one that can learn it according to `src/compat.js`. Conscious Pokémon come before fainted ones. Nobody else pushes: a Pokémon in storage has to be taken into the party first. `canPush()` guards every Strength boulder, the older ones in Victory Road included, and tells the player where to get the HM or catch a helper.
 
 The follower walks over by itself. Anyone else comes out of a thrown Poké Ball and is recalled afterwards. On a board the helper stays out until the board is solved or the player walks away. Large models are scaled down to fit. With animations skipped the push happens at once.
 
@@ -72,15 +77,15 @@ Walk toward a boulder or interact with it to have it pushed. `Z` undoes and `F` 
 ## Safety
 
 - An unsolved board resets on every visit. A push that boxes the player in resets it at once.
-- `ensure()` in `story.js` hands over a missing HM when the obstacle is required (`main`), when the story already gave it, and always for Flash.
+- `ensure()` in `story.js` hands over a missing HM when the obstacle is required (`main`), when the story already gave it, and always for Flash. It never hands over Strength; only the Safari warden does.
 - A save standing beyond an unsolved board or lock finds it solved. `past: [flags]` does the same for saves further along the story.
 - Gaps and currents work both ways. A save inside a gap lands on the nearer rim.
-- Under `api.auto` or `G.steer`, every challenge solves itself once its HM is available.
+- Under `api.auto` or `G.steer`, every challenge solves itself once its HM is available. When the way needs Strength, `errand()` in `gate.js` sends the autopilot to the warden or out to catch a helper.
 - Players find required challenges through the text in `hints.js`. Give every new required challenge a line there. Nothing marks hidden switches or solutions on a map.
 
 ## Flags
 
-`hmc_<id>` marks a challenge as done and `hmc_<id>_<i>` a pressed switch. Gates and thickets use the usual `b_hmc_<id>`, rewards `x_hmc_f_<id>`. `hmc_pushed` and `hmc_flashgiven` record first-time hints. Light from Flash lasts only for the visit.
+`hmc_<id>` marks a challenge as done and `hmc_<id>_<i>` a pressed switch. Gates and thickets use the usual `b_hmc_<id>`, rewards `x_hmc_f_<id>`. `hmc_pushed` and `hmc_flashgiven` record first-time hints. `hmc_gymrock_met` records that the player has tried the gym boulder. Light from Flash lasts only for the visit.
 
 ## Tests
 

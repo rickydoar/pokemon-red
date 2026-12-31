@@ -4,6 +4,7 @@ import { sfx } from '../../audio.js';
 import { held } from '../route.js';
 import { quiet } from '../build/traversal/fx.js';
 import { VICTORY } from '../chapters/league/layout/victory.js';
+import { canPush, lifter } from './lifter.js';
 
 // The one-press Strength boulders that came before the boards. A Pokémon pushes these too.
 
@@ -29,8 +30,8 @@ function pushBlock(K, b) {
   const dir = unit(dx, dz), len = Math.hypot(dx, dz);
   // the shared model rolls a child group; a chapter may hide the model and move its own
   const own = v.obj.parent ? (v.s && v.obj.children[1]) || v.obj : findAt(A, b.x, b.z);
-  const r = v.obj.parent ? (v.s ? v.s * 1.3 : (b.scale || 1) * 1.35) : 1.75;
-  return K.pusher.once({ at: [b.x, b.z], dir, r, track: trackOf(own), run, reach: Math.max(len, 4) });
+  const r = b.girth || (v.obj.parent ? (v.s ? v.s * 1.3 : (b.scale || 1) * 1.35) : 1.75);
+  return K.pusher.once({ at: [b.x, b.z], dir, r, track: trackOf(own), run, reach: Math.max(len, 4), stand: b.stand, shot: b.shot });
 }
 
 /** Stands in for the campaign's useBlock on Strength boulders. Returns false to leave it alone. */
@@ -38,15 +39,16 @@ export async function useBoulder(K, b) {
   if (b.kind !== 'strength') return false;
   const { api } = K, A = G.area, v = A.blockViews?.get(b);
   if (b.use) {
-    // a chapter's own script: lend it a view that brings the helper
+    // a chapter's own script, which checks canPush itself: lend it a view that brings the helper
     if (!v || v.hmPush) return false;
     const clear = v.clear;
     v.hmPush = true;
     v.clear = () => { v.clear = clear; return pushBlock(K, b); };
     try { return await K.useBlock(b), true; } finally { v.clear = clear; v.hmPush = false; }
   }
-  if (!held('hm_strength') || !held(b.needs)) return false;
   K.P.yaw = Math.atan2(b.x - K.P.x, b.z - K.P.z);
+  if (!(await canPush(api, { look: held('hm_strength') ? '' : b.text }))) return true;
+  if (!held(b.needs)) { await api.say('', b.text || 'The way is blocked.'); return true; }
   if (!G.autoDialog && !(await api.ask('', 'Use Strength to move the boulder?'))) return true;
   sfx('push');
   await pushBlock(K, b);
@@ -58,6 +60,7 @@ export async function useBoulder(K, b) {
 /** Victory Road's trial boulders move on scene events. */
 export function pushTrial(K, name, arg) {
   const A = G.area, b = TRIALS.get(arg?.id);
+  if (!lifter()) return undefined;
   if (!b || !A?.onEvent) return A?.onEvent?.(name, arg);
   const run = () => A.onEvent(name, arg);
   if (quiet()) return K.pusher.once({ run });

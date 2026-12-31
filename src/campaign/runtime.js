@@ -143,7 +143,7 @@ export function createCampaign({ play, P, C, script, snapCam }) {
       for (const b of D.blocks) {
         if (blockOpen(b) || bumpT > 0) continue;
         const dx = b.x - P.x, dz = b.z - P.z, d = Math.hypot(dx, dz);
-        if (d < b.r + 0.9 && (dx * mx + dz * mz) / d > 0.5 && (G.steer || b.bump)) { bumpT = 1; script(() => useBlock(b)); return; }
+        if (d < b.r + 0.9 && (dx * mx + dz * mz) / d > 0.5 && (G.steer || b.bump)) { bumpT = 1; script(() => R.useBlock(b)); return; }
       }
     },
     speed: (A) => (surfing ? T.surf.speed() : A.camp?.speed || 1),

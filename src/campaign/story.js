@@ -9,6 +9,7 @@ import { STORY, GOALS } from './chapters/index.js';
 import { route, portalOpen, held } from './route.js';
 import { playEnding } from './ui/ending.js';
 import { noteSpot } from './build/land/people.js';
+import { live as hmLive } from './hm/common.js';
 
 // Story runtime for the later campaign. Chapters register their people and events through `api`.
 
@@ -163,6 +164,7 @@ export function campaignObjective() {
 /** undefined when the first chapter's own routing applies. */
 export function campaignWaypoint(o, area, p) {
   if (!AREAS[o.area] && !AREAS[area.id]) return undefined;
+  o = hmLive.errand?.(o) || o;
   const w = route(o, area, p);
   // areas split into islands may point at the warp pad that leads on
   return (w && area.camp?.via?.(w, p)) || w;
