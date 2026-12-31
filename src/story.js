@@ -110,6 +110,7 @@ npc('museum', 'museumguy', 'Dr. Vale', 'vale', 2, -3.5, { yaw: -0.3, talk: async
   if (!await ask('Dr. Vale', `A genuine ${ITEMS[f[0]].name}! Shall I revive it?`)) return;
   give(f[0], -1); setFlag('revived'); sfx('surge'); G.area.onEvent?.('revive'); await wait(0.8); sfx('catch'); const b = addMon(makeMon(f[1], 15, { iv: 25, met: 'Pewter Museum' })); G.refreshHud(); await G.celebrate?.('mon', f[1]);
   await say('', `The ${ITEMS[f[0]].name} hummed with light… and ${DEX[f[1]].name} emerged!${b ? ' It was sent to your PC.' : ''}`);
+  await G.logDex?.();
 } });
 trainer('p_gym', 'g1', 'Jr. Trainer Flint', 'camper2', { x: 2.5, z: 1.8, yaw: -2.2 }, [['geodude', 9, ['tackle', 'rockthrow', 'harden']], ['sandshrew', 10, ['scratch', 'mudslap', 'harden']]], 'Nobody reaches Brock without going through me!', 'I\'m out of steam.', 'Brock is tougher than I am. Way tougher.', { sight: 5, biome: 'rock', heal: 1 });
 npc('p_gym', 'brock', 'Brock', 'brock', 0, -9.5, { talk: async () => {
@@ -128,7 +129,7 @@ npc('world', 'karpguy', 'Fish Merchant', 'merchant', 150, -195, { yaw: -2, talk:
   if (flag('karp')) return say('Fish Merchant', 'No refunds. Be patient with that one.');
   if (!await ask('Fish Merchant', 'Psst. A legendary catch, only ₽500. Want my Magikarp?')) return say('Fish Merchant', 'Your loss, friend.');
   if (G.S.money < 500) return say('Fish Merchant', 'Come back when your pockets jingle.');
-  G.S.money -= 500; setFlag('karp'); sfx('coin'); const b = addMon(makeMon('magikarp', 15, { iv: 28, met: 'Mt. Moon Foothills' })); G.refreshHud(); await say('', `You got a Magikarp!${b ? ' It was sent to the PC.' : ''}`);
+  G.S.money -= 500; setFlag('karp'); sfx('coin'); const b = addMon(makeMon('magikarp', 15, { iv: 28, met: 'Mt. Moon Foothills' })); G.refreshHud(); await say('', `You got a Magikarp!${b ? ' It was sent to the PC.' : ''}`); await G.logDex?.();
 } });
 trainer('cave', 'c1', 'Hiker Gruff', 'hiker2', { x: -8, z: 20, yaw: 0.6 }, [['geodude', 11], ['onix', 12]], 'Whoa! Mind the dark. A warm-up battle?', 'Solid as bedrock, kid.', 'Follow the glowing crystals to find your way.', { sight: 9, biome: 'cave' });
 const rocket = (id, pos, team, pre, post, o = {}) => trainer('cave', id, 'Rocket Grunt', 'rocket', pos, team, pre, post, '…', { sight: 11, biome: 'cave', when: () => !flag('t_' + id), ...o });

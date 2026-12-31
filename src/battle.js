@@ -49,7 +49,7 @@ function fitCreature(m, boost = 1.8, maxH = 3.4) {
 }
 
 export async function evolve(m, to) {
-  const from = m.id, commit = () => { setSpecies(m, to); G.S.dex[to] = 2; };
+  const from = m.id, isNew = G.S.dex[to] !== 2, commit = () => { setSpecies(m, to); G.S.dex[to] = 2; };
   if (clock.skip) { commit(); for (const id of evoMoves(m, from)) await learnMove(m, id, G.autoBattle ? async () => {} : G.tell); return; }
   const ui = document.body.className;
   loadCreatures([from, to]); await fade(1, '#000', 400); await loadCreatures([from, to]); setBody('cinematic');
@@ -58,6 +58,7 @@ export async function evolve(m, to) {
   catch (e) { console.error('evolution', e); if (m.id !== to) commit(); }
   finally { A.c.dispose(); Bm.c.dispose(); document.body.className = ui; }
   await fade(0);
+  if (isNew && m.id === to) await G.logDex?.(m);
   for (const id of evoMoves(m, from)) await learnMove(m, id, G.tell);
 }
 const evoMoves = (m, from) => DEX[m.id].learn.filter(([l, id]) => l <= m.lv && canLearn(m.id, id) && !DEX[from].learn.some((e) => e[1] === id) && !m.moves.some((x) => x.id === id)).slice(0, 3).map((e) => e[1]);
@@ -511,7 +512,7 @@ class Battle {
       for (const q of G.S.party) if (q.hp > 0 && !G.showcase && (await grantExp(q, Math.round(expGain(m, q, false, q === this.P.b.m) * 0.8), (t) => this.msg(t, 0.9), clock.skip ? null : async () => { grown.push(q); }))) this.leveled.add(q);
       await this.grownMsg(grown);
       const boxed = addMon(m); G.S.stats.caught++;
-      if (isNew && G.S.flags.dex) await this.msg(`${nameOf(m)}'s data was added to the Pokédex.`);
+      if (isNew && G.S.flags.dex && !(await G.logDex?.(m))) await this.msg(`${nameOf(m)}'s data was added to the Pokédex.`);
       if (boxed) await this.msg(`Your party is full, so ${nameOf(m)} was sent to the PC.`);
       document.body.classList.remove('cine'); return true;
     }

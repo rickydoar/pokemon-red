@@ -20,6 +20,7 @@ export function addExploration({ npc, trainer, gotItem }) {
     async giveMon(id, lv, o = {}) {
       sfx('catch'); const b = addMon(makeMon(id, lv, { iv: 20, met: where(), ...o })); G.refreshHud();
       await G.celebrate?.('mon', id); await say('', `You got ${/^[AEIOU]/.test(DEX[id].name) ? 'an' : 'a'} ${DEX[id].name}!${b ? ' It was sent to the PC.' : ''}`);
+      await G.logDex?.();
     },
   };
   const open = (o) => !G.showcase && (!o.needs || flag(o.needs)) && (!o.until || !flag(o.until));

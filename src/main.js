@@ -25,6 +25,7 @@ import { runBattle } from './battle.js';
 import { tickShiny } from './shiny/world.js';
 import { shinyDebug } from './shiny/debug.js';
 import { openMenu, MENUS, drawMinimap, warmMap, openPC, openShop, badgeCase } from './menus.js';
+import { logDex } from './hd/play/dexlog.js';
 import { MOBILE, mobilePR, skipFrame } from './mobile/device.js';
 import { initMobile } from './mobile/index.js';
 import { findPath } from './nav.js';
@@ -83,6 +84,7 @@ G.explore = createExplore({ play, P, camera, hud, follower: () => fol });
 const camp = createCampaign({ play, P, C, script, snapCam: () => { chase.reset(); navT = 0; align(P.h.obj); syncFollower(true); updateCam(1, true); } });
 for (const n of NPCS) if (n.prop === 'sign' && isCampaign(n.area)) (camp.AREAS[n.area].signs ||= []).push(n);
 G.onLine = play.line; G.onFade = play.fade; G.ownsFlash = play.ownsFlash; G.celebrate = play.reward;
+G.logDex = logDex;
 if (MOBILE) initMobile({ canvas: renderer.domElement, hud, chase, C, P, play, script, interact, labelOf: (t) => labelOf(t) });
 
 function script(fn) {

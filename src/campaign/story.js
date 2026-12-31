@@ -30,6 +30,7 @@ export const api = {
   async giveMon(id, lv, o = {}) {
     sfx('catch'); const b = addMon(makeMon(id, lv, { iv: 24, met: where(), ...o })); G.refreshHud();
     await G.celebrate?.('mon', id); await say('', `${G.S.name} received ${DEX[id].name}!${b ? ` ${DEX[id].name} was sent to the PC.` : ''}`);
+    await G.logDex?.();
   },
   /** A species from the rare-Pokémon set when it is installed, else `fallback`. */
   or: (id, fallback) => (DEX[id] ? id : fallback),
