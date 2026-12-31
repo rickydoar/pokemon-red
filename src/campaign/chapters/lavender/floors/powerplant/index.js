@@ -1,6 +1,7 @@
 import { F } from '../../layout/flags.js';
 import { has } from '../../story/common.js';
 import { INSIDE, inside } from './layout.js';
+import { legend } from '../../../../legends/index.js';
 
 // Inside the Power Plant. Pure data and story, usable in Node.
 const A = 'powerplant';
@@ -33,18 +34,15 @@ export function story(api) {
     if (r === true || r === 'caught') api.mark('lav_raichu');
   } });
 
-  // A knocked-out Zapdos returns on a later visit.
-  let away = false;
-  api.onEnter(A, () => { if (away) { away = false; api.G.refreshNpcs(); } });
-  api.mon(A, 'lav_zapdos', 'zapdos', P.zapdos, {
-    scale: 1.6, r: 4.5, solid: 1.2, when: () => !has(F.zapdos) && !away,
-    talk: async () => {
-      api.event('zapdos'); api.sfx('electric'); api.G.warpFlash('#fff2a0'); api.cry(api.DEX.zapdos.no);
-      await say('', 'The air snaps and hums. Every hair on your arms stands on end.');
-      if (!await ask('', 'Zapdos spreads its crackling wings. Face the storm?')) return;
-      const r = await api.wild('zapdos', 50, { biome: 'electric', opts: { music: 'boss' }, mon: { iv: 28, moves: ['thunderbolt', 'drillpeck', 'thunderwave', 'agility'] } });
-      if (r === 'caught') { api.event('zapdos_gone'); api.mark(F.zapdos); await say('', 'The hum of the Power Plant fades to silence. The storm travels with you now.'); }
-      else if (r === true) { away = true; api.event('zapdos_gone'); api.G.refreshNpcs(); await say('', 'Zapdos bursts into the sky in a flash of lightning. You have a feeling it will be back once you leave and return.'); }
+  legend(api, {
+    area: A, id: 'zapdos', lv: 50, at: P.zapdos, moves: 'thunderbolt drillpeck thunderwave agility', biome: 'electric', opts: { music: 'boss' },
+    wake: 'zapdos', calm: 'zapdos_gone', stir: () => { api.sfx('electric'); api.G.warpFlash('#fff2a0'); }, scale: 1.6, r: 4.5, solid: 1.2,
+    intro: 'The air snaps and hums. Every hair on your arms stands on end.',
+    farewell: {
+      caught: 'The hum of the Power Plant fades to silence. The storm travels with you now.',
+      beaten: 'Zapdos bursts apart into a bolt of lightning that races out through the cables. The Power Plant has gone dark for good.',
+      fled: 'Thunder cracks behind you as you flee. Zapdos has ridden the current out of the plant, and it will not be coming back.',
+      lost: 'People say a bolt of lightning shot out of the Power Plant and vanished over the sea. Zapdos has left its nest for good.',
     },
   });
 
@@ -55,7 +53,7 @@ export function story(api) {
   spot(A, 'lav_fl_p_log', 'Read log', P.log, () => say('', ['A maintenance log lies open. "Reserve cells moved to the east vault, off the cable maze."', '"Door jammed again. Next time bring someone strong, or at least a good light."']), { r: 2.8 });
   spot(A, 'lav_fl_p_gauge', 'Check gauge', P.gauge, () => say('', has(F.zapdos) ? 'The pressure gauge reads zero. Somewhere a pipe ticks as it cools.' : 'The needle trembles past the red line. The floor hums under your feet, louder toward the north.'), { r: 2.8 });
 
-  // A one-way service lift back to the lobby. It moves within the area, so a driven-off Zapdos stays away.
+  // A one-way service lift back to the lobby.
   spot(A, 'lav_fl_p_lift', 'Ride service lift', P.lift, async () => {
     if (!await ask('', 'This service lift runs straight back to the entrance lobby. Ride it?')) return;
     await api.blink(...INSIDE.liftTo);

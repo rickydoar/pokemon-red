@@ -4,6 +4,7 @@ import { stage } from './kit.js';
 import { pennant } from './quest.js';
 import { VR2 } from '../floors/victoryroad/layout.js';
 import { movingUp } from '../floors/victoryroad/moved.js';
+import { legend } from '../../../legends/index.js';
 
 const A = 'victoryroad', P = VICTORY.spots;
 const DIRS = { north: [0, -1], east: [1, 0], south: [0, 1], west: [-1, 0] };
@@ -109,13 +110,15 @@ export function install(api) {
     'Hundreds of names cover the wall. Near the top, worn smooth: "Oak".',
     `At eye level, still dusty from the chisel: "${G.S.rival} was here first."`));
 
-  K.legend({
-    area: VR2.id, key: 'lg_moltres', id: 'moltres', lv: 50, at: VR2.spots.moltres, biome: 'volcano', wake: 'moltres', lift: 0.12, scale: 1.5,
-    moves: 'flamethrower airslash ancientpower hurricane',
+  legend(api, {
+    area: VR2.id, id: 'moltres', lv: 50, at: VR2.spots.moltres, moves: 'flamethrower airslash ancientpower hurricane', iv: 31, biome: 'volcano',
+    wake: 'moltres', calm: 'moltres_gone', lift: 0.12, scale: 1.5, once: true, place: ['lg_fl_ember', 'The perch has gone cold'],
     intro: ['Heat rolls off the perch in waves. Wings of living flame unfold above you.', 'Moltres, the legendary bird of fire, lets out a piercing cry!'],
-    prompt: 'Challenge Moltres?',
-    beaten: 'Moltres bursts into embers and rises again on its perch. It is waiting for another challenge.',
-    fled: 'Moltres folds its blazing wings and watches you go.',
-    caught: 'The roar of the flames fades to a warm glow. Ember Roost is quiet at last.',
+    farewell: {
+      caught: 'The roar of the flames fades to a warm glow. Ember Roost is quiet at last.',
+      beaten: 'Moltres scatters into a thousand embers that drift up and out of the mountain. Its perch will stay cold from now on.',
+      fled: 'As you back away, Moltres beats its wings once and soars off through a cleft in the rock. Ember Roost stands empty for good.',
+      lost: 'The last thing you remember is a streak of fire leaving the mountain. Moltres has abandoned its roost for good.',
+    },
   });
 }

@@ -79,11 +79,14 @@ export default async ({ eval: ev, step }) => {
     await talk('cin_machine1', 2); ok(!F('cin_quiz1'), 'stepping away changes nothing');
     await talk('cin_machine1', 1); ok(F('t_cin_g1') && F('cin_quiz1'), 'wrong answer starts a battle and opens the door');
     await talk('cin_g2'); ok(F('cin_quiz2'), 'beating a trainer directly opens the door');
-    // a defeated Articuno keeps coming back after the League
-    Object.assign(G.S.flags, { champion: 1, cin_articuno_fled: 1 }); DBG.heal();
-    await go('seafoam', 0, -57); ok(npc('cin_articuno'), 'Articuno returns for a Champion');
-    await talk('cin_articuno'); ok(!npc('cin_articuno') && F('cin_articuno_away'), 'Articuno leaves again');
-    await go('k_cinnabar', 18, 30); await go('seafoam', 0, -57); ok(npc('cin_articuno'), 'Articuno is back on the next visit');
+    // Articuno never returns, even for a Champion
+    G.S.flags.champion = 1; DBG.heal();
+    await go('seafoam', 0, -57); ok(!npc('cin_articuno'), 'Articuno stays gone for a Champion');
+    // an old save whose defeated Articuno was due back gets one last encounter
+    Object.assign(G.S.flags, { cin_articuno: 1, cin_articuno_fled: 1 });
+    await go('seafoam', 0, -57); ok(npc('cin_articuno'), 'old save: a defeated Articuno waits once more');
+    await talk('cin_articuno'); ok(!npc('cin_articuno') && F('cin_articuno') && !F('cin_articuno_fled') && !F('cin_articuno_away'), 'Articuno leaves for good');
+    await go('k_cinnabar', 18, 30); await go('seafoam', 0, -57); ok(!npc('cin_articuno'), 'Articuno stays gone on the next visit');
     if (G.errors) res.push('FAIL ' + G.errors.join('\n'));
     return res.join('\n');
   });

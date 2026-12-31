@@ -2,6 +2,7 @@ import { shortcut, mend } from '../../../../dungeons/kit.js';
 import { stage, mon } from '../../story/kit.js';
 import { has } from '../../shared.js';
 import { VR1, VR2, VR3 } from './layout.js';
+import { legendCaught } from '../../../../legends/index.js';
 
 export { areas } from './layout.js';
 
@@ -18,7 +19,7 @@ export function story(api) {
 
   // ---------- 2F ----------
   api.talker(A, 'lg_fl_watcher', 'Birdwatcher Lune', 'birdkeeper', P.watcher, () => (flag('lg_moltres')
-    ? ['The tunnel to the west has gone quiet. You caught it, didn\'t you?', 'I waited eleven years with my binoculars. Worth it? …Ask me tomorrow.']
+    ? [legendCaught('moltres') ? 'The tunnel to the west has gone quiet. You caught it, didn\'t you?' : 'The tunnel to the west has gone quiet. It\'s flown off for good, hasn\'t it?', 'I waited eleven years with my binoculars. Worth it? …Ask me tomorrow.']
     : ['Shh! Do you hear that crackling? It comes from the tunnel to the west.', 'Something enormous roosts at the end of it. I only came to look. My knees agree with that plan.']));
   api.spot(A, 'lg_fl_cairn', 'Read the marker', P.cairn, () => say('',
     'A builders\' marker, blackened with soot: "Second floor. The stair up lies north, through the trial hall. The old kilns lie east. Do not follow the warm wind west."',

@@ -11,7 +11,7 @@ Layout tables in `layout/*.js` hold every anchor the story uses. Scenery lives i
 | Area | State in `G.S.flags` | Events |
 | --- | --- | --- |
 | k_sea | none. Swimmers are NPCs with `n.swim`, sunk to chest depth by `scene.js` | none |
-| seafoam | `b_cin_ice_1`, `b_cin_ice_w`, `b_cin_ice_e` (boulder pushed; w/e end in `FOAM.pitW/pitE`), `cin_dammed` (torrent calm, crossing open), `cin_articuno` (Articuno gone, unless `cin_articuno_fled` and `champion` bring it back) | `dam` (count 1 or 2), `articuno` (battle starts) |
+| seafoam | `b_cin_ice_1`, `b_cin_ice_w`, `b_cin_ice_e` (boulder pushed; w/e end in `FOAM.pitW/pitE`), `cin_dammed` (torrent calm, crossing open), `cin_articuno` (Articuno gone for good; see `src/campaign/legends/`) | `dam` (count 1 or 2), `articuno` (before and after the battle) |
 | k_cinnabar | `cin_amber` (Old Amber taken from `TOWN.amber`), `cin_stake0..2` (survey stake checked), `secretkey` (gym unlocked) | `amber`, `stake` (index), `unlock` |
 | mansion1/2 | `cin_switch` (switch on), `secretkey` (all doors released). Use `doorOpen(d.kind)` and `switched()` from `layout/mansion.js`. `cin_key` (key taken) | `switch` (boolean, new state), `release` |
 | cin_lab | `cin_rev_helix`, `cin_rev_dome`, `cin_rev_amber` | `revive` (species id), lasts about 2 s |

@@ -15,8 +15,8 @@ const count = (n) => Math.max(1, Math.round(n * QUALITY.k));
 const HEAD = LOWER_GLSL + /* glsl */`
 uniform float uVrCh[${CHANNELS}]; uniform float uVrHeat;
 attribute vec2 aQ; attribute vec4 aD; attribute vec4 aE;
-// aE.xyz anchor, aE.w: -1 always on, 0..7 channel, 20 flares with Moltres
-float fxOn(){ return aE.w < -.5 || aE.w > 10. ? 1. : clamp(uVrCh[int(aE.w+.5)]*1.5, 0., 1.); }
+// aE.xyz anchor, aE.w: -1 always on, 0..7 channel, 20 flares with Moltres, 21 also goes out when it leaves
+float fxOn(){ return aE.w < -.5 ? 1. : aE.w > 20.5 ? 1.-uVrCh[7] : aE.w > 10. ? 1. : clamp(uVrCh[int(aE.w+.5)]*1.5, 0., 1.); }
 float fxHeat(){ return aE.w > 10. ? uVrHeat : 0.; }
 float fxFog(vec3 w){ return exp(-length(w-cameraPosition)*uFogDensity*.8); }
 `;

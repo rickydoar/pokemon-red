@@ -279,7 +279,8 @@ export function makeSigil(x, z, r, U, [px, pz, pr]) {
         float bq = (r*uR-uMood.w)/1.5; float burst = exp(-bq*bq)*uMood.z;
         vec3 col = mix(vec3(.45,.32,1.), vec3(.95,.35,1.), awake);
         col = mix(col, vec3(.3,.6,1.), calm);
-        float k = (.45+.35*wave)*(1.+awake*.8)*(1.-calm*.35) + burst*3.;
+        float k = (.45+.35*wave)*(1.+awake*.8)*(1.-calm*.75) + burst*3.;
+        sweep *= 1.-calm;
         float wear = .6+.4*smoothstep(.3,.6,texture2D(uNoise,p*1.3).r);
         vec3 em = col*g*k*wear + col*outer*wear*(k*.9+sweep*(1.+awake*1.5)) + col*sweep*(.04+awake*.15) + col*(1.-smoothstep(0.,.7,r))*(.05+awake*.25);
         float shade = (1.-smoothstep(.97,1.,r))*.3;

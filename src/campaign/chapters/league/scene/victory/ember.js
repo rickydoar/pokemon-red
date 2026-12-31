@@ -5,13 +5,14 @@ import { mul, curve } from '../../../../../hd/town/kit.js';
 import { POST } from '../../../../../hd/shared.js';
 import { alongTunnel } from '../../../../../hd/cave/path.js';
 import { wave, beam, setA } from '../../../../../hd/rooms/civic/fx.js';
-import { K2 } from './mats.js';
+import { K2, COOLED } from './mats.js';
+import { legendGone } from '../../../../legends/state.js';
 import { LAVA_Y } from './shell.js';
 import { PAL, surf, loft, ngon, boulder, column, basalt, glow } from './kit.js';
 
 // Ember Roost: Moltres' volcanic chamber, ringed by a moat of lava.
 
-const PI = Math.PI, TAU = PI * 2, HOT = 20, FIX = [0, 0, 2];
+const PI = Math.PI, TAU = PI * 2, HOT = 20, OWN = 21, FIX = [0, 0, 2];
 const OBSIDIAN = 0x5a4c66;
 
 /** A glowing feather lying on the ground or standing in the air. */
@@ -99,13 +100,13 @@ export function buildEmber(W) {
       loft(K, ngon(5), [{ y: 0, s: 0.5, k: 0.7 }, { y: L * 0.45, s: 0.95, k: 1 }, { y: L * 0.8, s: 0.6, k: 1.1 }, { y: L, s: 0.05, k: 1.2 }], { chamfer: 0.1 });
       glow(K, 0xff6a20, 0.7); K.box(0, L * 0.5, 0.85, 0.12, L * 0.6, 0.3, { b: 0 });
       K.pop(); K.pop();
-      if (i < 4) { const f = K.world(q * 1.2 + dx * L * 0.92, 2.6 + (1 - t) * 0.8 + dy * L * 0.92, -1.0 - Math.abs(dx) * L * 0.3); W.flame(f.x, f.y - 0.5, f.z, 0.75 - t * 0.4, { ch: HOT, tall: 1.2 }); }
+      if (i < 4) { const f = K.world(q * 1.2 + dx * L * 0.92, 2.6 + (1 - t) * 0.8 + dy * L * 0.92, -1.0 - Math.abs(dx) * L * 0.3); W.flame(f.x, f.y - 0.5, f.z, 0.75 - t * 0.4, { ch: OWN, tall: 1.2 }); }
     }
     // nest of charred branches
     for (let i = 0; i < 14; i++) { const a = (i / 14) * TAU, b = a + 1.3; surf(K, 0x2a2026, K2.rock, 1.5); K.rod([Math.cos(a) * 1.9, 4.85, Math.sin(a) * 1.9], [Math.cos(b) * 1.8, 5.25, Math.sin(b) * 1.8], 0.12, 0.08, 5); }
     K.pop();
-    W.fire(px, PY + 4.9 * PH, pz, 1.2, { ch: HOT, power: 3, reach: 16, n: 24, tall: 1.1 });
-    W.halo(px, 3.5, pz, 6, 0xff6a20, 0.12, { ch: HOT, flicker: 1 });
+    W.fire(px, PY + 4.9 * PH, pz, 1.2, { ch: OWN, power: 3, reach: 16, n: 24, tall: 1.1 });
+    W.halo(px, 3.5, pz, 6, 0xff6a20, 0.12, { ch: OWN, flicker: 1 });
     for (let i = 0; i < 9; i++) { const a = (i / 9) * TAU + 0.3; basalt(K, px + Math.cos(a) * 2.3, -0.8, pz + Math.sin(a) * 2.3, r(0.45, 0.7), r(1.2, 2.6), PAL.basalt, 0.7); }
   });
 
@@ -115,7 +116,7 @@ export function buildEmber(W) {
   for (let i = 0; i < 16; i++) {
     const a = (i / 16) * TAU, x = mx + Math.cos(a) * 3.05, z = mz + Math.sin(a) * 3.05;
     basalt(K, x, -0.3, z, 0.5, 0.42 + (i % 4 === 0 ? 0.25 : 0), 0x6e6074, 0);
-    if (i % 4 === 0) W.flame(x, 0.35, z, 0.35, { ch: HOT });
+    if (i % 4 === 0) W.flame(x, 0.35, z, 0.35, { ch: OWN });
   }
   surf(K, 0x4e4258, K2.rock, 0.5); K.lathe(mx, -0.1, mz, [[2.2, 0, 0.7], [2.2, 0.16], [2.05, 0.22], [0, 0.22]], 12, { crease: 0.95 });
   surf(K, PAL.ember, K2.lava); K.lathe(mx, 0.125, mz, [[1.9, 0], [1.75, 0]], 24);
@@ -123,14 +124,14 @@ export function buildEmber(W) {
   for (let i = 0; i < 14; i++) { const a = r(0, TAU), d = r(2.5, 8); const x = mx + Math.cos(a) * d, z = mz + Math.sin(a) * d; if (P.walk(x, z) < -0.8 && Math.hypot(x - px, z - pz) > 3) feather(K, x, 0.03, z, r(0.5, 0.9), r(0, TAU)); }
   W.light(mx, 3, mz, 0xffa060, 1.3, 12, { through: true });
   W.light(E.x, 6, E.z, 0xc8a0c0, 0.6, 16, { through: true });
-  W.spark(E.x, 0, E.z, { n: 90, spread: E.r, rise: 6, speed: 0.14, size: 0.08, col: 0xff8a30, ch: HOT, a: FIX });
+  W.spark(E.x, 0, E.z, { n: 90, spread: E.r, rise: 6, speed: 0.14, size: 0.08, col: 0xff8a30, ch: OWN, a: FIX });
   // vents around the rim
   for (const o of [-2.2, -1.2, 1.25, 2.3]) {
     const [x, z] = at(back + o, E.r - 0.6);
     if (!W.free(x, z, 1.5)) continue;
     for (let i = 0; i < 6; i++) { const a = i * 1.05; boulder(K, x + Math.cos(a) * 0.6, -0.1, z + Math.sin(a) * 0.6, 0.35, 0.6, PAL.basalt, { detail: 1.6 }); }
     surf(K, PAL.ember, K2.lava); K.lathe(x, 0.05, z, [[0.55, 0], [0, 0.1]], 10);
-    W.fire(x, 0.1, z, 0.6, { ch: HOT, power: 1.4, reach: 7 });
+    W.fire(x, 0.1, z, 0.6, { ch: OWN, power: 1.4, reach: 7 });
     W.solid(x, z, 0.8);
   }
 
@@ -143,7 +144,7 @@ export function buildEmber(W) {
     if (P.walk(x, z) < -0.6) return;
     for (let k = 0; k < 3; k++) basalt(K, x + r(-0.5, 0.5) - s.dz * sg * 0.4, -0.3, z + r(-0.5, 0.5) + s.dx * sg * 0.4, r(0.3, 0.45), r(0.8, 2.2) * (0.6 + heat), PAL.basalt, heat);
     W.light(s.x, 1.5, s.z, 0xff7a40, 0.4 + heat * 0.8, 7);
-    W.spark(s.x, 0, s.z, { n: 4 + heat * 10, spread: s.w, rise: 4, speed: 0.18, size: 0.07, col: 0xff7a28, a: FIX });
+    W.spark(s.x, 0, s.z, { n: 4 + heat * 10, spread: s.w, rise: 4, speed: 0.18, size: 0.07, col: 0xff7a28, ch: OWN, a: FIX });
     if (heat > 0.5 && i % 2) feather(K, s.x + r(-1, 1), 0.03, s.z + r(-1, 1), 0.6, r(0, TAU));
   });
   // warning stones at the mouth of the tunnel
@@ -178,6 +179,22 @@ export function buildEmber(W) {
     }, ease.lin).then(() => { rings.forEach((w) => setA(w, 0)); setA(col, 0); busy = null; });
     return busy;
   };
-  W.ups.push((dt) => { if (!busy && H.value > 0) H.value = Math.max(0, H.value - dt * 0.08); });
-  return { stir, reset() { if (!busy) H.value = 0; } };
+  // ---- Moltres leaves for good and the fires of its perch die out
+  const CH = W.U.uVrCh.value, cold = () => (legendGone('moltres') ? 1 : 0);
+  CH[COOLED] = cold();
+  const leave = () => {
+    const F = clock.skip || G.noRender ? null : W.area.fx;
+    if (F) {
+      F.burst(new THREE.Vector3(mx, 1.2, mz), 0xff8a30, 40, 6, { l: 1.8, s: 0.9, c2: 0x802010 });
+      F.burst(new THREE.Vector3(mx, 1.5, mz), 0xffc040, 20, 4, { l: 1.6, pool: 'star' });
+    }
+    H.value = 0;
+    return anim(1.6, (k) => { CH[COOLED] = k; });
+  };
+  W.ups.push((dt) => {
+    if (!busy && H.value > 0) H.value = Math.max(0, H.value - dt * 0.08);
+    if (!G.busy) CH[COOLED] = cold();
+  });
+  W.area.emberFx = { cooled: () => CH[COOLED] };
+  return { stir, leave, get cooled() { return CH[COOLED]; }, reset() { if (!busy) H.value = 0; CH[COOLED] = cold(); } };
 }

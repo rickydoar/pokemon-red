@@ -1,4 +1,5 @@
 import { G } from '../../../../state.js';
+import { legendGone } from '../../../legends/state.js';
 
 // Story flags of the Lavender chapter and the scene events that go with them.
 // Scenes read state through these helpers every frame or in A.arrive, because areas are cached
@@ -14,7 +15,7 @@ export const F = {
   rival: 'lav_rival', // beat the rival in the tower
   revealed: 'lav_revealed', // the Silph Scope unmasked the ghost
   marowak: 'lav_marowak', // Marowak's spirit is at peace
-  zapdos: 'lav_zapdos', // Zapdos was caught
+  zapdos: 'lav_zapdos', // Zapdos has been faced and is gone
   quest: 'lav_quest', // took on the lantern keeper's request
   questDone: 'lav_quest_done',
   lamp: (i) => 'lav_lamp' + i, // memorial lantern i relit
@@ -28,7 +29,7 @@ export const tunnelLight = () => (holds('hm_flash') ? 'flash' : has(F.lantern) ?
 /** 'ghost', 'marowak' or 'gone'. */
 export const ghostState = () => (has(F.marowak) || has(F.flute) ? 'gone' : has(F.revealed) ? 'marowak' : 'ghost');
 export const lampLit = (i) => has(F.lamp(i)) || has(F.questDone);
-export const zapdosHere = () => !has(F.zapdos);
+export const zapdosHere = () => !legendGone('zapdos');
 export const rescued = () => has(F.flute);
 export const player = () => G.player;
 
