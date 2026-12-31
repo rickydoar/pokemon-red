@@ -8,7 +8,7 @@ export default async ({ eval: ev, page, out }) => {
   const list = (process.env.AREA || process.env.T)?.split(',') || (await ev(() => lab.samples));
   const want = process.env.V?.split(','), report = {};
   for (const t of list) {
-    const info = await ev((t) => lab.load(t), t);
+    const info = await ev(async (t) => { await lab.preload(t); return lab.load(t); }, t);
     console.log(`${t}: built in ${info.ms} ms ${info.stages ? JSON.stringify(info.stages) : ''}`);
     report[t] = { ms: info.ms, views: {} };
     const views = info.views.filter((v) => !want || want.includes(v));

@@ -243,7 +243,6 @@ function install() {
   }
 
   async function battle(biome) {
-    hush = false;
     D.fight({ foes: [D.makeMon('pidgey', 5, { shiny: false, iv: 8 })], biome });
     await until(() => G.battle && D.topUI()?.bmenu, 'battle');
     await tick(1); clearPost();
@@ -251,12 +250,11 @@ function install() {
   }
   async function leave() {
     for (let i = 0; G.busy; i++) {
-      if (i > 4000) throw new Error('leaving battle timed out');
+      if (i > 4000) throw new Error('leaving battle timed out in ' + G.area.id + ': ' + (G.log || []).slice(-2).join(' / '));
       const t = D.topUI(), b = document.querySelector('.bmenu [data-i=run]');
       if (b && t?.bmenu) b.click(); else if (t && !t.bmenu && !t.battleMsg) { t.advance?.(); D.press('Enter'); }
       await tick(0.1);
     }
-    hush = true;
   }
 
   /** Moves story progress to just before step `st`, as DBG.stage does. */

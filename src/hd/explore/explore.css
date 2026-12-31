@@ -52,7 +52,7 @@ body:not(.play):not(.trailer) #xsecret, body:not(.play):not(.trailer) #xnote { d
   .xt i { display: none; } .xt b { margin-left: 0.1em; }
 }
 @media (max-width: 760px) and (orientation: portrait) {
-  #xnote { top: calc(env(safe-area-inset-top, 0px) + 190px); }
+  #xnote { top: calc(env(safe-area-inset-top, 0px) + 190px + var(--hudx, 0px)); }
   #ui:has(#banner > div) #xnote { top: calc(max(24%, 180px) + 190px); }
 }
 @media (max-height: 500px) {
