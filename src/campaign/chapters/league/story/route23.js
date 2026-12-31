@@ -40,7 +40,6 @@ export function install(api) {
     const m = api.live('lg_rival23');
     if (m) await K.walk('lg_rival23', [[ROUTE23.bridge.x, ROUTE23.bridge.z1], [ROUTE23.bridge.x, ROUTE23.bridge.z0 + 6]], 9);
     mark('lg_rival23');
-    api.heal(); api.toast('Your Pokémon caught their breath. Team healed!');
   };
   api.npc(A, 'lg_rival23', '{rival}', 'blue', P.rival, { trigger: 1, r: 3.2, when: () => !flag('lg_rival23'), talk: ambush });
   api.trigger(A, (q) => !flag('lg_rival23') && !flag('lg_check1') && q.z < P.rival[1] + 8 && ambush);
@@ -73,20 +72,17 @@ export function install(api) {
   K.trainer(A, 'lg_r1', 'Ace Trainer Mira', 'acetrainer2', P.t1, [['ninetales', 45], ['vileplume', 45], ['starmie', 46]],
     'Eight badges? Cute. I polish mine every morning.', 'Scuffed. Completely scuffed.', 'I come up here every spring. One of these years I\'ll reach the top.', o);
   K.trainer(A, 'lg_r2', 'Bird Keeper Rook', 'birdkeeper', P.t2, [['fearow', 45], ['pidgeot', 46]],
-    'The updrafts in this canyon are perfect. So is my aim!', 'Grounded!', 'They say a bird made of fire nests somewhere inside Victory Road.', { ...o, heal: 1 });
+    'The updrafts in this canyon are perfect. So is my aim!', 'Grounded!', 'They say a bird made of fire nests somewhere inside Victory Road.', o);
   K.trainer(A, 'lg_r3', 'Ace Trainer Silas', 'cooltrainer2', P.t3, [['jolteon', 46], ['exeggutor', 46], ['kangaskhan', 47]],
     'I\'ve studied every challenger this season. You\'re the interesting one.', 'My notes did not predict that.', 'Lorelei leads the Elite Four. Bring something Electric or Fighting.', o);
   K.trainer(A, 'lg_r4', 'Black Belt Goro', 'blackbelt2', P.t4, [['hitmonlee', 46], ['hitmonchan', 46], ['machamp', 47]],
-    'I climbed this mountain carrying a boulder. You look lighter!', 'My training… was insufficient!', 'Inside the cave, push boulders onto the floor switches. Strength opens the way.', { ...o, heal: 1 });
+    'I climbed this mountain carrying a boulder. You look lighter!', 'My training… was insufficient!', 'Inside the cave, push boulders onto the floor switches. Strength opens the way.', o);
 
   // ---------- side paths ----------
   api.npc(A, 'lg_tam', 'Old Tam', 'oldman', P.veteran, { talk: () => tam(api, false) });
   pennant(api, 0); pennant(api, 1);
 
-  api.npc(A, 'lg_camper', 'Camper Juno', 'camper', P.camper, { talk: async () => {
-    await say('Camper Juno', 'Pull up a log. This is the last flat ground before the real climb.', 'Have some cocoa. Your team looks like it could use a breather too.');
-    api.heal(); await say('', 'Your Pokémon rest by the fire and feel refreshed!');
-  } });
+  api.talker(A, 'lg_camper', 'Camper Juno', 'camper', P.camper, ['Pull up a log. This is the last flat ground before the real climb.', 'I came up here to challenge the League. Then I saw the view and pitched a tent instead.']);
 
   api.npc(A, 'lg_hermit', 'Hermit Odell', 'granny', P.hermit, { talk: async () => {
     if (flag('lg_hermit')) return say('Hermit Odell', 'Mind the tulips on your way out, dear.');
@@ -94,8 +90,5 @@ export function install(api) {
     mark('lg_hermit'); await api.item('tm_shadowball');
   } });
 
-  api.npc(A, 'lg_medic', 'League Medic', 'nurse', P.medic, { talk: async () => {
-    await say('League Medic', 'Victory Road is just ahead, and there are no Centers inside. Let me see to your team.');
-    api.heal(); await say('League Medic', 'There. Good luck in the dark!');
-  } });
+  api.talker(A, 'lg_medic', 'League Official', 'guard', P.medic, ['Victory Road is just ahead, and there are no Centers inside.', 'Make sure your team is rested and your bag is stocked before you go in.']);
 }

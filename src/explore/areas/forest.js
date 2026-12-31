@@ -168,7 +168,7 @@ const folk = [
     after: 'This path goes nowhere, but I like it here. Did you read the old stone under the cocoons?',
   },
   {
-    id: 'f_t3', at: [57, -135.6], yaw: face([57, -135.6], [67, -136.5]), name: 'Jr. Trainer Rook', look: 'camper3', clear: 1.5, heal: 1,
+    id: 'f_t3', at: [57, -135.6], yaw: face([57, -135.6], [67, -136.5]), name: 'Jr. Trainer Rook', look: 'camper3', clear: 1.5,
     team: [['kakuna', 7], ['pidgey', 7], ['pikachu', 8]],
     pre: 'Nobody gets through the Tanglewood without beating me!', post: 'You found the way through my team too.',
     after: 'The main road is just ahead. Pewter City is right around the corner.',

@@ -46,7 +46,7 @@ export function story(api) {
   GYM.quiz.forEach((q) => {
     const Q = QUESTIONS[q.i], [name, look, team, pre, post] = FOES[q.i];
     const n = api.trainer(A, q.trainer, name, look, q.foe, team, pre, post, AFTER[q.i], {
-      sight: 0, turn: false, biome: 'volcano', smart: 0.6, heal: q.i === 1 || q.i === 3,
+      sight: 0, turn: false, biome: 'volcano', smart: 0.6,
       then: async () => { if (!flag(q.flag)) { open(q); await say('', 'With a clank, the furnace door grinds open.'); } },
     });
     api.spot(A, 'cin_machine' + (q.i + 1), 'Use quiz machine', q.machine, async () => {

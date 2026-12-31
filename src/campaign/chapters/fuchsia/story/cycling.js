@@ -39,15 +39,12 @@ export function story(api) {
   T('fuch_c2', 'Cue Ball Moose', 'blackbelt', at.biker2, [['mankey', 30], ['machoke', 31]],
     'I do not brake for anybody!', 'Okay. I brake for you.', 'The overlook has the best view. Do not tell the guys I said that.', B);
   T('fuch_c3', 'Biker Vex', 'biker2', at.biker3, [['koffing', 31], ['voltorb', 31], ['weezing', 32]],
-    'This hill belongs to the Poison Gear gang!', 'Totalled!', 'Go on. The others will hear about this.', { ...B, must: 9, heal: 1 });
+    'This hill belongs to the Poison Gear gang!', 'Totalled!', 'Go on. The others will hear about this.', { ...B, must: 9 });
   T('fuch_c4', 'Biker Slash', 'biker', at.biker4, [['primeape', 32], ['muk', 32]],
     'Last stretch. Let us see what you have got!', 'Road rash!', 'You ride all right for a pedestrian.', B);
   T('fuch_c5', 'Bird Keeper Wil', 'birdkeeper', at.bird, [['fearow', 32], ['pidgeotto', 31], ['farfetchd', 32]],
-    'Wheels are fine. Wings are better.', 'Grounded!', 'Fuchsia is straight ahead.', { must: 10, heal: 1 });
+    'Wheels are fine. Wings are better.', 'Grounded!', 'Fuchsia is straight ahead.', { must: 10 });
 
-  api.npc(A, 'fuch_mech', 'Mechanic Dot', 'engineer2', at.mechanic, { talk: async () => {
-    await say('Mechanic Dot', 'Overheated? Pull in. I fix bikes, but I can patch up a team too.');
-    api.heal(); await say('', 'Your team feels refreshed!');
-  } });
+  api.talker(A, 'fuch_mech', 'Mechanic Dot', 'engineer2', at.mechanic, 'Overheated? Pull in. Everyone rides down this hill. Hardly anyone remembers to check their brakes.');
   api.talker(A, 'fuch_rest18', 'Hiker Oakes', 'hiker3', at.rest, 'Walked up Cycling Road once. Once.');
 }

@@ -201,7 +201,7 @@ export function addExp(m, amt) {
   const ups = []; m.exp += amt;
   while (m.lv < MAX_LEVEL && m.exp >= expFor(m.lv + 1)) {
     const old = m.stats; m.lv++; m.stats = calcStats(m);
-    if (m.hp > 0) m.hp = Math.min(m.stats.hp, m.hp + m.stats.hp - old.hp + Math.round(m.stats.hp * 0.25)); // level-ups also patch up a quarter of max HP
+    if (m.hp > 0) m.hp = Math.min(m.stats.hp, m.hp + m.stats.hp - old.hp);
     ups.push({ lv: m.lv, learn: learnable(m, m.lv), gain: Object.fromEntries(Object.keys(old).map((k) => [k, m.stats[k] - old[k]])) });
   }
   return ups;

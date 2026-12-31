@@ -1,5 +1,5 @@
 import { G, flag, setFlag, give, count, addMon, makeMon } from '../state.js';
-import { DEX, ITEMS, healMon } from '../data.js';
+import { DEX, ITEMS } from '../data.js';
 import { say, ask, choose, toast } from '../ui.js';
 import { sfx, cry } from '../audio.js';
 import { wait } from '../core.js';
@@ -15,7 +15,6 @@ const where = () => G.area?.camp ? G.zone?.name || G.area.name : (G.area?.cave ?
 export function addExploration({ npc, trainer, gotItem }) {
   const api = {
     G, say, ask, choose, toast, gotItem, flag, setFlag, give, count, sfx, wait, makeMon,
-    heal() { sfx('heal'); G.S.party.forEach(healMon); G.refreshHud(); },
     battle: (o) => G.fight(o),
     async giveMon(id, lv, o = {}) {
       sfx('catch'); const b = addMon(makeMon(id, lv, { iv: 20, met: where(), ...o })); G.refreshHud();
@@ -55,7 +54,7 @@ export function addExploration({ npc, trainer, gotItem }) {
     if (f.sign) { npc(f.area, id, 'Sign', null, x, z, { prop: 'sign', text: f.sign, yaw: o.yaw, talk: () => (f.script ? f.script(api, f) : say('', f.text)) }); continue; }
     if (f.team) {
       trainer(f.area, id, f.name, f.look, { x, z, yaw: o.yaw }, f.team, f.pre, f.post, f.after || f.post, {
-        when: o.when, biome, ...(f.sight != null && { sight: f.sight }), ...(f.money && { prize: f.money }), ...(f.heal && { heal: 1 }), ...(f.smart != null && { smart: f.smart }), ...f.opts,
+        when: o.when, biome, ...(f.sight != null && { sight: f.sight }), ...(f.money && { prize: f.money }), ...(f.smart != null && { smart: f.smart }), ...f.opts,
         then: async () => { if (f.gift) await gotItem(...f.gift); await f.then?.(api, f); },
       });
       continue;
@@ -83,7 +82,6 @@ export function addExploration({ npc, trainer, gotItem }) {
         const who = f.mon || f.spot ? '' : f.name;
         if (flag(k) && f.after) return say(who, f.after);
         await say(who, f.lines || f.text);
-        if (f.heal) { api.heal(); await say('', 'Your Pokémon feel refreshed!'); }
         if ((f.gift || f.giftMon) && !flag(k)) {
           setFlag(k); G.dirty = true;
           if (f.giftLine) await say(who, f.giftLine);
