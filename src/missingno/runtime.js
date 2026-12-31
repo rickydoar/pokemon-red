@@ -34,13 +34,16 @@ export function initMissingno({ play, script }) {
   stage.demo = (n) => playDemo(play, n, fol?.c.obj.parent ? fol : null);
   run = script;
   stage.frame = (n) => {
+    if (!n) { play.disengage(); return; }
     if (clock.skip || G.noRender || !n.obj) return;
     const P = G.player, A = G.area, y = A.field?.waterY ?? -0.9, axis = Math.atan2(n.x - P.x, n.z - P.z), sep = Math.hypot(n.x - P.x, n.z - P.z);
     P.yaw = axis;
-    const mid = new THREE.Vector3(lerp(P.x, n.x, 0.65), y + 1.6, lerp(P.z, n.z, 0.65));
+    play.ctx.partner = n; n.low = 1; // hides the HUD as in a conversation
+    document.getElementById('banner')?.replaceChildren();
+    const mid = new THREE.Vector3(lerp(P.x, n.x, 0.6), y + 1.5, lerp(P.z, n.z, 0.6));
     const tall = play.rig.cam.aspect < 1;
-    if (tall) mid.set(lerp(P.x, n.x, 0.8), y + 1.2, lerp(P.z, n.z, 0.8));
-    play.rig.setShot({ n, mid, yaw: axis + Math.PI + (tall ? 0.45 : 0.75), pitch: 0.16, dist: (tall ? 12 : 10) + sep * 0.5, fov: 46, dof: 0.15, drift: 0.05 });
+    if (tall) mid.set(lerp(P.x, n.x, 0.75), y + 1.0, lerp(P.z, n.z, 0.75));
+    play.rig.setShot({ n, mid, yaw: axis + Math.PI + (tall ? 0.4 : 0.85), pitch: 0.14, dist: (tall ? 11 : 8) + sep * 0.6, fov: 46, dof: 0.15, drift: 0.05 });
   };
 }
 

@@ -8,7 +8,7 @@ export { FLAGS };
 export const LEVEL = 48;
 export const MOVES = ['triattack', 'airslash', 'surf', 'confuseray'];
 export const AREA = 'k_cinnabar';
-export const OLDMAN = { id: 'mno_oldman', name: 'Old Man', x: 4.4, z: -14.6, yaw: -0.8 };
+export const OLDMAN = { id: 'mno_oldman', name: 'Old Man', x: 4.2, z: -12.8, yaw: -0.9 };
 export const SPOT = { id: 'mno_wild', cache: 'mno_cache', x: 93, z: 5 };
 export const LAUNCH = { x: 71, z: 17.6 };
 

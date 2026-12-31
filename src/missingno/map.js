@@ -10,7 +10,7 @@ export const missingnoOnMap = (area) => (area === AREA && (lurking() || (beaten(
 
 export function drawMissingnoMark(g, A, tx, ty, k, u) {
   if (A?.id !== AREA || !(lurking() || owed())) return;
-  const x = tx(SPOT.x), y = ty(SPOT.z), s = Math.max(2.2 * u, 1.1 * k), tick = Math.floor(clock.t * 5);
+  const x = tx(SPOT.x), y = ty(SPOT.z), s = Math.max(3 * u, 1.1 * k), tick = Math.floor(clock.t * 5);
   g.save();
   g.fillStyle = 'rgba(30,10,50,.55)'; g.beginPath(); g.arc(x, y, s * 3.4, 0, Math.PI * 2); g.fill();
   g.strokeStyle = tick % 2 ? '#ff5ad8' : '#5ae0ff'; g.lineWidth = 1.6 * u; g.setLineDash([s, s * 0.8]); g.stroke();

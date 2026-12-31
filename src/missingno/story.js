@@ -13,7 +13,7 @@ export const stage = {
   demo: null,   // async (npc) => plays the catching demonstration
   pick: null,   // async (ids) => chosen item id or null
   glitch: null, // (strength) => brief screen corruption
-  frame: null,  // (npc) => points the camera at the encounter
+  frame: null,  // (npc) => points the camera at the encounter; null lets go
 };
 
 const NAME = DEX[MISSINGNO].name, WHO = OLDMAN.name;
@@ -79,10 +79,11 @@ async function encounter() {
   if (n) stage.frame?.(n);
   sound('mno_cry', 'psychic'); if (!stage.glitch) cry(DEX[MISSINGNO].no);
   stage.glitch?.(1);
-  n?.c?.play?.('taunt');
+  n?.c?.play?.('intro');
   await say('', 'The sea breaks into squares. A jumble of mismatched blocks pulls itself together above the waves.');
+  if (!flag(FLAGS.faced)) { setFlag(FLAGS.faced); await say('', 'There can only be one of these. Catch it if you want to keep it.'); }
   if (!await ask('', `Something that shouldn\'t exist is watching you. Face it? (Lv ${LEVEL})`)) return;
-  glitch(1.4); await wait(0.3);
+  glitch(1.4); await wait(0.3); stage.frame?.(null);
   const foe = makeMon(MISSINGNO, LEVEL, { iv: 24, shiny: false, moves: MOVES });
   const r = await G.fight({ foes: [foe], biome: 'sea', music: 'rare' });
   if (r === true || r === 'caught') {
@@ -115,7 +116,7 @@ export async function claimReward() {
 
 export function addMissingnoStory({ npc }) {
   npc('world', OLDMAN.id, WHO, 'oldman', OLDMAN.x, OLDMAN.z, { yaw: OLDMAN.yaw, when: () => !G.showcase, talk: talkToOldMan });
-  npc(AREA, SPOT.id, NAME, null, SPOT.x, SPOT.z, { prop: 'mon', mon: MISSINGNO, ground: true, lift: 0.6, scale: 1.7, solid: 1.6, r: 7, still: true, yaw: -1.9, label: 'Approach the glitch', when: lurking, talk: encounter });
+  npc(AREA, SPOT.id, NAME, null, SPOT.x, SPOT.z, { prop: 'mon', mon: MISSINGNO, ground: true, lift: 0.3, scale: 2, solid: 2, r: 8, still: true, yaw: -1.9, label: 'Approach the glitch', when: lurking, talk: encounter });
   npc(AREA, SPOT.cache, 'Stray data', null, SPOT.x, SPOT.z, { prop: 'none', r: 7, label: 'Choose an infinite item', when: owed, talk: claimReward });
 }
 
@@ -127,7 +128,7 @@ export function missingnoTrigger(area, p) {
     toast('The water off the east pier is flickering strangely…');
   };
   if (auto()) return null;
-  if (!nearSpot(p.x, p.z, 12)) { armed = true; return null; }
-  return armed && nearSpot(p.x, p.z, 5.5) && live(SPOT.id) ? encounter : null;
+  if (!nearSpot(p.x, p.z, 13)) { armed = true; return null; }
+  return armed && nearSpot(p.x, p.z, 7) && live(SPOT.id) ? encounter : null;
 }
 export const rearm = () => { armed = true; };

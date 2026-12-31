@@ -93,7 +93,7 @@ export default async ({ eval: ev, step, shot }) => {
   await ev(async () => { DBG.warp('k_cinnabar', 76, 22, 0); await T.until(); await DBG.adv(1); });
   check(await ev(() => !!T.npc('mno_wild')), 'it is still there after a loss');
   await ev(async () => {
-    await T.near('mno_wild', 6.5); DBG.G.battleScript = [{ p: 'thunderbolt', pDmg: 999, first: 'p' }];
+    await T.near('mno_wild', 7.5); DBG.G.battleScript = [{ p: 'thunderbolt', pDmg: 999, first: 'p' }];
     DBG.talk('mno_wild'); await T.until(T.asked); await T.key('Enter'); await T.until(T.picker); DBG.G.battleScript = null; DBG.clock.skip = false;
   });
   check(await ev(() => T.picker() && !!DBG.G.S.flags.mno_beaten), 'winning opens the picker');
@@ -166,7 +166,7 @@ export default async ({ eval: ev, step, shot }) => {
 
   // catching
   await ev(async () => {
-    await T.stage({ area: 'k_cinnabar', x: 87, z: 7, flags: { mno_met: 1, mno_spotted: 1 } });
+    await T.stage({ area: 'k_cinnabar', x: 84, z: 9, flags: { mno_met: 1, mno_spotted: 1 } });
     DBG.clock.skip = true; DBG.G.battleScript = [{ item: 'masterball' }];
     DBG.talk('mno_wild'); await T.until(T.asked); await T.key('Enter'); await T.until(T.picker); DBG.G.battleScript = null; DBG.clock.skip = false;
   });

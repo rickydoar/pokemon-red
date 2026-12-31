@@ -29,7 +29,7 @@ void main(){
   if (kind < .5) { // tiles on the water
     float d = length(c.xz);
     float wave = .5 + .5 * sin(d * 1.1 - uTime * 3.);
-    s = vec3(aHome.w, .12 + wave * .35 * step(.55, h), aHome.w) ;
+    s = vec3(aHome.w, .08 + wave * .22 * step(.7, h), aHome.w);
     s.xz *= step(.18, h) * (.75 + .25 * wave);
     c.x += (h2 - .5) * .5 * step(.8, h);
     c.y += s.y * .5 - .05;
@@ -40,10 +40,10 @@ void main(){
     float kq = floor(k * 60.) / 60.;
     float a = seed * 6.283 + kq * 5.;
     float y = kq * H;
-    float r = mix(max(aHome.x, 2.6), aHome.x * .7, smoothstep(3., 9., y)) * (1. - kq * .4);
+    float r = mix(max(aHome.x, 4.2), aHome.x * .7, smoothstep(4., 11., y)) * (1. - kq * .4);
     r = mix(r, aHome.x * .5, uCalm);
     c = vec3(cos(a) * r, y, sin(a) * r);
-    s *= mix(1. + kq * 1.2, .7 * step(.5, seed), uCalm);
+    s *= mix(mix(.35 * step(.6, seed), 1., smoothstep(3., 8., y)) * (1. + kq * 1.2), .7 * step(.5, seed), uCalm);
     c.x += (h2 - .5) * 1.2 * step(.88, h);
     s *= smoothstep(0., .08, k) * (1. - smoothstep(.7, 1., k));
     if (h > .7) s.x *= 3.;
@@ -102,7 +102,7 @@ void main(){
     a = pow(max(0., 1. - x), 2.5) * (1. - smoothstep(.2, 1., vUv.y)) * smoothstep(0., .05, vUv.y);
     a *= .55 + .45 * hdHash(vec2(row, floor(uTime * 4.)));
     c = mix(vec3(.9, .15, 1.), vec3(.15, .8, 1.), step(.5, hdHash(vec2(floor(row / 3.), 3.))));
-    a *= .8 * (1. - uCalm);
+    a *= .8 * mix(.25, 1., smoothstep(.05, .25, vUv.y)) * (1. - uCalm);
   } else {
     vec2 cell = floor(vUv * 24.);
     vec2 p = (cell + .5) / 24. * 2. - 1.;
@@ -122,11 +122,11 @@ function blocks(A) {
   const cell = 0.9;
   for (let i = -8; i <= 8; i++) for (let j = -8; j <= 8; j++) {
     const x = i * cell, z = j * cell, d = Math.hypot(x, z);
-    if (d > 7 || d < 1.2 || R() > (0.7 - d / 11) * q) continue;
+    if (d > 7.5 || d < 2.4 || R() > (0.55 - d / 16) * q) continue;
     add(0, x, 0, z, cell * 0.92);
   }
   for (let i = 0; i < 150 * q; i++) add(1, 0.4 + R() * 3.4, 0, 0, 0.2 + R() * 0.45);
-  for (let i = 0; i < 18 * q; i++) add(2, 2.8 + R() * 1.6, 0.8 + R() * 3.6, 0, 0.4 + R() * 0.5);
+  for (let i = 0; i < 10 * q; i++) add(2, 3.6 + R() * 1.4, 0.6 + R() * 4, 0, 0.3 + R() * 0.3);
   const dx = LAUNCH.x - SPOT.x, dz = LAUNCH.z - SPOT.z, len = Math.hypot(dx, dz);
   for (let d = 7.5; d < len; d += 1.6) {
     const x = (dx / len) * d, z = (dz / len) * d;

@@ -11,21 +11,36 @@ import { makeCreature, makeBall, loadCreatures } from '../models.js';
 const PREY = 'weedle';
 
 // Spots on the open road beside the old man, where tall grass won't hide the catch.
-const STAGE = [[1.2, -15.6], [1.0, -13.4], [1.4, -16.8], [0.6, -14.6]];
+const STAGE = [[1.0, -13.2], [1.2, -15.0], [0.8, -11.2], [0.2, -14.0]];
 
-/** An open spot a few steps from the old man and clear of the player. */
-function spotFor(A, n, P) {
-  const axis = Math.atan2(P.x - n.x, P.z - n.z), at = (x, z) => ({ x, z, a: Math.atan2(x - n.x, z - n.z) });
+/** Picks where the Weedle appears and where to watch from, so that nobody hides anybody. */
+function staging(A, n, P, tall) {
+  const axis = Math.atan2(P.x - n.x, P.z - n.z), dist = tall ? 7.5 : 5.8, ideal = tall ? 0.7 : 1.4;
   const free = (x, z) => A.inside(x, z) && !A.blocked(x, z, 0.6) && !A.blocked((x + n.x) / 2, (z + n.z) / 2, 0.3);
-  const cands = STAGE.map(([x, z]) => at(x, z));
-  for (const off of [1.5, -1.5, 2, -2, 2.5, -2.5, 1.1, -1.1]) cands.push(at(n.x + Math.sin(axis + off) * 3, n.z + Math.cos(axis + off) * 3));
-  return cands.find((c) => free(c.x, c.z) && Math.hypot(c.x - P.x, c.z - P.z) > 1.8) || cands.find((c) => free(c.x, c.z)) || cands[cands.length - 1];
+  const cands = STAGE.map(([x, z]) => ({ x, z, bonus: 1.5 }));
+  for (const off of [1.5, -1.5, 2, -2, 2.5, -2.5]) cands.push({ x: n.x + Math.sin(axis + off) * 3, z: n.z + Math.cos(axis + off) * 3, bonus: 0 });
+  let best = null;
+  for (const c of cands) {
+    if (!free(c.x, c.z) || Math.hypot(c.x - P.x, c.z - P.z) < 1.6) continue;
+    const a = Math.atan2(c.x - n.x, c.z - n.z), mx = (n.x + c.x) / 2, mz = (n.z + c.z) / 2;
+    for (const o of [0, 0.35, -0.35, 0.7]) for (const sg of [1, -1]) {
+      const yaw = a + sg * (ideal + o), ux = Math.sin(yaw), uz = Math.cos(yaw), cx = mx + ux * dist, cz = mz + uz * dist;
+      let score = c.bonus - Math.abs(o) + Math.cos(yaw) * 0.8; // prefer looking north, away from the gate pillars
+      for (const f of [0.4, 0.7, 1]) if (A.blocked(mx + ux * dist * f, mz + uz * dist * f, 0.6)) score -= 4;
+      for (const q of [n, c]) {
+        const vx = q.x - cx, vz = q.z - cz, l = Math.hypot(vx, vz), px = P.x - cx, pz = P.z - cz, along = (px * vx + pz * vz) / l;
+        if (along < l + 0.3) score -= Math.max(0, 1.5 - Math.abs(px * vz - pz * vx) / l) * 5;
+      }
+      if (!best || score > best.score) best = { score, x: c.x, z: c.z, a, yaw, dist };
+    }
+  }
+  return best || { x: n.x + Math.sin(axis + 1.5) * 2.5, z: n.z + Math.cos(axis + 1.5) * 2.5, a: axis + 1.5, yaw: axis, dist };
 }
 
 export async function playDemo(play, n, follower) {
   const A = G.area, P = G.player, rig = play.rig, fx = play.fx;
   await hold(loadCreatures([PREY]));
-  const s = spotFor(A, n, P), gy = A.ground(s.x, s.z), ny = A.ground(n.x, n.z);
+  const tall = rig.cam.aspect < 1, s = staging(A, n, P, tall), gy = A.ground(s.x, s.z), ny = A.ground(n.x, n.z);
   const c = makeCreature(PREY), ball = makeBall('pokeball', 0.14), { top, btn } = ball.userData;
   const base = c.scale * 1.4;
   let last = 0;
@@ -36,18 +51,7 @@ export async function playDemo(play, n, follower) {
   n.r = 9; if (fol) fol.visible = false;
   n.yaw = s.a; P.yaw = Math.atan2(s.x - P.x, s.z - P.z);
   const mid = new THREE.Vector3(lerp(n.x, s.x, 0.5), lerp(ny, gy, 0.5) + 0.8, lerp(n.z, s.z, 0.5));
-  const tall = rig.cam.aspect < 1, dist = tall ? 7.5 : 5.6, ideal = tall ? 0.7 : 1.4;
-  let yaw = s.a + ideal, best = -1e9;
-  for (const o of [0, 0.35, -0.35, 0.7]) for (const off of [ideal + o, -ideal - o]) {
-    const a = s.a + off, ux = Math.sin(a), uz = Math.cos(a);
-    let score = -Math.abs(o) + Math.cos(a) * 0.8; // prefer looking north, with the gate behind
-    for (const f of [0.4, 0.7, 1]) if (A.blocked(mid.x + ux * dist * f, mid.z + uz * dist * f, 0.6)) score -= 4;
-    // the player should stand beside or behind the action, never in front of it
-    const px = P.x - mid.x, pz = P.z - mid.z, depth = px * ux + pz * uz, side = Math.abs(px * uz - pz * ux);
-    if (depth > -0.5) score -= Math.max(0, 2.6 - side) * 2;
-    if (score > best) { best = score; yaw = a; }
-  }
-  rig.setShot({ mid, yaw, pitch: tall ? 0.3 : 0.2, dist, fov: 44, dof: 0.15, drift: 0.04 });
+  rig.setShot({ mid, yaw: s.yaw, pitch: tall ? 0.3 : 0.2, dist: s.dist, fov: 44, dof: 0.15, drift: 0.04 });
 
   try {
     c.obj.position.set(s.x, gy, s.z); c.obj.rotation.y = s.a + Math.PI; c.obj.scale.setScalar(0.01); A.scene.add(c.obj);

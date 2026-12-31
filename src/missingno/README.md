@@ -18,7 +18,7 @@ A one-time secret. Talk to the old man beside the north gate of Viridian City (a
 
 ## Rules
 
-- Flags in `G.S.flags`: `mno_met`, `mno_spotted`, `mno_beaten`, and `mno_item` (the chosen item id). Older saves simply have none of them.
+- Flags in `G.S.flags`: `mno_met`, `mno_spotted`, `mno_faced`, `mno_beaten`, and `mno_item` (the chosen item id). Older saves simply have none of them.
 - MissingNo. is level 48 and never appears in encounter tables. Fleeing or losing leaves it where it is.
 - It can be caught. It joins the Pokédex and its total only once met.
 - An item qualifies when it is used up (balls, medicine, Rare Candy, stones, Repel). Key items, TMs, HMs, story items and valuables don't. Fewer than five choices are topped up with basics.

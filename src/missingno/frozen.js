@@ -3,6 +3,7 @@
 export const FLAGS = {
   met: 'mno_met',         // heard the old man's story
   spotted: 'mno_spotted', // noticed the disturbance off Cinnabar
+  faced: 'mno_faced',     // heard that it is one of a kind
   beaten: 'mno_beaten',   // defeated or caught MissingNo.
   item: 'mno_item',       // id of the infinite item
 };
