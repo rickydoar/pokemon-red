@@ -1,57 +1,69 @@
-// Generators for surf courses. Pure geometry, usable in Node.
+import { clamp, smooth } from '../../core.js';
+import { curve } from '../geo.js';
 
-/** A frame running from `a` to `b`: at(t, v) is the point t (0..1) along and v metres to the left. */
-export function frame(a, b) {
-  const len = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / len, uz = (b[1] - a[1]) / len;
-  const at = (t, v = 0) => [+(a[0] + ux * len * t + uz * v).toFixed(2), +(a[1] + uz * len * t - ux * v).toFixed(2)];
-  return { len, ux, uz, at, yaw: Math.atan2(ux, uz) };
+// Gentle currents for open water. Pure geometry, usable in Node.
+// A current only ever helps a rider who steers along it. Riders going against it, across it or
+// resting feel nothing, so the water stays free in every direction.
+
+/** Strongest help any current gives, in metres per second. Riding pace is 7.5. */
+export const MAX_ASSIST = 2;
+
+const r2 = (v) => +v.toFixed(2);
+
+/** Nearest point on a polyline: { d, i, t, ux, uz, s } with s the distance along it. */
+export function nearest(pts, x, z) {
+  let best = { d: 1e9, i: 0, t: 0, ux: 0, uz: 1, s: 0 }, acc = 0;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [ax, az] = pts[i], [bx, bz] = pts[i + 1], l = Math.hypot(bx - ax, bz - az) || 1e-6, ux = (bx - ax) / l, uz = (bz - az) / l;
+    const t = clamp((x - ax) * ux + (z - az) * uz, 0, l), d = Math.hypot(x - ax - ux * t, z - az - uz * t);
+    if (d < best.d) best = { d, i, t: t / l, ux, uz, s: acc + t };
+    acc += l;
+  }
+  best.len = acc;
+  return best;
+}
+
+/** A current along `pts`, `w` metres to either side. `speed` 0 makes it scenery only. */
+export function stream(pts, w = 5, speed = 1.6, o = {}) {
+  const line = pts.length > 2 ? curve(pts, w).map(([x, z]) => [r2(x), r2(z)]) : pts;
+  const xs = line.map((p) => p[0]), zs = line.map((p) => p[1]);
+  return { pts: line, w, speed: Math.min(speed, MAX_ASSIST), box: [Math.min(...xs) - w, Math.min(...zs) - w, Math.max(...xs) + w, Math.max(...zs) + w], ...o };
+}
+
+/** A slow eddy turning around `c` between radii r0 and r1. */
+export function eddy(c, r0, r1, { speed = 0, arcs = 3, from = 1.9 } = {}) {
+  const mid = (r0 + r1) / 2, P = (a, r) => [r2(c[0] + Math.cos(a) * r), r2(c[1] + Math.sin(a) * r)];
+  const span = (Math.PI * 2) / arcs, lanes = [];
+  for (let i = 0; i < arcs; i++) {
+    const pts = [];
+    for (let k = 0; k <= 6; k++) pts.push(P(from + i * span + (k / 6) * span * 0.72, mid));
+    lanes.push(stream(pts, (r1 - r0) / 2, speed));
+  }
+  return { lanes, eddy: { c, r0, r1 }, way: [P(from, r1 + 4), P(from, mid), P(from, r0 - 3)] };
+}
+
+/** Velocity of the water at a point, written to out. */
+export function current(lanes, x, z, out) {
+  out.x = out.z = 0;
+  for (const l of lanes) {
+    if (!l.speed || x < l.box[0] || z < l.box[1] || x > l.box[2] || z > l.box[3]) continue;
+    const n = nearest(l.pts, x, z); if (n.d > l.w) continue;
+    const v = Math.min(l.speed, MAX_ASSIST) * smooth(l.w, l.w * 0.5, n.d) * smooth(0, 4, n.s) * smooth(n.len, n.len - 4, n.s);
+    if (v > Math.hypot(out.x, out.z)) { out.x = n.ux * v; out.z = n.uz * v; }
+  }
+  return out;
 }
 
 /**
- * A slalom through cross currents. Each stage is a band of water rushing across the course toward a
- * whirlpool, with a gap in a line of rocks on the upstream side. `w` is the half width of the water.
- * Stages alternate sides, so the course reads the same from either end.
+ * The help a rider steering along (mx, mz) gets from water moving at v. Scales v in place.
+ * With `both`, the water helps in either direction along its line.
  */
-export function rapids(a, b, w, { stages = 3, speed = 5, swing = 0.45, whirl = 0.26, rock = 1.6 } = {}) {
-  const F = frame(a, b), lanes = [], whirls = [], rocks = [], buoys = [], way = [a];
-  const R = Math.max(2.4, w * whirl);
-  for (let i = 0; i < stages; i++) {
-    const t = (i + 1) / (stages + 1), s = i % 2 ? -1 : 1, gapV = s * w * swing, half = (F.len / (stages + 1)) * 0.42;
-    lanes.push({ pts: [F.at(t, s * (w + 2)), F.at(t, -s * (w + 2))], w: half, speed });
-    whirls.push({ at: F.at(t, -s * (w - R * 0.9)), r: R });
-    // rocks narrow the way to the upstream side
-    const open = Math.max(3.2, w * 0.24);
-    for (let v = gapV - s * (open + rock); Math.abs(v - -s * (w - R * 0.9)) > R + rock * 0.6 && Math.abs(v) < w; v -= s * rock * 1.7) rocks.push([...F.at(t, v), rock]);
-    for (let v = gapV + s * (open + rock); Math.abs(v) < w + rock * 0.5; v += s * rock * 1.7) rocks.push([...F.at(t, v), rock]);
-    const dt = (half + 1) / F.len;
-    way.push(F.at(t - dt * 0.6, gapV), F.at(t + dt * 0.6, gapV));
-    buoys.push(F.at(t - dt, gapV - s * (open + 0.4)), F.at(t + dt, gapV - s * (open + 0.4)));
-  }
-  way.push(b);
-  return { lanes, whirls, rocks, buoys, way };
-}
-
-/**
- * A ring of fast water around an island that shoves riders outward. One calm channel, `safe` metres
- * to either side of `way`, winds in from angle `from` (radians).
- */
-export function moat(c, r0, r1, from, { speed = 9, turn = 1.2, segs = 18, safe = 3 } = {}) {
-  const P = (a, r) => [+(c[0] + Math.cos(a) * r).toFixed(2), +(c[1] + Math.sin(a) * r).toFixed(2)];
-  const mid = (r0 + r1) / 2, lanes = [], buoys = [], way = [];
-  for (let i = 0; i <= 8; i++) { const k = i / 8; way.push(P(from + turn * k, r1 + 4 - (r1 - r0 + 7) * k)); }
-  const near = ([x, z]) => way.some(([a, b]) => Math.hypot(a - x, b - z) < safe + 1);
-  for (let i = 0; i < segs; i++) {
-    const a = from + ((i + 0.5) / segs) * Math.PI * 2;
-    // keep the drawn current off the calm channel
-    let lo = r0, hi = r1;
-    while (lo < hi && near(P(a, lo))) lo += 1;
-    while (hi > lo && near(P(a + 0.3, hi))) hi -= 1;
-    if (hi - lo < 4 || near(P(a + 0.15, (lo + hi) / 2))) continue;
-    lanes.push({ pts: [P(a, lo), P(a + 0.3, hi)], w: ((Math.PI * mid) / segs) * 1.1, speed });
-  }
-  for (const i of [2, 4, 6]) {
-    const [x, z] = way[i], [x2, z2] = way[i + 1], l = Math.hypot(x2 - x, z2 - z), nx = -(z2 - z) / l, nz = (x2 - x) / l;
-    buoys.push([x + nx * (safe + 0.6), z + nz * (safe + 0.6)], [x - nx * (safe + 0.6), z - nz * (safe + 0.6)]);
-  }
-  return { lanes, buoys, way, ring: { c, r0, r1, speed, safe } };
+export function assist(v, mx, mz, both = false) {
+  const s = Math.hypot(v.x, v.z), m = Math.hypot(mx, mz);
+  if (!s || m < 0.1) { v.x = v.z = 0; return v; }
+  let dot = (v.x * mx + v.z * mz) / (s * m), sign = 1;
+  if (both && dot < 0) { dot = -dot; sign = -1; }
+  const k = smooth(0.5, 0.9, dot) * sign;
+  v.x *= k; v.z *= k;
+  return v;
 }

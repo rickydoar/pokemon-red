@@ -1,6 +1,7 @@
 import { SITES } from './layout.js';
 import { HMS, has, owns, earned, live, isLit } from './common.js';
 import { LINES } from './dungeons.js';
+import { watersStory } from './waters-story.js';
 import { MORE, addMore, withHints } from './hints.js';
 
 // People and interaction points of the HM challenges. Runs in Node too, so it only talks through `api`.
@@ -101,6 +102,7 @@ export function adopt(ch) {
 }
 
 export function story(api) {
+  watersStory(api);
   for (const S of Object.values(SITES)) {
     const A = S.area;
     for (const g of S.gaps) {

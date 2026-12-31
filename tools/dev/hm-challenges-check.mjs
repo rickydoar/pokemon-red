@@ -6,6 +6,7 @@ import { BOARDS } from '../../src/campaign/hm/boards.js';
 import { parse, rotate, solve, finalState, solved, initial, apply, reach, T } from '../../src/campaign/hm/sokoban.js';
 import { regions, bar } from '../../src/campaign/hm/regions.js';
 import { fit } from '../../src/campaign/hm/dungeons.js';
+import { current, assist, MAX_ASSIST } from '../../src/campaign/hm/courses.js';
 import { STEPS } from '../../src/campaign/world.js';
 import { lifter } from '../../src/campaign/hm/lifter.js';
 import { makeMon } from '../../src/data.js';
@@ -56,10 +57,26 @@ for (const S of Object.values(SITES)) {
   }
   for (const o of S.gates) { const fx = Math.sin(o.yaw) * 4, fz = Math.cos(o.yaw) * 4; cuts.push({ id: o.id, a: [o.at[0] + fx, o.at[1] + fz], b: [o.at[0] - fx, o.at[1] - fz], test: bar(o.at, o.yaw, o.hw) }); }
   for (const f of S.flows) {
-    const blocked = (x, z) => f.rocks.some(([a, b, r]) => Math.hypot(x - a, z - b) < r + 0.8) || f.whirls.some((w) => Math.hypot(x - w.at[0], z - w.at[1]) < w.r);
+    // water stays open: no whirlpools, no walls of rock, and currents only ever lend a hand
+    check(!f.whirls && !f.rocks && !f.ring, `${f.id}: obstacles left in the water`);
+    for (const l of [...f.lanes, ...(f.waters?.streams || [])]) {
+      check(l.speed <= MAX_ASSIST, `${f.id}: current too strong`);
+      const i = (l.pts.length - 1) >> 1, m = [(l.pts[i][0] + l.pts[i + 1][0]) / 2, (l.pts[i][1] + l.pts[i + 1][1]) / 2];
+      const v = current([l], m[0], m[1], {}), sp = Math.hypot(v.x, v.z);
+      if (!sp) continue;
+      const ux = v.x / sp, uz = v.z / sp, push = (mx, mz) => { const o = assist({ ...v }, mx, mz, l.both); return Math.hypot(o.x, o.z); };
+      check(push(0, 0) === 0 && push(-uz, ux) === 0 && (l.both || push(-ux, -uz) === 0), `${f.id}: current fights the rider`);
+    }
+    if (f.carrier) continue;
     for (let i = 0; i < f.way.length - 1; i++) for (let t = 0; t <= 1; t += 0.1) {
       const x = f.way[i][0] + (f.way[i + 1][0] - f.way[i][0]) * t, z = f.way[i][1] + (f.way[i + 1][1] - f.way[i][1]) * t;
-      if (!(water(x, z) || land(x, z)) || blocked(x, z)) { errs.push(`${f.id}: safe way blocked at ${x.toFixed(1)},${z.toFixed(1)}`); break; }
+      if (!(water(x, z) || land(x, z))) { errs.push(`${f.id}: way blocked at ${x.toFixed(1)},${z.toFixed(1)}`); break; }
+    }
+    if (f.indoor) {
+      // still a crossing that needs Surf, and wide enough to choose any line
+      const b = D.box, R = regions([b[0] - 1, b[1] - 1, b[2] + 1, b[3] + 1], land, [], 1);
+      check(R.at(...f.way[0]) !== R.at(...f.way[f.way.length - 1]), `${f.id}: can be crossed on foot`);
+      for (let x = -12; x <= 12; x += 4) for (let z = -6; z <= 6; z += 2) check(water(x, z), `${f.id}: water closed at ${x},${z}`);
     }
   }
   if (cuts.length) {
@@ -68,7 +85,7 @@ for (const S of Object.values(SITES)) {
     const b = D.box, R = regions([b[0] - 1, b[1] - 1, b[2] + 1, b[3] + 1], (x, z) => land(x, z) || (!foot && water(x, z)), cuts, D.land ? 2 : 1);
     for (const c of cuts) check(R.at(...c.a) && R.at(...c.b) && R.at(...c.a) !== R.at(...c.b), `${c.id}: can be walked around in ${S.area}`);
   }
-  console.log(`${S.area.padEnd(14)} ${[...S.puzzles.map((p) => 'strength:' + p.board), ...S.gaps.map((g) => 'fly:' + g.id), ...S.flows.map((f) => 'surf:' + f.id), ...(S.dark ? ['dark'] : []), ...S.locks.map((l) => 'flash:' + l.id), ...S.cuts.map((c) => 'cut:' + c.id)].join(' ')}`);
+  console.log(`${S.area.padEnd(14)} ${[...S.puzzles.map((p) => 'strength:' + p.board), ...S.gaps.map((g) => 'fly:' + g.id), ...S.flows.map((f) => (f.carrier ? 'waters' : 'surf:' + f.id)), ...(S.dark ? ['dark'] : []), ...S.locks.map((l) => 'flash:' + l.id), ...S.cuts.map((c) => 'cut:' + c.id)].join(' ')}`);
 }
 
 // fitting a board into a chamber from any side

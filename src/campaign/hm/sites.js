@@ -1,9 +1,8 @@
 import { curve, along } from '../geo.js';
-import { SEA } from '../chapters/cinnabar/layout/sea.js';
 import { climb } from '../chapters/league/layout/route23.js';
 import { rise } from '../chapters/league/layout/indigo.js';
 import { puzzle, gap, flow, darken, lock, thicket, oneWay, addArea, siteOf } from './layout.js';
-import { rapids, moat } from './courses.js';
+import { stream, eddy } from './courses.js';
 
 // Where the HM challenges stand in the existing world. Safe in Node.
 
@@ -53,12 +52,11 @@ function safari(D) {
     open: 'You lift the heavy bar. The shortcut back to the gate swings open.',
   });
 
-  // Mirror Isle sits inside a ring of churning water.
+  // The lake turns slowly around Mirror Isle. Riders cross it from any side.
   const [ix, iz] = D.plan.ISLE;
   flow(D, A, {
-    id: 'mirror', ...moat([ix, iz], 10, 19, 1.9, { speed: 10, turn: 0.9 }),
-    title: 'Mirror Eddy', sub: 'The lake turns around its island', titleAt: [ix - 4, iz + 20],
-    text: 'The eddy shoves you back. Follow the buoys through the calm channel.',
+    id: 'mirror', ...eddy([ix, iz], 10, 17, { speed: 0, arcs: 3, from: 1.9 }),
+    title: 'Mirror Eddy', sub: 'The lake turns lazily around its island', titleAt: [ix - 4, iz + 20],
   });
 
   // Brambles hide a glade off the western range.
@@ -70,14 +68,12 @@ function safari(D) {
 
 function sea(D) {
   if (!D) return;
-  // Cross currents in the strait west of the Seafoam Islands.
-  // the swimmer who waited mid-strait now waits at its western end
-  if (SEA.swim5) SEA.swim5.splice(0, 3, -121, 31, Math.PI);
-  const c = rapids([-72, 28], [-114, 26], 14, { stages: 2, speed: 5.5, swing: 0.42, whirl: 0.3, rock: 1.8 });
+  // Open water west of the Seafoam Islands, with a mild current that helps in either direction.
   flow(D, 'k_sea', {
-    id: 'riptide', ...c, main: true, box: [-116, 6, -70, 48],
-    title: 'Riptide Strait', sub: 'Cross currents guard the way to Cinnabar',
-    text: 'Cross currents! Steer upstream through the gaps between the rocks and keep clear of the whirlpools.',
+    id: 'riptide', main: true, box: [-122, 0, -68, 56], way: [[-70, 28], [-92, 27], [-116, 26]],
+    lanes: [stream([[-72, 28], [-92, 27], [-112, 26]], 6, 1.8, { both: true })],
+    title: 'Fairwind Strait', sub: 'Open water on the way to Cinnabar',
+    text: 'A friendly current runs through the strait. Cinnabar lies to the west.',
   });
 }
 

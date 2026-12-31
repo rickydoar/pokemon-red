@@ -113,39 +113,54 @@ export default async ({ eval: ev, step }) => {
     const G = DBG.G;
     const { current } = await import('/src/campaign/hm/surf.js');
     for (const S of T.sites) for (const f of S.flows) {
+      if (f.carrier) continue;
       const a = f.way[0], b = f.way[f.way.length - 1];
       await T.stage('koga', f.area, a);
       T.ok(await T.walk(b), `${f.id}: autopilot crosses`, T.pos());
       T.ok(await T.walk(a), `${f.id}: autopilot crosses back`, T.pos());
-      // a rider steering straight along the safe way at walking pace gets through
-      const F = G.area.hm.flows.find((q) => q.f === f);
       delete G.S.flags[f.flag];
-      await T.go(f.area, a); G.autoDialog = false; F.from = -1;
-      const v = { x: 0, z: 0 }; let x = a[0], z = a[1], i = 1, t = 0, caught = false;
-      const sp = G.area.indoor ? 6.5 : 7.5;
-      while (i < f.way.length && t < 90) {
-        const [tx, tz] = f.way[i], d = Math.hypot(tx - x, tz - z);
-        if (d < 1.5) { i++; continue; }
-        if (current(f, x, z, v, 1)) { caught = true; break; }
-        const nx = x + ((tx - x) / d) * sp * 0.05 + v.x * 0.05, nz = z + ((tz - z) / d) * sp * 0.05 + v.z * 0.05;
-        const q = G.area.resolve({ x: nx, z: nz }, 0.5);
-        if (G.area.onWater(q.x, q.z) || G.area.land(q.x, q.z)) { x = q.x; z = q.z; }
-        t += 0.05;
+      const A = G.area, mid = f.way[f.way.length >> 1];
+      T.ok(!A.cols.some((c) => !c.off && !c.passable && f.inside(c.x, c.z) && A.onWater(c.x, c.z) && Math.hypot(c.x - mid[0], c.z - mid[1]) < 8), `${f.id}: nothing blocks the water`);
+      // a resting rider stays put, and every direction is equally free
+      await T.go(f.area, mid); G.autoDialog = false;
+      await DBG.adv(1);
+      T.ok(G.campaign.surfing && Math.hypot(G.player.x - mid[0], G.player.z - mid[1]) < 0.05, `${f.id}: resting rider is not carried off`, T.pos());
+      const v = current(f.lanes, mid[0], mid[1], { x: 0, z: 0 }), moved = [];
+      await T.hold(0, 1, 0.8); // get under way first
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        DBG.tp(mid[0], mid[1], 0); G.player.vx = dx * 6; G.player.vz = dz * 6;
+        await T.hold(dx, dz, 0.4);
+        const along = (G.player.x - mid[0]) * dx + (G.player.z - mid[1]) * dz, side = Math.abs((G.player.x - mid[0]) * dz - (G.player.z - mid[1]) * dx);
+        moved.push([+along.toFixed(2), +side.toFixed(2)]);
       }
-      T.ok(!caught && i >= f.way.length, `${f.id}: safe way is passable at walking pace`, [+t.toFixed(1), +x.toFixed(1), +z.toFixed(1)]);
+      const lo = Math.min(...moved.map((m) => m[0])), hi = Math.max(...moved.map((m) => m[0]));
+      T.ok(lo > 1.5 && hi - lo < 1.2 && moved.every((m) => m[1] < 0.1), `${f.id}: free to ride in every direction`, moved);
+      T.ok(Math.hypot(v.x, v.z) <= 2, `${f.id}: current is gentle`);
+      G.autoDialog = true;
+      if (f.eddy) {
+        // the island can be reached from the far side too
+        const R = f.eddy, ang = Math.atan2(a[1] - R.c[1], a[0] - R.c[0]) + 2.4;
+        await T.go(f.area, [R.c[0] + Math.cos(ang) * (R.r1 + 3), R.c[1] + Math.sin(ang) * (R.r1 + 3)]);
+        T.ok(await T.walk([R.c[0], R.c[1] + 2]), `${f.id}: island reached from another side`, T.pos());
+      } else if (f.indoor) {
+        for (const x of [-8, 8]) {
+          await T.go(f.area, [x, 5]); G.autoDialog = false;
+          await T.hold(0, -1, 1.6); G.autoDialog = true;
+          T.ok(G.player.z < -2 && Math.abs(G.player.x - x) < 0.2, `${f.id}: open water at x=${x}`, T.pos());
+        }
+      } else {
+        for (const off of [-10, 10]) {
+          await T.go(f.area, [a[0] - 6, a[1] + off]);
+          T.ok(await T.walk([b[0] + 6, b[1] + off]), `${f.id}: crosses ${Math.abs(off)} m off the middle`, T.pos());
+        }
+      }
+      await T.go(f.area, a); await T.walk(b);
+      T.ok(!!G.S.flags[f.flag], `${f.id}: crossing is remembered`);
       if (f.indoor) {
+        const F = G.area.hm.flows.find((q) => q.f === f);
         delete G.S.bag.hm_surf; delete G.S.flags.hm_surf;
         await T.go(f.area, a); await T.hold(0, Math.sign(b[1] - a[1]), 1.5, () => G.busy); await T.settle(); F.cool = 0;
         T.ok(!!G.S.bag.hm_surf, `${f.id}: lost HM is replaced at the shore`);
-      }
-      if (f.whirls[0]) {
-        const w = f.whirls[0]; DBG.tp(w.at[0] + 0.3, w.at[1]); await DBG.adv(0.3); await T.settle(); await DBG.adv(1); await T.settle();
-        T.ok(Math.hypot(G.player.x - w.at[0], G.player.z - w.at[1]) > w.r, `${f.id}: whirlpool spits the rider out`, T.pos());
-      }
-      if (f.ring) {
-        const R = f.ring, ang = Math.atan2(a[1] - R.c[1], a[0] - R.c[0]) + Math.PI, r = (R.r0 + R.r1) / 2;
-        DBG.tp(R.c[0] + Math.cos(ang) * r, R.c[1] + Math.sin(ang) * r); F.from = 0; await DBG.adv(1);
-        T.ok(Math.hypot(G.player.x - R.c[0], G.player.z - R.c[1]) > r + 2, `${f.id}: ring current pushes outward`);
       }
       G.autoDialog = true;
     }
@@ -268,7 +283,7 @@ export default async ({ eval: ev, step }) => {
     const { MORE } = await import('/src/campaign/hm/hints.js'), { NPCS } = await import('/src/story.js');
     const lost = Object.keys(MORE).filter((id) => !NPCS.some((n) => n.id === id && n.talk));
     T.ok(!lost.length, 'every hint has a speaker', lost.length ? lost : '');
-    for (const [st, area, re, item] of [['lavender', 'rocktunnel', /Flash/], ['surf', 'k_safari', /Riven Gorge/, 'goldteeth'], ['secretkey', 'k_sea', /Riptide/], ['lorelei', 'victoryroad_2f', /boulder trial/], ['lorelei', 'victoryroad_3f', /boulder trial/], ['after', 'ceruleancave_2f', /Sunken Lake/]]) {
+    for (const [st, area, re, item] of [['lavender', 'rocktunnel', /Flash/], ['surf', 'k_safari', /Riven Gorge/, 'goldteeth'], ['secretkey', 'k_sea', /Cinnabar/], ['lorelei', 'victoryroad_2f', /boulder trial/], ['lorelei', 'victoryroad_3f', /boulder trial/], ['after', 'ceruleancave_2f', /Sunken Lake/]]) {
       const D = G.campaign.AREAS[area];
       await T.stage(st, area, [D.start.x, D.start.z], { flags: { lav_asked: 1 } });
       if (item) DBG.give(item);

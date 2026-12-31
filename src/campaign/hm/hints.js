@@ -13,7 +13,7 @@ const seal = () => !done('tunnelseal');
 const UNDER = {
   lavender: () => here() === 'rocktunnel' && seal() && (isLit('rocktunnel') ? 'Find the hidden switches near the miners\' gate in the west passage' : 'Use Flash to light Rock Tunnel'),
   surf: () => here() === 'k_safari' && gorge() && (G.S.bag.goldteeth ? 'Fly across Riven Gorge, north of the eastern range' : 'Take the east track to Sunbaked Ridge'),
-  secretkey: () => here() === 'k_sea' && !done('riptide') && 'Swim west past Seafoam, through Riptide Strait',
+  secretkey: () => here() === 'k_sea' && !done('riptide') && 'Surf south, then west past Seafoam to Cinnabar',
   lorelei: () => (here() === 'victoryroad_2f' && !done('lg_fl_vr2hall') ? 'Solve the boulder trial in the hall to the north'
     : here() === 'victoryroad_3f' && !done('lg_fl_vr3hall') ? 'Solve the boulder trial in the hall to the northwest' : ''),
   after: () => here() === 'ceruleancave_2f' && !done('lg_fl_cclake') && 'Surf north across the Sunken Lake',
@@ -42,11 +42,18 @@ export const MORE = {
   fuch_rest1: () => gorge() && 'If you\'re after the Secret House, go that way too. The west track is closed, and only Fly gets you over Riven Gorge up north.',
   fuch_rest2: () => gorge() && 'The trail north ends at Riven Gorge now. I watched a trainer fly right over it this morning.',
   // Sea route
-  cin_sign19: () => 'Below, in red paint: "Riptide Strait, west of Seafoam. Strong cross currents."',
-  cin_lifeguard: () => 'Past Seafoam you\'ll hit Riptide Strait. The currents run sideways there, so aim upstream of the gaps between the rocks.',
-  cin_s3: () => !done('riptide') && 'Watch yourself in Riptide Strait, just west of Seafoam. The currents there love a whirlpool.',
-  cin_s4: () => !done('riptide') && 'Riptide Strait is right there to the west. Steer against the current and slip through the gaps in the rocks.',
-  cin_climber: () => !done('riptide') && 'Bound for Cinnabar? Keep west through Riptide Strait and steer wide of the whirlpools.',
+  cin_sign19: () => 'A newer plank adds: "Open water all around. Side channels lead east past the beacon and south under the stone arch."',
+  cin_lifeguard: () => 'The sea is calm today, so roam wherever you like. Coach Tavi runs a race out east, past the striped beacon.',
+  cin_s2: () => 'My coach is on Sunwake Key, east of here beyond the beacon rock. Try beating her time through the hoops.',
+  cin_s3: () => !done('riptide') && 'Cinnabar is due west, but the channel south under the stone arch is the prettier ride.',
+  cin_s4: () => !done('riptide') && 'Fairwind Strait is right there to the west. Swim any line you please and you\'ll reach Cinnabar.',
+  cin_climber: () => !done('riptide') && 'Bound for Cinnabar? Keep west across Fairwind Strait. The water is wide open.',
+  cin_raftmedic: () => !done('w_cargo') && 'A skipper on Pearlhook Cay, south through the stone arch, lost her cargo in last night\'s squall. Keep an eye out for floating crates.',
+  cin_birder: () => !has('xd_hmc_w_rime') && 'I\'ve watched Seel slip away north, behind the sandbar past these peaks. There must be something out there.',
+  fuch_guard: () => owns('surf') && 'Have a paddle around the bay first. There\'s a sandbar off to the southeast, and someone always loses a beach ball out there.',
+  fuch_r3: () => owns('surf') && 'Hop off this pier and surf south. A net mender keeps a little islet out that way.',
+  fuch_keeper: () => owns('surf') && 'You can reach the lake from the north shore now, just south of the high grass.',
+  lg_gatekeeper: () => has('lg_rival23') && 'Most challengers march straight over the bridge. The lake off to the southeast has a quiet cove worth a look.',
   // Victory Road
   lg_sapper: () => owns('strength') && !done('lg_fl_vr2hall') && 'Upstairs the builders got clever. No grooves up there, just a grid of stone. Think before each push, and use the lever if you get stuck.',
   lg_fl_cairn: () => !done('lg_fl_vr2hall') && 'Lower down: "In the hall, set each boulder on a plate and the gate will open."',

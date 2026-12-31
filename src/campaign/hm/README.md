@@ -4,10 +4,10 @@ Obstacles that each HM overcomes. HMs still work from the bag; no Pokémon has t
 
 | HM | Challenge |
 |---|---|
-| Strength | Push boulders one cell at a time onto switches or into pits. Ice lets them slide. |
+| Strength | A Pokémon pushes boulders one cell at a time onto switches or into pits. Ice lets them slide. |
 | Flash | Dark caves stay dark until Flash is used. Light reveals hidden paths and switches. |
 | Fly | Call a flying Pokémon to carry you across a chasm, in either direction. |
-| Surf | Cross currents, whirlpools and rocks, or a ring of current with one calm channel. |
+| Surf | Free riding over open water, with side channels, islets and small activities. |
 | Cut | Bramble thickets that hide a grove. |
 
 ## Files
@@ -17,7 +17,9 @@ Obstacles that each HM overcomes. HMs still work from the bag; no Pokémon has t
 - `sites.js` places the challenges in the existing world.
 - `dungeons.js` places challenges in the `sites` that dungeon floors reserve, and rewords people who talk about them.
 - `sokoban.js` holds the grid rules and the solver; `boards.js` holds the boards in rising difficulty.
-- `courses.js` generates surf courses.
+- `lifter.js` picks who pushes, `pusher.js` sends that Pokémon out and moves it, and `boulders.js` applies this to the older one-press boulders.
+- `courses.js` shapes gentle currents.
+- `waters.js`, `waters-story.js` and `waters-view.js` hold the side channels, islets and activities on the water.
 - `regions.js` finds which obstacle lies between the player and a goal, for the autopilot.
 - `hints.js` holds the written directions players get: a line under the objective and extra lines for nearby people and signs.
 - `story.js` adds people and interaction points and replaces lost HMs.
@@ -34,8 +36,18 @@ Layout and story code must load in Node, so it reaches the browser side only thr
 | `rocktunnel_b1` | Dark. A hidden path crosses a chasm to a side reward. |
 | `seafoam_b2`, `seafoam_b3` | Strength boards on the way down. They wait until Strength is earned. |
 | `victoryroad_2f`, `victoryroad_3f` | Required Strength boards. |
-| `ceruleancave_2f` | A required Surf crossing through currents. |
+| `ceruleancave_2f` | A required Surf crossing over a calm lake. |
 | `powerplant` | The reserve vault is dark. Hidden switches drop its barrier. |
+
+## Who pushes
+
+`lifter()` takes a party member that knows Strength, else one that can learn it according to `src/compat.js`. Conscious Pokémon come before fainted ones. With neither, it calls one from storage, and failing that a Machoke lent by the Safari warden.
+
+The follower walks over by itself. Anyone else comes out of a thrown Poké Ball and is recalled afterwards. On a board the helper stays out until the board is solved or the player walks away. Large models are scaled down to fit. With animations skipped the push happens at once.
+
+## Water
+
+Riding is free in every direction. A current only helps a rider steering along it, by at most `MAX_ASSIST`. Gathering games and hoop races live in `waters-story.js`; their flags start with `hmc_w_`.
 
 ## Adding a challenge
 
@@ -44,7 +56,7 @@ Call one of these from `sites.js` with a raw area definition:
 ```js
 puzzle(D, area, { id, board: 'pair', at: [x, z], face: 'n', style: 'stone', carve: true, approach, reward: ['rarecandy', 1] });
 gap(D, area, { id, a: [x, z], b: [x, z], cut: 16, carve: { floor: 0, len: [20, 20], lift: 6 }, main: true });
-flow(D, area, { id, ...rapids(a, b, 12, { stages: 2 }), main: true });
+flow(D, area, { id, way: [a, b], lanes: [stream([a, b], 6, 1.8, { both: true })], main: true });
 darken(D, area, { group: 'cave', text });
 lock(D, area, { id, kind: 'switch', at: [[x, z]], gate: { at, hw, yaw }, ends: [near, far] });
 lock(D, area, { id, kind: 'path', pit: [shape], path: [[x, z], ...], w: 1.5, ends: [near, far] });
@@ -55,7 +67,7 @@ Each function in `layout.js` documents its options. `ends[0]`, `a` and the board
 
 ## Controls
 
-Walk into a boulder or interact with it to push. `Z` undoes and `F` resets or uses Flash. The same actions are buttons on screen for mouse and touch, and a lever beside each board also resets it.
+Walk toward a boulder or interact with it to have it pushed. `Z` undoes and `F` resets or uses Flash. The same actions are buttons on screen for mouse and touch, and a lever beside each board also resets it.
 
 ## Safety
 
@@ -75,6 +87,9 @@ Walk into a boulder or interact with it to push. `Z` undoes and `F` resets or us
 ```sh
 node tools/dev/hm-challenges-check.mjs
 node tools/dev/shot.mjs '?debug' /tmp/hm tools/dev/hm-challenges-test.mjs --w 480 --h 270
+node tools/dev/shot.mjs '?debug' /tmp/hmp tools/dev/hm-challenges-pusher.mjs
+node tools/dev/hm-challenges-waters.mjs
+node tools/dev/shot.mjs '?debug' /tmp/hmw tools/dev/hm-challenges-waters.mjs --w 480 --h 270
 node tools/dev/touch.mjs '?debug' /tmp/hmt tools/dev/hm-challenges-touch.mjs
 node tools/dev/shot.mjs '?debug' /tmp/hms tools/dev/hm-challenges-shots.mjs
 ```

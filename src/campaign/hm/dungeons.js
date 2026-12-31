@@ -60,12 +60,12 @@ export const LINES = {
       'The way to B3F is the narrow passage on the far side of the shelf.',
       api.held('hm_strength') ? 'Drop one boulder into the pit to make a crossing. The plate on the far side wants a weight of its own.' : 'The way down is shut. If you want to shift stones like these, ask the Safari warden in Fuchsia.']),
   lg_fl_ccangler: () => [
-    'The lake is up, and it has a temper. Currents cross it between the reefs and drag toward the whirlpools.',
-    'The gap in the reef lies to the east. Steer against the pull, because anyone caught in a whirlpool gets spat right back out.',
+    'The lake is up, but it lies still as glass. Surf straight across to the north shore, or take the long way round.',
+    'It spreads out to the east and west. I saw something glinting on a rock at the east end, and a surveyor is stranded on another one out west.',
   ],
   lg_fl_ccgauge: () => [
     'A depth gauge left by the survey team. The water stands near the highest mark.',
-    'A note is tied to it: "Lake high. Only Surf will carry you across. Keep clear of the whirlpools."',
+    'A note is tied to it: "Lake high and calm. Only Surf will carry you across. The stair down is beyond the north shore."',
   ],
 };
 
@@ -110,16 +110,10 @@ function plant(D) {
 function lake(D) {
   const A = 'ceruleancave_2f', s = D?.sites?.[0]; if (!s) return;
   delete D.floorY;
-  // A reef splits the lake. The south current drags west into a whirlpool, away from the gap,
-  // and the north current drags east into another.
+  // Still, deep water. waters.js widens it and puts a few things at either end.
   flow(D, A, {
     id: s.id, main: true, indoor: true, y: s.waterY, water: s.water, surf: s.surf,
-    text: 'The lake is churning! Steer against the current to reach the gap in the reef.',
-    lanes: [{ pts: [[12, 3.7], [-12, 3.7]], w: 3.2, speed: 4.5 }, { pts: [[-12, -3.7], [12, -3.7]], w: 3.2, speed: 4.5 }],
-    whirls: [{ at: [-7.4, 3.9], r: 2.5, pull: 5 }, { at: [8, -4.3], r: 2.1, pull: 4.5 }],
-    rocks: [[-9.8, 0.3, 1.3], [-7.6, -0.2, 1.1], [-5.6, 0.2, 1.2], [-3.5, -0.3, 1], [-1.6, 0.1, 1.1], [7.6, 0.6, 1.1], [9.8, 0.3, 1.3]],
-    buoys: [[0.2, 1.8], [0.2, -1.8]],
-    way: [[1, 9], [2.5, 4], [2.8, 0], [2, -4], [1.5, -9]],
+    way: [[0, 9], [0, 0], [0, -9]],
     box: [-11, -8.5, 11, 8.5],
   });
 }

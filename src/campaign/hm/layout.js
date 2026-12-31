@@ -135,24 +135,22 @@ function carveAt(g, x, z, h) {
 
 // ---------- Surf ----------
 /**
- * A stretch of moving water. spec: { id, lanes, whirls, rocks, buoys, calm, way: [[x, z], ...] safe route
- * from the first end to the last, box: [x0, z0, x1, z1], main, text, water, surf, y }.
+ * A stretch of water. spec: { id, lanes (gentle currents), way: [[x, z], ...] route from the first end
+ * to the last, box: [x0, z0, x1, z1], main, text, water, surf, y, waters }.
  */
 export function flow(D, area, spec) {
   const S = siteOf(area);
-  const f = { lanes: [], whirls: [], rocks: [], buoys: [], calm: [], ...spec, area, flag: flagOf(spec.id) };
+  const f = { lanes: [], ...spec, area, flag: flagOf(spec.id) };
   if (spec.water) add(D, 'water', ...spec.water);
   if (spec.surf) add(D, 'surf', ...spec.surf);
   if (!f.box) {
-    const pts = [...f.way, ...f.lanes.flatMap((l) => l.pts), ...f.whirls.map((w) => w.at), ...f.rocks];
+    const pts = [...f.way, ...f.lanes.flatMap((l) => l.pts)];
     const xs = pts.map((p) => p[0]), zs = pts.map((p) => p[1]);
     f.box = [Math.min(...xs) - 10, Math.min(...zs) - 10, Math.max(...xs) + 10, Math.max(...zs) + 10];
   }
   f.inside = (x, z, m = 0) => x > f.box[0] - m && x < f.box[2] + m && z > f.box[1] - m && z < f.box[3] + m;
-  f.zone = spec.zone ? shapeSet(spec.zone, 10) : null;
   if (spec.reward) add(D, 'finds', { id: 'hmc_f_' + spec.id, at: spec.rewardAt, item: spec.reward[0], n: spec.reward[1] || 1, ...(spec.hide ? { hide: spec.hide } : {}) });
   if (spec.title) add(D, 'places', { id: 'hmc_' + spec.id, at: spec.titleAt || f.way[f.way.length >> 1], r: 12, name: spec.title, sub: spec.sub || '' });
-  for (const [x, z, r] of f.rocks) S.keep.push([x, z, r + 1]);
   S.flows.push(f);
   return f;
 }

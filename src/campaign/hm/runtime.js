@@ -10,7 +10,7 @@ import { ensure } from './story.js';
 import { regions, bar } from './regions.js';
 import { createBoard } from './strength.js';
 import { createGap, LENT } from './fly.js';
-import { createFlow } from './surf.js';
+import { createFlow, dressWaters } from './surf.js';
 import { createDark } from './flash.js';
 import { thicketModel, mouthView } from './props.js';
 import { showHud } from './hud.js';
@@ -38,6 +38,7 @@ function wrapScene(id) {
     if (add) ctx.add = (kind, x, z, ...r) => (inGap(x, z) ? undefined : add.call(ctx, kind, x, z, ...r));
     sc.build?.(ctx);
     if (add) ctx.add = add;
+    dressWaters(ctx, S);
   };
   SCENES[id] = w;
 }
@@ -87,7 +88,7 @@ function build(A) {
   if (pits.length) { A.inside = (x, z) => inside(x, z) && !pits.some((l) => l.blocks(x, z)); }
   A.navInside = (x, z) => {
     if (H.gaps.some((g) => g.over(x, z))) return true;
-    if (pits.some((l) => l.avoid(x, z)) || H.flows.some((f) => f.avoid(x, z))) return false;
+    if (pits.some((l) => l.avoid(x, z))) return false;
     return nav(x, z);
   };
   if (H.gaps.length) {
@@ -132,11 +133,6 @@ function via(area, w, p) {
     if (c.o) return has(c.o.flag) ? 1 : fwd ? Infinity : 2;
     return 1;
   };
-  // waypoints serve only the autopilot
-  for (const f of H.flows) if (f.f.main || f.f.ring) {
-    const q = f.guide(w, p);
-    if (q && (f.f.ring || f.inside(p.x, p.z) || crosses(f, p, w))) return (f.wp = Object.assign(f.wp || {}, q, { area, r: 0.5 }));
-  }
   if (!H.boards.length && !H.gaps.length && !H.dark.locks.length && !H.S.gates.length) return null;
   const stop = (c, fwd) => (c.board ? !c.board.P.done() : c.g ? true : c.l ? !c.l.L.done() && !(c.l.L.kind === 'path' && live.lit.has(c.l.L.group)) : !has(c.o.flag) && !fwd);
   const hitc = H.regions().first(p, w, shut, stop); if (!hitc) return null;
@@ -151,10 +147,6 @@ function via(area, w, p) {
   if (c.o && !has(c.o.flag)) return pt(c.o.at);
   return null;
 }
-const crosses = (f, p, w) => {
-  for (let i = 1; i < 12; i++) { const t = i / 12; if (f.inside(p.x + (w.x - p.x) * t, p.z + (w.z - p.z) * t)) return true; }
-  return false;
-};
 
 function move(A, mx, mz, dt) {
   const H = A.hm;
