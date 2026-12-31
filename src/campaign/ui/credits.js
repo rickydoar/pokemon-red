@@ -55,7 +55,7 @@ export function openTour(G, onCut) {
   for (let i = 0; i < Math.max(home.length, later.length); i++) { if (home[i]) shots.push(home[i]); if (later[i]) shots.push(later[i]); }
   if (!shots.length) return null;
   const hidden = [];
-  if (G.area) for (const o of [G.player?.h?.obj, G.area.scene.getObjectByName('beacon')]) if (o?.visible) { o.visible = false; hidden.push(o); }
+  if (G.area) for (const o of [G.player?.h?.obj]) if (o?.visible) { o.visible = false; hidden.push(o); }
   const look = new THREE.Vector3();
   let t = 0, idx = -1;
   const api = {

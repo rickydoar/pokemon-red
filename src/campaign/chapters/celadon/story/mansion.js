@@ -23,8 +23,6 @@ export default function story(api) {
     api.event('tea');
     await keyItem(api, 'tea');
     api.mark('tea');
-    api.heal();
-    await say('', 'You share a cup with Granny Hana. Your team feels refreshed!');
     if (!flag(F.eevee)) await say(GRAN, 'And if you have a moment, peek into the back room up the corridor. There is a little one there who could use an adventure.');
   } });
 

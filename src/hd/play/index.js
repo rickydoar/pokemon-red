@@ -7,7 +7,7 @@ import { POST } from '../shared.js';
 import * as SL from '../layout.js';
 import * as WG from '../world/geo.js';
 import { PlayFX } from './fx.js';
-import { Emotes, makePickup, makeFossil, makeBeacon } from './props.js';
+import { Emotes, makePickup, makeFossil } from './props.js';
 import { CameraRig } from './camera.js';
 import { initNpc, updateNpc, speak, doGesture, pat, applyPat, headY, initFollower, updateFollower, cheer } from './actors.js';
 import { wipeIn, wipeOut, clearWipe, isRareWipe } from './wipe.js';
@@ -42,7 +42,7 @@ function surface(A, x, z) {
 }
 
 export function createPlay({ camera, C, P, hud, chase, follower }) {
-  const fx = new PlayFX(), emotes = new Emotes(), beacon = makeBeacon(), rig = new CameraRig(camera, C, P);
+  const fx = new PlayFX(), emotes = new Emotes(), rig = new CameraRig(camera, C, P);
   const look = new THREE.Vector3(), foot = new THREE.Vector3();
   let staged = null, flying = [], stepD = 0, side = 0, wasFast = 0, inG = false, rustle = 0, reward = null, rewardSeen = false, pending = null, walk = null, faceYaw = 0, still = true;
 
@@ -79,15 +79,15 @@ export function createPlay({ camera, C, P, hud, chase, follower }) {
   }
 
   const api = {
-    fx, emotes, beacon, rig, ctx, jump,
+    fx, emotes, rig, ctx, jump,
 
     enter(A) {
       for (const p of flying) p.obj.removeFromParent(); flying = [];
-      fx.attach(A.scene); emotes.attach(A.scene); A.scene.add(beacon.obj); beacon.snap();
+      fx.attach(A.scene); emotes.attach(A.scene);
       jump.reset(); ctx.partner = null; walk = null; wasFast = 0; inG = false; faceYaw = P.yaw; P.h.lookAt = null; P.h.patT = 0;
       hud.classList.remove('talking');
     },
-    leave() { jump.reset(); for (const p of flying) p.obj.removeFromParent(); flying = []; fx.clear(); fx.mesh.removeFromParent(); emotes.clear(); beacon.obj.removeFromParent(); rig.reset(); hideReward(true); reward = null; ctx.cheer = false; ctx.partner = null; hud.classList.remove('talking'); },
+    leave() { jump.reset(); for (const p of flying) p.obj.removeFromParent(); flying = []; fx.clear(); fx.mesh.removeFromParent(); emotes.clear(); rig.reset(); hideReward(true); reward = null; ctx.cheer = false; ctx.partner = null; hud.classList.remove('talking'); },
 
     // ----- props -----
     prop(n, A, item) {
@@ -166,10 +166,6 @@ export function createPlay({ camera, C, P, hud, chase, follower }) {
     follow(f, dt) { updateFollower(f, dt, ctx); },
     late(dt, snap) {
       rig.update(G.area, dt, snap);
-      const wp = G.wp, A = G.area;
-      if (wp) beacon.obj.position.set(wp.x, A.ground(wp.x, wp.z), wp.z);
-      const d = wp ? Math.hypot(wp.x - P.x, wp.z - P.z) : 0;
-      beacon.update(dt, clock.t, !!wp && !G.busy && d > 4 && !G.trailer, d, camera, A.indoor, quiet() ? null : fx);
       fx.update(dt); emotes.update(dt);
     },
 

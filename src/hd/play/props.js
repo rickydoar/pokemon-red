@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { toon, shader } from '../shared.js';
+import { shader } from '../shared.js';
 import { clamp, damp, rand, ease } from '../../core.js';
 import { Parts, tube, propMesh, glow, beam, seg, TAU } from './kit.js';
 import { makeHDBall } from './ball.js';
 import { RARE_ITEMS, pickupModel, itemMesh } from '../../campaign/ui/models.js';
 
-// Overworld props: pickups, fossils, the objective beacon and emote bubbles.
+// Overworld props: pickups, fossils and emote bubbles.
 
 const RARE = new Set(['rarecandy', 'nugget', 'revive', 'waterstone', ...RARE_ITEMS]);
 
@@ -150,59 +150,6 @@ export function makeFossil(id, x, y, z) {
       if (fx && d < 25 && (moteT -= dt) < 0) { moteT = 0.4; const a = rand(0, TAU); fx.spawn('mote', x + Math.cos(a) * 0.5, y + 0.3, z + Math.sin(a) * 0.5, { vy: 0.6, c: col, I: 2, s: 0.06, s1: 0.01, life: 1.6, fin: 0.3 }); }
     },
     hide(fx) { fx.sparkle(x, y + body.position.y, z, col, 16, 3); fx.flash(x, y + body.position.y, z, col, 1.4, 0.5); body.visible = false; },
-  };
-}
-
-// ---------- objective beacon ----------
-export function makeBeacon() {
-  const obj = new THREE.Group(), gem = new THREE.Group(); obj.name = 'beacon'; obj.add(gem);
-  // cut crystal: flat facets are intended here
-  const cg = new THREE.OctahedronGeometry(0.32, 0).scale(1, 1.5, 1);
-  const gemMat = toon({ color: 0xffb020, character: true, key: 'play-gem',
-    outc: `{ vec3 V = normalize(vViewPosition); float f = dot(normal, normalize(vec3(.4,.7,.5)));
-      float sweep = smoothstep(.08,0.,abs(vHdL.y+vHdL.x*.5-(fract(uTime*.5)*1.6-.8)));
-      outgoingLight = mix(vec3(.8,.2,.01), vec3(1.9,.95,.1), smoothstep(-.5,.8,f)) + sweep*.8;
-      outgoingLight += vec3(1.,.8,.4)*smoothstep(.6,.95,1.-max(dot(normal,V),0.))*.3; }` });
-  const core = new THREE.Mesh(cg, gemMat); gem.add(core);
-  const edge = new THREE.Mesh(cg, toon({ color: 0x6a2a08, character: true, side: THREE.BackSide, key: 'play-gemline', outc: 'outgoingLight = vec3(.32,.1,.01);' })); edge.scale.setScalar(1.12); core.add(edge);
-  // gilded frame
-  const B = new Parts();
-  B.add(new THREE.TorusGeometry(0.5, 0.025, 6, 48, TAU * 0.82), 0xffe0a0, { glow: 0.7 });
-  B.add(new THREE.OctahedronGeometry(0.07), 0xfff0c0, { p: [0.5, 0, 0], glow: 1.2 });
-  const frame = propMesh(B.build(), { shadow: false, line: false }); gem.add(frame);
-  const C = new Parts();
-  // downward chevron
-  const ch = new THREE.Shape(); ch.moveTo(-0.22, 0.08); ch.lineTo(0, -0.06); ch.lineTo(0.22, 0.08); ch.lineTo(0.22, -0.02); ch.lineTo(0, -0.17); ch.lineTo(-0.22, -0.02); ch.closePath();
-  C.add(new THREE.ExtrudeGeometry(ch, { depth: 0.05, bevelEnabled: true, bevelSize: 0.015, bevelThickness: 0.015, bevelSegments: 1 }).translate(0, 0, -0.025), 0xffc840, { glow: 0.8 });
-  const chev = propMesh(C.build(), { shadow: false }); chev.position.y = -0.62; gem.add(chev);
-  const halo = glow('halo', 0xffa030, 1.2, { power: 1.1, a: 0.6 }); gem.add(halo);
-  const shaft = beam(0xffa020, { power: 1.2, cover: 0.55 }); obj.add(shaft);
-  const inner = beam(0xffc850, { power: 1.3 }); obj.add(inner);
-  const sigil = glow('sigil', 0xffc050, 1.5, { flat: true, power: 1.3 }); sigil.position.y = 0.1; obj.add(sigil);
-  let vis = 0, moteT = 0;
-  return {
-    obj,
-    snap() { vis = 0; },
-    update(dt, t, on, d, cam, indoor, fx) {
-      vis = damp(vis, on ? 1 : 0, 5, dt);
-      obj.visible = vis > 0.02; if (!obj.visible) return;
-      const far = indoor ? 0 : clamp((d - 15) / 120, 0, 1);
-      const s = (indoor ? 0.7 : 1.25 + far * 3.2) * (0.6 + 0.4 * vis);
-      gem.scale.setScalar(s);
-      gem.position.y = (indoor ? 2.5 : 3.1 + far * 9) + Math.sin(t * 2.4) * 0.14 * s;
-      core.rotation.y = t * 1.6;
-      frame.rotation.set(0.5 + Math.sin(t) * 0.2, -t * 1.1, 0);
-      chev.rotation.y = Math.atan2(cam.position.x - obj.position.x, cam.position.z - obj.position.z);
-      chev.position.y = -0.72 - Math.abs(Math.sin(t * 3)) * 0.08;
-      halo.a = 0.4 * vis;
-      const H = indoor ? 3 : 22 + far * 40, W = indoor ? 0.35 : 0.55 + far * 1.8;
-      shaft.scale.set(W, H, W); inner.scale.set(W * 0.3, H * 0.8, W * 0.3);
-      shaft.position.y = inner.position.y = indoor ? 0 : gem.position.y;
-      const k = indoor ? 0.25 : clamp((d - 8) / 30, 0.2, 1);
-      shaft.a = (0.6 + far * 0.5) * vis * k; inner.a = (0.3 + far * 0.3) * vis * k;
-      sigil.a = 0.8 * vis; sigil.scale.setScalar(indoor ? 0.9 : 1.5);
-      if (fx && d < 40 && (moteT -= dt) < 0) { moteT = 0.18; const a = rand(0, TAU), r = rand(0.2, 0.9); fx.spawn('mote', obj.position.x + Math.cos(a) * r, obj.position.y + 0.2, obj.position.z + Math.sin(a) * r, { vy: rand(1.2, 2.4), c: 0xffc860, I: 2.2, s: 0.08, s1: 0.02, life: 1.8, fin: 0.2 }); }
-    },
   };
 }
 

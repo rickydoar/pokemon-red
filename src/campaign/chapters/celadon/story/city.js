@@ -1,7 +1,7 @@
 import { F } from '../layout/common.js';
 import { AT } from '../layout/city.js';
 import { blooms } from '../goals.js';
-import { coinPile, act } from './util.js';
+import { coinPile, addCoins, act } from './util.js';
 
 const A = 'k_celadon';
 const BLOOMS = [
@@ -92,8 +92,10 @@ export default function story(api) {
     if (flag(F.wish)) return say('', 'Coins shimmer at the bottom of the fountain. One wish per visitor, says the plaque.');
     if (api.G.S.money < 100) return say('', 'A plaque reads: "A coin for a wish." Your wallet is a little light.');
     if (!await api.ask('', 'Toss ₽100 into the fountain and make a wish?')) return;
-    api.G.S.money -= 100; api.sfx('splash'); api.mark(F.wish); api.heal();
-    await say('', 'The water sparkles. A gentle warmth washes over your team!');
+    api.G.S.money -= 100; api.sfx('splash'); api.mark(F.wish);
+    await say('', 'The water sparkles, and a little pouch bobs up to the surface.');
+    addCoins(api, 20);
+    await say('', 'You found 20 prize coins! The Game Corner trades them for prizes.');
   }, { r: 3 });
 
   const lines = ['A few coins glitter beside the flower bed.', 'Prize coins lie scattered along the promenade.', 'Someone buried a little roll of coins by the hedge.'];
