@@ -7,13 +7,14 @@ import * as nature from './ext/nature.js';
 import * as earth from './ext/earth.js';
 import * as mind from './ext/mind.js';
 import * as brawl from './ext/brawl.js';
+import * as signature from './ext/signature.js';
 
 // Extension packs export MOVES and optionally prewarm(S, ids), which spawns one sample of each
 // material those moves use on a scratch stage. Materials must return to a pool, never be disposed.
 const PACKS = [nature, earth, mind, brawl];
 const MOVES = Object.assign({ ...WATER_MOVES, ...OTHER_MOVES }, ...PACKS.map((p) => p.MOVES));
 const LATER = Object.values(import.meta.glob('./ext/later/*.js', { eager: true }));
-PACKS.push(...LATER); Object.assign(MOVES, ...LATER.map((p) => p.MOVES));
+PACKS.push(...LATER, signature); Object.assign(MOVES, ...LATER.map((p) => p.MOVES), signature.MOVES);
 export const hasMove = (id) => Object.prototype.hasOwnProperty.call(MOVES, id);
 
 // Follow-up beats an effect already shows in full, so the battle need not repeat them.
@@ -57,7 +58,7 @@ export function warmMoves(B, ids) {
   const want = ids ? new Set(ids) : null, jobs = [];
   for (const p of PACKS) {
     if (typeof p.prewarm !== 'function') continue;
-    const mine = Object.keys(p.MOVES).filter((id) => !want || want.has(id));
+    const mine = Object.keys(p.MOVES).filter((id) => (!want || want.has(id)) && MOVES[id] === p.MOVES[id]);
     if (mine.length) jobs.push([p, mine]);
   }
   if (!jobs.length) return null;
