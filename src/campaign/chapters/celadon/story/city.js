@@ -80,7 +80,7 @@ export default function story(api) {
   talker(A, 'cel_gardener', 'Gardener', 'gardener', AT.gardener, () => (flag('erika') ? 'So you\'re the one who beat Erika! The roses have been gossiping about it all day.' : 'Erika\'s gym is a maze of hedges. Bring something that can Cut, or you\'ll be admiring shrubbery all afternoon.'));
   talker(A, 'cel_elder', 'Old Resident', 'oldman', AT.elder, ['When I was young, Celadon was one meadow and a tea house.', 'The tea house became the mansion. Granny Hana still keeps a hidden garden behind it, through the trees on the west side.']);
   talker(A, 'cel_diner', 'Food Critic', 'merchant', AT.diner, 'The café is fully booked. I have reviewed the smell instead. Five stars.');
-  talker(A, 'cel_cyclist', 'Cyclist', 'cyclist', AT.cyclist, () => (flag('snorlax') ? 'The road is clear at last! Race you to Fuchsia!' : 'Cycling Road is that way, but something enormous is asleep across it. My bell did nothing.'));
+  talker(A, 'cel_cyclist', 'Cyclist', 'cyclist', AT.cyclist, () => (flag('snorlax') || flag('b_fuch_lax_w') ? 'The road is clear at last! Race you to Fuchsia!' : 'Cycling Road is that way, but something enormous is asleep across it. My bell did nothing.'));
 
   const pet = (id, sp, at, line) => api.mon(A, id, sp, at, { label: 'Greet ' + api.DEX[sp].name, talk: async () => { api.cry(api.DEX[sp].no); await say('', line); } });
   pet('cel_c_meowth', 'meowth', AT.meowth, 'Meowth is polishing a coin on the mansion steps. It hisses when you look too closely.');

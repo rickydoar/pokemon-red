@@ -10,9 +10,9 @@ export function fujiStory(api) {
 
   api.npc(A, 'lav_fuji', 'Mr. Fuji', 'fuji', P.fuji, { when: () => has(F.flute), talk: async () => {
     if (!holds('pokeflute')) return giveFlute(api);
-    await say('Mr. Fuji', has('snorlax')
+    await say('Mr. Fuji', has('snorlax') || has('b_fuch_lax_e') || has('b_fuch_lax_w')
       ? 'I hear the Poké Flute served you well. Music reaches places that force never can.'
-      : 'They say an enormous Pokémon sleeps across the road south of town. The Poké Flute should rouse it gently.');
+      : 'Enormous Pokémon sleep across the road south of town and the road west of Celadon. The Poké Flute should rouse either one gently.');
   } });
 
   critter(api, A, 'lav_cubone', 'cubone', P.cubone, () => (has(F.flute)

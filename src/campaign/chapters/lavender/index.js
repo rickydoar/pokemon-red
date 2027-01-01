@@ -24,7 +24,7 @@ export default {
     tower1: dress(tower1, towerLook.tower1),
     tower2: dress(tower2, towerLook.tower2),
     tower3: dress(tower3, towerLook.tower3),
-    '@rt_center': { name: 'Rock Tunnel Center', guest: ['Weary Hiker', 'hiker2', 'I walked into Rock Tunnel without a light and spent an hour apologizing to a stalagmite.'] },
+    '@rt_center': { name: 'Rock Tunnel Center', guest: ['Weary Hiker', 'hiker2', ['I walked into Rock Tunnel without a light and spent an hour apologizing to a stalagmite.', 'They say Professor Oak\'s aide gives Flash to anyone with 10 species in their Pokédex. His gatehouse is through Diglett\'s Cave, on Route 2 East.']] },
     '@lav_center': { guest: ['Mourner', 'granny', 'I come every spring to visit my old Growlithe. This year the tower feels colder than I remember.'] },
   },
   goals, story(api) { story(api); floorStory(api); },

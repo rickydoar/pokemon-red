@@ -1,27 +1,18 @@
 import { G } from '../../state.js';
-import { STEPS } from '../world.js';
 
 // Shared state and helpers for HM challenges. Safe in Node.
 
 export const HMS = {
-  cut: { item: 'hm_cut', name: 'Cut', step: 'cut', hint: 'The captain of the S.S. Anne in Vermilion knows that technique.' },
-  flash: { item: 'hm_flash', name: 'Flash', step: null, hint: "Professor Oak's aide in Diglett's Cave and the hikers in Rock Tunnel hand it out." },
-  fly: { item: 'hm_fly', name: 'Fly', step: 'snorlax', hint: 'A bird keeper named Skye is said to teach it to anyone who clears the roads south.' },
-  surf: { item: 'hm_surf', name: 'Surf', step: 'surf', hint: 'They say a hermit in the far corner of the Safari Zone teaches it.' },
+  cut: { item: 'hm_cut', name: 'Cut', step: 'cut', hint: 'Captain Hale, at the bow of the S.S. Anne in Vermilion harbor, knows that technique.' },
+  flash: { item: 'hm_flash', name: 'Flash', step: null, hint: "Professor Oak's aide keeps it in the gatehouse on Route 2 East, up the side stair at the west end of Diglett's Cave. He gives it to trainers with 10 species registered in their Pokédex." },
+  fly: { item: 'hm_fly', name: 'Fly', step: 'snorlax', hint: 'Skye, a bird keeper, knows it. She lives in a cottage hidden behind the small tree north of Route 16, west of Celadon City.' },
+  surf: { item: 'hm_surf', name: 'Surf', step: 'surf', hint: 'The hermit in the Secret House, at the far western edge of the Safari Zone, teaches it.' },
   strength: { item: 'hm_strength', name: 'Strength', step: 'strength', hint: 'The Safari warden in northeast Fuchsia City teaches it.' },
 };
 
 export const has = (k) => !!G.S?.flags[k];
 export const owns = (hm) => !!G.S?.bag[HMS[hm].item];
 export const flagOf = (id) => 'hmc_' + id;
-
-/** True once the story has moved past the step that hands this HM over. */
-export function earned(hm) {
-  const s = HMS[hm].step; if (!s) return false;
-  if (has(s)) return true;
-  const i = STEPS.findIndex((q) => q.flag === s);
-  return STEPS.slice(i + 1).some((q) => has(q.flag));
-}
 
 /** Filled in by the browser runtime. Layout and story code call through it. */
 export const live = {

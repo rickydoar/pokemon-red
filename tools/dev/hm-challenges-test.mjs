@@ -208,7 +208,7 @@ export default async ({ eval: ev, step }) => {
       delete G.S.bag.hm_fly; G.S.party = G.S.party.filter((m) => m.id !== 'charizard'); G.log = [];
       DBG.talk(`hmc_${g.id}_b`); await T.settle();
       const back = Math.hypot(G.player.x - g.a[0], G.player.z - g.a[1]) < 2;
-      T.ok(G.S.bag.hm_fly && /None of your Pokémon know Fly/.test(G.log.join(' ')), `${g.id}: lost HM is replaced and no flier is lent`, G.log);
+      T.ok(!G.S.bag.hm_fly && /Skye/.test(G.log.join(' ')), `${g.id}: no HM is handed out and Skye is named`, G.log);
       if (g.isle) T.ok(back, `${g.id}: a rope leads back down`);
       else { const D = G.campaign.AREAS[g.area]; delete G.S.bag.hm_surf; if (!back) await T.walk([D.start.x, D.start.z]); T.ok(!back && G.S.flags[S.gates[0].flag] && Math.hypot(G.player.x - D.start.x, G.player.z - D.start.z) < 10, `${g.id}: the west gate leads back on foot`, T.pos()); }
     }
@@ -264,8 +264,9 @@ export default async ({ eval: ev, step }) => {
       if (f.indoor) {
         const F = G.area.hm.flows.find((q) => q.f === f);
         delete G.S.bag.hm_surf; delete G.S.flags.hm_surf;
-        await T.go(f.area, a); await T.hold(0, Math.sign(b[1] - a[1]), 1.5, () => G.busy); await T.settle(); F.cool = 0;
-        T.ok(!!G.S.bag.hm_surf, `${f.id}: lost HM is replaced at the shore`);
+        await T.go(f.area, a); G.log = []; await T.hold(0, Math.sign(b[1] - a[1]), 1.5, () => G.busy); await T.settle(); F.cool = 0;
+        T.ok(!G.S.bag.hm_surf && /Secret House/.test(G.log.join(' ')), `${f.id}: the shore names the Secret House and hands out nothing`, G.log);
+        DBG.give('hm_surf');
       }
       G.autoDialog = true;
     }
@@ -295,9 +296,13 @@ export default async ({ eval: ev, step }) => {
           T.ok(L.done(), `${L.id}: switches open the door`);
         }
         for (const k of Object.keys(G.S.flags)) if (k.startsWith(L.flag)) delete G.S.flags[k];
-        live.lit.clear(); delete G.S.bag.hm_flash;
+        live.lit.clear(); delete G.S.bag.hm_flash; G.log = [];
         await T.go(S.area, L.ends[0]);
-        T.ok(await T.walk(L.ends[1]), `${L.id}: autopilot gets Flash, lights up and passes`, T.pos());
+        DBG.run(() => G.area.hm.dark.flash(false)); await T.settle();
+        T.ok(!G.S.bag.hm_flash && !live.lit.has(S.dark.group) && /aide/.test(G.log.join(' ')), `${L.id}: no Flash is handed out in the dark`, G.log);
+        DBG.give('hm_flash');
+        await T.go(S.area, L.ends[0]);
+        T.ok(await T.walk(L.ends[1]), `${L.id}: autopilot teaches Flash, lights up and passes`, T.pos());
       }
     }
   });
@@ -308,9 +313,10 @@ export default async ({ eval: ev, step }) => {
     const [x, z] = TUNNEL.spots.hiker;
     await T.stage('lavender', 'rocktunnel', [D.start.x, D.start.z], { flags: { lav_asked: 1 } });
     delete G.S.bag.hm_flash; delete G.S.flags.lav_asked; G.campaign.hm.live.lit.clear();
-    G.autoDialog = false; DBG.tp(x, z + 3); await DBG.adv(0.3);
+    G.autoDialog = false; G.log = []; DBG.tp(x, z + 3); await DBG.adv(0.3);
     await T.settle();
-    T.ok(!!G.S.bag.hm_flash && !G.S.flags.lav_lantern && !G.campaign.hm.live.lit.has('rocktunnel'), 'rocktunnel: the hiker hands over Flash and the cave waits until it is taught');
+    T.ok(!G.S.bag.hm_flash && !G.S.flags.lav_lantern && /aide/.test(G.log.join(' ')) && !G.campaign.hm.live.lit.has('rocktunnel'), 'rocktunnel: the hiker sends the player to Oak\'s aide for Flash', G.log);
+    DBG.give('hm_flash');
     (await import('/src/campaign/hm/known.js')).teachHM('flash');
     DBG.talk('lav_hiker'); await DBG.adv(0.1); await T.settle(); G.autoDialog = true;
     T.ok(G.campaign.hm.live.lit.has('rocktunnel'), 'rocktunnel: once taught, Flash lights the cave');

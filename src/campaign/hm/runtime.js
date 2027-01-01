@@ -5,8 +5,8 @@ import { SCENES } from '../scenes.js';
 import { fxOf, quiet, slash, leafBurst } from '../build/traversal/fx.js';
 import { gesture } from '../build/traversal/rider.js';
 import { SITES, find } from './layout.js';
-import { HMS, live, has } from './common.js';
-import { ensure } from './story.js';
+import { HMS, live, has, owns } from './common.js';
+import { ensure, obtain } from './story.js';
 import { regions, bar } from './regions.js';
 import { createBoard } from './strength.js';
 import { createGap } from './fly.js';
@@ -195,7 +195,7 @@ async function act(kind, id, arg) {
 }
 
 async function cut(c, b) {
-  if (!(await ensure(K.api, 'cut', { need: !!c.main, look: b.text }))) return false;
+  if (!(await ensure(K.api, 'cut', { look: b.text }))) return false;
   if (!K.api.auto && !(await K.api.ask('', 'Thorny brambles choke the path. Use Cut?'))) return false;
   const A = G.area, v = A.blockViews?.get(b);
   await K.perform('cut', { at: [b.x, b.z], run: async () => {
@@ -214,7 +214,8 @@ async function cut(c, b) {
 /** Refuses Surf. A player cut off from the way out is offered a lift back. */
 async function refuseSurf() {
   const A = G.area, { api, P } = K;
-  await api.say('', refusalFor('surf', A.id));
+  if (owns('surf')) await api.say('', refusalFor('surf', A.id));
+  else await obtain(api, 'surf', { look: 'Deep water stretches ahead.' });
   const home = wayHome(A.camp, P.x, P.z);
   if (!home || !(await api.ask('', 'A passing boat offers you a lift back to the main shore. Go along?'))) return;
   await api.fade(1);

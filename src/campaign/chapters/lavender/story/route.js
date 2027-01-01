@@ -17,7 +17,7 @@ export function routeStory(api) {
 
   talker(A, 'lav_guide', 'Ranger Oda', 'warden', P.guide, () => (has(F.lavender)
     ? 'Back through the canyon? The rocks missed you. I think. It\'s hard to tell with rocks.'
-    : ['Heading for Lavender Town? Follow this canyon east, then turn south along the water.', 'Rock Tunnel is the only way through, and it is darker than the inside of a boot. A hiker camps just inside the entrance. He\'ll sort you out with a light.']));
+    : ['Heading for Lavender Town? Follow this canyon east, then turn south along the water.', 'Rock Tunnel is the only way through, and it is darker than the inside of a boot.', holds('hm_flash') ? 'Good thing you brought Flash.' : 'You\'ll need Flash. Professor Oak\'s aide keeps it in the gatehouse on Route 2 East, through Diglett\'s Cave.']));
 
   trainer(A, 'lav_t1', 'Camper Bram', 'camper', P.t_camper, [['machop', 22], ['voltorb', 22]],
     'I\'ve been camping out here for nine days. Please battle me. I\'ve run out of things to whittle.',

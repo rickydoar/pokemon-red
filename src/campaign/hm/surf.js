@@ -1,7 +1,6 @@
 import { G } from '../../state.js';
 import { buildCurrents } from './view/surf.js';
 import { has, dist, owns } from './common.js';
-import { obtain } from './story.js';
 import { nearest, current, assist } from './courses.js';
 import { createWaters } from './waters-view.js';
 
@@ -61,8 +60,8 @@ export function createFlow(A, f, K) {
     }
     if (!inn) return false;
     if (!riding) {
-      // a lost HM is replaced at the shore of a required crossing
-      if (f.main && (mx || mz) && S.cool <= 0 && !owns('surf') && A.onWater(pl.x + mx * 1.5, pl.z + mz * 1.5)) { S.cool = 3; K.script(() => obtain(K.api, 'surf', { need: true, look: 'Deep water stretches ahead.' })); return true; }
+      // a required crossing says where Surf comes from, and offers a way home to anyone stranded
+      if (f.main && (mx || mz) && S.cool <= 0 && !owns('surf') && A.onWater(pl.x + mx * 1.5, pl.z + mz * 1.5)) { S.cool = 3; K.script(() => G.campaign.hm.refuseSurf()); return true; }
       return false;
     }
     if (S.from < 0) {

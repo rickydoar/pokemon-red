@@ -21,7 +21,7 @@ export const TOO_HEAVY = 'This boulder requires Strength to move!';
 /** Where the HM comes from, given how far the player has come. */
 export function hmSource() {
   if (has('strength')) return 'The Safari warden in northeast Fuchsia City can give you another copy.';
-  if (G.S?.bag.goldteeth || has('fuch_teeth') || has('surf')) return 'Bring the Gold Teeth back to the Safari warden in northeast Fuchsia City. He may know how.';
+  if (G.S?.bag.goldteeth || has('fuch_teeth')) return 'Bring the Gold Teeth back to the Safari warden in northeast Fuchsia City. He may know how.';
   return 'The Safari warden in northeast Fuchsia City knows Strength. He lost his Gold Teeth on the ridge in the northeast of the Safari Zone.';
 }
 

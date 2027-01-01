@@ -49,7 +49,7 @@ function edges() {
 // Rough cost of crossing an area, so the long way round through Mt. Moon loses to the direct road.
 const cost = (n) => (n === 'cave' || n === 'diglett' ? 6 : n.startsWith('world') ? 3 : AREAS[n]?.land ? 2 : 1);
 
-const cutOff = (L) => !held(L.via) || (!!L.clear && !held(L.clear) && held(L.alt));
+const cutOff = (L) => (L.clear ? !held(L.clear) && (!held(L.via) || held(L.alt)) : !held(L.via));
 
 function search(from, to, strict) {
   const E = edges(), prev = new Map([[from, null]]), dist = new Map([[from, 0]]), done = new Set();

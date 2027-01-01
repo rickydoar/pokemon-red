@@ -32,7 +32,7 @@ Fast travel on the map works for everyone. The map dresses it as Fly only when a
 - `waters.js`, `waters-story.js` and `waters-view.js` hold the side channels, islets and activities on the water.
 - `regions.js` finds which obstacle lies between the player and a goal, for the autopilot.
 - `hints.js` holds the written directions players get: a line under the objective and extra lines for nearby people and signs.
-- `story.js` adds people and interaction points and replaces lost HMs other than Strength.
+- `story.js` adds people and interaction points and says where a missing HM is earned.
 - `runtime.js` wraps the campaign runtime. `strength.js`, `flash.js`, `fly.js` and `surf.js` run one challenge each.
 - `hud.js` is the panel for undo, reset and Flash. `props.js` and `view/` draw everything.
 
@@ -86,7 +86,7 @@ Walk toward a boulder or interact with it to have it pushed. `Z` undoes and `F` 
 ## Safety
 
 - An unsolved board resets on every visit. A push that boxes the player in resets it at once.
-- `ensure()` in `story.js` hands over a missing HM when the obstacle is required (`main`), when the story already gave it, and always for Flash. It never hands over Strength; only the Safari warden does.
+- `ensure()` in `story.js` never hands over an HM. Each comes from its one giver; see `earn/README.md`.
 - A save standing beyond an unsolved board or lock finds it solved. `past: [flags]` does the same for saves further along the story.
 - Gaps and currents work both ways. A save inside a gap lands on the nearer rim.
 - A save on the water without a Surf user keeps riding until it lands. On an island, trying to Surf offers a lift back to the main shore, and Cinnabar's sea exits offer a ferry to Pallet Town.
@@ -97,7 +97,7 @@ Walk toward a boulder or interact with it to have it pushed. `Z` undoes and `F` 
 
 ## Flags
 
-`hmc_<id>` marks a challenge as done and `hmc_<id>_<i>` a pressed switch. Gates and thickets use the usual `b_hmc_<id>`, rewards `x_hmc_f_<id>`. `hmc_pushed` and `hmc_flashgiven` record first-time hints. `hmc_gymrock_met` records that the player has met the gym boulder. Light from Flash lasts only for the visit.
+`hmc_<id>` marks a challenge as done and `hmc_<id>_<i>` a pressed switch. Gates and thickets use the usual `b_hmc_<id>`, rewards `x_hmc_f_<id>`. `hmc_pushed` records a first-time hint. `hmc_gymrock_met` records that the player has met the gym boulder. Light from Flash lasts only for the visit.
 
 ## Tests
 
