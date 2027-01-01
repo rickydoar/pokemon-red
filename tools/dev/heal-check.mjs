@@ -44,7 +44,7 @@ for (const n of story.NPCS) if (n.trainer && n.id !== 'nbr') check(fought.has(`$
 for (const k of ['p_gym/Leader Brock', 'c_gym/Leader Misty', 'world/Blue', 'world/Rocket Recruiter', 'e4_agatha/Elite Four Agatha', 'e4_champion/Blue']) check(fought.has(k), `${k}: battle never ran`);
 
 // Heals the original game had, besides Pokémon Centers.
-const KEPT = ['home/mom', 'lab/rival1', 'tower2', 'silph3/saff_sec'];
+const KEPT = ['home/mom', 'lab/rival1', 'tower2', 'silph_9f/saff_fl_9f_heal'];
 const centers = ['v_center', 'p_center', 'm_center', 'c_center', ...Object.values(CENTERS)].map((id) => `${id}/nurse`);
 const allowed = new Set([...KEPT, ...centers]);
 for (const k of healed) check(allowed.has(k), `${k}: heals the team`);
@@ -55,17 +55,17 @@ const stage = (step, party = [['pidgey', 20], ['rattata', 20]]) => { debugStage(
 const full = (m) => m.hp === m.stats.hp;
 
 // Every kept heal works on demand, and the Silph Co. helper stops once the building is free.
-for (const k of ['home/mom', 'silph3/saff_sec', ...centers]) {
+for (const k of ['home/mom', 'silph_9f/saff_fl_9f_heal', ...centers]) {
   const [m] = stage('silph');
   await visit(find(...k.split('/')));
   check(full(m), `${k}: did not heal the team`);
 }
-{ const [m] = stage('sabrina'); await visit(find('silph3', 'saff_sec')); check(m.hp === 1, 'silph3/saff_sec: still heals after Silph Co. is freed'); }
+{ const [m] = stage('sabrina'); await visit(find('silph_9f', 'saff_fl_9f_heal')); check(m.hp === 1, 'silph_9f/saff_fl_9f_heal: still heals after Silph Co. is freed'); }
 
 // Places that used to heal.
 const GONE = ['world/x_pallet_host', 'world/x_pallet_shrine', 'world/x_viridian_veteran', 'cave/x_cv_hollis', 'world/x_r25_camper', 'k_route5/verm_picnic', 'ssanne/verm_bed',
   'k_route9/lav_cook', 'cel_mansion/cel_granny', 'k_route12/fuch_camper', 'k_cycling/fuch_mech', 'k_safari/fuch_rest1', 'k_safari/fuch_rest2', 'k_safari/fuch_rest3',
-  'k_sea/cin_raftmedic', 'seafoam/cin_glaciologist', 'k_cinnabar/cin_bather', 'k_route23/lg_camper', 'k_route23/lg_medic', 'ceruleancave/lg_researcher'];
+  'k_sea/cin_raftmedic', 'seafoam/cin_glaciologist', 'silph3/saff_sec', 'k_cinnabar/cin_bather', 'k_route23/lg_camper', 'k_route23/lg_medic', 'ceruleancave/lg_researcher'];
 for (const k of GONE) {
   const n = find(...k.split('/'));
   if (!n) { errs.push(`${k}: not found`); continue; }

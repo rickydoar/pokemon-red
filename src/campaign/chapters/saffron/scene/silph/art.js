@@ -52,8 +52,9 @@ const ART = {
     fill(g, w, h, grad(g, 0, 0, 0, h, ['#22396a', '#16264a']));
     g.strokeStyle = GOLD; g.lineWidth = 6; g.strokeRect(8, 8, w - 16, h - 16);
     mark(g, 44, 48, 22); text(g, 'DIRECTORY', 152, 50, 32, GOLD, sans(900, { max: 160 }));
-    [['11F', 'EXECUTIVE', '#f0c058'], ['7F', 'CARE WING', '#6ad8c8'], ['5F', 'RESEARCH', '#7ab8ff'], ['2F', 'SALES', '#c8d8f0'], ['1F', 'LOBBY', '#ffffff']].forEach(([f, s, c], i) => {
-      const y = 104 + i * 42; rr(g, 24, y - 16, 58, 32, 6, c); text(g, f, 53, y + 1, 22, NAVY, sans(900)); text(g, s, 96, y + 1, 25, '#f4f8ff', sans(800, { align: 'left', max: 140 }));
+    ['LOBBY', 'SALES', 'DESIGN', 'TRAINING', 'PROTOTYPES', 'DATA', 'RESEARCH', 'MANAGEMENT', 'REST LOUNGE', 'SECURITY', 'PRESIDENT'].forEach((s, i) => {
+      const y = 294 - i * 20.5, c = i === 10 ? GOLD : i >= 7 ? '#f0b0a0' : i >= 4 ? '#6ad8c8' : i ? '#9cc8ff' : '#ffffff';
+      rr(g, 26, y - 8.5, 50, 17, 4, c); text(g, i + 1 + 'F', 51, y + 1, 15, NAVY, sans(900)); text(g, s, 90, y + 1, 16, '#f4f8ff', sans(800, { align: 'left', max: 140 }));
     });
   }],
   scrawl: [320, 128, (g, w, h) => {
@@ -179,7 +180,7 @@ const ART = {
 let atlas;
 export function getAtlas() {
   if (atlas) return atlas;
-  atlas = new Atlas(2048, 2048);
+  atlas = new Atlas(4096, 2048);
   // tallest first packs tighter
   for (const [k, [w, h, fn]] of Object.entries(ART).sort((a, b) => b[1][1] - a[1][1])) atlas.add(w, h, fn, k);
   return atlas;
@@ -193,6 +194,23 @@ export function plate(label, o = {}) {
     fill(g, w, h, bg); g.fillStyle = edge; g.fillRect(0, h - 8, w, 8); g.fillRect(0, 0, 10, h);
     text(g, arrow ? `${label}  ${arrow}` : label, w / 2 + 4, h / 2 - 2, 40, fg, sans(800, { max: w - 40, spacing: 0.06 }));
   }, 'pl' + label + bg + arrow);
+}
+/** A large gilded floor number for the boardroom. */
+export function grandNo(n, round = false) {
+  return getAtlas().add(512, round ? 512 : 256, (g, w, h) => {
+    const gold = grad(g, 0, h * 0.25, 0, h * 0.75, ['#fff4c8', '#ffd870', '#f0b040']);
+    fill(g, w, h, grad(g, 0, 0, 0, h, ['#22386a', '#14203e']));
+    g.strokeStyle = GOLD;
+    if (round) {
+      for (const [r, lw] of [[246, 14], [222, 4]]) { g.lineWidth = lw; g.beginPath(); g.arc(w / 2, h / 2, r, 0, 7); g.stroke(); }
+      mark(g, w / 2, 104, 40, GOLD, '#1e3260');
+      text(g, n, w / 2, 262, 230, gold, sans(900, { max: 380, shadow: 'rgba(0,0,20,.7)' }));
+      text(g, 'SILPH CO.', w / 2, 400, 40, '#e8eefc', sans(800, { spacing: 0.18, max: 260 }));
+    } else {
+      g.lineWidth = 12; g.strokeRect(10, 10, w - 20, h - 20);
+      text(g, n, w / 2, h / 2 + 10, 210, gold, sans(900, { max: w - 90, shadow: 'rgba(0,0,20,.7)' }));
+    }
+  }, 'grand' + n + round);
 }
 export function floorNo(n) {
   return getAtlas().add(128, 128, (g, w, h) => { fill(g, w, h, NAVY); g.strokeStyle = GOLD; g.lineWidth = 7; g.strokeRect(8, 8, w - 16, h - 16); text(g, n, w / 2, h / 2 + 4, 62, GOLD, sans(900, { max: 100 })); }, 'no' + n);

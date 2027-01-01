@@ -5,16 +5,17 @@ import { crystal, cluster } from '../../../../hd/cave/forms.js';
 import * as P from '../../../../hd/cave/props.js';
 import { FOAM } from '../layout/seafoam.js';
 import { ICE, GEM, V, seg, dress, body, icicle, spike, pillar, drift, lump, slab, seracs, frozenFall, arch, blade } from './foam-forms.js';
-import { WATER_Y, MOUTH_Z, PITS, PIT_R, FALL_X, OUT_X, channelD } from './foam-shape.js';
+import { WATER_Y, PITS, PIT_R, FALL_X, OUT_X, channelD } from './foam-shape.js';
 import { FALL_TOP, ROCKS } from './foam-torrent.js';
-import { count, seaView, aurora } from './foam-fx.js';
+import { count, aurora } from './foam-fx.js';
+import { frameAt, stairsUp, floorMarker } from './foam-stairs.js';
 
 // Hand-placed set pieces of the Seafoam cavern.
 
 const T = FOAM.torrent;
 
 /** Finds where a fall poured from (x,z) toward the wall along (dx,dz) should hang. */
-function fall(C, x, z, dx, dz, top, w, o = {}) {
+export function fall(C, x, z, dx, dz, top, w, o = {}) {
   const S = C.S, l = Math.hypot(dx, dz); dx /= l; dz /= l;
   const hits = [];
   for (const y of [2, top * 0.5, top * 0.8]) for (const s of [-0.3, 0, 0.3]) { const ox = x - dz * s * w, oz = z + dx * s * w; const [a, b] = S.cast(ox, y, oz, dx, dz); hits.push(Math.hypot(a - ox, b - oz)); }
@@ -37,7 +38,7 @@ function fall(C, x, z, dx, dz, top, w, o = {}) {
   return f;
 }
 
-function hero(C, x, z, size, col, dir, o = {}) {
+export function hero(C, x, z, size, col, dir, o = {}) {
   const y = Math.max(C.S.floor(x, z), -0.1);
   C.collide(x, z, size * 0.35);
   return C.gemsAt(x, y + 0.1, z, size, col, dir, { n: 11, ...o });
@@ -45,21 +46,11 @@ function hero(C, x, z, size, col, dir, o = {}) {
 
 // ---------- entrance ----------
 function entrance(C, extra) {
-  const { R, ice } = C, z = MOUTH_Z;
-  const door = seaView(C.U, 22, 16); door.position.set(0, 4.5, z + 1); door.rotation.y = Math.PI; extra.push(door);
-  for (const k of [-1, 1]) {
-    slab(ice, R, k * 5.2, -0.5, z - 1.5, 2, 9, 2.2, { rot: 0, taper: 0.8, lean: [-k * 0.1, 0] });
-    slab(ice, R, k * 4.4, -0.5, z - 0.5, 1.3, 3 + C.r(0, 1.5), 1.4, { lean: [-k * 0.1, 0] });
-  }
-  lump(ice, R, 0, 8.6, z - 1.2, 6.5, 2.2, 2.6, ICE.blue, { rot: 0 });
-  for (let i = 0, n = count(22); i < n; i++) { const x = C.r(-4.5, 4.5), l = C.r(0.5, 1.8) + Math.abs(x) * 0.3; icicle(ice, x, 6.9 - Math.abs(x) * 0.15, z - 2.5 + C.r(-0.5, 0.5), l, 0.08 + l * 0.07, { glow: 0.7, col: ICE.cyan, top: ICE.white }); }
-  C.lightAt(0, 3.5, z - 3, 0xffe8c8, 3.2, 18);
-  C.lightAt(0, 3, z - 12, 0xffe4c0, 1.3, 13);
-  C.lightAt(0, 3, 44, 0xffe0c0, 0.45, 11);
-  C.halo(0, 3.5, z - 3, 7, 0xffe8c8, 0.2);
-  C.beamL.push({ a: [0.5, 6, z], b: [0, 0.3, z - 20], r0: 3, r1: 4.8, col: 0xffe6c0, k: 0.08, fade: 0.8 });
-  C.beamL.push({ a: [-2, 6.5, z], b: [-2.5, 0.3, z - 15], r0: 0.8, r1: 1.6, col: 0xffe6c0, k: 0.07, fade: 0.8 });
-  for (let i = 0; i < count(60); i++) C.mote(C.r(-3, 3), C.r(0.5, 5), C.r(46, 60), 0xfff0d0, { rise: 1, drift: 0.8, k: 1.6 });
+  const { ice } = C;
+  // steps up to B3F, where the cave once opened onto the sea
+  stairsUp(C, frameAt(FOAM.enter[0], FOAM.enter[1], Math.PI), { from: 5.5, n: 11, hw: 3.6, col: 0x80b8ff });
+  extra.push(floorMarker(C, 'B4F', 'Ancient Ice', [[5.8, 48.5, -2.6]]));
+  C.lightAt(0, 3, 44, 0x90b8ff, 0.5, 11);
 
   // the guide's camp
   P.tent(C, 12.5, 43, -1.9, 0xe8643c);

@@ -66,7 +66,7 @@ const HOUSES = {
   gamecorner: { accent: 0xd83a6a, accent2: 0xf0c040, wall: 0x5a3a78, floor: 0x6a4a5a, wains: 0x3a2a58, trim: 0x8a3a6a, cap: 0x2e2040, lamp: 0xff90c0, mood: 'dim', outside: 'void' },
 };
 const BY_BIOME = { ship: 'ship', hideout: 'hideout', tower: 'tower', office: 'office', mansion: 'mansion' };
-const BY_ID = [[/^ssanne/, 'ship'], [/^tower\d/, 'tower'], [/^hideout/, 'hideout'], [/^silph/, 'office'], [/^mansion\d/, 'mansion'], [/^cin_lab/, 'office']];
+const BY_ID = [[/^ssanne/, 'ship'], [/^tower/, 'tower'], [/^hideout/, 'hideout'], [/^silph/, 'office'], [/^mansion/, 'mansion'], [/^cin_lab/, 'office']];
 
 /** Style for an area that names none. */
 export function defaultStyle(D) {

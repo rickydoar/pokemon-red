@@ -8,10 +8,11 @@ import { sideHint } from './town.js';
 export const goals = {
   secretkey() {
     const fl = here(), side = sideHint();
-    if (!FLOORS[fl]) return goal(fl === 'k_cinnabar' || fl?.startsWith('cin_') ? 'Search the Pokémon Mansion for the Gym key' : 'Cross the sea to Cinnabar Island', 'mansion2', MANOR.key, { side });
+    if (!FLOORS[fl]) return goal(fl === 'k_cinnabar' || fl?.startsWith('cin_') || fl?.startsWith('mansion') ? 'Search the Pokémon Mansion for the Gym key' : 'Cross the sea to Cinnabar Island', 'mansion2', MANOR.key, { side });
     const F = FLOORS[fl], st = nextStatue(fl, roomAt(fl, G.player.x, G.player.z), F.exit);
-    if (st) return goal('Find a statue switch to shift the doors', fl, st, { side });
-    if (fl === 'mansion1') return goal('Find the way into the research wing', 'mansion2', MANOR.key, { side });
+    if (st) return goal('Find a statue switch to shift the doors', fl, st, { side: F.way || side });
+    if (F.hint) return goal(F.hint, 'mansion2', MANOR.key, { side });
+    if (fl === 'mansion1') return goal('Find the stairs up to the guest wing', 'mansion2', MANOR.key, { side });
     return goal('Take the Secret Key', 'mansion2', MANOR.key, { side });
   },
 };
@@ -37,7 +38,7 @@ export function story(api) {
   for (const [fl, F] of Object.entries(FLOORS)) {
     api.onEnter(fl, () => { apply(); });
     for (const [room, at] of Object.entries(F.statues)) {
-      api.spot(fl, `cin_st_${fl}_${room}`, 'Inspect statue', at, async () => {
+      api.spot(fl, F.tag ? `cin_fl_m_st${F.tag}_${room}` : `cin_st_${fl}_${room}`, 'Inspect statue', at, async () => {
         if (released()) return say('', 'The statue\'s eyes are dark. Every shutter in the mansion stands open now.');
         if (!flag('cin_statue_seen')) { api.setFlag('cin_statue_seen'); await say('', 'A stone statue of a Pokémon guards this room. Its eyes glow faintly, and there is a worn switch hidden in its base.'); }
         if (!api.auto && !await api.ask('', 'Press the hidden switch?')) return;
@@ -63,7 +64,7 @@ export function story(api) {
 
   api.npc('mansion1', 'cin_survivor', 'Researcher Imre', 'researcher2', MANOR.survivor, { talk: async () => {
     if (flag('secretkey')) return say('Researcher Imre', 'You found the key and opened the whole place up? Remarkable. I\'ll be right behind you. Eventually.');
-    await say('Researcher Imre', 'Careful in here! I came to salvage the old research notes, but this house is a puzzle box.', 'The statues have switches in them. Press one and half the shutters open while the other half slam shut. Every wing has at least one statue, so you can always switch back.', 'Blaine dropped his spare key somewhere in the research wing, past the stairs in the northwest corner. Here, take these. You look braver than I feel.');
+    await say('Researcher Imre', 'Careful in here! I came to salvage the old research notes, but this house is a puzzle box.', 'The statues have switches in them. Press one and half the shutters open while the other half slam shut. Every wing has at least one statue, so you can always switch back.', 'Blaine dropped his spare key somewhere in the secret laboratory under the house. The only way down is a hidden stairwell in the attic, so start with the stairs in the northwest corner. Here, take these. You look braver than I feel.');
     if (!flag('cin_imre')) { api.mark('cin_imre'); await api.item('hyperpotion', 2); }
   } });
 
@@ -87,6 +88,6 @@ export function story(api) {
 
   api.pickup('mansion2', 'cin_key', MANOR.key, 'secretkey', 1, { label: 'Take the Secret Key', r: 2.8, when: () => !flag('secretkey'), then: async () => {
     api.mark('secretkey'); apply(); api.event('release'); api.sfx('bighit');
-    await say('', 'A brass tag on the key reads "Cinnabar Gym". As you lift it, the old machinery winds down and every shutter in the mansion rolls open.');
+    await say('', 'A brass tag on the key reads "Cinnabar Gym". As you lift it, the old machinery winds down and every shutter in the mansion rolls open.', 'A service lift hums to life on the south side of the chamber. It should lead straight back to the foyer.');
   } });
 }

@@ -1,5 +1,6 @@
 import { G } from '../../../../state.js';
 import { N, S, E, W, box, has, toward, useHook } from '../util.js';
+import { UPPER } from '../floors/mansion/layout.js';
 
 // The Pokémon Mansion. Every statue flips one shared switch. Doors marked `a` stand open while the
 // switch is off, doors marked `b` while it is on. Finding the Secret Key releases them all.
@@ -57,7 +58,7 @@ const D2 = [
   ['landing', 'office', 10, 17, 'x'],
 ];
 
-const door = (fl, [from, to, x, z, axis, kind, secret], i) => ({ id: `cin_d${fl}_${i}`, from, to, x, z, axis, kind, secret: !!secret, hw: secret ? 1.8 : 2 });
+const door = (fl, [from, to, x, z, axis, kind, secret], i, pre = 'cin_d') => ({ id: `${pre}${fl}_${i}`, from, to, x, z, axis, kind, secret: !!secret, hw: secret ? 1.8 : 2 });
 
 export const FLOORS = {
   mansion1: {
@@ -70,6 +71,7 @@ export const FLOORS = {
     statues: { lab: [-7, -3.5], archive: [-25, -3.5], core: [-7, -23], sanctum: [25, -23], store: [23, -3.5] },
     entry: 'landing', exit: 'sanctum',
   },
+  ...Object.fromEntries(Object.entries(UPPER).map(([id, F]) => [id, { ...F, doors: F.doors.map((d, i) => door(F.tag, d, i, 'cin_fl_m_d')) }])),
 };
 
 /** Spots shared by story and scenery. */
@@ -121,7 +123,7 @@ export function syncDoors() {
   for (const F of Object.values(FLOORS)) for (const d of F.doors) if (d.kind) { if (doorOpen(d.kind)) G.S.flags['b_' + d.id] = 1; else delete G.S.flags['b_' + d.id]; }
 }
 
-function plan(fl) {
+export function plan(fl) {
   const F = FLOORS[fl], ground = Object.values(F.rooms).map((r) => box(...r)), blocks = [], solids = [];
   for (const d of F.doors) {
     const [a, b] = [F.rooms[d.from], F.rooms[d.to]];
@@ -140,7 +142,7 @@ function plan(fl) {
   return { ground, blocks, solids, via };
 }
 
-const common = {
+export const common = {
   style: 'mansion', biome: 'mansion', music: 'tower', habitat: 'indoor', spotLook: 'autumn',
   shell: { floor: 0x6e5040, wall: 0x8a7868, trim: 0x3a2a22, bg: 0x100c0c, height: 3.6 },
   env: { sunDir: [-0.38, 0.86, -0.3], sunColor: 0xffd8b0, sunPower: 1.6, ambSky: [0.42, 0.38, 0.48], ambGround: [0.3, 0.24, 0.22], charFill: [0.32, 0.3, 0.32], bloom: 1.2, vignette: 0.15, background: 0x15110f },
@@ -163,7 +165,7 @@ export const mansion1 = {
   name: 'Pokémon Mansion', sub: 'Charred halls of a forgotten estate',
   exits: {
     mansion1: { at: MANOR.enter, yaw: N, back: 3, label: 'Leave the mansion' },
-    mansion_up: { at: MANOR.up, yaw: S, back: 3.5, stairs: true, label: 'Take the stairs to the research wing' },
+    mansion_up: { at: MANOR.up, yaw: S, back: 3.5, stairs: true, label: 'Take the stairs to the guest wing' },
   },
   enc: [['koffing', 37, 40, 22], ['grimer', 37, 40, 22], ['growlithe', 38, 41, 16], ['vulpix', 38, 41, 14], ['ponyta', 38, 41, 12], ['raticate', 38, 41, 10], ['weezing', 41, 42, 4]],
   wild: (x, z) => z < 9 || Math.abs(x) > 10,
@@ -180,8 +182,8 @@ export const mansion2 = {
   env: { ...common.env, sunDir: [0.35, 0.9, -0.3], sunColor: 0xc8d0ff, sunPower: 1.3, ambSky: [0.36, 0.4, 0.58], ambGround: [0.24, 0.22, 0.32], charFill: [0.34, 0.34, 0.42], background: 0x0b0b14 },
   solids: [...p2.solids, [MANOR.tank[0], MANOR.tank[1] - 0.5, 2.2]],
   name: 'Pokémon Mansion', sub: 'The sealed research wing',
-  zones: [{ id: 'mansion2', name: 'Mansion Research Wing', sub: 'Where something impossible was born' }],
-  exits: { mansion_up: { at: MANOR.down, yaw: N, back: 3, stairs: true, label: 'Return to the main hall' } },
+  zones: [{ id: 'mansion2', name: 'Pokémon Mansion', sub: 'Where something impossible was born' }],
+  exits: { mansion_down: { at: MANOR.down, yaw: N, back: 3, stairs: true, label: 'Climb the long stairwell to the attic', floorLabel: 'Climb the long stairwell to 3F' } },
   enc: [['muk', 40, 43, 20], ['weezing', 40, 43, 20], ['grimer', 38, 41, 14], ['koffing', 38, 41, 12], ['haunter', 39, 42, 12], ['ponyta', 39, 42, 10], ['rapidash', 42, 43, 6], ['kadabra', 40, 42, 6]],
   wild: (x, z) => z < 11,
   roam: [[0, 3, 3], [-20, -15, 3], [19, 2, 3]],

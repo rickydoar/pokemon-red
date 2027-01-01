@@ -62,7 +62,7 @@ export function dress(W) {
   const statue = (x, z, ry, s = 1, o) => { at(x, z, ry, () => guardian(K, s, o)); W.solid(x, z, 1.05 * s); W.halo(x + Math.sin(ry) * 0.7 * s, 2.67 * s, z + Math.cos(ry) * 0.7 * s, 1.2, o?.orb ?? 0xffc060, 0.25, { a: [x, z, 3] }); };
   const col = (x, z, rad, h, o = {}) => { W.piece(x, z, () => pillar(K, x, z, rad, h, o)); W.solid(x, z, rad * 1.3); };
 
-  exits(W, { statue, shaft });
+  exits(W, { statue, shaft, indoors: W.indoors });
 
   // ---------- entrance hall ----------
   const S0 = P.south;
@@ -181,7 +181,7 @@ export function dress(W) {
 }
 
 // ---------------------------------------------------------------- exits
-function exits(W, { statue, shaft }) {
+export function exits(W, { statue, shaft, only, indoors, carpet }) {
   const { P, K, T } = W;
   const portal = (e, d, y, w, h, warm) => {
     const g = new THREE.ShapeGeometry(new THREE.Shape(archPts(w, h, w / 2, 16).map(([a, b]) => new THREE.Vector2(a, b))));
@@ -196,7 +196,7 @@ function exits(W, { statue, shaft }) {
   const frame = (e) => { const ry = Math.atan2(e.dir[0], e.dir[1]), c = Math.cos(ry), s = Math.sin(ry); return { ry, w: (x, z) => [e.at[0] + x * c + z * s, e.at[1] - x * s + z * c] }; };
 
   // ---- south: the mouth onto Route 23
-  {
+  if (only !== 'north') {
     const e = P.exits[0], { ry, w } = frame(e), hw = e.w;
     const D0 = 5.6, R0 = hw + 0.1, H0 = 2.6;
     for (let d = 1.5; d < D0 + 1; d += 2) for (const s of [-1, 1]) {
@@ -240,11 +240,11 @@ function exits(W, { statue, shaft }) {
   }
 
   // ---- north: the grand stair to Indigo Plateau
-  {
+  if (only !== 'south') {
     const e = P.exits[1], { ry, w } = frame(e), hw = e.w, N0 = P.north;
     W.plazas.push({ x: N0.x, z: N0.z, rx: 5.4, style: 1, wear: 0, glow: 0.35 });
     // carpet up to the stair
-    const from = -(N0.r + 9), to = 3.4;
+    const from = carpet ?? -(N0.r + 9), to = 3.4, light = indoors ? 0xffb070 : DAY;
     K.push(e.at[0], 0, e.at[1], ry);
     for (let d = from; d < to; d += 2) {
       const L = Math.min(2, to - d), mid = d + L / 2;
@@ -274,7 +274,8 @@ function exits(W, { statue, shaft }) {
       K.pop();
     }, 2);
     const top = steps * rise, end = d0 + steps * run;
-    portal(e, end + 1.6, top - 0.1, hw * 2 + 0.4, 5 + hw + 0.4, 0.7);
+    if (indoors) indoors(e, end + 1.6, top - 0.1, hw * 2 + 0.4, 5 + hw + 0.4);
+    else portal(e, end + 1.6, top - 0.1, hw * 2 + 0.4, 5 + hw + 0.4, 0.7);
     // flanking walls of the stair
     for (const s of [-1, 1]) for (let i = 0; i < 4; i++) {
       const d = 3.1 + i * 3.2, [x, z] = w(s * (hw + 0.9), d), h = 3 + i * 1.3;
@@ -303,10 +304,10 @@ function exits(W, { statue, shaft }) {
       W.solid(x, z, 1.0);
     }
     const [lx, lz] = w(0, end), [fx, fz] = w(0, -5);
-    W.light(lx, top + 3, lz, DAY, 3.5, 16, { through: true });
-    const [qx, qz] = w(0, 5); W.light(qx, 5, qz, DAY, 1.8, 13, { through: true });
-    W.halo(lx, top + 3.5, lz, 8, DAY, 0.25, { a: FIX });
-    W.beam([lx, top + 5, lz], [fx, 0, fz], 2.4, 4, DAY, 0.12, 0.3);
+    W.light(lx, top + 3, lz, light, indoors ? 2.4 : 3.5, 16, { through: true });
+    const [qx, qz] = w(0, 5); W.light(qx, 5, qz, light, 1.8, 13, { through: true });
+    W.halo(lx, top + 3.5, lz, 8, light, 0.25, { a: FIX });
+    W.beam([lx, top + 5, lz], [fx, 0, fz], 2.4, 4, light, indoors ? 0.07 : 0.12, 0.3);
     W.spark(qx, 1, qz, { n: 30, spread: 3, h: 4, rise: 3, speed: 0.1, size: 0.06, col: 0xffe0a0, a: FIX });
     // honour guard
     for (const s of [-1, 1]) {
@@ -315,7 +316,7 @@ function exits(W, { statue, shaft }) {
       const b = P.rim(N0.x, N0.z, a + s * 0.75, -0.8);
       if (b.t < N0.r + 0.5) brazier(W, b.x, b.z, 1.0, 1.3);
     }
-    shaft(N0.x, N0.z, 3, 0xfff0d8, 0.7);
+    if (!indoors) shaft(N0.x, N0.z, 3, 0xfff0d8, 0.7);
   }
 }
 

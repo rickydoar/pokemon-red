@@ -9,7 +9,7 @@ const ROADS = [
   { area: 'k_route12', D: route12, key: F.laxE, id: 'fuch_lax_e', biome: 'water', where: 'the boardwalk' },
   { area: 'k_cycling', D: cycling, key: F.laxW, id: 'fuch_lax_w', biome: 'meadow', where: 'the road' },
 ];
-const WEST = new Set(['k_cycling', 'k_celadon', 'cel_center', 'cel_mart', 'cel_gym', 'cel_mansion', 'gamecorner', 'hideout1', 'hideout2', 'k_route5', 'k_vermilion']);
+const WEST = new Set(['k_cycling', 'k_celadon', 'cel_center', 'cel_mart', 'cel_gym', 'cel_mansion', 'gamecorner', 'hideout1', 'hideout_b2', 'hideout_b3', 'hideout2', 'k_route5', 'k_vermilion']);
 const awake = () => flag(F.laxE) || flag(F.laxW);
 const SKYE = 'Skye';
 

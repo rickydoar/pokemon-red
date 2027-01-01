@@ -8,6 +8,7 @@ import { sag, curve } from '../../../../hd/town/kit.js';
 import { f, sci } from './manor-props.js';
 import * as E from './manor-lab.js';
 import { L } from './manor-lab.js';
+import { serviceLift } from '../floors/mansion/scene/lift.js';
 
 // The sealed research wing where Mewtwo was grown.
 
@@ -53,12 +54,12 @@ const claws = (R, s, w, y = 2) => R.wall(s, w, () => { const K = R.K; K.lit(L.vi
 
 // ---------------------------------------------------------------- landing
 function landing(R, K) {
-  // stairs descend south toward the warm house
+  // stairs climb south toward the warm house, kept low for the camera
   K.s(0x5a5a66, 'stone'); K.box(0, -0.3, 24.5, 4.6, 0.6, 1, { b: 0 });
-  for (let i = 0; i < 10; i++) { K.s(K.vary(0x7a7480, 0.05), 'stone'); K.box(0, -0.25 * (i + 1) - 0.5, 25.25 + i * 0.5, 4.4, 1, 0.5, { b: 0.02 }); }
-  K.s(0x4a4a58, 'masonry'); for (const s of [-1, 1]) K.box(s * 2.5, -1.2, 27.5, 0.6, 4, 6, { b: 0.03 });
-  K.s(0x5a5058, 'stone'); K.box(0, -3, 32, 4.4, 1, 4, { b: 0 });
-  R.glow(0, -1.5, 30, 0xffa060, 3.5, 0.5, 0.1); R.light(0, 24, 0xffa060, 1.3, 6, true);
+  for (let i = 0; i < 10; i++) { const y = 0.14 * (i + 1); K.s(K.vary(i % 2 ? 0x5a5664 : 0x6a6474, 0.05), 'stone'); K.box(0, y - 1.5, 25.25 + i * 0.5, 4.4, 3, 0.5, { b: 0.02 }); K.s(L.warn, 'plain', F.hazard); K.flat(-2.1, 25.02 + i * 0.5, 2.1, 25.1 + i * 0.5, y + 0.01); }
+  K.s(0x4a4a58, 'masonry'); for (const s of [-1, 1]) K.box(s * 2.5, -0.6, 27.5, 0.6, 4, 6, { b: 0.03 });
+  K.s(0x3a3640, 'stone'); K.box(0, -0.1, 32, 4.4, 3, 4, { b: 0 });
+  R.glow(0, 2.4, 31, 0xffa060, 3, 0.3, 0.1); R.light(0, 24, 0xffa060, 1.3, 6, true);
   R.flat('exit', PAINT.exit, 0, 0.03, 23.1, 3, 1.3, { px: 128 });
   // decontamination arch
   for (const s of [-1, 1]) R.tall(s * 2.9, 13, () => R.round(s * 2.9, 13, 0.5, () => {
@@ -345,6 +346,7 @@ function sanctum(R, K) {
   for (let i = 0; i < cnt(12); i++) { const a = R.rnd(0, TAU), d = R.rnd(2.8, 4.5), x = tx + Math.cos(a) * d, z = Math.max(-25.5, tz + Math.abs(Math.sin(a)) * d * 0.6); K.s(0x8a78c0, 'plain', F.gloss); K.sway = 0.12; K.phase = R.R(); K.chunky(x, R.rnd(2.6, 4.5), z, 0.16, 0.22, 0.05); }
   K.sway = 0; K.phase = 0;
   lampW(R, 'w', -15, L.red, true);
+  serviceLift(R);
 }
 
 // ---------------------------------------------------------------- store

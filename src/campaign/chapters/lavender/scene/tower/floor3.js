@@ -93,28 +93,28 @@ function rocketWall(C, K, w, H) {
   C.light(0, 3, 1.8, 0xff4040, 0.9, 6);
 }
 
-function cap(K, x, z, ry) {
+export function cap(K, x, z, ry) {
   K.push(x, 0, z, ry, 0.1, 0.15);
   K.mat(0x2c2c38, 'cloth'); K.lathe(0, 0, 0, [[0.17, 0], [0.17, 0.06], [0.12, 0.14], [0, 0.17]], 10, { crease: 0 });
   K.lathe(0, 0, 0.08, [[0.17, 0.01], [0.16, 0.03], [0, 0.03]], 10, { a0: 0.3, arc: 2.5 });
   K.mat(RK.red); K.box(0, 0.09, 0.155, 0.07, 0.08, 0.02, { b: 0 });
   K.pop();
 }
-function duffel(K, x, z, ry) {
+export function duffel(K, x, z, ry) {
   K.push(x, 0, z, ry);
   K.mat(0x34343f, 'cloth'); K.push(0, 0.22, 0, 0, 0, HP); K.lathe(0, -0.45, 0, [[0, 0], [0.18, 0.02], [0.23, 0.15], [0.23, 0.75], [0.18, 0.88], [0, 0.9]], 10, { crease: 0 });
   K.mat(RK.red, 'cloth'); K.lathe(0, -0.05, 0, [[0.235, 0], [0.235, 0.1]], 10); K.pop();
   K.mat(0x1c1c24); K.tube(curve([[-0.25, 0.4, 0], [0, 0.55, 0.1], [0.25, 0.4, 0]], 5), 0.025, 4);
   K.pop();
 }
-function radio(C, K, x, z, ry) {
+export function radio(C, K, x, z, ry) {
   K.push(x, 0.05, z, ry);
   metal(K, RK.dark); K.box(0, 0, 0, 0.16, 0.08, 0.3, { b: 0.02 }); K.rod([0.05, 0, -0.15], [0.05, 0, -0.4], 0.015, 0.01, 4);
   K.phase = K.R(); K.mat(RK.glow, 'plain', TFX.blink); K.box(-0.03, 0.045, -0.08, 0.04, 0.02, 0.04, { b: 0 }); K.phase = 0;
   K.mat(0x50e0a0, 'plain', TFX.soft); K.box(0, 0.045, 0.03, 0.1, 0.02, 0.08, { b: 0 });
   K.pop();
 }
-function torch(C, K, x, z, ry) {
+export function torch(C, K, x, z, ry) {
   K.push(x, 0.07, z, ry);
   metal(K, RK.mid); K.rod([0, 0, -0.2], [0, 0, 0.12], 0.045, 0.045, 6); K.rod([0, 0, 0.12], [0, 0, 0.22], 0.05, 0.08, 8);
   K.mat(0xfff0c0, 'plain', TFX.glow); K.rod([0, 0, 0.22], [0, 0, 0.23], 0.07, 0.07, 8);
@@ -123,13 +123,13 @@ function torch(C, K, x, z, ry) {
   C.moon.push({ col: 0xffe0b0, k: 1.2, draw: (g, css) => { const gr = g.createLinearGradient(a.x, a.z, m.x * 2 - a.x, m.z * 2 - a.z); gr.addColorStop(0, css(1)); gr.addColorStop(1, 'rgb(0,0,0)'); g.fillStyle = gr; g.beginPath(); g.moveTo(a.x, a.z); g.lineTo(b.x, b.z); g.lineTo(c.x, c.z); g.fill(); } });
   C.halo(a.x, 0.1, a.z, 0.6, 0xffe0b0, 0.5);
 }
-function rope(K, x, z) { K.mat(0xc8a878, 'rope'); const p = []; for (let i = 0; i <= 40; i++) { const a = i * 0.5, r = 0.35 - i * 0.004; p.push([x + Math.cos(a) * r, 0.04 + i * 0.003, z + Math.sin(a) * r]); } p.push([x + 0.8, 0.04, z + 0.3], [x + 1.3, 0.04, z - 0.1]); K.tube(p, 0.035, 4); }
-function net(K, x, z, ry) {
+export function rope(K, x, z) { K.mat(0xc8a878, 'rope'); const p = []; for (let i = 0; i <= 40; i++) { const a = i * 0.5, r = 0.35 - i * 0.004; p.push([x + Math.cos(a) * r, 0.04 + i * 0.003, z + Math.sin(a) * r]); } p.push([x + 0.8, 0.04, z + 0.3], [x + 1.3, 0.04, z - 0.1]); K.tube(p, 0.035, 4); }
+export function net(K, x, z, ry) {
   K.push(x, 0.04, z, ry); metal(K, 0x8a92a8); K.rod([0, 0, -1], [0, 0, 0.5], 0.025, 0.025, 5);
   K.push(0, 0, 0.85, 0, HP); K.torus(0, 0, 0, 0.35, 0.025, 14, 4); K.pop();
   K.mat(0xd8d8e0, 'cloth'); K.ball(0.1, 0.03, 0.9, 0.33, 0.06, 0.3, 8, 3, { wob: 0.2 }); K.pop();
 }
-function cage(C, K) {
+export function cage(C, K) {
   metal(K, RK.dark); K.box(0, 0.06, 0, 1.5, 0.12, 1.2, { b: 0.02 }); K.box(0, 1.3, 0, 1.5, 0.1, 1.2, { b: 0.02 });
   metal(K, RK.red); K.box(0, 1.36, 0, 1.2, 0.03, 0.3, { b: 0 });
   metal(K, 0x8a92a8);
@@ -137,7 +137,7 @@ function cage(C, K) {
   for (let i = 1; i < 5; i++) for (const s of [-1, 1]) K.rod([s * 0.7, 0.1, -0.56 + i * 0.224], [s * 0.7, 1.26, -0.56 + i * 0.224], 0.02, 0.02, 4, { top: false });
   K.mat(0x8a7a60, 'thatch'); K.ball(0, 0.13, 0, 0.6, 0.06, 0.45, 8, 3);
 }
-function openCrate(C, K) {
+export function openCrate(C, K) {
   metal(K, RK.dark); K.box(0, 0.05, 0, 1.3, 0.1, 0.9, { b: 0 });
   for (const s of [-1, 1]) { K.box(0, 0.35, s * 0.43, 1.3, 0.7, 0.06, { b: 0.01 }); K.box(s * 0.63, 0.35, 0, 0.06, 0.7, 0.9, { b: 0.01 }); }
   emblem(K, 0, 0.35, 0.465, 0.45);

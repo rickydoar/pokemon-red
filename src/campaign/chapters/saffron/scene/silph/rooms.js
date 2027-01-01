@@ -1,7 +1,7 @@
 import { C, FX, PI, HP, TAU, seg, circlePts, Layer } from './kit.js';
-import { art, floorNo } from './art.js';
+import { art, floorNo, grandNo } from './art.js';
 import * as p from './props.js';
-import { liftDoor } from './features.js';
+import { liftDoor, staffLiftState } from './features.js';
 
 // One recipe per room kind. Each furnishes any room of that kind around its doors, pads and people.
 
@@ -259,10 +259,10 @@ export const ROOMS = {
     const { B, r } = f;
     f.onWall(f.feature(3.4, r.cx - r.w * 0.2), (K, ft) => {
       K.m(C.blue, FX.gloss); K.b(0, 0, 0.04, ft.w, ft.h - 0.1, 0.08, 0.02);
-      const s = Math.min(1.8, ft.h - 1.2); B.decal(floorNo(F.nos[F.level]), 0, ft.h / 2 + 0.2, 0.09, s, s, 1, 1.1);
+      const s = Math.min(1.8, ft.h - 1.2); B.decal(floorNo(F.no), 0, ft.h / 2 + 0.2, 0.09, s, s, 1, 1.1);
       K.au(); K.q(0, 0.5, 0.09, ft.w, 0.08, 0.03);
     });
-    f.paint((P) => { P.disc(r.cx, r.cz + 0.5, 2.2, '#3d6299'); P.ring(r.cx, r.cz + 0.5, 1.98, 0.1, '#e0b860'); P.label(F.nos[F.level], r.cx, r.cz + 0.6, 1.8, '#f0f4fa'); });
+    f.paint((P) => { P.disc(r.cx, r.cz + 0.5, 2.2, '#3d6299'); P.ring(r.cx, r.cz + 0.5, 1.98, 0.1, '#e0b860'); P.label(F.no, r.cx, r.cz + 0.6, 1.8, '#f0f4fa'); });
     r.disc(r.cx, r.cz + 0.5, 2.2, 'medal');
     loungeSet(f, 0.22, 0.68, C.steel, { w: 2.2, modern: true, col2: 0xe8e4dc, rug: '#b8c4d8', edge: '#3d6299', place: { aisle: 1.2, gap: 1.3, s: 1.05 } });
     f.isle(0.78, 0.62, 2.4, 2.4, (K) => roundPlanter(K), { round: true, aisle: 1.3, gap: 1.3, s: 1.1 });
@@ -430,7 +430,11 @@ export const ROOMS = {
       const n = ft.w >= 7 ? 2 : 1, h = Math.min(2.7, ft.h - 1.0);
       K.m(C.navy, FX.marble); K.b(0, 0, 0.05, ft.w, ft.h, 0.1, 0.02);
       K.au(); K.b(0, ft.h - 0.02, 0.1, ft.w + 0.1, 0.12, 0.3, 0.03);
-      for (let i = 0; i < n; i++) B.at((i - (n - 1) / 2) * 3.6, 0, 0.22, 0, () => liftDoor(B, 0, { w: 2.0, h, no: F.nos[F.level], up: i === 0, col: '#ff9070' }));
+      for (let i = 0; i < n; i++) B.at((i - (n - 1) / 2) * 3.6, 0, 0.22, 0, () => {
+        liftDoor(B, 0, { w: 2.0, h, no: F.no, up: i === 0, col: '#ff9070' });
+        if (r.spot('lift')) staffLiftState(B, 0, 2.0, h, F.no, i === 0);
+      });
+      if (r.spot('lift')) p.namePlate(B, 'STAFF LIFT', 0, ft.h - 0.45, Math.min(2.6, ft.w - 0.4), 0.12);
       r.zone([ft.x - ft.w / 2, r.z0, ft.x + ft.w / 2, r.z0 + 2.2], 'liftfront');
     });
     if (sec) {
@@ -526,7 +530,7 @@ export const ROOMS = {
     f.wall('we', 1.6, 1.0, () => p.rack(B, 2, { h: 1.8, glow: 0xb080ff }), { at: 0.85 });
   },
 
-  board(f) {
+  board(f, F) {
     const { B, r } = f, boss = r.spot('giovanni') || { x: r.cx, z: r.cz }, pres = r.spot('president');
     const len = Math.min(10, r.d - 10);
     // keep the duelling floor open
@@ -535,10 +539,15 @@ export const ROOMS = {
       P.inlay(boss.x, r.cz, 9, r.d, '#26365e');
       for (const s of [-1, 1]) { P.inlay(boss.x + s * 4.3, r.cz, 0.14, r.d, '#d8a848'); P.inlay(boss.x + s * 4.0, r.cz, 0.05, r.d, '#d8a848'); }
       const cz = boss.z + 2.5;
-      P.disc(boss.x, cz, 3.6, '#d8a848'); P.disc(boss.x, cz, 3.48, '#1c2a4c'); P.logo(boss.x, cz, 2.9, '#d8a848', '#1c2a4c');
+      P.disc(boss.x, cz, 3.75, '#d8a848'); P.disc(boss.x, cz, 3.6, '#1c2a4c');
       g.strokeStyle = 'rgba(216,168,72,.5)'; g.lineWidth = 0.06;
       for (let z = r.z0 + 1; z < r.z1; z += 1.5) for (const s of [-1, 1]) { g.beginPath(); g.moveTo(boss.x + s * 4.8, z); g.lineTo(boss.x + s * 5.1, z + 0.3); g.lineTo(boss.x + s * 4.8, z + 0.6); g.lineTo(boss.x + s * 4.5, z + 0.3); g.closePath(); g.stroke(); }
     });
+    // The floor number, readable while the HUD is hidden: a great inlay before Giovanni
+    // and two low plaques behind the president for the closer conversation camera.
+    const mz = boss.z + 2.5;
+    B.at(boss.x, 0.014, mz, 0, () => B.poly(grandNo(F.no, true), circlePts(3.55, 48), 0, 1, 0.95), -HP);
+    (r.clean ||= []).push([boss.x, mz, 3.8]);
     for (const s of [-1, 1]) {
       const x = boss.x + s * Math.min(9, r.w / 2 - 4);
       const t = f.near(x, r.cz + 0.5, len + 1.8, 4.2, () => {
@@ -567,6 +576,12 @@ export const ROOMS = {
       f.put(1.2, 1.0, pres.x, cz, 0, () => B.at(0, 0, 0, 0, () => p.chair(B, 0, 0, 0, 0x7a2a3a, { high: true }), 0, 0, 1.35), { force: true, col: [0.9, 0.8] });
       f.paint((P) => { P.disc(pres.x, pres.z, 2.3, '#d8a848'); P.disc(pres.x, pres.z, 2.15, '#6a2434'); P.ring(pres.x, pres.z, 1.8, 0.06, '#d8a848'); });
       holdCell(B, pres.x, pres.z);
+      r.clean.push([pres.x, pres.z, 3]);
+      if (wl) B.at(pres.x, 0, r.z0, 0, (K) => {
+        K.m(C.navy, FX.marble); K.b(0, 0, 0.2, 8.4, 2.5, 0.3, 0.03);
+        K.au(); K.box(0, 2.5, 0.2, 8.5, 0.1, 0.36, { b: 0.02 });
+        for (const s of [-1, 1]) { K.box(s * 2.4, 1.3, 0.38, 3.1, 1.65, 0.1, { b: 0.03 }); B.decal(grandNo(F.no), s * 2.4, 1.3, 0.44, 2.95, 1.475, 1, 1.15); }
+      });
     }
     plants(f, ['nw', 'ne', 'sw', 'se'], [1, 1, 3, 3]);
     B.light(boss.x, 4, boss.z, 12, 0xffe0c0, 0.25);

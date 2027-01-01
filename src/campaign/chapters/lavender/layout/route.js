@@ -1,5 +1,5 @@
 import { at, beside, E, PI } from './util.js';
-import { ISLAND, PLANT, plantGround, plantZone, plantFinds, inYard } from './plant.js';
+import { ISLAND, PLANT, plantGround, plantZone, plantFinds } from './plant.js';
 
 // Route 9 runs east out of Cerulean through a rocky canyon, then bends south as Route 10 along a reservoir.
 // The Rock Tunnel mouth sits in the cliff at the south end. The Power Plant island lies across the water.
@@ -79,12 +79,10 @@ export default {
       grass: [[37, 44, 5.5], [36, -6, 5]] },
     plantZone,
   ],
-  wild: (x, z) => inYard(x, z) && Math.hypot(x - PLANT.dais[0], z - PLANT.dais[1]) > 8,
-  wildRate: 0.45,
-  roam: [[96, -14, 3], [116, 6, 3], [114, -24, 3]],
   exits: {
     east: { at: ROUTE.entrance, yaw: E, back: 5, label: 'Return to Cerulean City' },
     tunnel_n: { at: ROUTE.mouth, yaw: mouthYaw, back: 5, label: 'Enter Rock Tunnel' },
+    powerplant: { at: PLANT.door, yaw: 0, back: 4.5, r: 2.4, reach: 3.6, bare: true, label: 'Enter the Power Plant', dest: 'Power Plant' },
   },
   buildings: [
     { id: 'lav_rt_center', kind: 'center', ...ROUTE.center, to: 'rt_center', name: 'Rock Tunnel Center', style: 'lodge' },

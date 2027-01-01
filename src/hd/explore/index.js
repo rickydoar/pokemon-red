@@ -379,9 +379,9 @@ export function createExplore({ play, P, camera, follower = () => null }) {
     const here = placeHere(A);
     if (here === inside) return;
     inside = here; const hud = document.querySelector('.zone');
-    if (!here) { if (hud) hud.textContent = G.zone?.name || ''; return; }
+    if (!here) { if (hud) hud.textContent = G.zone?.hud || G.zone?.name || ''; return; }
     const first = !seen(here); setFlag('xd_' + here.id);
-    if (hud && here.name) hud.textContent = here.name;
+    if (hud && here.name) hud.textContent = G.area?.camp?.floor ? `${G.area.camp.floor.floor} · ${here.name}` : here.name;
     if (first && here.kind === 'hidden') {
       G.dirty = true;
       showSecret(here);

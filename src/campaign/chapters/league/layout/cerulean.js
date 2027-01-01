@@ -63,7 +63,8 @@ export default {
   trails: [
     { id: 'lg_ccsecret', kind: 'hidden', w: 2.2, pts: [at(5, 6), [36, -34], [42, -42], [44, -50, 6.5]], name: 'Prism Grotto', sub: 'Light with no source' },
   ],
-  exits: { unknown: { at: CERULEAN.entry, yaw: N, back: 4, r: 2, label: 'Leave Cerulean Cave' } },
+  exits: { ccave_down1: { at: CERULEAN.entry, yaw: N, back: 4, r: 2, floorLabel: 'Climb to 2F · Sunken Lake' } },
+  liftAt: [-1.5, 50, Math.PI / 2], // where the warp crystal from 1F sets the player down
   zones: [
     { id: 'lg_cc_upper', name: 'Cerulean Cave', sub: 'Something powerful waits in the deep', ground: [{ rect: [0, 40, 80, 30] }], enc: ENC },
     { id: 'lg_cc_deep', name: 'Cerulean Cave Depths', sub: 'The crystals hum louder here', ground: [{ rect: [0, -30, 80, 40] }], enc: ENC2 },
@@ -77,5 +78,5 @@ export default {
     { id: 'lg_f_cc2', at: [at(6, 0)[0] + 1.5, at(6, 0)[1] + 1], item: 'ultraball', n: 10 },
     { id: 'lg_f_cc3', at: [46, -52], item: 'rarecandy', n: 5, hide: 'crystal' },
   ],
-  keep: keepClear(CERULEAN.spots, 2.5),
+  keep: keepClear([CERULEAN.spots, [-5, 51]], 2.5),
 };

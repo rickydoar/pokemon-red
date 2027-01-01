@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { C, FX, PI, HP, TAU, seg, mul, part } from './kit.js';
-import { art, plate, floorNo, indicator } from './art.js';
+import { art, plate, indicator } from './art.js';
 import { SIDES } from './layout.js';
 import { LOW } from './shell.js';
 import { namePlate, wp } from './props.js';
@@ -53,10 +53,18 @@ export function buildWays(B, L, F) {
     const S = SIDES[w.side];
     w.r.paint.push((P) => {
       const cx = w.x - S.nx * 1.3, cz = w.z - S.nz * 1.3, a = w.hw * 2, b = 2.6;
-      P.rug(cx, cz + (S.nz > 0 ? 0.3 : 0), S.nz ? a : b, S.nz ? b + 0.6 : a, w.kind === 'exit' ? '#2c4a80' : '#3d6299', '#e0b860', { r: 0.1 });
+      P.rug(cx, cz + (S.nz > 0 ? 0.3 : 0), S.nz ? a : b, S.nz ? b + 0.6 : a, w.kind === 'exit' ? '#2c4a80' : F.rug || '#3d6299', '#e0b860', { r: 0.1 });
+      // the destination beside the mat, clear of the portal marker
+      if (w.tag) { P.rug(w.tag, w.z - 1.0, 2.9, 1.5, '#1c2440', '#e0b860', { r: 0.2, lw: 0.06 }); P.label('▼ ' + F.nos[w.to], w.tag, w.z - 0.95, 0.95, '#ffe08a'); }
     });
+    if (!w.up && w.kind !== 'exit' && w.side === 's') {
+      const off = w.hw + 1.9, r = w.r;
+      w.tag = r.x1 - w.x > w.x - r.x0 ? w.x + off : w.x - off;
+      r.zone([w.tag - 1.5, w.z - 1.9, w.tag + 1.5, w.z], 'tag'); (r.clean ||= []).push([w.tag, w.z - 1, 1]);
+    }
   }
   if (L.express) expressLift(B, L.express, F);
+  for (const r of L.rooms) { const s = r.spot('lift'); if (s && r.kind !== 'lift') staffLift(B, r, s, F); }
 }
 
 // All built in a frame on the wall line: +Z into the room, -Z outward.
@@ -125,8 +133,9 @@ function stairsUp(B, w, F) {
   // header
   K.gl(C.navy); K.box(0, H - 0.55, 0.05, hw * 2 + 0.7, 1.1, 0.72, { b: 0.05 });
   K.au(); K.q(0, H - 1.14, 0.05, hw * 2 + 0.72, 0.07, 0.74);
-  B.decal(plate('STAIRS UP', { arrow: '▲' }), 0.5, H - 0.55, 0.42, 3.2, 0.72, 1, 1.15);
-  B.decal(floorNo(F.nos[w.to] || ''), -1.75, H - 0.55, 0.42, 0.84, 0.84, 1, 1.15);
+  B.decal(plate('UP TO ' + (F.nos[w.to] || ''), { arrow: '▲' }), 0, H - 0.55, 0.42, 4.2, 0.945, 1, 1.15);
+  // the same number across the landing, where the high camera sees it best
+  B.at(0, top + 0.01, end - 0.6, 0, () => B.flat(indicator(F.nos[w.to] || '', true), 0, 0, 0, 2.6, 0.98, 1, 1.2));
   B.card([[-1.6, top + 2, end - 1.1], [1.6, top + 2, end - 1.1], [1.8, 0.1, 0.5], [-1.8, 0.1, 0.5]], 0xfff0d0, 1, 0.12);
   chevrons(B, 1.3, 0xffd070);
 }
@@ -188,7 +197,7 @@ export function liftDoor(B, x, o = {}) {
 }
 
 function liftBank(B, w, F) {
-  const K = B.K, no = F.nos[F.level];
+  const K = B.K, no = F.nos[w.to] || F.no;
   if (w.side === 'n') {
     const hw = w.hw;
     K.m(C.pearl); K.b(0, 0, -1.75, hw * 2, 4.8, 2.9, 0.03, { ao: 0.2 });
@@ -196,7 +205,7 @@ function liftBank(B, w, F) {
     K.gl(C.navy); K.b(0, 4.8, -1.6, hw * 2 + 0.2, 0.16, 3.4, 0.04);
     K.m(C.navy, FX.marble); K.b(0, 0, -0.2, hw * 2 + 0.4, 4.8, 0.4, 0.04);
     B.at(0, 0, 0.1, 0, () => liftDoor(B, 0, { w: 2.6, h: 3.0, open: 0.62, no, up: w.up }));
-    namePlate(B, w.up ? 'EXECUTIVE LIFT' : 'LIFT', 0, 4.35, 3.0, 0.02);
+    namePlate(B, (w.up ? 'UP TO ' : 'DOWN TO ') + no, 0, 4.35, 3.0, 0.02);
     for (const s of [-1, 1]) { K.au(); K.q(s * (hw + 0.1), 0, 0.02, 0.14, 4.8, 0.14); K.e(0xffd890, 1.5); K.q(s * 2.25, 1.0, 0.03, 0.08, 2.4, 0.05); }
     B.card([[-0.8, 0.03, 0.3], [0.8, 0.03, 0.3], [1.8, 0.03, 3.6], [-1.8, 0.03, 3.6]], 0xffd8a0, 1, 0.3);
     B.light(...wp(B, 0, 1.8, 1.2), 6, 0xffc880, 0.5);
@@ -222,6 +231,37 @@ function liftBank(B, w, F) {
   K.e(0xffd890, 1.4); K.top(0, 1.18, -d - 0.1, hw * 2 - 0.6, 0.08);
   B.pool(0, 0.03, -d / 2, 2.6, 2, 0xffc880, 0.35);
   chevrons(B, 1.3, 0xffd070);
+}
+
+/** State dressing for a staff lift door built by liftDoor: barred under occupation, open and green after. */
+export function staffLiftState(B, x, w, h, no, up = true) {
+  B.on(B.rocket, (K) => {
+    K.m(0xf0b830, FX.hazard); K.box(x, 1.0, 0.24, w + 0.3, 0.2, 0.05, { b: 0 });
+    K.br(0xff3020, 2); K.box(x + w / 2 + 0.36, 1.62, 0.16, 0.14, 0.14, 0.06, { b: 0.02 });
+  });
+  B.on(B.calm, (K) => {
+    K.e(0xffe2b0, 0.95, FX.soft); K.face([[x - w * 0.3, 0.02, 0.21], [x + w * 0.3, 0.02, 0.21], [x + w * 0.3, h, 0.21], [x - w * 0.3, h, 0.21]], [0, 0, 1], [0.7, 0.7, 1.15, 1.15]);
+    K.e(0xc89858, 0.8, FX.soft); K.fr(x, 1.0, 0.215, w * 0.6, 0.06); K.fr(x, 0.25, 0.215, w * 0.6, 0.46, 0.6);
+    K.e(0x50f090, 2); K.box(x + w / 2 + 0.36, 1.62, 0.16, 0.14, 0.14, 0.06, { b: 0.02 });
+    B.decal(indicator(no, up, '#70ffa0'), x, h + 0.52, 0.165, 1.1, 0.41, 1, 1.3);
+    B.card([[x - 0.6, 0.03, 0.3], [x + 0.6, 0.03, 0.3], [x + 1.3, 0.03, 3], [x - 1.3, 0.03, 3]], 0xffd8a0, 1, 0.25);
+  });
+}
+
+/** A staff lift set into the north wall behind its call spot. */
+function staffLift(B, r, s, F) {
+  const x = s.x, z = r.z0, wl = r.wallAt(x), H = Math.max(3.4, wl ? wl.h : 0), h = Math.min(2.6, H - 1.3), w = 2.0;
+  r.takeFace(x - 1.8, x + 1.8);
+  r.zone([x - 1.8, z, x + 1.8, z + 3.6], 'liftfront');
+  (r.shield ||= []).push([x - 1.8, x + 1.8]);
+  B.at(x, 0, z, 0, (K) => {
+    K.m(C.navy, FX.marble); K.b(0, 0, -0.15, 3.5, H, 0.5, 0.03);
+    K.au(); K.b(0, H - 0.02, -0.1, 3.6, 0.12, 0.66, 0.03);
+    B.at(0, 0, 0.2, 0, () => { liftDoor(B, 0, { w, h, no: F.no, col: '#ff9070' }); staffLiftState(B, 0, w, h, F.no); });
+    namePlate(B, 'STAFF LIFT', 0, H - 0.32, 2.2, 0.14);
+  });
+  B.light(x, 2, z + 1.5, 5, 0xff4030, 0.35, { calm: 0xffd090 });
+  r.paint.push((P) => { P.rug(x, z + 1.5, 2.8, 2.4, '#2f6a58', '#e0b860', { r: 0.1 }); P.label('LIFT', x, z + 1.9, 0.7, '#e8fff0'); });
 }
 
 /** Glass express capsule in a bay beside its call spot. */

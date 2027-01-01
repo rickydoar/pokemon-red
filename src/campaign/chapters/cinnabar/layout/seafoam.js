@@ -1,6 +1,6 @@
 import { N, S, E, W, toward, has, useHook } from '../util.js';
 
-// Seafoam Islands: an ice cave running north from the entrance. Two boulders dropped into pits dam the torrent.
+// Seafoam Islands B4F: an ice cave running north from the stairs up to B3F. Two boulders dropped into pits dam the torrent.
 
 export const FOAM = {
   enter: [0, 50],
@@ -61,7 +61,7 @@ export default {
     { id: 'cin_torrent', at: [0, -11], r: 8, name: 'Riptide Hollow', sub: 'A torrent thunders through the ice' },
     { id: 'cin_roost', at: [0, -54], r: 9, name: "Articuno's Roost", sub: 'The air itself seems frozen' },
   ],
-  exits: { seafoam: { at: FOAM.enter, yaw: N, back: 4, label: 'Leave the Seafoam Islands' } },
+  exits: { seafoam_down4: { at: FOAM.enter, yaw: N, back: 4, label: 'Climb' } },
   enc: [['seel', 36, 40, 24], ['dewgong', 40, 43, 14], ['slowpoke', 36, 39, 14], ['slowbro', 40, 43, 8], ['golbat', 38, 42, 16], ['cloyster', 39, 43, 10], ['jynx', 39, 42, 8], ['golduck', 40, 43, 6]],
   wild: (x, z) => z < 36 && z > -44 && Math.hypot(x - 34, z + 40) > 9,
   wildRate: 0.4,

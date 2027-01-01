@@ -1,3 +1,4 @@
+import { floorAreas, floorStory } from './floors/index.js';
 import { G } from '../../../state.js';
 import gym, { GYM } from './layout/gym.js';
 import route23, { ROUTE23 } from './layout/route23.js';
@@ -36,6 +37,8 @@ function leagueGoal() {
       if (b) return goal(id === 'victoryroad' ? 'Push the boulder onto the switch' : 'Cross Victory Road', 'victoryroad', b.at);
     }
   }
+  if (id === 'victoryroad' || id === 'victoryroad_2f') return goal(`Climb to ${id === 'victoryroad' ? '2F' : '3F'} of Victory Road`, 'e4_lorelei', ELITE.lorelei.boss, { side: '' });
+  if (id === 'victoryroad_3f') return goal('Cross 3F to Indigo Plateau', 'e4_lorelei', ELITE.lorelei.boss, { side: '' });
   return goal(id?.startsWith('e4_') ? 'Defeat Lorelei' : 'Challenge the Elite Four', 'e4_lorelei', ELITE.lorelei.boss, { side: id === 'k_indigo' ? 'Rest at the Center and stock up first' : '' });
 }
 
@@ -48,11 +51,13 @@ goals.after = () => (has('lg_mewtwo')
 
 export default {
   areas: {
+    ...floorAreas,
     vir_gym: gym, k_route23: route23, victoryroad: victory, k_indigo: indigo, ...elite, ceruleancave: cerulean,
     '@ind_center': { guest: ['Challenger', 'cooltrainer', 'I made it as far as Agatha. My Rhydon is still hiding behind the sofa.'] },
   },
   goals,
   story(api) {
     for (const m of [gymStory, routeStory, victoryStory, indigoStory, eliteStory, ceruleanStory]) m.install(api);
+    floorStory(api);
   },
 };

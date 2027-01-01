@@ -8,6 +8,8 @@ import { count } from './kit.js';
 import * as T from './props.js';
 import * as Fm from './forms.js';
 import * as fx from './fx.js';
+import { sameDungeon } from '../../../../dungeons/floors.js';
+import { steps, floorBoard } from '../../floors/rocktunnel/scene/steps.js';
 
 // Where everything in Rock Tunnel goes.
 
@@ -43,6 +45,7 @@ export function dress(C, shell) {
   const offsetLine = (r, t0, t1, off, n = 8) => Array.from({ length: n + 1 }, (_, i) => { const q = along(r, t0 + ((t1 - t0) * i) / n), o = typeof off === 'function' ? off(i / n) : off; return [q.x - q.dz * o, q.z + q.dx * o]; });
 
   exits(C);
+  floorBoard(C, 31.2, -41.2, -1.9, '1F');
   camp(C);
   pillars(C);
 
@@ -138,9 +141,10 @@ export function dress(C, shell) {
 }
 
 // ---------------- daylight at both mouths ----------------
-function exits(C) {
+export function exits(C) {
   const P = C.P;
   P.exits.forEach((E, i) => {
+    if (sameDungeon(E.p.area, E.p.to)) return steps(C, E);
     const dusk = E.p.to === 'k_lavender';
     const look = dusk ? { sky: 0x8a78c8, glow: 0xffb890, hill: 0x8a78a8, near: 0x6a7a68, dusk: 1 } : { sky: 0x78b8f0, glow: 0xffe6b8, hill: 0xa8b8c8, near: 0x7aa050 };
     const light = dusk ? 0xffb48c : 0xffe0b0;

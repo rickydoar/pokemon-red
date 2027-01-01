@@ -1,7 +1,7 @@
-import { at, box, S } from './util.js';
+import { at, box } from './util.js';
 
 // The abandoned Power Plant: an island in the Route 10 reservoir, reachable only with Surf.
-// There is no interior area for it, so the plant is played as an open-roofed ruin in front of its main hall.
+// The open generator yard in front of the main hall leads to its great door. The interior is in ../floors/powerplant/.
 // The island's land spans roughly x 78..134, z -62..22. Everything inside `yard` is the plant compound.
 
 export const ISLAND = { rect: [106, -20, 28, 42, 0, 12] }; // land cut out of the reservoir
@@ -23,21 +23,18 @@ export const PLANT = {
     [95, -24, 2, 4, 'pipes'],
     [122, -24, 2, 4, 'pipes'],
   ],
-  // Zapdos' dais in front of the hall
-  dais: [108, -34, 6],
+  // forecourt in front of the hall, where steps climb to the great door
+  court: [108, -34, 6],
+  door: [108, -41],
   spots: {
-    zapdos: [108, -35, S],
-    voltorb1: [96, 10],
-    voltorb2: [119, -14],
-    electrode: [101, -27],
     console: at(108, -13.8, 108, -5),
     notice: at(86, 0, 80, 4),
-    raichu: at(126, -38, 118, -32),
   },
+  // ground kept clear of clutter where things once stood
+  kept: [[108, -35], [96, 10], [119, -14], [101, -27], [126, -38]],
 };
 
 const [x0, z0, x1, z1] = PLANT.yard;
-export const inYard = (x, z) => x > x0 + 1 && x < x1 && z > z0 && z < z1;
 
 export const plantGround = [
   // shore path from the landing to the gate
@@ -48,11 +45,13 @@ export const plantGround = [
   ...PLANT.machines.map(([x, z, hw, hd]) => ({ rect: [x, z, hw, hd], cut: true })),
 ];
 
+// Wild Pokémon of the plant. They live inside now.
+export const PLANT_ENC = [['magnemite', 33, 37, 25], ['voltorb', 33, 37, 25], ['pikachu', 32, 36, 20], ['magneton', 36, 39, 10], ['grimer', 33, 36, 10], ['electrode', 37, 40, 7], ['raichu', 38, 41, 3]];
+
 export const plantZone = {
-  id: 'lav_plant', name: 'Power Plant', sub: 'Something still hums in the dark',
+  id: 'lav_plant', name: 'Power Plant', sub: 'Something still hums behind the great door',
   ground: [{ rect: [108, -20, 34, 46] }],
   biome: 'electric', habitat: 'indoor', music: 'cave',
-  enc: [['magnemite', 33, 37, 25], ['voltorb', 33, 37, 25], ['pikachu', 32, 36, 20], ['magneton', 36, 39, 10], ['grimer', 33, 36, 10], ['electrode', 37, 40, 7], ['raichu', 38, 41, 3]],
 };
 
 export const plantFinds = [

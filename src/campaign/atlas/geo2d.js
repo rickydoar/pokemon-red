@@ -3,6 +3,7 @@ import { smoothLine } from './kit.js';
 import { AREAS } from '../registry.js';
 import { AREA_INFO, LINKS } from '../world.js';
 import { ANCHORS } from '../anchors.js';
+import { DUNGEONS, FLOORS } from '../dungeons/floors.js';
 
 // Where each campaign area sits on the region map and how the roads between them run.
 
@@ -11,6 +12,7 @@ const family = (id) => id.replace(/\d+$/, '');
 
 /** The area that stands for `id` on the region map. */
 export function rootOf(id) {
+  if (FLOORS[id]) return DUNGEONS[FLOORS[id].dungeon].root;
   let D = info(id), guard = 0;
   while (D && guard++ < 20) {
     if (SITES[D.id] || D.kind === 'land') return D.id;
@@ -46,7 +48,7 @@ export function roadsOf() {
     const p = R.from || (a === 'world' ? ANCHORS[l.id]?.at : siteAt(a)), q = R.to || (b === 'world' ? ANCHORS[l.id]?.at : siteAt(b));
     if (!p || !q) continue;
     const style = R.style || (l.door || (a === 'world' && info(b)?.kind === 'room') ? 'none' : 'road');
-    roads.push({ link: l.id, a, b, pts: smoothLine([p, ...(R.via || []), q], 5), style, gate: l.gate });
+    roads.push({ link: l.id, a, b, pts: smoothLine([p, ...(R.via || []), q], 5), style, gate: l.gate || R.gate });
   }
   return roads;
 }

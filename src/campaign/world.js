@@ -1,6 +1,8 @@
 // The shape of the later campaign: which areas exist, how they connect and the order of the story.
 // Pure data, usable in Node. Each chapter fills in its own areas under ./chapters/<chapter>/.
 
+import { DUNGEONS, FLOORS, FLOOR_LINKS } from './dungeons/floors.js';
+
 export const CHAPTERS = ['vermilion', 'lavender', 'celadon', 'fuchsia', 'saffron', 'cinnabar', 'league'];
 
 // area id: [chapter, name, kind, map x, map z]
@@ -57,6 +59,8 @@ const A = {
   ceruleancave: ['league', 'Cerulean Cave', 'dungeon', 250, -250],
 };
 
+for (const D of Object.values(DUNGEONS)) for (const id of D.ids) A[id] ||= [D.chapter, D.name, 'dungeon', ...(D.at || [])];
+
 export const AREA_INFO = Object.fromEntries(Object.entries(A).map(([id, [chapter, name, kind, x, z]]) => [id, { id, chapter, name, kind, x, z }]));
 
 // Links between areas. Each side declares a portal named by the link id.
@@ -64,8 +68,6 @@ export const AREA_INFO = Object.fromEntries(Object.entries(A).map(([id, [chapter
 export const LINKS = [
   ['south', 'world', 'k_route5', 'ending'],
   ['east', 'world', 'k_route9', 'surge'],
-  ['tunnel_n', 'k_route9', 'rocktunnel'],
-  ['tunnel_s', 'rocktunnel', 'k_lavender'],
   ['route7', 'k_route5', 'k_celadon', 'surge'],
   ['route6', 'k_route5', 'k_vermilion'],
   ['dig_e', 'k_vermilion', 'diglett'],
@@ -82,21 +84,14 @@ export const LINKS = [
   ['sea_e', 'k_fuchsia', 'k_sea', 'hm_surf'],
   ['sea_w', 'k_sea', 'k_cinnabar', 'hm_surf'],
   ['sea_n', 'world', 'k_cinnabar', 'hm_surf'],
-  ['seafoam', 'k_sea', 'seafoam'],
   ['league', 'world', 'k_route23', 'giovanni'],
-  ['victory_s', 'k_route23', 'victoryroad'],
-  ['victory_n', 'victoryroad', 'k_indigo'],
   ['lobby', 'k_indigo', 'ind_center'],
   ['e4_1', 'k_indigo', 'e4_lorelei'],
   ['e4_2', 'e4_lorelei', 'e4_bruno', 'lorelei'],
   ['e4_3', 'e4_bruno', 'e4_agatha', 'bruno'],
   ['e4_4', 'e4_agatha', 'e4_lance', 'agatha'],
   ['e4_5', 'e4_lance', 'e4_champion', 'lance'],
-  ['unknown', 'world', 'ceruleancave', 'champion'],
-  ['tower_up1', 'tower1', 'tower2'], ['tower_up2', 'tower2', 'tower3'],
-  ['hideout_in', 'gamecorner', 'hideout1'], ['hideout_down', 'hideout1', 'hideout2'],
-  ['silph_up1', 'silph1', 'silph2'], ['silph_up2', 'silph2', 'silph3'],
-  ['mansion_up', 'mansion1', 'mansion2'],
+  ...FLOOR_LINKS.filter((l) => !l[3]).map(([id, a, b]) => [id, a, b, id === 'unknown' ? 'champion' : undefined]),
 ].map(([id, a, b, gate]) => ({ id, a, b, gate }));
 
 // Buildings entered from a parent area. The link id is the interior's id.
@@ -106,12 +101,14 @@ const DOORS = {
   k_fuchsia: ['fuch_center', 'fuch_mart', 'fuch_gym', 'warden_house'], k_saffron: ['saff_center', 'saff_mart', 'saff_gym', 'dojo', 'silph1'],
   k_cinnabar: ['cin_center', 'cin_mart', 'cin_gym', 'cin_lab', 'mansion1'], world: ['vir_gym'],
 };
-for (const [a, list] of Object.entries(DOORS)) for (const b of list) LINKS.push({ id: b, a, b, door: true });
+for (const [a, list] of Object.entries(DOORS)) for (const b of list) LINKS.push({ id: b, a, b: FLOOR_LINKS.find((l) => l[0] === b)?.[2] || b, door: true });
 export const LINK = Object.fromEntries(LINKS.map((l) => [l.id, l]));
 // Links whose far side is cut off by an obstacle until a flag is set. Routing avoids them until then.
 // Each road has its own Snorlax, so the guide prefers the one already cleared.
 LINK.route15.via = 'snorlax'; LINK.route15.clear = 'b_fuch_lax_e'; LINK.route15.alt = 'b_fuch_lax_w';
 LINK.route18.via = 'snorlax'; LINK.route18.clear = 'b_fuch_lax_w'; LINK.route18.alt = 'b_fuch_lax_e';
+for (const f of Object.values(FLOORS)) if (f.prevId !== 'world') AREA_INFO[f.id].parent = f.prevId;
+AREA_INFO.k_indigo.parent = 'victoryroad_3f';
 for (const l of LINKS) {
   const c = AREA_INFO[l.b], p = AREA_INFO[l.a];
   if (c && !c.parent && l.a !== 'world') c.parent = l.a;

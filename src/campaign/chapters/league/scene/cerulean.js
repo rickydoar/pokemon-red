@@ -9,6 +9,7 @@ import { Mesh3 } from '../../../../hd/cave/geo.js';
 import { crystalMat } from '../../../../hd/cave/mats.js';
 import { crystal, cluster, stalagmite, boulder, shard } from '../../../../hd/cave/forms.js';
 import * as fx from '../../../../hd/cave/fx.js';
+import { lower } from '../floors/ceruleancave/scene.js';
 import { lampPost } from '../../../../hd/cave/props.js';
 import { stoneRing } from '../../../../hd/cave/relics.js';
 import { CERULEAN } from '../layout/cerulean.js';
@@ -35,6 +36,7 @@ function build(ctx) {
   for (const [x, z, r] of D.roam || []) ctx.take(x, z, r);
   A.circ(SP.notes[0], SP.notes[1], 0.7);
   A.circ(SP.relic[0], SP.relic[1], 1.2);
+  lower.collide(A);
   if (G.noRender) return;
 
   A.cam = { pitch: 0.88, dist: 16, maxDist: 24, minPitch: 0.4 };
@@ -64,12 +66,8 @@ function build(ctx) {
 
   // ------------------------------------------------------------ entrance
   const [ex, ez] = CERULEAN.entry;
+  const way = lower.build(C, CERULEAN.entry); // the stair up to 2F
   {
-    const door = fx.opening(C.U, new THREE.CircleGeometry(4, 32), 1, 0xffe2b0);
-    door.position.set(ex, 2.2, ez + 15); door.rotation.y = Math.PI; door.scale.set(1.2, 1, 1); C.extra.push(door);
-    C.lightAt(ex, 3, ez + 11, 0xffd8a0, 3, 16); C.lightAt(ex, 2.5, ez + 4, 0xffd8a0, 0.8, 9);
-    C.halo(ex, 2.5, ez + 13, 7, 0xffd8a0, 0.4);
-    C.beamL.push({ a: [ex, 4, ez + 15], b: [ex, 0.3, ez - 2], r0: 2.5, r1: 4, col: 0xffd8a0, k: 0.08, fade: 0.8 });
     for (const s of [-1, 1]) {
       const [lx, lz] = out(ex + s * 1, ez + 1, s > 0 ? 0.75 : Math.PI - 0.75, 0.6);
       // off the floor, so the post needs no collider of its own
@@ -197,7 +195,9 @@ function build(ctx) {
   const U = caveUniforms([mx, mz], [SX, SZ, SR]);
   const gemMat = crystalMat({ ...C.U });
   const orbit = sanctum.orbit(gemMat); A.scene.add(orbit.obj);
+  way.core(A.scene, U);
   adapt(A.scene, U);
+  way.add();
   A.scene.add(makeWater(T, WATER_Y, C.U, U));
   const vein = makeVein(T.way, U); A.scene.add(vein.mesh, makeWisps(vein.curve, vein.len, U));
   A.scene.add(makeSigil(mx, mz, sanctum.sigil, U, [SX, SZ, SR]));

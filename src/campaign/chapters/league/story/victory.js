@@ -2,6 +2,8 @@ import { nameOf } from '../../../../data.js';
 import { VICTORY } from '../layout/victory.js';
 import { stage } from './kit.js';
 import { pennant } from './quest.js';
+import { VR2 } from '../floors/victoryroad/layout.js';
+import { movingUp } from '../floors/victoryroad/moved.js';
 
 const A = 'victoryroad', P = VICTORY.spots;
 const DIRS = { north: [0, -1], east: [1, 0], south: [0, 1], west: [-1, 0] };
@@ -14,6 +16,7 @@ function seen(dir, yaw) {
 }
 
 export function install(api) {
+  api = movingUp(api);
   const { G, say, flag, mark } = api, K = stage(api);
 
   // Strength can never be missing for good.
@@ -23,7 +26,7 @@ export function install(api) {
   };
   api.npc(A, 'lg_sapper', 'Sapper Dunn', 'mason', P.sapper, { talk: async () => {
     if (!api.count('hm_strength')) return lendStrength('Sapper Dunn');
-    await say('Sapper Dunn', flag('lg_vr2') ? 'Both barriers down. You\'ve got the makings of a sapper yourself.'
+    await say('Sapper Dunn', flag('lg_vr2') ? 'Both barriers down. You\'ve got the makings of a sapper yourself. Two more floors to climb, mind.'
       : 'The old League builders sealed this road with stone barriers. Each one drops when boulders rest on its floor switches.',
     'Follow the grooves. The true groove runs clean all the way to a switch. The decoys end in rubble.');
   } });
@@ -107,7 +110,7 @@ export function install(api) {
     `At eye level, still dusty from the chisel: "${G.S.rival} was here first."`));
 
   K.legend({
-    area: A, key: 'lg_moltres', id: 'moltres', lv: 50, at: P.moltres, biome: 'volcano', wake: 'moltres', lift: 0.12, scale: 1.5,
+    area: VR2.id, key: 'lg_moltres', id: 'moltres', lv: 50, at: VR2.spots.moltres, biome: 'volcano', wake: 'moltres', lift: 0.12, scale: 1.5,
     moves: 'flamethrower airslash ancientpower hurricane',
     intro: ['Heat rolls off the perch in waves. Wings of living flame unfold above you.', 'Moltres, the legendary bird of fire, lets out a piercing cry!'],
     prompt: 'Challenge Moltres?',

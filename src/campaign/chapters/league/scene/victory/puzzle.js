@@ -17,7 +17,7 @@ const quiet = () => clock.skip || G.noRender;
 const fx = (A) => (quiet() ? null : A.fx);
 
 /** A chunky trial boulder: a chiselled monolith bound with bronze and marked on its crown. */
-function trialBoulder(K, ch = -1, s = 1, seed = 1) {
+export function trialBoulder(K, ch = -1, s = 1, seed = 1) {
   const R = rng(seed * 97), n = 8, rot = PI / 8 + (R() - 0.5) * 0.3;
   const ol = ngon(n, rot).map(([u, v]) => { const k = 0.93 + R() * 0.12; return [u * k, v * k]; });
   const prof = [[-0.1, 0.86, 0.55], [0.3, 1.14, 0.72], [0.95, 1.22, 0.92], [1.45, 1.08, 1.05], [1.78, 0.74, 1.15]];
@@ -99,7 +99,7 @@ function stoneGate(K, hw, chans, gch) {
   }
 }
 
-function plate(K, ch, worn = false) {
+export function plate(K, ch, worn = false) {
   surf(K, worn ? 0xa89c90 : PAL.stoneL); K.lathe(0, -0.2, 0, [[1.08, 0, 0.7], [1.08, 0.32], [1.0, 0.38], [0, 0.38]], 8, OCT);
   surf(K, worn ? 0x6a6470 : 0x5a5678); K.lathe(0, 0.185, 0, [[0.84, 0], [0, 0]], 8, OCT);
   metal(K, worn ? 0x7a6450 : PAL.bronze); K.lathe(0, 0.18, 0, [[0.95, 0], [0.93, 0.03], [0.85, 0.03], [0.83, 0]], 8, OCT);

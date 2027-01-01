@@ -308,7 +308,7 @@ async function open(browser, url, q, track) {
 const mb = (b) => (b / 1e6).toFixed(1), k = (n) => Math.round(n / 1000);
 const pad = (v, n) => String(v).padStart(n), padr = (v, n) => String(v).padEnd(n);
 const median = (a) => { const s = [...a].sort((x, y) => x - y); return s.length % 2 ? s[s.length >> 1] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2; };
-const stepOf = (id) => step || (id === 'ceruleancave' ? 'after' : STEPS.find((s) => s.chapter === AREA_INFO[id]?.chapter)?.flag || 'cut');
+const stepOf = (id) => step || (id.startsWith('ceruleancave') ? 'after' : STEPS.find((s) => s.chapter === AREA_INFO[id]?.chapter)?.flag || 'cut');
 const res = { url: base, size: [W, H] };
 if (shots) fs.mkdirSync(shots, { recursive: true });
 const shoot = async (S, name) => { if (!shots) return; await S.ev(() => BENCH.shot()); await S.page.screenshot({ path: path.join(shots, name + '.png') }); };

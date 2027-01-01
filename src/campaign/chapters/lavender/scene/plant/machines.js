@@ -1,6 +1,13 @@
-import { C, PX, PI, HP, TAU, Q, seg, cnt, conc, paint, steel, glow, plain, bx, strut, ring, disc, alongX, quadZ, insulator, cable, pipe, valve, gauge, girder, ivy, vine, clump, shrub, weeds, drum, mul } from './kit.js';
+import { C, PX, PI, HP, TAU, Q, seg, cnt, conc, paint, steel, glow, plain, bx, strut, ring, disc, alongX, quadZ, insulator, cable, pipe, valve, gauge, girder, drum, mul } from './kit.js';
+import * as kit from './kit.js';
 
 // Machinery filling the cut-outs of the yard. Each builder works in a frame centred on its footprint.
+
+// Indoors the same machines stand without overgrowth.
+let bare = false;
+export const indoors = (fn) => { bare = true; try { return fn(); } finally { bare = false; } };
+const growth = (f) => (...a) => { if (!bare) f(...a); };
+const ivy = growth(kit.ivy), vine = growth(kit.vine), clump = growth(kit.clump), shrub = growth(kit.shrub), weeds = growth(kit.weeds);
 
 const W = (K, x, y, z) => K.world(x, y, z).toArray();
 
@@ -305,7 +312,8 @@ function pipes(P, hw, hd, v) {
   return { h: 4.2, tops: [] };
 }
 
-const KINDS = { turbine, coil, transformer, pipes };
+export const KINDS = { turbine, coil, transformer, pipes };
+export { pad as machinePad, console_ as controlDesk };
 
 export function buildMachines(P, list) {
   const seen = {};

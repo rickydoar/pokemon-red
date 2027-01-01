@@ -308,7 +308,7 @@ function serviceLift(room) {
 let door = null;
 function build(ctx) {
   const { D } = ctx, hall = paintHall(MAZE, { field: '#3e4460', pad: '#c0c6d4', edge: '#e04a40' });
-  const lift = D.portals.hideout_down, [, hz0] = MAZE.hall;
+  const lift = D.portals.hideout_down3, [, hz0] = MAZE.hall;
   const room = createBase(ctx, {
     seed: 23, rooms: ROOMS, spinCol: 0x40a0ff, tall: 4,
     pal: { wall: 0x70768e, panel: 0x8e94ac, dark: 0x363a50, floor: '#646a80', lamp: 0xffd8c8 },
@@ -359,8 +359,8 @@ function build(ctx) {
   const { B, K, A } = room;
 
   // ---- lift hall
-  deckLift(room, lift.x, ROOMS.lift[3], 'B1');
-  stencil(B, 'B2F', 0, 26.5, 4, 1.5, '#e8e4dc');
+  deckLift(room, lift.x, ROOMS.lift[3], 'B3');
+  stencil(B, 'B4F', 0, 26.5, 4, 1.5, '#e8e4dc');
   hazardFlat(K, 0, 0.012, 23.6, 6, 0.5);
   for (const s of [-1, 1]) {
     K.m(C.dark, M.metal); K.box(s * 3.45, 1.3, 23.6, 0.8, 2.6, 0.8, { b: 0.06 });

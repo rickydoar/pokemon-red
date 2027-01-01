@@ -69,7 +69,7 @@ function waterGeometry(S) {
   return M.geometry();
 }
 
-function waterMat(U) {
+export function waterMat(U, srcX = FALL_X) {
   return shader({
     uniforms: { ...U, uIce: { value: iceTexture() } }, vertexColors: true, transparent: true, side: THREE.DoubleSide,
     vertexShader: COMMON + /* glsl */`
@@ -131,7 +131,7 @@ function waterMat(U) {
           float streak = smoothstep(.6,.66,n1*.45+n2*.4+n3*.15);
           float lace = smoothstep(.35,.8,cl.r)*smoothstep(.4,.6,n2);
           float edge = 1.-smoothstep(.05,.2+n2*.45,dep);
-          float src = 1.-smoothstep(${(FALL_X + 2).toFixed(1)}, ${(FALL_X + 12).toFixed(1)}, p.x+(n1-.5)*6.);
+          float src = 1.-smoothstep(${(srcX + 2).toFixed(1)}, ${(srcX + 12).toFixed(1)}, p.x+(n1-.5)*6.);
           float wake = smoothstep(.25,.6,vK+(n2-.5)*.8+(n3-.5)*.4);
           float surge = uFlow.w*smoothstep(.4,.6,n2);
           float foam = max(max(streak*.6, lace*.5), max(max(edge, src), max(wake, surge)));

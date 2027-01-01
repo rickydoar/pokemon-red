@@ -3,21 +3,33 @@ import { AREAS } from '../../../registry.js';
 import { F, DOORS, has, hasKey, freed } from '../layout/plan.js';
 import { AT1, AT2, AT3, P2 } from '../layout/silph.js';
 import { goal, act } from './util.js';
+import { floorsOf } from '../../../dungeons/floors.js';
+import { AREAS as ADDED, directory } from '../floors/silph/index.js';
 
 // The occupation of Silph Co.
 
 const held = () => !freed();
 const inside = (a) => G.mode === 'play' && G.area?.id === a;
 const open = (id) => has('b_' + id) || freed();
+const TOWER = floorsOf('silph');
+// A hint for the added floor the player stands on.
+const HINT = { silph_9f: 'Optional: an employee in the nap room to the west can heal your team' };
+const climb = (t, area, at, o = {}) => {
+  const here = G.mode === 'play' && G.area?.id, D = ADDED[here];
+  if (!D) return goal(t, area, at, o);
+  const door = D.plan.mainDoor, no = TOWER.indexOf(here) + 1;
+  if (door && !open(door.id) && TOWER.indexOf(area) > TOWER.indexOf(here)) return goal(`Unlock the way up on ${no}F`, here, door.at, o);
+  return goal(t, area, at, { ...o, side: o.side || HINT[here] || '' });
+};
 
 export function silphGoal() {
-  if (has(F.giovanni)) return goal('Speak with the Silph president', 'silph3', AT3.president);
-  if (!hasKey()) return goal('Find the Card Key in Silph Co.', 'silph1', AT1.cardkey, { side: inside('silph1') ? 'A warp pad in the west office leads to security' : '' });
-  if (!open('saff_door1')) return goal('Unlock the way upstairs', 'silph1', DOORS.saff_door1, { r: 0.8 });
-  if (!has(F.rival)) return goal('Climb the Silph Co. tower', 'silph2', AT2.rival);
-  if (!open('saff_door4')) return goal('Unlock the way to the top floor', 'silph2', DOORS.saff_door4, { r: 0.8 });
-  if (!open('saff_door5')) return goal('Reach the executive floor', 'silph3', DOORS.saff_door5, { r: 0.8, side: has(F.lapras) || !inside('silph2') ? '' : 'Optional: someone needs help in the care wing' });
-  return goal('Stop Giovanni and free the president', 'silph3', AT3.giovanni);
+  if (has(F.giovanni)) return goal('Speak with the Silph president on 11F', 'silph3', AT3.president);
+  if (!hasKey()) return goal('Find the Card Key on 1F of Silph Co.', 'silph1', AT1.cardkey, { side: inside('silph1') ? 'A warp pad in the west office leads to security' : '' });
+  if (!open('saff_door1')) return goal('Unlock the way up to 2F', 'silph1', DOORS.saff_door1, { r: 0.8 });
+  if (!has(F.rival)) return climb('Climb to the Research Wing on 7F', 'silph2', AT2.rival);
+  if (!open('saff_door4')) return goal('Unlock the way up to 8F', 'silph2', DOORS.saff_door4, { r: 0.8 });
+  if (!open('saff_door5')) return climb('Reach the president\'s office on 11F', 'silph3', DOORS.saff_door5, { r: 0.8, side: has(F.lapras) || !inside('silph2') ? '' : 'Optional: someone needs help in the care wing' });
+  return goal('Stop Giovanni on 11F and free the president', 'silph3', AT3.giovanni);
 }
 
 export default function silphStory(api) {
@@ -33,13 +45,13 @@ export default function silphStory(api) {
   }
 
   // The occupation theme gives way to the city's once the building is free.
-  for (const a of ['silph1', 'silph2', 'silph3']) for (const z of AREAS[a].zoneList) Object.defineProperty(z, 'music', { get: () => (freed() ? 'city' : 'hideout'), configurable: true });
+  for (const a of TOWER) for (const z of AREAS[a].zoneList) Object.defineProperty(z, 'music', { get: () => (freed() ? 'city' : 'hideout'), configurable: true });
 
-  // ---------- lower floors ----------
+  // ---------- 1F ----------
   staff('silph1', 'saff_desk', 'Receptionist', 'clerk', AT1.desk,
     ['Welcome to Silph Co. Please keep your voice down and your hands where the men in black can see them.', 'They sealed the stairs with our own security shutters. The spare Card Key is in the security office, but that room only has a warp pad now. Try the west office.'],
-    ['Welcome to Silph Co.! Every floor is open and nobody is confiscating staplers.', 'The express lift on the top floor runs straight back to the street, if you ever need it.'], { r: 3.6 });
-  api.spot('silph1', 'saff_board', 'Read directory', AT1.board, () => say('', 'SILPH CO. DIRECTORY. Lower floors: reception, sales, canteen, archives. Middle floors: research and care. Top floor: executive suites.', freed() ? 'A fresh note is pinned below: "Thank you, {name}!"' : 'Someone has scrawled "UNDER NEW MANAGEMENT" across it in red marker.'));
+    ['Welcome to Silph Co.! Every floor is open and nobody is confiscating staplers.', 'The staff lift in the main hall stops on all eleven floors now. And the express lift on 11F runs straight back to the street.'], { r: 3.6 });
+  api.spot('silph1', 'saff_board', 'Read directory', AT1.board, () => say('', ...directory(), freed() ? 'A fresh note is pinned below: "Thank you, {name}!"' : 'Someone has scrawled "UNDER NEW MANAGEMENT" across it in red marker.'));
   grunt('silph1', 'saff_g1', AT1.grunt1, [['raticate', 34], ['golbat', 35]], 'Visitor? Sign in here. Under "purpose of visit" write "losing".', 'I\'m putting this down as a scheduling conflict.', { must: 7 });
   grunt('silph1', 'saff_g2', AT1.grunt2, [['arbok', 34], ['machoke', 35]], 'This hallway is Rocket property. So is the carpet. Especially the carpet.', 'Fine. Walk on the carpet. See if I care.', { look: 'rocket2' });
   sci('silph1', 'saff_s1', 'Researcher Pell', 'researcher', AT1.sci1, [['magneton', 35], ['electrode', 35]], 'Team Rocket doubled my research budget! Ethics were a line item anyway.', 'My hypothesis was… flawed.', 'I\'ve gone back to honest work. The coffee is worse, but I sleep better.', { must: 9 });
@@ -51,7 +63,7 @@ export default function silphStory(api) {
     'Free soup for the hero of Silph! Well, it would be free. We\'re out of soup.');
   api.pickup('silph1', F.cardkey, AT1.cardkey, 'cardkey', 1, { when: () => !flag(F.cardkey) && !hasKey(), label: 'Take Card Key' });
 
-  // ---------- research floors ----------
+  // ---------- 7F ----------
   staff('silph2', 'saff_w4', 'Lab Assistant', 'aide', AT2.worker4,
     ['The only way to the east wing is the warp pad in the meeting room. We designed it that way for "synergy".', 'A spiky-haired kid stormed through here an hour ago. Very rude. Very strong.'],
     'We\'re voting on whether to keep the warp pads. Half the staff voted from the wrong room.');
@@ -96,11 +108,10 @@ export default function silphStory(api) {
     await say('Carer Mina', 'Psst! Over here, in the care wing to the west! Please, I need your help!');
   }, () => !flag(F.lapras));
 
-  // ---------- executive floor ----------
+  // ---------- 11F ----------
   api.npc('silph3', 'saff_sec', 'Secretary', 'beauty', AT3.secretary, { talk: async () => {
     if (freed()) return say('Secretary', 'The president hasn\'t stopped talking about you. I\'ve had to pencil "gratitude" into his calendar.');
-    await say('Secretary', 'Their boss took the president into the boardroom. You can only get in through the teleport room, past the west offices.', 'Here, let me patch up your team. It\'s the least I can do.');
-    api.heal();
+    await say('Secretary', 'Their boss took the president into the boardroom. You can only get in through the teleport room, past the west offices.');
   } });
   staff('silph3', 'saff_w5', 'Accountant', 'oldman', AT3.worker5,
     ['They asked me to launder money. I told them I only do spreadsheets.'],

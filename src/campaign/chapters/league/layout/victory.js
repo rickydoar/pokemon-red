@@ -28,7 +28,7 @@ export const VICTORY = {
   ],
   // a third boulder that simply blocks a side tunnel
   sideBoulder: { id: 'lg_vrb4', at: [-30, 2], push: [0, -3] },
-  ember: [-46, -30, 10],
+  ember: [-46, -30, 10], // Moltres' old roost. `spots.moltres` still places its perch
   spots: {
     sapper: [4, 54, -1.2],
     t1: [2.2, 45, W],
@@ -49,6 +49,7 @@ const ENC_DEEP = [['machoke', 44, 48, 3], ['golem', 45, 48, 2], ['golbat', 44, 4
 export default {
   name: 'Victory Road', sub: 'The final trial beneath the mountain', biome: 'cave', music: 'cave', habitat: 'cave', cave: true,
   center: 'v_center', spotLook: 'cave',
+  liftAt: [-2, 56, E], // where the hoist from 3F sets the player down
   shell: { floor: 0x8a7a68, wall: 0x6e625a, trim: 0x4a403a, bg: 0x0c0a0a },
   ground: [
     room(0, 56, 8), { path: [[0, 56], [0, 63]], w: 3, sharp: true },
@@ -74,12 +75,12 @@ export default {
   trails: [
     { id: 'lg_vrloop', kind: 'loop', w: 3, pts: [[6, 56], [18, 52], [24, 42], [18, 35], [8, 33]], name: 'Echo Gallery', sub: 'Every footstep comes back twice' },
     { id: 'lg_vrcache', kind: 'spur', w: 2.2, sharp: true, pts: [[-17, 2], [-30, 2], [-34, 2], [-39, 3, 6]], name: 'Sealed Cache', sub: 'Supplies left by an earlier expedition' },
-    { id: 'lg_vrember', kind: 'spur', w: 3, pts: [[-5, -20], [-18, -24], [-30, -22], [-38, -28], [-46, -30, 10]], name: 'Ember Roost', sub: 'The air shimmers with heat', goalR: 9 },
+    { id: 'lg_vrember', kind: 'spur', w: 3, pts: [[-5, -20], [-18, -24], [-30, -22], [-38, -28], [-46, -30, 10]], name: 'Abandoned Roost', sub: 'Warm ashes and an empty nest', goalR: 9 },
     { id: 'lg_vrshrine', kind: 'spur', w: 3, pts: [[4, -45], [14, -48], [24, -46, 6]], name: 'Hall of Names', sub: 'Every challenger carved a mark here' },
   ],
   exits: {
     victory_s: { at: VICTORY.south, yaw: N, back: 4, r: 2, label: 'Leave for Route 23' },
-    victory_n: { at: VICTORY.north, yaw: S, back: 4, r: 2, label: 'Climb to Indigo Plateau' },
+    victory_up1: { at: VICTORY.north, yaw: S, back: 4, r: 2, floorLabel: 'Climb to 2F · Cinder Gallery' },
   },
   zones: [
     { id: 'lg_vr_low', name: 'Victory Road', sub: 'The final trial beneath the mountain', ground: [{ rect: [0, 40, 80, 35] }], enc: ENC },
@@ -94,7 +95,7 @@ export default {
     { id: 'lg_f_deep', at: [26, 0], item: 'ultraball', n: 5, hide: 'crystal' },
     { id: 'lg_f_names', at: [26, -49], item: 'rarecandy', n: 2, hide: 'mound' },
   ],
-  keep: keepClear([VICTORY.spots, VICTORY.puzzles.flatMap((p) => p.boulders.flatMap((b) => [b.at, b.to]))], 2.5),
+  keep: keepClear([VICTORY.spots, [-5.5, 57.5], VICTORY.puzzles.flatMap((p) => p.boulders.flatMap((b) => [b.at, b.to]))], 2.5),
   blocks: [
     ...VICTORY.puzzles.map((p) => block({ id: p.id, kind: 'gate', look: 'stonegate', at: p.gate, r: 2.2, box: [p.hw + 1, 0.7], until: p.flag, label: 'Inspect barrier', puzzle: p.id })),
     block({ id: VICTORY.sideBoulder.id, kind: 'strength', at: VICTORY.sideBoulder.at, r: 2.2, box: [3.2, 1], push: VICTORY.sideBoulder.push, yaw: -Math.PI / 2 }),

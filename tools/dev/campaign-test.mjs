@@ -7,7 +7,11 @@ export default async ({ eval: ev, step }) => {
   await step(0.2);
   await ev(async (from) => {
     Object.assign(DBG.G, { autoDialog: true, autoBattle: true, autoChoice: 0, noRender: true, noEnc: true }); DBG.clock.skip = true;
-    DBG.stage(from); await DBG.adv(1);
+    // a step whose goal lies deep in a dungeon starts on that dungeon's first floor
+    const { DUNGEONS, FLOORS } = await import('/src/campaign/dungeons/floors.js');
+    const { debugStage } = await import('/src/campaign/debug.js');
+    const f = FLOORS[debugStage(from).area];
+    DBG.stage(from, f?.index && !DUNGEONS[f.dungeon].out ? { area: DUNGEONS[f.dungeon].ids[0] } : undefined); await DBG.adv(1);
   }, from);
   let last = '', stuck = 0, same = 0; const seen = new Set();
   for (let i = 0; i < 1500; i++) {

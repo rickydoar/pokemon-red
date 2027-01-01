@@ -1,3 +1,4 @@
+import floorScenes from './floors/scene.js';
 import route from './scene/route.js';
 import plant from './scene/plant.js';
 import tunnel from './scene/tunnel.js';
@@ -13,4 +14,5 @@ export default {
   k_lavender: town,
   fuji_house: fuji,
   ...tower,
+  ...floorScenes,
 };

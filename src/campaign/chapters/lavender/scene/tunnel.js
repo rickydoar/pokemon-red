@@ -9,15 +9,16 @@ import { lightUniforms, createLighting } from './tunnel/light.js';
 
 // Rock Tunnel: an old mine driven through rough granite, seen from above with the near walls cut down.
 
-export default {
+/** Scenery of one floor of Rock Tunnel. */
+export const tunnelScene = (plan, pillars, furnish, seed) => ({
   shell: false, doors: false,
   build({ A, D }) {
-    const look = D.look, P = makePlan(D);
-    P.pillars = TUNNEL.pillars;
-    const C = new TunnelScene(A, P, look);
+    const look = D.look, P = plan(D);
+    P.pillars = pillars;
+    const C = new TunnelScene(A, P, look, seed);
     const U = lightUniforms(A.light.env.sunDir);
     const shell = buildShell(C.shell, P, look);
-    dress(C, shell);
+    furnish(C, shell);
     C.finish(U);
     const light = createLighting(A, D, U);
 
@@ -42,4 +43,6 @@ export default {
     A.onEvent = (name) => { if (name === 'light') light.event(); };
     A.updaters.push((dt, t, cam) => { aim(cam); light.update(dt, t); for (const u of C.ups) u(dt, t, cam); });
   },
-};
+});
+
+export default tunnelScene(makePlan, TUNNEL.pillars, dress);

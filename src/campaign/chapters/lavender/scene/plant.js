@@ -1,14 +1,15 @@
 import * as THREE from 'three';
-import { rng, smooth, lerp } from '../../../../core.js';
+import { rng, lerp } from '../../../../core.js';
 import { ISLAND, PLANT, plantGround, plantFinds } from '../layout/plant.js';
 import { zapdosHere } from '../layout/flags.js';
 import { Kit, Q } from './plant/kit.js';
 import { plantUniforms, plantMat, fenceMat, signMat } from './plant/mat.js';
 import { buildHall } from './plant/hall.js';
 import { buildMachines } from './plant/machines.js';
-import { buildFloor, buildDais, buildPerimeter, buildClutter, buildOutside, buildFrame } from './plant/yard.js';
+import { buildFloor, buildPerimeter, buildClutter, buildOutside, buildFrame } from './plant/yard.js';
 import { buildLanding, buildNotice, makeSigns } from './plant/landing.js';
 import { makeFx } from './plant/fx.js';
+import { makeApproach, buildEntry } from './plant/entry.js';
 
 // Scenery of the abandoned Power Plant on its island in k_route9.
 
@@ -46,17 +47,9 @@ export default {
 
   build(ctx) {
     const { A, D, F } = ctx, T = F.height, site = makeSite(T);
-    const [dx, dz, dr] = PLANT.dais, daisH = 0.3;
+    const [dx, dz, dr] = PLANT.court, daisH = 0;
     const floor = (x, z) => (site.covers(x, z) ? site.y(x, z) : T(x, z));
     const daisY = floor(dx, dz);
-
-    // Walk on the deck and step up onto the dais.
-    const base = A.ground;
-    A.ground = (x, z) => {
-      if (x < site.ramp.x0 || !site.covers(x, z)) return base(x, z);
-      const d = Math.hypot(x - dx, z - dz);
-      return d < dr + 0.4 ? Math.max(site.y(x, z), daisY + daisH * smooth(dr + 0.4, dr - 0.6, d)) : site.y(x, z);
-    };
 
     // Keep the terrain's grass from poking through the deck.
     if (F.B) {
@@ -72,19 +65,26 @@ export default {
       if (F.uniforms?.uFieldB) F.uniforms.uFieldB.value.needsUpdate = true;
     }
 
-    const keep = [...Object.values(PLANT.spots), ...plantFinds.map((f) => f.at), PLANT.gate, PLANT.landing];
-    const signs = makeSigns(), S = new Kit(5), M = new Kit(6), Fk = new Kit(7);
+    const keep = [...Object.values(PLANT.spots), ...PLANT.kept, ...plantFinds.map((f) => f.at), PLANT.gate, PLANT.landing];
+    const signs = makeSigns({}, 1280), S = new Kit(5), M = new Kit(6), Fk = new Kit(7);
     const kits = { hall: new Kit(11), yard: new Kit(12), mach: new Kit(13), out: new Kit(14) };
     // The hall stands a step above the deck; higher ground behind its front wall stays hidden inside.
     let hallTop = -Infinity;
     for (let x = -1; x <= 1; x += 0.25) for (let z = -1; z <= 1; z += 0.5) hallTop = Math.max(hallTop, T(PLANT.hall.x + (x * PLANT.hall.w) / 2, PLANT.hall.z + (z * PLANT.hall.d) / 2) - (z < 0.5 ? 2.5 : 0));
 
+    const frontY = floor(dx, site.z0), hallY = Math.max(hallTop + 0.1, frontY + 0.3);
+    const entry = makeApproach(dx, site.z0, hallY + 0.1 - frontY);
+
+    // Walk on the deck and up the steps to the great door.
+    const base = A.ground;
+    A.ground = (x, z) => (x < site.ramp.x0 || !site.covers(x, z) ? base(x, z) : site.y(x, z) + entry.h(x, z));
+
     const P = {
       A, D, site, terrain: T, floor, waterY: ctx.WATER_Y ?? -0.9, K: kits.hall, F: Fk, M,
-      hall: PLANT.hall, hallY: Math.max(hallTop + 0.1, floor(PLANT.hall.x, site.z0) + 0.3),
-      yard: PLANT.yard, cx: dx, dais: PLANT.dais, daisH, zapdos: PLANT.spots.zapdos,
+      hall: PLANT.hall, hallY, entry,
+      yard: PLANT.yard, cx: dx, dais: PLANT.court, daisH, zapdos: PLANT.door,
       anchors: {}, arcs: [], glows: [], lamps: [], sparks: [], steam: [],
-      clear: (x, z, r) => keep.every(([a, b]) => Math.hypot(a - x, b - z) > r + 1.2),
+      clear: (x, z, r) => !(Math.abs(x - dx) < 6 + r && z < -22) && keep.every(([a, b]) => Math.hypot(a - x, b - z) > r + 1.2),
       open: (x, z, r) => D.walk.d(x, z, 6) < -r && Math.hypot(x - dx, z - dz) > dr + r,
       sign(key, x, y, z, w, h) {
         const [u0, v0, u1, v1] = signs.uv[key];
@@ -98,7 +98,7 @@ export default {
     // apron between deck and hall
     { const h = PLANT.hall, zf = h.z + h.d / 2, y = floor(h.x, site.z0); P.K.mat(0x8c8884, 'plain', 7); P.K.box(h.x, (y + P.hallY) / 2 - 0.5, zf + 0.3, h.w, P.hallY - y + 1, 1.4, { b: 0.05 }); }
     P.K = kits.mach; P.machines = buildMachines(P, PLANT.machines);
-    P.K = kits.yard; buildDais(P); buildPerimeter(P, PLANT.gate); buildClutter(P);
+    P.K = kits.yard; buildEntry(P, entry); buildPerimeter(P, PLANT.gate); buildClutter(P);
     buildFloor(P);
     P.K = kits.out; const free = buildOutside(P, PLANT.gate); buildFrame(P); buildLanding(P, PLANT.landing); buildNotice(P, PLANT.spots.notice);
 

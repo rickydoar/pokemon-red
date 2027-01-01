@@ -15,33 +15,45 @@ import { planCuts, buildWays, buildPads, shutter, shutterFrames } from './featur
 import { furnish } from './place.js';
 import { ROOMS, dressPanels } from './rooms.js';
 import { dressOccupation } from './rocket.js';
+import { DUNGEONS, FLOORS as TABLE } from '../../../../dungeons/floors.js';
 
 // Generates the interior of one Silph Co. floor from its plan.
 
-const NOS = ['1F', '6F', '11F'];
-const FLOORS = [
-  { tall: 4.6, drop: 1.2, core: 0x8e9bb0, coreTop: 0x56647e, trim: C.blue, dado: 0xb8c8dc, sun: 0xfff0d0, coreGlow: 0x60b0ff, coreKinds: ['garden', 'garden', 'vent', 'pillar', 'sky', 'duct'], leaf: ['green', 'cool'], air: 0xb8d4ec, haze: 0.18, lit: 0.05, calm: 0x70c8ff },
-  { tall: 4.6, drop: 26, core: 0x8494aa, coreTop: 0x46546e, trim: 0x2f7a9a, dado: 0xb4ccd8, sun: 0xf0f6ff, coreGlow: 0x50e0d0, coreKinds: ['vent', 'duct', 'duct', 'grid', 'sky', 'pillar'], leaf: ['cool', 'green'], air: 0xb4cce8, haze: 0.35, lit: 0.08, calm: 0x60e0e8 },
-  { tall: 5.0, drop: 60, core: 0x9a94a0, coreTop: 0x3e4660, trim: C.navy, dado: 0xc8c0b4, sun: 0xffd8a0, coreGlow: 0xffc860, coreKinds: ['garden', 'pool', 'garden', 'pillar', 'sky'], leaf: ['ginkgo', 'green', 'warm'], air: 0xe8c8c0, haze: 0.45, lit: 0.25, calm: 0xffc870 },
-];
+const TOWER = DUNGEONS.silph.floors;
+const NOS = TOWER.map((f) => f.floor);
+// Looks of the three original floors. Added floors pass their own `theme`.
+const STYLES = {
+  silph1: { sky: 0, seed: 101, key: 0xfff2e0, tall: 4.6, drop: 1.2, core: 0x8e9bb0, coreTop: 0x56647e, trim: C.blue, dado: 0xb8c8dc, sun: 0xfff0d0, coreGlow: 0x60b0ff, coreKinds: ['garden', 'garden', 'vent', 'pillar', 'sky', 'duct'], leaf: ['green', 'cool'], air: 0xb8d4ec, haze: 0.18, lit: 0.05, calm: 0x70c8ff },
+  silph2: { sky: 1, seed: 118, key: 0xf4f8ff, tall: 4.6, drop: 26, core: 0x8494aa, coreTop: 0x46546e, trim: 0x2f7a9a, dado: 0xb4ccd8, sun: 0xf0f6ff, coreGlow: 0x50e0d0, coreKinds: ['vent', 'duct', 'duct', 'grid', 'sky', 'pillar'], leaf: ['cool', 'green'], air: 0xb4cce8, haze: 0.35, lit: 0.08, calm: 0x60e0e8 },
+  silph3: { sky: 2, seed: 135, key: 0xffe6c8, tall: 5.0, drop: 60, core: 0x9a94a0, coreTop: 0x3e4660, trim: C.navy, dado: 0xc8c0b4, sun: 0xffd8a0, coreGlow: 0xffc860, coreKinds: ['garden', 'pool', 'garden', 'pillar', 'sky'], leaf: ['ginkgo', 'green', 'warm'], air: 0xe8c8c0, haze: 0.45, lit: 0.25, calm: 0xffc870 },
+};
 
-const envFor = (level) => ({
-  calm: makeEnv({ sunDir: [0.42, 1.0, 0.55], sunColor: [0xfff2e0, 0xf4f8ff, 0xffe6c8][level], sunPower: 1.75, ambSky: [0.56, 0.58, 0.68], ambGround: [0.44, 0.42, 0.44], charFill: [0.1, 0.1, 0.1], cloudShadow: 0, wind: 0.1, shafts: 0, grade: 0.5, fogDensity: 0, vignette: 0.04 }),
-  held: makeEnv({ sunDir: [0.42, 1.0, 0.55], sunColor: 0xe4e6ff, sunPower: 1.3, ambSky: [0.48, 0.5, 0.64], ambGround: [0.42, 0.38, 0.44], charFill: [0.2, 0.18, 0.2], cloudShadow: 0, wind: 0.1, shafts: 0, grade: 0.5, fogDensity: 0, vignette: 0.14, bloom: 1.2 }),
+const envFor = (F) => ({
+  calm: makeEnv({ sunDir: [0.42, 1.0, 0.55], sunColor: F.key || 0xfff2e0, sunPower: 1.75, ambSky: [0.56, 0.58, 0.68], ambGround: [0.44, 0.42, 0.44], charFill: [0.1, 0.1, 0.1], cloudShadow: 0, wind: 0.1, shafts: 0, grade: 0.5, fogDensity: 0, vignette: 0.04 }),
+  held: makeEnv({ sunDir: [0.42, 1.0, 0.55], sunColor: F.heldKey || 0xe4e6ff, sunPower: F.heldPower || 1.3, ambSky: [0.48, 0.5, 0.64], ambGround: [0.42, 0.38, 0.44], charFill: [0.2, 0.18, 0.2], cloudShadow: 0, wind: 0.1, shafts: 0, grade: 0.5, fogDensity: 0, vignette: 0.14, bloom: 1.2 }),
 });
 
-export function buildFloorScene(ctx, { level, AT, order }) {
+/**
+ * theme: overrides for the floor's look. rooms: extra recipes by kind. dress(B, L, F): fixtures placed before furniture.
+ * F.level is the index in the tower, F.no this floor's label ('7F'), F.nos and F.order cover every floor.
+ */
+export function buildFloorScene(ctx, { AT, theme, rooms, dress }) {
   const { A, D } = ctx, t0 = performance.now();
-  const F = { ...FLOORS[level], level, nos: NOS, seed: 101 + level * 17 };
+  const fl0 = TABLE[D.id] || TOWER[0], level = fl0.index;
+  const base = STYLES[fl0.id] || STYLES[level < 4 ? 'silph1' : level < 8 ? 'silph2' : 'silph3'];
+  const F = { ...base, ...(fl0.isNew ? { sky: level < 3 ? 0 : level < 8 ? 1 : 2, drop: 6 + level * 5.4, seed: 200 + level * 23 } : {}), ...theme, level, no: fl0.floor, title: fl0.title, nos: NOS, order: DUNGEONS.silph.ids };
   const L = analyse(D, AT, F.seed);
   const B = new Builder(F.seed, getAtlas());
 
-  planWalls(L, F.tall);
-  planCuts(L, F, order);
+  planWalls(L, F.tall, F.looks);
+  planCuts(L, F, F.order);
   shutterFrames(B, L, D);
   buildWays(B, L, F);
   buildPads(B, L);
-  for (const r of L.rooms) { r.f = furnish(B, r); (ROOMS[r.kind] || ROOMS.office)(r.f, F); }
+  for (const r of L.rooms) r.f = furnish(B, r);
+  if (D.liftAt) L.at(D.liftAt[0], D.liftAt[1])?.disc?.(D.liftAt[0], D.liftAt[1], 1.5, 'arrive');
+  dress?.(B, L, F);
+  for (const r of L.rooms) (rooms?.[r.kind] || ROOMS[r.kind] || ROOMS.office)(r.f, F);
   buildShell(B, L, F);
   for (const r of L.rooms) dressPanels(B, r);
   dressOccupation(B, L, F);
@@ -71,7 +83,7 @@ export function buildFloorScene(ctx, { level, AT, order }) {
   const fl = buildFloor(L, F);
   add(root, fl.geo, floorMat(u, fl.tex, fl.mask), 'floor');
   add(root, B.S, mat, 'shell');
-  add(root, B.W, windowMat(u, skyline(level), 34), 'windows', false, false);
+  add(root, B.W, windowMat(u, skyline(F.sky), 34), 'windows', false, false);
   add(root, B.D, shadeMat(), 'shade', false, false, 1);
   add(root, B.Wa, waterMat(), 'water', false, false, 2);
   if (flora) add(root, flora, floraMat(u, LIGHTS), 'flora', true, true).customDepthMaterial = floraDepth();
@@ -103,7 +115,7 @@ export function buildFloorScene(ctx, { level, AT, order }) {
   }
 
   // ---- state
-  const E = envFor(level), env = A.light.env;
+  const E = envFor(F), env = A.light.env;
   const cCalm = new THREE.Color(F.calm), cHeld = new THREE.Color(0xff3a28), bgC = new THREE.Color(F.air), bgH = new THREE.Color(F.air).multiplyScalar(0.6);
   A.scene.background = new THREE.Color(F.air);
   if (A.light.sun) A.light.sun.shadow.camera.far = 45;
