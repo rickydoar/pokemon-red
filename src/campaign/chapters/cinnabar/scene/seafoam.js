@@ -9,6 +9,7 @@ import { CameraRig } from '../../../../hd/play/camera.js';
 import { cluster } from '../../../../hd/cave/forms.js';
 import { FOAM } from '../layout/seafoam.js';
 import { has } from '../util.js';
+import { legendGone } from '../../../legends/state.js';
 import { BOX, WATER_Y, PITS, PIT_R, makeShape, channelD, runnelD } from './foam-shape.js';
 import { FoamScene } from './foam-scene.js';
 import { landmarks } from './foam-landmarks.js';
@@ -184,12 +185,12 @@ function build(ctx) {
   // ---------- state ----------
   const U = C.U, st = { roost: 1, flare: 0, gust: 0, age: -1 };
   const pits = () => PIT_KEYS.map(has);
-  const flown = () => has('cin_articuno') && !(has('cin_articuno_fled') && has('champion'));
+  const flown = () => legendGone('articuno');
   const dammed = () => has('cin_dammed') || has('b_cin_torrent');
   const apply = () => {
     const f = U.uFlow.value;
-    U.uGate.value.set(smooth(0.1, 0.8, f.x) * (1 - f.z), 1 - torrent.st.pits[0], 1 - torrent.st.pits[1], 0.35 + 0.65 * st.roost + st.gust);
-    U.uDais.value.w = 0.35 + 0.65 * st.roost + st.gust * 1.5;
+    U.uGate.value.set(smooth(0.1, 0.8, f.x) * (1 - f.z), 1 - torrent.st.pits[0], 1 - torrent.st.pits[1], 0.15 + 0.85 * st.roost + st.gust);
+    U.uDais.value.w = 0.1 + 0.9 * st.roost + st.gust * 1.5;
     U.uAurora.value = 0.3 + 0.7 * st.roost + st.gust;
   };
   const sync = () => {

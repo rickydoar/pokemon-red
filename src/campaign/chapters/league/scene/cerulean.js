@@ -13,7 +13,7 @@ import { lower } from '../floors/ceruleancave/scene.js';
 import { lampPost } from '../../../../hd/cave/props.js';
 import { stoneRing } from '../../../../hd/cave/relics.js';
 import { CERULEAN } from '../layout/cerulean.js';
-import { has } from '../shared.js';
+import { legendGone } from '../../../legends/state.js';
 import { makeTerrain, buildShell, buildColumns, pillar, WATER_Y, HUE, PRISM, prism } from './cerulean/terrain.js';
 import { caveUniforms, adapt, makeWater, makeVein, makeWisps, makeSigil, makeHaloRing, makeAura } from './cerulean/fx.js';
 import * as P from './cerulean/props.js';
@@ -220,7 +220,7 @@ function build(ctx) {
     mixEnv(A.light.env, envA, envB, st.awake); if (st.calm > 0) mixEnv(A.light.env, A.light.env, envC, st.calm);
     A.scene.background.copy(A.light.env.fog).multiplyScalar(0.6);
   };
-  const snap = () => { st.id++; st.awake = st.pulse = st.wave = st.hold = 0; st.forced = st.rest = false; st.calm = has('lg_mewtwo') ? 1 : 0; apply(); };
+  const snap = () => { st.id++; st.awake = st.pulse = st.wave = st.hold = 0; st.forced = st.rest = false; st.calm = legendGone('mewtwo') ? 1 : 0; apply(); };
   const burst = (col, n, sp) => { if (!quiet()) A.fx?.burst(V(mx, 1.5, mz), col, n, sp, { s: 1.1, l: 1.8 }); };
 
   async function awaken() {
@@ -250,6 +250,7 @@ function build(ctx) {
     if (id === st.id) { st.awake = 0; st.calm = 1; st.pulse = 0; }
   }
   A.onEvent = (name) => (name === 'awaken' ? awaken() : name === 'calm' ? calm() : undefined);
+  A.sanctumFx = { st, orbit: orbit.obj };
 
   C.U.uCvFollowC.value.setRGB(0.2, 0.2, 0.26);
   C.U.uCvCutR.value = 0.8;
@@ -266,7 +267,7 @@ function build(ctx) {
       U.uSink.value.set(L.x, L.z, dx, dz); U.uSinkK.value = 1;
     }
     // settle into the calm the save records, in case no event came
-    const done = has('lg_mewtwo');
+    const done = legendGone('mewtwo');
     if (done && st.calm === 0 && !st.forced) { st.hold += dt; if (st.hold > 3 && !G.busy) calm(); }
     if (!done && st.calm === 1 && !st.forced) st.calm = 0;
     // walking away from an unsettled encounter lets the sanctum rest again
@@ -278,14 +279,16 @@ function build(ctx) {
     if (Math.abs(dk) > 1e-5 && !G.freeCam) { G.cam.dist = clamp(G.cam.dist + dk * 4, 3.5, 24); G.cam.pitch = clamp(G.cam.pitch - dk * 0.4, 0.3, 1.2); }
 
     const near = Math.hypot(pl.x - SX, pl.z - SZ) < 60;
-    orbit.obj.visible = aura.visible = near; for (const q of rings) q.g.visible = near;
-    if (near) {
+    // the halos and circling shards Mewtwo held aloft fade away with it
+    const held = near && st.calm < 1;
+    orbit.obj.visible = aura.visible = held; for (const q of rings) q.g.visible = held;
+    if (held) {
       st.spin += dt * (0.15 + st.awake * 1.1 - st.calm * 0.08);
       orbit.update(t, st);
       rings.forEach((q, i) => {
         if (!q.up) q.g.rotation.y = st.spin * 0.7; q.m.rotation.z = st.spin * (1 + i * 0.3) * (i % 2 ? -1 : 1);
         q.g.position.y = q.y + Math.sin(t * 0.8 + (q.up ? 0 : i)) * 0.25 + st.awake * (q.up ? 0.3 : 0.8) - st.calm * (q.up ? 0.6 : 1.5);
-        q.g.scale.setScalar(1 + st.awake * 0.15 + Math.sin(t * 2 + i) * 0.02 * (1 + st.awake * 2));
+        q.g.scale.setScalar((1 + st.awake * 0.15 + Math.sin(t * 2 + i) * 0.02 * (1 + st.awake * 2)) * (1 - st.calm));
       });
     }
     apply();
@@ -371,7 +374,7 @@ function buildSanctum(C, T, { hero, claim }) {
           layers.forEach((m, i) => {
             m.rotation.y = st.spin * (i ? -1.4 : 1);
             m.position.y = Math.sin(t * 0.9 + i) * 0.3 + st.awake * 1.0 - st.calm * (i ? 2 : 1.2);
-            const s = 1 + st.awake * 0.2 + st.pulse * 0.3; m.scale.set(s, 1, s);
+            const s = (1 + st.awake * 0.2 + st.pulse * 0.3) * (1 - st.calm); m.scale.set(s, 1 - st.calm, s);
           });
         },
       };

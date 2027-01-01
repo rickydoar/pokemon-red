@@ -94,26 +94,6 @@ export function stage(api) {
       api.mark(flag);
     },
     block: (area, id) => AREAS[area].blocks.find((b) => b.id === id),
-
-    /** A legendary Pokémon that stays until it is caught. */
-    legend({ area, key, id, lv, at, moves, biome, intro, prompt, fled, beaten, caught, scale, lift, wake, calm }) {
-      const name = api.DEX[id].name;
-      return api.mon(area, key, id, at, {
-        r: 4, solid: 1, scale, lift, when: () => !api.flag(key),
-        talk: async () => {
-          api.cry(api.DEX[id].no);
-          api.live(key)?.c?.play?.('taunt');
-          if (wake) await K.fx(wake);
-          if (!api.flag(key + '_met')) { await api.say('', intro); api.setFlag(key + '_met'); }
-          if (!api.auto && !await api.ask('', prompt)) return;
-          const [, , mv] = mon(id, lv, moves);
-          const r = await api.wild(id, lv, { biome, mon: { iv: 31, moves: mv } });
-          if (r === 'caught') { api.mark(key); if (calm) await K.fx(calm); await api.say('', caught); }
-          else if (r === true) await api.say('', beaten || `${name} withdraws to recover its strength. It will be waiting here when you return.`);
-          else if (r === 'run') await api.say('', fled || `${name} watches you back away.`);
-        },
-      });
-    },
   };
   return K;
 }

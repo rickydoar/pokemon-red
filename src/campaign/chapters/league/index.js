@@ -14,6 +14,7 @@ import * as indigoStory from './story/indigo.js';
 import * as eliteStory from './story/elite.js';
 import * as ceruleanStory from './story/cerulean.js';
 import { questSide } from './story/quest.js';
+import { legendGone } from '../../legends/state.js';
 
 // The last chapter: the eighth badge, the road to the League, the Elite Four and the post-game.
 
@@ -45,7 +46,7 @@ function leagueGoal() {
 const withSide = (f) => () => { const g = f(); return g.side ? g : { ...g, side: questSide() }; };
 const goals = { giovanni: gymGoal, lorelei: withSide(leagueGoal) };
 for (const k of ORDER.slice(1)) goals[k] = () => goal(k === 'champion' ? 'Face the Champion' : `Defeat ${k[0].toUpperCase() + k.slice(1)}`, ELITE[k].area, ELITE[k].boss);
-goals.after = () => (has('lg_mewtwo')
+goals.after = () => (legendGone('mewtwo')
   ? { t: 'Champion of Kanto! Fill the Pokédex', free: true, area: 'world', x: 0, z: 150, side: questSide() || 'The Elite Four welcome rematches' }
   : goal('Investigate Cerulean Cave', 'ceruleancave', CERULEAN.spots.mewtwo, { side: questSide() || 'Northwest of Cerulean City' }));
 

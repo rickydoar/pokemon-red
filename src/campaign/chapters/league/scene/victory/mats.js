@@ -14,6 +14,7 @@ import { KIND } from '../../../../../hd/arenas/rock/geo.js';
 /** Extra surface kinds on top of the rock kit's. */
 export const K2 = { ...KIND, chan: 8, glyph: 9, soft: 10, cloth: 11 };
 export const CHANNELS = 8, DYN = 4;
+export const COOLED = 7; // channel that rises to 1 once Moltres has left its roost
 
 export function sharedUniforms() {
   return {
@@ -71,6 +72,7 @@ vec3 vrLight(vec3 p, vec3 n){
   o *= 1. + warm*.08*sin(uTime*8.3+p.x*.6)*sin(uTime*5.1+p.z*.7);
   float near = 1.-smoothstep(uVrEmber.z, uVrEmber.z+14., distance(p.xz, uVrEmber.xy));
   o += (o*.45 + vec3(.1,.025,.005))*uVrHeat*near;
+  o *= 1. - uVrCh[7]*near*warm*.35;
   for (int i = 0; i < ${DYN}; i++) {
     vec3 v = uVrLP[i].xyz-p; float d = length(v);
     float f = clamp(1.-d/uVrLP[i].w, 0., 1.);
@@ -79,6 +81,8 @@ vec3 vrLight(vec3 p, vec3 n){
   return o;
 }
 float vrCh(float c){ return uVrCh[int(clamp(floor(c+.5),0.,${(CHANNELS - 1).toFixed(1)}))]; }
+// 1 while Moltres roosts, falling toward 0 near the roost once it has gone
+float vrLit(vec3 p){ return 1. - uVrCh[7]*(1.-smoothstep(uVrEmber.z, uVrEmber.z+14., distance(p.xz, uVrEmber.xy))); }
 vec3 vrHash(vec2 p){ vec3 q = fract(vec3(p.xyx)*vec3(.1031,.1030,.0973)); q += dot(q,q.yxz+33.33); return fract((q.xxy+q.yzz)*q.zyx); }
 `;
 
@@ -201,6 +205,7 @@ export function stoneMat(U, moving = false) {
         o = mix(o*.55 + A*.05, A*2.3*flow, on);
       } else if (kind == 9.) o += vec3(1.6,1.05,.4)*crackG*(.7+.3*sin(uTime*1.4+vT.y*2.+vS.w*6.));
       else if (kind == 10.) o = A*(.75+.8*ndv)*(.85+.15*sin(uTime*1.6+vS.w*6.283));
+      if (kind == 4. || kind == 5. || kind == 10.) o *= mix(.12, 1., vrLit(vHdW));
       outgoingLight = o;
     `,
   });
@@ -344,7 +349,7 @@ export function floorMat(U, { plazas, grooves, lines }) {
         c = mix(c, bas, heat);
         float glow = cr*open*heat;
         float halo = (1.-smoothstep(0.,.5,G.a))*open*heat;
-        cE += (mix(vec3(1.5,.28,.03), vec3(2.6,1.,.18), cr*cr)*glow + vec3(.35,.06,.01)*halo)*(.8+.2*sin(uTime*1.7+G.b*12.))*(1.+uVrHeat*.5);
+        cE += (mix(vec3(1.5,.28,.03), vec3(2.6,1.,.18), cr*cr)*glow + vec3(.35,.06,.01)*halo)*(.8+.2*sin(uTime*1.7+G.b*12.))*(1.+uVrHeat*.5)*mix(.4, 1., vrLit(vec3(xz.x, 0., xz.y)));
         cT = mix(cT, (G.rg*2.-1.)*.7, heat);
       }
 
@@ -409,7 +414,7 @@ export function floorMat(U, { plazas, grooves, lines }) {
           float spoke = (1.-smoothstep(.03,.12,abs(fract(sa+(p1.r-.5)*.3)-.5)*6.2832*rr/12.))*smoothstep(.8,1.6,rr)*(1.-smoothstep(Z.z*.5,Z.z,rr));
           float ring = 1.-smoothstep(.05,.12,abs(w-Z.z*.55));
           float m = max(spoke, ring);
-          cE += mix(vec3(1.6,.35,.04), vec3(2.6,1.1,.2), .5+.5*sin(uTime*2.-rr*2.))*m*(.6+.4*sin(uTime*1.3))*(1.+uVrHeat*.6);
+          cE += mix(vec3(1.6,.35,.04), vec3(2.6,1.1,.2), .5+.5*sin(uTime*2.-rr*2.))*m*(.6+.4*sin(uTime*1.3))*(1.+uVrHeat*.6)*(1.-uVrCh[7]);
         }
       }
 

@@ -60,6 +60,7 @@ export default async ({ eval: ev, step }) => {
     const fight = G.fight; let fought = null; G.fight = async (o) => { fought = o; return 'run'; };
     await talk('lg_moltres'); G.fight = fight;
     check(events.includes('moltres') && fought?.foes?.[0]?.id === 'moltres' && G.S.flags.lg_moltres_met, 'Moltres stirs and fights on 2F');
+    check(G.S.flags.lg_moltres === 'fled' && !G.npcs.some((n) => n.id === 'lg_moltres'), 'Moltres leaves after the player flees');
     w = await walk(() => G.area.id === 'victoryroad_3f'); check(G.area.id === 'victoryroad_3f' && G.S.flags.lg_fl_hoist, 'climb to 3F opens the hoist: ' + w);
     await sites('victoryroad_3f');
     await supplies('lg_fl_spring', 'lg_fl_f_spring', 1);
@@ -90,6 +91,7 @@ export default async ({ eval: ev, step }) => {
     fought = null; const f2 = G.fight; G.fight = async (o) => { if (o.foes?.[0]?.id === 'mewtwo') { fought = o; return 'run'; } return f2(o); };
     w = await walk(() => !!fought, 600); G.fight = f2;
     check(!!fought && G.S.flags.lg_mewtwo_met, 'walk on to Mewtwo: ' + w);
+    check(G.S.flags.lg_mewtwo === 'fled' && GOALS.after().free, 'the objective moves on once Mewtwo is gone');
 
     // an old save inside B1F can leave on foot
     await DBG.stage('after', { area: 'ceruleancave', x: 0, z: 36, party }); await DBG.adv(1); await settle();

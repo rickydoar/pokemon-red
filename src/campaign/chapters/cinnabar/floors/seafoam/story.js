@@ -1,5 +1,6 @@
 import { shortcut, mend } from '../../../../dungeons/kit.js';
 import { SPOTS, HOIST, CHUTE } from './layout.js';
+import { legendGone } from '../../../../legends/state.js';
 
 // People and shortcut of the upper Seafoam Islands. Nothing here needs Strength.
 
@@ -64,7 +65,7 @@ export function story(api) {
   ]);
   api.trainer(B1, 'cin_fl_s_t1', 'Skater Liv', 'beauty2', b.trainer, [['seel', 39], ['golduck', 40]],
     'This rink is the smoothest ice in Kanto. Care to cut a figure eight with me?', 'Wiped out on my own rink!', 'Try the slick run past the chandeliers. It\'s the best slide on the islands.', fight);
-  look(B1, 'cin_fl_s_chime', 'Tap the great icicle', b.chime, 'You tap the icicle. A clear note rolls around the hollow, and for a moment something far below seems to answer.');
+  look(B1, 'cin_fl_s_chime', 'Tap the great icicle', b.chime, () => (legendGone('articuno') ? 'You tap the icicle. A clear note rolls around the hollow and fades into silence.' : 'You tap the icicle. A clear note rolls around the hollow, and for a moment something far below seems to answer.'));
 
   // ---------- B2F ----------
   const c = SPOTS[B2];

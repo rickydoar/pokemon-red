@@ -59,11 +59,11 @@ function build(ctx) {
     W.U.uVrCut.value = G.freeCam ? 0 : 1;
     W.U.uVrCh.value[HOIST_CH] = 1;
     mixEnv(tmp, m0, m1, smooth(0.2, 0.9, P.along(pl.z)));
-    mixEnv(A.light.env, tmp, hot, P.roostHeat(pl.x, pl.z));
+    mixEnv(A.light.env, tmp, hot, P.roostHeat(pl.x, pl.z) * (1 - 0.6 * (ember?.cooled || 0)));
     A.scene.background.copy(A.light.env.fog);
   });
   A.arrive = () => ember?.reset();
-  A.onEvent = (name) => (name === 'moltres' ? ember?.stir() : undefined);
+  A.onEvent = (name) => (name === 'moltres' ? ember?.stir() : name === 'moltres_gone' ? ember?.leave() : undefined);
 }
 
 /** Additions to the first floor: the foot of the hoist and a passage where daylight used to show. */

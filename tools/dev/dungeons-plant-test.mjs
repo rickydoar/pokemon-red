@@ -101,7 +101,7 @@ export default async ({ eval: ev, step }) => {
     T.ok(len > 150, `walked ${len} m from the entrance to Zapdos`);
     DBG.heal(); DBG.talk('lav_zapdos'); await DBG.adv(0.1); await T.settle(); await DBG.adv(0.3);
     T.ok(T.events.includes('zapdos') && T.events.includes('zapdos_gone'), 'Zapdos events fired: ' + T.events.join(','));
-    T.ok(!T.npc('lav_zapdos') && !G.S.flags.lav_zapdos, 'knocked-out Zapdos is gone for this visit');
+    T.ok(!T.npc('lav_zapdos') && G.S.flags.lav_zapdos, 'knocked-out Zapdos is gone for good');
     T.ok(U.uCharge.value < 1, 'the plant calms when Zapdos leaves');
     await T.takes('lav_fl_p_item6', 'hyperpotion', 2);
     await T.use('lav_fl_p_lift', 2.6);
@@ -109,14 +109,8 @@ export default async ({ eval: ev, step }) => {
     T.ok(!T.npc('lav_zapdos'), 'the lift does not bring Zapdos back');
     T.ok(await T.cross('powerplant'), 'left the Power Plant for the yard');
     T.ok(await T.cross('powerplant'), 'came back in');
-    for (let i = 0; i < 50 && !T.npc('lav_zapdos'); i++) { await DBG.adv(0.1); await new Promise((q) => setTimeout(q, 20)); }
-    T.ok(!!T.npc('lav_zapdos') && G.area.plantFx.uCharge.value === 1, 'Zapdos is back on the next visit');
-    // a catch sets the flag and calms the plant for good
-    const fight = G.fight; G.fight = async () => 'caught';
-    DBG.tp(22, -42); DBG.talk('lav_zapdos'); await DBG.adv(0.1); await T.settle(); G.fight = fight;
-    T.ok(G.S.flags.lav_zapdos && !T.npc('lav_zapdos'), 'catching Zapdos sets lav_zapdos');
-    DBG.place('powerplant', 22, -40, Math.PI); await DBG.adv(0.3);
-    T.ok(G.area.plantFx.uCharge.value === 0 && !T.npc('lav_zapdos'), 'plant stays calm once Zapdos is caught');
+    await DBG.adv(1);
+    T.ok(!T.npc('lav_zapdos') && G.area.plantFx.uCharge.value === 0, 'Zapdos stays gone and the plant stays calm on the next visit');
   });
 
   await part(async (T, G) => {

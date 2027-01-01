@@ -2,6 +2,7 @@ import { ROUTE } from '../layout/route.js';
 import { PLANT } from '../layout/plant.js';
 import { F } from '../layout/flags.js';
 import { has, holds, dist } from './common.js';
+import { legendCaught } from '../../../legends/state.js';
 
 const A = 'k_route9';
 
@@ -46,7 +47,7 @@ export function routeStory(api) {
     : ['See that hulk across the water? The old Power Plant. Shut down years ago.', 'On stormy nights the whole island lights up gold. You\'d need a Pokémon that can Surf to get a closer look.']));
 
   talker(A, 'lav_engineer', 'Engineer Dot', 'engineer', P.engineer, () => (has(F.zapdos)
-    ? 'The needles on my meter have gone quiet. Whatever lived in that plant, I suspect it\'s travelling with you now.'
+    ? 'The needles on my meter have gone quiet. ' + (legendCaught('zapdos') ? 'Whatever lived in that plant, I suspect it\'s travelling with you now.' : 'Whatever lived in that plant has moved on for good.')
     : ['I used to work the night shift at the Power Plant. We shut every generator down before we left.', 'My meter still jumps off the scale whenever I point it east. Something in there makes its own electricity.']));
 
   plantStory(api);
