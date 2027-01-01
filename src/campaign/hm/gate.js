@@ -18,10 +18,10 @@ export const GATE = {
   past: ['koga', 'kv_fuch_gym', 't_fuch_g1', 't_fuch_g2', 't_fuch_g3', 'fuch_reveal'],
 };
 export const gateOpen = () => has(GATE.flag) || has('b_hmc_' + GATE.id) || GATE.past.some(has);
-const teeth = () => !!G.S?.bag.goldteeth || has('fuch_teeth') || has('surf');
+const teeth = () => !!G.S?.bag.goldteeth || has('fuch_teeth');
 
 const WARDEN = { area: 'warden_house', x: 0, z: -2.2 };
-const TEETH = { area: 'k_safari', x: 104, z: -30 };
+const TEETH = { area: 'k_safari', x: 104, z: -30 }, BULL = { area: 'k_safari', x: 104, z: -27.5 };
 
 export function installGate(DEFS) {
   const D = DEFS[GATE.area]; if (!D) return;
@@ -30,6 +30,18 @@ export function installGate(DEFS) {
     push: GATE.push, girth: 2.05, stand: [-28.6, 28.4], shot: { at: [-30.6, 26], yaw: 0.2, pitch: 0.26, dist: 9.5 }, until: GATE.flag, clear: 3, use: useGate,
   }];
   siteOf(GATE.area).keep.push([...GATE.at, 3.5]);
+  const via = D.via;
+  D.via = (w, p) => { const v = via?.(w, p) || null; return around(v || w, p) || v; };
+}
+
+// Routes treat obstacles as passable, so lead walkers crossing in front of the gym around the boulder.
+const ROUND = [{ x: GATE.at[0] - 3.5, z: GATE.at[1] + 4 }, { x: GATE.at[0] + 3.5, z: GATE.at[1] + 4 }];
+function around(w, p) {
+  const [gx, gz] = GATE.at;
+  if (!w || !G.S || gateOpen() || Math.hypot(w.x - gx, w.z - gz) < 3 || p.z < gz - 20 || p.z > gz + 3.2) return null;
+  if (p.x < gx - 1.5 && w.x > gx + 2) return ROUND[0];
+  if (p.x > gx + 1.5 && w.x < gx - 2) return ROUND[1];
+  return null;
 }
 
 const blockOf = () => G.campaign?.AREAS?.[GATE.area]?.blocks.find((q) => q.id === 'hmc_' + GATE.id);
@@ -117,7 +129,7 @@ export function errand(o) {
   if (!o || !pilot() || !G.S || !G.campaign?.AREAS) return null;
   if (!needsStrength(o)) return hmErrand(o);
   if (unmet()) return { area: GATE.area, x: GATE.at[0], z: GATE.at[1] };
-  if (!owns('strength')) return teeth() || has('strength') ? WARDEN : TEETH;
+  if (!owns('strength')) return teeth() || has('strength') ? WARDEN : has('fuch_teethbull') ? TEETH : BULL;
   const hunt = fetchUser('strength');
   if (hunt) return hunt;
   return o.area === GATE.inside ? { area: GATE.area, x: GATE.at[0], z: GATE.at[1] } : null;

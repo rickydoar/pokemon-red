@@ -1,6 +1,6 @@
 import { F } from '../../layout/flags.js';
 import { has, holds, dist, critter } from '../../story/common.js';
-import { lightOffer, flashToast } from '../../story/tunnel.js';
+import { lightOffer } from '../../story/tunnel.js';
 import { B1, b1 } from './layout.js';
 
 // Rock Tunnel B1F. Pure data and story, usable in Node.
@@ -9,13 +9,11 @@ export const areas = { [A]: b1 };
 
 export function story(api) {
   const { say } = api, P = B1.spots;
-  const { offer, greet } = lightOffer(api);
+  const { offer, greet } = lightOffer(api, api.hikerAdvice);
 
-  api.onEnter(A, () => flashToast(api));
-
-  // Travellers from Lavender Town meet the same choice of light here.
+  // Travellers from Lavender Town hear the same advice here.
   const who = 'Hiker Bramble';
-  const hello = greet('lav_fl_r_hiker', who, ['Hold on, traveller! The lower passage swallows light whole.', 'I keep a few spares for anyone crossing to Route 10.']);
+  const hello = greet('lav_fl_r_hiker', who, ['Hold on, traveller! The lower passage swallows light whole.', 'You\'ll want a proper light before you go poking around.']);
   api.trigger(A, (p) => !has(F.asked) && !holds('hm_flash') && (dist(p, P.hiker) < 9 || dist(p, B1.out, 9)) && hello);
   api.npc(A, 'lav_fl_r_hiker', who, 'hiker4', P.hiker, { talk: async () => {
     if (holds('hm_flash')) return say(who, ['That light of yours reaches every corner down here. Almost every corner.', 'There\'s a narrow passage east of the bend that even my best lantern can\'t touch. Someone left a pack at the end of it.']);

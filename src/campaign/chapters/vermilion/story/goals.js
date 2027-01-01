@@ -12,7 +12,7 @@ const goal = (t, area, [x, z], side = '') => ({ t, area, x, z, side });
 function side() {
   if (flag('verm_found') && !flag('verm_quest')) return 'Optional: return to Barnaby on the quay';
   if (flag('verm_asked') && !flag('verm_found')) return 'Optional: find Biscuit off Route 11';
-  if (flag('cut') && !G.S.bag.hm_flash) return "Optional: visit Oak's aide in Diglett's Cave";
+  if (flag('cut') && !G.S.bag.hm_flash) return "Optional: earn Flash from Oak's aide, through Diglett's Cave";
   return '';
 }
 

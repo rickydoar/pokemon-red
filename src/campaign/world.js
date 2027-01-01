@@ -123,7 +123,7 @@ export const CENTERS = { vermilion: 'verm_center', route10: 'rt_center', lavende
 export const STEPS = [
   { flag: 'cut', chapter: 'vermilion', lv: 22, items: ['hm_cut'], t: 'Board the S.S. Anne' },
   { flag: 'surge', chapter: 'vermilion', lv: 24, badge: 'thunder', items: ['tm_thunderbolt'], t: 'Defeat Lt. Surge' },
-  { flag: 'lavender', chapter: 'lavender', lv: 25, t: 'Cross Rock Tunnel to Lavender Town' },
+  { flag: 'lavender', chapter: 'lavender', lv: 25, items: ['hm_flash'], t: 'Cross Rock Tunnel to Lavender Town' },
   { flag: 'ghost', chapter: 'lavender', lv: 26, t: 'Investigate Pokémon Tower' },
   { flag: 'tea', chapter: 'celadon', lv: 27, items: ['tea'], t: 'Find something to drink in Celadon' },
   { flag: 'erika', chapter: 'celadon', lv: 29, badge: 'rainbow', items: ['tm_gigadrain'], t: 'Defeat Erika' },

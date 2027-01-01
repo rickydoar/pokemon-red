@@ -29,13 +29,16 @@ export function habitatOf(hm, area = G.area?.id || '') {
   const road = /^victoryroad/.test(area);
   switch (hm) {
     case 'cut':
+      if (area === 'k_route2e' || area === 'r2_gatehouse' || area === 'diglett') return { short: "Catch a Diglett in Diglett's Cave", long: "Wild Diglett in Diglett's Cave can learn Cut." };
       if (area === 'cel_gym' || area === 'k_celadon' || area === 'k_cycling') return { short: 'Catch a Meowth on Route 7', long: 'Wild Meowth on Route 7, east of Celadon City, can learn Cut.' };
       if (area === 'k_safari') return { short: 'Catch a Parasect in the Safari Zone', long: 'Wild Parasect in the Safari Zone can learn Cut.' };
       if (area === 'k_route9') return { short: 'Catch a Raticate on Route 9', long: 'Wild Raticate on Route 9 can learn Cut.' };
       return { short: 'Catch a Sandshrew on Route 11', long: 'Wild Sandshrew on Route 11, east of Vermilion City, can learn Cut.' };
     case 'flash':
+      if (area === 'k_route2e' || area === 'r2_gatehouse') return { short: 'Catch an Oddish on Route 2 East', long: 'Wild Oddish and Meowth in the grass of Route 2 East can learn Flash.' };
       return { short: 'Catch a Voltorb on Route 10', long: 'Wild Voltorb and Magnemite on Route 10, outside Rock Tunnel, can learn Flash.' };
     case 'fly':
+      if (area === 'k_cycling') return { short: 'Catch a Fearow on Route 16', long: 'Wild Fearow in the grass of Route 16 and Cycling Road can learn Fly.' };
       if (area === 'k_indigo' || area === 'k_route23') return { short: 'Catch a Fearow on Route 23', long: 'Wild Fearow on Route 23 can learn Fly.' };
       return { short: 'Catch a Fearow in the Safari Zone', long: 'Wild Fearow in the eastern range of the Safari Zone can learn Fly.' };
     case 'surf':

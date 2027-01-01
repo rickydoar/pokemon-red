@@ -1,7 +1,7 @@
 // Plays through the Power Plant and Rock Tunnel B1F.
 //   node tools/dev/shot.mjs '?debug' /tmp/pt tools/dev/dungeons-plant-test.mjs --w 480 --h 270
 // Power Plant: old saves in the yard, walk in from the yard, walk to Zapdos, fight it, take supplies, ride the lift, leave.
-// Rock Tunnel B1F: Flash for players coming from Lavender, a supply pickup and the reserved passage.
+// Rock Tunnel B1F: advice about Flash for players coming from Lavender, a supply pickup and the reserved passage.
 export default async ({ eval: ev, step }) => {
   await step(0.2);
   await ev(async () => {
@@ -120,14 +120,14 @@ export default async ({ eval: ev, step }) => {
     delete G.S.bag.hm_flash; delete G.S.flags.lav_asked; delete G.S.flags.lav_lantern;
     await DBG.load('rocktunnel_b1');
     DBG.warp('rocktunnel_b1', p.spawn.x, p.spawn.z, p.yaw); await T.settle(); await DBG.adv(0.5); await T.settle();
-    T.ok(G.S.flags.lav_asked && G.S.bag.hm_flash && tunnelLight() === 'flash', 'arriving from Lavender offers a light');
-    delete G.S.bag.hm_flash; G.campaign.hm.live.lit.clear(); T.watch();
+    T.ok(G.S.flags.lav_asked && !G.S.bag.hm_flash && tunnelLight() === 'dark', 'arriving from Lavender brings advice and no HM');
+    DBG.give('hm_flash'); (await import('/src/campaign/hm/known.js')).teachHM('flash'); G.campaign.hm.live.lit.clear(); T.watch();
     T.ok(tunnelLight() === 'dark', 'the tunnel is dark until Flash is used');
     G.autoDialog = false;
     DBG.talk('lav_fl_r_hiker');
     for (let i = 0; i < 200 && G.busy; i++) { DBG.topUI()?.advance?.(); DBG.press('Enter'); await DBG.adv(0.1); }
     G.autoDialog = true; await T.settle();
-    T.ok(G.S.bag.hm_flash && tunnelLight() === 'flash' && T.events.includes('light'), 'the B1F hiker hands over Flash and the tunnel lights up');
+    T.ok(G.S.bag.hm_flash && tunnelLight() === 'flash' && T.events.includes('light'), 'the B1F hiker has the player use Flash and the tunnel lights up');
     await T.takes('lav_fl_r_supply', 'superpotion', 2);
     await T.use('lav_fl_r_cache'); T.ok(G.S.flags.lav_fl_r_cache, 'reached the reward in the reserved passage');
     await T.use('lav_fl_r_t1'); T.ok(G.S.flags.t_lav_fl_r_t1, 'beat the B1F trainer');

@@ -11,8 +11,8 @@ export const F = {
   lavender: 'lavender', ghost: 'ghost', flute: 'flute',
   // chapter flags
   mouth: 'lav_mouth', // reached the Rock Tunnel mouth on Route 10
-  asked: 'lav_asked', // the hiker has offered a light
-  lantern: 'lav_lantern', // borrowed the hiker's lantern
+  asked: 'lav_asked', // a hiker has spoken about light
+  lantern: 'lav_lantern', // borrowed a hiker's lantern in an older save
   rival: 'lav_rival', // beat the rival in the tower
   revealed: 'lav_revealed', // the Silph Scope unmasked the ghost
   marowak: 'lav_marowak', // Marowak's spirit is at peace

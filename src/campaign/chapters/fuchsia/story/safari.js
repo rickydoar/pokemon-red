@@ -3,15 +3,17 @@ import { F, flag, has, goal, side } from '../common.js';
 
 const A = 'k_safari', at = D.at;
 const gotTeeth = () => has('goldteeth') || flag('strength');
+// the Rhyhorn standing over the Gold Teeth
+const GUARD = [104, -27.5, 0];
 
 export const goals = {
   surf() {
-    if (!gotTeeth()) return goal(A, at.teeth, "Find the Warden's Gold Teeth in the Safari Zone", { side: side() });
+    if (!gotTeeth()) return goal(A, flag(BULL) ? at.teeth : GUARD, "Find the Warden's Gold Teeth in the Safari Zone", { side: side() });
     return goal(A, at.keeper, 'Find the Secret House in the Safari Zone', { side: side() });
   },
 };
 
-const BALLS = 'fuch_safballs';
+const BALLS = 'fuch_safballs', BULL = 'fuch_teethbull';
 
 export function story(api) {
   const { say, G, DEX } = api;
@@ -31,6 +33,7 @@ export function story(api) {
       'I have added fifteen Safari Balls and a pouch of bait. Save those for the skittish ones grazing out in the open.',
       'Bait calms them down. A tossed pebble makes them angry, and easier to catch, but they may bolt.',
       'Oh, and if you are headed deep inside: the warden lost his teeth up on the ridge in the northeast. Follow the trail east.',
+      'Watch yourself up there. A big old Rhyhorn has claimed that ridge and charges anyone who comes near.',
     ]);
   };
   api.onEnter(A, () => { finish(); if (!flag(F.safari)) return welcome; });
@@ -43,9 +46,23 @@ export function story(api) {
       : `You have ${balls()} Safari Balls left. Happy hunting!`);
   } });
 
+  const bull = async () => {
+    api.cry(DEX.rhyhorn.no); api.live(BULL)?.c?.play?.('attack'); api.sfx('rock');
+    await say('', 'Something golden glints in the dust. Before you can reach it, a huge Rhyhorn plants itself in your way and paws the ground!');
+    if (!api.auto && !(await api.ask('', 'Face the Rhyhorn guarding the Gold Teeth?'))) return;
+    const r = await api.wild('rhyhorn', 34, { biome: 'savanna', mon: { iv: 28 } });
+    if (r === 'run') return say('', 'The Rhyhorn snorts and settles back over the glinting teeth.');
+    if (r !== true && r !== 'caught') return;
+    api.mark(BULL);
+    await say('', r === 'caught' ? 'With its guardian caught, the way to the Gold Teeth is clear.' : 'The Rhyhorn shakes its head and lumbers off down the ridge. The way to the Gold Teeth is clear.');
+  };
+  const guarding = () => !gotTeeth() && !flag(BULL);
+  api.mon(A, BULL, 'rhyhorn', GUARD, { name: 'Rhyhorn', r: 4, scale: 1.9, solid: 1.3, when: guarding, talk: bull });
+  api.once(A, BULL + '_met', GUARD, 7, bull, guarding);
+
   api.pickup(A, F.teeth, at.teeth, 'goldteeth', 1, {
     label: 'Pick up the glinting thing', r: 3,
-    when: () => !gotTeeth(),
+    when: () => !gotTeeth() && flag(BULL),
     then: async () => { await say('', 'A set of golden dentures, grinning up from the dust. These must belong to the Safari warden.'); api.mark(F.teeth); finish(); },
   });
 

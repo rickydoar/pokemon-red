@@ -22,7 +22,7 @@ export function createDark(A, site, K) {
 
   S.flash = async (ask = true) => {
     if (lit()) return true;
-    if (!(await ensure(K.api, 'flash', { need: true, look: D.text }))) return false;
+    if (!(await ensure(K.api, 'flash', { look: D.text }))) return false;
     if (ask && !K.api.auto && !(await K.api.ask('', `${D.text || 'It is pitch black in here.'} Use Flash?`))) return false;
     await K.perform('flash', { run: async (h) => {
       if (!h) gesture('command', 0.7);
@@ -57,11 +57,11 @@ export function createDark(A, site, K) {
   S.move = (mx, mz, dt) => {
     if (D && !lit() && S.depth() > 0.6 && (mx || mz)) {
       const auto = G.steer || G.autoDialog;
-      // where a guide waits to hand Flash over, let them speak first
+      // where a guide waits to explain, let them speak first
       const waiting = D.greet && !owns('flash') && !has(D.greet);
       // a dark side wing leaves the autopilot to its business until it meets the obstacle
       // scripted play without a learner walks on in the dark
-      const stuck = auto && owns('flash') && !ready('flash');
+      const stuck = auto && !ready('flash');
       if (!waiting && !stuck && (auto ? !D.set : !S.asked)) { S.asked = true; K.script(() => S.flash(true)); return true; }
     }
     for (const l of S.locks) if (l.move(mx, mz, dt)) return true;
@@ -78,7 +78,7 @@ export function createDark(A, site, K) {
 
   S.hud = () => {
     if (!D || lit() || S.depth() < 0.5) return null;
-    return { kick: 'Flash', title: 'Pitch dark', note: !owns('flash') ? 'You need a light' : canUseHM('flash') ? 'Light the way' : 'Teach Flash to a Pokémon', acts: [{ id: 'flash', label: owns('flash') ? 'Use Flash' : 'Find a light', key: 'F', code: ['KeyF'], hot: true, fn: () => K.script(() => S.flash(false)) }] };
+    return { kick: 'Flash', title: 'Pitch dark', note: !owns('flash') ? 'You need a light' : canUseHM('flash') ? 'Light the way' : 'Teach Flash to a Pokémon', acts: [{ id: 'flash', label: owns('flash') ? 'Use Flash' : 'Where to find Flash', key: 'F', code: ['KeyF'], hot: true, fn: () => K.script(() => S.flash(false)) }] };
   };
   return S;
 }
@@ -122,7 +122,7 @@ function createLock(A, L, K, dark) {
   S.inspect = async () => {
     if (L.done()) return;
     const back = far(pl) && !(path && inPit(pl.x, pl.z));
-    if ((K.api.auto || G.steer) && !(back && !dark.lit() && owns('flash') && !ready('flash'))) return solveAll();
+    if ((K.api.auto || G.steer) && !(back && !dark.lit() && !ready('flash'))) return solveAll();
     if (back) { await K.api.say('', path ? 'You find the worn steps back across.' : 'From this side the latch lifts easily.'); K.api.mark(L.flag); return; }
     if (!isLit(L.group)) {
       await K.api.say('', path ? L.text : 'Something solid bars the way. You grope along its surface and find nothing to grip. You will need light to find what opens it.');

@@ -18,6 +18,7 @@ import { forget } from './build/land/memory.js';
 import { forgetMap } from './atlas/area.js';
 import { installHM } from './hm/runtime.js';
 import { ready, mayUse } from './hm/known.js';
+import { HMS } from './hm/common.js';
 import { makeAnchor } from './build/props.js';
 import { createTraversal } from './build/traversal/index.js';
 import { createJumps } from './jumps/runtime.js';
@@ -191,6 +192,7 @@ export function createCampaign({ play, P, C, script, snapCam }) {
     const H = HM[b.kind];
     if (b.use) { if (await b.use(api, b)) open(b); return; }
     if (!H) { await say('', b.text || 'The way is blocked.'); return; }
+    if (b.kind === 'cut' && !held(H.item) && !/captain/.test(b.text || '')) { await say('', [b.text || H.look, HMS.cut.hint]); return; }
     if (!held(H.item) || !held(b.needs)) { await say('', b.text || H.look); return; }
     T.face(b);
     if (!(await mayUse(api, b.kind))) return;

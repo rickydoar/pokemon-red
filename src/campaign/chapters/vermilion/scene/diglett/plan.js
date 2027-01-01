@@ -102,7 +102,7 @@ export function zones(x, z, o = {}) {
   o.hollow = z < -14 ? 1 - smooth(5, 8.5, lineD(x, z, HOLLOW_LINE) + n) : 0;
   o.camp = near(x, z, CAMP, 4);
   o.hall = near(x, z, HALL, 4);
-  o.day = Math.max(1 - smooth(4, 11, Math.hypot(x - 58, z - 9.5) + n), 1 - smooth(4, 10, Math.hypot(x + 60.5, z + 17) + n));
+  o.day = Math.max(1 - smooth(4, 11, Math.hypot(x - 58, z - 9.5) + n), 1 - smooth(4, 10, Math.hypot(x + 60.5, z + 17) + n), 1 - smooth(4, 10, Math.hypot(x + 63, z - 10.5) + n));
   return o;
 }
 

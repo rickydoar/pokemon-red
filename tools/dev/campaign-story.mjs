@@ -153,6 +153,8 @@ async function load() {
     for (const [n, p] of home) Object.assign(n, p);
     rec = { fights: new Map(), mons: [], items: [] }; errors = []; pickN = choice; G.area = null;
     const S = debugStage('cut', { starter }); S.money = 1e6; give('helix'); give('pokeball', 50);
+    // enough species for Oak's aide to hand over Flash
+    for (const id of ['pidgey', 'rattata', 'caterpie', 'weedle', 'spearow', 'mankey', 'geodude']) S.dex[id] = 2;
     const areas = Object.values(AREAS).filter((D) => !D.standard);
     // Lavender is visited twice, before and after Celadon.
     const order = STEPS.map((s) => s.chapter).filter((c, i, a) => c !== a[i - 1]);

@@ -100,6 +100,7 @@ export default function story(api) {
     then: async () => {
       act(api, 'surge', 'salute');
       await say('Lt. Surge', 'That TM holds Thunderbolt. One clean strike and most foes drop.', 'Word is the road crews have cleared the way to Celadon and Route 9. Diglett\'s Cave is open through to Route 2 as well. Move out!');
+      if (!api.count('hm_flash')) await say('Lt. Surge', 'One more thing, soldier. Rock Tunnel is black as pitch. Get Flash from Oak\'s aide first. His gatehouse is up the side stair at the west end of Diglett\'s Cave.');
     },
     after: 'At ease, champ. Come back and spar any time. I\'ll be recharging.',
   });

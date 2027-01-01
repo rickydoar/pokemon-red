@@ -5,7 +5,7 @@ import { buildGap, flyAcross } from './view/fly.js';
 import { chasmView, spireView } from './props.js';
 import { obtain } from './story.js';
 import { ready, refusalFor } from './known.js';
-import { dist, has } from './common.js';
+import { dist, has, owns } from './common.js';
 
 // Runtime of one gap crossed with Fly.
 
@@ -24,7 +24,8 @@ export function createGap(A, g, K) {
 
   /** Refuses the flight. From the far side there is always another way back. */
   async function stranded(side) {
-    await K.api.say('', refusalFor('fly', A.id));
+    if (owns('fly')) await K.api.say('', refusalFor('fly', A.id));
+    else await obtain(K.api, 'fly', { look: g.text });
     if (side !== 'b') return;
     if (!g.isle) { await K.api.say('', 'The gate on the west track, south of the marsh, opens from this side.'); return; }
     if (!(await K.api.ask('', 'An old rope hangs from the edge. Climb back down?'))) return;
@@ -34,7 +35,6 @@ export function createGap(A, g, K) {
 
   S.fly = async (side) => {
     const from = g[side], to = g[side === 'a' ? 'b' : 'a'];
-    if (!(await obtain(K.api, 'fly', { need: !!g.main || side === 'b', look: g.text }))) { S.cool = 4; return; }
     const m = carrier();
     if (!m) { S.cool = 4; await stranded(side); return; }
     const id = m.id, name = nameOf(m);
