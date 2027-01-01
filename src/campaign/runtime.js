@@ -6,6 +6,7 @@ import { anim, rand, pick, noise } from '../core.js';
 import { AREAS } from './registry.js';
 import { CENTERS } from './world.js';
 import { portalsOf, portalOpen, held, WORLD_PORTALS } from './route.js';
+import { initMissingno, enterMissingno, quietWater } from '../missingno/runtime.js';
 import { refusal, api } from './story.js';
 import { createGuards } from './guards/live.js';
 import { buildArea } from './build/index.js';
@@ -69,6 +70,7 @@ export function createCampaign({ play, P, C, script, snapCam }) {
 
     enter(A) {
       surfing = false;
+      enterMissingno(A);
       if (A.id === 'world' && !anchors && !G.showcase) { anchors = Object.values(WORLD_PORTALS).map((p) => makeAnchor(A, p)).filter(Boolean); }
       if (anchors) for (const a of anchors) a.visible = !G.showcase;
       T.enter(A); guards.enter(A);
@@ -92,7 +94,7 @@ export function createCampaign({ play, P, C, script, snapCam }) {
     /** Encounter table under the player, with a rate. */
     encAt(A) {
       const D = A.camp;
-      if (D.noWild?.()) return null;
+      if (D.noWild?.() || quietWater(A, P)) return null;
       if (surfing) return D.surfTable ? { t: D.surfTable, k: 0.35 } : null;
       for (const g of D.patches) if (g.table && Math.abs(g.x - P.x) < g.r + 2 && Math.hypot(g.x - P.x, g.z - P.z) < g.r + (noise(g.x + P.x * 0.3, P.z * 0.3) - 0.5) * 2) return { t: g.table, k: 1 };
       if (D.wild) { const z = D.zoneAt(P.x, P.z); if (z.enc && (D.wild === true || D.wild(P.x, P.z))) return { t: z, k: D.wildRate ?? 0.5 }; }
@@ -196,6 +198,7 @@ export function createCampaign({ play, P, C, script, snapCam }) {
   }
   function open(b) { setFlag(b.key); G.dirty = true; G.refreshNpcs(); R.sync(); }
 
+  initMissingno({ play, script });
   return R;
 }
 

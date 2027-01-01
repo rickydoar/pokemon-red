@@ -10,6 +10,7 @@ import { badgeArt } from '../../hd/play/art.js';
 import { thumb } from '../../hd/play/viewer.js';
 import { hideReward } from '../../hd/play/celebrate.js';
 import { tally } from '../../hd/explore/progress.js';
+import { dexTotal } from '../../missingno/data.js';
 import { openHall } from './hall.js';
 import { creditsHtml, openTour, CREST } from './credits.js';
 
@@ -119,7 +120,7 @@ async function show(rec) {
     hall.group(false);
     const caught = Object.values(S.dex).filter((v) => v === 2).length, seen = Object.keys(S.dex).length;
     let ex = null; try { ex = tally(); } catch (e) { /* optional */ }
-    const stats = [['rotate', 'Play time', playTime(S.time)], ['fight', 'Battles won', S.stats?.wins || 0], ['dex', 'Pokédex', `${caught} / ${Object.keys(DEX).length}`], ['ball', 'Species seen', seen],
+    const stats = [['rotate', 'Play time', playTime(S.time)], ['fight', 'Battles won', S.stats?.wins || 0], ['dex', 'Pokédex', `${caught} / ${dexTotal(DEX, S.dex)}`], ['ball', 'Species seen', seen],
       ...(ex?.secrets?.[1] ? [['star', 'Secrets found', `${ex.secrets[0]} / ${ex.secrets[1]}`]] : []), ...(ex?.finds?.[1] ? [['bag', 'Hidden items', `${ex.finds[0]} / ${ex.finds[1]}`]] : [])];
     stage.innerHTML = `<div class="hof-sum"><div class="hof-panel">
       <header><small>${rec.n > 1 ? `Hall of Fame · Victory No. ${rec.n}` : 'Journey complete'}</small><h1>Champion ${esc(S.name)}</h1>${CREST}</header>

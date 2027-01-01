@@ -1,4 +1,5 @@
 import { makeMon, calcStats } from './data.js';
+import { frozen } from './missingno/frozen.js';
 
 // Shared runtime hub. Modules read the current game through G.
 export const G = { S: null, mode: 'boot', busy: false, auto: null, areas: {} };
@@ -11,7 +12,7 @@ export function newState(name = 'Red', rival = 'Blue') {
 }
 export const rivalStarter = () => ({ bulbasaur: 'charmander', charmander: 'squirtle', squirtle: 'bulbasaur' }[G.S.starter] || 'charmander');
 export const count = (id) => G.S.bag[id] || 0;
-export function give(id, n = 1) { const v = count(id) + n; if (v <= 0) delete G.S.bag[id]; else G.S.bag[id] = v; }
+export function give(id, n = 1) { if (frozen(G.S, id)) return; const v = count(id) + n; if (v <= 0) delete G.S.bag[id]; else G.S.bag[id] = v; }
 export const see = (id) => { if (!G.S.dex[id]) G.S.dex[id] = 1; };
 // returns true when the mon went to the box
 export function addMon(m) {

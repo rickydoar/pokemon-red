@@ -6,6 +6,7 @@ import { TRAILS, trailAt } from '../../explore/trails.js';
 import { SECRETS, HIDDEN_FINDS, seen, taken, placeInfo } from '../../hd/explore/progress.js';
 import { AREAS, ZONES } from '../registry.js';
 import { AREA_INFO, LINKS, LINK, CENTERS, STEPS } from '../world.js';
+import { missingnoOnMap } from '../../missingno/map.js';
 import { GOALS } from '../chapters/index.js';
 import { ANCHORS } from '../anchors.js';
 import { held, portalsOf, portalOpen } from '../route.js';
@@ -286,7 +287,7 @@ export function wildOf(p, only) {
   if (p.old) for (const t of TRAILS) if (t.zone === p.id && t.enc && trailShown(t)) land.push(t.enc);
   for (const D of p.areas) {
     for (const t of D.trails) if (t.enc && trailShown(t) && ok(t.zone || D.zoneAt(t.pts[0][0], t.pts[0][1]).id)) land.push(t.enc);
-    if (D.surfTable && (!only || only.area === D.id)) water.push(D.surfTable.enc);
+    if (D.surfTable && (!only || only.area === D.id)) water.push(D.surfTable.enc, ...missingnoOnMap(D.id));
   }
   return { land: merge(land), water: merge(water) };
 }

@@ -1,6 +1,7 @@
 import { Area } from '../../map.js';
 import { G } from '../../state.js';
 import { guardArea } from '../../nav.js';
+import { buildMissingnoScene } from '../../missingno/scene.js';
 import { buildSign } from '../../hd/town.js';
 import { buildLand } from './land.js';
 import { buildInteriorShell } from './interior.js';
@@ -41,6 +42,7 @@ export function buildArea(D, standard) {
   const scene = SCENES[D.id] || {}, models = D.blocks.map((b) => b.model);
   if (D.land) buildLand(A, D, scene); else buildInteriorShell(A, D, scene);
 
+  buildMissingnoScene(A, D);
   for (const n of D.signs || []) buildSign(A, n.x, n.z, n.yaw, n.text);
 
   // obstacles

@@ -1,6 +1,7 @@
 import { addRareTypes, addRareMoves, addRareSpecies, rareCatch } from './rare/data.js';
 import { clamp, rand, randi, pick } from './core.js';
 import { rollShiny } from './shiny/odds.js';
+import { addMissingno } from './missingno/data.js';
 import { canLearn } from './compat.js';
 import { addTypes, addMoves, addSpecies, addItems, addBadges } from './campaign/data/index.js';
 import { PICK_ABOVE, pickMoves } from './campaign/data/moveset.js';
@@ -155,6 +156,7 @@ sp('kabuto', 140, 'Kabuto', 'rock/water', [35, 80, 90, 50, 45, 55], 45, 71, '1:s
 addRareSpecies(sp);
 
 addSpecies(DEX, MOVES);
+addMissingno(DEX);
 
 export const ITEMS = {
   pokeball: { name: 'Poké Ball', price: 200, ball: 1, icon: '🔴', desc: 'Catches wild Pokémon.' },
