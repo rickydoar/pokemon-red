@@ -2,7 +2,7 @@ import { addRareTypes, addRareMoves, addRareSpecies, rareCatch } from './rare/da
 import { clamp, rand, randi, pick } from './core.js';
 import { rollShiny } from './shiny/odds.js';
 import { addMissingno } from './missingno/data.js';
-import { canLearn } from './compat.js';
+import { canLearn, ONLY_MOVE } from './compat.js';
 import { addTypes, addMoves, addSpecies, addItems, addBadges } from './campaign/data/index.js';
 import { PICK_ABOVE, pickMoves } from './campaign/data/moveset.js';
 
@@ -46,6 +46,7 @@ mv('sandattack', 'Sand Attack', 'ground', 'x', 0, 100, 15, 'debuff', { stat: ['a
 mv('harden', 'Harden', 'normal', 'x', 0, 100, 30, 'buff', { stat: ['def', 1], self: 1 });
 mv('withdraw', 'Withdraw', 'water', 'x', 0, 100, 40, 'buff', { stat: ['def', 1], self: 1 });
 mv('screech', 'Screech', 'normal', 'x', 0, 90, 40, 'debuff', { stat: ['def', -2] });
+mv('splash', 'Splash', 'normal', 'x', 0, 100, 40, 'splash', { nothing: 1, self: 1 });
 mv('recover', 'Recover', 'normal', 'x', 0, 100, 10, 'heal', { heal: 0.5, self: 1 });
 mv('superfang', 'Super Fang', 'normal', 'p', 1, 90, 10, 'bite', { half: 1 });
 mv('sing', 'Sing', 'normal', 'x', 0, 70, 15, 'debuff', { st: 'slp' });
@@ -149,8 +150,8 @@ sp('geodude', 74, 'Geodude', 'rock/ground', [40, 80, 100, 30, 30, 20], 255, 65, 
 sp('onix', 95, 'Onix', 'rock/ground', [35, 45, 160, 30, 45, 70], 60, 110, '1:tackle 1:harden 4:rockthrow 10:rocktomb 13:screech 16:bulldoze 20:rockslide', null, 'A serpent of boulders that tunnels through mountains.');
 sp('staryu', 120, 'Staryu', 'water', [30, 45, 55, 70, 55, 85], 225, 100, '1:tackle 1:harden 4:watergun 10:swift 13:psybeam 16:waterpulse 18:recover', ['waterstone', 'starmie'], 'The core at its center glows in rhythm with the night sky.');
 sp('starmie', 121, 'Starmie', 'water/psychic', [60, 75, 85, 100, 85, 115], 60, 170, '1:tackle 1:watergun 10:swift 14:waterpulse 17:psybeam 21:surf', null, 'Its seven-colored gem flickers with patterns some call a message from space.');
-sp('magikarp', 129, 'Magikarp', 'water', [25, 30, 55, 15, 20, 80], 255, 45, '1:tackle 10:aquajet 15:headbutt 18:bite', [20, 'gyarados'], 'Famous for flopping. Patient trainers swear it is worth the wait.');
-sp('gyarados', 130, 'Gyarados', 'water/flying', [95, 125, 79, 60, 100, 81], 45, 189, '1:tackle 1:bite 15:headbutt 20:bodyslam 25:hydropump', null, 'Once it appears, storms follow it across the sea.');
+sp('magikarp', 129, 'Magikarp', 'water', [25, 30, 55, 15, 20, 80], 255, 45, '1:splash', [20, 'gyarados'], 'Famous for flopping. Patient trainers swear it is worth the wait.');
+sp('gyarados', 130, 'Gyarados', 'water/flying', [95, 125, 79, 60, 100, 81], 45, 189, '1:waterfall 1:crunch 1:earthquake 1:hurricane', null, 'Once it appears, storms follow it across the sea.');
 sp('omanyte', 138, 'Omanyte', 'rock/water', [35, 45, 100, 85, 55, 35], 45, 71, '1:tackle 1:withdraw 5:watergun 10:rockthrow 13:bite 15:waterpulse', null, 'Revived from an ancient spiral fossil. It drifts with ten waving arms.');
 sp('kabuto', 140, 'Kabuto', 'rock/water', [35, 80, 90, 50, 45, 55], 45, 71, '1:scratch 1:harden 5:absorb 8:aquajet 10:rockthrow 14:rocktomb', null, 'An ancient shell-dweller revived from a dome-shaped fossil.');
 addRareSpecies(sp);
@@ -217,6 +218,7 @@ export function calcStats(m) {
   return { hp: v[0], atk: v[1], def: v[2], spa: v[3], spd: v[4], spe: v[5] };
 }
 export function movesAt(id, lv) {
+  if (ONLY_MOVE[id]) return [ONLY_MOVE[id]];
   const list = [];
   for (const [l, mid] of DEX[id].learn) if (l <= lv && canLearn(id, mid) && !list.includes(mid)) list.push(mid);
   if (lv > PICK_ABOVE && list.length > 4) return pickMoves(DEX[id], list, MOVES);
@@ -226,16 +228,22 @@ export function movesAt(id, lv) {
   return out;
 }
 export const mkMove = (id) => ({ id, pp: MOVES[id].pp });
+// Puts a species with a single allowed move back to that move, keeping its PP if it already knew it.
+export function fixMoves(m) {
+  const only = ONLY_MOVE[m.id];
+  if (only && !(m.moves?.length === 1 && m.moves[0].id === only)) m.moves = [m.moves?.find((x) => x.id === only) || mkMove(only)];
+  return m;
+}
 let uid = Date.now();
 export const BADGES = [['boulder', 'Boulder Badge', '#a8a29a'], ['cascade', 'Cascade Badge', '#4aa8ff']];
 addBadges(BADGES);
 export function makeMon(id, lv, o = {}) {
-  const m = { uid: ++uid, id, lv, exp: expFor(lv), iv: Array.from({ length: 6 }, () => o.iv ?? randi(6, 31)), moves: (o.moves || movesAt(id, lv)).map(mkMove), status: null, slp: 0, shiny: o.shiny ?? rollShiny(), met: o.met || '' };
+  const m = { uid: ++uid, id, lv, exp: expFor(lv), iv: Array.from({ length: 6 }, () => o.iv ?? randi(6, 31)), moves: ((ONLY_MOVE[id] ? null : o.moves) || movesAt(id, lv)).map(mkMove), status: null, slp: 0, shiny: o.shiny ?? rollShiny(), met: o.met || '' };
   m.stats = calcStats(m); m.hp = m.stats.hp;
   return m;
 }
 export function healMon(m) { m.stats = calcStats(m); m.hp = m.stats.hp; m.status = null; m.slp = 0; m.moves.forEach((x) => (x.pp = MOVES[x.id].pp)); }
-export function setSpecies(m, id) { const old = m.stats.hp; m.id = id; m.stats = calcStats(m); if (m.hp > 0) m.hp = clamp(m.hp + m.stats.hp - old, 1, m.stats.hp); }
+export function setSpecies(m, id) { const old = m.stats.hp, fresh = ONLY_MOVE[m.id] || ONLY_MOVE[id]; m.id = id; if (fresh) m.moves = movesAt(id, m.lv).map(mkMove); m.stats = calcStats(m); if (m.hp > 0) m.hp = clamp(m.hp + m.stats.hp - old, 1, m.stats.hp); }
 export function evoFor(m) { const e = DEX[m.id].evo; return e && typeof e[0] === 'number' && m.lv >= e[0] ? e[1] : null; }
 
 // `cure` is the one status an item cures, or 1 for any.
@@ -253,7 +261,7 @@ export function useItem(m, item) {
 // ---------- battle math ----------
 // These rules never look at which side a Pokémon fights on.
 export const stageMul = (s) => (s >= 0 ? (2 + s) / 2 : 2 / (2 - s));
-export function battler(m) { return { m, st: { atk: 0, def: 0, spa: 0, spd: 0, spe: 0, acc: 0 }, conf: 0, flinch: false }; }
+export function battler(m) { fixMoves(m); return { m, st: { atk: 0, def: 0, spa: 0, spd: 0, spe: 0, acc: 0 }, conf: 0, flinch: false }; }
 export const speedOf = (b) => b.m.stats.spe * stageMul(b.st.spe) * (b.m.status === 'par' ? 0.5 : 1);
 export function calcDamage(a, d, mv, surge = false, fixed = false) {
   const A = a.m, D = d.m, eff = mv.id === 'struggle' ? 1 : effectiveness(mv.type, DEX[D.id].types);
@@ -280,6 +288,7 @@ export function aiChoose(a, d, smart) {
   const scored = avail.map((x) => {
     const mv = MOVES[x.id]; let s;
     if (mv.pow) s = calcDamage(a, d, mv, false, true).dmg * (mv.acc / 100) + 0.01;
+    else if (mv.nothing) s = 0;
     else if (mv.heal) s = a.m.hp < a.m.stats.hp * 0.4 ? d.m.stats.hp : 0;
     else if (mv.st || mv.conf) s = ((mv.st && d.m.status) || (mv.conf && d.conf) || effectiveness(mv.type, DEX[d.m.id].types) === 0) ? 0 : d.m.stats.hp * 0.3;
     else { const [k] = mv.stat; const cur = mv.self ? a.st[k] : d.st[k]; s = Math.abs(cur) >= 2 ? 0 : d.m.stats.hp * 0.18; }

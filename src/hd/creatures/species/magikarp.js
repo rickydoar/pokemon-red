@@ -268,6 +268,19 @@ clips.happy = K.clip(1.4, [
 ]);
 const taunt = { yaw: 1.2, lift: 0.05, bank: 0.3, thrash: 2, spread: 1, gape: 1, angry: 0.5 };
 clips.taunt = K.clip(1.2, [[0, {}], [0.18, { ...taunt, bend: 1 }, 'back'], [0.36, { ...taunt, bend: -1, lift: 0.1, bank: -0.2 }], [0.54, { ...taunt, bend: 1, gape: 0.2 }], [0.72, { ...taunt, bend: -1, lift: 0.1, bank: -0.2 }], [1, {}]]);
+// Splash: one grand leap, three flops on its side, then back up. Landings at 0.36, 0.52 and 0.68
+// are timed to the water in src/hd/vfx/ext/later/splash.js.
+const flop = { lift: -0.6, bank: 1.4, bend: -0.9, gape: 0.6, droop: 0.3, thrash: 1 };
+const flail = { lift: -0.3, bank: 0.9, bend: 1.3, thrash: 2.2, gape: 1.2, spread: 1, flare: 1 };
+clips.splash = K.clip(2, [
+  [0, {}], [0.08, { lift: -0.15, squash: 0.18, arch: -0.6, pitch: 0.2 }, 'out'],
+  [0.22, { lift: 0.6, pitch: -0.8, arch: 0.9, bank: 0.3, squash: -0.12, thrash: 2.2, gape: 1.3, spread: 1, flare: 1 }, 'out'],
+  [0.29, { lift: 0.5, pitch: 0.5, arch: -0.6, bank: 0.9, thrash: 2.2, gape: 1.2, spread: 1 }],
+  [0.36, flop, 'in'], [0.44, flail, 'out'], [0.52, { ...flop, yaw: 0.4 }, 'in'],
+  [0.6, { ...flail, lift: -0.36, yaw: 0.2 }, 'out'], [0.68, { ...flop, yaw: -0.2 }, 'in'],
+  [0.82, { lift: 0.1, bank: -0.2, pitch: -0.3, thrash: 1.5, spread: 1, gape: 1 }, 'out'],
+  [0.9, { gape: 1.2, pitch: -0.15 }], [1, {}],
+]);
 const fidgets = [
   // the famous splash: drop, flop on one side, flail back up
   K.clip(2.4, [[0, {}], [0.1, { lift: 0.1, pitch: -0.5, gape: 1 }, 'out'], [0.25, { lift: -0.6, bank: 1.35, droop: 0.6, gape: 0.6 }, 'in'],

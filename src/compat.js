@@ -12,6 +12,9 @@ import { addCompat } from './campaign/data/index.js';
 
 // Moves nobody can learn. Struggle is the fallback when every move is out of PP.
 export const UNLEARNABLE = ['struggle'];
+// Species limited to a single move at every level, whatever moveset a caller asks for.
+// Evolving out of one replaces that move with a full moveset, so the evolution doesn't inherit it.
+export const ONLY_MOVE = { magikarp: 'splash' };
 
 // species: [pre-evolution whose moves it keeps, moves it adds]
 const TABLE = {
@@ -55,9 +58,9 @@ const TABLE = {
   onix: [null, 'tackle headbutt bodyslam harden screech rockthrow rocktomb rockslide mudslap bulldoze earthquake'],
   staryu: [null, 'tackle swift harden recover watergun bubble waterpulse aquajet surf hydropump thunderwave thunderbolt confusion psybeam'],
   starmie: ['staryu', 'agility'],
-  // Magikarp learns no TMs. Aqua Jet, Headbutt and Bite are this game's own level-up moves for it.
-  magikarp: [null, 'tackle headbutt aquajet bite'],
-  gyarados: ['magikarp', 'bodyslam leer flamethrower watergun bubble waterpulse surf hydropump thunderwave thunderbolt bulldoze earthquake'],
+  // Magikarp only ever knows Splash. Gyarados starts over with a moveset of its own.
+  magikarp: [null, 'splash'],
+  gyarados: [null, 'tackle headbutt aquajet bite bodyslam leer flamethrower watergun bubble waterpulse surf hydropump thunderwave thunderbolt bulldoze earthquake'],
   omanyte: [null, 'tackle headbutt bodyslam leer sandattack withdraw watergun bubble waterpulse aquajet surf hydropump rockthrow rocktomb rockslide bite'],
   kabuto: [null, 'scratch bodyslam leer sandattack harden screech watergun bubble waterpulse aquajet surf hydropump absorb megadrain leechlife rockthrow rocktomb rockslide mudslap'],
 };
@@ -77,6 +80,7 @@ export const canLearn = (species, move) => !!POOL[species]?.has(move);
 export const learnableMoves = (species) => [...(POOL[species] || [])];
 export const learnersOf = (move) => COMPAT_SPECIES.filter((id) => POOL[id].has(move));
 addLaterCompat(POOL);
+for (const [id, mv] of Object.entries(ONLY_MOVE)) POOL[id] = new Set([mv]);
 
 // 'learned' wins over 'unable', so a move kept from an older save still reads as known.
 export function teachState(m, move) {

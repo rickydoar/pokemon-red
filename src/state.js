@@ -1,4 +1,4 @@
-import { makeMon, calcStats } from './data.js';
+import { makeMon, calcStats, fixMoves } from './data.js';
 import { frozen } from './missingno/frozen.js';
 
 // Shared runtime hub. Modules read the current game through G.
@@ -32,7 +32,7 @@ export function saveGame() {
 export function loadGame() {
   try {
     const s = JSON.parse(localStorage.getItem(KEY)); if (!s || s.v !== 1) return null;
-    for (const m of [...s.party, ...s.box]) { m.stats = calcStats(m); m.shiny = !!m.shiny; }
+    for (const m of [...s.party, ...s.box]) { m.stats = calcStats(m); m.shiny = !!m.shiny; fixMoves(m); }
     return { ...newState(), ...s };
   } catch { return null; }
 }

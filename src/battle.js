@@ -2,7 +2,7 @@ import { anim, wait, ease, rand, randi, clamp, lerp, damp, clock, hit, patch } f
 import { FX, V3 } from './fx.js';
 import { G, give, count, see, addMon, lead } from './state.js';
 import { DEX, MOVES, ITEMS, STATUS, STATNAMES, typeColor, effectiveness, nameOf, mkMove, setSpecies, evoFor, useItem, battler, speedOf, calcDamage, aiChoose, PARALYSIS_CHANCE, hitChance, priorityOf, catchChance, expGain, expFor, addExp } from './data.js';
-import { canLearn, refusal } from './compat.js';
+import { canLearn, refusal, ONLY_MOVE } from './compat.js';
 import { chooseForget } from './forget-confirm.js';
 import { cures } from './data.js';
 import { makeCreature, makeHuman, loadCreatures } from './models.js';
@@ -52,7 +52,7 @@ function fitCreature(m, boost = 1.8, maxH = 3.4) {
 
 export async function evolve(m, to) {
   const from = m.id, isNew = G.S.dex[to] !== 2, commit = () => { setSpecies(m, to); G.S.dex[to] = 2; };
-  if (clock.skip) { commit(); for (const id of evoMoves(m, from)) await learnMove(m, id, G.autoBattle ? async () => {} : G.tell); return; }
+  if (clock.skip) { commit(); await learnEvoMoves(m, from, G.autoBattle ? async () => {} : G.tell); return; }
   const ui = document.body.className;
   loadCreatures([from, to]); await fade(1, '#000', 400); await loadCreatures([from, to]); setBody('cinematic');
   const A = fitCreature(m, 1.8, 3.0), Bm = fitCreature({ id: to, shiny: m.shiny }, 1.8, 3.4);
@@ -61,7 +61,16 @@ export async function evolve(m, to) {
   finally { A.c.dispose(); Bm.c.dispose(); document.body.className = ui; }
   await fade(0);
   if (isNew && m.id === to) await G.logDex?.(m);
-  for (const id of evoMoves(m, from)) await learnMove(m, id, G.tell);
+  await learnEvoMoves(m, from, G.tell);
+}
+async function learnEvoMoves(m, from, tell) {
+  // setSpecies has already swapped a single-move species' move for a full set.
+  if (ONLY_MOVE[from]) {
+    const names = m.moves.map((x) => MOVES[x.id].name), last = names.pop();
+    sfx('item');
+    return tell(`${nameOf(m)} forgot ${MOVES[ONLY_MOVE[from]].name} and learned ${names.length ? names.join(', ') + ' and ' : ''}${last}!`);
+  }
+  for (const id of evoMoves(m, from)) await learnMove(m, id, tell);
 }
 const evoMoves = (m, from) => DEX[m.id].learn.filter(([l, id]) => l <= m.lv && canLearn(m.id, id) && !DEX[from].learn.some((e) => e[1] === id) && !m.moves.some((x) => x.id === id)).slice(0, 3).map((e) => e[1]);
 
@@ -347,6 +356,12 @@ class Battle {
       const best = (b) => Math.max(0, ...b.m.moves.filter((x) => x.pp && MOVES[x.id].pow).map((x) => calcDamage(b, E, MOVES[x.id], false, true).dmg)) / E.m.stats.hp;
       const ball = ['pokeball', 'greatball'].find(count);
       if (!this.trainer && ball && G.S.dex[E.m.id] !== 2 && catchChance(E.m, ball) > 0.4 && G.S.party.length < 6) return Promise.resolve({ item: ball });
+      // Nothing but Splash: hand over to a teammate who can fight, or leave.
+      if (ONLY_MOVE[P.m.id]) {
+        const s = this.bestSwitch();
+        if (s && best(battler(s)) > 0) return Promise.resolve({ sw: s });
+        if (!this.trainer) return Promise.resolve({ run: 1 });
+      }
       const pot = ['superpotion', 'potion'].find(count);
       if (pot && P.m.hp < P.m.stats.hp * 0.4 && this.trainer) return Promise.resolve({ item: pot, target: P.m });
       if (this.trainer && best(P) < 0.12) { const s = this.bestSwitch(); if (s && best(battler(s)) > best(P) * 2.5) return Promise.resolve({ sw: s }); }
@@ -456,6 +471,7 @@ class Battle {
     const dn = (D.mine ? '' : this.trainer ? 'Foe ' : 'Wild ') + nameOf(d.m);
     if (missed) return this.msg(`${nm}'s attack missed!`);
     if (immune) return this.msg(`It doesn't affect ${dn}…`);
+    if (mv.nothing) return this.msg('But nothing happened!');
     if (res) {
       if (res.crit) await this.msg('A critical hit!', 0.7);
       if (res.eff > 1) await this.msg("It's super effective!", 0.8); else if (res.eff < 1) await this.msg("It's not very effective…", 0.8); else if (!res.crit) await wait(0.25 * this.pace.fx);

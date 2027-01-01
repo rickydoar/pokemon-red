@@ -1,8 +1,8 @@
 // usage: node tools/dev/compat-check.mjs
 // Checks src/compat.js against the species, moves, learnsets and authored movesets in the game.
 import fs from 'fs';
-import { DEX, MOVES, ITEMS, movesAt, learnable, makeMon } from '../../src/data.js';
-import { COMPAT_SPECIES, UNLEARNABLE, canLearn, learnableMoves, learnersOf, teachState } from '../../src/compat.js';
+import { DEX, MOVES, ITEMS, movesAt, learnable, makeMon, fixMoves, setSpecies, battler, aiChoose } from '../../src/data.js';
+import { COMPAT_SPECIES, UNLEARNABLE, ONLY_MOVE, canLearn, learnableMoves, learnersOf, teachState } from '../../src/compat.js';
 import { checkCampaign } from './campaign-dex.mjs';
 
 const errs = [];
@@ -18,6 +18,18 @@ for (const [k, it] of Object.entries(ITEMS)) if (it.tm) check(learnersOf(it.tm).
 
 for (const d of Object.values(DEX)) {
   for (const [lv, mv] of d.learn) check(canLearn(d.id, mv), `${d.id}: level ${lv} move ${mv} is incompatible`);
+  const only = ONLY_MOVE[d.id];
+  if (only) {
+    check(learnableMoves(d.id).join() === only && d.learn.every(([, mv]) => mv === only), `${d.id} should know only ${only}`);
+    for (let lv = 1; lv <= 100; lv++) {
+      check(movesAt(d.id, lv).join() === only, `${d.id}: wrong moves at level ${lv}`);
+      if (d.evo && lv >= d.evo[0]) {
+        const m = makeMon(d.id, lv); setSpecies(m, d.evo[1]);
+        check(m.moves.length === 4 && m.moves.every((x) => MOVES[x.id].pow >= 80), `${d.evo[1]}: weak moves after evolving at ${lv}`);
+      }
+    }
+    continue;
+  }
   if (d.evo) for (const mv of learnableMoves(d.id)) check(canLearn(d.evo[1], mv), `${d.evo[1]} loses ${mv} from ${d.id}`);
   for (let lv = 1; lv <= 100; lv++) check(movesAt(d.id, lv).some((mv) => MOVES[mv]?.pow), `${d.id}: no attack at level ${lv}`);
 }
@@ -46,6 +58,16 @@ DEX.charmeleon.learn.pop();
 check(teachState(c, 'waterpulse') === 'unable' && teachState(c, 'rocktomb') === 'able', 'wrong teach state');
 c.moves[0] = { id: 'waterpulse', pp: 20 };
 check(teachState(c, 'waterpulse') === 'learned', 'a known move should read as learned');
+
+// Magikarp: Splash only, however it was made or saved.
+const known = (m) => m.moves.map((x) => x.id).join();
+const karp = makeMon('magikarp', 30, { moves: ['tackle', 'bite'] });
+check(known(karp) === 'splash', 'an authored moveset reached Magikarp');
+karp.moves = [{ id: 'tackle', pp: 3 }, { id: 'aquajet', pp: 20 }];
+check(known(fixMoves(karp)) === 'splash' && karp.moves[0].pp === MOVES.splash.pp, 'a saved Magikarp kept its old moves');
+karp.moves[0].pp = 7; check(fixMoves(karp).moves[0].pp === 7, 'fixing moves refilled Splash');
+check(aiChoose(battler(karp), battler(c), 1).id === 'splash', 'AI Magikarp should use Splash');
+for (const it of Object.values(ITEMS)) if (it.tm) check(teachState(karp, it.tm) === 'unable', `Magikarp can learn ${it.tm}`);
 
 if (errs.length) { console.error(errs.join('\n')); process.exit(1); }
 console.log(`ok: ${COMPAT_SPECIES.length} species, ${Object.keys(MOVES).length} moves, ${authored.length} authored movesets; ${campaign}`);
