@@ -28,7 +28,7 @@ export function teachList(move) {
     `<div class="crow ${s}"><span class="por" style="--c:${typeColor(DEX[m.id].types[0])}">${icon(DEX[m.id].types[0])}${thumb(m.id, m.shiny)}</span><b>${monName(m)}</b>${tag(s)}</div>`).join('')}</div></div>`;
 }
 
-const tmMoves = (id) => [...new Set(Object.values(ITEMS).map((it) => it.tm).filter((mv) => MOVES[mv] && canLearn(id, mv)))];
+const tmMoves = (id) => [...new Set(Object.values(ITEMS).map((it) => it.tm || it.hm).filter((mv) => MOVES[mv] && canLearn(id, mv)))];
 const chip = (mv, known) => `<span class="cchip ${known ? 'known' : ''}" style="--c:${typeColor(MOVES[mv].type)}">${icon(MOVES[mv].type)}${MOVES[mv].name}${known ? '<small>Learned</small>' : ''}</span>`;
 const chips = (id, m) => tmMoves(id).map((mv) => chip(mv, m && teachState(m, mv) === 'learned')).join('') || '<span class="cchip none">None</span>';
 
@@ -38,7 +38,7 @@ export function partyCompat(m, move) {
     const s = teachState(m, move);
     return `<div class="cnote ${s}">${tag(s)}<span>${esc(why(m, move) || `${nameOf(m)} can learn ${MOVES[move].name}.`)}</span></div>`;
   }
-  return `<div class="ctms"><h4>Compatible TMs</h4><div class="cchips">${chips(m.id, m)}</div></div>`;
+  return `<div class="ctms"><h4>Compatible TMs &amp; HMs</h4><div class="cchips">${chips(m.id, m)}</div></div>`;
 }
 
-export const dexCompat = (id) => `<h4>Compatible TMs</h4><div class="cchips">${chips(id)}</div>`;
+export const dexCompat = (id) => `<h4>Compatible TMs &amp; HMs</h4><div class="cchips">${chips(id)}</div>`;

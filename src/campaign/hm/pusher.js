@@ -114,9 +114,9 @@ export function createPusher(K) {
   /** Removes the helper at once. */
   S.drop = () => { S.unframe?.(); const o = cur; cur = null; drop(o); ball?.removeFromParent(); beam?.removeFromParent(); };
 
-  function announce(L) {
+  function announce(L, move = 'Strength', mute) {
     cry(DEX[L.id].no);
-    if (!G.autoDialog) K.api.toast(`${L.name} used Strength!`);
+    if (!G.autoDialog && !mute) K.api.toast(`${L.name} used ${move}!`);
   }
 
   /** Walks the trainer out of the way. */
@@ -127,15 +127,15 @@ export function createPusher(K) {
   };
 
   /**
-   * Brings out the helper at (x, z). o: { max: largest footprint, big, ground(x, z), fast, route(from, to) }.
+   * Brings out the helper at (x, z). o: { who, move, max: largest footprint, big, ground(x, z), fast, route(from, to) }.
    * Returns the helper, or null when animations are skipped.
    */
   S.call = async (x, z, o = {}) => {
-    const L = lifter();
+    const L = o.who || lifter(), move = o.move || 'Strength';
     if (!L) return null;
     if (cur && !cur.gone && !cur.leaving && cur.A === G.area) return cur;
     if (cur) S.drop();
-    if (quiet()) { announce(L); return null; }
+    if (quiet()) { announce(L, move, o.mute); return null; }
     const A = G.area, f = K.fol, max = o.max || 2.2;
     const own = !(f && L.mon && f.m === L.mon && f.c.obj.parent);
     if (own) await load(L.id);
@@ -162,7 +162,7 @@ export function createPusher(K) {
       await toss(h, o.fast ? 0.6 : 1);
       if (done) { await wait(0.45); done(); }
     }
-    if (!G.autoDialog && !o.mute) K.api.toast(`${L.name} used Strength!`);
+    if (!G.autoDialog && !o.mute) K.api.toast(`${L.name} used ${move}!`);
     h.busy = false;
     return h.gone ? null : h;
   };
@@ -316,6 +316,36 @@ export function createPusher(K) {
       S.relax(h);
       await wait(0.15);
     } finally { await S.release(h); done(); }
+  };
+
+  /**
+   * Brings out `who` to perform another HM beside the trainer. `at` is what it acts on, if anything;
+   * `run(h)` plays the effect. `tell()` replaces the usual announcement.
+   */
+  S.perform = async (who, move, { at, run, tell }) => {
+    const A = G.area;
+    if (quiet() || !A.camp) { cry(DEX[who.id].no); if (tell) await tell(); else if (!G.autoDialog) K.api.toast(`${who.name} used ${move}!`); return run(null); }
+    const open = (x, z) => A.inside(x, z) && !A.blocked(x, z, 0.35);
+    const yaw0 = at ? Math.atan2(at[0] - pl.x, at[1] - pl.z) : pl.yaw;
+    const d = at ? Math.hypot(at[0] - pl.x, at[1] - pl.z) : 2.4;
+    // keep clear of the follower when someone else comes out
+    const f = K.fol && K.fol.m !== who.mon ? K.fol : null;
+    const free = (x, z) => open(x, z) && (!f || Math.hypot(x - f.x, z - f.z) > f.r + 1.1);
+    const spots = [[0.7, 0.6], [-0.7, 0.6], [0, 0.5], [1.2, 0.6], [-1.2, 0.6], [1.6, 0.7], [-1.6, 0.7], [2.4, 0.7], [-2.4, 0.7]]
+      .map(([off, k]) => { const r = clamp(d * k, 1.3, 2.2); return [pl.x + Math.sin(yaw0 + off) * r, pl.z + Math.cos(yaw0 + off) * r]; });
+    let spot = spots.find((q) => free(...q)) || spots.find((q) => open(...q));
+    spot ||= [pl.x + Math.sin(yaw0 + 1.5) * 1.1, pl.z + Math.cos(yaw0 + 1.5) * 1.1];
+    const h = await S.call(...spot, { who, move, mute: !!tell, max: 1.8, fast: true, stay: !at });
+    if (!h) { if (tell) await tell(); return run(null); }
+    h.busy = true;
+    try {
+      if (at) { await S.go(h, h.x, h.z, 0.8, Math.atan2(at[0] - h.x, at[1] - h.z)); face(at[0], at[1]); } else pl.yaw = yaw0;
+      if (tell) await tell();
+      if (at) await S.brace(h, 0.8); else play(h, 'attack', { dur: 0.6, windup: false });
+      await run(h);
+      S.relax(h);
+      await wait(0.2);
+    } finally { await S.release(h, true); }
   };
   return S;
 }

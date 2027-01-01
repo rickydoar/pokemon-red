@@ -7,7 +7,7 @@ import { DIRS, T, initial, clone, finalState, pushTo, apply, solved, solve, reac
 import { boardView, lookOf } from './props.js';
 import { ensure } from './story.js';
 import { owns } from './common.js';
-import { lifter } from './lifter.js';
+import { ready as readyUser, canUseHM } from './known.js';
 
 // Runtime of one Strength board.
 
@@ -209,7 +209,7 @@ export function createBoard(A, P, K) {
     S.reset(true);
   };
 
-  const ready = () => owns('strength') && !!lifter();
+  const ready = () => !!readyUser('strength');
   async function arm() {
     if (!(await ensure(K.api, 'strength', { look: 'A rounded boulder sits on a grid of flagstones. Grooves show where it has been pushed before.' }))) { S.cool = 3; return; }
     if (!K.api.auto && !(await K.api.ask('', 'Use Strength to move boulders?'))) { S.cool = 2.5; return; }
@@ -293,7 +293,7 @@ export function createBoard(A, P, K) {
     const ice = B.cell.includes(T.ICE);
     return {
       kick: 'Strength', title: `${P.name} · ${got}/${total}`, warn: S.stuck,
-      note: S.stuck ? 'Stuck. Undo or reset.' : !S.armed ? 'Walk into a boulder' : ice ? 'Boulders slide across ice' : B.holes.length ? 'Fill pits and cover switches' : 'Push boulders onto switches',
+      note: S.stuck ? 'Stuck. Undo or reset.' : !S.armed ? (canUseHM('strength') ? 'Walk into a boulder' : 'Teach Strength to a Pokémon') : ice ? 'Boulders slide across ice' : B.holes.length ? 'Fill pits and cover switches' : 'Push boulders onto switches',
       acts: [
         { id: 'undo', label: 'Undo', key: 'Z', code: ['KeyZ', 'Backspace'], off: !S.hist.length, hot: S.stuck, fn: S.undo },
         { id: 'reset', label: 'Reset', key: 'F', code: ['KeyF'], off: !S.hist.length, fn: () => K.script(S.askReset) },

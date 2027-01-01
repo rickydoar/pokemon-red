@@ -43,6 +43,7 @@ async function load() {
   const { held } = await imp('campaign/route.js');
   const { api } = await imp('campaign/story.js');
   const { debugStage } = await imp('campaign/debug.js');
+  const { teachAll } = await imp('campaign/hm/known.js');
 
   const triggers = [], spots = [], specs = new Map();
   const { trigger, once, boss, leader } = api;
@@ -111,6 +112,7 @@ async function load() {
   async function run(n, fn) {
     asked = 0;
     try {
+      teachAll(); // the scripts are explored as a player who teaches each HM would meet them
       if (n.area !== G.area?.id) enter(n.area, n.x, n.z); else if (n.x !== undefined) Object.assign(G.player, { x: n.x, z: n.z });
       await withNpc(n, fn);
     } catch (e) { errors.push(`${n.area}/${n.id}: ${e.message}`); }

@@ -21,13 +21,13 @@ export function lightOffer(api) {
 
   const offer = async (who) => {
     api.setFlag(F.asked);
-    if (holds('hm_flash')) return say(who, 'With Flash in your bag, this old tunnel might as well have windows. Enjoy the walk!');
+    if (holds('hm_flash')) return say(who, 'With Flash lighting the way, this old tunnel might as well have windows. Enjoy the walk!');
     const opts = [{ label: 'Take HM Flash', value: 'flash' }];
     if (!has(F.lantern)) opts.push({ label: 'Borrow a lantern', value: 'lantern' });
     opts.push({ label: has(F.lantern) ? 'Keep the lantern' : 'Brave the dark', value: 'no' });
     const pick = api.auto ? 'flash' : await api.choose(who, has(F.lantern) ? 'Changed your mind about Flash? It lights the whole cave at once.' : 'How do you want to light your way?', opts, { back: 'no' });
     if (pick === 'flash') {
-      await say(who, 'Good choice. Keep it in your bag and any of your Pokémon can light up a cave. No lessons needed.');
+      await say(who, 'Good choice. Teach Flash to one of your Pokémon from your bag, and it can light up any cave.');
       await api.item('hm_flash'); G.dirty = true;
       await shine('A brilliant light floods Rock Tunnel!');
     } else if (pick === 'lantern') {

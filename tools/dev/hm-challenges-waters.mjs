@@ -91,7 +91,7 @@ async function setup(render) {
   T.stage = async (st, area, at, flags = {}) => {
     G.autoDialog = true; G.steer = null; await DBG.load(area);
     let up = false;
-    DBG.stage(st, { area, x: at[0], z: at[1], party: [['charizard', 80], ['blastoise', 80], ['venusaur', 80]], flags: { lg_rival23: 1, fuch_safari: 1, ...flags } }).then(() => { up = true; });
+    DBG.stage(st, { hms: true, area, x: at[0], z: at[1], party: [['charizard', 80], ['blastoise', 80], ['venusaur', 80]], flags: { lg_rival23: 1, fuch_safari: 1, ...flags } }).then(() => { up = true; });
     for (let k = 0; k < 1500 && !up; k++) { await DBG.adv(0.05); await new Promise((r) => setTimeout(r, 10)); }
     await DBG.adv(0.5); await T.settle(); T.quiet();
   };

@@ -5,7 +5,7 @@ import { G, spr } from './sprites.js';
 import { E, wave, arcs, seal, glintLine, rays, glow } from './cards.js';
 import { R, ribbon, bez, bez3 } from './ribbons.js';
 import { M, solid, starGeo, lightColumn, lotus } from './solids.js';
-import { behind, follows, emote, sizeOf, scaleOf, radOf, bodyH, baseOf, flash, expr, frame, two, surgeOn, impact, scatter, spiral, twinkles } from './common.js';
+import { behind, follows, emote, sizeOf, scaleOf, radOf, bodyH, baseOf, flash, expr, frame, two, surgeOn, impact, scatter, spiral, twinkles, strike, debuff } from './common.js';
 
 // ---------- Recover: motes of vitality gather and a lotus of light blooms ----------
 export async function recover(C) {
@@ -109,4 +109,33 @@ export async function swift(C) {
   } else await C.wait(fly + span);
   twinkles(S, C.target(), 16 * C.K, 2 * kd * C.K, [pal[1], pal[2]], { over: 0.8, s: 0.3 });
   await C.wait(Sg ? 0.6 : 0.25); await C.back(0.2);
+}
+
+// ---------- Flash: light gathers in the user and bursts over the foe ----------
+export async function flashbang(C) {
+  const S = C.S, A = C.A, D = C.D, Sg = C.surge, pal = [0xffc040, 0xffe890, 0xfff8d8, 0xffffff], ka = scaleOf(A), K = Sg ? 1.4 : 1;
+  surgeOn(C, pal, 0.55);
+  frame(C, A, { ang: 0.6, pad: 0.4, push: 0.1 });
+  C.play('charge', 0.5); expr(C, A, 'determined'); snd('surge');
+  const c = scr(S, C.mid(), 0, 0, radOf(A) * 0.8);
+  wave(S, c, 2.4 * ka * K, { pal, r0: 2.2, ease: ease.in, life: 0.4, w: 0.05 });
+  await C.tw(0.4, (k) => { flash(A, 0xffffff, k * 0.8); C.lunge(-0.4 * k); }, ease.in);
+  C.lunge(0.6); expr(C, A, null);
+  star(S, c, 4.5 * ka * K, { pal, life: 0.4, n: 14 });
+  flare(S, c, 4 * ka * K, { pal, life: 0.45, sx: 1.8 });
+  glintLine(S, c, 9 * ka * K, { pal, life: 0.4 });
+  wave(S, c, 6 * ka * K, { pal, life: 0.45, w: 0.06 });
+  groundRing(S, C.home, 6 * ka * K, { pal, life: 0.5 });
+  S.post({ flash: Sg ? 0.8 : 0.6, col: 0xfffbe8, at: c });
+  S.light(c, pal[2], 120 * C.K);
+  await C.tw(0.2, (k) => flash(A, 0xffffff, 0.8 * (1 - k)));
+  flash(A); C.lunge(0);
+
+  frame(C, D, { ang: 0.8, pad: 0.45, push: 0.08 });
+  S.setDim(0, 6);
+  if (!strike(C)) return C.wait(0.4);
+  const p = C.target(), kd = scaleOf(D);
+  flare(S, p, 2.6 * kd * K, { pal, life: 0.4 });
+  scatter(S, G.glint, p, Sg ? 18 : 10, 5, { cols: [0xffffff, 0xffe890], s: 0.3 * kd, life: 0.6 });
+  await debuff(C, MP.down, 0.7);
 }

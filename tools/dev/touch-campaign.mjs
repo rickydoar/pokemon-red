@@ -143,7 +143,7 @@ export default async function (t) {
   await t.step(0.3);
 
   if (want('world')) {
-    await stage('surge', 'k_vermilion', { flags: { verm_arrived: 1 } });
+    await stage('surge', 'k_vermilion', { flags: { verm_arrived: 1 }, party: [...PARTY.slice(0, 5), ['sandslash', 40, ['cut']]] });
     await hud('vermilion'); await shot('vermilion');
     check((await walk()) > 1, 'stick walks');
     // the tree in front of the gym

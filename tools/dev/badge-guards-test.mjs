@@ -27,7 +27,7 @@ export default async ({ eval: ev, step }) => {
     /** A save just before `step`. For 'brock' and 'misty' it is a first-chapter save. */
     const make = (step, edit) => {
       const early = step === 'brock' || step === 'misty' || step === 'bill';
-      const S = debugStage(early ? 'cut' : step, { area: 'world', x: 0, z: 150, party: [['blastoise', 50]] });
+      const S = debugStage(early ? 'cut' : step, { area: 'world', x: 0, z: 150, party: [['blastoise', 50], ['sandslash', 30, ['cut']]] });
       if (early) {
         const keep = ['mom', 'oakmet', 'rival1', 'parcel', 'dex', 'rival22', 'v_v_center', 'v_p_center'];
         if (step !== 'brock') keep.push('brock', 'fossil', 't_c2', 't_c3', 't_c4', 'rival3', 'v_m_center', 'v_c_center');

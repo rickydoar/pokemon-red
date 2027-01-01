@@ -31,6 +31,10 @@ export const NEW_MOVES = [
   ['slash', 'Slash', 'normal', 'p', 70, 100, 20, 'slash', { crit: 1 }],
   ['takedown', 'Take Down', 'normal', 'p', 90, 90, 20, 'rush', { recoil: 0.25 }],
   ['strength', 'Strength', 'normal', 'p', 80, 100, 15, 'rush'],
+  // The other HM moves. Fly strikes in one turn here, at its original power.
+  ['cut', 'Cut', 'normal', 'p', 50, 95, 30, 'slash'],
+  ['fly', 'Fly', 'flying', 'p', 70, 95, 15, 'rush'],
+  ['flash', 'Flash', 'normal', 'x', 0, 100, 20, 'debuff', { stat: ['acc', -1] }],
   ['extremespeed', 'Extreme Speed', 'normal', 'p', 80, 100, 5, 'rush', { pri: 2 }],
   ['triattack', 'Tri Attack', 'normal', 's', 80, 100, 10, 'bolt', { st: 'par', ch: 0.2 }],
   ['hyperbeam', 'Hyper Beam', 'normal', 's', 130, 90, 5, 'beam'],

@@ -57,7 +57,7 @@ function around(fn, A, x, z, yaw, reach, spread = [0, 0.4, -0.4, 0.8, -0.8]) {
 }
 
 export function createSurf({ play, P, C, setSurf, isOn }) {
-  let mount = null, hop = null, leaving = 0, push = 0, cool = 0, zoom = 0, probe = 0, spot = null, yaw = 0, glide = 0, lastX = 0, lastZ = 0, asked = false, shown = false;
+  let mount = null, refusedAt = null, hop = null, leaving = 0, push = 0, cool = 0, zoom = 0, probe = 0, spot = null, yaw = 0, glide = 0, lastX = 0, lastZ = 0, asked = false, shown = false;
   const get = () => (mount ||= createMount());
 
   const float = (A, x, z) => waterY(A) + mount.swell(x, z);
@@ -70,7 +70,7 @@ export function createSurf({ play, P, C, setSurf, isOn }) {
 
   const S = {
     enter(A) {
-      hide(); shown = false; document.body.removeAttribute('data-surfing'); push = 0; cool = 0; spot = null; zoom = 0;
+      refusedAt = null; hide(); shown = false; document.body.removeAttribute('data-surfing'); push = 0; cool = 0; spot = null; zoom = 0;
       if (A.camp && A.onWater(P.x, P.z)) { setSurf(true); show(A, P.x, P.z, P.yaw); rider.sit = 1; }
     },
 
@@ -105,6 +105,9 @@ export function createSurf({ play, P, C, setSurf, isOn }) {
         return false;
       }
       if (!moving || !can()) { push = 0; return false; }
+      // after a refusal, leaning on the same stretch of shore stays quiet
+      if (refusedAt && Math.hypot(P.x - refusedAt.x, P.z - refusedAt.z) < 6) { push = 0; return false; }
+      refusedAt = null;
       const auto = G.steer || G.autoDialog;
       const x = P.x + mx * 1.2, z = P.z + mz * 1.2;
       if (A.land(x, z) || cool > 0) { push = Math.max(0, push - dt * 2); return false; }
@@ -118,6 +121,7 @@ export function createSurf({ play, P, C, setSurf, isOn }) {
       return true;
     },
     declined() { cool = 4; },
+    refused() { cool = 4; refusedAt = { x: P.x, z: P.z }; },
 
     /** Boards the mount at spot s. */
     async board(A, s) {

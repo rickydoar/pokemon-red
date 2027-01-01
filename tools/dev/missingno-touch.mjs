@@ -49,7 +49,7 @@ export default async (t) => {
   await through();
   t.check(await t.eval(() => !!DBG.G.S.flags.mno_met), 'flag set by touch');
 
-  await stage({ area: 'k_cinnabar', x: 71, z: 17.6, flags: { mno_met: 1, mno_spotted: 1 } });
+  await stage({ area: 'k_cinnabar', x: 71, z: 17.6, flags: { mno_met: 1, mno_spotted: 1 }, party: [['raichu', 70, ['thunderbolt']], ['psyduck', 30, ['surf']]] });
   await t.eval(async () => { DBG.tp(71, 17.6, 2.1 + Math.PI); DBG.G.player.yaw = 2.1; await DBG.adv(0.8); });
   await t.shot('shore');
   await tap('[data-t=act]', 1.5);

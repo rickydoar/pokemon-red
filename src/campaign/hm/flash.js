@@ -7,6 +7,7 @@ import { flashBurst, createDarkness } from './view/flash.js';
 import { pitView, switchView } from './props.js';
 import { live, has, owns, isLit, dist } from './common.js';
 import { ensure } from './story.js';
+import { canUseHM, ready } from './known.js';
 
 // Darkness, the use of Flash, and the obstacles that only light gets past.
 
@@ -23,23 +24,24 @@ export function createDark(A, site, K) {
     if (lit()) return true;
     if (!(await ensure(K.api, 'flash', { need: true, look: D.text }))) return false;
     if (ask && !K.api.auto && !(await K.api.ask('', `${D.text || 'It is pitch black in here.'} Use Flash?`))) return false;
-    K.use('flash');
-    gesture('command', 0.7);
-    sfx('surge');
-    const x = pl.x, z = pl.z, y = A.ground(x, z);
-    await flashBurst(A, x, y + 1.2, z, () => {
-      live.lit.add(D.group);
-      sfx('buff');
-      if (D.own) A.onEvent?.('light', 'flash');
-      if (veil) {
-        if (quiet()) { S.k = 0; veil.set(0); }
-        else {
-          S.waving = true;
-          anim(1.3, (t) => veil.wave(x, z, 1 + t * 70), ease.out).then(() => { S.waving = false; S.k = 0; veil.wave(x, z, 0); veil.set(0); });
+    await K.perform('flash', { run: async (h) => {
+      if (!h) gesture('command', 0.7);
+      sfx('surge');
+      const x = h ? h.x : pl.x, z = h ? h.z : pl.z, y = A.ground(x, z);
+      await flashBurst(A, x, y + 1.2, z, () => {
+        live.lit.add(D.group);
+        sfx('buff');
+        if (D.own) A.onEvent?.('light', 'flash');
+        if (veil) {
+          if (quiet()) { S.k = 0; veil.set(0); }
+          else {
+            S.waving = true;
+            anim(1.3, (t) => veil.wave(x, z, 1 + t * 70), ease.out).then(() => { S.waving = false; S.k = 0; veil.wave(x, z, 0); veil.set(0); });
+          }
         }
-      }
-      G.refreshNpcs();
-    });
+        G.refreshNpcs();
+      });
+    } });
     return true;
   };
 
@@ -58,7 +60,9 @@ export function createDark(A, site, K) {
       // where a guide waits to hand Flash over, let them speak first
       const waiting = D.greet && !owns('flash') && !has(D.greet);
       // a dark side wing leaves the autopilot to its business until it meets the obstacle
-      if (!waiting && (auto ? !D.set : !S.asked)) { S.asked = true; K.script(() => S.flash(true)); return true; }
+      // scripted play without a learner walks on in the dark
+      const stuck = auto && owns('flash') && !ready('flash');
+      if (!waiting && !stuck && (auto ? !D.set : !S.asked)) { S.asked = true; K.script(() => S.flash(true)); return true; }
     }
     for (const l of S.locks) if (l.move(mx, mz, dt)) return true;
     return false;
@@ -74,7 +78,7 @@ export function createDark(A, site, K) {
 
   S.hud = () => {
     if (!D || lit() || S.depth() < 0.5) return null;
-    return { kick: 'Flash', title: 'Pitch dark', note: owns('flash') ? 'Light the way' : 'You need a light', acts: [{ id: 'flash', label: owns('flash') ? 'Use Flash' : 'Find a light', key: 'F', code: ['KeyF'], hot: true, fn: () => K.script(() => S.flash(false)) }] };
+    return { kick: 'Flash', title: 'Pitch dark', note: !owns('flash') ? 'You need a light' : canUseHM('flash') ? 'Light the way' : 'Teach Flash to a Pokémon', acts: [{ id: 'flash', label: owns('flash') ? 'Use Flash' : 'Find a light', key: 'F', code: ['KeyF'], hot: true, fn: () => K.script(() => S.flash(false)) }] };
   };
   return S;
 }
@@ -109,7 +113,7 @@ function createLock(A, L, K, dark) {
 
   async function solveAll() {
     if (L.done()) return;
-    if (!dark.lit()) await dark.flash(false);
+    if (!dark.lit() && !(await dark.flash(false))) { S.cool = 4; return; }
     if (!path) L.at.forEach((_, i) => G.S.flags[`${L.flag}_${i}`] = 1);
     sfx('level'); K.api.mark(L.flag);
   }
@@ -117,8 +121,9 @@ function createLock(A, L, K, dark) {
 
   S.inspect = async () => {
     if (L.done()) return;
-    if (K.api.auto || G.steer) return solveAll();
-    if (far(pl) && !(path && inPit(pl.x, pl.z))) { await K.api.say('', path ? 'You find the worn steps back across.' : 'From this side the latch lifts easily.'); K.api.mark(L.flag); return; }
+    const back = far(pl) && !(path && inPit(pl.x, pl.z));
+    if ((K.api.auto || G.steer) && !(back && !dark.lit() && owns('flash') && !ready('flash'))) return solveAll();
+    if (back) { await K.api.say('', path ? 'You find the worn steps back across.' : 'From this side the latch lifts easily.'); K.api.mark(L.flag); return; }
     if (!isLit(L.group)) {
       await K.api.say('', path ? L.text : 'Something solid bars the way. You grope along its surface and find nothing to grip. You will need light to find what opens it.');
       if (!(await dark.flash(true))) return;
@@ -149,12 +154,12 @@ function createLock(A, L, K, dark) {
     if (path) {
       if (open() && dist(pl, L.ends[1]) < 2.5 && S.crossed) { K.api.mark(L.flag); return false; }
       if (inPit(pl.x, pl.z, -1)) S.crossed = true;
-      if (auto && dist(pl, L.ends[0]) < 4) { K.script(solveAll); return true; }
+      if (auto && S.cool <= 0 && dist(pl, L.ends[0]) < 4) { K.script(solveAll); return true; }
       if (!open() && (mx || mz) && S.cool <= 0 && inPit(pl.x + mx * 1.2, pl.z + mz * 1.2)) { S.cool = 4; K.script(S.inspect); return true; }
       return false;
     }
     const ahead = (mx * (L.gate.at[0] - pl.x) + mz * (L.gate.at[1] - pl.z)) > 0;
-    if (auto && ahead && (dist(pl, L.ends[0]) < 3.5 || dist(pl, L.gate.at) < 4)) { K.script(solveAll); return true; }
+    if (auto && S.cool <= 0 && ahead && (dist(pl, L.ends[0]) < 3.5 || dist(pl, L.gate.at) < 4)) { K.script(solveAll); return true; }
     if (!auto && (mx || mz) && S.cool <= 0 && atGate(mx, mz)) { S.cool = 5; K.script(S.inspect); return true; }
     return false;
   };

@@ -1,5 +1,5 @@
 import { live } from '../../../hm/common.js';
-import { canPush, hmSource } from '../../../hm/lifter.js';
+import { canPush, hmSource, lifter, noLifter } from '../../../hm/lifter.js';
 import { VICTORY } from '../layout/victory.js';
 import { stage } from './kit.js';
 import { pennant } from './quest.js';
@@ -23,6 +23,7 @@ export function install(api) {
 
   api.npc(A, 'lg_sapper', 'Sapper Dunn', 'mason', P.sapper, { talk: async () => {
     if (!api.count('hm_strength')) return say('Sapper Dunn', 'No Strength HM? You won\'t get far in here.', hmSource());
+    if (!flag('lg_vr2') && !lifter() && !api.auto) return say('Sapper Dunn', noLifter(A));
     await say('Sapper Dunn', flag('lg_vr2') ? 'Both barriers down. You\'ve got the makings of a sapper yourself. Two more floors to climb, mind.'
       : 'The old League builders sealed this road with stone barriers. Each one drops when boulders rest on its floor switches.',
     'Follow the grooves. The true groove runs clean all the way to a switch. The decoys end in rubble.');

@@ -60,7 +60,7 @@ export async function openMenu() {
 // ---------- party ----------
 async function party(filter) {
   if (!G.S.party.length) return toast('You have no Pokémon yet.');
-  const tm = filter && ITEMS[filter].tm;
+  const tm = filter && taught(ITEMS[filter]);
   const focus = (i, a) => {
     const m = G.S.party[+i]; if (!m) return;
     const d = a.body.querySelector('.pdetail'), xp = m.exp - expFor(m.lv), need = expFor(m.lv + 1) - expFor(m.lv), vals = STATS.map((k) => m.stats[k]);
@@ -82,10 +82,11 @@ async function party(filter) {
   if (filter && chosen) await applyItem(chosen, filter);
 }
 const clampPct = (f) => Math.max(0, Math.min(100, f * 100));
-const usable = (m, id) => { const it = ITEMS[id]; if (it.candy) return m.hp > 0 && m.lv < MAX_LEVEL; if (it.stone) return !!stoneEvo(DEX[m.id], id) && m.hp > 0; if (it.tm) return canTeach(m, it.tm); return canUse(m, id); };
+const taught = (it) => it.tm || it.hm;
+const usable = (m, id) => { const it = ITEMS[id]; if (it.candy) return m.hp > 0 && m.lv < MAX_LEVEL; if (it.stone) return !!stoneEvo(DEX[m.id], id) && m.hp > 0; if (taught(it)) return canTeach(m, taught(it)); return canUse(m, id); };
 async function applyItem(m, id) {
   const it = ITEMS[id];
-  if (it.tm) { if (!canTeach(m, it.tm)) return refuseTeach(m, it.tm); if (!await learnMove(m, it.tm, tell)) return; }
+  if (taught(it)) { if (!canTeach(m, taught(it))) return refuseTeach(m, taught(it)); if (!await learnMove(m, taught(it), tell)) return; }
   else if (it.candy) { give(id, -1); await grantExp(m, expFor(m.lv + 1) - m.exp, tell); const e = evoFor(m); if (e) await evolve(m, e); }
   else if (it.stone) { give(id, -1); await evolve(m, stoneEvo(DEX[m.id], id)); }
   else { give(id, -1); sfx('heal'); await tell(useItem(m, id)); }
@@ -98,10 +99,10 @@ const pocketOf = (it) => POCKETS.slice(1).find((p) => p[3](it))?.[1] || 'Items';
 const itemTile = (k, right, off, n, start) => `<button data-i="${k}" class="itile ${off ? 'off' : ''} ${start ? 'start' : ''}" style="--c:${ITEM_TINT[k] || '#f6cf72'};--n:${Math.min(n, 12)}"><span class="iart">${itemArt(k)}</span><span class="iname"><b>${ITEMS[k].name}</b><small>${ITEMS[k].desc}</small></span><span class="iq">${right}</span></button>`;
 const itemDetail = (k, foot) => {
   const it = ITEMS[k];
-  return `<div class="ishow" style="--c:${ITEM_TINT[k] || '#f6cf72'}">${itemArt(k)}</div><span class="no">${pocketOf(it)}</span><h3>${it.name}</h3><p>${it.desc}</p>${it.tm ? moveCard(it.tm) + teachList(it.tm) : ''}<div class="ifacts">${it.heal ? `<span>Restores<b>${it.heal >= 999 ? 'All HP' : it.heal + ' HP'}</b></span>` : it.ball ? `<span>Catch rate<b>${it.ball >= 255 ? 'Certain' : '×' + it.ball}</b></span>` : ''}${it.price ? `<span>${it.sellOnly ? 'Sells for' : 'Value'}<b>₽${it.price}</b></span>` : ''}</div><div class="ifoot">${foot}</div>`;
+  return `<div class="ishow" style="--c:${ITEM_TINT[k] || '#f6cf72'}">${itemArt(k)}</div><span class="no">${pocketOf(it)}</span><h3>${it.name}</h3><p>${it.desc}</p>${taught(it) ? moveCard(taught(it)) + teachList(taught(it)) : ''}<div class="ifacts">${it.heal ? `<span>Restores<b>${it.heal >= 999 ? 'All HP' : it.heal + ' HP'}</b></span>` : it.ball ? `<span>Catch rate<b>${it.ball >= 255 ? 'Certain' : '×' + it.ball}</b></span>` : ''}${it.price ? `<span>${it.sellOnly ? 'Sells for' : 'Value'}<b>₽${it.price}</b></span>` : ''}</div><div class="ifoot">${foot}</div>`;
 };
-const action = (it) => (it.ball ? 'Throw during a wild battle' : it.tm ? 'Teach' : it.key ? 'Carried for your journey' : it.sellOnly ? 'Sell at a Poké Mart' : 'Use');
-const passive = (it) => it.ball || (it.key && !it.tm) || it.sellOnly;
+const action = (it) => (it.ball ? 'Throw during a wild battle' : taught(it) ? 'Teach' : it.key ? 'Carried for your journey' : it.sellOnly ? 'Sell at a Poké Mart' : 'Use');
+const passive = (it) => it.ball || (it.key && !taught(it)) || it.sellOnly;
 
 async function bag() {
   let pocket = 0, last = null;
@@ -116,7 +117,7 @@ async function bag() {
     }, (i, a) => {
       last = i; const it = ITEMS[i];
       if (it.ball) return toast('Throw Poké Balls during a wild battle.');
-      if ((it.key && !it.tm) || it.sellOnly) return toast(it.desc);
+      if ((it.key && !taught(it)) || it.sellOnly) return toast(it.desc);
       a.close(i);
     }, {
       ico: 'bag', kicker: 'Inventory', foot: [['Q R', 'Pocket'], ['E', 'Use'], BACK],

@@ -86,6 +86,6 @@ export default function story(api) {
     await say(C, 'Ahhh! The horizon has stopped spinning! You have a healer\'s hands, my friend.', 'A captain always repays a kindness. Take this. It holds the secret art of Cut.');
     if (!api.count('hm_cut')) await api.item('hm_cut');
     api.mark('cut');
-    await say(C, 'With that in your bag, your team can clear away small trees. No need to teach it to anyone.', 'There\'s a pesky one guarding the Vermilion Gym, if I recall. Now, if you\'ll excuse me, I hear there\'s a buffet.');
+    await say(C, 'Use it from your bag to teach Cut to one of your Pokémon. That Pokémon can then clear away small trees.', 'There\'s a pesky one guarding the Vermilion Gym, if I recall. Now, if you\'ll excuse me, I hear there\'s a buffet.');
   } });
 }

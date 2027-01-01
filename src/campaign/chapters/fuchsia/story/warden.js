@@ -25,7 +25,7 @@ export function story(api) {
     await say(W, ['Ahh! Consonants! How I missed you.', 'Thank you, youngster. I laughed at a Rhyhorn sneezing and out they flew.', 'Nobody could understand a word I said. My assistant brought me a sandwich, a ladder and a live Magikarp.', 'Let me repay you properly.']);
     if (!has('hm_strength')) await api.item('hm_strength');
     api.mark('strength');
-    await say(W, 'With Strength your team can shove aside the heaviest boulders. There is one blocking my storeroom if you would like to practice.');
+    await say(W, 'Teach Strength to one of your Pokémon from your bag and it can shove aside the heaviest boulders. There is one blocking my storeroom if you would like to practice.');
   } });
 
   api.talker(A, 'fuch_aide', 'Assistant Juno', 'researcher2', at.aide, () => flag('strength')
