@@ -19,6 +19,7 @@ import { forgetMap } from './atlas/area.js';
 import { installHM } from './hm/runtime.js';
 import { makeAnchor } from './build/props.js';
 import { createTraversal } from './build/traversal/index.js';
+import { createJumps } from './jumps/runtime.js';
 import { drawAreaMap, prepareMap, visit, concealed } from './map.js';
 
 // Runtime side of campaign areas: portals, obstacles, surfing and encounters.
@@ -137,9 +138,10 @@ export function createCampaign({ play, P, C, script, snapCam }) {
     },
     go,
 
+    jumps: createJumps({ play, P }),
     /** Called every frame the player may move. */
     move(A, mx, mz, dt) {
-      bumpT -= dt;
+      bumpT -= dt; R.jumps.move(R);
       if (!A.camp) return;
       const D = A.camp;
       if (T.surf.move(A, mx, mz, dt, canSurf, startSurf, script)) return;
