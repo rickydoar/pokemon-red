@@ -5,6 +5,7 @@ import { sfx, music } from './audio.js';
 import { ZONE, BUILDING, CAVES, RESERVED } from './world.js';
 import { wait } from './core.js';
 import { addExploration } from './explore/story.js';
+import { installGuards, checkpoint, guideObjective } from './campaign/guards/index.js';
 import { installCampaign, campaignTrigger, campaignEnter, campaignObjective, campaignWaypoint } from './campaign/story.js';
 import { installBlocks } from './campaign/runtime.js';
 import { sevenBadges } from './campaign/world.js';
@@ -200,6 +201,7 @@ for (const [id, area, x, z, it, n] of PICKUPS) npc(area, id, 'Item', null, x, z,
 for (const [id, x, z, yaw, t, txt] of [['s1', 7, 128, 0, 'ROUTE 1', 'North to Viridian City.'], ['s2', 7, 42, 0, 'VIRIDIAN CITY', 'Viridian City. Green in every season.'], ['s3', -28, 18, 0.8, 'ROUTE 22', 'West to the Pokémon League gate.'], ['s4', 8, -162, 0, 'PEWTER CITY', 'Pewter City, carved from the mountain.'], ['s5', 270, -203, -1.4, 'CERULEAN CITY', 'Cerulean City, where blossoms meet the water.'], ['s6', 154, -206, -1.2, 'MT. MOON', 'Mt. Moon tunnel. Exit on the far side leads to Cerulean.']]) npc('world', id, 'Sign', null, x, z, { prop: 'sign', text: t, yaw, talk: () => say('', txt) });
 
 addExploration({ npc, trainer, gotItem });
+installGuards(npc, NPCS);
 installCampaign({ npc, trainer, gotItem, gotBadge });
 installBlocks(npc, () => G.campaign);
 
@@ -211,8 +213,7 @@ export function trigger(area, p) {
     if (!flag('oakmet') && p.z < 130) return oakMeets;
     if (G.S.starter && !flag('rival1')) return async () => { await G.warp('lab'); await rival1(); };
     if (!flag('dex') && p.z < -22 && G.S.party.length) return async () => { await say('Guard', `The ${p.x < -20 ? 'trail ahead' : 'road to the forest'} is closed to unregistered trainers. Bring a Pokédex from Professor Oak.`); G.nudge(0, 4); };
-    if (!flag('brock') && p.x > 36 && p.z < -150 && p.x < 170) return async () => { await say('Guide', 'Hey! Brock has been hoping for a challenger. His Gym is on the west side of town. Come back with a badge!'); G.nudge(-4, 0); };
-    if (!flag('misty') && p.z < -248 && p.x > 270) return async () => { await say('Bridge Warden', 'Cascade Badge holders only, sorry!'); G.nudge(0, 4); };
+    { const stop = checkpoint(p); if (stop) return stop; }
     if (flag('misty')) for (let i = 0; i < 5; i++) if (!flag('t_nb' + i) && p.z < -253 - i * 9 && p.x > 285) return () => G.engage('nb' + i);
     if (!flag('t_nbr') && (p.z < -305 ? p.x > 200 : p.z < -285 && p.x > 200 && p.x < 284) && cleared()) return () => G.engage('nbr');
   }
@@ -234,7 +235,8 @@ export async function onEnter(area) {
 
 // ---------------- objectives ----------------
 const at = (area, x, z) => ({ area, x, z });
-export function objective() {
+export const objective = () => guideObjective(storyObjective());
+function storyObjective() {
   if (!flag('mom') && !flag('oakmet') && G.area?.id === 'home') return { t: 'Talk to Mom', ...at('home', 2.4, -1) };
   if (!G.S.starter) return G.area?.id === 'lab' ? { t: 'Choose a partner Pokémon', ...at('lab', 4, -1.5) } : { t: 'Find Professor Oak', ...at('lab', 0, -3.5) };
   if (!flag('rival1')) return { t: 'Leave the lab', ...at('lab', -2, -1.5) };

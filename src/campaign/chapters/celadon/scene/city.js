@@ -5,7 +5,6 @@ import { makeEnv, mixEnv } from '../../../../hd/light.js';
 import { civicMat } from '../../../../hd/world/civic/mat.js';
 import { Water } from '../../../../hd/world/regions/cerulean/water.js';
 import { portalOpen } from '../../../route.js';
-import { F, has } from '../layout/common.js';
 import { makeCity } from './city-kit.js';
 import { Flora } from './city-flora.js';
 import { Paving } from './city-paving.js';
@@ -70,7 +69,7 @@ function build(ctx) {
   if (bar && p) {
     let k = -1;
     A.updaters.push((dt) => {
-      const want = G.S && (portalOpen(p) || has(F.shared)) ? 1 : 0;
+      const want = G.S && (portalOpen(p)) ? 1 : 0;
       k = k < 0 ? want : k + Math.sign(want - k) * Math.min(Math.abs(want - k), (dt || 0) * 0.8);
       bar.rotation.z = k * 1.2;
     });
