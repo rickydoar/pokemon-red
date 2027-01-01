@@ -185,18 +185,27 @@ addItems(ITEMS);
 export const MAX_LEVEL = 100;
 export const expFor = (l) => (l <= 1 ? 0 : l * l * l);
 // Generous curve: low-level members catch up fast, members far ahead gain less.
+// A trainer's foe always gives 1.5x what the same wild foe gives.
+export const TRAINER_EXP = 1.5;
 export function expGain(foe, me, trainer, active) {
-  let g = (DEX[foe.id].exp * foe.lv) / 3.2 * (trainer ? 1.7 : 1.3) * (me.lv < 13 ? 1.5 : 1);
-  g *= clamp(1 + (foe.lv + 2 - me.lv) * 0.18, 0.3, 2.2);
-  if (!active) g *= me.lv < foe.lv ? 0.9 : 0.6;
+  let g = wildExp(foe.id, foe.lv, me.lv, active);
+  // The late cut phases in faster than foe level adds EXP, so hold the amount at or above what a level 20 foe gives.
+  if (foe.lv > 20) g = Math.max(g, wildExp(foe.id, 20, me.lv, active) * (1 + 0.01 * (foe.lv - 20)));
+  if (trainer) g *= TRAINER_EXP;
+  return Math.max(1, Math.round(g));
+}
+function wildExp(id, lv, mine, active) {
+  let g = (DEX[id].exp * lv) / 3.2 * 1.3 * (mine < 13 ? 1.5 : 1);
+  g *= clamp(1 + (lv + 2 - mine) * 0.18, 0.3, 2.2);
+  if (!active) g *= mine < lv ? 0.9 : 0.6;
   // Later campaign (foes above level 20): less EXP for members at or above the foe's level, so a full route
   // doesn't outrun the next boss. The cut eases toward the League, and members well behind keep the full amount.
-  if (foe.lv > 20) {
-    const ahead = me.lv - foe.lv, cut = (trainer ? 0.5 : 0.3) - 0.3 * clamp((foe.lv - 35) / 20, 0, 1);
-    g *= 1 - cut * clamp((ahead + 5) / 5, 0, 1) * clamp((foe.lv - 20) / 4, 0, 1);
+  if (lv > 20) {
+    const ahead = mine - lv, cut = 0.3 - 0.3 * clamp((lv - 35) / 20, 0, 1);
+    g *= 1 - cut * clamp((ahead + 5) / 5, 0, 1) * clamp((lv - 20) / 4, 0, 1);
     g *= 1 + clamp((-5 - ahead) * 0.05, 0, 0.5);
   }
-  return Math.max(1, Math.round(g));
+  return g;
 }
 export const STATUS = { par: ['PAR', '#e0b020', 'is paralyzed'], psn: ['PSN', '#a050c0', 'was poisoned'], brn: ['BRN', '#e06030', 'was burned'], slp: ['SLP', '#7a86a0', 'fell asleep'] };
 export const STATNAMES = { hp: 'HP', atk: 'Attack', def: 'Defense', spa: 'Sp. Atk', spd: 'Sp. Def', spe: 'Speed', acc: 'Accuracy' };
