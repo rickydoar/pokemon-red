@@ -113,10 +113,10 @@ for (const id of ['victoryroad_2f', 'victoryroad_3f']) {
   const mon = (id, moves, hp = 10) => Object.assign(makeMon(id, 20, { moves }), { hp });
   const pick = (party, box = []) => lifter({ party, box })?.id || null;
   check(pick([mon('onix', ['tackle']), mon('machop', ['strength'])]) === 'machop', 'lifter: a knower comes first');
-  check(pick([mon('pidgey', ['gust']), mon('onix', ['tackle'])]) === 'onix', 'lifter: then one that can learn it');
-  check(pick([mon('machop', ['strength'], 0), mon('onix', ['tackle'])]) === 'onix', 'lifter: conscious first');
+  check(pick([mon('pidgey', ['gust']), mon('onix', ['tackle'])]) === null, 'lifter: one that could only learn it does not push');
+  check(pick([mon('machop', ['strength'], 0), mon('onix', ['strength'])]) === 'onix', 'lifter: conscious first');
   check(pick([mon('machop', ['strength'], 0), mon('pidgey', ['gust'])]) === 'machop', 'lifter: a fainted one still helps');
-  check(pick([mon('pidgey', ['gust'])], [mon('geodude', ['tackle'])]) === null, 'lifter: storage does not push');
+  check(pick([mon('pidgey', ['gust'])], [mon('geodude', ['strength'])]) === null, 'lifter: storage does not push');
   check(stored({ box: [mon('geodude', ['tackle'])] })?.id === 'geodude', 'lifter: a stored helper is named');
   check(pick([mon('pidgey', ['gust'])]) === null, 'lifter: nobody is lent');
 }

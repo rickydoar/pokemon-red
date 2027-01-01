@@ -26,7 +26,7 @@ export default async ({ eval: ev, step, shot }) => {
     T.throws = 0;
   });
   const snap = async (n) => { if (shots) { await ev(() => { document.getElementById('ui').style.visibility = 'hidden'; }); await shot(n); } };
-  const team = [['pikachu', 40], ['machoke', 40]];
+  const team = [['pikachu', 40], ['machoke', 40, ['strength', 'karatechop']]];
 
   // a party member from the back is thrown out
   await ev(async (team) => {
@@ -41,7 +41,7 @@ export default async ({ eval: ev, step, shot }) => {
   await ev(async () => {
     await T.settle();
     const m = T.M.cur;
-    T.ok(m && !m.fol && m.L.id === 'machoke' && T.throws === 1, 'a throw sends out the compatible party member');
+    T.ok(m && !m.fol && m.L.id === 'machoke' && T.throws === 1, 'a throw sends out the party member that knows Strength');
     T.face(); await T.act();
     await T.until(() => T.board().hist.length === 1); await DBG.adv(0.25);
     const b = T.board(), r = b.V.rocks[0].g.position, p = DBG.G.player;
@@ -62,7 +62,7 @@ export default async ({ eval: ev, step, shot }) => {
   // the follower walks over
   await ev(async () => {
     const P = DBG.G.campaign.hm.SITES.victoryroad_2f.puzzles[0];
-    await T.stage('lorelei', P.area, P.start, [['onix', 50], ['pikachu', 50]]);
+    await T.stage('lorelei', P.area, P.start, [['onix', 50, ['strength', 'rockslide']], ['pikachu', 50]]);
     T.throws = 0; T.face(); await DBG.adv(1); await T.act(); await T.settle();
     T.ok(T.M.cur?.fol === DBG.fol && T.throws === 0, 'the follower helps without a throw', [T.throws, T.M.cur?.L.id, DBG.fol?.m.id]);
     T.ok(T.M.cur.r <= P.cell * 0.5, 'a large model is scaled to the board', T.M.cur.r);
@@ -96,7 +96,7 @@ export default async ({ eval: ev, step, shot }) => {
     await T.stage('koga', P.area, P.start, [['pidgey', 40]]);
     DBG.G.S.box = [];
     T.face(); await T.act(); await T.settle();
-    T.ok(!T.M.cur && !T.board().armed, 'with nobody able, no Pokémon comes out');
+    T.ok(!T.M.cur && !T.board().armed, 'with nobody who knows Strength, no Pokémon comes out');
   });
   const out = await ev(() => { if (DBG.G.errors?.length) T.ok(false, 'errors', DBG.G.errors); return T.out; });
   console.log(out.join('\n'));

@@ -20,7 +20,7 @@ export default async function (t) {
   const open = async () => { await ev(async () => { DBG.G.autoDialog = true; for (let i = 0; i < 200 && DBG.G.busy; i++) { DBG.press('Enter'); await DBG.adv(0.1); } DBG.G.autoDialog = false; }); await key('KeyM', 0.8); };
   const stage = (s, area, centers) => ev(async ([s, area, centers]) => {
     const G = DBG.G; G.noEnc = true; G.autoDialog = true;
-    DBG.stage(s, { area, flags: Object.fromEntries(centers.map((c) => ['v_' + c, 1])) });
+    DBG.stage(s, { hms: true, area, flags: Object.fromEntries(centers.map((c) => ['v_' + c, 1])) });
     for (let i = 0; i < 100 && G.area?.id !== area; i++) { await DBG.adv(0.1); await new Promise((r) => setTimeout(r, 20)); }
     await DBG.adv(1);
     for (let i = 0; i < 300 && G.busy; i++) { DBG.press('Enter'); await DBG.adv(0.1); }
@@ -86,7 +86,7 @@ export default async function (t) {
   // with Fly
   await stage('surf', 'k_celadon', ['verm_center', 'rt_center', 'lav_center', 'cel_center']);
   await open();
-  check(/fly/i.test(await ev(() => document.querySelector('.ka-th').textContent)), 'Fly after HM Fly');
+  check(/fly/i.test(await ev(() => document.querySelector('.ka-th').textContent)), 'Fly once a party member knows it');
   await pick('k_vermilion'); await shot('fly');
   await click('.ka-go[data-to="verm_center"]'); await shot('flying');
   const dest = await arrive();

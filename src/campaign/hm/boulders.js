@@ -40,7 +40,8 @@ export async function useBoulder(K, b) {
   const { api } = K, A = G.area, v = A.blockViews?.get(b);
   if (b.use) {
     // a chapter's own script, which checks canPush itself: lend it a view that brings the helper
-    if (!v || v.hmPush) return false;
+    if (!v) { const was = !!G.S.flags[b.key]; await K.useBlock(b); if (!was && G.S.flags[b.key]) K.use('strength'); return true; }
+    if (v.hmPush) return false;
     const clear = v.clear;
     v.hmPush = true;
     v.clear = () => { v.clear = clear; return pushBlock(K, b); };

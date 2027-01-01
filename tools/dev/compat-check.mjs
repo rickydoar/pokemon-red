@@ -14,7 +14,7 @@ for (const id of COMPAT_SPECIES) {
   for (const mv of learnableMoves(id)) check(MOVES[mv] && !UNLEARNABLE.includes(mv), `${id}: bad move ${mv}`);
 }
 for (const mv of Object.keys(MOVES)) check(UNLEARNABLE.includes(mv) || learnersOf(mv).length, `no species can learn ${mv}`);
-for (const [k, it] of Object.entries(ITEMS)) if (it.tm) check(learnersOf(it.tm).length, `${k}: nobody can learn ${it.tm}`);
+for (const [k, it] of Object.entries(ITEMS)) if (it.tm || it.hm) check(learnersOf(it.tm || it.hm).length, `${k}: nobody can learn ${it.tm || it.hm}`);
 
 for (const d of Object.values(DEX)) {
   for (const [lv, mv] of d.learn) check(canLearn(d.id, mv), `${d.id}: level ${lv} move ${mv} is incompatible`);

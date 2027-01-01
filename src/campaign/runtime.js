@@ -17,6 +17,7 @@ import { reside, onRelease } from '../hd/gfx/residency.js';
 import { forget } from './build/land/memory.js';
 import { forgetMap } from './atlas/area.js';
 import { installHM } from './hm/runtime.js';
+import { ready, mayUse } from './hm/known.js';
 import { makeAnchor } from './build/props.js';
 import { createTraversal } from './build/traversal/index.js';
 import { createJumps } from './jumps/runtime.js';
@@ -25,11 +26,10 @@ import { drawAreaMap, prepareMap, visit, concealed } from './map.js';
 // Runtime side of campaign areas: portals, obstacles, surfing and encounters.
 
 const HM = {
-  cut: { item: 'hm_cut', name: 'Cut', label: 'Cut tree', look: 'This small tree looks like it could be cut down.', ask: 'Use Cut on this tree?', done: 'used Cut!', sfx: 'cut', types: ['grass', 'bug', 'normal'] },
-  strength: { item: 'hm_strength', name: 'Strength', label: 'Push boulder', look: 'A heavy boulder. Something very strong could move it.', ask: 'Use Strength to move the boulder?', done: 'used Strength!', sfx: 'push', types: ['fighting', 'rock', 'ground', 'normal'] },
-  surf: { item: 'hm_surf', name: 'Surf', types: ['water'] },
+  cut: { item: 'hm_cut', name: 'Cut', label: 'Cut tree', look: 'This small tree looks like it could be cut down.', ask: 'Use Cut on this tree?', done: 'used Cut!', sfx: 'cut' },
+  strength: { item: 'hm_strength', name: 'Strength', label: 'Push boulder', look: 'A heavy boulder. Something very strong could move it.', ask: 'Use Strength to move the boulder?', done: 'used Strength!', sfx: 'push' },
+  surf: { item: 'hm_surf', name: 'Surf' },
 };
-const user = (hm) => G.S.party.find((m) => m.hp > 0 && DEX[m.id].types.some((t) => HM[hm].types.includes(t))) || G.S.party.find((m) => m.hp > 0) || G.S.party[0];
 
 export const isCampaign = (id) => !!AREAS[id];
 
@@ -165,8 +165,10 @@ export function createCampaign({ play, P, C, script, snapCam }) {
     if (G.zone) api.music(R.music(G.area));
   }
   async function startSurf(spot, confirm) {
+    const m = ready('surf');
+    if (!m) { await R.hm.refuseSurf(); T.surf.refused(); return; }
     if (confirm && !await ask('', 'The water is calm here. Use Surf?')) { T.surf.declined(); return; }
-    const m = user('surf'); if (!G.autoDialog) { cry(DEX[m.id].no); toast(`${nameOf(m)} used Surf!`); }
+    if (!G.autoDialog) { cry(DEX[m.id].no); toast(`${nameOf(m)} used Surf!`); }
     await T.surf.board(G.area, spot);
   }
 
@@ -174,6 +176,8 @@ export function createCampaign({ play, P, C, script, snapCam }) {
     if (await guards.stops(p)) return;
     const no = refusal(p);
     if (no) { if (typeof no === 'function') await no(); else await say('', no); G.nudge(Math.sin(p.yaw) * 2, Math.cos(p.yaw) * 2); return; }
+    const from = G.area;
+    if (!(await R.hm.crossing(p))) { if (G.area === from) G.nudge(Math.sin(p.yaw) * 2, Math.cos(p.yaw) * 2); return; }
     if (p.before && (await p.before()) === false) return;
     const q = portalsOf(p.to)[p.link];
     play.walkDir = [-Math.sin(p.yaw), -Math.cos(p.yaw)];
@@ -189,12 +193,14 @@ export function createCampaign({ play, P, C, script, snapCam }) {
     if (!H) { await say('', b.text || 'The way is blocked.'); return; }
     if (!held(H.item) || !held(b.needs)) { await say('', b.text || H.look); return; }
     T.face(b);
+    if (!(await mayUse(api, b.kind))) return;
     if (!G.autoDialog && !await ask('', H.ask)) return;
-    const m = user(b.kind); cry(DEX[m.id].no);
-    await say('', `${nameOf(m)} ${H.done}`);
-    sfx(H.sfx);
-    const v = G.area.blockViews?.get(b);
-    if (v) await v.clear();
+    const m = ready(b.kind); if (!m) return;
+    await R.hm.perform(b.kind, { at: [b.x, b.z], tell: () => say('', `${nameOf(m)} ${H.done}`), run: async () => {
+      sfx(H.sfx);
+      const v = G.area.blockViews?.get(b);
+      if (v) await v.clear();
+    } });
     open(b);
     await b.then?.(api, b);
   }

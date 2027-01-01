@@ -21,7 +21,7 @@ export default async function (t) {
       await DBG.adv(1.5);
     }, [area, pick.toString()]);
   };
-  await ev(() => { Object.assign(DBG.G, { noEnc: true, autoDialog: true }); DBG.stage('koga', { area: 'k_route12', x: -24, z: 50, flags: { hmc_pushed: 1, fuch_safari: 1, hmc_rift_met: 1 } }); DBG.give('hm_flash'); });
+  await ev(() => { Object.assign(DBG.G, { noEnc: true, autoDialog: true }); DBG.stage('koga', { hms: true, area: 'k_route12', x: -24, z: 50, flags: { hmc_pushed: 1, fuch_safari: 1, hmc_rift_met: 1 } }); });
   check(await t.until(() => DBG.G.area?.id === 'k_route12', 30), 'enter route 12');
   await t.step(1); await clear();
 

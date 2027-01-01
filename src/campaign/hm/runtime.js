@@ -1,5 +1,5 @@
 import { G } from '../../state.js';
-import { DEX, ITEMS, nameOf } from '../../data.js';
+import { DEX, nameOf } from '../../data.js';
 import { cry, sfx } from '../../audio.js';
 import { SCENES } from '../scenes.js';
 import { fxOf, quiet, slash, leafBurst } from '../build/traversal/fx.js';
@@ -9,7 +9,7 @@ import { HMS, live, has } from './common.js';
 import { ensure } from './story.js';
 import { regions, bar } from './regions.js';
 import { createBoard } from './strength.js';
-import { createGap, LENT } from './fly.js';
+import { createGap } from './fly.js';
 import { createFlow, dressWaters } from './surf.js';
 import { createDark } from './flash.js';
 import { thicketModel, mouthView } from './props.js';
@@ -17,6 +17,10 @@ import { showHud } from './hud.js';
 import { createPusher } from './pusher.js';
 import { useBoulder, pushTrial, hasBoulders } from './boulders.js';
 import { lifter } from './lifter.js';
+import { userOf, canUseHM, ready, refusalFor, scripted } from './known.js';
+import { wayHome, farSide } from './rescue.js';
+import { LINK } from '../world.js';
+import { portalsOf } from '../route.js';
 import { GATE, gateOpen } from './gate.js';
 
 // Browser side of the HM challenges. campaign/runtime.js hands over its hooks through installHM.
@@ -87,8 +91,11 @@ function build(A) {
   // walking and routing
   const inside = A.inside, nav = A.navInside, pits = H.dark.locks.filter((l) => l.L.kind === 'path');
   if (pits.length) { A.inside = (x, z) => inside(x, z) && !pits.some((l) => l.blocks(x, z)); }
+  // with nobody to fly, routes stay on the ground
+  const grounded = () => !!H.gaps.length && scripted() && !!G.S && !ready('fly');
+  if (H.gaps.length) { const key = A.navKey; A.navKey = () => (key ? key() : 0) + (grounded() ? 2 : 0); }
   A.navInside = (x, z) => {
-    if (H.gaps.some((g) => g.over(x, z))) return true;
+    if (H.gaps.some((g) => g.over(x, z)) && !grounded()) return true;
     if (pits.some((l) => l.avoid(x, z))) return false;
     return nav(x, z);
   };
@@ -136,6 +143,15 @@ function via(area, w, p) {
   };
   if (!H.boards.length && !H.gaps.length && !H.dark.locks.length && !H.S.gates.length) return null;
   const stop = (c, fwd) => (c.board ? !c.board.P.done() : c.g ? true : c.l ? !c.l.L.done() && !(c.l.L.kind === 'path' && live.lit.has(c.l.L.group)) : !has(c.o.flag) && !fwd);
+  // While the one-way gate is shut, dry ground decides: in over the gap, and with nobody to fly back, out through the gate.
+  const gate = H.S.gates[0], gap = H.S.gaps.find((g) => g.main);
+  if (gate && gap && !has(gate.flag)) {
+    const far = farSide(A.camp, gap, bar(gate.at, gate.yaw, gate.hw)), out = far(p.x, p.z);
+    if (out !== far(w.x, w.z) && (!out || (scripted() && !ready('fly')))) {
+      const at = out ? [gate.at[0] - Math.sin(gate.yaw) * 1.6, gate.at[1] - Math.cos(gate.yaw) * 1.6] : gap.a;
+      return (gate.wp = Object.assign(gate.wp || {}, { x: at[0], z: at[1], area }));
+    }
+  }
   const hitc = H.regions().first(p, w, shut, stop); if (!hitc) return null;
   const { c, fwd } = hitc;
   const pt = (at) => (c.wp = Object.assign(c.wp || {}, { x: at[0] ?? at.x, z: at[1] ?? at.z, area }));
@@ -181,40 +197,62 @@ async function act(kind, id, arg) {
 async function cut(c, b) {
   if (!(await ensure(K.api, 'cut', { need: !!c.main, look: b.text }))) return false;
   if (!K.api.auto && !(await K.api.ask('', 'Thorny brambles choke the path. Use Cut?'))) return false;
-  K.use('cut');
   const A = G.area, v = A.blockViews?.get(b);
-  gesture('command');
-  sfx('cut');
-  if (v && !quiet()) {
-    const y = A.ground(b.x, b.z), f = fxOf(A);
-    for (let i = 0; i < 4; i++) slash(A, b.x + (i - 1.5) * 0.8, y + 1 + (i % 2) * 0.5, b.z, i * 1.3, 2, 0xc8ffd8, i * 0.08);
-    leafBurst(f, b.x, y + 1.2, b.z, y, [0x7cc060, 0xa8d870, 0xff7090], 60, 5);
-  }
-  if (v) await v.clear();
+  await K.perform('cut', { at: [b.x, b.z], run: async () => {
+    gesture('command');
+    sfx('cut');
+    if (v && !quiet()) {
+      const y = A.ground(b.x, b.z), f = fxOf(A);
+      for (let i = 0; i < 4; i++) slash(A, b.x + (i - 1.5) * 0.8, y + 1 + (i % 2) * 0.5, b.z, i * 1.3, 2, 0xc8ffd8, i * 0.08);
+      leafBurst(f, b.x, y + 1.2, b.z, y, [0x7cc060, 0xa8d870, 0xff7090], 60, 5);
+    }
+    if (v) await v.clear();
+  } });
   return true;
 }
 
-function user(hm) {
-  const team = G.S.party.filter((m) => m.hp > 0);
-  return team.find((m) => DEX[m.id].types.some((t) => HMS[hm].types.includes(t))) || team[0] || G.S.party[0];
+/** Refuses Surf. A player cut off from the way out is offered a lift back. */
+async function refuseSurf() {
+  const A = G.area, { api, P } = K;
+  await api.say('', refusalFor('surf', A.id));
+  const home = wayHome(A.camp, P.x, P.z);
+  if (!home || !(await api.ask('', 'A passing boat offers you a lift back to the main shore. Go along?'))) return;
+  await api.fade(1);
+  G.campaign.place(home.x, home.z, home.yaw);
+  await api.fade(0);
+}
+
+/**
+ * Whether a crossing by sea may go ahead. Resolves true to pass. A rider already on the water carries on,
+ * and the way back from an island is never shut for good.
+ */
+async function crossing(p) {
+  const L = LINK[p.link];
+  if (L?.gate !== HMS.surf.item || G.campaign.surfing) return true;
+  const m = ready('surf');
+  if (m) { if (p.area === 'world') K.use('surf'); return true; }
+  await K.api.say('', refusalFor('surf', p.area));
+  if (L.a === p.area || !(await K.api.ask('', 'A ferry is about to leave for the mainland. Take it?'))) return false;
+  // straight to the mainland, past the open sea in between
+  const out = portalsOf('world').sea_n;
+  G.exitCam = true;
+  await G.warp('world', out.spawn.x, out.spawn.z, out.yaw);
+  return false;
 }
 
 /** Wraps the campaign runtime's hooks. */
 export function installHM(R, { play, P, C, script, api }) {
   K = {
     play, P, C, script, api, fol: null, group: null, flying: false, beyond: null,
-    use(hm) {
-      if (hm === 'strength') { const L = lifter(); if (!L) return; cry(DEX[L.id].no); if (!G.autoDialog) K.api.toast(`${L.name} used Strength!`); return; }
-      const m = user(hm); if (!m) return; cry(DEX[m.id].no); if (!G.autoDialog) api.toast(`${nameOf(m)} used ${HMS[hm].name}!`); },
+    use(hm) { const m = ready(hm); if (!m) return; cry(DEX[m.id].no); if (!G.autoDialog) api.toast(`${nameOf(m)} used ${HMS[hm].name}!`); },
+    /** The Pokémon that knows `hm` comes out and performs it. */
+    perform(hm, o) { const m = ready(hm); return m ? K.pusher.perform({ id: m.id, shiny: !!m.shiny, name: nameOf(m), mon: m }, HMS[hm].name, o) : undefined; },
   };
   K.pusher = createPusher(K); K.useBlock = R.useBlock;
   R.useBlock = async (b) => { if (b.id === 'hmc_' + GATE.id) bumped = true; if (b.kind !== 'strength' || has(b.key) || (b.until && api.held(b.until)) || !(await useBoulder(K, b))) return K.useBlock(b); };
   const follow = play.follow;
   play.follow = (f, dt) => { if (!K.pusher.drive(f, dt)) follow(f, dt); };
   live.act = act; live.via = via;
-  ITEMS.hm_fly.desc = 'Lets your team fly you to any town you have visited from the map, and carry you across chasms.';
-  ITEMS.hm_flash.desc = 'Use it in a dark cave to light the way and reveal hidden paths and switches.';
-  ITEMS.hm_strength.desc = 'Lets a Pokémon in your party that can learn Strength push heavy boulders out of the way.';
   live.model = (kind, A, b) => (kind === 'thicket' ? thicketModel(A, b) : null);
   live.calm = () => {
     const H = G.area?.hm; if (!H) return false;
@@ -236,8 +274,8 @@ export function installHM(R, { play, P, C, script, api }) {
     o.move(A, mx, mz, dt);
   };
   R.pose = (A, dt, fol) => { K.fol = fol; o.pose(A, dt, fol); const mon = K.pusher.cur; if (mon && (!mon.fol || mon.fol !== fol)) { if (mon.fol) K.pusher.drop(); else K.pusher.tick(dt); } if (K.flying && fol) fol.c.obj.visible = false; };
-  R.needs = (id, x, z) => { const out = o.needs(id, x, z); if (SITES[id]?.gaps.length) out.push(LENT); if (G.S && (SITES[id]?.puzzles.length || hasBoulders(R.AREAS[id]))) { const L = lifter(); if (L) out.push(L.id); } return out; };
+  R.needs = (id, x, z) => { const out = o.needs(id, x, z); if (G.S) for (const hm of ['cut', 'fly', 'flash']) { const m = canUseHM(hm) && userOf(hm); if (m) out.push(m.id); } if (G.S && (SITES[id]?.puzzles.length || hasBoulders(R.AREAS[id]))) { const L = lifter(); if (L) out.push(L.id); } return out; };
   R.speed = (A) => (A.hm?.boards.some((b) => b.busy) ? 0 : A.hm?.boards.some((b) => b.shot) ? 0.75 : o.speed(A));
-  R.hm = { SITES, live, K };
+  R.hm = { SITES, live, K, perform: K.perform, refuseSurf, crossing };
   return R;
 }

@@ -34,6 +34,9 @@ function route12(D) {
 function safari(D) {
   if (!D?.plan?.LINKS) return;
   const A = 'k_safari', L = D.plan.LINKS;
+  // a common bird that can learn Fly lives on the way to the gorge
+  const east = D.zones?.find((z) => z.id === 'fuch_saf_e');
+  if (east?.enc && !east.enc.some((e) => e[0] === 'fearow')) east.enc = [...east.enc, ['fearow', 29, 32, 20]];
   // The old rope bridge between the eastern and northern ranges is gone.
   const a = on(L.en, 0.3).at, b = on(L.en, 0.56).at;
   gap(D, A, {
@@ -42,7 +45,7 @@ function safari(D) {
     clear: [[70, -22, 6], [62, -26, 7], [93, -38, 4]],
     title: 'Riven Gorge', sub: 'The rope bridge gave way long ago',
     text: 'A deep rift splits the red rock. Only the frayed ends of an old rope bridge remain.',
-    guide: { at: on(L.en, 0.24, 3.6).at, name: 'Ranger Kito', look: 'birdkeeper', lines: ['The storm took our rope bridge last week. Nothing on foot gets across Riven Gorge now.', 'You carry HM Fly, though! Stand at the perch and call. A strong flier will carry you over to the northern range.'] },
+    guide: { at: on(L.en, 0.24, 3.6).at, name: 'Ranger Kito', look: 'birdkeeper', lines: ['The storm took our rope bridge last week. Nothing on foot gets across Riven Gorge now.', 'Your Pokémon knows Fly, though! Stand at the perch and it will carry you over to the northern range.'] },
   });
   // The western track is barred from the far side, so the first way in leads over the gorge.
   const g = on(L.wc, 0.4);

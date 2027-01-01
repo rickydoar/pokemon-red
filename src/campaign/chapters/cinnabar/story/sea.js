@@ -8,7 +8,7 @@ const A = 'k_sea';
 export function story(api) {
   const { say, flag } = api;
   api.sign(A, 'cin_sign19', SEA.sign, 'ROUTE 19', 'Route 19. Swim south, then west along Route 20 to Cinnabar Island. Beware of Tentacool.', S);
-  api.talker(A, 'cin_lifeguard', 'Lifeguard Kai', 'coach', SEA.lifeguard, ['Heading out? Walk into the water and your Pokémon will carry you.', 'Follow the buoys south and then west. Those two frosty peaks halfway along are the Seafoam Islands. Bring Strength if you plan to poke around inside.']);
+  api.talker(A, 'cin_lifeguard', 'Lifeguard Kai', 'coach', SEA.lifeguard, ['Heading out? Walk into the water and the Pokémon that knows Surf will carry you.', 'Follow the buoys south and then west. Those two frosty peaks halfway along are the Seafoam Islands. Bring Strength if you plan to poke around inside.']);
 
   const swim = (n, name, look, team, pre, post, after, o = {}) => {
     const at = SEA['swim' + n];

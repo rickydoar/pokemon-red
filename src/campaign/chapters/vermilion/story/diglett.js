@@ -24,6 +24,6 @@ export default function story(api) {
     api.sfx('surge'); api.event('flash'); await api.wait(1.4);
     await api.item('hm_flash');
     api.mark('verm_flash');
-    await say(K, 'That\'s Flash. Keep it in your bag and your team can light up even the darkest cave.', 'You\'ll want it for Rock Tunnel on the way to Lavender Town.');
+    await say(K, 'That\'s Flash. Teach it to one of your Pokémon from your bag, and that Pokémon can light up even the darkest cave.', 'You\'ll want it for Rock Tunnel on the way to Lavender Town.');
   } });
 }

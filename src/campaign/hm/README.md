@@ -1,12 +1,20 @@
 # HM challenges
 
-Obstacles that each HM overcomes. HMs still work from the bag; no Pokémon has to learn them. Strength also needs a party member that can learn it.
+Obstacles that each HM overcomes.
+
+## Knowing the move
+
+Every overworld use of Cut, Fly, Surf, Strength and Flash needs a party member that knows the move. The player teaches it from the bag, and the HM is reusable. Holding the HM, a Pokémon that could learn it and a Pokémon in PC storage are not enough, and nobody is lent. The HM must also be held, so a Surf or Strength learned by level opens nothing early.
+
+`known.js` holds that rule. `userOf(hm)` picks the performer, conscious before fainted, and `mayUse()` refuses in the text box with a hint on how to get a user. The moves are in `../data/moves.js` and their learners in `../data/hm-compat.js`. Fearow were added to the Safari Zone's eastern range so that a Fly learner lives near Riven Gorge.
+
+Fast travel on the map works for everyone. The map dresses it as Fly only when a party member knows Fly.
 
 | HM | Challenge |
 |---|---|
 | Strength | A boulder blocks the Fuchsia Gym until the warden gives the HM. Elsewhere a Pokémon pushes boulders one cell at a time onto switches or into pits. Ice lets them slide. |
 | Flash | Dark caves stay dark until Flash is used. Light reveals hidden paths and switches. |
-| Fly | Call a flying Pokémon to carry you across a chasm, in either direction. |
+| Fly | The party member that knows Fly carries you across a chasm, in either direction. |
 | Surf | Free riding over open water, with side channels, islets and small activities. |
 | Cut | Bramble thickets that hide a grove. |
 
@@ -18,7 +26,8 @@ Obstacles that each HM overcomes. HMs still work from the bag; no Pokémon has t
 - `dungeons.js` places challenges in the `sites` that dungeon floors reserve, and rewords people who talk about them.
 - `sokoban.js` holds the grid rules and the solver; `boards.js` holds the boards in rising difficulty.
 - `gate.js` holds the boulder before the Fuchsia Gym, what people say about it and the errands the autopilot runs for it.
-- `lifter.js` picks who pushes and says what is missing, `pusher.js` sends that Pokémon out and moves it, and `boulders.js` applies this to the older one-press boulders.
+- `known.js` decides who may use each HM. `rescue.js` finds a way home for stranded players and `pilot.js` holds the autopilot's errands.
+- `lifter.js` picks who pushes and says what is missing, `pusher.js` sends that Pokémon out and moves it (and brings out the user of Cut and Flash), and `boulders.js` applies this to the older one-press boulders.
 - `courses.js` shapes gentle currents.
 - `waters.js`, `waters-story.js` and `waters-view.js` hold the side channels, islets and activities on the water.
 - `regions.js` finds which obstacle lies between the player and a goal, for the autopilot.
@@ -46,7 +55,7 @@ A boulder (`hmc_gymrock`) stands in front of the Fuchsia Gym door. The door refu
 
 ## Who pushes
 
-`lifter()` takes a party member that knows Strength, else one that can learn it according to `src/compat.js`. Conscious Pokémon come before fainted ones. Nobody else pushes: a Pokémon in storage has to be taken into the party first. `canPush()` guards every Strength boulder, the older ones in Victory Road included, and tells the player where to get the HM or catch a helper.
+`lifter()` takes a party member that knows Strength, conscious before fainted. Nobody else pushes: a Pokémon in storage has to be taken into the party first. `canPush()` guards every Strength boulder, the older ones in Victory Road included, and tells the player where to get the HM or catch a helper.
 
 The follower walks over by itself. Anyone else comes out of a thrown Poké Ball and is recalled afterwards. On a board the helper stays out until the board is solved or the player walks away. Large models are scaled down to fit. With animations skipped the push happens at once.
 
@@ -80,7 +89,10 @@ Walk toward a boulder or interact with it to have it pushed. `Z` undoes and `F` 
 - `ensure()` in `story.js` hands over a missing HM when the obstacle is required (`main`), when the story already gave it, and always for Flash. It never hands over Strength; only the Safari warden does.
 - A save standing beyond an unsolved board or lock finds it solved. `past: [flags]` does the same for saves further along the story.
 - Gaps and currents work both ways. A save inside a gap lands on the nearer rim.
-- Under `api.auto` or `G.steer`, every challenge solves itself once its HM is available. When the way needs Strength, `errand()` in `gate.js` sends the autopilot to the warden or out to catch a helper.
+- A save on the water without a Surf user keeps riding until it lands. On an island, trying to Surf offers a lift back to the main shore, and Cinnabar's sea exits offer a ferry to Pallet Town.
+- Without a Fly user, the far side of Riven Gorge leads out through the west gate and a rope leads down from Champion's Perch.
+- Under `api.auto`, a needed HM is taught on the spot and every challenge solves itself. When the way needs an HM nobody can learn, `errand()` in `gate.js` and `pilot.js` send the autopilot out to catch a helper, or to the warden for Strength.
+- `DBG.stage(step, { hms: true })` gives a staged save a party that knows every HM it holds.
 - Players find required challenges through the text in `hints.js`. Give every new required challenge a line there. Nothing marks hidden switches or solutions on a map.
 
 ## Flags
@@ -90,6 +102,8 @@ Walk toward a boulder or interact with it to have it pushed. `Z` undoes and `F` 
 ## Tests
 
 ```sh
+node tools/dev/learned-hm-check.mjs
+node tools/dev/shot.mjs '?debug' /tmp/lhm tools/dev/learned-hm-test.mjs --w 480 --h 270
 node tools/dev/hm-challenges-check.mjs
 node tools/dev/shot.mjs '?debug' /tmp/hm tools/dev/hm-challenges-test.mjs --w 480 --h 270
 node tools/dev/shot.mjs '?debug' /tmp/hmp tools/dev/hm-challenges-pusher.mjs

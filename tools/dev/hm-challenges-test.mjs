@@ -60,7 +60,7 @@ export default async ({ eval: ev, step }) => {
   await run('strength', async () => {
     const G = DBG.G, { DIRS, solve } = T.sok;
     for (const S of T.sites) for (const P of S.puzzles) {
-      await T.stage('koga', P.area, P.entry, { flags: { hmc_pushed: 1 } });
+      await T.stage('koga', P.area, P.entry, { hms: true, flags: { hmc_pushed: 1 } });
       let b = G.area.hm.boards.find((q) => q.P === P);
       // by hand, with the keyboard
       G.autoDialog = false; b.armed = true;
@@ -205,9 +205,12 @@ export default async ({ eval: ev, step }) => {
       DBG.talk(`hmc_${g.id}_a`); await T.settle();
       T.ok(Math.hypot(G.player.x - g.b[0], G.player.z - g.b[1]) < 2, `${g.id}: prompt flies over`);
       // without the HM and with no flier in the team
-      delete G.S.bag.hm_fly; G.S.party = G.S.party.filter((m) => m.id !== 'charizard');
+      delete G.S.bag.hm_fly; G.S.party = G.S.party.filter((m) => m.id !== 'charizard'); G.log = [];
       DBG.talk(`hmc_${g.id}_b`); await T.settle();
-      T.ok(G.S.bag.hm_fly && Math.hypot(G.player.x - g.a[0], G.player.z - g.a[1]) < 2, `${g.id}: lost HM is replaced and a lent flier carries back`);
+      const back = Math.hypot(G.player.x - g.a[0], G.player.z - g.a[1]) < 2;
+      T.ok(G.S.bag.hm_fly && /None of your Pokémon know Fly/.test(G.log.join(' ')), `${g.id}: lost HM is replaced and no flier is lent`, G.log);
+      if (g.isle) T.ok(back, `${g.id}: a rope leads back down`);
+      else { const D = G.campaign.AREAS[g.area]; delete G.S.bag.hm_surf; if (!back) await T.walk([D.start.x, D.start.z]); T.ok(!back && G.S.flags[S.gates[0].flag] && Math.hypot(G.player.x - D.start.x, G.player.z - D.start.z) < 10, `${g.id}: the west gate leads back on foot`, T.pos()); }
     }
   });
 
@@ -305,10 +308,12 @@ export default async ({ eval: ev, step }) => {
     const [x, z] = TUNNEL.spots.hiker;
     await T.stage('lavender', 'rocktunnel', [D.start.x, D.start.z], { flags: { lav_asked: 1 } });
     delete G.S.bag.hm_flash; delete G.S.flags.lav_asked; G.campaign.hm.live.lit.clear();
-    G.autoDialog = false; DBG.tp(x, z + 3);
-    for (let k = 0; k < 600 && !G.campaign.hm.live.lit.has('rocktunnel'); k++) { const t = DBG.topUI(); if (t) { t.advance?.(); DBG.press('Enter'); } await DBG.adv(0.05); }
-    await T.settle(); G.autoDialog = true;
-    T.ok(!!G.S.bag.hm_flash && !G.S.flags.lav_lantern && G.campaign.hm.live.lit.has('rocktunnel'), 'rocktunnel: the hiker hands over Flash and it lights the cave');
+    G.autoDialog = false; DBG.tp(x, z + 3); await DBG.adv(0.3);
+    await T.settle();
+    T.ok(!!G.S.bag.hm_flash && !G.S.flags.lav_lantern && !G.campaign.hm.live.lit.has('rocktunnel'), 'rocktunnel: the hiker hands over Flash and the cave waits until it is taught');
+    (await import('/src/campaign/hm/known.js')).teachHM('flash');
+    DBG.talk('lav_hiker'); await DBG.adv(0.1); await T.settle(); G.autoDialog = true;
+    T.ok(G.campaign.hm.live.lit.has('rocktunnel'), 'rocktunnel: once taught, Flash lights the cave');
   });
 
   await run('cut', async () => {
@@ -387,7 +392,7 @@ export default async ({ eval: ev, step }) => {
     T.ok(!lost.length, 'every hint has a speaker', lost.length ? lost : '');
     for (const [st, area, re, item] of [['lavender', 'rocktunnel', /Flash/], ['surf', 'k_safari', /Riven Gorge/, 'goldteeth'], ['secretkey', 'k_sea', /Cinnabar/], ['lorelei', 'victoryroad_2f', /boulder trial/], ['lorelei', 'victoryroad_3f', /boulder trial/], ['after', 'ceruleancave_2f', /Sunken Lake/]]) {
       const D = G.campaign.AREAS[area];
-      await T.stage(st, area, [D.start.x, D.start.z], { flags: { lav_asked: 1 } });
+      await T.stage(st, area, [D.start.x, D.start.z], { hms: true, flags: { lav_asked: 1 } });
       if (item) DBG.give(item);
       G.campaign.hm.live.lit.clear();
       const o = GOALS[st]();

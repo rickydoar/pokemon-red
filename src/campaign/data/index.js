@@ -1,6 +1,7 @@
 import { NEW_TYPES, TYPE_EDGES, NEW_MOVES } from './moves.js';
 import { NEW_SPECIES, OLDER, BRANCHES } from './species.js';
 import { NEW_ITEMS, NEW_BADGES } from './items.js';
+import { addHMCompat } from './hm-compat.js';
 
 // Folds the later campaign's data into the tables in src/data.js and src/compat.js.
 const words = (s) => s.split(' ').filter(Boolean);
@@ -57,6 +58,15 @@ export function addCompat(POOL, TABLE) {
     for (const m of extra[id]) POOL[id].add(m);
   }
   for (const [id, , , , , , , from, learn, more] of NEW_SPECIES) POOL[id] = new Set([...(POOL[from] || []), ...own(learn).map((l) => l[1]), ...words(more)]);
+}
+
+/** Grants the HM moves to their learners and down each evolution line. */
+export function addHMs(POOL, TABLE) {
+  const next = {};
+  const link = (from, to) => { if (from) (next[from] ||= []).push(to); };
+  for (const id in TABLE) link(TABLE[id][0], id);
+  for (const [id, , , , , , , from] of NEW_SPECIES) link(from, id);
+  addHMCompat(POOL, (id) => next[id] || []);
 }
 
 /** What `item` evolves this species into, or null. */

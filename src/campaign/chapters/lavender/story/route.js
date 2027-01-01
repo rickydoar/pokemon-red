@@ -43,7 +43,7 @@ export function routeStory(api) {
   api.talker(A, 'lav_cook', 'Camp Cook Mabel', 'elle', P.camper, 'This stew has been simmering since sunrise. It needs another hour. It always needs another hour.');
 
   talker(A, 'lav_angler', 'Angler Pike', 'angler', P.angler, () => (holds('hm_surf')
-    ? ['You can cross the water now? Then the old Power Plant is yours to poke around.', 'The Pokémon over there are a lot meaner than the ones on this bank. Stock up first.']
+    ? ['Got Surf? With a Pokémon that knows it, the old Power Plant is yours to poke around.', 'The Pokémon over there are a lot meaner than the ones on this bank. Stock up first.']
     : ['See that hulk across the water? The old Power Plant. Shut down years ago.', 'On stormy nights the whole island lights up gold. You\'d need a Pokémon that can Surf to get a closer look.']));
 
   talker(A, 'lav_engineer', 'Engineer Dot', 'engineer', P.engineer, () => (has(F.zapdos)

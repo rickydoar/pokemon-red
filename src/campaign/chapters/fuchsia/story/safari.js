@@ -58,7 +58,7 @@ export function story(api) {
     ]);
     await api.item('hm_surf');
     finish();
-    await say('Hermit Osei', 'That is Surf. Walk up to open water and your Pokémon will carry you across. The sea south of Fuchsia is yours now.');
+    await say('Hermit Osei', 'That is Surf. Teach it to one of your Pokémon from your bag, then walk up to open water and it will carry you across. The sea south of Fuchsia is yours now.');
   } });
 
   // ---- skittish Pokémon: a light Safari game ----

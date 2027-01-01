@@ -7,6 +7,7 @@ import { layer, el, esc, icon, uiOpen } from '../../../ui.js';
 import { zoneAt } from '../../../map.js';
 import { AREAS } from '../../registry.js';
 import { portalsOf, WORLD_PORTALS, held, portalOpen } from '../../route.js';
+import { canUseHM } from '../../hm/known.js';
 import { fxOf, quiet, PREMULT } from './fx.js';
 import { seaOf } from './mount.js';
 import { MOBILE } from '../../../mobile/device.js';
@@ -143,7 +144,7 @@ export function createMarkers({ P }) {
       glintT = 0.7;
       for (const v of A.travBlocks) {
         const b = v.b, need = NEEDS[b.kind];
-        if (!need || !v.obj.visible || !held(need) || !held(b.needs) || Math.hypot(b.x - P.x, b.z - P.z) > 16) continue;
+        if (!need || !v.obj.visible || !canUseHM(b.kind) || !held(b.needs) || Math.hypot(b.x - P.x, b.z - P.z) > 16) continue;
         const q = rand(6.28);
         fxOf(A)?.spawn('spark', b.x + Math.cos(q) * 1.1 * v.s, v.y + rand(0.6, 2.2) * v.s, b.z + Math.sin(q) * 1.1 * v.s, { c: b.kind === 'cut' ? 0xd8ffb0 : 0xffe0a0, I: 2, s: 0.3, s1: 0.05, life: 0.7, vy: 0.3, rot: 0, fin: 0.3 });
       }

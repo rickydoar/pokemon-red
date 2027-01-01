@@ -69,5 +69,5 @@ export function story(api) {
   } });
   api.talker(A, 'fuch_swim', 'Swimmer Nalu', 'swimmerf', at.swimmer, 'The water south of here runs all the way past the Seafoam Islands to Cinnabar. Bring something that can handle the cold.');
   api.talker(A, 'fuch_bkid', 'Sandy', 'kid5', at.beachkid, () => flag(F.questFound) ? 'I buried treasure at the other end of the beach. Then I forgot where. X marks nothing.' : 'There is a Slowpoke down the beach. I raced it. I won. It did not notice.');
-  api.talker(A, 'fuch_guard', 'Lifeguard Reef', 'swimmer', at.lifeguard, () => has('hm_surf') ? 'Got Surf? Then the Sea Route is open. Straight out from here!' : 'No swimming out to Route 19 without Surf. The currents are fierce.');
+  api.talker(A, 'fuch_guard', 'Lifeguard Reef', 'swimmer', at.lifeguard, () => has('hm_surf') ? 'Got Surf? Teach it to a Pokémon and the Sea Route is yours. Straight out from here!' : 'No swimming out to Route 19 without Surf. The currents are fierce.');
 }

@@ -25,7 +25,7 @@ export default function story(api) {
 
   api.talker(A, 'verm_greeter', 'Harbor Guide', 'guide', AT.greeter, () => flag('surge')
     ? 'The whole harbor heard about your win over Lt. Surge. The roads to Celadon and Route 9 are open again!'
-    : flag('cut') ? 'Got Cut from the captain? Then that scrubby tree west of the plaza won\'t stop you reaching the Gym.'
+    : flag('cut') ? 'Got Cut from the captain? Teach it to a Pokémon and that scrubby tree west of the plaza won\'t stop you reaching the Gym.'
       : ['Welcome to Vermilion City! See those funnels down by the water? That\'s the S.S. Anne.', 'The pier is straight ahead, past the plaza.']);
 
   // ---------- boarding ----------
@@ -52,7 +52,7 @@ export default function story(api) {
   pet(api, A, 'verm_machop', 'machop', AT.machop, 'Machop stomps the ground flat and flexes at you. "Chop! Machop!"');
   api.talker(A, 'verm_gymfan', 'Challenger Ike', 'coach', AT.gymFan, () => flag('b_verm_tree')
     ? 'You cleared the way! I\'d go in after you, but I only brought Pidgey.'
-    : flag('cut') ? 'You know Cut? Go on, then. Show that tree who\'s boss.'
+    : flag('cut') ? 'Got the Cut HM? Teach it to one of your Pokémon and show that tree who\'s boss. Sandshrew on Route 11 can learn it.'
       : ['I trained for months to face Lt. Surge, and this one little tree stops me cold.', 'They say the captain of the S.S. Anne knows a technique for clearing brush like this.']);
   api.talker(A, 'verm_officer', 'Officer Reyes', 'officer', AT.officer, ['Route 11 runs east to Diglett\'s Cave. The tunnel goes all the way under to Route 2.', 'Watch for Drowzee in the grass. Half my patrol is asleep out there.']);
 

@@ -7,8 +7,7 @@ export default async ({ eval: ev, step, shot, out }) => {
   await step(0.2);
   await ev(async (hud) => {
     const G = DBG.G; Object.assign(G, { autoDialog: true, noEnc: true, noRender: true });
-    DBG.stage('koga', { area: 'fuch_center', flags: { fuch_safari: 1, lg_rival23: 1, lav_asked: 1, hmc_pushed: 1 } });
-    DBG.give('hm_flash');
+    DBG.stage('koga', { hms: true, area: 'fuch_center', flags: { fuch_safari: 1, lg_rival23: 1, lav_asked: 1, hmc_pushed: 1 } });
     for (let k = 0; k < 400 && !G.area; k++) { await DBG.adv(0.05); await new Promise((r) => setTimeout(r, 20)); }
     await DBG.adv(1);
     if (!hud) document.getElementById('ui').style.visibility = 'hidden';

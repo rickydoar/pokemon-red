@@ -32,7 +32,7 @@ export function story(api) {
   const handOver = async () => {
     await api.item('hm_fly');
     finish();
-    await say(SKYE, 'Open your map whenever you want to travel. My birds, and yours, will carry you to any town you have visited.');
+    await say(SKYE, 'Teach Fly to a bird Pokémon from your bag. It will carry you over gaps too wide to jump, and you can call on it from your map. Fearow and Pidgeotto live in the grass along these roads.');
   };
 
   // lands Skye and her bird beside the player

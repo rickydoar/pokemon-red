@@ -7,7 +7,7 @@ import { sfx, cry } from '../../audio.js';
 import { mapTally, mapLegend } from '../../hd/explore/ui.js';
 import { MOBILE } from '../../mobile/device.js';
 import { AREAS } from '../registry.js';
-import { held } from '../route.js';
+import { ready as hmUser } from '../hm/known.js';
 import { AtlasView } from './view.js';
 import { places, placeOf, visited, zoneVisited, barrier, wildOf, tallyOf, badgeOf, travelSpots, doorOf, secretWay } from './places.js';
 import { sketchOf } from './area.js';
@@ -21,7 +21,8 @@ const KIND = { town: 'Town', route: 'Route', dungeon: 'Dungeon' };
 const LOCAL = { zone: 'Area', exit: 'Exit', door: 'Building', secret: 'Secret', spot: 'Landmark', pad: 'Warp pad', block: 'Obstacle' };
 
 const tint = (id) => { try { return typeColor(DEX[id].types[0]); } catch { return '#a8a8a8'; } };
-const flier = () => { const P = G.S.party || []; return P.find((m) => m.hp > 0 && DEX[m.id]?.types.includes('flying')) || P.find((m) => DEX[m.id]?.types.includes('flying')) || P.find((m) => m.hp > 0) || P[0]; };
+// Fast travel works for everyone. It is dressed as Fly only when a party member knows the move.
+const flier = () => hmUser('fly');
 
 function wildList(title, enc, ico) {
   if (!enc.length) return '';
@@ -49,7 +50,7 @@ function localArea() {
 }
 
 export async function openAtlas() {
-  const o = G.objective || { t: '' }, A = G.area, fly = held('hm_fly');
+  const o = G.objective || { t: '' }, A = G.area, fly = !!flier();
   const here = placeOf(A.id, G.player.x, G.player.z);
   const TP = travelSpots().map((c) => ({ ...c, to: c.id }));
   const verb = fly ? 'Fly' : 'Travel', ico = fly ? 'flying' : 'heal';

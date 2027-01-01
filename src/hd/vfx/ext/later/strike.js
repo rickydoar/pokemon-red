@@ -22,12 +22,12 @@ import * as wild from './strike/wild.js';
 
 // Every move hands back whatever it borrowed from the fighters, even when it fails.
 const wrap = (fn) => async (C) => { try { prep(C); await fn(C); } finally { cleanup(C); } };
-export const MOVES = Object.fromEntries(Object.entries({ ...blade, ...body, ...pierce, ...wild }).map(([id, fn]) => [id, wrap(fn)]));
+export const MOVES = Object.fromEntries(Object.entries({ ...blade, ...body, ...pierce, ...wild, cut: blade.slash, fly: blade.aerialace }).map(([id, fn]) => [id, wrap(fn)]));
 export const SHOWS = { stat: 'swordsdance' };
 
 // Props each move sculpts, built ahead of time.
 const PROPS = {
-  slash: [GEO.claws], swordsdance: [GEO.sword], aerialace: [GEO.wing], xscissor: [GEO.scythe], strength: [GEO.palm], ironhead: [GEO.helm],
+  slash: [GEO.claws], cut: [GEO.claws], fly: [GEO.wing], swordsdance: [GEO.sword], aerialace: [GEO.wing], xscissor: [GEO.scythe], strength: [GEO.palm], ironhead: [GEO.helm],
   poisonjab: [GEO.spear], drillpeck: [GEO.drill], megahorn: [GEO.horn], bonemerang: [GEO.bone], ancientpower: [GEO.relic], crunch: [GEO.maw],
   stoneedge: [GEO.spike, () => GEO.shard(0), () => GEO.shard(1), () => GEO.shard(2)],
   crosschop: [BG.hand], highjumpkick: [BG.foot],
@@ -41,7 +41,7 @@ export function prewarm(S, ids) {
   spr(S, 0, V()); ribbon(S, line(V(), V(0, 1, 0)), { n: 2 }); spawn(S, 'fx', null);
   solid(S, GEO.spike(), { life: 1 });
   prop(S, BG.rock()); prop(S, BG.rock(), { n: 1, ink: 0.02 });
-  if (has('slash', 'extremespeed', 'aerialace', 'ironhead')) warmGhost(S);
+  if (has('slash', 'cut', 'fly', 'extremespeed', 'aerialace', 'ironhead')) warmGhost(S);
   if (has('strength', 'ancientpower', 'stoneedge', 'bonemerang')) rock(S, 'rock0');
   if (has('strength', 'ancientpower', 'stoneedge', 'takedown', 'bonemerang')) mesh(S, 'ecard', null, 1);
   if (has('ancientpower', 'crunch')) { bolt(S, V(), V(0, 1, 0)); spawn(S, 'glass', null); }

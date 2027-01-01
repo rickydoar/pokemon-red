@@ -1,9 +1,11 @@
 import { G } from '../../state.js';
-import { DEX, ITEMS } from '../../data.js';
+import { nameOf } from '../../data.js';
 import { VICTORY } from '../chapters/league/layout/victory.js';
 import { SITES, siteOf } from './layout.js';
 import { flagOf, has, owns, live } from './common.js';
-import { lifter, stored, canLift, canPush, missing, habitat, hmSource } from './lifter.js';
+import { lifter, stored, canPush, missing, hmSource } from './lifter.js';
+import { pupil, remedy, habitatOf } from './known.js';
+import { pilot, groundFor, stopHunt, fetchUser, hmErrand, pilotStory } from './pilot.js';
 
 // The boulder in front of the Fuchsia Gym: the main path waits here until the player has earned
 // Strength from the Safari warden. Safe in Node.
@@ -77,7 +79,7 @@ export const GATE_LINES = {
   fuch_ninja: () => {
     if (!shut()) return '';
     if (!owns('strength')) return ['Master Koga rolled that boulder in front of the gym. Only a challenger with Strength may enter.', hmSource()];
-    return lifter() ? 'You have Strength! Push that boulder aside and Master Koga will see you.' : `You have Strength, but nobody in your party can use it. ${stored() ? 'Take a strong Pokémon out of your PC.' : habitat(GATE.area).long}`;
+    return lifter() ? 'You have Strength! Push that boulder aside and Master Koga will see you.' : `You have the Strength HM, but none of your Pokémon know Strength. ${remedy('strength', GATE.area)}`;
   },
   fuch_elder: () => before() && 'Koga sealed his gym with a boulder. The warden is the one who knows how to shift things like that.',
   fuch_signCity: () => shut() && 'A note is pinned below: "Fuchsia Gym closed to all but trainers who know Strength. Ask the warden."',
@@ -85,21 +87,20 @@ export const GATE_LINES = {
   fuch_aide: () => {
     if (!shut()) return '';
     if (before()) return 'Koga\'s boulder? The warden teaches Strength to anyone who helps him out.';
-    return lifter() ? 'That HM will shift the boulder in front of the Fuchsia Gym, southwest of the square.' : `Nobody in your party can use Strength yet. ${stored() ? 'Fetch a strong one from your PC.' : habitat(GATE.area).long}`;
+    return lifter() ? 'That HM will shift the boulder in front of the Fuchsia Gym, southwest of the square.' : `None of your Pokémon know Strength yet. ${remedy('strength', GATE.area)}`;
   },
   fuch_warden: () => {
     if (!shut() || !owns('strength')) return '';
     return lifter() ? 'And that boulder Koga parked in front of his gym, southwest of the square? Strength will roll it right out of your way.'
-      : `Mind you, none of your Pokémon looks up to the job. ${stored() ? 'Fetch a strong one from your PC.' : habitat(GATE.area).long}`;
+      : pupil('strength') ? `Teach it to ${nameOf(pupil('strength'))} and that boulder Koga parked in front of his gym, southwest of the square, will roll right out of your way.`
+        : `Mind you, none of your Pokémon looks up to the job. ${stored() ? 'Fetch a strong one from your PC and teach it Strength.' : habitatOf('strength', GATE.area).long}`;
   },
-  fuch_ranger: () => owns('strength') && shut() && !lifter() && !stored() && 'Need a strong partner for that HM? Rhyhorn graze in the tall grass just inside the gate.',
+  fuch_ranger: () => owns('strength') && shut() && !lifter() && !pupil('strength') && !stored() && 'Need a strong partner for that HM? Rhyhorn graze in the tall grass just inside the gate.',
 };
 
 const roadShut = () => VICTORY.puzzles.some((p) => !has(p.flag)) || ['victoryroad_2f', 'victoryroad_3f'].some((a) => SITES[a]?.puzzles.some((P) => !P.done()));
 
 // ---------- the autopilot ----------
-const pilot = () => !!(G.autoDialog || G.auto) && !!G.autoBattle;
-
 /** Whether objective o lies beyond a boulder that still needs Strength. */
 function needsStrength(o) {
   const here = G.area?.id;
@@ -108,54 +109,24 @@ function needsStrength(o) {
 }
 
 /** Where the autopilot goes to catch a helper: { area, x, z, id, lv }. */
-export function huntGround(AREAS, here) {
-  const area = here?.startsWith('victoryroad') ? here : 'k_safari';
-  const D = AREAS[area]; if (!D) return null;
-  const spots = [...D.patches.filter((g) => g.table).map((g) => [g.x, g.z, g.table]), ...(D.roam || []).map(([x, z]) => [x, z, D.zoneAt(x, z)])];
-  let pick = null;
-  for (const [x, z, t] of spots) {
-    const e = (t.enc || []).filter((q) => canLift(q[0])).sort((a, b) => DEX[b[0]].cr - DEX[a[0]].cr)[0];
-    if (!e) continue;
-    const d = Math.hypot(x - D.start.x, z - D.start.z);
-    if (!pick || d < pick.d) pick = { area, x, z, id: e[0], lv: e[1], biome: t.biome, d };
-  }
-  return pick;
-}
+export const huntGround = (AREAS, here) => groundFor(AREAS, here, 'strength');
 
 /** The errand the autopilot runs before it can follow objective o, or null. */
-let hunting = null;
 export function errand(o) {
-  hunting = null;
-  if (!o || !pilot() || !G.S || !G.campaign?.AREAS || !needsStrength(o)) return null;
+  stopHunt();
+  if (!o || !pilot() || !G.S || !G.campaign?.AREAS) return null;
+  if (!needsStrength(o)) return hmErrand(o);
   if (unmet()) return { area: GATE.area, x: GATE.at[0], z: GATE.at[1] };
   if (!owns('strength')) return teeth() || has('strength') ? WARDEN : TEETH;
-  if (!lifter()) return (hunting = huntGround(G.campaign.AREAS, G.area?.id));
+  const hunt = fetchUser('strength');
+  if (hunt) return hunt;
   return o.area === GATE.inside ? { area: GATE.area, x: GATE.at[0], z: GATE.at[1] } : null;
-}
-
-const BALLS = ['ultraball', 'greatball', 'pokeball'];
-const ball = () => BALLS.find((k) => G.S.bag[k] && ITEMS[k]);
-
-/** The autopilot meets a wild Pokémon in the grass and throws balls until it is caught. */
-async function hunt(api, g) {
-  const S = G.S;
-  if (S.party.length >= 6) S.box.push(S.party.pop());
-  G.dirty = true;
-  const kept = stored(S);
-  if (kept) { S.box.splice(S.box.indexOf(kept), 1); S.party.push(kept); G.refreshHud?.(); return; }
-  if (!ball()) api.give('greatball', 10);
-  const done = api.fight({ foes: [api.makeMon(g.id, g.lv, { shiny: false })], biome: g.biome });
-  const B = G.battle;
-  if (B) {
-    const choose = B.chooseAction.bind(B);
-    B.chooseAction = () => (ball() ? Promise.resolve({ item: ball() }) : choose());
-  }
-  await done;
 }
 
 export function gateStory(api) {
   if (!SITES[GATE.area]) return;
   live.errand = errand;
+  pilotStory(api);
   // the door itself refuses while the boulder stands, however the player reaches it
   api.gate(GATE.link, GATE.area, () => (gateOpen() ? null : async () => {
     const b = blockOf();
@@ -169,11 +140,4 @@ export function gateStory(api) {
     const b = blockOf();
     return b ? G.campaign.useBlock(b) : useGate(api);
   }));
-
-  for (const area of ['k_safari', 'victoryroad', 'victoryroad_2f', 'victoryroad_3f']) {
-    api.trigger(area, (p) => {
-      const g = hunting;
-      return g && g.area === area && pilot() && Math.hypot(p.x - g.x, p.z - g.z) < 3 && !lifter() && (() => { hunting = null; return hunt(api, g); });
-    });
-  }
 }
