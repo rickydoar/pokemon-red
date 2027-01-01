@@ -1,0 +1,27 @@
+.hmhud { position: absolute; left: 50%; top: 1.1em; translate: -50% 0; display: none; align-items: center; gap: 0.9em; padding: 0.55em 0.7em 0.55em 1.1em; pointer-events: none; z-index: 2; white-space: nowrap; }
+.hmhud.on { display: flex; }
+.hmhud .hmt { display: flex; flex-direction: column; line-height: 1.25; min-width: 0; }
+.hmhud .hmt small { color: var(--gold, #f6cf72); font-size: 0.72em; letter-spacing: 0.08em; text-transform: uppercase; }
+.hmhud .hmt b { font-size: 1em; }
+.hmhud .hmt span { font-size: 0.8em; opacity: 0.8; }
+.hmhud .hmt span.warn { color: #ffb08a; opacity: 1; }
+.hmhud .hmb { display: flex; gap: 0.4em; }
+.hmhud button { pointer-events: auto; display: flex; align-items: center; gap: 0.2em; padding: 0.4em 0.8em; border-radius: 0.7em; font: inherit; font-size: 0.9em; color: inherit; background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.2); cursor: pointer; touch-action: none; }
+.hmhud button:hover, .hmhud button.down { background: rgba(255, 255, 255, 0.22); }
+.hmhud button.hot { border-color: var(--gold, #f6cf72); background: rgba(246, 207, 114, 0.25); }
+.hmhud button[disabled] { opacity: 0.4; }
+body:not(.play) .hmhud, .hud.talking .hmhud { display: none; }
+#ui:has(.hmhud.on) #toasts { top: 6.5em; }
+
+html.mobile #ui .hmhud { font-size: 13px; top: calc(var(--top, 8px) + 170px); gap: 8px; padding: 6px 8px 6px 12px; max-width: calc(100vw - 20px); box-sizing: border-box; }
+html.mobile #ui .hmhud kbd { display: none; }
+html.mobile #ui .hmhud button { min-height: 40px; min-width: 56px; justify-content: center; padding: 4px 12px; font-size: 14px; }
+html.mobile #ui .hmhud .hmt span { white-space: normal; max-width: 150px; }
+html.mobile #ui .hud.tidle .hmhud { display: none; }
+@media (orientation: landscape) and (max-height: 560px) {
+  html.mobile #ui .hmhud { top: auto; bottom: calc(var(--bottom, 8px) + 62px); }
+}
+@media (orientation: portrait) {
+  html.mobile #ui .hmhud { top: calc(var(--top, 8px) + 172px + var(--hudx, 0px)); }
+  html.mobile body.play #ui:has(.hmhud.on) #toasts { top: calc(var(--top, 8px) + 240px + var(--hudx, 0px)) !important; }
+}

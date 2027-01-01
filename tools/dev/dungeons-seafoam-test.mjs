@@ -1,4 +1,4 @@
-// Plays the upper Seafoam floors without Strength: the way in from the sea, the slick run, the secret,
+// Plays the upper Seafoam floors: the way in from the sea without Strength, the slick run, the secret,
 // both trainers, the camp supplies, the hoist between B3F and 1F, the reserved chambers and old saves.
 //   node tools/dev/shot.mjs '?debug' /tmp/sf tools/dev/dungeons-seafoam-test.mjs --w 480 --h 270
 export default async ({ eval: ev, step }) => {
@@ -51,17 +51,15 @@ export default async ({ eval: ev, step }) => {
     DBG.heal();
 
     for (const id of ['seafoam_b2', 'seafoam_b3']) {
-      const s = A[id].sites[0]; await go(id, ...s.at);
-      let bad = 0;
-      for (let x = -9.5; x <= 9.5; x += 1) for (let z = -9.5; z <= 9.5; z += 1) { const px = s.at[0] + x, pz = s.at[1] + z; if (!G.area.inside(px, pz) || G.area.navBlocked(px, pz, 0.4)) bad++; }
-      ok(!bad, `${id} chamber is clear${bad ? ` (${bad} blocked)` : ''}`);
+      const s = A[id].sites[0]; await go(id, ...s.entry);
+      ok(G.area.hm?.boards.length === 1, `${id} chamber holds a Strength board`);
       ok(DBG.findPath(G.area, { x: s.entry[0], z: s.entry[1] }, { x: s.exit[0], z: s.exit[1] }).length > 0, `${id} chamber entry leads to exit`);
     }
     await talk('cin_fl_s_t2'); ok(F('t_cin_fl_s_t2'), 'beat the B3F trainer');
 
-    await go('seafoam_1f');
+    await go('seafoam_1f'); DBG.give('hm_strength');
     const down = await travel('seafoam');
-    ok(down === 'seafoam_1f > seafoam_b1 > seafoam_b2 > seafoam_b3 > seafoam', 'descend without Strength: ' + down);
+    ok(down === 'seafoam_1f > seafoam_b1 > seafoam_b2 > seafoam_b3 > seafoam', 'descend with Strength: ' + down);
     ok(F(HOIST), 'reaching B4F frees the hoist');
 
     G.S.flags[HOIST] = 0;

@@ -1,5 +1,6 @@
 import { G } from '../../../../state.js';
 import { legendGone } from '../../../legends/state.js';
+import { isLit } from '../../../hm/common.js';
 
 // Story flags of the Lavender chapter and the scene events that go with them.
 // Scenes read state through these helpers every frame or in A.arrive, because areas are cached
@@ -24,8 +25,8 @@ export const F = {
 const has = (k) => !!G.S?.flags?.[k];
 const holds = (k) => !!G.S?.bag?.[k];
 
-/** 'flash' (fully lit), 'lantern' (a warm pool of light around the player) or 'dark' (dim but passable). */
-export const tunnelLight = () => (holds('hm_flash') ? 'flash' : has(F.lantern) ? 'lantern' : 'dark');
+/** 'flash' once the player has used Flash on this visit, else 'dark'. */
+export const tunnelLight = () => (holds('hm_flash') && isLit('rocktunnel') ? 'flash' : 'dark');
 /** 'ghost', 'marowak' or 'gone'. */
 export const ghostState = () => (has(F.marowak) || has(F.flute) ? 'gone' : has(F.revealed) ? 'marowak' : 'ghost');
 export const lampLit = (i) => has(F.lamp(i)) || has(F.questDone);

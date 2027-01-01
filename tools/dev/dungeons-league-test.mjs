@@ -35,12 +35,7 @@ export default async ({ eval: ev, step }) => {
     };
     const sites = async (a) => {
       for (const s of AREAS[a].sites) {
-        const inside = (x, z, m = 0) => Math.abs(x - s.at[0]) < s.size[0] / 2 + m && Math.abs(z - s.at[1]) < s.size[1] / 2 + m;
-        const cols = G.area.cols.filter((c) => inside(c.x, c.z, c.r || Math.max(c.hw, c.hd)));
-        const ppl = G.npcs.filter((n) => inside(n.x, n.z));
-        let bare = 0, all = 0;
-        for (let x = -s.size[0] / 2 + 0.75; x < s.size[0] / 2 - 0.5; x += 0.5) for (let z = -s.size[1] / 2 + 0.75; z < s.size[1] / 2 - 0.5; z += 0.5) { all++; if (G.area.inside(s.at[0] + x, s.at[1] + z)) bare++; }
-        check(!cols.length && !ppl.length && bare === all, `${s.id} is clear (${cols.length} colliders, ${ppl.length} people, ${bare}/${all} walkable)`);
+        check(!!G.area.hm, `${s.id} holds an HM challenge`);
         check(DBG.findPath(G.area, { x: s.entry[0], z: s.entry[1] }, { x: s.exit[0], z: s.exit[1] }).length > 0, `${s.id} can be crossed`);
       }
     };

@@ -9,7 +9,7 @@ import { fxOf, quiet } from './fx.js';
 // Getting on and off the water, and carrying the rider.
 
 const _s = new THREE.Vector3();
-const waterY = (A) => (A.field?.waterY ?? -0.9) - WATERLINE;
+const waterY = (A) => (A.field?.waterY ?? A.hmWaterY ?? -0.9) - WATERLINE;
 const open = (A, x, z, r = 0.45) => !A.blocked(x, z, r);
 
 /** Where the mount would surface when boarding from (x, z) toward (dx, dz), or null. */

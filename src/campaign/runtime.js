@@ -14,6 +14,7 @@ import { loadArena } from '../hd/arenas/index.js';
 import { reside, onRelease } from '../hd/gfx/residency.js';
 import { forget } from './build/land/memory.js';
 import { forgetMap } from './atlas/area.js';
+import { installHM } from './hm/runtime.js';
 import { makeAnchor } from './build/props.js';
 import { createTraversal } from './build/traversal/index.js';
 import { drawAreaMap, prepareMap, visit, concealed } from './map.js';
@@ -142,7 +143,7 @@ export function createCampaign({ play, P, C, script, snapCam }) {
       for (const b of D.blocks) {
         if (blockOpen(b) || bumpT > 0) continue;
         const dx = b.x - P.x, dz = b.z - P.z, d = Math.hypot(dx, dz);
-        if (d < b.r + 0.9 && (dx * mx + dz * mz) / d > 0.5 && (G.steer || b.bump)) { bumpT = 1; script(() => useBlock(b)); return; }
+        if (d < b.r + 0.9 && (dx * mx + dz * mz) / d > 0.5 && (G.steer || b.bump)) { bumpT = 1; script(() => R.useBlock(b)); return; }
       }
     },
     speed: (A) => (surfing ? T.surf.speed() : A.camp?.speed || 1),
@@ -150,6 +151,7 @@ export function createCampaign({ play, P, C, script, snapCam }) {
     pose(A, dt, fol) { T.surf.pose(A, dt, fol); },
     useBlock,
   });
+  installHM(R, { play, P, C, script, api });
 
   function setSurf(on) {
     surfing = on;

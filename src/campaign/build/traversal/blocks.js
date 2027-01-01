@@ -144,7 +144,6 @@ function strengthRock(A, b, s) {
       const [dx, dz] = b.push || pushDir(A, b), len = Math.hypot(dx, dz) || 1, [lx, lz] = toLocal(obj.rotation.y, [dx / s, dz / s]);
       const fx = fxOf(A), [col] = STONE[kind];
       axis.set(lz, 0, -lx).normalize();
-      gesture('push', 1.3);
       let last = 0;
       await timeline(1.5, (t) => {
         // strain, then two heavy shoves
